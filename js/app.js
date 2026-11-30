@@ -138,6 +138,10 @@
     }
     if (loadCtrl) loadCtrl.abort();
     const ctrl = (loadCtrl = new AbortController());
+    // Bekleyen öneri isteğini iptal et: liste arama başladıktan sonra yeniden açılmasın
+    searchEpoch++;
+    clearTimeout(suggTimer);
+    if (suggCtrl) suggCtrl.abort();
     hideSuggestions();
     setBusy(true, 'Aranıyor…');
     try {
@@ -249,6 +253,11 @@
     syncControls();
     renderLegend();
     markActiveLibraryItem();
+    F2.entry = null;
+    if (F2.view !== '3d') {
+      if (info.isMacro) setView('3d');
+      else renderFormula();
+    }
     if (query) {
       els.input.value = entry.meta.label || query;
       addRecent(entry.meta.label || entry.meta.title || query, query);
@@ -428,14 +437,14 @@
     const s = viewer.state;
     const info = current ? current.info : null;
     const macro = !!(info && info.isMacro);
+    // O yapıya uygulanamayan denetimler pasif bırakılmaz, gizlenir
     $$('[data-rep]').forEach((b) => {
-      const polymerOnly = M3D.MolViewer.POLYMER_REPS.has(b.dataset.rep);
-      b.disabled = polymerOnly && !macro;
+      b.hidden = M3D.MolViewer.POLYMER_REPS.has(b.dataset.rep) && !macro;
       b.setAttribute('aria-pressed', String(b.dataset.rep === s.rep));
     });
     const colorSel = $('#color-scheme');
     $$('option', colorSel).forEach((o) => {
-      o.disabled = (o.dataset.macro === '1' && !macro) || (o.value === 'bfactor' && !(info && info.bRange));
+      o.hidden = o.disabled = (o.dataset.macro === '1' && !macro) || (o.value === 'bfactor' && !(info && info.bRange));
     });
     colorSel.value = s.color;
     $('#uniform-color-row').hidden = s.color !== 'uniform';
@@ -451,8 +460,16 @@
     $('#opt-pocket').checked = s.pocket;
     $('#opt-pocket').disabled = !macro || !info.ligands.length;
     $$('.macro-only').forEach((el) => (el.hidden = !macro));
+    $('#opt-water').closest('label').hidden = !macro || !info.waterCount;
+    $('#opt-ligands').closest('label').hidden = !macro || !info.ligands.length;
+    $('#opt-pocket').closest('label').hidden = !macro || !info.ligands.length;
+    $('#opt-h').closest('label').hidden = !!info && !info.hasH;
     const labelSel = $('#label-mode');
-    $$('option', labelSel).forEach((o) => (o.disabled = o.dataset.macro === '1' && !macro));
+    $$('option', labelSel).forEach((o) => (o.hidden = o.disabled = o.dataset.macro === '1' && !macro));
+    $$('[data-view]').forEach((b) => {
+      b.disabled = b.dataset.view !== '3d' && macro;
+      b.title = b.disabled ? '2B formül yalnızca küçük moleküller için çizilir' : '';
+    });
     labelSel.value = s.labels;
     $$('[data-bg]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.bg === s.bg)));
     $('#btn-spin').setAttribute('aria-pressed', String(s.spin));
@@ -534,6 +551,151 @@
     els.legend.hidden = !html;
   }
 
+  /* ---------- 2B formül ---------- */
+  const F2 = { view: '3d', mode: 'condensed', colored: false, entry: null, molPromise: null, out: null };
+  const paper = $('#formula-paper');
+  const fnote = $('#formula-note');
+
+  function setView(v) {
+    if (v !== '3d' && current && current.info.isMacro) {
+      toast('2B formül yalnızca küçük moleküller için çizilir.', 'error');
+      return;
+    }
+    F2.view = v;
+    els.stage.dataset.view = v;
+    $$('[data-view]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.view === v)));
+    if (v !== '3d') renderFormula();
+    requestAnimationFrame(() => {
+      viewer.v.resize();
+      viewer.v.render();
+    });
+  }
+
+  async function loadMol(entry) {
+    let text = null;
+    try {
+      text = await Sources.load2D(entry);
+    } catch {
+      /* 3B izdüşüme düş */
+    }
+    let mol = text ? M3D.Formula2D.parseMolblock(text) : null;
+    if (!mol || !mol.atoms.length) mol = M3D.Formula2D.fromModelAtoms(viewer.model.selectedAtoms({}));
+    return mol;
+  }
+
+  async function renderFormula() {
+    if (!current || F2.view === '3d' || current.info.isMacro) return;
+    const entry = current.entry;
+    if (F2.entry !== entry) {
+      F2.entry = entry;
+      F2.molPromise = loadMol(entry);
+      paper.innerHTML = '<p class="formula-msg">2B formül hazırlanıyor…</p>';
+      fnote.hidden = true;
+    }
+    const mol = await F2.molPromise;
+    if (!current || current.entry !== entry || F2.view === '3d') return;
+    drawFormula(mol);
+  }
+
+  function captionInfo() {
+    const m = current.entry.meta;
+    const p = m.props || {};
+    const info = current.info;
+    return { name: m.label || m.title || '', formula: p.MolecularFormula || (info.hasH ? C.hillFormula(info.elements) : '') };
+  }
+
+  const sized = (r, k) => r.svg.replace('<svg ', `<svg style="max-width:${Math.round(r.width * k)}px" `);
+
+  function drawFormula(mol) {
+    const { name, formula } = captionInfo();
+    const R = (mode) => M3D.Formula2D.render(mol, { mode, colored: F2.colored, title: name });
+    if (F2.mode === 'table') {
+      const a = R('condensed');
+      const sk = R('skeletal');
+      F2.out = composeTable(a, sk, name, formula);
+      // Ders kitabı tablosu: geniş alanda üç sütun, dar alanda (3B + 2B) alt alta
+      paper.innerHTML = `
+        <div class="formula-compare">
+          <div class="fc-col"><div class="fc-head">Açık formül</div><div class="fc-cell">${sized(a, 1.6)}</div></div>
+          <div class="fc-col"><div class="fc-head">Çizgi-bağ gösterimi</div><div class="fc-cell">${sized(sk, 1.6)}</div></div>
+          <div class="fc-col"><div class="fc-head">Adlandırılması</div><div class="fc-cell fname">${esc(name)}<span>${formulaHTML(formula)}</span></div></div>
+        </div>`;
+    } else {
+      const r = R(F2.mode);
+      F2.out = r;
+      paper.innerHTML = `<figure class="formula-figure">${sized(r, 2.2)}<figcaption><b>${esc(name)}</b>${formula ? ` ${formulaHTML(formula)}` : ''}</figcaption></figure>`;
+    }
+    fnote.hidden = !mol.projected;
+    fnote.textContent = 'Bu yapı için 2B koordinat bulunamadı; çizim 3B yapının düzleme izdüşümüdür, bağ açıları bozuk görünebilir.';
+  }
+
+  // Karşılaştırma tablosunu dışa aktarmak için tek bir SVG'de birleştir
+  function composeTable(a, sk, name, formula) {
+    const H = 38;
+    const cw = [Math.max(a.width, 200) + 24, Math.max(sk.width, 200) + 24, 220];
+    const ch = Math.max(a.height, sk.height, 120) + 24;
+    const W = cw[0] + cw[1] + cw[2];
+    const font = "font-family=\"'IBM Plex Sans', Arial, sans-serif\"";
+    const head = ['Açık formül', 'Çizgi-bağ gösterimi', 'Adlandırılması'];
+    let x = 0;
+    let cells = '';
+    head.forEach((t, i) => {
+      cells += `<rect x="${x}" y="0" width="${cw[i]}" height="${H}" fill="#e8f0f8" stroke="#9fb3c8"/><text x="${x + cw[i] / 2}" y="25" text-anchor="middle" font-size="15" font-weight="600" ${font}>${esc(t)}</text>`;
+      cells += `<rect x="${x}" y="${H}" width="${cw[i]}" height="${ch}" fill="#fff" stroke="#9fb3c8"/>`;
+      x += cw[i];
+    });
+    const sub = formula ? formula.replace(/(\d+)/g, '<tspan font-size="11" dy="4">$1</tspan><tspan dy="-4"></tspan>') : '';
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H + ch}" viewBox="0 0 ${W} ${H + ch}">${cells}` +
+      a.svg.replace('<svg ', `<svg x="${((cw[0] - a.width) / 2).toFixed(1)}" y="${(H + (ch - a.height) / 2).toFixed(1)}" `) +
+      sk.svg.replace('<svg ', `<svg x="${(cw[0] + (cw[1] - sk.width) / 2).toFixed(1)}" y="${(H + (ch - sk.height) / 2).toFixed(1)}" `) +
+      `<text x="${cw[0] + cw[1] + cw[2] / 2}" y="${H + ch / 2}" text-anchor="middle" font-size="17" ${font}>${esc(name)}</text>` +
+      (sub ? `<text x="${cw[0] + cw[1] + cw[2] / 2}" y="${H + ch / 2 + 24}" text-anchor="middle" font-size="14" fill="#555" ${font}>${sub}</text>` : '') +
+      `</svg>`;
+    return { svg, width: W, height: H + ch };
+  }
+
+  async function svgToPng(out, scale = 2) {
+    const img = new Image();
+    await new Promise((res, rej) => {
+      img.onload = res;
+      img.onerror = rej;
+      img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(out.svg);
+    });
+    const c = document.createElement('canvas');
+    c.width = Math.ceil(out.width * scale);
+    c.height = Math.ceil(out.height * scale);
+    const g = c.getContext('2d');
+    g.fillStyle = '#ffffff';
+    g.fillRect(0, 0, c.width, c.height);
+    g.drawImage(img, 0, 0, c.width, c.height);
+    return c.toDataURL('image/png');
+  }
+
+  $$('[data-view]').forEach((b) => b.addEventListener('click', () => setView(b.dataset.view)));
+  $('#formula-modes').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-fmode]');
+    if (!b) return;
+    F2.mode = b.dataset.fmode;
+    $$('[data-fmode]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+    renderFormula();
+  });
+  $('#formula-color').addEventListener('change', (e) => {
+    F2.colored = e.target.checked;
+    renderFormula();
+  });
+  $('#formula-png').addEventListener('click', async () => {
+    if (!F2.out) return;
+    try {
+      saveOutput({ name: `${safeName()}-2B.png`, dataUrl: await svgToPng(F2.out), filterName: 'PNG görüntüsü', ext: 'png' });
+    } catch {
+      toast('PNG oluşturulamadı.', 'error');
+    }
+  });
+  $('#formula-svg').addEventListener('click', () => {
+    if (!F2.out) return;
+    saveOutput({ name: `${safeName()}-2B.svg`, text: F2.out.svg, filterName: 'SVG vektör çizimi', ext: 'svg' });
+  });
+
   /* ---------- Ölçüm ---------- */
   const MEASURE_NAMES = { distance: 'Mesafe', angle: 'Açı', dihedral: 'Torsiyon açısı' };
   function renderMeasure(st) {
@@ -604,6 +766,7 @@
   /* ---------- Arama ve öneriler ---------- */
   let suggCtrl = null;
   let suggTimer = 0;
+  let searchEpoch = 0;
   let suggItems = [];
   let suggIndex = -1;
 
@@ -632,12 +795,14 @@
     clearTimeout(suggTimer);
     const t = els.input.value.trim();
     if (t.length < 2 || els.mode.value === 'smiles' || els.mode.value === 'pdb' || els.mode.value === 'cid') return hideSuggestions();
+    const epoch = searchEpoch;
     suggTimer = setTimeout(async () => {
       if (suggCtrl) suggCtrl.abort();
       suggCtrl = new AbortController();
       try {
         const { local, remote } = await Sources.autocomplete(t, { signal: suggCtrl.signal });
-        if (els.input.value.trim() === t) renderSuggestions(local, remote);
+        const stillTyping = epoch === searchEpoch && els.input.value.trim() === t && document.activeElement === els.input;
+        if (stillTyping) renderSuggestions(local, remote);
       } catch (e) {
         if (!Sources.isAbort(e)) hideSuggestions();
       }
@@ -719,8 +884,10 @@
 
   /* ---------- Kütüphane ---------- */
   function renderLibrary() {
-    els.library.innerHTML = M3D.LIBRARY.map((cat, ci) => `
-      <details class="lib-cat" ${ci < 2 ? 'open' : ''}>
+    const total = M3D.LIBRARY.reduce((n, c) => n + c.groups.reduce((m, g) => m + g.items.length, 0), 0);
+    $('#library-count').textContent = `${num(total, 0)} yapı`;
+    els.library.innerHTML = M3D.LIBRARY.map((cat) => `
+      <details class="lib-cat">
         <summary>${esc(cat.title)} <span class="muted">${cat.groups.reduce((n, g) => n + g.items.length, 0)}</span></summary>
         ${cat.groups.map((g) => `
           <div class="lib-group">
@@ -749,7 +916,7 @@
     $$('.lib-cat', els.library).forEach((c) => {
       const any = $$('.lib-group:not([hidden])', c).length;
       c.hidden = !any;
-      if (n && any) c.open = true;
+      c.open = !!(n && any);
     });
   });
 
@@ -809,6 +976,8 @@
       e.preventDefault();
       els.input.focus();
       els.input.select();
+    } else if (e.key === '1' || e.key === '2' || e.key === '3') {
+      setView({ 1: '3d', 2: '2d', 3: 'split' }[e.key]);
     } else if (e.key === 'r' || e.key === 'R') {
       viewer.reset();
     } else if (e.key === ' ' && document.activeElement === document.body) {
@@ -837,6 +1006,9 @@
       spin: () => update({ spin: !viewer.state.spin }),
       'toggle-library': toggleLibrary,
       shortcuts: () => $('#help-dialog').showModal(),
+      'view-3d': () => setView('3d'),
+      'view-2d': () => setView('2d'),
+      'view-split': () => setView('split'),
     };
     desktop.onMenu((a) => actions[a] && actions[a]());
     desktop.onOpenFile((f) => showText(f.name, f.text));

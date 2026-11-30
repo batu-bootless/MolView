@@ -1,0 +1,518 @@
+@ ilac | İlaçlar
+
+## Ağrı kesiciler ve antiinflamatuvarlar
+naproxen
+diclofenac
+ketoprofen
+flurbiprofen
+indomethacin
+piroxicam
+meloxicam
+celecoxib
+etoricoxib
+metamizole | Metamizol
+mefenamic acid | Mefenamik asit
+ketorolac
+etodolac
+nabumetone
+dexketoprofen
+salicylic acid
+
+## Opioitler ve antagonistleri
+fentanyl
+tramadol
+oxycodone
+hydrocodone
+hydromorphone
+methadone
+buprenorphine
+naloxone
+naltrexone
+pethidine
+tapentadol
+remifentanil
+nalbuphine
+
+## Antibiyotikler
+penicillin V | Penisilin V
+ampicillin
+cloxacillin
+piperacillin
+cefalexin | Sefaleksin
+cefazolin | Sefazolin
+cefuroxime | Sefuroksim
+ceftriaxone | Seftriakson
+cefotaxime | Sefotaksim
+ceftazidime | Seftazidim
+cefepime | Sefepim
+cefixime | Sefiksim
+meropenem
+imipenem
+ertapenem
+aztreonam
+clavulanic acid | Klavulanik asit
+sulbactam
+tazobactam
+vancomycin | Vankomisin
+gentamicin C1 | Gentamisin
+streptomycin
+amikacin
+tobramycin
+neomycin B | Neomisin
+kanamycin A | Kanamisin
+erythromycin
+azithromycin
+clarithromycin
+tetracycline
+doxycycline
+minocycline
+tigecycline
+chloramphenicol
+clindamycin
+lincomycin
+linezolid
+ciprofloxacin
+levofloxacin
+moxifloxacin
+ofloxacin
+norfloxacin
+nalidixic acid | Nalidiksik asit
+sulfamethoxazole
+trimethoprim
+sulfadiazine
+sulfanilamide | Sülfanilamit | İlk sülfonamit
+nitrofurantoin
+metronidazole
+rifampicin
+isoniazid
+ethambutol
+pyrazinamide
+fosfomycin
+fusidic acid | Fusidik asit
+mupirocin
+daptomycin
+dapsone
+
+## Antifungaller
+fluconazole
+itraconazole
+ketoconazole
+voriconazole
+posaconazole
+clotrimazole
+miconazole
+terbinafine
+nystatin
+amphotericin B
+griseofulvin
+flucytosine
+caspofungin
+
+## Antiviraller
+acyclovir | Asiklovir
+valacyclovir | Valasiklovir
+ganciclovir
+oseltamivir
+zanamivir
+zidovudine
+lamivudine
+tenofovir disoproxil
+emtricitabine
+efavirenz
+nevirapine
+ritonavir
+lopinavir
+darunavir
+atazanavir
+raltegravir
+dolutegravir
+sofosbuvir
+ribavirin
+remdesivir
+favipiravir
+amantadine
+rimantadine
+nirmatrelvir
+molnupiravir
+baloxavir marboxil
+abacavir
+entecavir
+
+## Antiparaziter ve sıtma ilaçları
+chloroquine
+hydroxychloroquine
+mefloquine
+primaquine
+artemether
+artesunate
+ivermectin B1a | İvermektin
+albendazole
+mebendazole
+praziquantel
+pyrimethamine
+atovaquone
+niclosamide
+pyrantel
+lumefantrine
+
+## Kalp ve damar ilaçları
+atenolol
+metoprolol
+propranolol
+bisoprolol
+carvedilol
+nebivolol
+labetalol
+amlodipine
+nifedipine
+diltiazem
+verapamil
+captopril
+enalapril
+lisinopril
+ramipril
+perindopril
+losartan
+valsartan
+candesartan
+irbesartan
+telmisartan
+olmesartan
+hydrochlorothiazide
+chlorthalidone
+indapamide
+furosemide
+torasemide
+bumetanide
+spironolactone
+eplerenone
+amiloride
+triamterene
+acetazolamide
+amiodarone
+sotalol
+flecainide
+propafenone
+lidocaine
+procainamide
+isosorbide dinitrate
+isosorbide mononitrate
+hydralazine
+minoxidil
+clonidine
+methyldopa
+doxazosin
+prazosin
+tadalafil
+vardenafil
+simvastatin
+rosuvastatin
+pravastatin
+lovastatin
+fluvastatin
+pitavastatin
+ezetimibe
+fenofibrate
+gemfibrozil
+warfarin
+rivaroxaban
+apixaban
+edoxaban
+dabigatran
+clopidogrel
+prasugrel
+ticagrelor
+dipyridamole
+cilostazol
+ranolazine
+ivabradine
+sacubitril
+aliskiren
+tranexamic acid | Traneksamik asit
+adrenaline | Adrenalin
+dobutamine
+milrinone
+
+## Diyabet ve metabolizma ilaçları
+glibenclamide
+gliclazide
+glimepiride
+glipizide
+pioglitazone
+rosiglitazone
+sitagliptin
+vildagliptin
+saxagliptin
+linagliptin
+empagliflozin
+dapagliflozin
+canagliflozin
+acarbose
+repaglinide
+nateglinide
+orlistat
+allopurinol
+febuxostat
+probenecid
+alendronic acid | Alendronik asit
+risedronic acid | Risedronik asit
+zoledronic acid | Zoledronik asit
+cinacalcet
+
+## Sindirim sistemi ilaçları
+omeprazole
+esomeprazole
+lansoprazole
+pantoprazole
+rabeprazole
+ranitidine
+famotidine
+cimetidine
+metoclopramide
+domperidone
+ondansetron
+granisetron
+aprepitant
+loperamide
+bisacodyl
+mesalazine
+sulfasalazine
+ursodeoxycholic acid | Ursodeoksikolik asit
+misoprostol
+simethicone | Simetikon
+trimebutine
+
+## Solunum ve alerji ilaçları
+salbutamol
+terbutaline
+salmeterol
+formoterol
+tiotropium
+ipratropium
+montelukast
+budesonide
+fluticasone propionate
+beclomethasone dipropionate
+cetirizine
+levocetirizine
+loratadine
+desloratadine
+fexofenadine
+diphenhydramine
+chlorphenamine
+promethazine
+hydroxyzine
+dextromethorphan
+guaifenesin
+ambroxol
+bromhexine
+xylometazoline
+oxymetazoline
+
+## Sinir sistemi ve psikiyatri ilaçları
+diazepam
+lorazepam
+alprazolam
+clonazepam
+midazolam
+oxazepam
+zolpidem
+buspirone
+fluoxetine
+sertraline
+paroxetine
+citalopram
+escitalopram
+fluvoxamine
+venlafaxine
+duloxetine
+bupropion
+mirtazapine
+trazodone
+amitriptyline
+imipramine
+clomipramine
+nortriptyline
+moclobemide
+vortioxetine
+agomelatine
+haloperidol
+chlorpromazine
+risperidone
+olanzapine
+quetiapine
+aripiprazole
+clozapine
+ziprasidone
+paliperidone
+phenytoin
+carbamazepine
+oxcarbazepine
+valproic acid | Valproik asit
+lamotrigine
+levetiracetam
+topiramate
+gabapentin
+pregabalin
+ethosuximide
+phenobarbital
+lacosamide
+carbidopa
+benserazide
+pramipexole
+ropinirole
+selegiline
+rasagiline
+entacapone
+donepezil
+rivastigmine
+memantine
+methylphenidate
+atomoxetine
+modafinil
+sumatriptan
+rizatriptan
+baclofen
+tizanidine
+cyclobenzaprine
+dantrolene
+varenicline
+disulfiram
+acamprosate
+betahistine
+piracetam
+
+## Anestezikler
+propofol
+ketamine
+thiopental
+etomidate
+sevoflurane
+isoflurane
+desflurane
+nitrous oxide | Diazot monoksit (Güldürücü gaz)
+halothane
+bupivacaine
+ropivacaine
+procaine
+benzocaine
+tetracaine
+articaine
+prilocaine
+mepivacaine
+suxamethonium | Süksinilkolin
+rocuronium
+vecuronium
+neostigmine
+pyridostigmine
+sugammadex
+dexmedetomidine
+
+## Hormon ve endokrin ilaçları
+levothyroxine
+liothyronine
+methimazole | Metimazol
+propylthiouracil
+prednisone
+prednisolone
+methylprednisolone
+dexamethasone
+betamethasone
+fludrocortisone
+triamcinolone
+ethinylestradiol
+levonorgestrel
+norethisterone
+medroxyprogesterone acetate
+drospirenone
+mifepristone
+clomifene
+tamoxifen
+raloxifene
+letrozole
+anastrozole
+exemestane
+finasteride
+dutasteride
+bicalutamide
+flutamide
+enzalutamide
+abiraterone
+cabergoline
+bromocriptine
+testosterone undecanoate | Testosteron undekanoat
+
+## Kanser ilaçları
+methotrexate
+fluorouracil | 5-Florourasil
+capecitabine
+gemcitabine
+cytarabine
+fludarabine
+mercaptopurine
+thioguanine
+hydroxyurea | Hidroksiüre
+cyclophosphamide
+ifosfamide
+chlorambucil
+melphalan
+busulfan
+carmustine
+temozolomide
+dacarbazine
+cisplatin
+carboplatin
+oxaliplatin
+doxorubicin
+daunorubicin
+epirubicin
+mitomycin C
+etoposide
+irinotecan
+topotecan
+docetaxel
+imatinib
+gefitinib
+erlotinib
+lapatinib
+sorafenib
+sunitinib
+dasatinib
+nilotinib
+ibrutinib
+palbociclib
+osimertinib
+vemurafenib
+olaparib
+bortezomib
+lenalidomide
+tretinoin
+venetoclax
+
+## Bağışıklık sistemi ilaçları
+ciclosporin | Siklosporin
+tacrolimus
+sirolimus
+mycophenolic acid | Mikofenolik asit
+azathioprine
+leflunomide
+tofacitinib
+baricitinib
+fingolimod
+teriflunomide
+
+## Diğer ilaçlar
+isotretinoin
+minoxidil
+flumazenil
+deferoxamine
+penicillamine
+dimercaprol
+edetic acid | EDTA
+pralidoxime
+iohexol | İoheksol | Kontrast madde
+caffeine citrate | Kafein sitrat
+nicotinic acid
+acetylcysteine
+glycopyrronium
+sildenafil

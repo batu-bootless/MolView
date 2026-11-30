@@ -1,0 +1,426 @@
+# Satır biçimi:  sorgu | Türkçe ad (isteğe bağlı) | kısa açıklama (isteğe bağlı)
+# sorgu: PubChem İngilizce adı, ya da pdb:XXXX, ligand:XXX, cid:NNN
+@ organik | Organik Kimya
+
+## Alkanlar ve sikloalkanlar
+heptane
+nonane
+decane
+dodecane
+hexadecane | Hekzadekan | Setan
+isobutane | İzobütan
+isopentane | İzopentan
+neopentane | Neopentan
+2,2,4-trimethylpentane | İzooktan (2,2,4-trimetilpentan) | Oktan sayısı 100
+2-methylpentane | 2-Metilpentan
+2,3-dimethylbutane | 2,3-Dimetilbütan
+cyclopropane | Siklopropan
+cyclobutane | Siklobütan
+cyclopentane | Siklopentan
+cycloheptane | Sikloheptan
+cyclooctane | Siklooktan
+methylcyclohexane | Metilsiklohekzan
+decalin | Dekalin
+norbornane | Norbornan
+cubane
+squalane | Skualan
+
+## Alkenler, alkinler ve dienler
+propylene | Propen (Propilen)
+1-butene | 1-Büten
+isobutylene | İzobüten
+1-pentene | 1-Penten
+1-hexene | 1-Hekzen
+cyclopentene | Siklopenten
+cyclohexene | Siklohekzen
+1,3-butadiene | 1,3-Bütadien
+isoprene | İzopren | Kauçuk monomeri
+1,3-cyclohexadiene | 1,3-Siklohekzadien
+cyclooctatetraene | Siklooktatetraen | Aromatik olmayan
+allene | Allen (Propadien)
+propyne | Propin
+1-butyne | 1-Bütin
+2-butyne | 2-Bütin
+phenylacetylene | Fenilasetilen
+trans-stilbene | trans-Stilben
+cis-stilbene | cis-Stilben
+norbornene | Norbornen
+1,5-cyclooctadiene | 1,5-Siklooktadien
+vinyl chloride | Vinil klorür | PVC monomeri
+tetrafluoroethylene | Tetrafloroetilen | Teflon monomeri
+acrylonitrile | Akrilonitril
+
+## Aromatik hidrokarbonlar
+o-xylene | o-Ksilen
+m-xylene | m-Ksilen
+p-xylene | p-Ksilen
+ethylbenzene | Etilbenzen
+cumene | Kümen
+mesitylene | Mezitilen
+durene | Duren
+biphenyl | Bifenil
+diphenylmethane | Difenilmetan
+triphenylmethane | Trifenilmetan
+indene | İnden
+indane | İndan
+fluorene | Floren
+azulene | Azulen | Mavi hidrokarbon
+acenaphthene | Asenaften
+anthracene
+phenanthrene
+pyrene | Piren
+chrysene | Krizen
+tetracene | Tetrasen
+pentacene | Pentasen
+triphenylene | Trifenilen
+coronene | Koronen
+benzo[a]pyrene | Benzo[a]piren | Kanserojen
+tetralin | Tetralin
+hexamethylbenzene | Hekzametilbenzen
+p-cymene | p-Simen
+
+## Halojenli bileşikler
+chloromethane | Klorometan
+dichloromethane | Diklorometan
+carbon tetrachloride | Karbon tetraklorür
+bromomethane | Bromometan
+iodomethane | İyodometan
+chloroethane | Kloroetan
+bromoethane | Bromoetan
+1,2-dichloroethane | 1,2-Dikloroetan
+chlorobenzene | Klorobenzen
+bromobenzene | Bromobenzen
+iodobenzene | İyodobenzen
+fluorobenzene | Florobenzen
+benzyl chloride | Benzil klorür
+1-bromobutane | 1-Bromobütan
+2-bromobutane | 2-Bromobütan
+tert-butyl chloride | tert-Bütil klorür
+trichloroethylene | Trikloroetilen
+tetrachloroethylene | Tetrakloroetilen
+hexachlorobenzene | Hekzaklorobenzen
+DDT | DDT | Pestisit
+dichlorodifluoromethane | Diklorodiflorometan (Freon-12)
+bromoform | Bromoform
+iodoform | İyodoform
+allyl bromide | Allil bromür
+chloral hydrate | Kloral hidrat
+
+## Alkoller ve fenoller
+2-butanol | 2-Bütanol
+tert-butanol | tert-Bütanol
+isobutanol | İzobütanol
+1-pentanol | 1-Pentanol
+1-hexanol | 1-Hekzanol
+1-octanol | 1-Oktanol
+cyclohexanol | Siklohekzanol
+benzyl alcohol | Benzil alkol
+allyl alcohol | Allil alkol
+propargyl alcohol | Propargil alkol
+2-phenylethanol | 2-Feniletanol | Gül kokusu
+propylene glycol | Propilen glikol
+1,3-propanediol | 1,3-Propandiol
+1,4-butanediol | 1,4-Bütandiol
+sorbitol | Sorbitol
+mannitol | Mannitol
+xylitol | Ksilitol
+erythritol | Eritritol
+myo-inositol | miyo-İnositol
+catechol | Katekol
+resorcinol | Rezorsinol
+hydroquinone | Hidrokinon
+pyrogallol | Pirogalol
+phloroglucinol | Floroglusinol
+o-cresol | o-Krezol
+m-cresol | m-Krezol
+p-cresol | p-Krezol
+thymol | Timol | Kekik
+carvacrol | Karvakrol | Kekik
+eugenol | Öjenol | Karanfil
+guaiacol | Gayakol
+2-naphthol | 2-Naftol
+1-naphthol | 1-Naftol
+bisphenol A | Bisfenol A
+
+## Eterler ve epoksitler
+anisole | Anisol
+dimethyl ether | Dimetil eter
+methyl tert-butyl ether | Metil tert-bütil eter (MTBE)
+tetrahydrofuran | Tetrahidrofuran (THF)
+1,4-dioxane | 1,4-Dioksan
+ethylene oxide | Etilen oksit
+propylene oxide | Propilen oksit
+diphenyl ether | Difenil eter
+18-crown-6 | 18-Taç-6 | Taç eter
+1,2-dimethoxyethane | 1,2-Dimetoksietan
+tetrahydropyran | Tetrahidropiran
+oxetane | Oksetan
+epichlorohydrin | Epiklorohidrin
+
+## Aldehitler ve ketonlar
+propionaldehyde | Propanal
+butyraldehyde | Bütanal
+isobutyraldehyde | İzobütiraldehit
+pentanal | Pentanal
+hexanal | Hekzanal
+acrolein | Akrolein
+crotonaldehyde | Krotonaldehit
+benzaldehyde | Benzaldehit | Badem kokusu
+cinnamaldehyde | Sinnamaldehit | Tarçın
+vanillin | Vanilin
+salicylaldehyde | Salisilaldehit
+p-anisaldehyde | p-Anisaldehit
+furfural | Furfural
+glyoxal | Glioksal
+glutaraldehyde | Glutaraldehit
+citral | Sitral | Limon otu
+citronellal | Sitronellal
+2-butanone | 2-Bütanon (MEK)
+2-pentanone | 2-Pentanon
+3-pentanone | 3-Pentanon
+cyclopentanone | Siklopentanon
+cyclohexanone | Siklohekzanon
+acetophenone | Asetofenon
+benzophenone | Benzofenon
+benzil | Benzil
+diacetyl | Diasetil | Tereyağı aroması
+acetylacetone | Asetilaseton
+mesityl oxide | Mezitil oksit
+methyl vinyl ketone | Metil vinil keton
+camphor | Kâfur
+menthone | Menton
+beta-ionone | β-İyonon | Menekşe kokusu
+muscone | Muskon | Misk
+1,4-benzoquinone | 1,4-Benzokinon
+1,4-naphthoquinone | 1,4-Naftokinon
+anthraquinone | Antrakinon
+9-fluorenone | 9-Florenon
+2-heptanone | 2-Heptanon
+isophorone | İzoforon
+
+## Karboksilik asitler
+propionic acid | Propiyonik asit
+butyric acid | Bütirik asit | Tereyağı
+isobutyric acid | İzobütirik asit
+valeric acid | Valerik asit
+hexanoic acid | Hekzanoik asit (Kaproik asit)
+octanoic acid | Oktanoik asit (Kaprilik asit)
+decanoic acid | Dekanoik asit (Kaprik asit)
+lauric acid | Laurik asit
+myristic acid | Miristik asit
+acrylic acid | Akrilik asit
+methacrylic acid | Metakrilik asit
+crotonic acid | Krotonik asit
+sorbic acid | Sorbik asit | Koruyucu
+malonic acid | Malonik asit
+glutaric acid | Glutarik asit
+adipic acid | Adipik asit | Naylon monomeri
+pimelic acid | Pimelik asit
+suberic acid | Suberik asit
+maleic acid | Maleik asit | cis izomer
+L-tartaric acid | L-Tartarik asit | Şarap taşı
+L-malic acid | L-Malik asit | Elma asidi
+glycolic acid | Glikolik asit
+glyoxylic acid | Glioksilik asit
+levulinic acid | Levulinik asit
+phenylacetic acid | Fenilasetik asit
+cinnamic acid | Sinamik asit
+phthalic acid | Ftalik asit
+terephthalic acid | Tereftalik asit | PET monomeri
+isophthalic acid | İzoftalik asit
+gallic acid | Gallik asit
+chloroacetic acid | Kloroasetik asit
+trichloroacetic acid | Trikloroasetik asit
+trifluoroacetic acid | Trifloroasetik asit
+mandelic acid | Mandelik asit
+4-aminobenzoic acid | p-Aminobenzoik asit (PABA)
+picolinic acid | Pikolinik asit
+mevalonic acid | Mevalonik asit
+ferulic acid | Ferulik asit
+caffeic acid | Kafeik asit
+p-coumaric acid | p-Kumarik asit
+sinapic acid | Sinapik asit
+shikimic acid | Şikimik asit
+quinic acid | Kinik asit
+chlorogenic acid | Klorojenik asit | Kahve
+
+## Esterler, laktonlar ve anhidritler
+methyl acetate | Metil asetat
+propyl acetate | Propil asetat
+butyl acetate | Bütil asetat
+isoamyl acetate | İzoamil asetat | Muz aroması
+benzyl acetate | Benzil asetat | Yasemin
+ethyl formate | Etil format
+methyl formate | Metil format
+ethyl butyrate | Etil bütirat | Ananas aroması
+methyl salicylate | Metil salisilat | Keklik üzümü yağı
+ethyl benzoate | Etil benzoat
+methyl benzoate | Metil benzoat
+dimethyl phthalate | Dimetil ftalat
+dibutyl phthalate | Dibütil ftalat
+bis(2-ethylhexyl) phthalate | Bis(2-etilhekzil) ftalat (DEHP) | Plastikleştirici
+ethyl lactate | Etil laktat
+gamma-butyrolactone | γ-Bütirolakton
+delta-valerolactone | δ-Valerolakton
+epsilon-caprolactone | ε-Kaprolakton
+coumarin | Kumarin
+acetic anhydride | Asetik anhidrit
+maleic anhydride | Maleik anhidrit
+phthalic anhydride | Ftalik anhidrit
+succinic anhydride | Süksinik anhidrit
+dimethyl carbonate | Dimetil karbonat
+ethylene carbonate | Etilen karbonat
+triacetin | Triasetin
+methyl methacrylate | Metil metakrilat | Pleksiglas monomeri
+vinyl acetate | Vinil asetat
+ethyl acetoacetate | Etil asetoasetat
+diethyl malonate | Dietil malonat
+
+## Azotlu bileşikler
+dimethylamine | Dimetilamin
+trimethylamine | Trimetilamin | Balık kokusu
+ethylamine | Etilamin
+diethylamine | Dietilamin
+triethylamine | Trietilamin
+propylamine | Propilamin
+isopropylamine | İzopropilamin
+butylamine | Bütilamin
+tert-butylamine | tert-Bütilamin
+ethylenediamine | Etilendiamin
+putrescine | Putresin
+cadaverine | Kadaverin
+spermidine | Spermidin
+spermine | Spermin
+hexamethylenediamine | Hekzametilendiamin | Naylon monomeri
+benzylamine | Benzilamin
+diphenylamine | Difenilamin
+N,N-dimethylaniline | N,N-Dimetilanilin
+p-toluidine | p-Toluidin
+p-phenylenediamine | p-Fenilendiamin
+pyrrolidine | Pirolidin
+piperidine | Piperidin
+piperazine | Piperazin
+morpholine | Morfolin
+1,4-diazabicyclo[2.2.2]octane | DABCO
+quinuclidine | Kinüklidin
+hexamethylenetetramine | Hekzametilentetramin
+formamide | Formamit
+N,N-dimethylformamide | N,N-Dimetilformamit (DMF)
+N,N-dimethylacetamide | N,N-Dimetilasetamit
+N-methyl-2-pyrrolidone | N-Metil-2-pirolidon (NMP)
+acetanilide | Asetanilit
+benzamide | Benzamit
+caprolactam | Kaprolaktam | Naylon 6 monomeri
+thiourea | Tiyoüre
+guanidine | Guanidin
+biuret | Biüret
+acetonitrile | Asetonitril
+propionitrile | Propiyonitril
+benzonitrile | Benzonitril
+malononitrile | Malononitril
+nitromethane | Nitrometan
+nitroethane | Nitroetan
+nitrobenzene | Nitrobenzen
+2,4-dinitrophenol | 2,4-Dinitrofenol
+picric acid | Pikrik asit
+hydroxylamine | Hidroksilamin
+hydrazine | Hidrazin
+phenylhydrazine | Fenilhidrazin
+azobenzene | Azobenzen
+methyl isocyanate | Metil izosiyanat
+phenyl isothiocyanate | Fenil izotiyosiyanat
+allyl isothiocyanate | Allil izotiyosiyanat | Hardal yağı
+melamine | Melamin
+
+## Kükürt ve fosfor bileşikleri
+methanethiol | Metantiyol
+ethanethiol | Etantiyol
+thiophenol | Tiyofenol
+dimethyl sulfide | Dimetil sülfür
+dimethyl disulfide | Dimetil disülfür
+dimethyl sulfoxide | Dimetil sülfoksit (DMSO)
+sulfolane | Sülfolan
+diallyl disulfide | Dialil disülfür | Sarımsak
+allicin | Allisin | Sarımsak
+carbon disulfide | Karbon disülfür
+methanesulfonic acid | Metansülfonik asit
+p-toluenesulfonic acid | p-Toluensülfonik asit
+benzenesulfonic acid | Benzensülfonik asit
+sulfanilic acid | Sülfanilik asit
+trimethyl phosphate | Trimetil fosfat
+triphenylphosphine | Trifenilfosfin
+triphenylphosphine oxide | Trifenilfosfin oksit
+tributyl phosphate | Tribütil fosfat
+
+## Heterohalkalı bileşikler (genişletilmiş)
+pyrazole | Pirazol
+oxazole | Oksazol
+isoxazole | İzoksazol
+thiazole | Tiyazol
+isothiazole | İzotiyazol
+1,2,4-triazole | 1,2,4-Triazol
+1H-1,2,3-triazole | 1,2,3-Triazol
+1H-tetrazole | Tetrazol
+pyridazine | Piridazin
+pyrazine | Pirazin
+1,3,5-triazine | 1,3,5-Triazin
+quinoline | Kinolin
+isoquinoline | İzokinolin
+acridine | Akridin
+quinoxaline | Kinoksalin
+quinazoline | Kinazolin
+cinnoline | Sinolin
+phthalazine | Ftalazin
+pteridine | Pteridin
+carbazole | Karbazol
+dibenzofuran | Dibenzofuran
+dibenzothiophene | Dibenzotiyofen
+benzofuran | Benzofuran
+benzothiophene | Benzotiyofen
+benzimidazole | Benzimidazol
+benzoxazole | Benzoksazol
+benzothiazole | Benzotiyazol
+indazole | İndazol
+indolizine | İndolizin
+xanthine | Ksantin
+hypoxanthine | Hipoksantin
+uric acid | Ürik asit
+theobromine | Teobromin | Kakao
+theophylline | Teofilin | Çay
+phenothiazine | Fenotiyazin
+phenoxazine | Fenoksazin
+porphine | Porfin
+aziridine | Aziridin
+azetidine | Azetidin
+2-methylpyridine | 2-Metilpiridin (α-Pikolin)
+2,6-lutidine | 2,6-Lutidin
+4-dimethylaminopyridine | 4-Dimetilaminopiridin (DMAP)
+2,2'-bipyridine | 2,2'-Bipiridin
+1,10-phenanthroline | 1,10-Fenantrolin
+2,2':6',2''-terpyridine | Terpiridin
+hydantoin | Hidantoin
+barbituric acid | Barbitürik asit
+alloxan | Alloksan
+isatin | İzatin
+oxindole | Oksindol
+2-pyrrolidone | 2-Pirolidon
+succinimide | Süksinimit
+phthalimide | Ftalimit
+maleimide | Maleimit
+saccharin | Sakarin | Tatlandırıcı
+acesulfame | Asesülfam | Tatlandırıcı
+
+## Endüstriyel kimyasallar ve monomerler
+phosgene | Fosgen
+toluene 2,4-diisocyanate | Toluen diizosiyanat (TDI) | Poliüretan
+4,4'-methylenediphenyl diisocyanate | Metilen difenil diizosiyanat (MDI) | Poliüretan
+chloroprene | Kloropren | Neopren monomeri
+lactide | Laktit | PLA monomeri
+glycolide | Glikolit
+styrene oxide | Stiren oksit
+methyl acrylate | Metil akrilat
+acrylamide | Akrilamit
+dimethyl terephthalate | Dimetil tereftalat
+pentaerythritol | Pentaeritritol
+trimethylolpropane | Trimetilolpropan
+neopentyl glycol | Neopentil glikol

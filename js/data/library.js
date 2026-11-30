@@ -204,11 +204,30 @@
       ],
     },
     {
-      id: 'ilac',
-      title: 'İlaçlar ve Doğal Ürünler',
+      id: 'dogal',
+      title: 'Doğal Ürünler',
       groups: [
         {
-          title: 'İlaçlar',
+          title: 'Tanınmış doğal ürünler',
+          items: [
+            ['Kafein', 'caffeine', 'Alkaloit'],
+            ['Nikotin', 'nicotine', 'Alkaloit'],
+            ['Kinin', 'quinine', 'Alkaloit'],
+            ['Kapsaisin', 'capsaicin', 'Acı biber'],
+            ['Artemisinin', 'artemisinin', 'Antimalaryal'],
+            ['Limonen', 'cid:440917', 'Terpen'],
+            ['Mentol', 'menthol', 'Terpen'],
+            ['β-Karoten', 'beta-carotene', 'Karotenoit'],
+          ],
+        },
+      ],
+    },
+    {
+      id: 'ilac',
+      title: 'İlaçlar',
+      groups: [
+        {
+          title: 'Sık kullanılan ilaçlar',
           items: [
             ['Aspirin', 'aspirin', 'Analjezik'],
             ['Parasetamol', 'acetaminophen', 'Analjezik'],
@@ -219,19 +238,6 @@
             ['Atorvastatin', 'atorvastatin', 'Statin'],
             ['Sildenafil', 'sildenafil', 'PDE5 inhibitörü'],
             ['Morfin', 'morphine', 'Opioid'],
-          ],
-        },
-        {
-          title: 'Doğal ürünler',
-          items: [
-            ['Kafein', 'caffeine', 'Alkaloit'],
-            ['Nikotin', 'nicotine', 'Alkaloit'],
-            ['Kinin', 'quinine', 'Alkaloit'],
-            ['Kapsaisin', 'capsaicin', 'Acı biber'],
-            ['Artemisinin', 'artemisinin', 'Antimalaryal'],
-            ['Limonen', 'cid:440917', 'Terpen'],
-            ['Mentol', 'menthol', 'Terpen'],
-            ['β-Karoten', 'beta-carotene', 'Karotenoit'],
           ],
         },
       ],

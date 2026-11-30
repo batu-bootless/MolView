@@ -168,6 +168,7 @@ button:disabled { cursor: not-allowed; opacity: 0.38; }
   text-transform: uppercase;
   color: var(--muted);
 }
+.lib-count { float: right; letter-spacing: 0; text-transform: none; font: 500 11px var(--font-mono); color: var(--accent-strong); }
 .panel-head input {
   width: 100%;
   height: 34px;
@@ -365,6 +366,120 @@ button:disabled { cursor: not-allowed; opacity: 0.38; }
   pointer-events: none;
 }
 .drop-overlay .muted { font: 400 13px var(--font-mono); }
+
+/* ---------- 3B / 2B görünüm ---------- */
+.view-switch {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  background: rgb(16 21 31 / 0.82);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  backdrop-filter: blur(8px);
+  z-index: 6;
+}
+.view-switch button {
+  height: 30px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  font-size: 12.5px;
+  font-weight: 500;
+}
+.view-switch button:not(:disabled):not([aria-pressed='true']):hover { background: var(--ink-3); }
+.view-switch button[aria-pressed='true'] { background: var(--accent); color: var(--accent-ink); }
+
+.formula-pane {
+  position: absolute;
+  inset: 0;
+  display: none;
+  flex-direction: column;
+  background: var(--ink-1);
+  z-index: 3;
+}
+.stage[data-view='2d'] .formula-pane,
+.stage[data-view='split'] .formula-pane { display: flex; }
+.stage[data-view='2d'] .formula-pane { padding-top: 54px; }
+.stage[data-view='2d'] :is(.viewer, .toolbar, .legend, .measure-hint, .hover-tip) { visibility: hidden; }
+.stage[data-view='split'] .viewer { right: 46%; }
+.stage[data-view='split'] .toolbar { right: calc(46% + 12px); }
+.stage[data-view='split'] .formula-pane { left: 54%; border-left: 1px solid var(--line); }
+.stage[data-view='split'] .measure-hint { left: 27%; }
+
+.formula-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--line);
+}
+.seg { display: flex; flex-wrap: wrap; gap: 4px; }
+.seg button {
+  height: 30px;
+  padding: 0 11px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--line);
+  background: var(--ink-0);
+  font-size: 12.5px;
+}
+.seg button:hover { border-color: var(--accent); }
+.seg button[aria-pressed='true'] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
+.formula-actions { display: flex; align-items: center; gap: 8px; }
+.formula-actions .check { font-size: 12.5px; }
+.btn.small { height: 30px; padding: 0 10px; font-size: 12.5px; }
+
+/* Ders kitabı sayfası: çizim her zaman beyaz kâğıt üzerinde */
+.formula-paper {
+  flex: 1;
+  min-height: 0;
+  margin: 14px;
+  padding: 18px;
+  overflow: auto;
+  border-radius: var(--radius);
+  background: #ffffff;
+  color: #151515;
+  display: grid;
+  place-items: center;
+}
+.formula-figure { margin: 0; display: grid; gap: 14px; justify-items: center; width: 100%; }
+.formula-figure svg { width: 100%; max-width: 640px; height: auto; max-height: 62vh; }
+.formula-figure figcaption { font-size: 15px; color: #333; text-align: center; }
+.formula-figure figcaption b { font: 600 17px var(--font-display); color: #111; margin-right: 6px; }
+.formula-figure figcaption sub, .formula-compare sub { font-size: 0.72em; }
+.formula-paper { container-type: inline-size; }
+.formula-compare {
+  display: grid;
+  grid-template-columns: 1.25fr 1fr 0.8fr;
+  width: 100%;
+  max-width: 900px;
+  border: 1px solid #9fb3c8;
+  color: #151515;
+}
+.fc-col { display: grid; grid-template-rows: auto 1fr; min-width: 0; }
+.fc-col + .fc-col { border-left: 1px solid #9fb3c8; }
+.fc-head {
+  padding: 8px 10px;
+  border-bottom: 1px solid #9fb3c8;
+  background: #e8f0f8;
+  font: 600 14px var(--font-display);
+  text-align: center;
+}
+.fc-cell { display: grid; place-items: center; padding: 14px; min-height: 160px; }
+.fc-cell svg { width: 100%; height: auto; max-height: 40vh; }
+.fc-cell.fname { font-size: 17px; text-align: center; align-content: center; }
+.fc-cell.fname span { display: block; margin-top: 4px; font-size: 13px; color: #555; }
+@container (max-width: 560px) {
+  .formula-compare { grid-template-columns: 1fr; }
+  .fc-col + .fc-col { border-left: 0; border-top: 1px solid #9fb3c8; }
+}
+.formula-msg { max-width: 46ch; text-align: center; color: #444; font-size: 14px; }
+.formula-note { margin: -4px 16px 12px; font-size: 12px; color: var(--warn); }
 
 /* ---------- Kartlar ---------- */
 .card {
@@ -628,6 +743,13 @@ kbd {
   .legend { font-size: 11px; }
   .lg-grad { min-width: 160px; }
   .measure-hint { white-space: normal; text-align: center; width: max-content; max-width: calc(100% - 24px); top: 58px; }
+  .stage[data-view='split'] { height: auto; }
+  .stage[data-view='split'] .viewer { position: relative; inset: auto; right: auto; height: 50svh; min-height: 300px; }
+  .stage[data-view='split'] .toolbar { right: 12px; }
+  .stage[data-view='split'] .formula-pane { position: relative; left: auto; border-left: 0; border-top: 1px solid var(--line); min-height: 50svh; }
+  .stage[data-view='2d'] { height: auto; min-height: 62svh; }
+  .stage[data-view='2d'] .formula-pane { position: relative; min-height: 62svh; }
+  .view-switch button { padding: 0 9px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

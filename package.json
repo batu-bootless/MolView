@@ -1,7 +1,7 @@
 {
   "name": "molekul3d",
   "productName": "Molekül3D",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Organik kimya ve biyokimya için 3B molekül görüntüleyici",
   "main": "electron/main.js",
   "private": true,
@@ -9,6 +9,7 @@
   "scripts": {
     "start": "electron .",
     "vendor": "node tools/vendor.js",
+    "build:library": "node tools/build_library.js",
     "build:pack": "node tools/build_pack.js",
     "pack:dir": "electron-builder --dir --publish never",
     "dist:win": "electron-builder --win --x64 --publish never",

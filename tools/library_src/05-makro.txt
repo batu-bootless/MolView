@@ -1,0 +1,128 @@
+@ makro | Makromoleküller (PDB)
+
+## Enzimler
+pdb:2LZM | T4 lizozimi | Bakteriyofaj enzimi
+pdb:2PTN | Tripsin (tripsinojen çalışması) | Serin proteaz
+pdb:5CHA | α-Kimotripsin | Serin proteaz
+pdb:7RSA | Ribonükleaz A | RNA yıkımı
+pdb:1A2P | Barnaz | Bakteri ribonükleazı
+pdb:7TIM | Triozfosfat izomeraz | Mükemmel enzim, TIM varili
+pdb:4AKE | Adenilat kinaz | Açık konformasyon
+pdb:1AKE | Adenilat kinaz (inhibitörlü) | Kapalı konformasyon
+pdb:3PGK | Fosfogliserat kinaz | Glikoliz
+pdb:4PFK | Fosfofruktokinaz | Glikolizin kontrol noktası
+pdb:1A49 | Pirüvat kinaz | Glikoliz
+pdb:6LDH | Laktat dehidrojenaz | Fermantasyon
+pdb:4MDH | Malat dehidrojenaz | Krebs döngüsü
+pdb:1CTS | Sitrat sentaz | Krebs döngüsü
+pdb:8RUC | RuBisCO | Karbon fiksasyonu
+pdb:3GRS | Glutatyon redüktaz
+pdb:2SOD | Süperoksit dismutaz | Cu,Zn enzimi
+pdb:7CAT | Katalaz | H₂O₂ yıkımı
+pdb:1BTL | β-Laktamaz TEM-1 | Antibiyotik direnci
+pdb:1EA5 | Asetilkolinesteraz | Sinir iletimi
+pdb:4DFR | Dihidrofolat redüktaz + metotreksat
+pdb:1ATP | Protein kinaz A + ATP
+pdb:1FIN | Siklin A–CDK2 | Hücre döngüsü
+pdb:1PPB | Trombin | Kan pıhtılaşması
+pdb:1BMF | ATP sentaz F1 | Moleküler motor
+pdb:2CPK | cAMP bağımlı protein kinaz
+
+## İlaç hedefleri ve kompleksler
+pdb:1IEP | Abl kinaz + imatinib | Lösemi ilacı
+pdb:1M17 | EGFR kinaz + erlotinib | Kanser ilacı
+pdb:1HWK | HMG-KoA redüktaz + atorvastatin | Kolesterol ilacı
+pdb:4COX | COX-2 + indometazin | Ağrı kesici hedefi
+pdb:1EQG | COX-1 + ibuprofen
+pdb:1HXW | HIV-1 proteaz + ritonavir
+pdb:1RTD | HIV-1 ters transkriptaz
+pdb:6LU7 | SARS-CoV-2 ana proteaz | COVID-19 ilaç hedefi
+pdb:7BV2 | SARS-CoV-2 RNA polimeraz + remdesivir
+pdb:1KZN | DNA giraz + klorobiyosin | Antibiyotik hedefi
+pdb:1FKB | FKBP12 + rapamisin
+pdb:3ERT | Östrojen reseptörü + 4-hidroksitamoksifen | Meme kanseri
+pdb:1A52 | Östrojen reseptörü + östradiol
+pdb:2PRG | PPAR-γ + rosiglitazon | Diyabet
+pdb:1DB1 | D vitamini reseptörü + kalsitriol
+pdb:1A28 | Progesteron reseptörü
+pdb:2RH1 | β2-adrenerjik reseptör | G proteinine bağlı reseptör
+
+## Taşıma, depolama ve sinyal proteinleri
+pdb:1GZX | Oksihemoglobin
+pdb:1A6M | Miyoglobin (yüksek çözünürlük)
+pdb:1AO6 | İnsan serum albümini | Kandaki taşıyıcı
+pdb:1RBP | Retinol bağlayan protein
+pdb:3CLN | Kalmodulin | Ca²⁺ algılayıcı
+pdb:1GCN | Glukagon | Peptit hormon
+pdb:1ZNI | İnsülin heksameri
+pdb:3HHR | Büyüme hormonu–reseptör kompleksi
+pdb:1F88 | Rodopsin | Görme reseptörü
+pdb:1C3W | Bakteriyorodopsin | Işıkla çalışan pompa
+
+## Yapısal ve motor proteinler
+pdb:1BKV | Kolajen üçlü sarmalı
+pdb:1ATN | Aktin–DNaz I
+pdb:1TUB | Tubulin | Mikrotübül birimi
+pdb:1JFF | Tubulin + taksol
+pdb:2MYS | Miyozin başı | Kas kasılması
+pdb:1BG2 | Kinezin | Moleküler motor
+pdb:1FNA | Fibronektin tip III modülü
+pdb:1TEN | Tenasin FN3 alanı
+
+## Zar proteinleri ve kanallar
+pdb:1K4C | KcsA potasyum kanalı (yüksek çözünürlük)
+pdb:2A79 | Kv1.2 voltaj kapılı K⁺ kanalı
+pdb:1FQY | Akuaporin-1 (elektron kristalografisi)
+pdb:1PRC | Fotosentetik tepkime merkezi
+pdb:1OCC | Sitokrom c oksidaz | Solunum zinciri
+pdb:2OAU | MscS mekanik duyarlı kanal
+
+## Gen düzenleme: protein–DNA kompleksleri
+pdb:1TUP | p53 tümör baskılayıcı + DNA
+pdb:1YCR | MDM2 + p53 peptidi
+pdb:1ZAA | Zif268 çinko parmak + DNA
+pdb:1LMB | Lambda baskılayıcı + operatör DNA
+pdb:1TRO | trp baskılayıcı + operatör DNA
+pdb:1CGP | CAP + DNA | Gen aktivatörü
+pdb:1YSA | GCN4 bZIP + DNA
+pdb:2ZTA | GCN4 lösin fermuarı
+pdb:1D66 | GAL4 + DNA
+pdb:1TAQ | Taq DNA polimeraz | PCR enzimi
+pdb:3KTQ | Klentaq polimeraz + DNA
+pdb:1MSW | T7 RNA polimeraz uzama kompleksi
+pdb:1AOI | Nükleozom çekirdek parçacığı
+
+## Bağışıklık ve virüs proteinleri
+pdb:1HZH | İnsan IgG1 antikoru
+pdb:1HSA | HLA-B27 | Antijen sunumu
+pdb:1AO7 | T hücre reseptörü–MHC kompleksi
+pdb:4HMG | İnfluenza hemaglutinini
+pdb:2HTY | İnfluenza nöraminidazı N1
+pdb:1AIK | HIV gp41 çekirdeği | Zar füzyonu
+pdb:6M0J | SARS-CoV-2 RBD + ACE2 | Hücreye giriş
+pdb:2PLV | Poliovirüs kapsidi
+pdb:1STM | Uydu panikum mozaik virüsü kapsidi
+pdb:1BV1 | Bet v 1 | Huş poleni alerjeni
+
+## Küçük ve model proteinler
+pdb:1L2Y | Trp-kafes | En küçük katlanan protein
+pdb:1VII | Villin başlık parçası
+pdb:1ENH | Engrailed homeodomeni
+pdb:2GB1 | Protein G B1 alanı
+pdb:1SHG | SH3 alanı
+pdb:4PTI | BPTI | Tripsin inhibitörü
+pdb:2PTC | Tripsin–BPTI kompleksi
+pdb:1BRS | Barnaz–barstar kompleksi
+pdb:2CI2 | Kimotripsin inhibitörü 2
+pdb:1QYS | Top7 | Tasarlanmış protein
+pdb:1GFL | Yeşil floresan protein (dimer)
+
+## Nükleik asitler (genişletilmiş)
+pdb:2DCG | Z-DNA | Sola dönük çift sarmal
+pdb:4TNA | tRNA-Phe (maya)
+pdb:1HMH | Çekiç başlı ribozim
+pdb:1D23 | B-DNA dekameri
+pdb:1KF1 | İnsan telomer G-kuadrupleksi
+pdb:3BNA | B-DNA dodekameri (EcoRI bölgesi)
+pdb:1RNA | RNA çift sarmalı
+pdb:2OIU | L1 ligaz ribozimi

@@ -48,11 +48,6 @@
     const i = Math.min(n - 1, Math.floor(t * n));
     return mix(stops[i], stops[i + 1], t * n - i);
   }
-  function isDark(hex) {
-    const n = toNum(hex);
-    const l = (0.2126 * ((n >> 16) & 255) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255)) / 255;
-    return l < 0.5;
-  }
   function elementColor(elem) {
     const map = (root.$3Dmol && $3Dmol.elementColors && $3Dmol.elementColors.Jmol) || {};
     return map[elem] ?? map[String(elem).toUpperCase()] ?? 0xff1493;
@@ -253,7 +248,7 @@
       }
       const styleKeys = ['rep', 'color', 'uniformColor', 'showH', 'showWater', 'ligands', 'pocket'];
       if (styleKeys.some(changed)) this.applyStyle();
-      if (['labels', 'bg', 'showH', 'showWater', 'rep', 'ligands'].some(changed)) this.applyLabels();
+      if (['labels', 'showH', 'showWater', 'rep', 'ligands'].some(changed)) this.applyLabels();
       if (['surface', 'surfaceOpacity', 'color', 'uniformColor', 'showH'].some(changed)) this.applySurface();
       this.v.render();
     }
@@ -433,13 +428,15 @@
     }
 
     /* ----- Etiketler ----- */
+    // addLabel'ın 4. parametresi (noshow) çizimi erteler: etiketlerin hepsi eklenince sahne bir kez
+    // çizilir (600 etiket: ~30 sn → ~60 ms). Koyu kutu + beyaz yazı her arka planda okunur,
+    // bu yüzden arka plan değişince etiketleri yeniden oluşturmak gerekmez.
     labelStyle() {
-      const dark = isDark(this.state.bg);
       return {
         fontSize: 12,
-        fontColor: dark ? '#ffffff' : '#111827',
-        backgroundColor: dark ? '#0b0f17' : '#ffffff',
-        backgroundOpacity: 0.55,
+        fontColor: '#ffffff',
+        backgroundColor: '#0b0f17',
+        backgroundOpacity: 0.62,
         borderThickness: 0,
         inFront: true,
         showBackground: true,
@@ -469,7 +466,7 @@
           const el = C.normElem(a.elem);
           let text = el;
           if (s.labels === 'number') text = I.isMacro ? a.atom : `${el}${a.index + 1}`;
-          v.addLabel(text, { ...base, position: pt(a) });
+          v.addLabel(text, { ...base, position: pt(a) }, undefined, true);
         }
       } else if (s.labels === 'residue' && I.isMacro) {
         const seen = new Map();
@@ -487,7 +484,7 @@
         const multiChain = I.chains.length > 1;
         for (const a of list) {
           const text = `${resn(a)}${a.resi}${multiChain && a.chain ? ':' + a.chain : ''}`;
-          v.addLabel(text, { ...base, fontSize: 11, position: pt(a) });
+          v.addLabel(text, { ...base, fontSize: 11, position: pt(a) }, undefined, true);
         }
       }
       if (truncated && this.cb.onNotice) {
@@ -504,7 +501,7 @@
           inFront: true,
           alignment: 'center',
           position: m.pos,
-        });
+        }, undefined, true);
       }
       v.render();
     }

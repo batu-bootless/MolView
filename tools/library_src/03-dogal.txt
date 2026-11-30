@@ -1,0 +1,218 @@
+@ dogal | Doğal Ürünler
+
+## Alkaloitler
+codeine | Kodein | Afyon alkaloidi
+thebaine | Tebain
+papaverine | Papaverin
+noscapine | Noskapin
+cocaine | Kokain | Tropan alkaloidi
+atropine | Atropin | Güzelavratotu
+scopolamine | Skopolamin
+hyoscyamine | Hiyosiyamin
+tropine | Tropin
+ephedrine | Efedrin
+pseudoephedrine | Psödoefedrin
+mescaline | Meskalin
+strychnine | Striknin
+brucine | Brusin
+quinidine | Kinidin
+cinchonine | Sinkonin
+reserpine | Reserpin
+vincristine | Vinkristin
+vinblastine | Vinblastin
+colchicine | Kolşisin | Gut tedavisi
+berberine | Berberin
+sanguinarine | Sanguinarin
+piperine | Piperin | Karabiber
+emetine | Emetin
+physostigmine | Fizostigmin
+galantamine | Galantamin
+huperzine A | Huperzin A
+lobeline | Lobelin
+sparteine | Sparteyin
+lupinine | Lupinin
+coniine | Koniin | Baldıran
+arecoline | Arekolin
+pilocarpine | Pilokarpin
+harmine | Harmin
+harmaline | Harmalin
+yohimbine | Yohimbin
+ergotamine | Ergotamin | Çavdar mahmuzu
+lysergic acid | Liserjik asit
+cytisine | Sitizin
+camptothecin | Kamptotesin
+tubocurarine | Tubokürarin | Kürar
+anabasine | Anabazin
+cathinone | Katinon
+muscarine | Muskarin | Mantar alkaloidi
+muscimol | Muskimol
+ibotenic acid | İbotenik asit
+caffeine
+nicotine
+morphine
+quinine
+capsaicin
+solanine | Solanin | Patates
+tomatine | Tomatin
+trigonelline | Trigonelin
+hordenine | Hordenin
+gramine | Gramin
+evodiamine | Evodiamin
+matrine | Matrin
+sinomenine | Sinomenin
+boldine | Boldin
+glaucine | Glausin
+
+## Terpenler ve terpenoitler
+alpha-pinene | α-Pinen | Çam
+beta-pinene | β-Pinen
+camphene | Kamfen
+beta-myrcene | Mirsen
+linalool | Linalool | Lavanta
+geraniol | Geraniol | Gül
+nerol | Nerol
+citronellol | Sitronellol
+eucalyptol | Ökaliptol (1,8-Sineol) | Okaliptüs
+alpha-terpineol | α-Terpineol
+borneol | Borneol
+fenchone | Fenkon | Rezene
+sabinene | Sabinen
+3-carene | 3-Karen
+alpha-phellandrene | α-Fellandren
+gamma-terpinene | γ-Terpinen
+terpinolene | Terpinolen
+beta-farnesene | β-Farnesen
+alpha-bisabolol | α-Bisabolol | Papatya
+beta-caryophyllene | β-Karyofilen | Karabiber
+alpha-humulene | α-Humulen | Şerbetçiotu
+zingiberene | Zingiberen | Zencefil
+santonin | Santonin
+nootkatone | Nootkaton | Greyfurt
+patchouli alcohol | Paçuli alkolü
+cedrol | Sedrol | Sedir
+valencene | Valensen | Portakal
+phytol | Fitol
+abietic acid | Abietik asit | Reçine
+lycopene | Likopen | Domates
+lutein | Lutein
+zeaxanthin | Zeaksantin
+astaxanthin | Astaksantin | Somon
+canthaxanthin | Kantaksantin
+crocetin | Krosetin | Safran
+bixin | Biksin
+ginkgolide B | Ginkgolit B
+forskolin | Forskolin
+steviol | Steviol
+stevioside | Steviyozit | Stevya
+glycyrrhizic acid | Glisirizik asit | Meyan kökü
+oleanolic acid | Oleanolik asit | Zeytin
+ursolic acid | Ursolik asit
+betulin | Betulin | Huş ağacı
+betulinic acid | Betulinik asit
+paclitaxel | Paklitaksel (Taksol) | Porsuk ağacı
+carnosol | Karnosol | Biberiye
+thujone | Tuyon | Pelin
+pulegone | Pulegon | Yarpuz
+perillaldehyde | Perillaldehit
+safranal | Safranal | Safran
+
+## Fenolikler ve flavonoitler
+quercetin | Kuersetin | Soğan
+kaempferol | Kempferol
+myricetin | Mirisetin
+luteolin | Luteolin
+apigenin | Apigenin | Papatya
+chrysin | Krisin
+naringenin | Naringenin | Greyfurt
+hesperetin | Hesperetin | Portakal
+hesperidin | Hesperidin
+naringin | Naringin
+rutin | Rutin
+catechin | Kateşin | Yeşil çay
+epicatechin | Epikateşin
+epigallocatechin gallate | Epigallokateşin gallat (EGCG) | Yeşil çay
+genistein | Genistein | Soya
+daidzein | Daidzein | Soya
+cyanidin | Siyanidin | Antosiyanidin
+delphinidin | Delfinidin
+pelargonidin | Pelargonidin
+malvidin | Malvidin | Kırmızı şarap
+resveratrol | Resveratrol | Üzüm
+pterostilbene | Pterostilben
+curcumin | Kurkumin | Zerdeçal
+gingerol | Gingerol | Zencefil
+shogaol | Şogaol
+rosmarinic acid | Rozmarinik asit | Biberiye
+ellagic acid | Ellajik asit | Nar
+salicin | Salisin | Söğüt
+arbutin | Arbutin
+hydroxytyrosol | Hidroksitirozol | Zeytinyağı
+oleuropein | Oleuropein | Zeytin
+tyrosol | Tirozol
+sesamol | Sesamol | Susam
+sesamin | Sesamin
+podophyllotoxin | Podofilotoksin
+coumestrol | Kumestrol
+silibinin | Silibinin | Deve dikeni
+emodin | Emodin
+aloe-emodin | Aloe-emodin
+juglone | Juglon | Ceviz
+plumbagin | Plumbajin
+lawsone | Lawson | Kına
+honokiol | Honokiol
+magnolol | Magnolol
+anethole | Anetol | Anason
+estragole | Estragol | Tarhun
+myristicin | Miristisin | Muskat
+safrole | Safrol
+apiole | Apiol | Maydanoz
+carnosic acid | Karnosik asit
+
+## Pigmentler ve boyalar
+alizarin | Alizarin | Kökboya
+purpurin | Purpurin
+indigo | İndigo | Çivit
+indirubin | İndirubin
+6,6'-dibromoindigo | Tyr moru (6,6'-dibromoindigo)
+hypericin | Hiperisin | Sarı kantaron
+chlorophyll b | Klorofil b
+ligand:BCL | Bakteriyoklorofil a
+beta-cryptoxanthin | β-Kriptoksantin
+capsanthin | Kapsantin | Kırmızı biber
+betanin | Betanin | Pancar
+carminic acid | Karminik asit | Karmin
+fluorescein | Floresein
+eosin Y | Eozin Y
+methylene blue | Metilen mavisi
+crystal violet | Kristal viyole | Gram boyası
+phenolphthalein | Fenolftalein | Asit-baz indikatörü
+methyl orange | Metil oranj | Asit-baz indikatörü
+bromothymol blue | Bromotimol mavisi | Asit-baz indikatörü
+congo red | Kongo kırmızısı
+rhodamine B | Rodamin B
+malachite green | Malakit yeşili
+mauveine A | Moveyin | İlk sentetik boya
+tartrazine | Tartrazin | Gıda boyası
+allura red AC | Allura kırmızısı | Gıda boyası
+brilliant blue FCF | Parlak mavi FCF | Gıda boyası
+
+## Doğal toksinler
+tetrodotoxin | Tetrodotoksin | Balon balığı
+saxitoxin | Saksitoksin | Kırmızı gelgit
+aflatoxin B1 | Aflatoksin B1 | Küf toksini
+ochratoxin A | Okratoksin A
+patulin | Patulin
+zearalenone | Zearalenon
+deoxynivalenol | Deoksinivalenol
+amygdalin | Amigdalin | Acı badem
+digitoxin | Digitoksin | Yüksük otu
+digoxin | Digoksin | Yüksük otu
+ouabain | Ouabain
+aconitine | Akonitin | Kurtboğan
+cicutoxin | Sikutoksin
+anatoxin-a | Anatoksin-a
+domoic acid | Domoik asit
+gossypol | Gosipol | Pamuk
+nodularin | Nodularin
+cantharidin | Kantaridin | Kınkanatlı böcek
+grayanotoxin I | Grayanotoksin I | Deli bal

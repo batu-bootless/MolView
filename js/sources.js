@@ -40,11 +40,22 @@
 
   const isAbort = (e) => e && e.name === 'AbortError';
 
+  const TIMEOUT_MS = 30000;
+  function withTimeout(signal) {
+    if (typeof AbortSignal === 'undefined' || !AbortSignal.timeout) return signal;
+    const t = AbortSignal.timeout(TIMEOUT_MS);
+    return signal && AbortSignal.any ? AbortSignal.any([signal, t]) : signal || t;
+  }
+
   async function http(url, { signal, method = 'GET', body } = {}) {
     let res;
     try {
-      res = await fetch(url, { signal, method, body });
+      res = await fetch(url, { signal: withTimeout(signal), method, body });
     } catch (err) {
+      if (signal && signal.aborted) throw err; // kullanıcı yeni bir arama başlattı
+      if (err && err.name === 'TimeoutError') {
+        throw new LookupError('Veri kaynağı yanıt vermedi (30 sn). Birazdan tekrar deneyin.', { network: true });
+      }
       if (isAbort(err)) throw err;
       throw new LookupError('Veri kaynağına ulaşılamadı. İnternet bağlantınızı kontrol edin.', { network: true });
     }
@@ -150,14 +161,38 @@
     return packIndex;
   }
 
+  // Parçalar (sNNN.json) ihtiyaç oldukça okunur; son birkaçı bellekte tutulur
+  const shardCache = new Map();
+  function loadShard(name) {
+    if (shardCache.has(name)) return shardCache.get(name);
+    const p = fetch(`${PACK_BASE}${name}.pak`)
+      .then(async (r) => {
+        if (!r.ok) return null;
+        const buf = new Uint8Array(await r.arrayBuffer());
+        let text;
+        if (buf[0] === 0x1f && buf[1] === 0x8b) {
+          // gzip: tarayıcının yerleşik açıcısıyla
+          const stream = new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'));
+          text = await new Response(stream).text();
+        } else {
+          text = new TextDecoder().decode(buf);
+        }
+        return JSON.parse(text);
+      })
+      .catch(() => null);
+    shardCache.set(name, p);
+    if (shardCache.size > 8) shardCache.delete(shardCache.keys().next().value);
+    return p;
+  }
+
   async function fromPack(key) {
     const idx = await loadPackIndex();
-    const entry = idx && idx.entries[key.toLowerCase()];
-    if (!entry) return null;
-    const res = await fetch(PACK_BASE + entry.file);
-    if (!res.ok) return null;
-    const data = await res.text();
-    return { kind: entry.kind, format: entry.format, data, meta: { ...entry.meta, offline: true } };
+    const ref = idx && idx.entries[key.toLowerCase()];
+    if (!ref) return null;
+    const shard = await loadShard(ref.s);
+    const rec = shard && shard[ref.id];
+    if (!rec) return null;
+    return { kind: ref.kind, format: ref.format, data: rec.data, data2d: rec.d2 || null, meta: { ...rec.meta, offline: true } };
   }
 
   async function packTitles() {
@@ -474,7 +509,28 @@
     return { local, remote };
   }
 
+  /* Açık formül çizimi için 2B koordinatlar (yoksa null; arayüz 3B'den izdüşüme düşer) */
+  async function load2D(entry, { signal } = {}) {
+    if (entry.data2d) return entry.data2d;
+    const m = entry.meta || {};
+    const p = m.props || {};
+    const tries = [];
+    if (m.cid) tries.push(`${PUG}/compound/cid/${m.cid}/record/SDF?record_type=2d`);
+    if (p.InChIKey) tries.push(`${PUG}/compound/inchikey/${encodeURIComponent(p.InChIKey)}/record/SDF?record_type=2d`);
+    if (p.SMILES) tries.push(`${CACTUS}/${encodeURIComponent(p.SMILES)}/file?format=sdf`);
+    for (const url of tries) {
+      try {
+        const text = await getText(url, { signal });
+        if (/V2000/.test(text)) return (entry.data2d = text);
+      } catch (e) {
+        if (isAbort(e)) throw e;
+      }
+    }
+    return null;
+  }
+
   M3D.Sources = {
+    load2D,
     resolve, autocomplete, loadFile, fromText, loadCID, loadName, loadSmiles, loadPDB, loadLigand,
     lookupDict, normalizeKey, looksLikeSmiles, LookupError, isAbort,
   };

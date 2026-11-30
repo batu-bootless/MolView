@@ -1,0 +1,283 @@
+@ biyokimya | Biyokimya
+
+## Amino asit türevleri ve peptitler
+L-ornithine | L-Ornitin | Üre döngüsü
+L-citrulline | L-Sitrülin | Üre döngüsü
+L-homocysteine | L-Homosistein
+L-cystine | L-Sistin | Disülfür köprüsü
+L-selenocysteine | L-Selenosistein | 21. amino asit
+L-pyrrolysine | L-Pirolizin | 22. amino asit
+levodopa | L-DOPA (Levodopa)
+L-carnitine | L-Karnitin
+creatine | Kreatin
+creatinine | Kreatinin
+phosphocreatine | Fosfokreatin
+beta-alanine | β-Alanin
+sarcosine | Sarkozin
+betaine | Betain
+glutathione | Glutatyon | Antioksidan tripeptit
+L-carnosine | Karnozin | Dipeptit
+anserine | Anserin
+ergothioneine | Ergotiyonein
+S-adenosylmethionine | S-Adenozilmetiyonin (SAM) | Metil vericisi
+S-adenosyl-L-homocysteine | S-Adenozilhomosistein
+L-homoserine | L-Homoserin
+trans-4-hydroxy-L-proline | 4-Hidroksiprolin | Kolajen
+L-kynurenine | L-Kinürenin
+5-hydroxytryptophan | 5-Hidroksitriptofan
+N-acetyl-L-glutamic acid | N-Asetilglutamat
+pyroglutamic acid | Piroglutamik asit
+aspartame | Aspartam | Tatlandırıcı dipeptit
+D-serine | D-Serin
+D-aspartic acid | D-Aspartik asit
+2-aminobutyric acid | α-Aminobütirik asit
+norleucine | Norlösin
+norvaline | Norvalin
+L-theanine | L-Teanin | Çay
+canavanine | Kanavanin
+mimosine | Mimozin
+glycylglycine | Glisilglisin | En basit dipeptit
+L-alanyl-L-alanine | Alanilalanin
+N-acetylcysteine | N-Asetilsistein
+taurine | Taurin
+gamma-glutamylcysteine | γ-Glutamilsistein
+3-methylhistidine | 3-Metilhistidin
+N-formylmethionine | N-Formilmetiyonin | Bakteride ilk amino asit
+L-ornithine | L-Ornitin
+
+## Karbonhidratlar (genişletilmiş)
+D-glyceraldehyde | D-Gliseraldehit | En basit aldoz
+dihydroxyacetone | Dihidroksiaseton | En basit ketoz
+D-erythrose | D-Eritroz
+D-threose | D-Treoz
+D-xylose | D-Ksiloz
+L-arabinose | L-Arabinoz
+D-lyxose | D-Liksoz
+D-ribulose | D-Ribuloz
+D-xylulose | D-Ksiluloz
+D-mannose | D-Mannoz
+D-allose | D-Alloz
+D-altrose | D-Altroz
+D-gulose | D-Guloz
+D-idose | D-İdoz
+D-talose | D-Taloz
+L-sorbose | L-Sorboz
+D-tagatose | D-Tagatoz
+D-psicose | D-Psikoz (Alluloz)
+L-fucose | L-Fukoz
+L-rhamnose | L-Ramnoz
+D-glucosamine | D-Glukozamin
+N-acetylglucosamine | N-Asetilglukozamin | Kitin birimi
+D-galactosamine | D-Galaktozamin
+N-acetylgalactosamine | N-Asetilgalaktozamin
+N-acetylneuraminic acid | N-Asetilnöraminik asit (Sialik asit)
+D-glucuronic acid | D-Glukuronik asit
+D-galacturonic acid | D-Galakturonik asit | Pektin birimi
+D-gluconic acid | D-Glukonik asit
+glucono-delta-lactone | Glukono-δ-lakton
+trehalose | Trehaloz
+isomaltose | İzomaltoz
+gentiobiose | Gentiyobiyoz
+melibiose | Melibiyoz
+turanose | Turanoz
+lactulose | Laktuloz
+raffinose | Rafinoz | Trisakkarit
+stachyose | Stakiyoz | Tetrasakkarit
+D-sedoheptulose | D-Sedoheptuloz
+methyl alpha-D-glucopyranoside | Metil α-D-glukopiranozit
+sucralose | Sukraloz | Tatlandırıcı
+2-deoxy-D-glucose | 2-Deoksi-D-glukoz
+alpha-cyclodextrin | α-Siklodekstrin
+maltotriose | Maltotrioz
+kojic acid | Kojik asit
+
+## Fosforlu şekerler ve metabolizma ara ürünleri
+glucose 1-phosphate | Glukoz-1-fosfat | Glikojen yıkımı
+fructose 6-phosphate | Fruktoz-6-fosfat | Glikoliz
+fructose 1,6-bisphosphate | Fruktoz-1,6-bisfosfat | Glikoliz
+glyceraldehyde 3-phosphate | Gliseraldehit-3-fosfat | Glikoliz
+dihydroxyacetone phosphate | Dihidroksiaseton fosfat | Glikoliz
+1,3-bisphosphoglycerate | 1,3-Bisfosfogliserat | Glikoliz
+3-phosphoglyceric acid | 3-Fosfogliserat | Glikoliz
+2-phosphoglyceric acid | 2-Fosfogliserat | Glikoliz
+phosphoenolpyruvate | Fosfoenolpirüvat | Glikoliz
+cis-aconitic acid | cis-Akonitik asit | Krebs döngüsü
+isocitric acid | İzositrik asit | Krebs döngüsü
+oxalosuccinic acid | Oksalosüksinik asit | Krebs döngüsü
+argininosuccinic acid | Argininosüksinik asit | Üre döngüsü
+carbamoyl phosphate | Karbamoil fosfat | Üre döngüsü
+acetoacetic acid | Asetoasetik asit | Keton cismi
+3-hydroxybutyric acid | β-Hidroksibütirik asit | Keton cismi
+6-phosphogluconic acid | 6-Fosfoglukonat | Pentoz fosfat yolu
+ribose 5-phosphate | Riboz-5-fosfat | Pentoz fosfat yolu
+ribulose 5-phosphate | Ribuloz-5-fosfat | Pentoz fosfat yolu
+xylulose 5-phosphate | Ksiluloz-5-fosfat | Pentoz fosfat yolu
+erythrose 4-phosphate | Eritroz-4-fosfat | Pentoz fosfat yolu
+sedoheptulose 7-phosphate | Sedoheptuloz-7-fosfat | Pentoz fosfat yolu
+ribulose 1,5-bisphosphate | Ribuloz-1,5-bisfosfat | Calvin döngüsü
+isopentenyl pyrophosphate | İzopentenil pirofosfat | İzoprenoit yolu
+dimethylallyl pyrophosphate | Dimetilallil pirofosfat | İzoprenoit yolu
+geranyl pyrophosphate | Geranil pirofosfat | İzoprenoit yolu
+farnesyl pyrophosphate | Farnezil pirofosfat | İzoprenoit yolu
+methylmalonic acid | Metilmalonik asit
+homogentisic acid | Homogentisik asit | Alkaptonüri
+phenylpyruvic acid | Fenilpirüvik asit | Fenilketonüri
+allantoin | Allantoin
+hippuric acid | Hippürik asit
+bilirubin | Bilirubin | Safra pigmenti
+biliverdin | Biliverdin
+porphobilinogen | Porfobilinojen | Hem sentezi
+5-aminolevulinic acid | δ-Aminolevulinik asit | Hem sentezi
+protoporphyrin IX | Protoporfirin IX
+glycerol 3-phosphate | Gliserol-3-fosfat
+phosphorylcholine | Fosfokolin
+UDP-glucose | UDP-Glukoz | Glikojen sentezi
+5-phosphoribosyl 1-pyrophosphate | PRPP | Nükleotit sentezi
+
+## Nükleozitler, nükleotitler ve kofaktörler
+guanosine | Guanozin
+cytidine | Sitidin
+uridine | Üridin
+thymidine | Timidin
+2'-deoxyadenosine | Deoksiadenozin
+2'-deoxyguanosine | Deoksiguanozin
+2'-deoxycytidine | Deoksisitidin
+inosine | İnozin
+xanthosine | Ksantozin
+pseudouridine | Psödoüridin
+5-methylcytosine | 5-Metilsitozin | Epigenetik
+N6-methyladenosine | N6-Metiladenozin
+adenosine monophosphate | AMP
+adenosine diphosphate | ADP
+guanosine monophosphate | GMP
+guanosine diphosphate | GDP
+guanosine triphosphate | GTP
+cytidine monophosphate | CMP
+cytidine triphosphate | CTP
+uridine monophosphate | UMP
+uridine diphosphate | UDP
+uridine triphosphate | UTP
+inosinic acid | İnozin monofosfat (IMP)
+deoxyadenosine triphosphate | dATP
+deoxyguanosine triphosphate | dGTP
+deoxycytidine triphosphate | dCTP
+thymidine triphosphate | dTTP
+cyclic GMP | cGMP | İkincil haberci
+NADH | NADH | İndirgenmiş koenzim
+NADP+ | NADP⁺
+NADPH | NADPH
+flavin mononucleotide | FMN
+ligand:ACO | Asetil-KoA | Krebs döngüsüne giriş
+ligand:SCA | Süksinil-KoA
+tetrahydrofolic acid | Tetrahidrofolat
+thiamine pyrophosphate | Tiamin pirofosfat (TPP)
+pyridoxal 5'-phosphate | Piridoksal fosfat (PLP)
+lipoic acid | Lipoik asit
+ubiquinone-10 | Ubikinon (Koenzim Q10)
+menaquinone | Menakinon (K2)
+plastoquinone | Plastokinon
+ligand:HEA | Hem A
+
+## Lipitler, yağ asitleri ve eikozanoitler
+arachidic acid | Araşidik asit
+behenic acid | Behenik asit
+lignoceric acid | Lignoserik asit
+palmitoleic acid | Palmitoleik asit
+elaidic acid | Elaidik asit | trans yağ asidi
+vaccenic acid | Vaksenik asit
+alpha-linolenic acid | α-Linolenik asit | ω-3
+gamma-linolenic acid | γ-Linolenik asit | ω-6
+arachidonic acid | Araşidonik asit | ω-6
+eicosapentaenoic acid | Eikozapentaenoik asit (EPA) | ω-3
+doconexent | Dokozahekzaenoik asit (DHA) | ω-3
+erucic acid | Erusik asit
+nervonic acid | Nervonik asit
+ricinoleic acid | Risinoleik asit
+prostaglandin E2 | Prostaglandin E2
+prostaglandin F2alpha | Prostaglandin F2α
+thromboxane A2 | Tromboksan A2
+leukotriene B4 | Lökotrien B4
+prostacyclin | Prostasiklin
+anandamide | Anandamit | Endokannabinoit
+2-arachidonoylglycerol | 2-Araşidonoilgliserol
+sphingosine | Sfingozin
+N-palmitoylsphingosine | Seramit
+sphingosine 1-phosphate | Sfingozin-1-fosfat
+tripalmitin | Tripalmitin | Trigliserit
+triolein | Triolein | Trigliserit
+1,2-dipalmitoyl-sn-glycerol | Diaçilgliserol
+1-palmitoyl-2-oleoyl-sn-glycero-3-phosphocholine | POPC | Fosfolipit
+platelet-activating factor | Trombosit aktive edici faktör
+farnesol | Farnezol
+geranylgeraniol | Geranilgeraniol
+
+## Steroitler
+lanosterol | Lanosterol | Kolesterol öncülü
+squalene | Skualen
+ergosterol | Ergosterol | Mantar zarı
+stigmasterol | Stigmasterol
+beta-sitosterol | β-Sitosterol
+campesterol | Kampesterol
+7-dehydrocholesterol | 7-Dehidrokolesterol | D vitamini öncülü
+cholic acid | Kolik asit | Safra asidi
+deoxycholic acid | Deoksikolik asit
+chenodeoxycholic acid | Kenodeoksikolik asit
+lithocholic acid | Litokolik asit
+glycocholic acid | Glikokolik asit
+taurocholic acid | Taurokolik asit
+pregnenolone | Pregnenolon | Steroit öncülü
+dehydroepiandrosterone | Dehidroepiandrosteron (DHEA)
+androstenedione | Androstenedion
+dihydrotestosterone | Dihidrotestosteron
+estrone | Östron
+estriol | Östriol
+aldosterone | Aldosteron
+corticosterone | Kortikosteron
+cortisone | Kortizon
+11-deoxycortisol | 11-Deoksikortizol
+calcitriol | Kalsitriol | Aktif D vitamini
+ergocalciferol | Ergokalsiferol (D2)
+calcifediol | Kalsifediol
+ecdysone | Ekdizon | Böcek hormonu
+cholesterol
+
+## Vitaminler (genişletilmiş)
+retinal | Retinal | Görme pigmenti
+retinoic acid | Retinoik asit
+nicotinamide | Nikotinamit (B3)
+pantothenic acid | Pantotenik asit (B5)
+pyridoxal | Piridoksal (B6)
+pyridoxamine | Piridoksamin (B6)
+dehydroascorbic acid | Dehidroaskorbik asit
+gamma-tocopherol | γ-Tokoferol
+menadione | Menadion (K3)
+menatetrenone | Menakinon-4
+choline | Kolin
+adenine
+ligand:B12 | Kobalamin (B12)
+
+## Sinyal molekülleri ve bitki hormonları
+tyramine | Tiramin
+octopamine | Oktopamin
+phenethylamine | Fenetilamin
+tryptamine | Triptamin
+triiodothyronine | Triiyodotironin (T3)
+indole-3-acetic acid | İndol-3-asetik asit (Oksin) | Bitki hormonu
+gibberellic acid | Giberellik asit | Bitki hormonu
+abscisic acid | Absisik asit | Bitki hormonu
+zeatin | Zeatin | Sitokinin
+kinetin | Kinetin | Sitokinin
+jasmonic acid | Jasmonik asit | Bitki hormonu
+brassinolide | Brassinolit | Bitki hormonu
+strigol | Strigol
+nitric oxide | Azot monoksit (NO) | Gaz sinyal molekülü
+hydrogen sulfide | Hidrojen sülfür
+inositol 1,4,5-trisphosphate | İnositol trifosfat (IP3) | İkincil haberci
+bombykol | Bombikol | İpek böceği feromonu
+JH III | Jüvenil hormon III
+L-glutamic acid
+L-aspartic acid
+dopamine
+noradrenaline | Noradrenalin
+histamine
+oleamide | Oleamit
