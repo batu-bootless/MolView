@@ -48,7 +48,8 @@ async function main() {
   for (const q of unique) {
     try {
       const r = await fetchEntry(q);
-      const ext = r.format === 'cif' ? 'cif' : r.format;
+      // .pdb uzantısı paketleyicide Windows hata ayıklama dosyası sanılıp dışlanır; eşdeğeri .ent kullanılır
+      const ext = r.format === 'pdb' ? 'ent' : r.format;
       const file = `${r.kind === 'macro' ? 'macro' : 'small'}/${slug(q)}.${ext}`;
       fs.writeFileSync(path.join(OUT, file), r.data);
       const meta = { ...r.meta, label: null };
