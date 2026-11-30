@@ -5,20 +5,18 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Molekül3D</title>
 <meta name="description" content="Organik kimya ve biyokimya için 3 boyutlu molekül görüntüleyici: PubChem ve Protein Data Bank'tan yapı arayın, döndürün, ölçün.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&family=Sora:wght@500;600;700&display=swap">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; worker-src 'self' blob:; connect-src 'self' https://pubchem.ncbi.nlm.nih.gov https://files.rcsb.org https://data.rcsb.org https://cactus.nci.nih.gov">
+<link rel="stylesheet" href="css/fonts.css">
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
 <div class="app">
   <header class="topbar">
     <div class="brand">
-      <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
-        <path d="M16 3 27.3 9.5v13L16 29 4.7 22.5v-13Z" fill="none" stroke="currentColor" stroke-width="1.6"/>
-        <circle cx="16" cy="3.4" r="2.6" class="a1"/><circle cx="27" cy="22.4" r="2.6" class="a2"/><circle cx="5" cy="22.4" r="2.6" class="a3"/>
-        <circle cx="16" cy="16" r="3.4" class="a4"/>
-      </svg>
+      <span class="brand-tile"><svg class="brand-mark" viewBox="6 2 88 96" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="7.88" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M50 10 L84.6 30 L84.6 70 L50 90 L15.4 70 L15.4 30 Z"/>
+        <path d="M50 27.1 L69.8 38.6 L69.8 61.4 L50 72.9"/>
+      </svg></span>
       <span class="brand-name">Molekül<span>3D</span></span>
     </div>
 
@@ -38,7 +36,7 @@
     </form>
 
     <div class="top-actions">
-      <label class="btn ghost" for="file-input" title="PDB, SDF, MOL, MOL2, XYZ veya CIF dosyası aç">
+      <label class="btn ghost" for="file-input" id="open-file-btn" title="PDB, SDF, MOL, MOL2, XYZ veya CIF dosyası aç (Ctrl+O)">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19h16M12 4v11m0 0-4-4m4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" transform="rotate(180 12 11.5)"/></svg>
         <span>Dosya aç</span>
       </label>
@@ -70,7 +68,10 @@
       <button type="button" class="icon-btn" id="btn-full" title="Tam ekran" aria-label="Tam ekran">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
       </button>
-      <button type="button" class="icon-btn" id="btn-shot" title="Ekran görüntüsü (PNG)" aria-label="Ekran görüntüsü al">
+      <button type="button" class="icon-btn" id="btn-export" title="Yapıyı dosyaya kaydet (Ctrl+E)" aria-label="Yapıyı dışa aktar">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0-4-4m4 4 4-4M4 19h16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+      <button type="button" class="icon-btn" id="btn-shot" title="Ekran görüntüsü (Ctrl+Shift+S)" aria-label="Ekran görüntüsü al">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><circle cx="12" cy="13" r="3.4" fill="none" stroke="currentColor" stroke-width="1.7"/></svg>
       </button>
     </div>
@@ -187,13 +188,30 @@
 <dialog id="shot-dialog" class="shot-dialog">
   <img id="shot-img" alt="Molekülün ekran görüntüsü">
   <div class="shot-actions">
-    <span class="muted">Görüntüye sağ tıklayıp kaydedebilirsiniz.</span>
+    <span class="muted web-only">Görüntüye sağ tıklayıp kaydedebilirsiniz.</span>
     <a id="shot-download" class="btn primary" href="#">PNG indir</a>
     <button type="button" id="shot-close" class="btn ghost">Kapat</button>
   </div>
 </dialog>
 
-<script src="https://cdn.jsdelivr.net/npm/3dmol@2.5.5/build/3Dmol-min.js"></script>
+<dialog id="help-dialog" class="help-dialog" aria-labelledby="help-title">
+  <h2 id="help-title">Klavye kısayolları</h2>
+  <dl class="keys">
+    <div><dt><kbd>Ctrl</kbd> <kbd>O</kbd></dt><dd>Yapı dosyası aç</dd></div>
+    <div><dt><kbd>Ctrl</kbd> <kbd>F</kbd> · <kbd>/</kbd></dt><dd>Molekül ara</dd></div>
+    <div><dt><kbd>Ctrl</kbd> <kbd>E</kbd></dt><dd>Yapıyı dışa aktar</dd></div>
+    <div><dt><kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>S</kbd></dt><dd>Görüntüyü PNG kaydet</dd></div>
+    <div><dt><kbd>Ctrl</kbd> <kbd>L</kbd></dt><dd>Kütüphane panelini gizle/göster</dd></div>
+    <div><dt><kbd>R</kbd> · <kbd>Home</kbd></dt><dd>Görünümü sıfırla</dd></div>
+    <div><dt><kbd>Boşluk</kbd> · <kbd>Ctrl</kbd> <kbd>D</kbd></dt><dd>Otomatik döndür</dd></div>
+    <div><dt><kbd>Esc</kbd></dt><dd>Ölçüm modundan çık</dd></div>
+    <div><dt>Fare</dt><dd>Sol: döndür · Sağ / Ctrl+sol: kaydır · Tekerlek: yakınlaştır</dd></div>
+    <div><dt><kbd>F11</kbd></dt><dd>Tam ekran</dd></div>
+  </dl>
+  <div class="shot-actions"><button type="button" id="help-close" class="btn ghost">Kapat</button></div>
+</dialog>
+
+<script src="vendor/3Dmol-min.js"></script>
 <script src="js/data/library.js"></script>
 <script src="js/data/chem.js"></script>
 <script src="js/sources.js"></script>

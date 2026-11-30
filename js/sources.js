@@ -348,14 +348,18 @@
     xyz: 'xyz', cif: 'cif', mmcif: 'cif', pqr: 'pqr', gro: 'gro',
   };
 
-  async function loadFile(file) {
-    const ext = (file.name.split('.').pop() || '').toLowerCase();
+  function fromText(name, data) {
+    const ext = (String(name).split('.').pop() || '').toLowerCase();
     const format = FILE_FORMATS[ext];
     if (!format) {
       throw new LookupError(`“.${ext}” biçimi desteklenmiyor. PDB, SDF, MOL, MOL2, XYZ veya CIF dosyası seçin.`);
     }
-    const data = await file.text();
-    return { kind: 'auto', format, data, meta: { source: 'Yerel dosya', title: file.name } };
+    return { kind: 'auto', format, data, meta: { source: 'Yerel dosya', title: name } };
+  }
+
+  async function loadFile(file) {
+    fromText(file.name, ''); // biçimi okumadan önce doğrula
+    return fromText(file.name, await file.text());
   }
 
   /* ---------- Ana çözümleyici ---------- */
@@ -471,7 +475,7 @@
   }
 
   M3D.Sources = {
-    resolve, autocomplete, loadFile, loadCID, loadName, loadSmiles, loadPDB, loadLigand,
+    resolve, autocomplete, loadFile, fromText, loadCID, loadName, loadSmiles, loadPDB, loadLigand,
     lookupDict, normalizeKey, looksLikeSmiles, LookupError, isAbort,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = M3D.Sources;

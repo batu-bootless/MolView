@@ -3,6 +3,8 @@
   'use strict';
   const M3D = window.M3D;
   const { Sources, CHEM: C } = M3D;
+  const desktop = window.desktop || null; // Electron köprüsü (tarayıcıda yok)
+  if (desktop) document.body.classList.add('is-desktop');
 
   const $ = (sel, el = document) => el.querySelector(sel);
   const $$ = (sel, el = document) => [...el.querySelectorAll(sel)];
@@ -56,7 +58,24 @@
   });
   els.stage.addEventListener('mouseleave', () => (els.tip.hidden = true));
 
-  const viewer = new M3D.MolViewer(els.viewer, {
+  let viewer;
+  try {
+    viewer = createViewer();
+  } catch (e) {
+    console.error(e);
+    els.stage.innerHTML = `
+      <div class="gl-error">
+        <h2>3B grafik başlatılamadı</h2>
+        <p>Bu bilgisayarda WebGL kullanılamıyor. Ekran kartı sürücünüzü güncelleyip uygulamayı yeniden başlatın.
+        Uzak Masaüstü veya sanal makinede çalışıyorsanız uygulamayı doğrudan bilgisayarda açmayı deneyin.</p>
+      </div>`;
+    return;
+  }
+
+  function createViewer() {
+    const probe = document.createElement('canvas');
+    if (!(probe.getContext('webgl2') || probe.getContext('webgl'))) throw new Error('WebGL yok');
+    return new M3D.MolViewer(els.viewer, {
     onHover: (atom) => {
       els.tip.innerHTML = atomTooltip(atom);
       els.tip.hidden = false;
@@ -66,7 +85,8 @@
     onBusy: (on, text) => setBusy(on, text),
     onNotice: (msg, kind) => toast(msg, kind),
     onMeasure: renderMeasure,
-  });
+    });
+  }
 
   function placeTip() {
     const r = els.stage.getBoundingClientRect();
@@ -151,6 +171,69 @@
     }
   }
 
+  function showText(name, text) {
+    try {
+      show(Sources.fromText(name, text), null);
+    } catch (e) {
+      toast(e.message || 'Dosya okunamadı.', 'error');
+    }
+  }
+
+  async function openFileDialog() {
+    if (!desktop) {
+      els.file.click();
+      return;
+    }
+    try {
+      const f = await desktop.openFile();
+      if (f) showText(f.name, f.text);
+    } catch (e) {
+      toast(`Dosya açılamadı: ${e.message}`, 'error');
+    }
+  }
+
+  function safeName() {
+    const m = current ? current.entry.meta : {};
+    return (m.label || m.pdbId || m.title || 'molekul').replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '') || 'molekul';
+  }
+
+  /* Masaüstünde kaydetme diyaloğu, tarayıcıda indirme bağlantısı */
+  async function saveOutput({ name, text, dataUrl, filterName, ext }) {
+    if (desktop) {
+      try {
+        const saved = await desktop.saveFile({ defaultName: name, text, dataUrl, filters: [{ name: filterName, extensions: [ext] }] });
+        if (saved) toast(`Kaydedildi: ${saved}`);
+      } catch (e) {
+        toast(`Kaydedilemedi: ${e.message}`, 'error');
+      }
+      return;
+    }
+    const a = document.createElement('a');
+    a.href = dataUrl || URL.createObjectURL(new Blob([text], { type: 'text/plain' }));
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  }
+
+  const EXPORT_EXT = { sdf: ['sdf', 'SDF yapı dosyası'], pdb: ['pdb', 'PDB yapı dosyası'], cif: ['cif', 'mmCIF yapı dosyası'], mol2: ['mol2', 'MOL2 yapı dosyası'], xyz: ['xyz', 'XYZ koordinat dosyası'], pqr: ['pqr', 'PQR dosyası'], gro: ['gro', 'GRO dosyası'] };
+  function exportStructure() {
+    if (!current) return toast('Önce bir yapı açın.', 'error');
+    const [ext, filterName] = EXPORT_EXT[current.entry.format] || ['txt', 'Metin dosyası'];
+    saveOutput({ name: `${safeName()}.${ext}`, text: current.entry.data, filterName, ext });
+  }
+
+  function saveImage() {
+    if (!current) return toast('Önce bir yapı açın.', 'error');
+    saveOutput({ name: `${safeName()}.png`, dataUrl: viewer.screenshot(), filterName: 'PNG görüntüsü', ext: 'png' });
+  }
+
+  function toggleLibrary() {
+    if (window.matchMedia('(max-width: 1180px)').matches) document.body.classList.toggle('lib-open');
+    else document.body.classList.toggle('lib-collapsed');
+    requestAnimationFrame(() => viewer.v.resize());
+  }
+
   function show(entry, query) {
     let info;
     try {
@@ -182,10 +265,15 @@
     return body + charge;
   }
 
+  // PDB başlıkları BÜYÜK HARFLE gelir; kısaltmaları ve kodları koruyarak cümle düzenine çevir
+  const KEEP_UPPER = new Set(['DNA', 'RNA', 'TRNA', 'MRNA', 'HIV', 'ATP', 'ADP', 'NAD', 'NADH', 'FAD', 'GFP', 'NMR', 'KCSA', 'AQP1', 'IGG', 'II', 'III', 'IV', 'VI', 'B-DNA', 'Z-DNA', 'HLA', 'MHC', 'PH']);
   function sentenceCase(t) {
     if (!t || t !== t.toUpperCase()) return t;
-    const s = t.toLowerCase();
-    return s.charAt(0).toUpperCase() + s.slice(1);
+    const out = t.toLowerCase().replace(/[\p{L}\p{N}][\p{L}\p{N}-]*/gu, (w) => {
+      const up = w.toUpperCase();
+      return KEEP_UPPER.has(up) || /\d/.test(w) ? up : w;
+    });
+    return out.charAt(0).toUpperCase() + out.slice(1);
   }
 
   function prop(label, value, unit = '') {
@@ -232,7 +320,7 @@
         </div>
         <dl class="props">
           ${prop('Yöntem', esc(C.METHODS[m.method] || m.method || ''))}
-          ${prop('Çözünürlük', m.resolution ? num(m.resolution, 2) : '', m.resolution ? 'Å' : '')}
+          ${prop('Çözünürlük', m.resolution ? Number(m.resolution).toLocaleString('tr-TR', { minimumFractionDigits: 1, maximumFractionDigits: 2 }) : '', m.resolution ? 'Å' : '')}
           ${prop('Yayın yılı', esc(m.released || ''))}
           ${prop('Zincir', info.chains.length)}
           ${prop('Kalıntı', num(info.residueCount, 0))}
@@ -497,14 +585,21 @@
   $('#btn-shot').addEventListener('click', () => {
     if (!current) return;
     const uri = viewer.screenshot();
-    const name = (current.entry.meta.label || current.entry.meta.title || 'molekul').replace(/[^\p{L}\p{N}]+/gu, '-');
     $('#shot-img').src = uri;
     const a = $('#shot-download');
     a.href = uri;
-    a.download = `${name}.png`;
+    a.download = `${safeName()}.png`;
     els.shotDialog.showModal();
   });
+  $('#shot-download').addEventListener('click', (e) => {
+    if (!desktop) return;
+    e.preventDefault();
+    saveOutput({ name: `${safeName()}.png`, dataUrl: $('#shot-img').src, filterName: 'PNG görüntüsü', ext: 'png' });
+    els.shotDialog.close();
+  });
   $('#shot-close').addEventListener('click', () => els.shotDialog.close());
+  $('#btn-export').addEventListener('click', exportStructure);
+  $('#help-close').addEventListener('click', () => $('#help-dialog').close());
 
   /* ---------- Arama ve öneriler ---------- */
   let suggCtrl = null;
@@ -594,6 +689,11 @@
   });
 
   /* ---------- Dosya ---------- */
+  $('#open-file-btn').addEventListener('click', (e) => {
+    if (!desktop) return;
+    e.preventDefault();
+    openFileDialog();
+  });
   els.file.addEventListener('change', () => {
     loadFile(els.file.files[0]);
     els.file.value = '';
@@ -690,7 +790,7 @@
   });
 
   /* ---------- Mobil kütüphane çekmecesi ---------- */
-  $('#toggle-library').addEventListener('click', () => document.body.classList.toggle('lib-open'));
+  $('#toggle-library').addEventListener('click', toggleLibrary);
   $('#lib-scrim').addEventListener('click', () => document.body.classList.remove('lib-open'));
 
   /* ---------- Klavye kısayolları ---------- */
@@ -699,6 +799,10 @@
     if (e.key === 'Escape') {
       if (viewer.measure.mode) viewer.setMeasureMode(null);
       document.body.classList.remove('lib-open');
+    }
+    if (e.key === 'F1' && !desktop) {
+      e.preventDefault();
+      $('#help-dialog').showModal();
     }
     if (typing || e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.key === '/') {
@@ -718,5 +822,29 @@
   renderRecent();
   renderMeasure({ mode: null, picked: 0, need: 0, items: [] });
   syncControls();
-  loadQuery('Kafein', 'auto');
+
+  /* ---------- Masaüstü menüsü ve dosya ilişkilendirme ---------- */
+  if (desktop) {
+    const actions = {
+      open: openFileDialog,
+      'focus-search': () => {
+        els.input.focus();
+        els.input.select();
+      },
+      'save-image': saveImage,
+      'export-structure': exportStructure,
+      reset: () => viewer.reset(),
+      spin: () => update({ spin: !viewer.state.spin }),
+      'toggle-library': toggleLibrary,
+      shortcuts: () => $('#help-dialog').showModal(),
+    };
+    desktop.onMenu((a) => actions[a] && actions[a]());
+    desktop.onOpenFile((f) => showText(f.name, f.text));
+  }
+
+  (async () => {
+    const pending = desktop ? await desktop.takePendingFile().catch(() => null) : null;
+    if (pending) showText(pending.name, pending.text);
+    else loadQuery('Kafein', 'auto');
+  })();
 })();
