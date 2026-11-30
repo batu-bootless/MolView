@@ -1,0 +1,644 @@
+/*
+ * MolViewer: 3Dmol.js üzerinde gösterim, renklendirme, yüzey, etiket ve
+ * ölçüm mantığını toplayan sınıf. Arayüzden bağımsızdır; app.js kullanır.
+ */
+(function (root) {
+  'use strict';
+  const M3D = (root.M3D = root.M3D || {});
+  const C = M3D.CHEM;
+
+  const POLYMER_REPS = new Set(['cartoon', 'cartoon-sc', 'trace']);
+  const BACKBONE = new Set(['N', 'C', 'O', 'OXT']);
+  const MAX_LABELS = 800;
+
+  const DEFAULTS = {
+    rep: 'ballstick',
+    color: 'element',
+    uniformColor: '#7fb2ff',
+    surface: 'none',
+    surfaceOpacity: 0.7,
+    showH: true,
+    showWater: false,
+    ligands: true,
+    pocket: false,
+    labels: 'none',
+    spin: false,
+    bg: '#0b0f17',
+  };
+
+  const RAINBOW = ['#3a5bff', '#00b8ff', '#22cf74', '#ffd31a', '#ff3b30'];
+  const BFACTOR = ['#3a5bff', '#f4f6fb', '#ff3b30'];
+  const HYDRO = ['#1f8fff', '#f4f6fb', '#ff8a1f'];
+
+  const toNum = (c) => (typeof c === 'number' ? c : parseInt(String(c).replace('#', ''), 16));
+  const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+  function mix(a, b, t) {
+    a = toNum(a);
+    b = toNum(b);
+    const ch = (s) => {
+      const x = (a >> s) & 255;
+      const y = (b >> s) & 255;
+      return Math.round(x + (y - x) * t);
+    };
+    return (ch(16) << 16) | (ch(8) << 8) | ch(0);
+  }
+  function ramp(t, stops) {
+    t = clamp(Number.isFinite(t) ? t : 0, 0, 1);
+    const n = stops.length - 1;
+    const i = Math.min(n - 1, Math.floor(t * n));
+    return mix(stops[i], stops[i + 1], t * n - i);
+  }
+  function isDark(hex) {
+    const n = toNum(hex);
+    const l = (0.2126 * ((n >> 16) & 255) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255)) / 255;
+    return l < 0.5;
+  }
+  function elementColor(elem) {
+    const map = (root.$3Dmol && $3Dmol.elementColors && $3Dmol.elementColors.Jmol) || {};
+    return map[elem] ?? map[String(elem).toUpperCase()] ?? 0xff1493;
+  }
+  const resn = (a) => (a.resn || '').trim().toUpperCase();
+  const isWater = (a) => C.WATER.has(resn(a));
+  const isHydrogen = (a) => a.elem === 'H' || a.elem === 'D';
+  const resKey = (a) => `${a.chain}|${a.resi}|${a.inscode || ''}`;
+
+  function percentile(sorted, p) {
+    if (!sorted.length) return 0;
+    return sorted[Math.min(sorted.length - 1, Math.max(0, Math.round((sorted.length - 1) * p)))];
+  }
+
+  /* Yüklenen yapının özeti: polimer mi, zincirler, ligandlar, elementler… */
+  function analyze(atoms) {
+    const elements = {};
+    const chainRanges = new Map();
+    const residues = new Set();
+    const ligands = new Map();
+    const waters = new Set();
+    const bvals = [];
+    let hasProtein = false;
+    let hasNucleic = false;
+    let hasH = false;
+    let bondEnds = 0;
+
+    for (const a of atoms) {
+      const el = C.normElem(a.elem);
+      elements[el] = (elements[el] || 0) + 1;
+      if (el === 'H' || el === 'D') hasH = true;
+      bondEnds += a.bonds ? a.bonds.length : 0;
+      const rn = resn(a);
+      if (!rn) continue;
+      if (C.WATER.has(rn)) {
+        waters.add(resKey(a));
+        continue;
+      }
+      if (typeof a.b === 'number') bvals.push(a.b);
+      if (a.hetflag) {
+        let L = ligands.get(rn);
+        if (!L) ligands.set(rn, (L = { resn: rn, instances: new Set(), atoms: 0 }));
+        L.instances.add(resKey(a));
+        L.atoms++;
+      } else {
+        if (C.AMINO[rn]) hasProtein = true;
+        else if (C.NUCLEIC[rn]) hasNucleic = true;
+        residues.add(resKey(a));
+        let r = chainRanges.get(a.chain);
+        if (!r) chainRanges.set(a.chain, (r = { min: Infinity, max: -Infinity }));
+        if (a.resi < r.min) r.min = a.resi;
+        if (a.resi > r.max) r.max = a.resi;
+      }
+    }
+
+    const isMacro = (hasProtein || hasNucleic) && residues.size >= 2;
+    const ligandList = [...ligands.values()]
+      .map((L) => {
+        const per = Math.round(L.atoms / L.instances.size);
+        return { resn: L.resn, count: L.instances.size, atoms: per, ion: per === 1 };
+      })
+      .sort((x, y) => y.atoms - x.atoms);
+    bvals.sort((x, y) => x - y);
+    const chains = [...chainRanges.keys()];
+
+    return {
+      atomCount: atoms.length,
+      bondCount: Math.round(bondEnds / 2),
+      elements,
+      hasH,
+      hasProtein,
+      hasNucleic,
+      isMacro,
+      chains,
+      chainIndex: new Map(chains.map((c, i) => [c, i])),
+      chainRanges,
+      residueCount: residues.size,
+      ligands: isMacro ? ligandList : [],
+      ligandResns: isMacro ? ligandList.map((l) => l.resn) : [],
+      ionResns: new Set(ligandList.filter((l) => l.ion).map((l) => l.resn)),
+      waterCount: waters.size,
+      bRange: bvals.length > 1 && bvals[bvals.length - 1] > bvals[0]
+        ? [percentile(bvals, 0.02), percentile(bvals, 0.98)]
+        : null,
+    };
+  }
+
+  /* ---------- Vektör yardımcıları (ölçüm) ---------- */
+  const sub = (a, b) => [a.x - b.x, a.y - b.y, a.z - b.z];
+  const dot = (u, v) => u[0] * v[0] + u[1] * v[1] + u[2] * v[2];
+  const cross = (u, v) => [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+  const norm = (u) => Math.hypot(u[0], u[1], u[2]);
+  const pt = (a) => ({ x: a.x, y: a.y, z: a.z });
+  const mid = (...ps) => ({
+    x: ps.reduce((s, p) => s + p.x, 0) / ps.length,
+    y: ps.reduce((s, p) => s + p.y, 0) / ps.length,
+    z: ps.reduce((s, p) => s + p.z, 0) / ps.length,
+  });
+  const DEG = 180 / Math.PI;
+
+  function distance(a, b) {
+    return norm(sub(a, b));
+  }
+  function angle(a, b, c) {
+    const u = sub(a, b);
+    const v = sub(c, b);
+    return Math.acos(clamp(dot(u, v) / (norm(u) * norm(v)), -1, 1)) * DEG;
+  }
+  function dihedral(a, b, c, d) {
+    const b0 = sub(a, b);
+    const b1 = sub(c, b);
+    const b2 = sub(d, c);
+    const n1 = norm(b1);
+    const e1 = [b1[0] / n1, b1[1] / n1, b1[2] / n1];
+    const v = b0.map((x, i) => x - dot(b0, e1) * e1[i]);
+    const w = b2.map((x, i) => x - dot(b2, e1) * e1[i]);
+    return Math.atan2(dot(cross(e1, v), w), dot(v, w)) * DEG;
+  }
+
+  const MEASURE_NEED = { distance: 2, angle: 3, dihedral: 4 };
+  const MEASURE_COLOR = '#ffd166';
+
+  class MolViewer {
+    constructor(el, callbacks = {}) {
+      this.el = el;
+      this.cb = callbacks;
+      this.state = { ...DEFAULTS };
+      this.v = $3Dmol.createViewer(el, { backgroundColor: this.state.bg, antialias: true, hoverDuration: 40 });
+      this.model = null;
+      this.info = null;
+      this.fn = {};
+      this.surf = { id: null, key: null, token: 0 };
+      this.pocketKeys = null;
+      this.measure = { mode: null, picks: [], pickShapes: [], items: [], seq: 0 };
+      if (typeof ResizeObserver !== 'undefined') {
+        new ResizeObserver(() => {
+          this.v.resize();
+          this.v.render();
+        }).observe(el);
+      }
+    }
+
+    /* ----- Yükleme ----- */
+    load(entry) {
+      const v = this.v;
+      v.removeAllModels();
+      v.removeAllSurfaces();
+      v.removeAllShapes();
+      v.removeAllLabels();
+      this.surf = { id: null, key: null, token: this.surf.token + 1 };
+      this.pocketKeys = null;
+      this.measure = { mode: this.measure.mode, picks: [], pickShapes: [], items: [], seq: 0 };
+
+      this.model = v.addModel(entry.data, entry.format, { keepH: true });
+      const atoms = this.model.selectedAtoms({});
+      if (!atoms.length) {
+        v.removeAllModels();
+        this.model = null;
+        throw new Error('Dosyada okunabilir atom bulunamadı.');
+      }
+      const I = (this.info = analyze(atoms));
+      this.buildColorFns();
+
+      const big = I.atomCount > 60000;
+      Object.assign(
+        this.state,
+        I.isMacro
+          ? { rep: big ? 'trace' : 'cartoon', color: I.hasProtein ? 'ss' : 'chain', showH: false, showWater: false, ligands: true, pocket: false, surface: 'none', labels: 'none' }
+          : { rep: 'ballstick', color: 'element', showH: true, pocket: false, surface: 'none', labels: 'none' },
+      );
+
+      v.setHoverable({}, true,
+        (atom, _viewer, event) => this.cb.onHover && this.cb.onHover(atom, event),
+        (atom) => this.cb.onUnhover && this.cb.onUnhover(atom));
+      v.setClickable({}, true, (atom) => this.pick(atom));
+
+      this.applyStyle();
+      this.applyLabels();
+      this.applySurface();
+      v.zoomTo();
+      v.render();
+      this.emitMeasure();
+      return I;
+    }
+
+    /* ----- Durum güncelleme ----- */
+    set(patch) {
+      const prev = { ...this.state };
+      Object.assign(this.state, patch);
+      const changed = (k) => k in patch && patch[k] !== prev[k];
+      if (!this.model) return;
+
+      if (changed('bg')) {
+        this.v.setBackgroundColor(this.state.bg);
+      }
+      if (changed('spin')) {
+        this.v.spin(this.state.spin ? 'y' : false, 0.6);
+      }
+      const styleKeys = ['rep', 'color', 'uniformColor', 'showH', 'showWater', 'ligands', 'pocket'];
+      if (styleKeys.some(changed)) this.applyStyle();
+      if (['labels', 'bg', 'showH', 'showWater', 'rep', 'ligands'].some(changed)) this.applyLabels();
+      if (['surface', 'surfaceOpacity', 'color', 'uniformColor', 'showH'].some(changed)) this.applySurface();
+      this.v.render();
+    }
+
+    effectiveRep() {
+      const r = this.state.rep;
+      return POLYMER_REPS.has(r) && !this.info.isMacro ? 'ballstick' : r;
+    }
+
+    isVisible(a) {
+      const s = this.state;
+      return (s.showH || !isHydrogen(a)) && (s.showWater || !isWater(a));
+    }
+
+    /* ----- Renklendirme ----- */
+    buildColorFns() {
+      const I = this.info;
+      const el = (a) => elementColor(C.normElem(a.elem));
+      this.fn = {
+        chain: (a) => {
+          if (a.hetflag) return el(a);
+          const i = I.chainIndex.get(a.chain) ?? 0;
+          return toNum(C.CHAIN_PALETTE[i % C.CHAIN_PALETTE.length]);
+        },
+        polarity: (a) => {
+          if (a.hetflag) return el(a);
+          const p = C.POLARITY[resn(a)];
+          return p ? toNum(C.POLARITY_INFO[p].color) : 0x9aa3b5;
+        },
+        hydro: (a) => {
+          if (a.hetflag) return el(a);
+          const k = C.KYTE_DOOLITTLE[resn(a)];
+          return k === undefined ? 0x9aa3b5 : ramp((k + 4.5) / 9, HYDRO);
+        },
+        bfactor: (a) => {
+          if (!I.bRange || typeof a.b !== 'number') return el(a);
+          const [lo, hi] = I.bRange;
+          return ramp((a.b - lo) / (hi - lo || 1), BFACTOR);
+        },
+        spectrum: (a) => {
+          if (!I.isMacro) return ramp(a.index / Math.max(1, I.atomCount - 1), RAINBOW);
+          if (a.hetflag) return el(a);
+          const r = I.chainRanges.get(a.chain);
+          return ramp(r && r.max > r.min ? (a.resi - r.min) / (r.max - r.min) : 0, RAINBOW);
+        },
+      };
+    }
+
+    colorSpec(target) {
+      const s = this.state;
+      switch (s.color) {
+        case 'element':
+          return target === 'cartoon' ? { colorfunc: this.fn.chain } : { colorscheme: 'Jmol' };
+        case 'ss': return { colorscheme: 'ssJmol' };
+        case 'chain': return { colorfunc: this.fn.chain };
+        case 'residue': return { colorscheme: 'amino' };
+        case 'polarity': return { colorfunc: this.fn.polarity };
+        case 'hydro': return { colorfunc: this.fn.hydro };
+        case 'bfactor': return { colorfunc: this.fn.bfactor };
+        case 'spectrum': return { colorfunc: this.fn.spectrum };
+        case 'uniform': return { color: s.uniformColor };
+        default: return { colorscheme: 'Jmol' };
+      }
+    }
+
+    /* ----- Gösterim ----- */
+    applyStyle() {
+      if (!this.model) return;
+      const v = this.v;
+      const s = this.state;
+      const I = this.info;
+      const vis = (a) => this.isVisible(a);
+      const rep = this.effectiveRep();
+      v.setStyle({}, {});
+
+      if (POLYMER_REPS.has(rep)) {
+        const cartoon = { ...this.colorSpec('cartoon') };
+        if (rep === 'trace') {
+          cartoon.style = 'trace';
+          cartoon.thickness = 0.4;
+        }
+        v.setStyle({ predicate: (a) => !a.hetflag && !isWater(a) }, { cartoon });
+
+        if (rep === 'cartoon-sc') {
+          v.addStyle(
+            { predicate: (a) => !a.hetflag && vis(a) && C.AMINO[resn(a)] && !BACKBONE.has(a.atom) },
+            { stick: { radius: 0.16, ...this.colorSpec('atom') } },
+          );
+        }
+        if (s.ligands && I.ligands.length) {
+          v.addStyle(
+            { predicate: (a) => a.hetflag && !isWater(a) && vis(a) && !I.ionResns.has(resn(a)) },
+            { stick: { radius: 0.17, colorscheme: 'greenCarbon' }, sphere: { scale: 0.3, colorscheme: 'greenCarbon' } },
+          );
+          v.addStyle({ predicate: (a) => a.hetflag && I.ionResns.has(resn(a)) }, { sphere: { scale: 0.7, colorscheme: 'Jmol' } });
+        }
+        if (s.pocket && I.ligandResns.length) {
+          const keys = this.getPocketKeys();
+          v.addStyle(
+            { predicate: (a) => !a.hetflag && vis(a) && keys.has(resKey(a)) },
+            { stick: { radius: 0.15, colorscheme: 'Jmol' } },
+          );
+        }
+        if (s.showWater) {
+          v.addStyle({ predicate: (a) => isWater(a) && !isHydrogen(a) }, { sphere: { radius: 0.24, color: '#ff6b6b' } });
+        }
+      } else {
+        const cs = this.colorSpec('atom');
+        let style;
+        if (rep === 'stick') style = { stick: { radius: 0.2, ...cs } };
+        else if (rep === 'line') style = { line: { ...cs } };
+        else if (rep === 'spacefill') style = { sphere: { scale: 1, ...cs } };
+        else style = { stick: { radius: 0.13, ...cs }, sphere: { scale: 0.26, ...cs } };
+        v.setStyle({ predicate: vis }, style);
+        // Su moleküllerinde bağ olmadığı için çizgi/çubukta görünmezler; küreyle göster
+        if (I.isMacro && s.showWater && rep !== 'spacefill') {
+          v.addStyle({ predicate: (a) => isWater(a) && !isHydrogen(a) }, { sphere: { radius: 0.24, color: '#ff6b6b' } });
+        }
+      }
+      v.render();
+    }
+
+    getPocketKeys() {
+      if (this.pocketKeys) return this.pocketKeys;
+      const I = this.info;
+      const near = this.model.selectedAtoms({
+        hetflag: false,
+        within: { distance: 5, sel: { resn: I.ligandResns, hetflag: true } },
+      });
+      this.pocketKeys = new Set(near.filter((a) => !isWater(a)).map(resKey));
+      return this.pocketKeys;
+    }
+
+    /* ----- Yüzey ----- */
+    applySurface() {
+      const v = this.v;
+      const s = this.state;
+      if (!this.model) return Promise.resolve();
+      const key = s.surface === 'none' ? 'none' : `${s.surface}|${s.showH}|${s.color}|${s.uniformColor}`;
+      const style = { opacity: s.surfaceOpacity, ...this.colorSpec('surface') };
+
+      if (key === this.surf.key && this.surf.id !== null) {
+        v.setSurfaceMaterialStyle(this.surf.id, style);
+        v.render();
+        return Promise.resolve();
+      }
+      if (this.surf.id !== null) v.removeSurface(this.surf.id);
+      this.surf.id = null;
+      this.surf.key = key;
+      const token = ++this.surf.token;
+      if (s.surface === 'none') {
+        v.render();
+        return Promise.resolve();
+      }
+
+      const sel = this.info.isMacro
+        ? { predicate: (a) => !a.hetflag && !isWater(a) && (s.showH || !isHydrogen(a)) }
+        : { predicate: (a) => s.showH || !isHydrogen(a) };
+      this.cb.onBusy && this.cb.onBusy(true, 'Yüzey hesaplanıyor…');
+      const p = v.addSurface($3Dmol.SurfaceType[s.surface], style, sel, sel);
+      const sid = p.surfid;
+      return Promise.resolve(p)
+        .then(() => {
+          if (token !== this.surf.token) {
+            v.removeSurface(sid);
+            return;
+          }
+          this.surf.id = sid;
+          v.render();
+        })
+        .catch(() => {
+          if (token === this.surf.token) this.cb.onNotice && this.cb.onNotice('Yüzey hesaplanamadı.', 'error');
+        })
+        .finally(() => {
+          if (token === this.surf.token) this.cb.onBusy && this.cb.onBusy(false);
+        });
+    }
+
+    /* ----- Etiketler ----- */
+    labelStyle() {
+      const dark = isDark(this.state.bg);
+      return {
+        fontSize: 12,
+        fontColor: dark ? '#ffffff' : '#111827',
+        backgroundColor: dark ? '#0b0f17' : '#ffffff',
+        backgroundOpacity: 0.55,
+        borderThickness: 0,
+        inFront: true,
+        showBackground: true,
+        alignment: 'center',
+      };
+    }
+
+    applyLabels() {
+      const v = this.v;
+      const s = this.state;
+      const I = this.info;
+      v.removeAllLabels();
+      if (!this.model) return;
+      const base = this.labelStyle();
+      let truncated = false;
+
+      if (s.labels === 'element' || s.labels === 'number') {
+        let atoms = this.model.selectedAtoms({ predicate: (a) => this.isVisible(a) });
+        if (I.isMacro && POLYMER_REPS.has(this.effectiveRep())) {
+          atoms = atoms.filter((a) => a.hetflag && !isWater(a));
+        }
+        if (atoms.length > MAX_LABELS) {
+          atoms = atoms.slice(0, MAX_LABELS);
+          truncated = true;
+        }
+        for (const a of atoms) {
+          const el = C.normElem(a.elem);
+          let text = el;
+          if (s.labels === 'number') text = I.isMacro ? a.atom : `${el}${a.index + 1}`;
+          v.addLabel(text, { ...base, position: pt(a) });
+        }
+      } else if (s.labels === 'residue' && I.isMacro) {
+        const seen = new Map();
+        for (const a of this.model.selectedAtoms({ predicate: (x) => !isWater(x) && x.resn })) {
+          const k = resKey(a);
+          const prev = seen.get(k);
+          // Kalıntı başına bir etiket: Cα (protein), C1' (nükleik asit) ya da ilk atom
+          if (!prev || a.atom === 'CA' || (a.atom === "C1'" && prev.atom !== 'CA')) seen.set(k, a);
+        }
+        let list = [...seen.values()];
+        if (list.length > MAX_LABELS) {
+          list = list.slice(0, MAX_LABELS);
+          truncated = true;
+        }
+        const multiChain = I.chains.length > 1;
+        for (const a of list) {
+          const text = `${resn(a)}${a.resi}${multiChain && a.chain ? ':' + a.chain : ''}`;
+          v.addLabel(text, { ...base, fontSize: 11, position: pt(a) });
+        }
+      }
+      if (truncated && this.cb.onNotice) {
+        this.cb.onNotice(`Okunabilirlik için yalnızca ilk ${MAX_LABELS} etiket gösteriliyor.`);
+      }
+
+      for (const m of this.measure.items) {
+        v.addLabel(m.text, {
+          fontSize: 13,
+          fontColor: '#1d1600',
+          backgroundColor: MEASURE_COLOR,
+          backgroundOpacity: 0.95,
+          borderThickness: 0,
+          inFront: true,
+          alignment: 'center',
+          position: m.pos,
+        });
+      }
+      v.render();
+    }
+
+    /* ----- Ölçüm ----- */
+    setMeasureMode(mode) {
+      this.clearPicks();
+      this.measure.mode = mode || null;
+      this.emitMeasure();
+    }
+
+    clearPicks() {
+      for (const sh of this.measure.pickShapes) this.v.removeShape(sh);
+      this.measure.picks = [];
+      this.measure.pickShapes = [];
+      this.v.render();
+    }
+
+    describeAtom(a) {
+      const el = C.normElem(a.elem);
+      if (this.info.isMacro && a.resn) return `${resn(a)}${a.resi}${a.chain ? ':' + a.chain : ''} ${a.atom}`;
+      return `${el}${a.index + 1}`;
+    }
+
+    pick(atom) {
+      const M = this.measure;
+      if (!M.mode) {
+        this.cb.onPick && this.cb.onPick(atom);
+        return;
+      }
+      if (M.picks.some((p) => p.index === atom.index)) return;
+      M.picks.push(atom);
+      M.pickShapes.push(this.v.addSphere({ center: pt(atom), radius: 0.42, color: MEASURE_COLOR, opacity: 0.6 }));
+      if (M.picks.length === MEASURE_NEED[M.mode]) this.completeMeasurement();
+      this.v.render();
+      this.emitMeasure();
+    }
+
+    completeMeasurement() {
+      const M = this.measure;
+      const A = M.picks;
+      const P = A.map(pt);
+      let value;
+      let text;
+      let pos;
+      let segs;
+      if (M.mode === 'distance') {
+        value = distance(P[0], P[1]);
+        text = `${fmt(value, 2)} Å`;
+        pos = mid(P[0], P[1]);
+        segs = [[0, 1]];
+      } else if (M.mode === 'angle') {
+        value = angle(P[0], P[1], P[2]);
+        text = `${fmt(value, 1)}°`;
+        pos = mid(P[1], mid(P[0], P[2]));
+        segs = [[0, 1], [1, 2]];
+      } else {
+        value = dihedral(P[0], P[1], P[2], P[3]);
+        text = `${fmt(value, 1)}°`;
+        pos = mid(P[1], P[2]);
+        segs = [[0, 1], [1, 2], [2, 3]];
+      }
+      const shapes = segs.map(([i, j]) =>
+        this.v.addCylinder({
+          start: P[i], end: P[j], radius: 0.05, color: MEASURE_COLOR, dashed: true,
+          dashLength: 0.25, gapLength: 0.18, fromCap: 1, toCap: 1,
+        }),
+      );
+      shapes.push(...M.pickShapes);
+      M.items.push({
+        id: ++M.seq,
+        type: M.mode,
+        value,
+        text,
+        pos,
+        shapes,
+        atoms: A.map((a) => this.describeAtom(a)),
+      });
+      M.picks = [];
+      M.pickShapes = [];
+      this.applyLabels();
+    }
+
+    removeMeasurement(id) {
+      const M = this.measure;
+      const i = M.items.findIndex((m) => m.id === id);
+      if (i < 0) return;
+      for (const sh of M.items[i].shapes) this.v.removeShape(sh);
+      M.items.splice(i, 1);
+      this.applyLabels();
+      this.emitMeasure();
+    }
+
+    clearMeasurements() {
+      for (const m of this.measure.items) for (const sh of m.shapes) this.v.removeShape(sh);
+      this.measure.items = [];
+      this.clearPicks();
+      this.applyLabels();
+      this.emitMeasure();
+    }
+
+    emitMeasure() {
+      const M = this.measure;
+      this.cb.onMeasure && this.cb.onMeasure({
+        mode: M.mode,
+        picked: M.picks.length,
+        need: M.mode ? MEASURE_NEED[M.mode] : 0,
+        items: M.items.map(({ id, type, text, atoms }) => ({ id, type, text, atoms })),
+      });
+    }
+
+    /* ----- Kamera ve dışa aktarma ----- */
+    reset() {
+      this.v.zoomTo({}, 500);
+    }
+
+    focusLigand(rn) {
+      if (!this.state.ligands) this.set({ ligands: true });
+      this.v.zoomTo({ resn: rn, hetflag: true }, 700);
+    }
+
+    screenshot() {
+      this.v.render();
+      return this.v.pngURI();
+    }
+  }
+
+  function fmt(x, d) {
+    return Number(x).toLocaleString('tr-TR', { minimumFractionDigits: d, maximumFractionDigits: d });
+  }
+
+  MolViewer.DEFAULTS = DEFAULTS;
+  MolViewer.POLYMER_REPS = POLYMER_REPS;
+  MolViewer.GRADIENTS = { RAINBOW, BFACTOR, HYDRO };
+  M3D.MolViewer = MolViewer;
+  M3D.elementColorHex = (el) => '#' + elementColor(el).toString(16).padStart(6, '0');
+})(typeof window !== 'undefined' ? window : globalThis);

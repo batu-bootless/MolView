@@ -1,0 +1,722 @@
+/* Arayüz: arama, kütüphane, bilgi paneli, görünüm denetimleri, ölçüm, araç çubuğu. */
+(function () {
+  'use strict';
+  const M3D = window.M3D;
+  const { Sources, CHEM: C } = M3D;
+
+  const $ = (sel, el = document) => el.querySelector(sel);
+  const $$ = (sel, el = document) => [...el.querySelectorAll(sel)];
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const num = (x, d = 2) => Number(x).toLocaleString('tr-TR', { maximumFractionDigits: d });
+
+  const els = {
+    form: $('#search-form'),
+    input: $('#search-input'),
+    mode: $('#search-mode'),
+    sugg: $('#suggestions'),
+    file: $('#file-input'),
+    stage: $('#stage'),
+    viewer: $('#viewer'),
+    tip: $('#hover-tip'),
+    loading: $('#loading'),
+    loadingText: $('#loading-text'),
+    toast: $('#toast'),
+    drop: $('#drop-overlay'),
+    legend: $('#legend'),
+    hint: $('#measure-hint'),
+    info: $('#info'),
+    comp: $('#composition'),
+    library: $('#library'),
+    libFilter: $('#library-filter'),
+    recent: $('#recent'),
+    measureList: $('#measure-list'),
+    shotDialog: $('#shot-dialog'),
+  };
+
+  /* ---------- Bildirimler ---------- */
+  let toastTimer = 0;
+  function toast(msg, kind = 'info') {
+    els.toast.textContent = msg;
+    els.toast.dataset.kind = kind;
+    els.toast.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => (els.toast.hidden = true), kind === 'error' ? 6500 : 3500);
+  }
+  function setBusy(on, text = 'Yükleniyor…') {
+    els.loading.hidden = !on;
+    els.loadingText.textContent = text;
+  }
+
+  /* ---------- Görüntüleyici ---------- */
+  let mouse = { x: 0, y: 0 };
+  els.stage.addEventListener('mousemove', (e) => {
+    const r = els.stage.getBoundingClientRect();
+    mouse = { x: e.clientX - r.left, y: e.clientY - r.top };
+    if (!els.tip.hidden) placeTip();
+  });
+  els.stage.addEventListener('mouseleave', () => (els.tip.hidden = true));
+
+  const viewer = new M3D.MolViewer(els.viewer, {
+    onHover: (atom) => {
+      els.tip.innerHTML = atomTooltip(atom);
+      els.tip.hidden = false;
+      placeTip();
+    },
+    onUnhover: () => (els.tip.hidden = true),
+    onBusy: (on, text) => setBusy(on, text),
+    onNotice: (msg, kind) => toast(msg, kind),
+    onMeasure: renderMeasure,
+  });
+
+  function placeTip() {
+    const r = els.stage.getBoundingClientRect();
+    const w = els.tip.offsetWidth;
+    const h = els.tip.offsetHeight;
+    let x = mouse.x + 14;
+    let y = mouse.y + 14;
+    if (x + w > r.width - 8) x = mouse.x - w - 14;
+    if (y + h > r.height - 8) y = mouse.y - h - 14;
+    els.tip.style.transform = `translate(${Math.max(8, x)}px, ${Math.max(8, y)}px)`;
+  }
+
+  function atomTooltip(a) {
+    const info = current && current.info;
+    const el = C.normElem(a.elem);
+    const elName = C.ELEMENT_NAMES[el] || el;
+    const rn = (a.resn || '').trim().toUpperCase();
+    const lines = [];
+    if (info && info.isMacro && rn) {
+      if (C.WATER.has(rn)) {
+        lines.push(`<strong>Su</strong> <span class="muted">${esc(rn)} ${esc(a.resi)}</span>`);
+      } else if (a.hetflag) {
+        lines.push(`<strong>${esc(rn)} ${esc(a.resi)}</strong> <span class="muted">Ligand · Zincir ${esc(a.chain)}</span>`);
+      } else {
+        const aa = C.AMINO[rn];
+        const na = C.NUCLEIC[rn];
+        const nm = aa ? `${aa[0]} (${aa[1]})` : na || '';
+        lines.push(`<strong>${esc(rn)} ${esc(a.resi)}</strong> <span class="muted">${esc(nm)} · Zincir ${esc(a.chain)}</span>`);
+      }
+      lines.push(`Atom <b>${esc(a.atom)}</b> · ${esc(elName)}`);
+      if (typeof a.b === 'number' && !Number.isNaN(a.b)) lines.push(`<span class="muted">B-faktörü ${num(a.b, 1)} Å²</span>`);
+    } else {
+      lines.push(`<strong>${esc(el)}${a.index + 1}</strong> <span class="muted">${esc(elName)}</span>`);
+      const nb = a.bonds ? a.bonds.length : 0;
+      lines.push(`<span class="muted">${nb} bağ${a.bondOrder && a.bondOrder.some((o) => o >= 2) ? ' · çoklu bağ içerir' : ''}</span>`);
+    }
+    return lines.map((l) => `<div>${l}</div>`).join('');
+  }
+
+  /* ---------- Yükleme ---------- */
+  let current = null;
+  let loadCtrl = null;
+
+  async function loadQuery(query, mode) {
+    const q = String(query || '').trim();
+    if (!q) {
+      toast('Bir molekül adı, SMILES veya PDB kimliği yazın.', 'error');
+      return;
+    }
+    if (loadCtrl) loadCtrl.abort();
+    const ctrl = (loadCtrl = new AbortController());
+    hideSuggestions();
+    setBusy(true, 'Aranıyor…');
+    try {
+      const entry = await Sources.resolve(q, mode || els.mode.value, { signal: ctrl.signal });
+      if (ctrl.signal.aborted) return;
+      setBusy(true, 'Yapı oluşturuluyor…');
+      await new Promise((r) => requestAnimationFrame(() => r()));
+      show(entry, q);
+    } catch (e) {
+      if (Sources.isAbort(e)) return;
+      console.error(e);
+      toast(e.message || 'Beklenmeyen bir hata oluştu.', 'error');
+    } finally {
+      if (loadCtrl === ctrl) {
+        loadCtrl = null;
+        setBusy(false);
+      }
+    }
+  }
+
+  async function loadFile(file) {
+    if (!file) return;
+    setBusy(true, 'Dosya okunuyor…');
+    try {
+      const entry = await Sources.loadFile(file);
+      show(entry, null);
+    } catch (e) {
+      toast(e.message || 'Dosya okunamadı.', 'error');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function show(entry, query) {
+    let info;
+    try {
+      info = viewer.load(entry);
+    } catch (e) {
+      toast(`Yapı okunamadı: ${e.message}`, 'error');
+      return;
+    }
+    current = { entry, info };
+    els.tip.hidden = true;
+    renderInfo();
+    renderComposition();
+    syncControls();
+    renderLegend();
+    markActiveLibraryItem();
+    if (query) {
+      els.input.value = entry.meta.label || query;
+      addRecent(entry.meta.label || entry.meta.title || query, query);
+    }
+  }
+
+  /* ---------- Bilgi paneli ---------- */
+  function formulaHTML(f) {
+    if (!f) return '';
+    const m = String(f).match(/^(.*?)([+-]\d*|\d*[+-])?$/);
+    const body = m[1].replace(/(\d+)/g, '<sub>$1</sub>');
+    let charge = m[2] || '';
+    if (charge) charge = `<sup>${charge.replace('-', '−')}</sup>`;
+    return body + charge;
+  }
+
+  function sentenceCase(t) {
+    if (!t || t !== t.toUpperCase()) return t;
+    const s = t.toLowerCase();
+    return s.charAt(0).toUpperCase() + s.slice(1);
+  }
+
+  function prop(label, value, unit = '') {
+    if (value === undefined || value === null || value === '') return '';
+    return `<div class="prop"><dt>${esc(label)}</dt><dd>${value}${unit ? ` <span class="unit">${unit}</span>` : ''}</dd></div>`;
+  }
+
+  const CONFORMER_NOTE = {
+    pubchem3d: 'PubChem tarafından hesaplanmış 3B konformer.',
+    generated: 'PubChem\'de 3B konformer yok; koordinatlar NCI CACTUS ile üretildi.',
+    '2d': 'Bu bileşik için 3B koordinat bulunamadı; düzlemsel (2B) yapı gösteriliyor.',
+    ideal: 'RCSB Kimyasal Bileşen Sözlüğü\'ndeki ideal 3B koordinatlar.',
+  };
+
+  function lipinski(p) {
+    const rules = [
+      ['MK ≤ 500', p.MolecularWeight !== undefined ? Number(p.MolecularWeight) <= 500 : null],
+      ['logP ≤ 5', p.XLogP !== undefined ? Number(p.XLogP) <= 5 : null],
+      ['H-verici ≤ 5', p.HBondDonorCount !== undefined ? p.HBondDonorCount <= 5 : null],
+      ['H-alıcı ≤ 10', p.HBondAcceptorCount !== undefined ? p.HBondAcceptorCount <= 10 : null],
+    ].filter((r) => r[1] !== null);
+    if (rules.length < 3) return '';
+    const ok = rules.filter((r) => r[1]).length;
+    return `
+      <div class="lipinski">
+        <div class="lipinski-head"><span>Lipinski beş kuralı</span><span class="badge ${ok === rules.length ? 'good' : ok >= rules.length - 1 ? 'warn' : 'bad'}">${ok}/${rules.length} uygun</span></div>
+        <div class="chips">${rules.map(([t, v]) => `<span class="rule ${v ? 'pass' : 'fail'}">${v ? '✓' : '✗'} ${esc(t)}</span>`).join('')}</div>
+      </div>`;
+  }
+
+  function renderInfo() {
+    const { entry, info } = current;
+    const m = entry.meta;
+    const p = m.props || {};
+    let html = '';
+
+    if (entry.kind === 'macro' || (info.isMacro && m.pdbId)) {
+      const title = m.label || sentenceCase(m.title);
+      html += `
+        <div class="info-head">
+          <div class="eyebrow">${esc(m.source)} · <span class="mono">${esc(m.pdbId)}</span>${m.offline ? ' · <span class="offline">çevrimdışı kopya</span>' : ''}</div>
+          <h2>${esc(title)}</h2>
+          ${m.label ? `<p class="subtitle">${esc(sentenceCase(m.title))}</p>` : ''}
+        </div>
+        <dl class="props">
+          ${prop('Yöntem', esc(C.METHODS[m.method] || m.method || ''))}
+          ${prop('Çözünürlük', m.resolution ? num(m.resolution, 2) : '', m.resolution ? 'Å' : '')}
+          ${prop('Yayın yılı', esc(m.released || ''))}
+          ${prop('Zincir', info.chains.length)}
+          ${prop('Kalıntı', num(info.residueCount, 0))}
+          ${prop('Atom', num(info.atomCount, 0))}
+          ${prop('Su molekülü', info.waterCount ? num(info.waterCount, 0) : '')}
+          ${prop('Sınıf', esc(sentenceCase(m.keywords || '')))}
+        </dl>`;
+      if (info.ligands.length) {
+        html += `
+          <div class="block">
+            <div class="block-label">Ligandlar ve iyonlar <span class="muted">· tıklayınca yakınlaşır</span></div>
+            <div class="chips">${info.ligands
+              .map((l) => `<button type="button" class="chip ligand" data-ligand="${esc(l.resn)}" title="${l.atoms} atom">${esc(l.resn)}${l.count > 1 ? ` <span class="muted">×${l.count}</span>` : ''}${l.ion ? ' <span class="muted">iyon</span>' : ''}</button>`)
+              .join('')}</div>
+          </div>`;
+      }
+      if (m.citation) {
+        html += `<p class="citation">“${esc(m.citation)}”${m.journal ? ` <span class="muted">— ${esc(m.journal)}</span>` : ''}</p>`;
+      }
+    } else {
+      const title = m.label || m.title;
+      const counts = info.elements;
+      const computedFormula = info.hasH ? C.hillFormula(counts) : null;
+      const computedMass = computedFormula ? C.molarMass(counts) : null;
+      const formula = p.MolecularFormula || computedFormula;
+      const mass = p.MolecularWeight !== undefined ? Number(p.MolecularWeight) : computedMass;
+      const eyebrow = m.cid
+        ? `${esc(m.source)} · CID <span class="mono">${m.cid}</span>`
+        : m.ligandId
+          ? `${esc(m.source)} · <span class="mono">${esc(m.ligandId)}</span>`
+          : esc(m.source);
+      html += `
+        <div class="info-head">
+          <div class="eyebrow">${eyebrow}${m.offline ? ' · <span class="offline">çevrimdışı kopya</span>' : ''}</div>
+          <h2>${esc(title)}</h2>
+          ${m.label && m.title && m.label !== m.title ? `<p class="subtitle">${esc(m.title)}</p>` : ''}
+          ${formula ? `<div class="formula">${formulaHTML(formula)}</div>` : ''}
+        </div>
+        <dl class="props">
+          ${prop('Mol kütlesi', mass ? num(mass, 2) : '', 'g/mol')}
+          ${prop('Tam kütle', p.ExactMass ? num(p.ExactMass, 4) : '', 'Da')}
+          ${prop('Atom', num(info.atomCount, 0))}
+          ${prop('Bağ', num(info.bondCount, 0))}
+          ${prop('XLogP', p.XLogP !== undefined ? num(p.XLogP, 1) : '')}
+          ${prop('TPSA', p.TPSA !== undefined ? num(p.TPSA, 1) : '', p.TPSA !== undefined ? 'Å²' : '')}
+          ${prop('H-bağı verici', p.HBondDonorCount)}
+          ${prop('H-bağı alıcı', p.HBondAcceptorCount)}
+          ${prop('Dönebilen bağ', p.RotatableBondCount)}
+          ${prop('Net yük', p.Charge !== undefined ? (p.Charge > 0 ? '+' : '') + p.Charge : '')}
+        </dl>
+        ${p.IUPACName ? `<div class="block"><div class="block-label">IUPAC adı</div><div class="iupac">${esc(p.IUPACName)}</div></div>` : ''}
+        ${p.SMILES ? `<div class="block"><div class="block-label">SMILES <button type="button" class="link-btn" data-copy="${esc(p.SMILES)}">Kopyala</button></div><code class="smiles">${esc(p.SMILES)}</code></div>` : ''}
+        ${lipinski(p)}
+        ${m.conformer ? `<p class="note">${esc(CONFORMER_NOTE[m.conformer] || '')}</p>` : ''}
+        ${m.description ? `<details class="desc"><summary>Açıklama <span class="muted">(${esc(m.description.source || 'PubChem')}, İngilizce)</span></summary><p>${esc(m.description.text)}</p></details>` : ''}`;
+    }
+    if (m.url) {
+      html += `<a class="ext-link" href="${esc(m.url)}" target="_blank" rel="noopener">${esc(m.source)} sayfasında aç ↗</a>`;
+    }
+    els.info.innerHTML = html;
+  }
+
+  els.info.addEventListener('click', async (e) => {
+    const lig = e.target.closest('[data-ligand]');
+    if (lig) {
+      viewer.focusLigand(lig.dataset.ligand);
+      syncControls();
+      return;
+    }
+    const cp = e.target.closest('[data-copy]');
+    if (cp) {
+      try {
+        await navigator.clipboard.writeText(cp.dataset.copy);
+        toast('SMILES panoya kopyalandı.');
+      } catch {
+        const code = cp.closest('.block').querySelector('code');
+        const range = document.createRange();
+        range.selectNodeContents(code);
+        const sel = getSelection();
+        sel.removeAllRanges();
+        sel.addRange(range);
+        toast('Metin seçildi; Ctrl+C ile kopyalayabilirsiniz.');
+      }
+    }
+  });
+
+  function renderComposition() {
+    const { info } = current;
+    const counts = info.elements;
+    const order = Object.keys(counts).sort((a, b) => {
+      const rank = (x) => (x === 'C' ? 0 : x === 'H' ? 1 : 2);
+      return rank(a) - rank(b) || a.localeCompare(b);
+    });
+    const total = info.atomCount;
+    els.comp.innerHTML = `
+      <div class="comp-bar">${order.map((e) => `<span style="flex:${counts[e]};background:${M3D.elementColorHex(e)}" title="${esc(C.ELEMENT_NAMES[e] || e)}"></span>`).join('')}</div>
+      <ul class="comp-list">${order
+        .map((e) => `<li><span class="dot" style="background:${M3D.elementColorHex(e)}"></span><b>${esc(e)}</b><span class="muted">${esc(C.ELEMENT_NAMES[e] || '')}</span><span class="count">${num(counts[e], 0)}</span><span class="pct">%${num((counts[e] / total) * 100, 1)}</span></li>`)
+        .join('')}</ul>
+      ${info.isMacro && !info.hasH ? '<p class="note">Kristal yapılarda hidrojen atomları genellikle çözümlenmez; sayıma dahil değildir.</p>' : ''}`;
+  }
+
+  /* ---------- Görünüm denetimleri ---------- */
+  function syncControls() {
+    const s = viewer.state;
+    const info = current ? current.info : null;
+    const macro = !!(info && info.isMacro);
+    $$('[data-rep]').forEach((b) => {
+      const polymerOnly = M3D.MolViewer.POLYMER_REPS.has(b.dataset.rep);
+      b.disabled = polymerOnly && !macro;
+      b.setAttribute('aria-pressed', String(b.dataset.rep === s.rep));
+    });
+    const colorSel = $('#color-scheme');
+    $$('option', colorSel).forEach((o) => {
+      o.disabled = (o.dataset.macro === '1' && !macro) || (o.value === 'bfactor' && !(info && info.bRange));
+    });
+    colorSel.value = s.color;
+    $('#uniform-color-row').hidden = s.color !== 'uniform';
+    $('#uniform-color').value = s.uniformColor;
+    $('#surface-type').value = s.surface;
+    $('#surface-opacity').value = Math.round(s.surfaceOpacity * 100);
+    $('#surface-opacity-row').hidden = s.surface === 'none';
+    $('#opt-h').checked = s.showH;
+    $('#opt-water').checked = s.showWater;
+    $('#opt-water').disabled = !macro || !info.waterCount;
+    $('#opt-ligands').checked = s.ligands;
+    $('#opt-ligands').disabled = !macro || !info.ligands.length;
+    $('#opt-pocket').checked = s.pocket;
+    $('#opt-pocket').disabled = !macro || !info.ligands.length;
+    $$('.macro-only').forEach((el) => (el.hidden = !macro));
+    const labelSel = $('#label-mode');
+    $$('option', labelSel).forEach((o) => (o.disabled = o.dataset.macro === '1' && !macro));
+    labelSel.value = s.labels;
+    $$('[data-bg]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.bg === s.bg)));
+    $('#btn-spin').setAttribute('aria-pressed', String(s.spin));
+  }
+
+  function update(patch) {
+    viewer.set(patch);
+    syncControls();
+    renderLegend();
+  }
+
+  $('#rep-grid').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-rep]');
+    if (b && !b.disabled) update({ rep: b.dataset.rep });
+  });
+  $('#color-scheme').addEventListener('change', (e) => update({ color: e.target.value }));
+  $('#uniform-color').addEventListener('input', (e) => update({ uniformColor: e.target.value }));
+  $('#surface-type').addEventListener('change', (e) => update({ surface: e.target.value }));
+  $('#surface-opacity').addEventListener('change', (e) => update({ surfaceOpacity: Number(e.target.value) / 100 }));
+  $('#opt-h').addEventListener('change', (e) => update({ showH: e.target.checked }));
+  $('#opt-water').addEventListener('change', (e) => update({ showWater: e.target.checked }));
+  $('#opt-ligands').addEventListener('change', (e) => update({ ligands: e.target.checked }));
+  $('#opt-pocket').addEventListener('change', (e) => update({ pocket: e.target.checked }));
+  $('#label-mode').addEventListener('change', (e) => update({ labels: e.target.value }));
+  $('#bg-swatches').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-bg]');
+    if (b) update({ bg: b.dataset.bg });
+  });
+
+  /* ---------- Lejant ---------- */
+  function gradientCSS(stops) {
+    return `linear-gradient(90deg, ${stops.join(', ')})`;
+  }
+  function renderLegend() {
+    if (!current) {
+      els.legend.hidden = true;
+      return;
+    }
+    const s = viewer.state;
+    const info = current.info;
+    const G = M3D.MolViewer.GRADIENTS;
+    const sw = (color, label) => `<span class="lg-item"><span class="dot" style="background:${color}"></span>${esc(label)}</span>`;
+    const grad = (stops, left, right, title) => `
+      <div class="lg-title">${esc(title)}</div>
+      <div class="lg-grad" style="background:${gradientCSS(stops)}"></div>
+      <div class="lg-ends"><span>${left}</span><span>${right}</span></div>`;
+    let html = '';
+    switch (s.color) {
+      case 'element': {
+        const els2 = Object.keys(info.elements).sort((a, b) => info.elements[b] - info.elements[a]).slice(0, 8);
+        html = `<div class="lg-title">Element (CPK)</div><div class="lg-row">${els2.map((e) => sw(M3D.elementColorHex(e), e)).join('')}</div>`;
+        break;
+      }
+      case 'ss':
+        html = `<div class="lg-title">İkincil yapı</div><div class="lg-row">${C.SS_INFO.map((x) => sw(x.color, x.label)).join('')}</div>`;
+        break;
+      case 'chain':
+        html = `<div class="lg-title">Zincir</div><div class="lg-row">${info.chains.slice(0, 12).map((c, i) => sw(C.CHAIN_PALETTE[i % C.CHAIN_PALETTE.length], c || '–')).join('')}</div>`;
+        break;
+      case 'polarity':
+        html = `<div class="lg-title">Yan zincir polaritesi</div><div class="lg-row">${Object.values(C.POLARITY_INFO).map((x) => sw(x.color, x.label)).join('')}</div>`;
+        break;
+      case 'hydro':
+        html = grad(G.HYDRO, 'Hidrofilik (−4,5)', 'Hidrofobik (+4,5)', 'Hidrofobiklik · Kyte–Doolittle');
+        break;
+      case 'bfactor':
+        html = info.bRange ? grad(G.BFACTOR, `${num(info.bRange[0], 0)} Å² · düzenli`, `esnek · ${num(info.bRange[1], 0)} Å²`, 'B-faktörü (sıcaklık faktörü)') : '';
+        break;
+      case 'spectrum':
+        html = info.isMacro ? grad(G.RAINBOW, 'N-ucu', 'C-ucu', 'Dizi sırası (gökkuşağı)') : grad(G.RAINBOW, 'İlk atom', 'Son atom', 'Atom sırası');
+        break;
+      case 'residue':
+        html = '<div class="lg-title">Amino asit türü</div><div class="lg-row muted">Her kalıntı türü kendi rengiyle</div>';
+        break;
+      default:
+        html = '';
+    }
+    els.legend.innerHTML = html;
+    els.legend.hidden = !html;
+  }
+
+  /* ---------- Ölçüm ---------- */
+  const MEASURE_NAMES = { distance: 'Mesafe', angle: 'Açı', dihedral: 'Torsiyon açısı' };
+  function renderMeasure(st) {
+    $$('[data-measure]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.measure === st.mode)));
+    if (st.mode) {
+      els.hint.hidden = false;
+      els.hint.innerHTML = `<b>${MEASURE_NAMES[st.mode]}</b>: ${st.need} atom seçin <span class="mono">(${st.picked}/${st.need})</span> · Çıkmak için Esc`;
+      els.stage.classList.add('measuring');
+    } else {
+      els.hint.hidden = true;
+      els.stage.classList.remove('measuring');
+    }
+    els.measureList.innerHTML = st.items.length
+      ? st.items
+          .map((m) => `
+            <li>
+              <span class="m-type">${MEASURE_NAMES[m.type]}</span>
+              <span class="m-value mono">${esc(m.text)}</span>
+              <span class="m-atoms muted">${m.atoms.map(esc).join(' – ')}</span>
+              <button type="button" class="icon-btn small" data-remove="${m.id}" aria-label="Ölçümü sil">✕</button>
+            </li>`)
+          .join('')
+      : '<li class="empty muted">Henüz ölçüm yok. Bir araç seçip atomlara tıklayın.</li>';
+    $('#measure-clear').hidden = !st.items.length;
+  }
+  $('#measure-tools').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-measure]');
+    if (!b) return;
+    const mode = b.dataset.measure;
+    viewer.setMeasureMode(viewer.measure.mode === mode ? null : mode);
+  });
+  els.measureList.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-remove]');
+    if (b) viewer.removeMeasurement(Number(b.dataset.remove));
+  });
+  $('#measure-clear').addEventListener('click', () => viewer.clearMeasurements());
+
+  /* ---------- Araç çubuğu ---------- */
+  $('#btn-reset').addEventListener('click', () => viewer.reset());
+  $('#btn-spin').addEventListener('click', () => update({ spin: !viewer.state.spin }));
+  $('#btn-full').addEventListener('click', async () => {
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else await els.stage.requestFullscreen();
+    } catch {
+      toast('Tam ekran bu ortamda kullanılamıyor.', 'error');
+    }
+  });
+  $('#btn-shot').addEventListener('click', () => {
+    if (!current) return;
+    const uri = viewer.screenshot();
+    const name = (current.entry.meta.label || current.entry.meta.title || 'molekul').replace(/[^\p{L}\p{N}]+/gu, '-');
+    $('#shot-img').src = uri;
+    const a = $('#shot-download');
+    a.href = uri;
+    a.download = `${name}.png`;
+    els.shotDialog.showModal();
+  });
+  $('#shot-close').addEventListener('click', () => els.shotDialog.close());
+
+  /* ---------- Arama ve öneriler ---------- */
+  let suggCtrl = null;
+  let suggTimer = 0;
+  let suggItems = [];
+  let suggIndex = -1;
+
+  function hideSuggestions() {
+    els.sugg.hidden = true;
+    els.input.setAttribute('aria-expanded', 'false');
+    suggItems = [];
+    suggIndex = -1;
+  }
+
+  function renderSuggestions(local, remote) {
+    suggItems = [
+      ...local.map((l) => ({ value: l.label || l.query, label: l.label || l.query, hint: l.query.replace(/^(pdb|ligand|cid):/i, (m) => m.toUpperCase()), tr: true })),
+      ...remote.map((r) => ({ value: r, label: r, hint: 'PubChem', tr: false })),
+    ];
+    suggIndex = -1;
+    if (!suggItems.length) return hideSuggestions();
+    els.sugg.innerHTML = suggItems
+      .map((s, i) => `<li role="option" id="sugg-${i}" data-i="${i}"><span>${esc(s.label)}</span><span class="hint ${s.tr ? 'tr' : ''}">${esc(s.hint)}</span></li>`)
+      .join('');
+    els.sugg.hidden = false;
+    els.input.setAttribute('aria-expanded', 'true');
+  }
+
+  els.input.addEventListener('input', () => {
+    clearTimeout(suggTimer);
+    const t = els.input.value.trim();
+    if (t.length < 2 || els.mode.value === 'smiles' || els.mode.value === 'pdb' || els.mode.value === 'cid') return hideSuggestions();
+    suggTimer = setTimeout(async () => {
+      if (suggCtrl) suggCtrl.abort();
+      suggCtrl = new AbortController();
+      try {
+        const { local, remote } = await Sources.autocomplete(t, { signal: suggCtrl.signal });
+        if (els.input.value.trim() === t) renderSuggestions(local, remote);
+      } catch (e) {
+        if (!Sources.isAbort(e)) hideSuggestions();
+      }
+    }, 200);
+  });
+
+  els.input.addEventListener('keydown', (e) => {
+    if (els.sugg.hidden || !suggItems.length) return;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      suggIndex = (suggIndex + (e.key === 'ArrowDown' ? 1 : -1) + suggItems.length) % suggItems.length;
+      $$('li', els.sugg).forEach((li, i) => li.setAttribute('aria-selected', String(i === suggIndex)));
+      els.input.setAttribute('aria-activedescendant', `sugg-${suggIndex}`);
+    } else if (e.key === 'Enter' && suggIndex >= 0) {
+      e.preventDefault();
+      const s = suggItems[suggIndex];
+      els.input.value = s.value;
+      loadQuery(s.value);
+    } else if (e.key === 'Escape') {
+      hideSuggestions();
+    }
+  });
+
+  els.sugg.addEventListener('mousedown', (e) => {
+    const li = e.target.closest('li[data-i]');
+    if (!li) return;
+    e.preventDefault();
+    const s = suggItems[Number(li.dataset.i)];
+    els.input.value = s.value;
+    loadQuery(s.value);
+  });
+  els.input.addEventListener('blur', () => setTimeout(hideSuggestions, 120));
+
+  els.form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    loadQuery(els.input.value);
+  });
+
+  els.mode.addEventListener('change', () => {
+    const ph = {
+      auto: 'Molekül adı, SMILES veya PDB kimliği (ör. kafein, CCO, 4HHB)',
+      name: 'Türkçe ya da İngilizce ad (ör. glikoz, serotonin)',
+      smiles: 'SMILES gösterimi (ör. CC(=O)Oc1ccccc1C(=O)O)',
+      pdb: 'PDB kimliği (ör. 1HSG)',
+      cid: 'PubChem CID (ör. 2244)',
+    };
+    els.input.placeholder = ph[els.mode.value];
+    els.input.focus();
+  });
+
+  /* ---------- Dosya ---------- */
+  els.file.addEventListener('change', () => {
+    loadFile(els.file.files[0]);
+    els.file.value = '';
+  });
+  let dragDepth = 0;
+  els.stage.addEventListener('dragenter', (e) => {
+    if (![...(e.dataTransfer?.types || [])].includes('Files')) return;
+    e.preventDefault();
+    dragDepth++;
+    els.drop.hidden = false;
+  });
+  els.stage.addEventListener('dragover', (e) => e.preventDefault());
+  els.stage.addEventListener('dragleave', () => {
+    dragDepth = Math.max(0, dragDepth - 1);
+    if (!dragDepth) els.drop.hidden = true;
+  });
+  els.stage.addEventListener('drop', (e) => {
+    e.preventDefault();
+    dragDepth = 0;
+    els.drop.hidden = true;
+    loadFile(e.dataTransfer.files[0]);
+  });
+
+  /* ---------- Kütüphane ---------- */
+  function renderLibrary() {
+    els.library.innerHTML = M3D.LIBRARY.map((cat, ci) => `
+      <details class="lib-cat" ${ci < 2 ? 'open' : ''}>
+        <summary>${esc(cat.title)} <span class="muted">${cat.groups.reduce((n, g) => n + g.items.length, 0)}</span></summary>
+        ${cat.groups.map((g) => `
+          <div class="lib-group">
+            <div class="lib-group-title">${esc(g.title)}</div>
+            <ul>${g.items.map(([tr, q, hint]) => `
+              <li><button type="button" class="lib-item" data-q="${esc(tr)}" data-key="${esc(q)}" data-search="${esc(Sources.normalizeKey(`${tr} ${q} ${hint || ''} ${g.title}`))}">
+                <span class="lib-name">${esc(tr)}</span>${hint ? `<span class="lib-hint">${esc(hint)}</span>` : ''}
+              </button></li>`).join('')}
+            </ul>
+          </div>`).join('')}
+      </details>`).join('');
+  }
+
+  els.library.addEventListener('click', (e) => {
+    const b = e.target.closest('.lib-item');
+    if (!b) return;
+    els.mode.value = 'auto';
+    loadQuery(b.dataset.q, 'auto');
+    document.body.classList.remove('lib-open');
+  });
+
+  els.libFilter.addEventListener('input', () => {
+    const n = Sources.normalizeKey(els.libFilter.value);
+    $$('.lib-item', els.library).forEach((b) => (b.parentElement.hidden = n && !b.dataset.search.includes(n)));
+    $$('.lib-group', els.library).forEach((g) => (g.hidden = !$$('li:not([hidden])', g).length));
+    $$('.lib-cat', els.library).forEach((c) => {
+      const any = $$('.lib-group:not([hidden])', c).length;
+      c.hidden = !any;
+      if (n && any) c.open = true;
+    });
+  });
+
+  function markActiveLibraryItem() {
+    const label = current && current.entry.meta.label;
+    $$('.lib-item', els.library).forEach((b) => b.classList.toggle('active', !!label && b.dataset.q === label));
+  }
+
+  /* ---------- Son açılanlar (yalnızca bu tarayıcıda) ---------- */
+  const RECENT_KEY = 'molekul3d.recent';
+  function readRecent() {
+    try {
+      return JSON.parse(localStorage.getItem(RECENT_KEY) || '[]');
+    } catch {
+      return [];
+    }
+  }
+  function addRecent(label, query) {
+    const list = readRecent().filter((r) => r.label !== label);
+    list.unshift({ label, query });
+    try {
+      localStorage.setItem(RECENT_KEY, JSON.stringify(list.slice(0, 8)));
+    } catch {
+      /* depolama kapalı olabilir */
+    }
+    renderRecent();
+  }
+  function renderRecent() {
+    const list = readRecent();
+    els.recent.hidden = !list.length;
+    els.recent.innerHTML = `<div class="block-label">Son açılanlar</div><div class="chips">${list
+      .map((r) => `<button type="button" class="chip" data-recent="${esc(r.query)}">${esc(r.label)}</button>`)
+      .join('')}</div>`;
+  }
+  els.recent.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-recent]');
+    if (b) loadQuery(b.dataset.recent, 'auto');
+  });
+
+  /* ---------- Mobil kütüphane çekmecesi ---------- */
+  $('#toggle-library').addEventListener('click', () => document.body.classList.toggle('lib-open'));
+  $('#lib-scrim').addEventListener('click', () => document.body.classList.remove('lib-open'));
+
+  /* ---------- Klavye kısayolları ---------- */
+  document.addEventListener('keydown', (e) => {
+    const typing = /^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement?.tagName || '');
+    if (e.key === 'Escape') {
+      if (viewer.measure.mode) viewer.setMeasureMode(null);
+      document.body.classList.remove('lib-open');
+    }
+    if (typing || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key === '/') {
+      e.preventDefault();
+      els.input.focus();
+      els.input.select();
+    } else if (e.key === 'r' || e.key === 'R') {
+      viewer.reset();
+    } else if (e.key === ' ' && document.activeElement === document.body) {
+      e.preventDefault();
+      update({ spin: !viewer.state.spin });
+    }
+  });
+
+  /* ---------- Başlangıç ---------- */
+  renderLibrary();
+  renderRecent();
+  renderMeasure({ mode: null, picked: 0, need: 0, items: [] });
+  syncControls();
+  loadQuery('Kafein', 'auto');
+})();

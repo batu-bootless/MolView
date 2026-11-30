@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Molekül3D</title>
+<meta name="description" content="Organik kimya ve biyokimya için 3 boyutlu molekül görüntüleyici: PubChem ve Protein Data Bank'tan yapı arayın, döndürün, ölçün.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&family=Sora:wght@500;600;700&display=swap">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="brand">
+      <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
+        <path d="M16 3 27.3 9.5v13L16 29 4.7 22.5v-13Z" fill="none" stroke="currentColor" stroke-width="1.6"/>
+        <circle cx="16" cy="3.4" r="2.6" class="a1"/><circle cx="27" cy="22.4" r="2.6" class="a2"/><circle cx="5" cy="22.4" r="2.6" class="a3"/>
+        <circle cx="16" cy="16" r="3.4" class="a4"/>
+      </svg>
+      <span class="brand-name">Molekül<span>3D</span></span>
+    </div>
+
+    <form id="search-form" class="search" role="search" autocomplete="off">
+      <select id="search-mode" aria-label="Arama türü">
+        <option value="auto">Otomatik</option>
+        <option value="name">Ad</option>
+        <option value="smiles">SMILES</option>
+        <option value="pdb">PDB</option>
+        <option value="cid">CID</option>
+      </select>
+      <div class="search-field">
+        <input id="search-input" type="search" placeholder="Molekül adı, SMILES veya PDB kimliği (ör. kafein, CCO, 4HHB)" spellcheck="false" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="suggestions" aria-label="Molekül ara">
+        <ul id="suggestions" class="suggestions" role="listbox" hidden></ul>
+      </div>
+      <button type="submit" class="btn primary">Göster</button>
+    </form>
+
+    <div class="top-actions">
+      <label class="btn ghost" for="file-input" title="PDB, SDF, MOL, MOL2, XYZ veya CIF dosyası aç">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19h16M12 4v11m0 0-4-4m4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" transform="rotate(180 12 11.5)"/></svg>
+        <span>Dosya aç</span>
+      </label>
+      <input type="file" id="file-input" accept=".pdb,.ent,.sdf,.sd,.mol,.mol2,.xyz,.cif,.mmcif,.pqr,.gro" hidden>
+      <button type="button" id="toggle-library" class="btn ghost lib-toggle">Kütüphane</button>
+    </div>
+  </header>
+
+  <aside class="panel panel-left" id="library-panel" aria-label="Örnek kütüphanesi">
+    <div class="panel-head">
+      <h2 class="panel-title">Örnek kütüphanesi</h2>
+      <input id="library-filter" type="search" placeholder="Kütüphanede süz…" aria-label="Kütüphanede süz">
+    </div>
+    <div id="recent" class="recent" hidden></div>
+    <nav id="library" class="library"></nav>
+  </aside>
+  <div id="lib-scrim" class="scrim"></div>
+
+  <main class="stage" id="stage">
+    <div id="viewer" class="viewer" aria-label="3B molekül görüntüleyici"></div>
+
+    <div class="toolbar" role="toolbar" aria-label="Görüntüleyici araçları">
+      <button type="button" class="icon-btn" id="btn-reset" title="Görünümü sıfırla (R)" aria-label="Görünümü sıfırla">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.4-5.7M4 4v4h4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+      <button type="button" class="icon-btn" id="btn-spin" title="Otomatik döndür (boşluk)" aria-label="Otomatik döndür" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="12" rx="9" ry="4" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M17 6.5 19.5 8 17 9.6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="12" cy="12" r="1.8" fill="currentColor"/></svg>
+      </button>
+      <button type="button" class="icon-btn" id="btn-full" title="Tam ekran" aria-label="Tam ekran">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+      <button type="button" class="icon-btn" id="btn-shot" title="Ekran görüntüsü (PNG)" aria-label="Ekran görüntüsü al">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><circle cx="12" cy="13" r="3.4" fill="none" stroke="currentColor" stroke-width="1.7"/></svg>
+      </button>
+    </div>
+
+    <div id="legend" class="legend" hidden></div>
+    <div id="measure-hint" class="measure-hint" hidden></div>
+    <div id="hover-tip" class="hover-tip" hidden></div>
+    <div id="loading" class="loading" hidden><span class="spinner" aria-hidden="true"></span><span id="loading-text">Yükleniyor…</span></div>
+    <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+    <div id="drop-overlay" class="drop-overlay" hidden><div>Yapı dosyasını buraya bırakın<br><span class="muted">PDB · SDF · MOL · MOL2 · XYZ · CIF</span></div></div>
+  </main>
+
+  <aside class="panel panel-right" aria-label="Yapı bilgisi ve görünüm ayarları">
+    <section class="card info-card" id="info" aria-live="polite"></section>
+
+    <details class="card" open>
+      <summary>Görünüm</summary>
+      <div class="field">
+        <div class="field-label">Gösterim</div>
+        <div class="seg-grid" id="rep-grid">
+          <button type="button" data-rep="ballstick">Top-çubuk</button>
+          <button type="button" data-rep="stick">Çubuk</button>
+          <button type="button" data-rep="line">Tel</button>
+          <button type="button" data-rep="spacefill">Van der Waals</button>
+          <button type="button" data-rep="cartoon" title="Yalnızca protein ve nükleik asitler">Kurdele</button>
+          <button type="button" data-rep="cartoon-sc" title="Kurdele + amino asit yan zincirleri">Kurdele + yan zincir</button>
+          <button type="button" data-rep="trace" title="Omurga izi">Omurga izi</button>
+        </div>
+      </div>
+
+      <div class="field">
+        <label class="field-label" for="color-scheme">Renklendirme</label>
+        <select id="color-scheme">
+          <option value="element">Element (CPK)</option>
+          <option value="ss" data-macro="1">İkincil yapı</option>
+          <option value="chain" data-macro="1">Zincir</option>
+          <option value="residue" data-macro="1">Amino asit türü</option>
+          <option value="polarity" data-macro="1">Polarite</option>
+          <option value="hydro" data-macro="1">Hidrofobiklik</option>
+          <option value="bfactor" data-macro="1">B-faktörü</option>
+          <option value="spectrum">Gökkuşağı (sıra)</option>
+          <option value="uniform">Tek renk</option>
+        </select>
+        <div class="row" id="uniform-color-row" hidden>
+          <label for="uniform-color">Renk</label>
+          <input type="color" id="uniform-color" value="#7fb2ff">
+        </div>
+      </div>
+
+      <div class="field">
+        <label class="field-label" for="surface-type">Moleküler yüzey</label>
+        <select id="surface-type">
+          <option value="none">Yok</option>
+          <option value="VDW">Van der Waals</option>
+          <option value="SAS">Çözücü erişilebilir (SAS)</option>
+          <option value="MS">Moleküler / Connolly (SES)</option>
+        </select>
+        <div class="row" id="surface-opacity-row" hidden>
+          <label for="surface-opacity">Opaklık</label>
+          <input type="range" id="surface-opacity" min="10" max="100" step="5" value="70">
+        </div>
+      </div>
+
+      <div class="field">
+        <div class="field-label">Seçenekler</div>
+        <label class="check"><input type="checkbox" id="opt-h"> Hidrojenleri göster</label>
+        <label class="check macro-only"><input type="checkbox" id="opt-water"> Su moleküllerini göster</label>
+        <label class="check macro-only"><input type="checkbox" id="opt-ligands"> Ligandları vurgula</label>
+        <label class="check macro-only"><input type="checkbox" id="opt-pocket"> Bağlanma cebi (ligand çevresi 5 Å)</label>
+      </div>
+
+      <div class="field">
+        <label class="field-label" for="label-mode">Etiketler</label>
+        <select id="label-mode">
+          <option value="none">Yok</option>
+          <option value="element">Element sembolü</option>
+          <option value="number">Atom numarası / adı</option>
+          <option value="residue" data-macro="1">Kalıntı adı</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <div class="field-label">Arka plan</div>
+        <div class="swatches" id="bg-swatches">
+          <button type="button" data-bg="#0b0f17" style="--sw:#0b0f17" aria-label="Gece mavisi"></button>
+          <button type="button" data-bg="#000000" style="--sw:#000000" aria-label="Siyah"></button>
+          <button type="button" data-bg="#3a4150" style="--sw:#3a4150" aria-label="Gri"></button>
+          <button type="button" data-bg="#f4f5f8" style="--sw:#f4f5f8" aria-label="Açık gri"></button>
+          <button type="button" data-bg="#ffffff" style="--sw:#ffffff" aria-label="Beyaz"></button>
+        </div>
+      </div>
+    </details>
+
+    <details class="card" open>
+      <summary>Ölçüm</summary>
+      <div class="seg-grid three" id="measure-tools">
+        <button type="button" data-measure="distance" aria-pressed="false">Mesafe</button>
+        <button type="button" data-measure="angle" aria-pressed="false">Açı</button>
+        <button type="button" data-measure="dihedral" aria-pressed="false">Torsiyon</button>
+      </div>
+      <ul id="measure-list" class="measure-list"></ul>
+      <button type="button" id="measure-clear" class="link-btn" hidden>Tüm ölçümleri sil</button>
+    </details>
+
+    <details class="card" open>
+      <summary>Element bileşimi</summary>
+      <div id="composition"></div>
+    </details>
+
+    <p class="credits">Veriler: PubChem (NCBI), RCSB Protein Data Bank, NCI CACTUS. Görselleştirme: 3Dmol.js.</p>
+  </aside>
+</div>
+
+<dialog id="shot-dialog" class="shot-dialog">
+  <img id="shot-img" alt="Molekülün ekran görüntüsü">
+  <div class="shot-actions">
+    <span class="muted">Görüntüye sağ tıklayıp kaydedebilirsiniz.</span>
+    <a id="shot-download" class="btn primary" href="#">PNG indir</a>
+    <button type="button" id="shot-close" class="btn ghost">Kapat</button>
+  </div>
+</dialog>
+
+<script src="https://cdn.jsdelivr.net/npm/3dmol@2.5.5/build/3Dmol-min.js"></script>
+<script src="js/data/library.js"></script>
+<script src="js/data/chem.js"></script>
+<script src="js/sources.js"></script>
+<script src="js/viewer.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
