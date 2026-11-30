@@ -168,7 +168,12 @@
     const p = fetch(`${PACK_BASE}${name}.pak`)
       .then(async (r) => {
         if (!r.ok) return null;
-        const buf = new Uint8Array(await r.arrayBuffer());
+        let buf = new Uint8Array(await r.arrayBuffer());
+        // "H4sI…": base64 metne çevrilmiş gzip (yalnızca metin sunan ortamlar, ör. önizleme sayfası)
+        if (buf[0] === 0x48 && buf[1] === 0x34 && buf[2] === 0x73 && buf[3] === 0x49) {
+          const bin = atob(new TextDecoder().decode(buf).trim());
+          buf = Uint8Array.from(bin, (c) => c.charCodeAt(0));
+        }
         let text;
         if (buf[0] === 0x1f && buf[1] === 0x8b) {
           // gzip: tarayıcının yerleşik açıcısıyla
