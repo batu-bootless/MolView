@@ -523,9 +523,11 @@
         html = `<div class="lg-title">Element (CPK)</div><div class="lg-row">${els2.map((e) => sw(M3D.elementColorHex(e), e)).join('')}</div>`;
         break;
       }
-      case 'ss':
-        html = `<div class="lg-title">İkincil yapı</div><div class="lg-row">${C.SS_INFO.map((x) => sw(x.color, x.label)).join('')}</div>`;
+      case 'ss': {
+        const ss = C.SS_INFO.map((x, i) => (i === 2 ? { ...x, color: M3D.MolViewer.coilColor(s.bg) } : x));
+        html = `<div class="lg-title">İkincil yapı</div><div class="lg-row">${ss.map((x) => sw(x.color, x.label)).join('')}</div>`;
         break;
+      }
       case 'chain':
         html = `<div class="lg-title">Zincir</div><div class="lg-row">${info.chains.slice(0, 12).map((c, i) => sw(C.CHAIN_PALETTE[i % C.CHAIN_PALETTE.length], c || '–')).join('')}</div>`;
         break;

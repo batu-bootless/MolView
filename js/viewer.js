@@ -23,7 +23,7 @@
     pocket: false,
     labels: 'none',
     spin: false,
-    bg: '#0b0f17',
+    bg: '#ffffff',
   };
 
   const RAINBOW = ['#3a5bff', '#00b8ff', '#22cf74', '#ffd31a', '#ff3b30'];
@@ -48,6 +48,13 @@
     const i = Math.min(n - 1, Math.floor(t * n));
     return mix(stops[i], stops[i + 1], t * n - i);
   }
+  // Açık zeminde beyaz kıvrımlar kaybolur: kıvrım rengi zeminin parlaklığına göre seçilir
+  function coilColor(bg) {
+    const n = toNum(bg);
+    const l = (0.2126 * ((n >> 16) & 255) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255)) / 255;
+    return l > 0.6 ? '#8a94a6' : '#ffffff';
+  }
+
   function elementColor(elem) {
     const map = (root.$3Dmol && $3Dmol.elementColors && $3Dmol.elementColors.Jmol) || {};
     return map[elem] ?? map[String(elem).toUpperCase()] ?? 0xff1493;
@@ -168,7 +175,7 @@
   }
 
   const MEASURE_NEED = { distance: 2, angle: 3, dihedral: 4 };
-  const MEASURE_COLOR = '#ffd166';
+  const MEASURE_COLOR = '#f59e0b';
 
   class MolViewer {
     constructor(el, callbacks = {}) {
@@ -242,6 +249,7 @@
 
       if (changed('bg')) {
         this.v.setBackgroundColor(this.state.bg);
+        if (this.state.color === 'ss') this.applyStyle(); // kıvrım rengi zemine bağlı
       }
       if (changed('spin')) {
         this.v.spin(this.state.spin ? 'y' : false, 0.6);
@@ -268,6 +276,12 @@
       const I = this.info;
       const el = (a) => elementColor(C.normElem(a.elem));
       this.fn = {
+        ss: (a) => {
+          if (a.hetflag) return el(a);
+          if (a.ss === 'h') return 0xff0080;
+          if (a.ss === 's') return 0xffc800;
+          return toNum(coilColor(this.state.bg));
+        },
         chain: (a) => {
           if (a.hetflag) return el(a);
           const i = I.chainIndex.get(a.chain) ?? 0;
@@ -302,7 +316,7 @@
       switch (s.color) {
         case 'element':
           return target === 'cartoon' ? { colorfunc: this.fn.chain } : { colorscheme: 'Jmol' };
-        case 'ss': return { colorscheme: 'ssJmol' };
+        case 'ss': return { colorfunc: this.fn.ss };
         case 'chain': return { colorfunc: this.fn.chain };
         case 'residue': return { colorscheme: 'amino' };
         case 'polarity': return { colorfunc: this.fn.polarity };
@@ -435,7 +449,7 @@
       return {
         fontSize: 12,
         fontColor: '#ffffff',
-        backgroundColor: '#0b0f17',
+        backgroundColor: '#1e293b',
         backgroundOpacity: 0.62,
         borderThickness: 0,
         inFront: true,
@@ -494,7 +508,7 @@
       for (const m of this.measure.items) {
         v.addLabel(m.text, {
           fontSize: 13,
-          fontColor: '#1d1600',
+          fontColor: '#1f1300',
           backgroundColor: MEASURE_COLOR,
           backgroundOpacity: 0.95,
           borderThickness: 0,
@@ -634,6 +648,7 @@
   }
 
   MolViewer.DEFAULTS = DEFAULTS;
+  MolViewer.coilColor = coilColor;
   MolViewer.POLYMER_REPS = POLYMER_REPS;
   MolViewer.GRADIENTS = { RAINBOW, BFACTOR, HYDRO };
   M3D.MolViewer = MolViewer;

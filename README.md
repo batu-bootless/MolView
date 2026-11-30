@@ -7,13 +7,15 @@ Bir molekülün Türkçe ya da İngilizce adını, SMILES gösterimini veya PDB 
 ## Özellikler (v0.2)
 
 - **Arama:** Türkçe ad sözlüğü (kafein, glikoz, hemoglobin…), PubChem adı, SMILES, PubChem CID, PDB kimliği, RCSB ligand kodu (`ligand:HEM`). Yazarken öneri listesi.
-- **Örnek kütüphanesi:** 1000'i aşkın yapı, 5 ana kategori: organik kimya (fonksiyonel gruplara göre), biyokimya (metabolizma yolları, nükleotitler, lipitler, steroitler, vitaminler, sinyal molekülleri), doğal ürünler (alkaloitler, terpenler, flavonoitler, pigmentler, toksinler), ilaçlar (tedavi sınıflarına göre) ve 100'ü aşkın protein / nükleik asit yapısı. Hepsi **internetsiz** açılır (`data/pack`).
+- **Örnek kütüphanesi:** 2903 yapı, 8 kategori: organik kimya (683), biyokimya (441), doğal ürünler (423), gıda kimyası ve E kodları (204), tarım ve çevre kimyası (270), ilaçlar (486), ATC sınıflamalı ilaç rehberi (267) ve protein / nükleik asit yapıları (129). Hepsi **internetsiz** açılır (`data/pack`, 15 MB).
 - **Gösterim:** top-çubuk, çubuk, tel, Van der Waals, kurdele, kurdele + yan zincir, omurga izi.
 - **Renklendirme:** element (CPK), ikincil yapı, zincir, amino asit türü, polarite, hidrofobiklik (Kyte–Doolittle), B-faktörü, gökkuşağı, tek renk. Her şema için lejant.
 - **Yüzeyler:** Van der Waals, çözücü erişilebilir (SAS), moleküler (SES), opaklık ayarı.
 - **Biyokimya araçları:** ligand vurgulama ve yakınlaştırma, bağlanma cebi (ligand çevresi 5 Å), su molekülleri.
 - **Ölçüm:** mesafe (Å), bağ açısı, torsiyon açısı.
 - **Bilgi paneli:** formül, mol kütlesi, XLogP, TPSA, H-bağı verici/alıcı, Lipinski beş kuralı, IUPAC adı, SMILES; PDB için yöntem, çözünürlük, zincir/kalıntı sayısı.
+- **2B formül:** açık formül, tam açık formül, çizgi-bağ gösterimi ve ders kitabı tarzı karşılaştırma tablosu; PNG/SVG olarak kaydetme.
+- **Arayüz:** açık tema; 3B, 2B ve yan yana görünüm.
 - **Masaüstü:** Türkçe menüler, `.pdb/.sdf/.mol/.mol2/.xyz/.cif` dosyalarına çift tıklayınca açılma, PNG ve yapı dosyası olarak kaydetme, klavye kısayolları (F1).
 
 ## Geliştirme
@@ -53,6 +55,7 @@ npm run build:pack
 | Komut | Ne yapar |
 |---|---|
 | `npm run vendor` | 3Dmol.js ve yazı tiplerini `vendor/` ve `assets/fonts/` içine kopyalar (bağımlılık sürümü değişince) |
+| `npm run fetch:wikidata` | Wikidata'dan ATC ilaçları, E kodları ve kimyasal sınıfları çekip `tools/library_src/06-wikidata.txt` dosyasını üretir |
 | `npm run build:library` | `tools/library_src/*.txt` listelerinden `js/data/library-ext.js` dosyasını üretir (PubChem'de doğrular, tekrarları ayıklar, Türkçe adları belirler) |
 | `npm run build:pack` | Kütüphanedeki tüm yapıları indirip çevrimdışı paketi (`data/pack`) yeniden üretir; daha önce indirilenler önbellekten okunur |
 | `python3 tools/validate_library.py` | Kütüphane girdilerini PubChem/RCSB'ye karşı doğrular |
@@ -82,6 +85,6 @@ tools/library_src/  Kütüphane listeleri: satır başına bir molekül ("sorgu 
 
 ## Veri kaynakları ve lisanslar
 
-- [PubChem](https://pubchem.ncbi.nlm.nih.gov/) (NCBI), [RCSB Protein Data Bank](https://www.rcsb.org/), [NCI CACTUS](https://cactus.nci.nih.gov/)
+- [PubChem](https://pubchem.ncbi.nlm.nih.gov/) (NCBI), [RCSB Protein Data Bank](https://www.rcsb.org/), [NCI CACTUS](https://cactus.nci.nih.gov/), [Wikidata](https://www.wikidata.org/) (CC0; sınıflar ve Türkçe adlar)
 - [3Dmol.js](https://3dmol.csb.pitt.edu/) (BSD-3-Clause, `vendor/3Dmol-LICENSE.txt`)
 - IBM Plex Sans/Mono ve Sora yazı tipleri (SIL Open Font License)

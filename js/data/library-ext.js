@@ -6325,6 +6325,5865 @@
     ]
    }
   ]
+ },
+ {
+  "id": "organik",
+  "title": "Organik Kimya",
+  "groups": [
+   {
+    "title": "Karboksilik asitler (genişletilmiş)",
+    "items": [
+     [
+      "Formik asit",
+      "cid:284"
+     ],
+     [
+      "Pantotenik asit",
+      "cid:988"
+     ],
+     [
+      "Glifosat",
+      "cid:3496"
+     ],
+     [
+      "Amonyum karbonat",
+      "cid:517111"
+     ],
+     [
+      "Lipoik asit",
+      "cid:864"
+     ],
+     [
+      "Perflorooktanoik asit",
+      "cid:9554"
+     ],
+     [
+      "2,4-Diklorofenoksiasetik asit",
+      "cid:1486"
+     ],
+     [
+      "Pelargonik asit",
+      "cid:8158"
+     ],
+     [
+      "Karbamik asit",
+      "cid:277"
+     ],
+     [
+      "Orotik asit",
+      "cid:967"
+     ],
+     [
+      "2,4,5-Triklorofenoksiasetik asit",
+      "cid:1480"
+     ],
+     [
+      "Foskarnet",
+      "cid:3415"
+     ],
+     [
+      "Fosinopril",
+      "cid:55891"
+     ],
+     [
+      "Potasyum format",
+      "cid:2735122"
+     ],
+     [
+      "Fluoroasetik asit",
+      "cid:5237"
+     ],
+     [
+      "Adapalen",
+      "cid:60164"
+     ],
+     [
+      "Fluvastatin",
+      "cid:446155"
+     ],
+     [
+      "Kromolin",
+      "cid:2882"
+     ],
+     [
+      "Silazapril",
+      "cid:56330"
+     ],
+     [
+      "Trandolapril",
+      "cid:5484727"
+     ],
+     [
+      "Fenoprofen",
+      "cid:3342"
+     ],
+     [
+      "Bilastin",
+      "cid:185460"
+     ],
+     [
+      "Ekgonin",
+      "cid:91460"
+     ],
+     [
+      "Pikloram",
+      "cid:15965"
+     ],
+     [
+      "Etakrinik asit",
+      "cid:3278"
+     ],
+     [
+      "İzonikotinik asit",
+      "cid:5922"
+     ],
+     [
+      "Vigabatrin",
+      "cid:5665"
+     ],
+     [
+      "Serivastatin",
+      "cid:446156"
+     ],
+     [
+      "Tiagabin",
+      "cid:60648"
+     ],
+     [
+      "Amineptin",
+      "cid:34870"
+     ],
+     [
+      "Prop-2-inoik asit",
+      "cid:10110"
+     ],
+     [
+      "İndolebutirik asit",
+      "cid:8617"
+     ],
+     [
+      "Olopatadin",
+      "cid:5284599"
+     ],
+     [
+      "Ectoin",
+      "cid:126041"
+     ],
+     [
+      "Potasyum hidrojen ftalat",
+      "cid:21225612"
+     ],
+     [
+      "Asparagusik asit",
+      "cid:16682"
+     ],
+     [
+      "Benzoilekgonin",
+      "cid:448223"
+     ],
+     [
+      "Deksibuprofen",
+      "cid:39912"
+     ],
+     [
+      "İmidapril",
+      "cid:5464343"
+     ],
+     [
+      "3,4,5-Trimetoksibenzoik asit",
+      "cid:8357"
+     ],
+     [
+      "Kloroformik asit",
+      "cid:164602"
+     ],
+     [
+      "DL-Pipekolik asit",
+      "cid:849"
+     ],
+     [
+      "Urokanik asit",
+      "cid:1178"
+     ],
+     [
+      "Tris(2-karboksietil)fosfin",
+      "cid:119411"
+     ],
+     [
+      "Klopiralid",
+      "cid:15553"
+     ],
+     [
+      "İmazapir",
+      "cid:54738"
+     ],
+     [
+      "Monensin",
+      "cid:441145"
+     ],
+     [
+      "Diaserein",
+      "cid:26248"
+     ],
+     [
+      "Arekaidin",
+      "cid:10355"
+     ],
+     [
+      "Diklorprop",
+      "cid:8427"
+     ],
+     [
+      "(rak)-Mekoprop",
+      "cid:7153"
+     ],
+     [
+      "Eltrombopag",
+      "cid:135449332"
+     ],
+     [
+      "Okadaik asit",
+      "cid:446512"
+     ],
+     [
+      "Triklopir",
+      "cid:41428"
+     ],
+     [
+      "(±)-Tropik asit",
+      "cid:10726"
+     ],
+     [
+      "Dihidrolipoik asit",
+      "cid:421"
+     ],
+     [
+      "Erdostein",
+      "cid:65632"
+     ],
+     [
+      "Pimarik asit",
+      "cid:220338"
+     ],
+     [
+      "Siyanoasetik asit",
+      "cid:9740"
+     ],
+     [
+      "Elenolik asit",
+      "cid:169607"
+     ],
+     [
+      "4-Klorofenoksiasetik asit",
+      "cid:26229"
+     ],
+     [
+      "trans-(+)-Krisantemik asit",
+      "cid:16747"
+     ],
+     [
+      "Perfluorobutanoik asit",
+      "cid:9777"
+     ],
+     [
+      "Enoksolon",
+      "cid:10114"
+     ],
+     [
+      "3-(4-Okso-4,5-dihidro-1H-imidazol-5-il)propanoik asit",
+      "cid:128"
+     ],
+     [
+      "3-(Trimetilsilil)propionik asit",
+      "cid:79764"
+     ],
+     [
+      "İminodiasetik asit",
+      "cid:8897"
+     ],
+     [
+      "Ranelik asit",
+      "cid:3052774"
+     ],
+     [
+      "α-Siyano-4-hidroksisinamik asit",
+      "cid:5328791"
+     ],
+     [
+      "Asipimoks",
+      "cid:5310993"
+     ],
+     [
+      "Muramik asit",
+      "cid:441038"
+     ],
+     [
+      "Flomoksef",
+      "cid:65864"
+     ],
+     [
+      "3-Hidroksipikolinik asit",
+      "cid:13401"
+     ],
+     [
+      "2-Kloropropionik asit",
+      "cid:11734"
+     ],
+     [
+      "2,4-DB",
+      "cid:1489"
+     ],
+     [
+      "Troloks",
+      "cid:40634"
+     ],
+     [
+      "Salinomisin",
+      "cid:72370"
+     ],
+     [
+      "MCPB",
+      "cid:7207"
+     ],
+     [
+      "Fenilglioksilik asit",
+      "cid:11915"
+     ],
+     [
+      "Alklofenak",
+      "cid:30951"
+     ],
+     [
+      "1-Pirolin-5-karboksilik asit",
+      "cid:1196"
+     ],
+     [
+      "Fenoprop",
+      "cid:7158"
+     ],
+     [
+      "Latamoksef",
+      "cid:47499"
+     ],
+     [
+      "Perfluorononanoik asit",
+      "cid:67821"
+     ],
+     [
+      "Metalenestril",
+      "cid:10599"
+     ],
+     [
+      "EDDS",
+      "cid:123395"
+     ],
+     [
+      "Pulvinik asit",
+      "cid:3035166"
+     ],
+     [
+      "Maslinik asit",
+      "cid:73659"
+     ],
+     [
+      "Benzokinonetetrakarboksilik asit",
+      "cid:350050"
+     ],
+     [
+      "Aleglitazar",
+      "cid:10274777"
+     ],
+     [
+      "Prulifloksasin",
+      "cid:65947"
+     ],
+     [
+      "3-Merkaptopiruvik asit",
+      "cid:98"
+     ],
+     [
+      "4-(4-metilfenil)-4-Oksobutanoik asit",
+      "cid:244162"
+     ],
+     [
+      "Aminopiralid",
+      "cid:213012"
+     ],
+     [
+      "3-Guanidinopropionik asit",
+      "cid:67701"
+     ],
+     [
+      "Rentiapril",
+      "cid:71244"
+     ],
+     [
+      "Gabazin",
+      "cid:107895"
+     ],
+     [
+      "Amleksanoks",
+      "cid:2161"
+     ],
+     [
+      "İzonipekotik asit",
+      "cid:3773"
+     ],
+     [
+      "Lesinurad",
+      "cid:53465279"
+     ],
+     [
+      "Aminohipurik asit",
+      "cid:2148"
+     ],
+     [
+      "Benoksaprofen",
+      "cid:39941"
+     ],
+     [
+      "Gabakulin",
+      "cid:3445"
+     ],
+     [
+      "Narasin",
+      "cid:65452"
+     ],
+     [
+      "Siklopropanekarboksilik asit",
+      "cid:15655"
+     ],
+     [
+      "(RS)-5-Difosfomevalonat",
+      "cid:516"
+     ],
+     [
+      "Pidotimod",
+      "cid:65944"
+     ],
+     [
+      "Asetoksolon",
+      "cid:94320"
+     ],
+     [
+      "BAPTA",
+      "cid:104751"
+     ],
+     [
+      "Karvonik asit",
+      "cid:71308172"
+     ]
+    ]
+   },
+   {
+    "title": "Çözücüler",
+    "items": [
+     [
+      "Kloroform",
+      "cid:6212"
+     ],
+     [
+      "İzopropil alkol",
+      "cid:3776"
+     ],
+     [
+      "2-Bromopropan",
+      "cid:6358"
+     ],
+     [
+      "1,2-Heksanediol",
+      "cid:94335"
+     ],
+     [
+      "1,3-Dimetilimidazolyum nitrat",
+      "cid:86109826"
+     ]
+    ]
+   },
+   {
+    "title": "Boyalar ve pigmentler",
+    "items": [
+     [
+      "Titanyum dioksit",
+      "cid:26042"
+     ],
+     [
+      "Prusya mavisi",
+      "cid:2724251"
+     ],
+     [
+      "Ultramarine",
+      "cid:71587188"
+     ],
+     [
+      "Carmine",
+      "cid:14950"
+     ],
+     [
+      "Potasyum dikromat",
+      "cid:24502"
+     ],
+     [
+      "Potasyum tiyosiyanat",
+      "cid:516872"
+     ],
+     [
+      "Paris yeşili",
+      "cid:22833492"
+     ],
+     [
+      "Hematoksilin",
+      "cid:442514"
+     ],
+     [
+      "Gün batımı sarısı",
+      "cid:17730"
+     ],
+     [
+      "İndigo karmin",
+      "cid:5284351"
+     ],
+     [
+      "Safranin",
+      "cid:2723800"
+     ],
+     [
+      "Kurşun(II) kromat",
+      "cid:24460"
+     ],
+     [
+      "Betanin",
+      "cid:441603"
+     ],
+     [
+      "Ponso 4R",
+      "cid:17466"
+     ],
+     [
+      "Metil sarısı",
+      "cid:6053"
+     ],
+     [
+      "Metil menekşesi",
+      "cid:2724052"
+     ],
+     [
+      "Timolftalein",
+      "cid:31316"
+     ],
+     [
+      "Amarant",
+      "cid:13506"
+     ],
+     [
+      "Delfinidin",
+      "cid:68245"
+     ],
+     [
+      "α Karoten (stereokemistri spesified)",
+      "cid:6419725"
+     ],
+     [
+      "Eriokrom blak T",
+      "cid:3840651"
+     ],
+     [
+      "Metil kırmızısı",
+      "cid:10303"
+     ],
+     [
+      "Bromfenol mavisi",
+      "cid:8272"
+     ],
+     [
+      "Fenol kırmızısı",
+      "cid:4766"
+     ],
+     [
+      "Bakır(II) arsenit",
+      "cid:25130"
+     ],
+     [
+      "Auramin O",
+      "cid:17170"
+     ],
+     [
+      "Briliant green",
+      "cid:12449"
+     ],
+     [
+      "Amonyum heptamolibdat",
+      "cid:25488"
+     ],
+     [
+      "Nötral kırmızı",
+      "cid:11105"
+     ],
+     [
+      "Kobaltik potasyum nitrit",
+      "cid:25022080"
+     ],
+     [
+      "Uranil Asetat",
+      "cid:114927"
+     ],
+     [
+      "Flavoksantin",
+      "cid:5281238"
+     ],
+     [
+      "Rodoksantin",
+      "cid:5281251"
+     ],
+     [
+      "Günbatımı sarısı FCF",
+      "cid:16015"
+     ],
+     [
+      "Sudan III",
+      "cid:62331"
+     ],
+     [
+      "Toluidin blue",
+      "cid:7083"
+     ],
+     [
+      "(Ftalosiyaninato)bakır",
+      "cid:8978"
+     ],
+     [
+      "15-cis-Fitoen",
+      "cid:9963391"
+     ],
+     [
+      "Sinkuasia red",
+      "cid:13976"
+     ],
+     [
+      "Rubiksantin",
+      "cid:5281252"
+     ],
+     [
+      "Piranin",
+      "cid:61388"
+     ],
+     [
+      "Anilin sarısı",
+      "cid:6051"
+     ],
+     [
+      "Pararosanilin",
+      "cid:11293"
+     ],
+     [
+      "Brazilin",
+      "cid:73384"
+     ],
+     [
+      "Prodigiosin",
+      "cid:135455579"
+     ],
+     [
+      "D-Lusiferin",
+      "cid:92934"
+     ],
+     [
+      "Solvent ielov 14",
+      "cid:5858445"
+     ],
+     [
+      "(+)-δ-Karoten",
+      "cid:5281230"
+     ],
+     [
+      "γ-Karoten",
+      "cid:5280791"
+     ],
+     [
+      "Torulen",
+      "cid:5281253"
+     ],
+     [
+      "Oil Red O",
+      "cid:2724054"
+     ],
+     [
+      "Skarlet red",
+      "cid:62330"
+     ],
+     [
+      "Al-trans-zeta-karoten",
+      "cid:5280788"
+     ],
+     [
+      "Nörosporen",
+      "cid:5280789"
+     ],
+     [
+      "Asit orang 7",
+      "cid:101667999"
+     ],
+     [
+      "Evans blue",
+      "cid:9409"
+     ],
+     [
+      "Metanil ielov",
+      "cid:3935589"
+     ],
+     [
+      "(15Z)-Fitofluen",
+      "cid:6857557"
+     ],
+     [
+      "Amido blak 10B",
+      "cid:131664287"
+     ],
+     [
+      "Alsian blue",
+      "cid:3084579"
+     ],
+     [
+      "Solvent blak 3",
+      "cid:61336"
+     ],
+     [
+      "Diadinoksantin",
+      "cid:6449888"
+     ],
+     [
+      "ε-Karoten",
+      "cid:446439"
+     ],
+     [
+      "Vargulin",
+      "cid:135471596"
+     ],
+     [
+      "İndosiyanin green",
+      "cid:19190"
+     ],
+     [
+      "İndirubin",
+      "cid:5359405"
+     ],
+     [
+      "Sulfobromoftalein",
+      "cid:5345"
+     ],
+     [
+      "DL-Sepiapterin",
+      "cid:135433595"
+     ],
+     [
+      "Diatoksantin",
+      "cid:6440986"
+     ],
+     [
+      "İzorenieraten",
+      "cid:9984420"
+     ],
+     [
+      "Rutenyum red",
+      "cid:16218584"
+     ],
+     [
+      "Karbol fuksin",
+      "cid:5748567"
+     ],
+     [
+      "İndikaksantin",
+      "cid:6096870"
+     ],
+     [
+      "Sitonemin",
+      "cid:135473381"
+     ],
+     [
+      "Bisbenzimit etoksid",
+      "cid:1464"
+     ],
+     [
+      "Sulforodamin 101",
+      "cid:122180"
+     ],
+     [
+      "Direkt blue 1",
+      "cid:5359775"
+     ],
+     [
+      "Galosiyanin",
+      "cid:73801"
+     ],
+     [
+      "Kapsorubin",
+      "cid:5281229"
+     ],
+     [
+      "Reaktiv blue 19",
+      "cid:17409"
+     ]
+    ]
+   },
+   {
+    "title": "Antioksidanlar",
+    "items": [
+     [
+      "Sodyum hidrojen sülfit",
+      "cid:656672"
+     ],
+     [
+      "Selenik asit",
+      "cid:1089"
+     ],
+     [
+      "Kromus klorür",
+      "cid:24871"
+     ],
+     [
+      "Butilated hidroksianizol",
+      "cid:24667"
+     ],
+     [
+      "Butilated hidroksitoluen",
+      "cid:31404"
+     ],
+     [
+      "Zonisamid",
+      "cid:5734"
+     ],
+     [
+      "Eritorbik asit",
+      "cid:54675810"
+     ],
+     [
+      "Propil galat",
+      "cid:4947"
+     ],
+     [
+      "Nitroksil",
+      "cid:945"
+     ],
+     [
+      "Usnik asit",
+      "cid:24211"
+     ],
+     [
+      "Oktil galat",
+      "cid:61253"
+     ],
+     [
+      "Morin",
+      "cid:5281670"
+     ],
+     [
+      "Kalsiyum askorbat",
+      "cid:16211195"
+     ],
+     [
+      "tert-Butilhidrokinon",
+      "cid:16043"
+     ],
+     [
+      "Etoksikin",
+      "cid:3293"
+     ],
+     [
+      "TEMPO",
+      "cid:2724126"
+     ],
+     [
+      "Askorbil palmitat",
+      "cid:54680660"
+     ],
+     [
+      "Hipotaurin",
+      "cid:107812"
+     ],
+     [
+      "Dimetilsulfoniopropionat",
+      "cid:23736"
+     ],
+     [
+      "Teaflavin",
+      "cid:114777"
+     ],
+     [
+      "Dodesil galat",
+      "cid:14425"
+     ],
+     [
+      "İdebenon",
+      "cid:3686"
+     ],
+     [
+      "Mekinol",
+      "cid:9015"
+     ],
+     [
+      "1-Fenil-3-pirazolidinon",
+      "cid:7090"
+     ],
+     [
+      "Aposinin",
+      "cid:2214"
+     ],
+     [
+      "Baikalein",
+      "cid:5281605"
+     ],
+     [
+      "Eskuletin",
+      "cid:5281416"
+     ],
+     [
+      "Verbaskozit",
+      "cid:5281800"
+     ],
+     [
+      "Giroforik asit",
+      "cid:135728"
+     ],
+     [
+      "Nobiletin",
+      "cid:72344"
+     ],
+     [
+      "Rebamipid",
+      "cid:5042"
+     ],
+     [
+      "4-tert-Butilkatekol",
+      "cid:7381"
+     ],
+     [
+      "4-Hidroksi-TEMPO",
+      "cid:137994"
+     ],
+     [
+      "β-Tokoferol",
+      "cid:6857447"
+     ],
+     [
+      "Ebselen",
+      "cid:3194"
+     ],
+     [
+      "Probukol",
+      "cid:4912"
+     ],
+     [
+      "4-Metilkatekol",
+      "cid:9958"
+     ],
+     [
+      "Butilated ksilenol",
+      "cid:15884"
+     ],
+     [
+      "Pikamilon",
+      "cid:60608"
+     ],
+     [
+      "Purpurogalin",
+      "cid:5281571"
+     ],
+     [
+      "Retinil palmitat",
+      "cid:5280531"
+     ],
+     [
+      "Busilamin",
+      "cid:656604"
+     ],
+     [
+      "Violurik asit",
+      "cid:66599"
+     ],
+     [
+      "α-Tokotrienol",
+      "cid:5282347"
+     ],
+     [
+      "Epikatekin galat",
+      "cid:107905"
+     ],
+     [
+      "Masoprokol",
+      "cid:71398"
+     ],
+     [
+      "Tetradesiltiyoasetik asit",
+      "cid:114924"
+     ],
+     [
+      "Pirolidin ditiyokarbamat",
+      "cid:65351"
+     ],
+     [
+      "Tirilazad",
+      "cid:104903"
+     ],
+     [
+      "Dialil sülfür",
+      "cid:11617"
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "id": "biyokimya",
+  "title": "Biyokimya",
+  "groups": [
+   {
+    "title": "Steroitler (genişletilmiş)",
+    "items": [
+     [
+      "Sterol",
+      "cid:1107"
+     ],
+     [
+      "Nandrolon",
+      "cid:9904"
+     ],
+     [
+      "Androsteron",
+      "cid:5879"
+     ],
+     [
+      "Metandrostenolon",
+      "cid:6300"
+     ],
+     [
+      "Danazol",
+      "cid:28417"
+     ],
+     [
+      "Metiltestosteron",
+      "cid:6010"
+     ],
+     [
+      "Steran",
+      "cid:1108"
+     ],
+     [
+      "Desogestrel",
+      "cid:40973"
+     ],
+     [
+      "Etonogestrel",
+      "cid:6917715"
+     ],
+     [
+      "Boldenon",
+      "cid:13308"
+     ],
+     [
+      "Azadirachtin",
+      "cid:5281303"
+     ],
+     [
+      "17α-Hidroksiprogesteron",
+      "cid:6238"
+     ],
+     [
+      "Trenbolon",
+      "cid:25015"
+     ],
+     [
+      "Takalsitol",
+      "cid:5283734"
+     ],
+     [
+      "Alfakalsidol",
+      "cid:5282181"
+     ],
+     [
+      "Fluoksimesteron",
+      "cid:6446"
+     ],
+     [
+      "Androstan",
+      "cid:6857536"
+     ],
+     [
+      "Dienogest",
+      "cid:68861"
+     ],
+     [
+      "Medroksiprogesteron",
+      "cid:10631"
+     ],
+     [
+      "Estran",
+      "cid:12313694"
+     ],
+     [
+      "Estetrol",
+      "cid:27125"
+     ],
+     [
+      "5α-Androst-16-en-3-on",
+      "cid:6852393"
+     ],
+     [
+      "Norgestrel",
+      "cid:16051930"
+     ],
+     [
+      "Parikalsitol",
+      "cid:5281104"
+     ],
+     [
+      "Megestrol",
+      "cid:19090"
+     ],
+     [
+      "Klostebol",
+      "cid:68947"
+     ],
+     [
+      "Pregnan",
+      "cid:6857422"
+     ],
+     [
+      "Dihidrotakisterol",
+      "cid:5311071"
+     ],
+     [
+      "Deoksikortikosteron",
+      "cid:6166"
+     ],
+     [
+      "Klaskoteron",
+      "cid:11750009"
+     ],
+     [
+      "Lumisterol",
+      "cid:6436872"
+     ],
+     [
+      "Metenolon",
+      "cid:3037705"
+     ],
+     [
+      "Androstenediol",
+      "cid:10634"
+     ],
+     [
+      "5α/β-Kolestan",
+      "cid:6857534"
+     ],
+     [
+      "Estradiol valerat",
+      "cid:13791"
+     ],
+     [
+      "Epitestosteron",
+      "cid:10204"
+     ],
+     [
+      "Dehidroepiandrosteron sülfat",
+      "cid:12594"
+     ],
+     [
+      "5-α-Kolest-7-en-3β-ol",
+      "cid:65728"
+     ],
+     [
+      "Ganaksolon",
+      "cid:6918305"
+     ],
+     [
+      "11-Ketotestosteron",
+      "cid:5282365"
+     ]
+    ]
+   },
+   {
+    "title": "Yağ asitleri (genişletilmiş)",
+    "items": [
+     [
+      "Tartarik asit",
+      "cid:875"
+     ],
+     [
+      "Malik asit",
+      "cid:525"
+     ],
+     [
+      "D-Glukuronik asit",
+      "cid:65041"
+     ],
+     [
+      "Azelaik asit",
+      "cid:2266"
+     ],
+     [
+      "(R)-Mevalonik asit",
+      "cid:439230"
+     ],
+     [
+      "Heptanoik asit",
+      "cid:8094"
+     ],
+     [
+      "Eikosapentenoik asit",
+      "cid:446284"
+     ],
+     [
+      "Dikloroasetik asit",
+      "cid:6597"
+     ],
+     [
+      "(EZ)-Akonitik asit",
+      "cid:309"
+     ],
+     [
+      "Sebasik asit",
+      "cid:5192"
+     ],
+     [
+      "D-Galakturonik asit",
+      "cid:84740"
+     ],
+     [
+      "(Z)-2,3-Dimetilakrilik asit",
+      "cid:643915"
+     ],
+     [
+      "Tianeptin",
+      "cid:68870"
+     ],
+     [
+      "Pivalik asit",
+      "cid:6417"
+     ],
+     [
+      "Margarik asit",
+      "cid:10465"
+     ],
+     [
+      "İzovalerik asit",
+      "cid:10430"
+     ],
+     [
+      "Undekanoik asit",
+      "cid:8180"
+     ],
+     [
+      "Serotik asit",
+      "cid:10469"
+     ],
+     [
+      "Montanik asit",
+      "cid:10470"
+     ],
+     [
+      "Bromoasetik asit",
+      "cid:6227"
+     ],
+     [
+      "Pentadekanoik asit",
+      "cid:13849"
+     ],
+     [
+      "(E)-2,3-Dimetilakrilik asit",
+      "cid:125468"
+     ],
+     [
+      "Aminokaproik asit",
+      "cid:564"
+     ],
+     [
+      "Tridekanoik asit",
+      "cid:12530"
+     ],
+     [
+      "Undesilenik asit",
+      "cid:5634"
+     ],
+     [
+      "Melisik asit",
+      "cid:10471"
+     ],
+     [
+      "Moroktik asit",
+      "cid:5312508"
+     ],
+     [
+      "Nonadekanoik asit",
+      "cid:12591"
+     ],
+     [
+      "Glukarik asit",
+      "cid:33037"
+     ],
+     [
+      "İtakonik asit",
+      "cid:811"
+     ],
+     [
+      "Miristoleik asit",
+      "cid:5281119"
+     ],
+     [
+      "Galaktarik asit",
+      "cid:3037582"
+     ],
+     [
+      "Henikosanoik asit",
+      "cid:16898"
+     ],
+     [
+      "Paulinik asit",
+      "cid:5312518"
+     ],
+     [
+      "Lakseroik asit",
+      "cid:19255"
+     ],
+     [
+      "Psilik asit",
+      "cid:181572"
+     ],
+     [
+      "2-Aminoheksanoik asit",
+      "cid:9475"
+     ],
+     [
+      "β-Hidroksi β-metilbutirik asit",
+      "cid:69362"
+     ],
+     [
+      "α-Eleostearik asit",
+      "cid:5281115"
+     ],
+     [
+      "Hentriakontilik asit",
+      "cid:37982"
+     ]
+    ]
+   },
+   {
+    "title": "Nörotransmitterler (genişletilmiş)",
+    "items": [
+     [
+      "Substans P",
+      "cid:36511"
+     ],
+     [
+      "Bombesin",
+      "cid:16133800"
+     ],
+     [
+      "β-Endorfin",
+      "cid:16132316"
+     ],
+     [
+      "Droksidopa",
+      "cid:92974"
+     ],
+     [
+      "Nörokinin A",
+      "cid:13561815"
+     ],
+     [
+      "Nörokinin B",
+      "cid:5311312"
+     ],
+     [
+      "Eledoisin",
+      "cid:10328936"
+     ],
+     [
+      "γ-Endorfin",
+      "cid:16138008"
+     ],
+     [
+      "Met-enkefalin",
+      "cid:443363"
+     ],
+     [
+      "Sisteinildopa (unspesified stereokemistri)",
+      "cid:29719"
+     ],
+     [
+      "α-Endorfin",
+      "cid:16138308"
+     ],
+     [
+      "Fisalemin",
+      "cid:14717795"
+     ],
+     [
+      "Oreksin A",
+      "cid:44377279"
+     ],
+     [
+      "Kasinin",
+      "cid:45749"
+     ],
+     [
+      "Proktolin",
+      "cid:123786"
+     ]
+    ]
+   },
+   {
+    "title": "Monosakkaritler (genişletilmiş)",
+    "items": [
+     [
+      "Gliseraldehit",
+      "cid:751"
+     ],
+     [
+      "Piranoz",
+      "cid:206"
+     ],
+     [
+      "Eritruloz",
+      "cid:162406"
+     ],
+     [
+      "D-Manoheptuloz",
+      "cid:12600"
+     ],
+     [
+      "3-Deoksi-D-arabino-heptulosonat-7-fosfat",
+      "cid:160647"
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "id": "dogal",
+  "title": "Doğal Ürünler",
+  "groups": [
+   {
+    "title": "Alkaloitler (genişletilmiş)",
+    "items": [
+     [
+      "Guanin",
+      "cid:764"
+     ],
+     [
+      "Amfetamin",
+      "cid:3007"
+     ],
+     [
+      "Prolin",
+      "cid:614"
+     ],
+     [
+      "İndigo boya",
+      "cid:135436515"
+     ],
+     [
+      "Kreatinin",
+      "cid:26009888"
+     ],
+     [
+      "Solanin",
+      "cid:9549171"
+     ],
+     [
+      "Tetrodotoksin",
+      "cid:6324668"
+     ],
+     [
+      "Rifampisin",
+      "cid:5381226"
+     ],
+     [
+      "FADH",
+      "cid:643975"
+     ],
+     [
+      "Sur moru",
+      "cid:5491378"
+     ],
+     [
+      "Hipoksantin",
+      "cid:790"
+     ],
+     [
+      "Skatol",
+      "cid:6736"
+     ],
+     [
+      "Desomorphine",
+      "cid:5362456"
+     ],
+     [
+      "Atrazin",
+      "cid:2256"
+     ],
+     [
+      "Nitrazepam",
+      "cid:4506"
+     ],
+     [
+      "Sikloserin",
+      "cid:6234"
+     ],
+     [
+      "Fenazon",
+      "cid:2206"
+     ],
+     [
+      "Siyanurik asit",
+      "cid:7956"
+     ],
+     [
+      "Katin",
+      "cid:441457"
+     ],
+     [
+      "İmidakloprid",
+      "cid:86287518"
+     ],
+     [
+      "Klofazimin",
+      "cid:2794"
+     ],
+     [
+      "Fipronil",
+      "cid:3352"
+     ],
+     [
+      "İndinavir",
+      "cid:5362440"
+     ],
+     [
+      "Gansiklovir",
+      "cid:3454"
+     ],
+     [
+      "Dihidrokodein",
+      "cid:5284543"
+     ],
+     [
+      "Oksimorfon",
+      "cid:5284604"
+     ],
+     [
+      "Oksikinolin",
+      "cid:1923"
+     ],
+     [
+      "Pentazosin",
+      "cid:441278"
+     ],
+     [
+      "Fenelzin",
+      "cid:3675"
+     ],
+     [
+      "Hygrine",
+      "cid:440933"
+     ],
+     [
+      "Trifluoperazin",
+      "cid:5566"
+     ],
+     [
+      "2H-İzoindol",
+      "cid:3013853"
+     ],
+     [
+      "Pirolizidin",
+      "cid:12558"
+     ],
+     [
+      "Zeatin",
+      "cid:15419"
+     ],
+     [
+      "İndoksil",
+      "cid:50591"
+     ],
+     [
+      "Sapropterin",
+      "cid:44257"
+     ],
+     [
+      "Azepin",
+      "cid:6451476"
+     ],
+     [
+      "Tropinon",
+      "cid:446337"
+     ],
+     [
+      "Orelanin",
+      "cid:89579"
+     ],
+     [
+      "Niketamit",
+      "cid:5497"
+     ],
+     [
+      "Akridin turuncusu",
+      "cid:62344"
+     ],
+     [
+      "7,8-Dihidrofolik asit",
+      "cid:98792"
+     ],
+     [
+      "İndikan",
+      "cid:441564"
+     ],
+     [
+      "İndolin",
+      "cid:10328"
+     ],
+     [
+      "(RS)-Piroglutamik asit",
+      "cid:499"
+     ],
+     [
+      "Pemolin",
+      "cid:4723"
+     ],
+     [
+      "Fenazin",
+      "cid:4757"
+     ],
+     [
+      "Takrin",
+      "cid:1935"
+     ],
+     [
+      "Timin ribozit",
+      "cid:445408"
+     ],
+     [
+      "Etilmorfin",
+      "cid:5359271"
+     ],
+     [
+      "Kinurenik asit",
+      "cid:3845"
+     ],
+     [
+      "Miglitol",
+      "cid:441314"
+     ],
+     [
+      "4-Metilimidazol",
+      "cid:13195"
+     ],
+     [
+      "4-Metilpiridin",
+      "cid:7963"
+     ],
+     [
+      "2-Piridon",
+      "cid:8871"
+     ],
+     [
+      "Deoksiuridin",
+      "cid:13712"
+     ],
+     [
+      "Nonivamit",
+      "cid:2998"
+     ],
+     [
+      "Oksedrin",
+      "cid:7172"
+     ],
+     [
+      "Oksolinik asit",
+      "cid:4628"
+     ],
+     [
+      "Sikloheksimit",
+      "cid:6197"
+     ],
+     [
+      "Azet",
+      "cid:20185374"
+     ],
+     [
+      "2-Aminopiridin",
+      "cid:10439"
+     ],
+     [
+      "Triptofol",
+      "cid:10685"
+     ],
+     [
+      "Nordazepam",
+      "cid:2997"
+     ],
+     [
+      "Kinolizidin",
+      "cid:119036"
+     ],
+     [
+      "N6-Benziladenin",
+      "cid:62389"
+     ],
+     [
+      "Muskazon",
+      "cid:92925"
+     ],
+     [
+      "5-(Hidroksimetil)sitozin",
+      "cid:70751"
+     ],
+     [
+      "Adefovir",
+      "cid:60172"
+     ],
+     [
+      "Resazurin",
+      "cid:11077"
+     ],
+     [
+      "Kinolinik asit",
+      "cid:1066"
+     ],
+     [
+      "Kinaldin",
+      "cid:7060"
+     ],
+     [
+      "Piridin-2,6-dikarboksilik asit",
+      "cid:10367"
+     ],
+     [
+      "Oksazolidin",
+      "cid:536683"
+     ],
+     [
+      "β-Pikolin",
+      "cid:7970"
+     ],
+     [
+      "Fenmetrazin",
+      "cid:4762"
+     ],
+     [
+      "Klotiyanidin",
+      "cid:213027"
+     ],
+     [
+      "Klorkinaldol",
+      "cid:6301"
+     ],
+     [
+      "(RS)-Aminoglutetimit",
+      "cid:2145"
+     ],
+     [
+      "Dalfampridin",
+      "cid:1727"
+     ]
+    ]
+   },
+   {
+    "title": "Flavonoitler (genişletilmiş)",
+    "items": [
+     [
+      "Klomifen",
+      "cid:2800"
+     ],
+     [
+      "(+/-)-Benzoin",
+      "cid:8400"
+     ],
+     [
+      "Dietilstilbestrol",
+      "cid:448537"
+     ],
+     [
+      "Rotenon",
+      "cid:6758"
+     ],
+     [
+      "1,2-Difeniletan",
+      "cid:7647"
+     ],
+     [
+      "Floretin",
+      "cid:4788"
+     ],
+     [
+      "Petunidin klorür",
+      "cid:73386"
+     ],
+     [
+      "Ksantohumol",
+      "cid:639665"
+     ],
+     [
+      "Dihidrokalkon",
+      "cid:64802"
+     ],
+     [
+      "Stilben",
+      "cid:11502"
+     ],
+     [
+      "3,5-Stilbenediol",
+      "cid:100754"
+     ],
+     [
+      "Auron",
+      "cid:613552"
+     ],
+     [
+      "İzolikiritigenin",
+      "cid:638278"
+     ],
+     [
+      "Butein",
+      "cid:5281222"
+     ],
+     [
+      "Dibenzoilmetan",
+      "cid:8433"
+     ],
+     [
+      "Malvin",
+      "cid:441765"
+     ],
+     [
+      "Aspalatin",
+      "cid:11282394"
+     ],
+     [
+      "Dihidroksimetoksikalkon",
+      "cid:641785"
+     ],
+     [
+      "Deguelin",
+      "cid:107935"
+     ],
+     [
+      "Likokalkon A",
+      "cid:5318998"
+     ],
+     [
+      "Luteolinidin kation",
+      "cid:441701"
+     ],
+     [
+      "Trisetinidin",
+      "cid:14496542"
+     ],
+     [
+      "Herbasetin",
+      "cid:5280544"
+     ],
+     [
+      "trans-Astringin",
+      "cid:5281712"
+     ],
+     [
+      "Guiburtinidol",
+      "cid:9878329"
+     ],
+     [
+      "Piseatanol",
+      "cid:667639"
+     ],
+     [
+      "Robinetinidin klorür",
+      "cid:16212723"
+     ],
+     [
+      "Tefrosin",
+      "cid:114909"
+     ],
+     [
+      "DIDS",
+      "cid:40600"
+     ],
+     [
+      "Klorotrianisen",
+      "cid:11289"
+     ],
+     [
+      "Kolumnidin",
+      "cid:57459464"
+     ],
+     [
+      "Petunidin 3-O-β-D-glukozit",
+      "cid:443651"
+     ],
+     [
+      "Rapontisin",
+      "cid:637213"
+     ],
+     [
+      "Diosmetinidin",
+      "cid:14842006"
+     ],
+     [
+      "5-O-Metilmirisetin",
+      "cid:5319731"
+     ],
+     [
+      "(E)-α-Fenilsinamik asit",
+      "cid:700620"
+     ],
+     [
+      "Aurösidin",
+      "cid:5281220"
+     ],
+     [
+      "Derubon",
+      "cid:5810067"
+     ],
+     [
+      "Difutidin",
+      "cid:44257194"
+     ],
+     [
+      "Flavokavain B",
+      "cid:5356121"
+     ],
+     [
+      "Flavokavain C",
+      "cid:6293081"
+     ],
+     [
+      "Lunularik asit",
+      "cid:161413"
+     ],
+     [
+      "Okanin",
+      "cid:5281294"
+     ],
+     [
+      "Tulipanin",
+      "cid:5492231"
+     ],
+     [
+      "Dalbergikromen",
+      "cid:5316291"
+     ],
+     [
+      "Dihidroresveratrol",
+      "cid:185914"
+     ],
+     [
+      "3'-O-Metilsiyanidin 3-O-β-D-glukozit",
+      "cid:443654"
+     ],
+     [
+      "Maritimein",
+      "cid:6450184"
+     ],
+     [
+      "Hidroksiresveratrol",
+      "cid:5281717"
+     ],
+     [
+      "3,4′-Dihidroksistilben",
+      "cid:54350316"
+     ]
+    ]
+   },
+   {
+    "title": "Terpenoitler (genişletilmiş)",
+    "items": [
+     [
+      "Bornan",
+      "cid:92108"
+     ],
+     [
+      "Fumagilin",
+      "cid:6917655"
+     ],
+     [
+      "Mesterolon",
+      "cid:15020"
+     ],
+     [
+      "Norelgestromin",
+      "cid:62930"
+     ],
+     [
+      "Allilestrenol",
+      "cid:235905"
+     ],
+     [
+      "Estron sülfat",
+      "cid:3001028"
+     ],
+     [
+      "Linestrenol",
+      "cid:5857"
+     ],
+     [
+      "Kinestrol",
+      "cid:9046"
+     ],
+     [
+      "Androstenol",
+      "cid:101989"
+     ],
+     [
+      "(5β)-Dihidrokortizon",
+      "cid:65554"
+     ],
+     [
+      "Epiandrosteron",
+      "cid:441302"
+     ],
+     [
+      "Ekilin",
+      "cid:223368"
+     ],
+     [
+      "Megestrol asetat",
+      "cid:11683"
+     ],
+     [
+      "Testosteron enantat",
+      "cid:9416"
+     ],
+     [
+      "18-Hidroksikortikosteron",
+      "cid:11222"
+     ],
+     [
+      "Testolakton",
+      "cid:13769"
+     ],
+     [
+      "Algeston",
+      "cid:11687"
+     ],
+     [
+      "Bolasteron",
+      "cid:102146"
+     ],
+     [
+      "Etinodiol diasetat",
+      "cid:9270"
+     ],
+     [
+      "Omaveloksolon",
+      "cid:71811910"
+     ],
+     [
+      "Testosteron sipionat",
+      "cid:441404"
+     ],
+     [
+      "Terpin hidrat",
+      "cid:17141"
+     ],
+     [
+      "Neosembren",
+      "cid:5281384"
+     ],
+     [
+      "Mestanolon",
+      "cid:10633"
+     ],
+     [
+      "4-Hidroksitestosteron",
+      "cid:160615"
+     ],
+     [
+      "Tetrahidrokortikosteron",
+      "cid:65553"
+     ],
+     [
+      "Tetrahidrokortizol",
+      "cid:5864"
+     ],
+     [
+      "5α-19-Norandrosteron",
+      "cid:9548753"
+     ],
+     [
+      "Pinan",
+      "cid:10129"
+     ],
+     [
+      "Stenbolon",
+      "cid:234454"
+     ],
+     [
+      "1-Testosteron",
+      "cid:236666"
+     ],
+     [
+      "Estradiol dipropionat",
+      "cid:8225"
+     ],
+     [
+      "Epiestriol",
+      "cid:68929"
+     ],
+     [
+      "Etiokolanedion",
+      "cid:440114"
+     ],
+     [
+      "17α-Estradiol",
+      "cid:68570"
+     ],
+     [
+      "5-β-Dihidrotestosteron",
+      "cid:11302"
+     ],
+     [
+      "Etiokolanediol",
+      "cid:134494"
+     ],
+     [
+      "5α-Androsten-3β,17β-diol",
+      "cid:9922115"
+     ],
+     [
+      "Epietiokolanolon",
+      "cid:247732"
+     ],
+     [
+      "17α-Estriol",
+      "cid:256737"
+     ],
+     [
+      "Testosteron asetat",
+      "cid:92145"
+     ],
+     [
+      "16α-Hidroksiandrostenedion",
+      "cid:440574"
+     ],
+     [
+      "21-Hidroksipregnenolon",
+      "cid:247020"
+     ],
+     [
+      "11β-Hidroksiprogesteron",
+      "cid:101788"
+     ],
+     [
+      "11-Dehidrokortikosteron",
+      "cid:5311364"
+     ]
+    ]
+   },
+   {
+    "title": "Karotenoitler",
+    "items": [
+     [
+      "Violaksantin",
+      "cid:448438"
+     ],
+     [
+      "Anteraksantin",
+      "cid:5281223"
+     ],
+     [
+      "Dinoksantin",
+      "cid:16061289"
+     ],
+     [
+      "Likopan",
+      "cid:162550"
+     ],
+     [
+      "Ekinenon",
+      "cid:5281236"
+     ],
+     [
+      "Rodopin",
+      "cid:5365880"
+     ],
+     [
+      "Sitroksantin",
+      "cid:5281246"
+     ],
+     [
+      "meso-Zeaksantin",
+      "cid:6442658"
+     ],
+     [
+      "β-Zeakaroten",
+      "cid:5280790"
+     ],
+     [
+      "Zeinoksantin",
+      "cid:5281234"
+     ],
+     [
+      "Likopaokten",
+      "cid:5365816"
+     ],
+     [
+      "3'-Hidroksiekinenon",
+      "cid:16061233"
+     ],
+     [
+      "Sferoiden",
+      "cid:6368932"
+     ]
+    ]
+   },
+   {
+    "title": "Stilbenoitler ve antosiyanidinler",
+    "items": [
+     [
+      "Tapinarof",
+      "cid:6439522"
+     ],
+     [
+      "Aurantinidin",
+      "cid:441648"
+     ],
+     [
+      "Peonidin(1+)",
+      "cid:441773"
+     ],
+     [
+      "Pinosilvin",
+      "cid:5280457"
+     ],
+     [
+      "Malvidin 3-O-β-D-glukozit",
+      "cid:443652"
+     ],
+     [
+      "(2R,3S,4S)-Lökosiyanidin",
+      "cid:440833"
+     ],
+     [
+      "Narsein",
+      "cid:8564"
+     ],
+     [
+      "Siyanidin 3-glukozit klorür",
+      "cid:197081"
+     ],
+     [
+      "Polidatin",
+      "cid:5281718"
+     ],
+     [
+      "Rosinidin",
+      "cid:441777"
+     ],
+     [
+      "Kombrestatin A-4",
+      "cid:5351344"
+     ],
+     [
+      "Öropinidin",
+      "cid:14496547"
+     ],
+     [
+      "6-Hidroksisiyanidin",
+      "cid:441697"
+     ],
+     [
+      "Hirsutidin",
+      "cid:441694"
+     ],
+     [
+      "Kombretastatin A-1",
+      "cid:6078282"
+     ],
+     [
+      "Rapontigenin",
+      "cid:5320954"
+     ],
+     [
+      "İzorapontigenin",
+      "cid:5318650"
+     ],
+     [
+      "Pinostilben",
+      "cid:5473050"
+     ],
+     [
+      "trans-Diptoindonesin B",
+      "cid:641676"
+     ],
+     [
+      "Delfinidin-3-O-(6-p-kumaroil)glukozit",
+      "cid:15922818"
+     ],
+     [
+      "Kombretastatin B-1",
+      "cid:135716"
+     ],
+     [
+      "Mulberozit A",
+      "cid:6443484"
+     ],
+     [
+      "8,5'-Diferulik asit",
+      "cid:10385447"
+     ],
+     [
+      "Hidrangeik asit",
+      "cid:5318116"
+     ],
+     [
+      "4-Metoksiresveratrol",
+      "cid:6255462"
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "id": "tarim",
+  "title": "Tarım ve Çevre Kimyası",
+  "groups": [
+   {
+    "title": "İnsektisitler",
+    "items": [
+     [
+      "Borik asit",
+      "cid:7628"
+     ],
+     [
+      "Fosfin",
+      "cid:24404"
+     ],
+     [
+      "İvermektin",
+      "cid:9812710"
+     ],
+     [
+      "Permetrin",
+      "cid:40326"
+     ],
+     [
+      "Malathion",
+      "cid:4004"
+     ],
+     [
+      "Dieldrin",
+      "cid:969491"
+     ],
+     [
+      "Aldrin",
+      "cid:12310947"
+     ],
+     [
+      "Parathion",
+      "cid:991"
+     ],
+     [
+      "Benzil benzoat",
+      "cid:2345"
+     ],
+     [
+      "Diazinon",
+      "cid:3017"
+     ],
+     [
+      "Endosulfan",
+      "cid:3224"
+     ],
+     [
+      "Endrin",
+      "cid:12358480"
+     ],
+     [
+      "1,4-Diklorobenzen",
+      "cid:4685"
+     ],
+     [
+      "Karbofuran",
+      "cid:2566"
+     ],
+     [
+      "Pentaklorofenol",
+      "cid:992"
+     ],
+     [
+      "Sipermetrin",
+      "cid:2912"
+     ],
+     [
+      "Klorpirifos",
+      "cid:2730"
+     ],
+     [
+      "Klordan",
+      "cid:5993"
+     ],
+     [
+      "Heptaklor",
+      "cid:3589"
+     ],
+     [
+      "Ksanton",
+      "cid:7020"
+     ],
+     [
+      "Sulfuril florür",
+      "cid:17607"
+     ],
+     [
+      "Abamektin",
+      "cid:6435890"
+     ],
+     [
+      "Karbaril",
+      "cid:6129"
+     ],
+     [
+      "Deltametrin",
+      "cid:40585"
+     ],
+     [
+      "1,2-Diklorobenzen",
+      "cid:7239"
+     ],
+     [
+      "Diklorvos",
+      "cid:3039"
+     ],
+     [
+      "Klordekon",
+      "cid:299"
+     ],
+     [
+      "Mirex",
+      "cid:16945"
+     ],
+     [
+      "Dimetoat",
+      "cid:3082"
+     ],
+     [
+      "Sodyum florosilikat",
+      "cid:28127"
+     ],
+     [
+      "Kalsiyum arsenat",
+      "cid:24501"
+     ],
+     [
+      "1,2-Dibromo-3-kloropropan",
+      "cid:7280"
+     ],
+     [
+      "Transflutrin",
+      "cid:656612"
+     ],
+     [
+      "Metomil",
+      "cid:4109"
+     ],
+     [
+      "Tetretil pirofosfat",
+      "cid:7873"
+     ],
+     [
+      "Trizodyum arsenat",
+      "cid:47275"
+     ],
+     [
+      "Fenitrotiyon",
+      "cid:31200"
+     ],
+     [
+      "Amitraz",
+      "cid:36324"
+     ],
+     [
+      "Diflubenzuron",
+      "cid:37123"
+     ],
+     [
+      "Tiyametoksam",
+      "cid:107646"
+     ],
+     [
+      "Asefat",
+      "cid:1982"
+     ],
+     [
+      "Tetrametrin",
+      "cid:83975"
+     ],
+     [
+      "Propoksur",
+      "cid:4944"
+     ],
+     [
+      "Metoksiklor",
+      "cid:4115"
+     ],
+     [
+      "Disulfoton",
+      "cid:3118"
+     ],
+     [
+      "Dinoseb",
+      "cid:6950"
+     ],
+     [
+      "Forat",
+      "cid:4790"
+     ],
+     [
+      "Sihalotrin",
+      "cid:5281873"
+     ],
+     [
+      "Metrifonat",
+      "cid:5853"
+     ],
+     [
+      "Pentaklorobenzen",
+      "cid:11855"
+     ],
+     [
+      "(E)-Monokrotofos",
+      "cid:5371562"
+     ],
+     [
+      "Piriproksifen",
+      "cid:91753"
+     ],
+     [
+      "Etiyon",
+      "cid:3286"
+     ],
+     [
+      "Kumafos",
+      "cid:2871"
+     ],
+     [
+      "Kurşun hidrojen arsenat",
+      "cid:24572"
+     ],
+     [
+      "Dikofol",
+      "cid:8268"
+     ],
+     [
+      "Fentiyon",
+      "cid:3346"
+     ],
+     [
+      "Fenotrin",
+      "cid:4767"
+     ],
+     [
+      "Siflutrin",
+      "cid:104926"
+     ],
+     [
+      "Dinitro-orto-kresol",
+      "cid:10800"
+     ],
+     [
+      "Fenoksikarb",
+      "cid:51605"
+     ],
+     [
+      "Temefos",
+      "cid:5392"
+     ],
+     [
+      "Azinfos-metil",
+      "cid:2268"
+     ],
+     [
+      "Metamidofos",
+      "cid:4096"
+     ],
+     [
+      "Veratridin",
+      "cid:6280"
+     ],
+     [
+      "Metopren",
+      "cid:5366546"
+     ],
+     [
+      "Dikloro difenil dikloroetilen",
+      "cid:3035"
+     ],
+     [
+      "Praletrin",
+      "cid:9839306"
+     ],
+     [
+      "Siromazin",
+      "cid:47866"
+     ],
+     [
+      "Paraokson",
+      "cid:9395"
+     ],
+     [
+      "1,1-Dikloro-2,2-bis(p-klorofenil)etan",
+      "cid:6294"
+     ],
+     [
+      "Pirimikarb",
+      "cid:31645"
+     ],
+     [
+      "Etofenproks",
+      "cid:71245"
+     ],
+     [
+      "Dinotefuran",
+      "cid:197701"
+     ],
+     [
+      "Spinosad",
+      "cid:17754356"
+     ],
+     [
+      "Mevinfos",
+      "cid:9560"
+     ],
+     [
+      "Fenvalerat",
+      "cid:3347"
+     ],
+     [
+      "Metam-sodyum",
+      "cid:5366415"
+     ],
+     [
+      "Lufenuron",
+      "cid:71777"
+     ],
+     [
+      "Klordimeform",
+      "cid:22544"
+     ],
+     [
+      "Pirimifos-metil",
+      "cid:34526"
+     ],
+     [
+      "Bendiokarb",
+      "cid:2314"
+     ],
+     [
+      "Fosmet",
+      "cid:12901"
+     ],
+     [
+      "Fosfamidon",
+      "cid:25750"
+     ],
+     [
+      "Klorfenapir",
+      "cid:91778"
+     ],
+     [
+      "Aletrin",
+      "cid:11442"
+     ],
+     [
+      "Ometoat",
+      "cid:14210"
+     ],
+     [
+      "Dioksation",
+      "cid:6531"
+     ],
+     [
+      "Foksim",
+      "cid:26927"
+     ],
+     [
+      "Klorfenvinfos",
+      "cid:10107"
+     ],
+     [
+      "Sulfotep",
+      "cid:19395"
+     ],
+     [
+      "Azinfos-etil",
+      "cid:17531"
+     ],
+     [
+      "Metidatiyon",
+      "cid:13709"
+     ],
+     [
+      "Fosalon",
+      "cid:4793"
+     ],
+     [
+      "(E,E)-Hidrametilnon",
+      "cid:5281875"
+     ],
+     [
+      "Paratiyon-metil",
+      "cid:4130"
+     ],
+     [
+      "Metiyokarb",
+      "cid:16248"
+     ],
+     [
+      "Azametifos",
+      "cid:71482"
+     ],
+     [
+      "Doramektin",
+      "cid:6436133"
+     ],
+     [
+      "Selamektin",
+      "cid:9578507"
+     ],
+     [
+      "Fenobukarb",
+      "cid:19588"
+     ],
+     [
+      "Malaokson",
+      "cid:15415"
+     ],
+     [
+      "İzobenzan",
+      "cid:9271"
+     ],
+     [
+      "Fenamifos",
+      "cid:31070"
+     ],
+     [
+      "Karbosulfan",
+      "cid:41384"
+     ],
+     [
+      "Oksamil",
+      "cid:31657"
+     ],
+     [
+      "Etoprofos",
+      "cid:3289"
+     ],
+     [
+      "Bifentrin",
+      "cid:54901"
+     ],
+     [
+      "Kloretoksifos",
+      "cid:91655"
+     ],
+     [
+      "Fonofos",
+      "cid:13676"
+     ],
+     [
+      "Resmetrin",
+      "cid:5053"
+     ],
+     [
+      "Naled",
+      "cid:4420"
+     ],
+     [
+      "Flumetrin",
+      "cid:6033664"
+     ],
+     [
+      "Etil p-nitrofenil benzenetiyofosfonat",
+      "cid:16421"
+     ],
+     [
+      "Bioaletrin",
+      "cid:15558638"
+     ],
+     [
+      "Demeton-S",
+      "cid:24723"
+     ],
+     [
+      "Karbofenotion",
+      "cid:13081"
+     ],
+     [
+      "(E)-Nitenpiram",
+      "cid:3034287"
+     ],
+     [
+      "Nitiyazin",
+      "cid:3033155"
+     ],
+     [
+      "Silafluofen",
+      "cid:92430"
+     ]
+    ]
+   },
+   {
+    "title": "Herbisitler",
+    "items": [
+     [
+      "Sodyum klorat",
+      "cid:516902"
+     ],
+     [
+      "Arsenik asit",
+      "cid:234"
+     ],
+     [
+      "Paraquat",
+      "cid:15938"
+     ],
+     [
+      "Sulfamik asit",
+      "cid:5987"
+     ],
+     [
+      "Kokodilik asit",
+      "cid:2513"
+     ],
+     [
+      "Potasyum siyanat",
+      "cid:11378442"
+     ],
+     [
+      "Amitrol",
+      "cid:1639"
+     ],
+     [
+      "Diuron",
+      "cid:3120"
+     ],
+     [
+      "MCPA",
+      "cid:7204"
+     ],
+     [
+      "Trifluralin",
+      "cid:5569"
+     ],
+     [
+      "Alaklor",
+      "cid:2078"
+     ],
+     [
+      "Dikuat dibromit",
+      "cid:6794"
+     ],
+     [
+      "Amonyum sulfamat",
+      "cid:24482"
+     ],
+     [
+      "(RS)-Glufosin",
+      "cid:4794"
+     ],
+     [
+      "Butaklor",
+      "cid:31677"
+     ],
+     [
+      "Nitrofen",
+      "cid:15787"
+     ],
+     [
+      "Dikamba",
+      "cid:3030"
+     ],
+     [
+      "Metil izotiyosiyanat",
+      "cid:11167"
+     ],
+     [
+      "Fentin asetat",
+      "cid:9909408"
+     ],
+     [
+      "Heksazinon",
+      "cid:39965"
+     ],
+     [
+      "Bromoksinil",
+      "cid:15531"
+     ],
+     [
+      "Propanil",
+      "cid:4933"
+     ],
+     [
+      "Simazin",
+      "cid:5216"
+     ],
+     [
+      "Diklobenil",
+      "cid:3031"
+     ],
+     [
+      "Asetoklor",
+      "cid:1988"
+     ],
+     [
+      "Metribuzin",
+      "cid:30479"
+     ],
+     [
+      "Bromasil",
+      "cid:9411"
+     ],
+     [
+      "Mesotrion",
+      "cid:175967"
+     ],
+     [
+      "Terbutilazin",
+      "cid:22206"
+     ],
+     [
+      "Asulam",
+      "cid:18752"
+     ],
+     [
+      "Tebutiyuron",
+      "cid:5383"
+     ],
+     [
+      "Bentazon",
+      "cid:2328"
+     ],
+     [
+      "Siperkuat",
+      "cid:39484"
+     ],
+     [
+      "Klorotoluron",
+      "cid:27375"
+     ],
+     [
+      "Klortiyamid",
+      "cid:2734819"
+     ],
+     [
+      "Bensulid",
+      "cid:12932"
+     ],
+     [
+      "Benfluralin",
+      "cid:2319"
+     ],
+     [
+      "Pendimetalin",
+      "cid:38479"
+     ],
+     [
+      "Dazomet",
+      "cid:10788"
+     ],
+     [
+      "Asifluorfen",
+      "cid:44073"
+     ],
+     [
+      "Klomazon",
+      "cid:54778"
+     ],
+     [
+      "Metolaklor",
+      "cid:4169"
+     ],
+     [
+      "Bifenoks",
+      "cid:39230"
+     ],
+     [
+      "Metil arsonik asit",
+      "cid:8948"
+     ],
+     [
+      "Kloroksuron",
+      "cid:16115"
+     ],
+     [
+      "Monosodyum metil arsenat",
+      "cid:23664719"
+     ],
+     [
+      "Metsulfuron-metil",
+      "cid:52999"
+     ],
+     [
+      "Kloramben",
+      "cid:8630"
+     ],
+     [
+      "Fluometuron",
+      "cid:16562"
+     ],
+     [
+      "Aklonifen",
+      "cid:92389"
+     ],
+     [
+      "Daminozid",
+      "cid:15331"
+     ],
+     [
+      "Bilanafos",
+      "cid:5462314"
+     ],
+     [
+      "Klorprofam",
+      "cid:2728"
+     ],
+     [
+      "Dimetenamid",
+      "cid:91744"
+     ],
+     [
+      "İmazapik",
+      "cid:91770"
+     ],
+     [
+      "Tiyobenkarb",
+      "cid:34192"
+     ],
+     [
+      "Metazol",
+      "cid:4690"
+     ],
+     [
+      "Monolinuron",
+      "cid:15629"
+     ],
+     [
+      "Prometon",
+      "cid:4928"
+     ],
+     [
+      "2,2-Dikloropropanoik asit",
+      "cid:6418"
+     ],
+     [
+      "Linuron",
+      "cid:9502"
+     ],
+     [
+      "Maleik hidrazid",
+      "cid:21954"
+     ],
+     [
+      "İoksinil",
+      "cid:15530"
+     ],
+     [
+      "Orizalin",
+      "cid:29393"
+     ],
+     [
+      "Siyanazin",
+      "cid:30773"
+     ],
+     [
+      "Dinoterb",
+      "cid:14994"
+     ],
+     [
+      "Propaklor",
+      "cid:4931"
+     ],
+     [
+      "Kletodim",
+      "cid:136469009"
+     ],
+     [
+      "İzoksaben",
+      "cid:73672"
+     ],
+     [
+      "Klortal-dimetil",
+      "cid:2943"
+     ],
+     [
+      "Laktofen",
+      "cid:62276"
+     ],
+     [
+      "İmazakin",
+      "cid:54739"
+     ],
+     [
+      "Diflufenikan",
+      "cid:91735"
+     ],
+     [
+      "Klorsulfuron",
+      "cid:47491"
+     ],
+     [
+      "Lenasil",
+      "cid:16559"
+     ],
+     [
+      "İzoproturon",
+      "cid:36679"
+     ],
+     [
+      "Tribenuron-metil",
+      "cid:153909"
+     ],
+     [
+      "Ditiyopir",
+      "cid:91757"
+     ],
+     [
+      "Fluroksipir",
+      "cid:50465"
+     ],
+     [
+      "S-Etil dipropiltiyokarbamat",
+      "cid:12968"
+     ],
+     [
+      "Trialat",
+      "cid:5543"
+     ],
+     [
+      "Butralin",
+      "cid:36565"
+     ],
+     [
+      "Kinklorak",
+      "cid:91739"
+     ],
+     [
+      "Sulfometuron metil",
+      "cid:52997"
+     ],
+     [
+      "(RS)-Etofumesat",
+      "cid:33360"
+     ],
+     [
+      "Flufenaset",
+      "cid:86429"
+     ],
+     [
+      "Kinmerak",
+      "cid:91749"
+     ],
+     [
+      "Metamitron",
+      "cid:38854"
+     ],
+     [
+      "Oksifluorfen",
+      "cid:39327"
+     ],
+     [
+      "Endotal",
+      "cid:3225"
+     ]
+    ]
+   },
+   {
+    "title": "Fungisitler",
+    "items": [
+     [
+      "Bakır (II) sülfat",
+      "cid:24462"
+     ],
+     [
+      "Ksanten",
+      "cid:7107"
+     ],
+     [
+      "Kaptan",
+      "cid:8606"
+     ],
+     [
+      "Paklobutrazol",
+      "cid:73671"
+     ],
+     [
+      "Tiram",
+      "cid:5455"
+     ],
+     [
+      "Karbendazim",
+      "cid:25429"
+     ],
+     [
+      "Zineb",
+      "cid:3032296"
+     ],
+     [
+      "Benomil",
+      "cid:28780"
+     ],
+     [
+      "Klorotalonil",
+      "cid:15910"
+     ],
+     [
+      "Propikonazol",
+      "cid:43234"
+     ],
+     [
+      "Laminarin",
+      "cid:439306"
+     ],
+     [
+      "İprodion",
+      "cid:37517"
+     ],
+     [
+      "Benzizotiyazolinon",
+      "cid:17520"
+     ],
+     [
+      "Bakır oksiklorür",
+      "cid:11969527"
+     ],
+     [
+      "Mankozeb",
+      "cid:3034368"
+     ],
+     [
+      "Kintozen",
+      "cid:6720"
+     ],
+     [
+      "Folpet",
+      "cid:8607"
+     ],
+     [
+      "Propamokarb",
+      "cid:32490"
+     ],
+     [
+      "Azoksistrobin",
+      "cid:3034285"
+     ],
+     [
+      "Metalaksil",
+      "cid:42586"
+     ],
+     [
+      "Asibenzolar-S-metil",
+      "cid:86412"
+     ],
+     [
+      "Miklobutanil",
+      "cid:6336"
+     ],
+     [
+      "Anilazin",
+      "cid:7541"
+     ],
+     [
+      "Pirimetanil",
+      "cid:91650"
+     ],
+     [
+      "Trifeniltin hidroksit",
+      "cid:9907219"
+     ],
+     [
+      "(2RS,3SR)-Epoksikonazol",
+      "cid:57484772"
+     ],
+     [
+      "(RS)-Famoksadon",
+      "cid:213032"
+     ],
+     [
+      "Flusilazol",
+      "cid:73675"
+     ],
+     [
+      "Fenamidon",
+      "cid:10403199"
+     ],
+     [
+      "Ziram",
+      "cid:8722"
+     ],
+     [
+      "Heksakonazol",
+      "cid:66461"
+     ],
+     [
+      "İodopropinil butilkarbamat",
+      "cid:62097"
+     ],
+     [
+      "Pensikuron",
+      "cid:91692"
+     ],
+     [
+      "Fuberidazol",
+      "cid:19756"
+     ],
+     [
+      "Tiyofanat-metil",
+      "cid:3032791"
+     ],
+     [
+      "Fenpropimorf",
+      "cid:93365"
+     ],
+     [
+      "Difenokonazol",
+      "cid:86173"
+     ],
+     [
+      "Binapakril",
+      "cid:10234"
+     ],
+     [
+      "Fluopiram",
+      "cid:11158353"
+     ],
+     [
+      "Pirazofos",
+      "cid:26033"
+     ],
+     [
+      "Asibenzolar",
+      "cid:10171321"
+     ],
+     [
+      "Diklofluanid",
+      "cid:14145"
+     ],
+     [
+      "Boskalid",
+      "cid:213013"
+     ],
+     [
+      "Fenarimol",
+      "cid:43226"
+     ],
+     [
+      "Fludioksonil",
+      "cid:86398"
+     ],
+     [
+      "Siprokonazol",
+      "cid:86132"
+     ],
+     [
+      "Dikloran",
+      "cid:7430"
+     ],
+     [
+      "Triadimefon",
+      "cid:39385"
+     ],
+     [
+      "Ferbam",
+      "cid:26710"
+     ],
+     [
+      "Dietofenkarb",
+      "cid:91742"
+     ],
+     [
+      "Protiyokonazol",
+      "cid:6451142"
+     ],
+     [
+      "Tolilfluanid",
+      "cid:12898"
+     ],
+     [
+      "(EZ)-Simoksanil",
+      "cid:42614"
+     ],
+     [
+      "Ditiyanon",
+      "cid:18771"
+     ],
+     [
+      "Bitertanol",
+      "cid:91656"
+     ],
+     [
+      "Fluazinam",
+      "cid:91731"
+     ],
+     [
+      "Diklon",
+      "cid:8342"
+     ],
+     [
+      "Fluopikolid",
+      "cid:11159021"
+     ],
+     [
+      "Edifenfos",
+      "cid:28292"
+     ],
+     [
+      "Siyazofamid",
+      "cid:9862076"
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "id": "gida",
+  "title": "Gıda Kimyası",
+  "groups": [
+   {
+    "title": "Tatlandırıcılar",
+    "items": [
+     [
+      "Fruktoz",
+      "cid:5984"
+     ],
+     [
+      "Laktitol",
+      "cid:157355"
+     ],
+     [
+      "İnvert şeker",
+      "cid:21924868"
+     ],
+     [
+      "Filodulsin",
+      "cid:146694"
+     ]
+    ]
+   },
+   {
+    "title": "Gıda katkı maddeleri (E kodları)",
+    "items": [
+     [
+      "Karbondioksit",
+      "cid:280",
+      "E 290"
+     ],
+     [
+      "Sülfürik asit",
+      "cid:1118",
+      "E 513"
+     ],
+     [
+      "Sodyum bikarbonat",
+      "cid:516892",
+      "E 500(ii)"
+     ],
+     [
+      "Sodyum hidroksit",
+      "cid:14798",
+      "E 524"
+     ],
+     [
+      "Silisyum dioksit",
+      "cid:24261",
+      "E 551"
+     ],
+     [
+      "Kalsiyum Karbonat",
+      "cid:10112",
+      "E 170"
+     ],
+     [
+      "Kükürtdioksit",
+      "cid:1119",
+      "E 220"
+     ],
+     [
+      "Sodyum karbonat",
+      "cid:10340",
+      "E 500(i)"
+     ],
+     [
+      "Fosforik asit",
+      "cid:1004",
+      "E 338"
+     ],
+     [
+      "Monosodyum glutamat",
+      "cid:23672308",
+      "E 621"
+     ],
+     [
+      "Kalsiyum hidroksit",
+      "cid:14777",
+      "E 526"
+     ],
+     [
+      "Kalsiyum oksit",
+      "cid:14778",
+      "E 529"
+     ],
+     [
+      "Boraks",
+      "cid:10219853",
+      "E 285"
+     ],
+     [
+      "Glutamik asit",
+      "cid:611",
+      "E 620"
+     ],
+     [
+      "Potasyum hidroksit",
+      "cid:14797",
+      "E 525"
+     ],
+     [
+      "Potasyum klorür",
+      "cid:4873",
+      "E 508"
+     ],
+     [
+      "Sodyum nitrat",
+      "cid:24268",
+      "E 251"
+     ],
+     [
+      "Potasyum karbonat",
+      "cid:11430",
+      "E 501"
+     ],
+     [
+      "Benzoik Asit",
+      "cid:243",
+      "E 210"
+     ],
+     [
+      "Sodyum sülfat",
+      "cid:24436",
+      "E 514"
+     ],
+     [
+      "Kalsiyum klorür",
+      "cid:24854",
+      "E 509"
+     ],
+     [
+      "Magnezyum oksit",
+      "cid:14792",
+      "E 530"
+     ],
+     [
+      "Amonyum sülfat",
+      "cid:24538",
+      "E 517"
+     ],
+     [
+      "Demir(III) oksit",
+      "cid:518696",
+      "E 172(ii)"
+     ],
+     [
+      "Şellak",
+      "cid:6850749",
+      "E 904"
+     ],
+     [
+      "Sodyum nitrit",
+      "cid:23668193",
+      "E 250"
+     ],
+     [
+      "Kalsiyum sülfat",
+      "cid:24497",
+      "E 516"
+     ],
+     [
+      "Amonyum hidroksit",
+      "cid:14923",
+      "E 527"
+     ],
+     [
+      "Sodyum asetat",
+      "cid:517045",
+      "E 262"
+     ],
+     [
+      "Siklamat",
+      "cid:23665706",
+      "E 952(iv)"
+     ],
+     [
+      "Alüminyum sülfat",
+      "cid:24850",
+      "E 520"
+     ],
+     [
+      "Potasyum sülfat",
+      "cid:24507",
+      "E 515"
+     ],
+     [
+      "Magnezyum klorür",
+      "cid:24584",
+      "E 511"
+     ],
+     [
+      "Magnezyum karbonat",
+      "cid:11029",
+      "E 504"
+     ],
+     [
+      "Sodyum tiyosülfat",
+      "cid:24477",
+      "E 539"
+     ],
+     [
+      "Magnezyum hidroksit",
+      "cid:14791",
+      "E 528"
+     ],
+     [
+      "Amonyum hidrojen karbonat",
+      "cid:14013",
+      "E 503(ii)"
+     ],
+     [
+      "Sodyum sülfit",
+      "cid:24437",
+      "E 221"
+     ],
+     [
+      "Sodyum Benzoat",
+      "cid:517055",
+      "E 211"
+     ],
+     [
+      "Potasyum alüminyum sülfat dodekahidrat",
+      "cid:62667",
+      "E 522"
+     ],
+     [
+      "Potasyum ferrosiyanür",
+      "cid:9605257",
+      "E 536"
+     ],
+     [
+      "Kalay klorür",
+      "cid:24479",
+      "E 512"
+     ],
+     [
+      "Asesulfam potasyum",
+      "cid:11074431",
+      "E 950"
+     ],
+     [
+      "Sodyum lauryl sülfat",
+      "cid:3423265",
+      "E 487"
+     ],
+     [
+      "Potasyum asetat",
+      "cid:517044",
+      "E 261"
+     ],
+     [
+      "Fitik asit",
+      "cid:890",
+      "E 391"
+     ],
+     [
+      "Sodyum bisülfat",
+      "cid:516919",
+      "E 514(ii)"
+     ],
+     [
+      "Potasyum sorbat",
+      "cid:23676745",
+      "E 202"
+     ],
+     [
+      "Potasyum sodyum L-tartrat tetrahidrat",
+      "cid:165453",
+      "E 337"
+     ],
+     [
+      "Kalsiyum asetat",
+      "cid:6116",
+      "E 263"
+     ],
+     [
+      "Maltitol",
+      "cid:493591",
+      "E 965"
+     ],
+     [
+      "Potasyum hidrojen tartrat",
+      "cid:21930556",
+      "E 336"
+     ],
+     [
+      "Potasyum iyodat",
+      "cid:23665710",
+      "E 917"
+     ],
+     [
+      "Karmoizin",
+      "cid:19118",
+      "E 122"
+     ],
+     [
+      "Potasyum hidrojen karbonat",
+      "cid:516893",
+      "E 501(ii)"
+     ],
+     [
+      "Potasyum persulfat",
+      "cid:24412",
+      "E 922"
+     ],
+     [
+      "Kalsiyum glukonat",
+      "cid:9290",
+      "E 578"
+     ],
+     [
+      "Potasyum bisülfat",
+      "cid:516920",
+      "E 515(ii)"
+     ],
+     [
+      "Sodyum format",
+      "cid:2723810",
+      "E 237"
+     ],
+     [
+      "Tokol",
+      "cid:14986",
+      "E 306"
+     ],
+     [
+      "Natamisin",
+      "cid:5284447",
+      "E 235"
+     ],
+     [
+      "Sodyum metabisülfit",
+      "cid:656671",
+      "E 223"
+     ],
+     [
+      "Nitrosil klorür",
+      "cid:17601",
+      "E 919"
+     ],
+     [
+      "Trizodyum sitrat",
+      "cid:6224",
+      "E 331iii"
+     ],
+     [
+      "Potasyum benzoat",
+      "cid:23661960",
+      "E 212"
+     ],
+     [
+      "Oksitetrasiklin",
+      "cid:54675779",
+      "E 703"
+     ],
+     [
+      "Potasyum metabisülfit",
+      "cid:28019",
+      "E 224"
+     ],
+     [
+      "Tribasik potasyum fosfat",
+      "cid:62657",
+      "E 340(iii)"
+     ],
+     [
+      "Trizodyum fosfat",
+      "cid:24243",
+      "E 339(iii)"
+     ],
+     [
+      "Kalsiyum benzoat",
+      "cid:62425",
+      "E 213"
+     ],
+     [
+      "Monobasik potasyum fosfat",
+      "cid:24506",
+      "E 340(i)"
+     ],
+     [
+      "Diamonyum fosfat",
+      "cid:24540",
+      "E 342(ii)"
+     ],
+     [
+      "Tagatoz",
+      "cid:92092",
+      "E 963"
+     ],
+     [
+      "Eritrosin",
+      "cid:3259",
+      "E 127"
+     ],
+     [
+      "Tripotasyum sitrat",
+      "cid:13344",
+      "E 332"
+     ],
+     [
+      "Potasyum nitrit",
+      "cid:516910",
+      "E 249"
+     ],
+     [
+      "Amonyum persulfat",
+      "cid:62648",
+      "E 923"
+     ],
+     [
+      "Dibasik sodyum fosfat",
+      "cid:24203",
+      "E 339(ii)"
+     ],
+     [
+      "Çinko asetat",
+      "cid:11192",
+      "E 650"
+     ],
+     [
+      "Monokalsyum fosfat",
+      "cid:24454",
+      "E 341(i)"
+     ],
+     [
+      "Monoamonyum fosfat",
+      "cid:24402",
+      "E 342(i)"
+     ],
+     [
+      "Klortetrasiklin",
+      "cid:54675777",
+      "E 702"
+     ],
+     [
+      "Sodyum tripolifosfat",
+      "cid:24455",
+      "E 451"
+     ],
+     [
+      "Dokusat sodyum",
+      "cid:23673837",
+      "E 480"
+     ],
+     [
+      "Yeşil S",
+      "cid:91525",
+      "E 142"
+     ],
+     [
+      "Amonyum alüminyum sülfat",
+      "cid:24566",
+      "E 523"
+     ],
+     [
+      "Sodyum propionat",
+      "cid:2723816",
+      "E 281"
+     ],
+     [
+      "Sodyum askorbat",
+      "cid:23667548",
+      "E 301"
+     ],
+     [
+      "Dibasik potasyum fosfat",
+      "cid:24450",
+      "E 340(ii)"
+     ],
+     [
+      "Dikalsyum fosfat",
+      "cid:24441",
+      "E 341(ii)"
+     ],
+     [
+      "Monosodyum fosfat",
+      "cid:24204",
+      "E 339(i)"
+     ],
+     [
+      "Dizodyum 2-(1,3-diokso-2,3-dihidro-1H-inden-2-il)kinolin-6,8-disulfonat",
+      "cid:24671",
+      "E 104"
+     ],
+     [
+      "Spiramisin",
+      "cid:5356392",
+      "E 710"
+     ],
+     [
+      "Kalsiyum iyodat",
+      "cid:24619",
+      "E 916"
+     ],
+     [
+      "Benzatin benzilpenisilin",
+      "cid:15232",
+      "E 708"
+     ],
+     [
+      "Metilparaben",
+      "cid:7456",
+      "E 218"
+     ],
+     [
+      "İnosinik asit",
+      "cid:797",
+      "E 630"
+     ],
+     [
+      "Magnezyum stearat",
+      "cid:11177",
+      "E 572"
+     ],
+     [
+      "Kalsiyum propionat",
+      "cid:19999",
+      "E 282"
+     ],
+     [
+      "Sodyum ferosiyanid",
+      "cid:26129",
+      "E 535"
+     ],
+     [
+      "Kalsiyum sitrat",
+      "cid:13136",
+      "E 333"
+     ],
+     [
+      "Kalsiyum peroksit",
+      "cid:14779",
+      "E 930"
+     ],
+     [
+      "Potasyum hidrojen sülfit",
+      "cid:23663620",
+      "E 228"
+     ],
+     [
+      "Kalsiyum sülfit",
+      "cid:10154041",
+      "E 226"
+     ],
+     [
+      "Kalsiyum format",
+      "cid:10997",
+      "E 238"
+     ],
+     [
+      "Kalsiyum DL-laktat",
+      "cid:13144",
+      "E 327"
+     ],
+     [
+      "Butilen glikol",
+      "cid:7896",
+      "E 1502"
+     ],
+     [
+      "Karboksimetil seluloz",
+      "cid:24748",
+      "E 466"
+     ],
+     [
+      "Neotam",
+      "cid:9810996",
+      "E 961"
+     ],
+     [
+      "Nisin",
+      "cid:16219761",
+      "E 234"
+     ],
+     [
+      "Potasyum propionat",
+      "cid:23663619",
+      "E 283"
+     ],
+     [
+      "Dimetil dikarbonat",
+      "cid:3086",
+      "E 242"
+     ],
+     [
+      "Briliant blak BN",
+      "cid:17293",
+      "E 151"
+     ],
+     [
+      "Sodyum sorbat",
+      "cid:23665582",
+      "E 201"
+     ],
+     [
+      "Hipromeloz",
+      "cid:57503849",
+      "E 464"
+     ],
+     [
+      "İelov 2G",
+      "cid:22842",
+      "E 107"
+     ],
+     [
+      "Kalsiyum sorbat",
+      "cid:6433506",
+      "E 203"
+     ],
+     [
+      "Etilparaben",
+      "cid:8434",
+      "E 214"
+     ],
+     [
+      "Fast ielov AB",
+      "cid:75918",
+      "E 105"
+     ],
+     [
+      "Sodyum laktat",
+      "cid:23666456",
+      "E 325"
+     ],
+     [
+      "Kalsiyum bisülfit",
+      "cid:26268",
+      "E 227"
+     ],
+     [
+      "2-Fenilfenol",
+      "cid:7017",
+      "E 231"
+     ],
+     [
+      "Metil seluloz",
+      "cid:51063134",
+      "E 461"
+     ],
+     [
+      "Kalsiyum silikat",
+      "cid:14941",
+      "E 552"
+     ],
+     [
+      "Dizodyum 5'-inosinat",
+      "cid:135414245",
+      "E 631"
+     ],
+     [
+      "Demir(II) karbonat",
+      "cid:11248",
+      "E 505"
+     ],
+     [
+      "Magnezyum sitrat",
+      "cid:8949",
+      "E 345"
+     ],
+     [
+      "Kalsiyum bromat",
+      "cid:61478",
+      "E 924b"
+     ],
+     [
+      "Kloropentafluoroetan",
+      "cid:6430",
+      "E 945"
+     ],
+     [
+      "Brovn HT",
+      "cid:6536776",
+      "E 155"
+     ],
+     [
+      "Amonyum demir(III) sitrat",
+      "cid:3080636",
+      "E 381"
+     ],
+     [
+      "Dizodyum 5'-guanilat",
+      "cid:135414246",
+      "E 627"
+     ],
+     [
+      "Alüminyum silikat",
+      "cid:10313254",
+      "E 559"
+     ],
+     [
+      "Prokain Benzilpenisilin",
+      "cid:5903",
+      "E 707"
+     ],
+     [
+      "Ferrous gluconate",
+      "cid:9291",
+      "E 579"
+     ],
+     [
+      "Kalsiyum L-tartrat",
+      "cid:9815471",
+      "E 354"
+     ],
+     [
+      "Red 2G",
+      "cid:19522",
+      "E 128"
+     ],
+     [
+      "Trietil sitrat",
+      "cid:6506",
+      "E 1505"
+     ],
+     [
+      "Sodyum pirofosfat",
+      "cid:24403",
+      "E 450(iii)"
+     ],
+     [
+      "Patent blue V",
+      "cid:77073",
+      "E 131"
+     ],
+     [
+      "Sodyum D-glukonat",
+      "cid:23672301",
+      "E 576"
+     ],
+     [
+      "Sodyum eritorbat",
+      "cid:23683938",
+      "E 316"
+     ],
+     [
+      "Dizodyum pirofosfat",
+      "cid:9837369",
+      "E 450(i)"
+     ],
+     [
+      "Polisorbat 80",
+      "cid:5281955",
+      "E 433"
+     ],
+     [
+      "Neohesperidin dihidrokalon",
+      "cid:30231",
+      "E 959"
+     ],
+     [
+      "İndantren",
+      "cid:6690",
+      "E 130"
+     ],
+     [
+      "(E/Z)-Azodikarbonamit",
+      "cid:31269",
+      "E 927a"
+     ],
+     [
+      "Propilparaben",
+      "cid:7175",
+      "E 216"
+     ],
+     [
+      "Demir(II) laktat",
+      "cid:22197",
+      "E 585"
+     ],
+     [
+      "Dioksijen",
+      "cid:977",
+      "E 948"
+     ],
+     [
+      "Potasyum silikat",
+      "cid:66200",
+      "E 560"
+     ],
+     [
+      "Sodyum adipat",
+      "cid:24073",
+      "E 356"
+     ],
+     [
+      "Alitam",
+      "cid:64763",
+      "E 956"
+     ],
+     [
+      "Fast green FCF",
+      "cid:16887",
+      "E 143"
+     ],
+     [
+      "Siklamik asit",
+      "cid:7533",
+      "E 952"
+     ],
+     [
+      "Monopotasyum L-glutamat",
+      "cid:23669634",
+      "E 622"
+     ],
+     [
+      "Etil galat",
+      "cid:13250",
+      "E 313"
+     ],
+     [
+      "Dehidroasetik asit",
+      "cid:54678494",
+      "E 265"
+     ],
+     [
+      "Food orang 2",
+      "cid:16868",
+      "E 111"
+     ],
+     [
+      "Dizodyum sitrat",
+      "cid:8950",
+      "E 331ii"
+     ],
+     [
+      "D&C red 7",
+      "cid:9571018",
+      "E 180"
+     ],
+     [
+      "Alkanin",
+      "cid:72521",
+      "E 103"
+     ],
+     [
+      "Poligliserol polirisinoleat",
+      "cid:9843407",
+      "E 476"
+     ],
+     [
+      "Apokarotenal",
+      "cid:5478003",
+      "E 160e"
+     ],
+     [
+      "Askorbil stearat",
+      "cid:54725318",
+      "E 305"
+     ],
+     [
+      "Sodyum alüminyum sülfat",
+      "cid:24939",
+      "E 521"
+     ],
+     [
+      "Amonyum DL-laktat",
+      "cid:62358",
+      "E 328"
+     ],
+     [
+      "Potasyum adipat",
+      "cid:9794493",
+      "E 357"
+     ],
+     [
+      "Sitrus red 2",
+      "cid:22830",
+      "E 121"
+     ],
+     [
+      "Laktobionik asit",
+      "cid:7314",
+      "E 399"
+     ],
+     [
+      "Magnezyum bikarbonat",
+      "cid:102204",
+      "E 504(ii)"
+     ],
+     [
+      "Sodyum kalsiyum edetate",
+      "cid:6109",
+      "E 385"
+     ],
+     [
+      "Potasyum DL-laktat",
+      "cid:23671663",
+      "E 326"
+     ],
+     [
+      "Tilosin",
+      "cid:5280440",
+      "E 713"
+     ],
+     [
+      "Oktafluorosiklobutan",
+      "cid:8263",
+      "E 946"
+     ],
+     [
+      "Sitranaksantin",
+      "cid:6436724",
+      "E 161i"
+     ],
+     [
+      "Sodyum malat",
+      "cid:8736",
+      "E 350"
+     ],
+     [
+      "Kalsiyum malat",
+      "cid:167659",
+      "E 352"
+     ],
+     [
+      "Dihidrogen",
+      "cid:783",
+      "E 949"
+     ],
+     [
+      "Monosodyum sitrat",
+      "cid:21982747",
+      "E 331i"
+     ],
+     [
+      "Potasyum L-askorbat",
+      "cid:23687519",
+      "E 303"
+     ],
+     [
+      "Ponso 6R",
+      "cid:165025",
+      "E 126"
+     ],
+     [
+      "Hidroksipropil seluloz",
+      "cid:123706",
+      "E 463"
+     ],
+     [
+      "Sodyum aluminosilikat",
+      "cid:19758701",
+      "E 554"
+     ],
+     [
+      "Kalsiyum fumarat",
+      "cid:24384",
+      "E 367"
+     ],
+     [
+      "Skarlet GN",
+      "cid:76745",
+      "E 125"
+     ],
+     [
+      "Dipotasyum malat",
+      "cid:164689",
+      "E 351"
+     ],
+     [
+      "Oleandomisin",
+      "cid:72493",
+      "E 704"
+     ],
+     [
+      "Potasyum glukonat",
+      "cid:16760467",
+      "E 577"
+     ],
+     [
+      "Magnezyum diglutamat",
+      "cid:4092622",
+      "E 625"
+     ],
+     [
+      "Virginiamisin grup",
+      "cid:5674",
+      "E 711"
+     ],
+     [
+      "Kalsiyum pirofosfat",
+      "cid:24632",
+      "E 540"
+     ],
+     [
+      "Sodyum orto-fenilfenat",
+      "cid:23675735",
+      "E 232"
+     ],
+     [
+      "Magnezyum fosfat",
+      "cid:24439",
+      "E 343"
+     ],
+     [
+      "Monoamonyum glutamat",
+      "cid:24200",
+      "E 624"
+     ],
+     [
+      "Dibasik magnezyum fosfat",
+      "cid:123955",
+      "E 343(ii)"
+     ],
+     [
+      "Food orang 7",
+      "cid:6391647",
+      "E 160f"
+     ],
+     [
+      "Tribasik amonyum sitrat",
+      "cid:18954",
+      "E 380"
+     ],
+     [
+      "Monokalsyum sitrat",
+      "cid:57462251",
+      "E 333i"
+     ],
+     [
+      "δ-Tokoferol",
+      "cid:92094",
+      "E 309"
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "id": "atc",
+  "title": "İlaç Rehberi (ATC)",
+  "groups": [
+   {
+    "title": "A · Sindirim sistemi ve metabolizma",
+    "items": [
+     [
+      "Sodyum klorür",
+      "cid:5234",
+      "ATC A12CA01"
+     ],
+     [
+      "Hidrojen peroksit",
+      "cid:784",
+      "ATC A01AB02"
+     ],
+     [
+      "Semaglutid",
+      "cid:56843331",
+      "ATC A10BJ06"
+     ],
+     [
+      "Magnezyum sülfat",
+      "cid:24083",
+      "ATC A06AD04"
+     ],
+     [
+      "Alüminyum hidroksit",
+      "cid:10176082",
+      "ATC A02AB01"
+     ],
+     [
+      "THC",
+      "cid:16078",
+      "ATC A04AD10"
+     ],
+     [
+      "Skopolamin",
+      "cid:153311",
+      "ATC A04AD01"
+     ],
+     [
+      "Sodyum florür",
+      "cid:5235",
+      "ATC A01AA01"
+     ],
+     [
+      "Karnitin",
+      "cid:288",
+      "ATC A16AA01"
+     ],
+     [
+      "Zinc sulfate",
+      "cid:24424",
+      "ATC A12CB01"
+     ],
+     [
+      "Klorheksidin",
+      "cid:9552079",
+      "ATC A01AB03"
+     ],
+     [
+      "Ranitidin",
+      "cid:5039",
+      "ATC A02BA02"
+     ],
+     [
+      "Kaolin",
+      "cid:92024769",
+      "ATC A07BC02"
+     ],
+     [
+      "Tirzepatid",
+      "cid:156588324",
+      "ATC A10BX16"
+     ],
+     [
+      "Nistatin",
+      "cid:44424838",
+      "ATC A07AA02"
+     ],
+     [
+      "Sulfasalazin",
+      "cid:5353980",
+      "ATC A07EC01"
+     ],
+     [
+      "Famotidin",
+      "cid:3325",
+      "ATC A02BA03"
+     ],
+     [
+      "Paromomisin",
+      "cid:165580",
+      "ATC A07AA06"
+     ],
+     [
+      "Sibutramin",
+      "cid:5210",
+      "ATC A08AA10"
+     ],
+     [
+      "Liraglutid",
+      "cid:16134956",
+      "ATC A10BJ02"
+     ],
+     [
+      "Winstrol",
+      "cid:25249",
+      "ATC A14AA02"
+     ],
+     [
+      "Fentermin",
+      "cid:4771",
+      "ATC A08AA01"
+     ],
+     [
+      "Akarboz",
+      "cid:444254",
+      "ATC A10BF01"
+     ],
+     [
+      "Oxandrolone",
+      "cid:5878",
+      "ATC A14AA08"
+     ],
+     [
+      "Rifaksimin",
+      "cid:6436173",
+      "ATC A07AA11"
+     ],
+     [
+      "Eksenatid",
+      "cid:16157882",
+      "ATC A10BJ01"
+     ],
+     [
+      "Minosiklin",
+      "cid:51537604",
+      "ATC A01AB23"
+     ],
+     [
+      "Hiyosin butilbromür",
+      "cid:6852391",
+      "ATC A03BB01"
+     ],
+     [
+      "Benzidamin",
+      "cid:12555",
+      "ATC A01AD02"
+     ],
+     [
+      "Sodyum perborat",
+      "cid:5460514",
+      "ATC A01AB19"
+     ],
+     [
+      "İnsülin - Glarjin",
+      "cid:44146714",
+      "ATC A10AE04"
+     ],
+     [
+      "Tropisetron",
+      "cid:72165",
+      "ATC A04AA03"
+     ],
+     [
+      "Mebeverin",
+      "cid:4031",
+      "ATC A03AA04"
+     ],
+     [
+      "Magnezyum peroksit",
+      "cid:61745",
+      "ATC A02AA03"
+     ],
+     [
+      "Sodyum selenit",
+      "cid:24934",
+      "ATC A12CE02"
+     ],
+     [
+      "DL-Pantenol",
+      "cid:4678",
+      "ATC A11HA30"
+     ],
+     [
+      "Nabilon",
+      "cid:5284592",
+      "ATC A04AD11"
+     ],
+     [
+      "Sisaprid",
+      "cid:6917698",
+      "ATC A03FA02"
+     ]
+    ]
+   },
+   {
+    "title": "B · Kan ve kan yapıcı organlar",
+    "items": [
+     [
+      "B12 vitamini",
+      "cid:184933",
+      "ATC B03BA"
+     ],
+     [
+      "Amonyum klorür",
+      "cid:25517",
+      "ATC B05XA04"
+     ],
+     [
+      "Lizin",
+      "cid:866",
+      "ATC B05XB03"
+     ],
+     [
+      "Demir tuzu",
+      "cid:24393",
+      "ATC B03AA07"
+     ],
+     [
+      "Çinko klorür",
+      "cid:5727",
+      "ATC B05XA12"
+     ],
+     [
+      "Demir(II) klorür",
+      "cid:24458",
+      "ATC B03AA05"
+     ],
+     [
+      "Siyanokobalamin",
+      "cid:16212801",
+      "ATC B03BA01"
+     ],
+     [
+      "Hidroksokobalamin",
+      "cid:44475014",
+      "ATC B03BA03"
+     ],
+     [
+      "Fondaparinuks",
+      "cid:5282448",
+      "ATC B01AX05"
+     ],
+     [
+      "Karbakol",
+      "cid:5831",
+      "ATC B05XA04"
+     ],
+     [
+      "Dikumarol",
+      "cid:54676038",
+      "ATC B01AA01"
+     ]
+    ]
+   },
+   {
+    "title": "C · Kalp ve damar sistemi",
+    "items": [
+     [
+      "PETN",
+      "cid:6518",
+      "ATC C01DA05"
+     ],
+     [
+      "Timolol",
+      "cid:33624",
+      "ATC C07AA06"
+     ],
+     [
+      "Fenilefrin",
+      "cid:6041",
+      "ATC C01CA06"
+     ],
+     [
+      "Fosfokreatin",
+      "cid:587",
+      "ATC C01EB06"
+     ],
+     [
+      "Meldonyum",
+      "cid:123868",
+      "ATC C01EB22"
+     ],
+     [
+      "İzoprenalin",
+      "cid:3779",
+      "ATC C01CA02"
+     ],
+     [
+      "Pindolol",
+      "cid:4828",
+      "ATC C07AA03"
+     ],
+     [
+      "Guanfasin",
+      "cid:3519",
+      "ATC C02AC02"
+     ],
+     [
+      "Pentoksifilin",
+      "cid:4740",
+      "ATC C04AD03"
+     ],
+     [
+      "Meksiletin",
+      "cid:4178",
+      "ATC C01BB02"
+     ],
+     [
+      "β-Fruktoz 1,6-bisfosfat",
+      "cid:10267",
+      "ATC C01EB07"
+     ],
+     [
+      "Benazepril",
+      "cid:5362124",
+      "ATC C09AA07"
+     ],
+     [
+      "Kinapril",
+      "cid:54892",
+      "ATC C09AA06"
+     ],
+     [
+      "Klorotiazid",
+      "cid:2720",
+      "ATC C03AA04"
+     ],
+     [
+      "Diazoksit",
+      "cid:3019",
+      "ATC C02DA01"
+     ],
+     [
+      "Nimodipin",
+      "cid:4497",
+      "ATC C08CA06"
+     ],
+     [
+      "Betaksolol",
+      "cid:2369",
+      "ATC C07AB05"
+     ],
+     [
+      "Kolestiramin",
+      "cid:70695640",
+      "ATC C10AC01"
+     ],
+     [
+      "Nadolol",
+      "cid:39147",
+      "ATC C07AA12"
+     ],
+     [
+      "Felodipin",
+      "cid:3333",
+      "ATC C08CA02"
+     ],
+     [
+      "Dibukain",
+      "cid:3025",
+      "ATC C05AD04"
+     ],
+     [
+      "Esmolol",
+      "cid:59768",
+      "ATC C07AB09"
+     ]
+    ]
+   },
+   {
+    "title": "D · Deri (dermatolojik) ilaçlar",
+    "items": [
+     [
+      "Alüminyum oksit",
+      "cid:9989226",
+      "ATC D10AX04"
+     ],
+     [
+      "Potasyum permanganat",
+      "cid:516875",
+      "ATC D08AX06"
+     ],
+     [
+      "Gümüş nitrat",
+      "cid:24470",
+      "ATC D08AL01"
+     ],
+     [
+      "Alüminyum klorür",
+      "cid:24012",
+      "ATC D10AX01"
+     ],
+     [
+      "Sodyum hipoklorit",
+      "cid:23665760",
+      "ATC D08AX07"
+     ],
+     [
+      "Propanol",
+      "cid:1031",
+      "ATC D08AX03"
+     ],
+     [
+      "Klindamisin",
+      "cid:29029",
+      "ATC D10AF01"
+     ],
+     [
+      "Gentamisin",
+      "cid:3467",
+      "ATC D06AX07"
+     ],
+     [
+      "Benzoil Peroksit",
+      "cid:7187",
+      "ATC D10AE01"
+     ],
+     [
+      "Povidon iyot",
+      "cid:410087",
+      "ATC D08AG02"
+     ],
+     [
+      "Merkurik klorür",
+      "cid:24085",
+      "ATC D08AK03"
+     ],
+     [
+      "Ketokonazol",
+      "cid:3823",
+      "ATC D01AC08"
+     ],
+     [
+      "Triklosan",
+      "cid:5564",
+      "ATC D08AE04"
+     ],
+     [
+      "Sodyum klorit",
+      "cid:24452",
+      "ATC D03AX11"
+     ],
+     [
+      "Tiyomersal",
+      "cid:5908",
+      "ATC D08AK06"
+     ],
+     [
+      "Doksepin",
+      "cid:3158",
+      "ATC D04AX01"
+     ],
+     [
+      "Merbromin",
+      "cid:441373",
+      "ATC D08AK04"
+     ],
+     [
+      "Gümüş sülfadiazin",
+      "cid:441244",
+      "ATC D06BA01"
+     ],
+     [
+      "Kloroksilenol",
+      "cid:2723",
+      "ATC D08AE05"
+     ],
+     [
+      "Sulfasetamit",
+      "cid:5320",
+      "ATC D10AF06"
+     ],
+     [
+      "Naftifine",
+      "cid:47641",
+      "ATC D01AE22"
+     ],
+     [
+      "Asitretin",
+      "cid:5284513",
+      "ATC D05BB02"
+     ],
+     [
+      "Eflornitin",
+      "cid:3009",
+      "ATC D11AX16"
+     ],
+     [
+      "Flutikazon",
+      "cid:5311101",
+      "ATC D07AC17"
+     ],
+     [
+      "Cıva(II) iyodür",
+      "cid:24485",
+      "ATC D08AK30"
+     ],
+     [
+      "Tiyabendazol",
+      "cid:5430",
+      "ATC D01AC06"
+     ],
+     [
+      "Tolnaftat",
+      "cid:5510",
+      "ATC D01AE18"
+     ],
+     [
+      "Kalsipotriol",
+      "cid:5288783",
+      "ATC D05AX02"
+     ],
+     [
+      "Pensiklovir",
+      "cid:4725",
+      "ATC D06BB06"
+     ]
+    ]
+   },
+   {
+    "title": "G · Ürogenital sistem ve cinsiyet hormonları",
+    "items": [
+     [
+      "Apomorfin",
+      "cid:6005",
+      "ATC G04BE07"
+     ],
+     [
+      "Vardenafil",
+      "cid:110634",
+      "ATC G04BE09"
+     ],
+     [
+      "Tamsulosin",
+      "cid:129211",
+      "ATC G04CA02"
+     ],
+     [
+      "Ergometrin",
+      "cid:443884",
+      "ATC G02AB03"
+     ],
+     [
+      "Oksibutinin",
+      "cid:4634",
+      "ATC G04BD04"
+     ],
+     [
+      "Dapoksetin",
+      "cid:71353",
+      "ATC G04BX14"
+     ],
+     [
+      "Mirabegron",
+      "cid:9865528",
+      "ATC G04BD12"
+     ],
+     [
+      "Fenil salisilat",
+      "cid:8361",
+      "ATC G04BX12"
+     ]
+    ]
+   },
+   {
+    "title": "H · Sistemik hormonal ilaçlar",
+    "items": [
+     [
+      "Oksitosin",
+      "cid:439302",
+      "ATC H01BB02"
+     ],
+     [
+      "Glucagon",
+      "cid:16186314",
+      "ATC H04AA01"
+     ],
+     [
+      "Potasyum perklorat",
+      "cid:24505",
+      "ATC H03BC01"
+     ],
+     [
+      "Desmopressin",
+      "cid:5311065",
+      "ATC H01BA02"
+     ],
+     [
+      "Oktreotid",
+      "cid:448601",
+      "ATC H01CB02"
+     ]
+    ]
+   },
+   {
+    "title": "J · Sistemik enfeksiyon ilaçları",
+    "items": [
+     [
+      "Tenofovir",
+      "cid:464205",
+      "ATC J05AF07"
+     ],
+     [
+      "Trimetoprim/sulfametoksazol",
+      "cid:358641",
+      "ATC J01EE01"
+     ],
+     [
+      "P-aminosalisilik asit",
+      "cid:4649",
+      "ATC J04AA01"
+     ],
+     [
+      "Metisilin",
+      "cid:6087",
+      "ATC J01CF03"
+     ],
+     [
+      "Stavudin",
+      "cid:18283",
+      "ATC J05AF04"
+     ],
+     [
+      "Flukloksasilin",
+      "cid:21319",
+      "ATC J01CF05"
+     ],
+     [
+      "Kolistin",
+      "cid:131704173",
+      "ATC J01XB01"
+     ],
+     [
+      "Rifabutin",
+      "cid:6323490",
+      "ATC J04AB04"
+     ],
+     [
+      "Roksitromisin",
+      "cid:6915744",
+      "ATC J01FA06"
+     ],
+     [
+      "Oksasilin",
+      "cid:6196",
+      "ATC J01CF04"
+     ],
+     [
+      "Dikloksasilin",
+      "cid:18381",
+      "ATC J01CF01"
+     ],
+     [
+      "Entekavir",
+      "cid:153941",
+      "ATC J05AF10"
+     ],
+     [
+      "Tigesiklin",
+      "cid:5282044",
+      "ATC J01AA12"
+     ],
+     [
+      "Sakinavir",
+      "cid:441243",
+      "ATC J05AE01"
+     ],
+     [
+      "Spektinomisin",
+      "cid:15541",
+      "ATC J01XX04"
+     ],
+     [
+      "Tinidazol",
+      "cid:5479",
+      "ATC J01XD02"
+     ],
+     [
+      "Bedakuilin",
+      "cid:5388906",
+      "ATC J04AK05"
+     ],
+     [
+      "Sefpodoksim",
+      "cid:6335986",
+      "ATC J01DD13"
+     ],
+     [
+      "(E)-Sefprozil",
+      "cid:5281006",
+      "ATC J01DC10"
+     ],
+     [
+      "Etionamid",
+      "cid:2761171",
+      "ATC J04AD03"
+     ],
+     [
+      "Netilmisin",
+      "cid:441306",
+      "ATC J01GB07"
+     ],
+     [
+      "Kaspofungin",
+      "cid:2826718",
+      "ATC J02AX04"
+     ],
+     [
+      "Maravirok",
+      "cid:3002977",
+      "ATC J05AX09"
+     ],
+     [
+      "Valgansiklovir",
+      "cid:64147",
+      "ATC J05AB14"
+     ],
+     [
+      "Sefdinir",
+      "cid:6915944",
+      "ATC J01DD15"
+     ],
+     [
+      "Sefaklor",
+      "cid:51039",
+      "ATC J01DC04"
+     ],
+     [
+      "Capreomycin",
+      "cid:135483770",
+      "ATC J04AB30"
+     ],
+     [
+      "Lopinavir + Ritonavir",
+      "cid:11979606",
+      "ATC J05AR10"
+     ],
+     [
+      "Famsiklovir",
+      "cid:3324",
+      "ATC J05AB09"
+     ]
+    ]
+   },
+   {
+    "title": "L · Kanser ve bağışıklık ilaçları",
+    "items": [
+     [
+      "Arsenik trioksit",
+      "cid:261004",
+      "ATC L01XX27"
+     ],
+     [
+      "Sisplatin",
+      "cid:5460033",
+      "ATC L01XA01"
+     ],
+     [
+      "Vinblastin",
+      "cid:241903",
+      "ATC L01CA01"
+     ],
+     [
+      "Karboplatin",
+      "cid:10339178",
+      "ATC L01XA02"
+     ],
+     [
+      "Daktinomisin",
+      "cid:457193",
+      "ATC L01DA01"
+     ],
+     [
+      "Everolimus",
+      "cid:6442177",
+      "ATC L01XE10"
+     ],
+     [
+      "Prokarbazin",
+      "cid:4915",
+      "ATC L01XB01"
+     ],
+     [
+      "Fludarabin fosfat",
+      "cid:30751",
+      "ATC L01BB05"
+     ],
+     [
+      "Vinorelbin",
+      "cid:60780",
+      "ATC L01CA04"
+     ],
+     [
+      "Oksaliplatin",
+      "cid:43805",
+      "ATC L01XA03"
+     ],
+     [
+      "(RS)-Mitotan",
+      "cid:4211",
+      "ATC L01XX23"
+     ],
+     [
+      "Bendamustin",
+      "cid:65628",
+      "ATC L01AA09"
+     ],
+     [
+      "Loprolid",
+      "cid:657181",
+      "ATC L02AE02"
+     ],
+     [
+      "Mitoksantron",
+      "cid:4212",
+      "ATC L01DB07"
+     ],
+     [
+      "Streptozotosin",
+      "cid:29327",
+      "ATC L01AD04"
+     ],
+     [
+      "Glatiramer asetat",
+      "cid:3081884",
+      "ATC L03AX13"
+     ],
+     [
+      "Lomustin",
+      "cid:3950",
+      "ATC L01AD02"
+     ],
+     [
+      "Kabazitaksel",
+      "cid:9854073",
+      "ATC L01CD04"
+     ],
+     [
+      "Altretamin",
+      "cid:2123",
+      "ATC L01XX03"
+     ],
+     [
+      "Fulvestrant",
+      "cid:104741",
+      "ATC L02BA03"
+     ],
+     [
+      "Esbriet",
+      "cid:40632",
+      "ATC L04AX05"
+     ],
+     [
+      "Dimetil fumarat",
+      "cid:637568",
+      "ATC L04AX07"
+     ]
+    ]
+   },
+   {
+    "title": "M · Kas-iskelet sistemi",
+    "items": [
+     [
+      "Allopurinol",
+      "cid:2094",
+      "ATC M04AA01"
+     ],
+     [
+      "Nimesulid",
+      "cid:4495",
+      "ATC M01AX17"
+     ],
+     [
+      "Rofekoksib",
+      "cid:5090",
+      "ATC M01AH02"
+     ],
+     [
+      "Fenilbutazon",
+      "cid:4781",
+      "ATC M01AA01"
+     ],
+     [
+      "Carisoprodol",
+      "cid:2576",
+      "ATC M03BA02"
+     ],
+     [
+      "Metokarbamol",
+      "cid:4107",
+      "ATC M03BA03"
+     ],
+     [
+      "Nusinersen",
+      "cid:124037382",
+      "ATC M09AX07"
+     ],
+     [
+      "Atrakuryum",
+      "cid:47320",
+      "ATC M03AC04"
+     ]
+    ]
+   },
+   {
+    "title": "N · Sinir sistemi",
+    "items": [
+     [
+      "Eroin",
+      "cid:5462328",
+      "ATC N07BC06"
+     ],
+     [
+      "Kannabidiol",
+      "cid:644019",
+      "ATC N03AX24"
+     ],
+     [
+      "Flunitrazepam",
+      "cid:3380",
+      "ATC N05CD03"
+     ],
+     [
+      "Pentobarbital",
+      "cid:4737",
+      "ATC N05CA01"
+     ],
+     [
+      "Metamizol",
+      "cid:522325",
+      "ATC N02BB02"
+     ],
+     [
+      "Kalsiyum siyanamit",
+      "cid:56955933",
+      "ATC N07BB02"
+     ],
+     [
+      "Klordiazepoksid",
+      "cid:2712",
+      "ATC N05BA02"
+     ],
+     [
+      "Dekstroamfetamin",
+      "cid:5826",
+      "ATC N06BA02"
+     ],
+     [
+      "Bromazepam",
+      "cid:2441",
+      "ATC N05BA08"
+     ],
+     [
+      "Temazepam",
+      "cid:5391",
+      "ATC N05CD07"
+     ],
+     [
+      "Paraldehit",
+      "cid:31264",
+      "ATC N05CC05"
+     ],
+     [
+      "Flufenazin",
+      "cid:3372",
+      "ATC N05AB02"
+     ],
+     [
+      "Vareniklin",
+      "cid:170361",
+      "ATC N07BA03"
+     ],
+     [
+      "Biperiden",
+      "cid:2381",
+      "ATC N04AA02"
+     ],
+     [
+      "Zopiklon",
+      "cid:5735",
+      "ATC N05CF01"
+     ],
+     [
+      "Meprobamat",
+      "cid:4064",
+      "ATC N05BC01"
+     ],
+     [
+      "Fenasetin",
+      "cid:4754",
+      "ATC N02BE03"
+     ],
+     [
+      "Triazolam",
+      "cid:5556",
+      "ATC N05CD05"
+     ],
+     [
+      "Lisdeksamfetamin",
+      "cid:11597698",
+      "ATC N06BA12"
+     ],
+     [
+      "Metakualon",
+      "cid:6292",
+      "ATC N05CM01"
+     ],
+     [
+      "Metoksifluran",
+      "cid:4116",
+      "ATC N02BG09"
+     ],
+     [
+      "Maprotilin",
+      "cid:4011",
+      "ATC N06AA21"
+     ],
+     [
+      "Flurazepam",
+      "cid:3393",
+      "ATC N05CD01"
+     ],
+     [
+      "Amobarbital",
+      "cid:2164",
+      "ATC N05CA02"
+     ],
+     [
+      "Barbital",
+      "cid:2294",
+      "ATC N05CA04"
+     ],
+     [
+      "Klobazam",
+      "cid:2789",
+      "ATC N05BA09"
+     ],
+     [
+      "Amisülpirid",
+      "cid:2159",
+      "ATC N05AL05"
+     ],
+     [
+      "Fenetillin",
+      "cid:19527",
+      "ATC N06BA10"
+     ],
+     [
+      "Riluzol",
+      "cid:5070",
+      "ATC N07XX02"
+     ],
+     [
+      "Lurasidon",
+      "cid:213046",
+      "ATC N05AE05"
+     ],
+     [
+      "Klorazepat",
+      "cid:2809",
+      "ATC N05BA05"
+     ],
+     [
+      "Primidon",
+      "cid:4909",
+      "ATC N03AA03"
+     ],
+     [
+      "Sülpirid",
+      "cid:5355",
+      "ATC N05AL01"
+     ],
+     [
+      "Pimozid",
+      "cid:16362",
+      "ATC N05AG02"
+     ],
+     [
+      "Sodyum salisilat",
+      "cid:16760658",
+      "ATC N02BA04"
+     ],
+     [
+      "Kariprazin",
+      "cid:11154555",
+      "ATC N05AX15"
+     ],
+     [
+      "Levomepromazin",
+      "cid:72287",
+      "ATC N05AA02"
+     ],
+     [
+      "Perfenazin",
+      "cid:4748",
+      "ATC N05AB03"
+     ],
+     [
+      "Suvoreksant",
+      "cid:24965990",
+      "ATC N05CJ01"
+     ],
+     [
+      "Dekstropropoksifen",
+      "cid:10100",
+      "ATC N02AC04"
+     ],
+     [
+      "Droperidol",
+      "cid:3168",
+      "ATC N05AD08"
+     ],
+     [
+      "Zuklopentiksol",
+      "cid:5311507",
+      "ATC N05AF05"
+     ],
+     [
+      "5-Hidroksitriptofan",
+      "cid:439280",
+      "ATC N06AX01"
+     ],
+     [
+      "Brekspiprazol",
+      "cid:11978813",
+      "ATC N05AX16"
+     ],
+     [
+      "Enfluran",
+      "cid:3226",
+      "ATC N01AB04"
+     ],
+     [
+      "Trimipramin",
+      "cid:5584",
+      "ATC N06AA06"
+     ],
+     [
+      "Sufentanil",
+      "cid:41693",
+      "ATC N01AH03"
+     ],
+     [
+      "Proklorperazin",
+      "cid:4917",
+      "ATC N05AB04"
+     ],
+     [
+      "Estazolam",
+      "cid:3261",
+      "ATC N05CD04"
+     ],
+     [
+      "Milnasipran",
+      "cid:65833",
+      "ATC N06AX17"
+     ],
+     [
+      "Desipramin",
+      "cid:2995",
+      "ATC N06AA01"
+     ],
+     [
+      "Alfentanil",
+      "cid:51263",
+      "ATC N01AH02"
+     ],
+     [
+      "Etizolam",
+      "cid:3307",
+      "ATC N05BA19"
+     ],
+     [
+      "Desvenlafaksin",
+      "cid:125017",
+      "ATC N06AX23"
+     ],
+     [
+      "Esketamin",
+      "cid:182137",
+      "ATC N01AX14"
+     ],
+     [
+      "Mianserin",
+      "cid:4184",
+      "ATC N06AX03"
+     ],
+     [
+      "Triheksifenidil",
+      "cid:5572",
+      "ATC N04AA01"
+     ],
+     [
+      "Naratriptan",
+      "cid:4440",
+      "ATC N02CC02"
+     ],
+     [
+      "Amoksapin",
+      "cid:2170",
+      "ATC N06AA17"
+     ],
+     [
+      "Tiyoridazin",
+      "cid:5452",
+      "ATC N05AC02"
+     ]
+    ]
+   },
+   {
+    "title": "P · Parazit ilaçları, böcek kovucular",
+    "items": [
+     [
+      "DEET",
+      "cid:4284",
+      "ATC P03BX01"
+     ],
+     [
+      "Levamizol",
+      "cid:26879",
+      "ATC P02CE01"
+     ],
+     [
+      "Proguanil",
+      "cid:4923",
+      "ATC P01BB01"
+     ],
+     [
+      "Triklabendazol",
+      "cid:50248",
+      "ATC P02BX04"
+     ],
+     [
+      "Dietilkarbamazin",
+      "cid:3052",
+      "ATC P02CB02"
+     ],
+     [
+      "Amodiakin",
+      "cid:2165",
+      "ATC P01BA06"
+     ],
+     [
+      "Oksamnikin",
+      "cid:4612",
+      "ATC P02BA02"
+     ],
+     [
+      "Diloksanid furoat",
+      "cid:19529",
+      "ATC P01AC01"
+     ],
+     [
+      "Mepakrin",
+      "cid:237",
+      "ATC P01AX05"
+     ],
+     [
+      "Benznidazol",
+      "cid:31593",
+      "ATC P01CA02"
+     ]
+    ]
+   },
+   {
+    "title": "R · Solunum sistemi",
+    "items": [
+     [
+      "Potasyum iyodür",
+      "cid:4875",
+      "ATC R05CA02"
+     ],
+     [
+      "Siklizin",
+      "cid:6726",
+      "ATC R06AE03"
+     ],
+     [
+      "Doksilamin",
+      "cid:3162",
+      "ATC R06AA09"
+     ],
+     [
+      "İpratropium Bromür",
+      "cid:657308",
+      "ATC R01AX03"
+     ],
+     [
+      "Klenbuterol",
+      "cid:2783",
+      "ATC R03AC14"
+     ],
+     [
+      "Mesna",
+      "cid:23662354",
+      "ATC R05CB05"
+     ],
+     [
+      "Aminofilin",
+      "cid:9433",
+      "ATC R03DA05"
+     ],
+     [
+      "Ketotifen",
+      "cid:3827",
+      "ATC R06AX17"
+     ],
+     [
+      "Fenilpropanolamin",
+      "cid:4786",
+      "ATC R01BA01"
+     ],
+     [
+      "Benzonatat",
+      "cid:7699",
+      "ATC R05DB01"
+     ],
+     [
+      "Nafazolin",
+      "cid:4436",
+      "ATC R01AA08"
+     ],
+     [
+      "Tiotropium bromür",
+      "cid:3086655",
+      "ATC R03BB04"
+     ],
+     [
+      "Mometason furoat",
+      "cid:441336",
+      "ATC R01AD09"
+     ],
+     [
+      "Cyproheptadine alhavi 4",
+      "cid:2913",
+      "ATC R06AX02"
+     ],
+     [
+      "Meklizin",
+      "cid:4034",
+      "ATC R06AE05"
+     ],
+     [
+      "Azelastin",
+      "cid:2267",
+      "ATC R01AC03"
+     ],
+     [
+      "Ebastin",
+      "cid:3191",
+      "ATC R06AX22"
+     ]
+    ]
+   },
+   {
+    "title": "S · Duyu organları",
+    "items": [
+     [
+      "Latanoprost",
+      "cid:5311221",
+      "ATC S01EE01"
+     ],
+     [
+      "Tropikamid",
+      "cid:5593",
+      "ATC S01FA06"
+     ]
+    ]
+   },
+   {
+    "title": "V · Çeşitli",
+    "items": [
+     [
+      "Disprozyum",
+      "cid:23912",
+      "ATC V10AX03"
+     ],
+     [
+      "Kükürt hekza florür",
+      "cid:17358",
+      "ATC V08DA05"
+     ],
+     [
+      "Sekretin",
+      "cid:16158474",
+      "ATC V04CK01"
+     ],
+     [
+      "Kolesistokinin",
+      "cid:16129670",
+      "ATC V04CK02"
+     ],
+     [
+      "Tirotropin salgılattırıcı hormon",
+      "cid:638678",
+      "ATC V04CJ02"
+     ],
+     [
+      "Fomepizol",
+      "cid:3406",
+      "ATC V03AB34"
+     ]
+    ]
+   }
+  ]
  }
 ];
   root.M3D = root.M3D || {};
@@ -6338,7 +12197,7 @@
       else target.groups.push(g);
     }
   }
-  const ORDER = ['organik', 'biyokimya', 'dogal', 'ilac', 'makro'];
+  const ORDER = ['organik', 'biyokimya', 'dogal', 'gida', 'tarim', 'ilac', 'atc', 'makro'];
   lib.sort((a, b) => (ORDER.indexOf(a.id) + 1 || 99) - (ORDER.indexOf(b.id) + 1 || 99));
   if (typeof module !== 'undefined' && module.exports) module.exports = { EXT };
 })(typeof window !== 'undefined' ? window : globalThis);

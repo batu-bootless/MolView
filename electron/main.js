@@ -6,7 +6,7 @@
  *  - Güvenlik: contextIsolation + sandbox, dış bağlantılar varsayılan tarayıcıda açılır
  */
 'use strict';
-const { app, BrowserWindow, Menu, dialog, ipcMain, shell, protocol, net } = require('electron');
+const { app, BrowserWindow, Menu, dialog, ipcMain, shell, protocol, net, nativeTheme } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs/promises');
 const { pathToFileURL } = require('node:url');
@@ -136,7 +136,7 @@ function createWindow() {
     height: 900,
     minWidth: 960,
     minHeight: 620,
-    backgroundColor: '#0b0f17',
+    backgroundColor: '#ffffff',
     title: 'Molekül3D',
     show: false,
     icon: path.join(APP_ROOT, 'build', 'icon.png'),
@@ -240,6 +240,7 @@ if (!app.requestSingleInstanceLock()) {
   });
 
   app.whenReady().then(() => {
+    nativeTheme.themeSource = 'light'; // menüler ve diyaloglar da açık temada
     protocol.handle(SCHEME, (req) => {
       const { pathname } = new URL(req.url);
       const rel = decodeURIComponent(pathname).replace(/^\/+/, '') || 'index.html';

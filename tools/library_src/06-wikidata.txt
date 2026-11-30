@@ -1,0 +1,1377 @@
+# tools/fetch_wikidata.js tarafından üretildi — elle düzenlemeyin.
+# Kaynak: Wikidata (CC0), 2026-11-30
+
+@ organik | Organik Kimya
+
+## Karboksilik asitler (genişletilmiş)
+cid:284 | Formik asit
+cid:988 | Pantotenik asit
+cid:3496 | Glifosat
+cid:517111 | Amonyum karbonat
+cid:864 | Lipoik asit
+cid:9554 | Perflorooktanoik asit
+cid:1486 | 2,4-Diklorofenoksiasetik asit
+cid:8158 | Pelargonik asit
+cid:277 | Karbamik asit
+cid:967 | Orotik asit
+cid:1480 | 2,4,5-Triklorofenoksiasetik asit
+cid:3415 | Foskarnet
+cid:55891 | Fosinopril
+cid:2735122 | Potasyum format
+cid:5237 | Fluoroasetik asit
+cid:60164 | Adapalen
+cid:446155 | Fluvastatin
+cid:2882 | Kromolin
+cid:56330 | Silazapril
+cid:5484727 | Trandolapril
+cid:3342 | Fenoprofen
+cid:185460 | Bilastin
+cid:91460 | Ekgonin
+cid:15965 | Pikloram
+cid:3278 | Etakrinik asit
+cid:5922 | İzonikotinik asit
+cid:5665 | Vigabatrin
+cid:446156 | Serivastatin
+cid:60648 | Tiagabin
+cid:34870 | Amineptin
+cid:10110 | Prop-2-inoik asit
+cid:8617 | İndolebutirik asit
+cid:5284599 | Olopatadin
+cid:126041 | Ectoin
+cid:21225612 | Potasyum hidrojen ftalat
+cid:16682 | Asparagusik asit
+cid:448223 | Benzoilekgonin
+cid:39912 | Deksibuprofen
+cid:5464343 | İmidapril
+cid:8357 | 3,4,5-Trimetoksibenzoik asit
+cid:164602 | Kloroformik asit
+cid:849 | DL-Pipekolik asit
+cid:1178 | Urokanik asit
+cid:119411 | Tris(2-karboksietil)fosfin
+cid:15553 | Klopiralid
+cid:54738 | İmazapir
+cid:441145 | Monensin
+cid:26248 | Diaserein
+cid:10355 | Arekaidin
+cid:8427 | Diklorprop
+cid:7153 | (rak)-Mekoprop
+cid:135449332 | Eltrombopag
+cid:446512 | Okadaik asit
+cid:41428 | Triklopir
+cid:10726 | (±)-Tropik asit
+cid:421 | Dihidrolipoik asit
+cid:65632 | Erdostein
+cid:220338 | Pimarik asit
+cid:9740 | Siyanoasetik asit
+cid:169607 | Elenolik asit
+cid:26229 | 4-Klorofenoksiasetik asit
+cid:16747 | trans-(+)-Krisantemik asit
+cid:9777 | Perfluorobutanoik asit
+cid:10114 | Enoksolon
+cid:128 | 3-(4-Okso-4,5-dihidro-1H-imidazol-5-il)propanoik asit
+cid:79764 | 3-(Trimetilsilil)propionik asit
+cid:8897 | İminodiasetik asit
+cid:3052774 | Ranelik asit
+cid:5328791 | α-Siyano-4-hidroksisinamik asit
+cid:5310993 | Asipimoks
+cid:441038 | Muramik asit
+cid:65864 | Flomoksef
+cid:13401 | 3-Hidroksipikolinik asit
+cid:11734 | 2-Kloropropionik asit
+cid:1489 | 2,4-DB
+cid:40634 | Troloks
+cid:72370 | Salinomisin
+cid:7207 | MCPB
+cid:11915 | Fenilglioksilik asit
+cid:30951 | Alklofenak
+cid:1196 | 1-Pirolin-5-karboksilik asit
+cid:7158 | Fenoprop
+cid:47499 | Latamoksef
+cid:67821 | Perfluorononanoik asit
+cid:10599 | Metalenestril
+cid:123395 | EDDS
+cid:3035166 | Pulvinik asit
+cid:73659 | Maslinik asit
+cid:350050 | Benzokinonetetrakarboksilik asit
+cid:10274777 | Aleglitazar
+cid:65947 | Prulifloksasin
+cid:98 | 3-Merkaptopiruvik asit
+cid:244162 | 4-(4-metilfenil)-4-Oksobutanoik asit
+cid:213012 | Aminopiralid
+cid:67701 | 3-Guanidinopropionik asit
+cid:71244 | Rentiapril
+cid:107895 | Gabazin
+cid:2161 | Amleksanoks
+cid:3773 | İzonipekotik asit
+cid:53465279 | Lesinurad
+cid:2148 | Aminohipurik asit
+cid:39941 | Benoksaprofen
+cid:3445 | Gabakulin
+cid:65452 | Narasin
+cid:15655 | Siklopropanekarboksilik asit
+cid:516 | (RS)-5-Difosfomevalonat
+cid:65944 | Pidotimod
+cid:94320 | Asetoksolon
+cid:104751 | BAPTA
+cid:71308172 | Karvonik asit
+
+## Çözücüler
+cid:6212 | Kloroform
+cid:3776 | İzopropil alkol
+cid:6358 | 2-Bromopropan
+cid:94335 | 1,2-Heksanediol
+cid:86109826 | 1,3-Dimetilimidazolyum nitrat
+
+## Boyalar ve pigmentler
+cid:26042 | Titanyum dioksit
+cid:2724251 | Prusya mavisi
+cid:71587188 | Ultramarine
+cid:14950 | Carmine
+cid:24502 | Potasyum dikromat
+cid:516872 | Potasyum tiyosiyanat
+cid:22833492 | Paris yeşili
+cid:442514 | Hematoksilin
+cid:17730 | Gün batımı sarısı
+cid:5284351 | İndigo karmin
+cid:2723800 | Safranin
+cid:24460 | Kurşun(II) kromat
+cid:441603 | Betanin
+cid:17466 | Ponso 4R
+cid:6053 | Metil sarısı
+cid:2724052 | Metil menekşesi
+cid:31316 | Timolftalein
+cid:13506 | Amarant
+cid:68245 | Delfinidin
+cid:6419725 | α Karoten (stereokemistri spesified)
+cid:3840651 | Eriokrom blak T
+cid:10303 | Metil kırmızısı
+cid:8272 | Bromfenol mavisi
+cid:4766 | Fenol kırmızısı
+cid:25130 | Bakır(II) arsenit
+cid:17170 | Auramin O
+cid:12449 | Briliant green
+cid:25488 | Amonyum heptamolibdat
+cid:11105 | Nötral kırmızı
+cid:25022080 | Kobaltik potasyum nitrit
+cid:114927 | Uranil Asetat
+cid:5281238 | Flavoksantin
+cid:5281251 | Rodoksantin
+cid:16015 | Günbatımı sarısı FCF
+cid:62331 | Sudan III
+cid:7083 | Toluidin blue
+cid:8978 | (Ftalosiyaninato)bakır
+cid:9963391 | 15-cis-Fitoen
+cid:13976 | Sinkuasia red
+cid:5281252 | Rubiksantin
+cid:61388 | Piranin
+cid:6051 | Anilin sarısı
+cid:11293 | Pararosanilin
+cid:73384 | Brazilin
+cid:135455579 | Prodigiosin
+cid:92934 | D-Lusiferin
+cid:5858445 | Solvent ielov 14
+cid:5281230 | (+)-δ-Karoten
+cid:5280791 | γ-Karoten
+cid:5281253 | Torulen
+cid:2724054 | Oil Red O
+cid:62330 | Skarlet red
+cid:5280788 | Al-trans-zeta-karoten
+cid:5280789 | Nörosporen
+cid:101667999 | Asit orang 7
+cid:9409 | Evans blue
+cid:3935589 | Metanil ielov
+cid:6857557 | (15Z)-Fitofluen
+cid:131664287 | Amido blak 10B
+cid:3084579 | Alsian blue
+cid:61336 | Solvent blak 3
+cid:6449888 | Diadinoksantin
+cid:446439 | ε-Karoten
+cid:135471596 | Vargulin
+cid:19190 | İndosiyanin green
+cid:5359405 | İndirubin
+cid:5345 | Sulfobromoftalein
+cid:135433595 | DL-Sepiapterin
+cid:6440986 | Diatoksantin
+cid:9984420 | İzorenieraten
+cid:16218584 | Rutenyum red
+cid:5748567 | Karbol fuksin
+cid:6096870 | İndikaksantin
+cid:135473381 | Sitonemin
+cid:1464 | Bisbenzimit etoksid
+cid:122180 | Sulforodamin 101
+cid:5359775 | Direkt blue 1
+cid:73801 | Galosiyanin
+cid:5281229 | Kapsorubin
+cid:17409 | Reaktiv blue 19
+
+## Antioksidanlar
+cid:656672 | Sodyum hidrojen sülfit
+cid:1089 | Selenik asit
+cid:24871 | Kromus klorür
+cid:24667 | Butilated hidroksianizol
+cid:31404 | Butilated hidroksitoluen
+cid:5734 | Zonisamid
+cid:54675810 | Eritorbik asit
+cid:4947 | Propil galat
+cid:945 | Nitroksil
+cid:24211 | Usnik asit
+cid:61253 | Oktil galat
+cid:5281670 | Morin
+cid:16211195 | Kalsiyum askorbat
+cid:16043 | tert-Butilhidrokinon
+cid:3293 | Etoksikin
+cid:2724126 | TEMPO
+cid:54680660 | Askorbil palmitat
+cid:107812 | Hipotaurin
+cid:23736 | Dimetilsulfoniopropionat
+cid:114777 | Teaflavin
+cid:14425 | Dodesil galat
+cid:3686 | İdebenon
+cid:9015 | Mekinol
+cid:7090 | 1-Fenil-3-pirazolidinon
+cid:2214 | Aposinin
+cid:5281605 | Baikalein
+cid:5281416 | Eskuletin
+cid:5281800 | Verbaskozit
+cid:135728 | Giroforik asit
+cid:72344 | Nobiletin
+cid:5042 | Rebamipid
+cid:7381 | 4-tert-Butilkatekol
+cid:137994 | 4-Hidroksi-TEMPO
+cid:6857447 | β-Tokoferol
+cid:3194 | Ebselen
+cid:4912 | Probukol
+cid:9958 | 4-Metilkatekol
+cid:15884 | Butilated ksilenol
+cid:60608 | Pikamilon
+cid:5281571 | Purpurogalin
+cid:5280531 | Retinil palmitat
+cid:656604 | Busilamin
+cid:66599 | Violurik asit
+cid:5282347 | α-Tokotrienol
+cid:107905 | Epikatekin galat
+cid:71398 | Masoprokol
+cid:114924 | Tetradesiltiyoasetik asit
+cid:65351 | Pirolidin ditiyokarbamat
+cid:104903 | Tirilazad
+cid:11617 | Dialil sülfür
+
+@ biyokimya | Biyokimya
+
+## Steroitler (genişletilmiş)
+cid:1107 | Sterol
+cid:9904 | Nandrolon
+cid:5879 | Androsteron
+cid:6300 | Metandrostenolon
+cid:28417 | Danazol
+cid:6010 | Metiltestosteron
+cid:1108 | Steran
+cid:40973 | Desogestrel
+cid:6917715 | Etonogestrel
+cid:13308 | Boldenon
+cid:5281303 | Azadirachtin
+cid:6238 | 17α-Hidroksiprogesteron
+cid:25015 | Trenbolon
+cid:5283734 | Takalsitol
+cid:5282181 | Alfakalsidol
+cid:6446 | Fluoksimesteron
+cid:6857536 | Androstan
+cid:68861 | Dienogest
+cid:10631 | Medroksiprogesteron
+cid:12313694 | Estran
+cid:27125 | Estetrol
+cid:6852393 | 5α-Androst-16-en-3-on
+cid:16051930 | Norgestrel
+cid:5281104 | Parikalsitol
+cid:19090 | Megestrol
+cid:68947 | Klostebol
+cid:6857422 | Pregnan
+cid:5311071 | Dihidrotakisterol
+cid:6166 | Deoksikortikosteron
+cid:11750009 | Klaskoteron
+cid:6436872 | Lumisterol
+cid:3037705 | Metenolon
+cid:10634 | Androstenediol
+cid:6857534 | 5α/β-Kolestan
+cid:13791 | Estradiol valerat
+cid:10204 | Epitestosteron
+cid:12594 | Dehidroepiandrosteron sülfat
+cid:65728 | 5-α-Kolest-7-en-3β-ol
+cid:6918305 | Ganaksolon
+cid:5282365 | 11-Ketotestosteron
+
+## Yağ asitleri (genişletilmiş)
+cid:875 | Tartarik asit
+cid:525 | Malik asit
+cid:65041 | D-Glukuronik asit
+cid:2266 | Azelaik asit
+cid:439230 | (R)-Mevalonik asit
+cid:8094 | Heptanoik asit
+cid:446284 | Eikosapentenoik asit
+cid:6597 | Dikloroasetik asit
+cid:309 | (EZ)-Akonitik asit
+cid:5192 | Sebasik asit
+cid:84740 | D-Galakturonik asit
+cid:643915 | (Z)-2,3-Dimetilakrilik asit
+cid:68870 | Tianeptin
+cid:6417 | Pivalik asit
+cid:10465 | Margarik asit
+cid:10430 | İzovalerik asit
+cid:8180 | Undekanoik asit
+cid:10469 | Serotik asit
+cid:10470 | Montanik asit
+cid:6227 | Bromoasetik asit
+cid:13849 | Pentadekanoik asit
+cid:125468 | (E)-2,3-Dimetilakrilik asit
+cid:564 | Aminokaproik asit
+cid:12530 | Tridekanoik asit
+cid:5634 | Undesilenik asit
+cid:10471 | Melisik asit
+cid:5312508 | Moroktik asit
+cid:12591 | Nonadekanoik asit
+cid:33037 | Glukarik asit
+cid:811 | İtakonik asit
+cid:5281119 | Miristoleik asit
+cid:3037582 | Galaktarik asit
+cid:16898 | Henikosanoik asit
+cid:5312518 | Paulinik asit
+cid:19255 | Lakseroik asit
+cid:181572 | Psilik asit
+cid:9475 | 2-Aminoheksanoik asit
+cid:69362 | β-Hidroksi β-metilbutirik asit
+cid:5281115 | α-Eleostearik asit
+cid:37982 | Hentriakontilik asit
+
+## Nörotransmitterler (genişletilmiş)
+cid:36511 | Substans P
+cid:16133800 | Bombesin
+cid:16132316 | β-Endorfin
+cid:92974 | Droksidopa
+cid:13561815 | Nörokinin A
+cid:5311312 | Nörokinin B
+cid:10328936 | Eledoisin
+cid:16138008 | γ-Endorfin
+cid:443363 | Met-enkefalin
+cid:29719 | Sisteinildopa (unspesified stereokemistri)
+cid:16138308 | α-Endorfin
+cid:14717795 | Fisalemin
+cid:44377279 | Oreksin A
+cid:45749 | Kasinin
+cid:123786 | Proktolin
+
+## Monosakkaritler (genişletilmiş)
+cid:751 | Gliseraldehit
+cid:206 | Piranoz
+cid:162406 | Eritruloz
+cid:12600 | D-Manoheptuloz
+cid:160647 | 3-Deoksi-D-arabino-heptulosonat-7-fosfat
+
+@ dogal | Doğal Ürünler
+
+## Alkaloitler (genişletilmiş)
+cid:764 | Guanin
+cid:3007 | Amfetamin
+cid:614 | Prolin
+cid:135436515 | İndigo boya
+cid:26009888 | Kreatinin
+cid:9549171 | Solanin
+cid:6324668 | Tetrodotoksin
+cid:5381226 | Rifampisin
+cid:643975 | FADH
+cid:5491378 | Sur moru
+cid:790 | Hipoksantin
+cid:6736 | Skatol
+cid:5362456 | Desomorphine
+cid:2256 | Atrazin
+cid:4506 | Nitrazepam
+cid:6234 | Sikloserin
+cid:2206 | Fenazon
+cid:7956 | Siyanurik asit
+cid:441457 | Katin
+cid:86287518 | İmidakloprid
+cid:2794 | Klofazimin
+cid:3352 | Fipronil
+cid:5362440 | İndinavir
+cid:3454 | Gansiklovir
+cid:5284543 | Dihidrokodein
+cid:5284604 | Oksimorfon
+cid:1923 | Oksikinolin
+cid:441278 | Pentazosin
+cid:3675 | Fenelzin
+cid:440933 | Hygrine
+cid:5566 | Trifluoperazin
+cid:3013853 | 2H-İzoindol
+cid:12558 | Pirolizidin
+cid:15419 | Zeatin
+cid:50591 | İndoksil
+cid:44257 | Sapropterin
+cid:6451476 | Azepin
+cid:446337 | Tropinon
+cid:89579 | Orelanin
+cid:5497 | Niketamit
+cid:62344 | Akridin turuncusu
+cid:98792 | 7,8-Dihidrofolik asit
+cid:441564 | İndikan
+cid:10328 | İndolin
+cid:499 | (RS)-Piroglutamik asit
+cid:4723 | Pemolin
+cid:4757 | Fenazin
+cid:1935 | Takrin
+cid:445408 | Timin ribozit
+cid:5359271 | Etilmorfin
+cid:3845 | Kinurenik asit
+cid:441314 | Miglitol
+cid:13195 | 4-Metilimidazol
+cid:7963 | 4-Metilpiridin
+cid:8871 | 2-Piridon
+cid:13712 | Deoksiuridin
+cid:2998 | Nonivamit
+cid:7172 | Oksedrin
+cid:4628 | Oksolinik asit
+cid:6197 | Sikloheksimit
+cid:20185374 | Azet
+cid:10439 | 2-Aminopiridin
+cid:10685 | Triptofol
+cid:2997 | Nordazepam
+cid:119036 | Kinolizidin
+cid:62389 | N6-Benziladenin
+cid:92925 | Muskazon
+cid:70751 | 5-(Hidroksimetil)sitozin
+cid:60172 | Adefovir
+cid:11077 | Resazurin
+cid:1066 | Kinolinik asit
+cid:7060 | Kinaldin
+cid:10367 | Piridin-2,6-dikarboksilik asit
+cid:536683 | Oksazolidin
+cid:7970 | β-Pikolin
+cid:4762 | Fenmetrazin
+cid:213027 | Klotiyanidin
+cid:6301 | Klorkinaldol
+cid:2145 | (RS)-Aminoglutetimit
+cid:1727 | Dalfampridin
+
+## Flavonoitler (genişletilmiş)
+cid:2800 | Klomifen
+cid:8400 | (+/-)-Benzoin
+cid:448537 | Dietilstilbestrol
+cid:6758 | Rotenon
+cid:7647 | 1,2-Difeniletan
+cid:4788 | Floretin
+cid:73386 | Petunidin klorür
+cid:639665 | Ksantohumol
+cid:64802 | Dihidrokalkon
+cid:11502 | Stilben
+cid:100754 | 3,5-Stilbenediol
+cid:613552 | Auron
+cid:638278 | İzolikiritigenin
+cid:5281222 | Butein
+cid:8433 | Dibenzoilmetan
+cid:441765 | Malvin
+cid:11282394 | Aspalatin
+cid:641785 | Dihidroksimetoksikalkon
+cid:107935 | Deguelin
+cid:5318998 | Likokalkon A
+cid:441701 | Luteolinidin kation
+cid:14496542 | Trisetinidin
+cid:5280544 | Herbasetin
+cid:5281712 | trans-Astringin
+cid:9878329 | Guiburtinidol
+cid:667639 | Piseatanol
+cid:16212723 | Robinetinidin klorür
+cid:114909 | Tefrosin
+cid:40600 | DIDS
+cid:11289 | Klorotrianisen
+cid:57459464 | Kolumnidin
+cid:443651 | Petunidin 3-O-β-D-glukozit
+cid:637213 | Rapontisin
+cid:14842006 | Diosmetinidin
+cid:5319731 | 5-O-Metilmirisetin
+cid:700620 | (E)-α-Fenilsinamik asit
+cid:5281220 | Aurösidin
+cid:5810067 | Derubon
+cid:44257194 | Difutidin
+cid:5356121 | Flavokavain B
+cid:6293081 | Flavokavain C
+cid:161413 | Lunularik asit
+cid:5281294 | Okanin
+cid:5492231 | Tulipanin
+cid:5316291 | Dalbergikromen
+cid:185914 | Dihidroresveratrol
+cid:443654 | 3'-O-Metilsiyanidin 3-O-β-D-glukozit
+cid:6450184 | Maritimein
+cid:5281717 | Hidroksiresveratrol
+cid:54350316 | 3,4′-Dihidroksistilben
+
+## Terpenoitler (genişletilmiş)
+cid:92108 | Bornan
+cid:6917655 | Fumagilin
+cid:15020 | Mesterolon
+cid:62930 | Norelgestromin
+cid:235905 | Allilestrenol
+cid:3001028 | Estron sülfat
+cid:5857 | Linestrenol
+cid:9046 | Kinestrol
+cid:101989 | Androstenol
+cid:65554 | (5β)-Dihidrokortizon
+cid:441302 | Epiandrosteron
+cid:223368 | Ekilin
+cid:11683 | Megestrol asetat
+cid:9416 | Testosteron enantat
+cid:11222 | 18-Hidroksikortikosteron
+cid:13769 | Testolakton
+cid:11687 | Algeston
+cid:102146 | Bolasteron
+cid:9270 | Etinodiol diasetat
+cid:71811910 | Omaveloksolon
+cid:441404 | Testosteron sipionat
+cid:17141 | Terpin hidrat
+cid:5281384 | Neosembren
+cid:10633 | Mestanolon
+cid:160615 | 4-Hidroksitestosteron
+cid:65553 | Tetrahidrokortikosteron
+cid:5864 | Tetrahidrokortizol
+cid:9548753 | 5α-19-Norandrosteron
+cid:10129 | Pinan
+cid:234454 | Stenbolon
+cid:236666 | 1-Testosteron
+cid:8225 | Estradiol dipropionat
+cid:68929 | Epiestriol
+cid:440114 | Etiokolanedion
+cid:68570 | 17α-Estradiol
+cid:11302 | 5-β-Dihidrotestosteron
+cid:134494 | Etiokolanediol
+cid:9922115 | 5α-Androsten-3β,17β-diol
+cid:247732 | Epietiokolanolon
+cid:256737 | 17α-Estriol
+cid:92145 | Testosteron asetat
+cid:440574 | 16α-Hidroksiandrostenedion
+cid:247020 | 21-Hidroksipregnenolon
+cid:101788 | 11β-Hidroksiprogesteron
+cid:5311364 | 11-Dehidrokortikosteron
+
+## Karotenoitler
+cid:448438 | Violaksantin
+cid:5281223 | Anteraksantin
+cid:16061289 | Dinoksantin
+cid:162550 | Likopan
+cid:5281236 | Ekinenon
+cid:5365880 | Rodopin
+cid:5281246 | Sitroksantin
+cid:6442658 | meso-Zeaksantin
+cid:5280790 | β-Zeakaroten
+cid:5281234 | Zeinoksantin
+cid:5365816 | Likopaokten
+cid:16061233 | 3'-Hidroksiekinenon
+cid:6368932 | Sferoiden
+
+## Stilbenoitler ve antosiyanidinler
+cid:6439522 | Tapinarof
+cid:441648 | Aurantinidin
+cid:441773 | Peonidin(1+)
+cid:5280457 | Pinosilvin
+cid:443652 | Malvidin 3-O-β-D-glukozit
+cid:440833 | (2R,3S,4S)-Lökosiyanidin
+cid:8564 | Narsein
+cid:197081 | Siyanidin 3-glukozit klorür
+cid:5281718 | Polidatin
+cid:441777 | Rosinidin
+cid:5351344 | Kombrestatin A-4
+cid:14496547 | Öropinidin
+cid:441697 | 6-Hidroksisiyanidin
+cid:441694 | Hirsutidin
+cid:6078282 | Kombretastatin A-1
+cid:5320954 | Rapontigenin
+cid:5318650 | İzorapontigenin
+cid:5473050 | Pinostilben
+cid:641676 | trans-Diptoindonesin B
+cid:15922818 | Delfinidin-3-O-(6-p-kumaroil)glukozit
+cid:135716 | Kombretastatin B-1
+cid:6443484 | Mulberozit A
+cid:10385447 | 8,5'-Diferulik asit
+cid:5318116 | Hidrangeik asit
+cid:6255462 | 4-Metoksiresveratrol
+
+@ tarim | Tarım ve Çevre Kimyası
+
+## İnsektisitler
+cid:7628 | Borik asit
+cid:24404 | Fosfin
+cid:9812710 | İvermektin
+cid:40326 | Permetrin
+cid:4004 | Malathion
+cid:969491 | Dieldrin
+cid:12310947 | Aldrin
+cid:991 | Parathion
+cid:2345 | Benzil benzoat
+cid:3017 | Diazinon
+cid:3224 | Endosulfan
+cid:12358480 | Endrin
+cid:4685 | 1,4-Diklorobenzen
+cid:2566 | Karbofuran
+cid:992 | Pentaklorofenol
+cid:2912 | Sipermetrin
+cid:2730 | Klorpirifos
+cid:5993 | Klordan
+cid:3589 | Heptaklor
+cid:7020 | Ksanton
+cid:17607 | Sulfuril florür
+cid:6435890 | Abamektin
+cid:6129 | Karbaril
+cid:40585 | Deltametrin
+cid:7239 | 1,2-Diklorobenzen
+cid:3039 | Diklorvos
+cid:299 | Klordekon
+cid:16945 | Mirex
+cid:3082 | Dimetoat
+cid:28127 | Sodyum florosilikat
+cid:24501 | Kalsiyum arsenat
+cid:7280 | 1,2-Dibromo-3-kloropropan
+cid:656612 | Transflutrin
+cid:4109 | Metomil
+cid:7873 | Tetretil pirofosfat
+cid:47275 | Trizodyum arsenat
+cid:31200 | Fenitrotiyon
+cid:36324 | Amitraz
+cid:37123 | Diflubenzuron
+cid:107646 | Tiyametoksam
+cid:1982 | Asefat
+cid:83975 | Tetrametrin
+cid:4944 | Propoksur
+cid:4115 | Metoksiklor
+cid:3118 | Disulfoton
+cid:6950 | Dinoseb
+cid:4790 | Forat
+cid:5281873 | Sihalotrin
+cid:5853 | Metrifonat
+cid:11855 | Pentaklorobenzen
+cid:5371562 | (E)-Monokrotofos
+cid:91753 | Piriproksifen
+cid:3286 | Etiyon
+cid:2871 | Kumafos
+cid:24572 | Kurşun hidrojen arsenat
+cid:8268 | Dikofol
+cid:3346 | Fentiyon
+cid:4767 | Fenotrin
+cid:104926 | Siflutrin
+cid:10800 | Dinitro-orto-kresol
+cid:51605 | Fenoksikarb
+cid:5392 | Temefos
+cid:2268 | Azinfos-metil
+cid:4096 | Metamidofos
+cid:6280 | Veratridin
+cid:5366546 | Metopren
+cid:3035 | Dikloro difenil dikloroetilen
+cid:9839306 | Praletrin
+cid:47866 | Siromazin
+cid:9395 | Paraokson
+cid:6294 | 1,1-Dikloro-2,2-bis(p-klorofenil)etan
+cid:31645 | Pirimikarb
+cid:71245 | Etofenproks
+cid:197701 | Dinotefuran
+cid:17754356 | Spinosad
+cid:9560 | Mevinfos
+cid:3347 | Fenvalerat
+cid:5366415 | Metam-sodyum
+cid:71777 | Lufenuron
+cid:22544 | Klordimeform
+cid:34526 | Pirimifos-metil
+cid:2314 | Bendiokarb
+cid:12901 | Fosmet
+cid:25750 | Fosfamidon
+cid:91778 | Klorfenapir
+cid:11442 | Aletrin
+cid:14210 | Ometoat
+cid:6531 | Dioksation
+cid:26927 | Foksim
+cid:10107 | Klorfenvinfos
+cid:19395 | Sulfotep
+cid:17531 | Azinfos-etil
+cid:13709 | Metidatiyon
+cid:4793 | Fosalon
+cid:5281875 | (E,E)-Hidrametilnon
+cid:4130 | Paratiyon-metil
+cid:16248 | Metiyokarb
+cid:71482 | Azametifos
+cid:6436133 | Doramektin
+cid:9578507 | Selamektin
+cid:19588 | Fenobukarb
+cid:15415 | Malaokson
+cid:9271 | İzobenzan
+cid:31070 | Fenamifos
+cid:41384 | Karbosulfan
+cid:31657 | Oksamil
+cid:3289 | Etoprofos
+cid:54901 | Bifentrin
+cid:91655 | Kloretoksifos
+cid:13676 | Fonofos
+cid:5053 | Resmetrin
+cid:4420 | Naled
+cid:6033664 | Flumetrin
+cid:16421 | Etil p-nitrofenil benzenetiyofosfonat
+cid:15558638 | Bioaletrin
+cid:24723 | Demeton-S
+cid:13081 | Karbofenotion
+cid:3034287 | (E)-Nitenpiram
+cid:3033155 | Nitiyazin
+cid:92430 | Silafluofen
+
+## Herbisitler
+cid:516902 | Sodyum klorat
+cid:234 | Arsenik asit
+cid:15938 | Paraquat
+cid:5987 | Sulfamik asit
+cid:2513 | Kokodilik asit
+cid:11378442 | Potasyum siyanat
+cid:1639 | Amitrol
+cid:3120 | Diuron
+cid:7204 | MCPA
+cid:5569 | Trifluralin
+cid:2078 | Alaklor
+cid:6794 | Dikuat dibromit
+cid:24482 | Amonyum sulfamat
+cid:4794 | (RS)-Glufosin
+cid:31677 | Butaklor
+cid:15787 | Nitrofen
+cid:3030 | Dikamba
+cid:11167 | Metil izotiyosiyanat
+cid:9909408 | Fentin asetat
+cid:39965 | Heksazinon
+cid:15531 | Bromoksinil
+cid:4933 | Propanil
+cid:5216 | Simazin
+cid:3031 | Diklobenil
+cid:1988 | Asetoklor
+cid:30479 | Metribuzin
+cid:9411 | Bromasil
+cid:175967 | Mesotrion
+cid:22206 | Terbutilazin
+cid:18752 | Asulam
+cid:5383 | Tebutiyuron
+cid:2328 | Bentazon
+cid:39484 | Siperkuat
+cid:27375 | Klorotoluron
+cid:2734819 | Klortiyamid
+cid:12932 | Bensulid
+cid:2319 | Benfluralin
+cid:38479 | Pendimetalin
+cid:10788 | Dazomet
+cid:44073 | Asifluorfen
+cid:54778 | Klomazon
+cid:4169 | Metolaklor
+cid:39230 | Bifenoks
+cid:8948 | Metil arsonik asit
+cid:16115 | Kloroksuron
+cid:23664719 | Monosodyum metil arsenat
+cid:52999 | Metsulfuron-metil
+cid:8630 | Kloramben
+cid:16562 | Fluometuron
+cid:92389 | Aklonifen
+cid:15331 | Daminozid
+cid:5462314 | Bilanafos
+cid:2728 | Klorprofam
+cid:91744 | Dimetenamid
+cid:91770 | İmazapik
+cid:34192 | Tiyobenkarb
+cid:4690 | Metazol
+cid:15629 | Monolinuron
+cid:4928 | Prometon
+cid:6418 | 2,2-Dikloropropanoik asit
+cid:9502 | Linuron
+cid:21954 | Maleik hidrazid
+cid:15530 | İoksinil
+cid:29393 | Orizalin
+cid:30773 | Siyanazin
+cid:14994 | Dinoterb
+cid:4931 | Propaklor
+cid:136469009 | Kletodim
+cid:73672 | İzoksaben
+cid:2943 | Klortal-dimetil
+cid:62276 | Laktofen
+cid:54739 | İmazakin
+cid:91735 | Diflufenikan
+cid:47491 | Klorsulfuron
+cid:16559 | Lenasil
+cid:36679 | İzoproturon
+cid:153909 | Tribenuron-metil
+cid:91757 | Ditiyopir
+cid:50465 | Fluroksipir
+cid:12968 | S-Etil dipropiltiyokarbamat
+cid:5543 | Trialat
+cid:36565 | Butralin
+cid:91739 | Kinklorak
+cid:52997 | Sulfometuron metil
+cid:33360 | (RS)-Etofumesat
+cid:86429 | Flufenaset
+cid:91749 | Kinmerak
+cid:38854 | Metamitron
+cid:39327 | Oksifluorfen
+cid:3225 | Endotal
+
+## Fungisitler
+cid:24462 | Bakır (II) sülfat
+cid:7107 | Ksanten
+cid:8606 | Kaptan
+cid:73671 | Paklobutrazol
+cid:5455 | Tiram
+cid:25429 | Karbendazim
+cid:3032296 | Zineb
+cid:28780 | Benomil
+cid:15910 | Klorotalonil
+cid:43234 | Propikonazol
+cid:439306 | Laminarin
+cid:37517 | İprodion
+cid:17520 | Benzizotiyazolinon
+cid:11969527 | Bakır oksiklorür
+cid:3034368 | Mankozeb
+cid:6720 | Kintozen
+cid:8607 | Folpet
+cid:32490 | Propamokarb
+cid:3034285 | Azoksistrobin
+cid:42586 | Metalaksil
+cid:86412 | Asibenzolar-S-metil
+cid:6336 | Miklobutanil
+cid:7541 | Anilazin
+cid:91650 | Pirimetanil
+cid:9907219 | Trifeniltin hidroksit
+cid:57484772 | (2RS,3SR)-Epoksikonazol
+cid:213032 | (RS)-Famoksadon
+cid:73675 | Flusilazol
+cid:10403199 | Fenamidon
+cid:8722 | Ziram
+cid:66461 | Heksakonazol
+cid:62097 | İodopropinil butilkarbamat
+cid:91692 | Pensikuron
+cid:19756 | Fuberidazol
+cid:3032791 | Tiyofanat-metil
+cid:93365 | Fenpropimorf
+cid:86173 | Difenokonazol
+cid:10234 | Binapakril
+cid:11158353 | Fluopiram
+cid:26033 | Pirazofos
+cid:10171321 | Asibenzolar
+cid:14145 | Diklofluanid
+cid:213013 | Boskalid
+cid:43226 | Fenarimol
+cid:86398 | Fludioksonil
+cid:86132 | Siprokonazol
+cid:7430 | Dikloran
+cid:39385 | Triadimefon
+cid:26710 | Ferbam
+cid:91742 | Dietofenkarb
+cid:6451142 | Protiyokonazol
+cid:12898 | Tolilfluanid
+cid:42614 | (EZ)-Simoksanil
+cid:18771 | Ditiyanon
+cid:91656 | Bitertanol
+cid:91731 | Fluazinam
+cid:8342 | Diklon
+cid:11159021 | Fluopikolid
+cid:28292 | Edifenfos
+cid:9862076 | Siyazofamid
+
+@ gida | Gıda Kimyası
+
+## Tatlandırıcılar
+cid:5984 | Fruktoz
+cid:157355 | Laktitol
+cid:21924868 | İnvert şeker
+cid:146694 | Filodulsin
+
+## Gıda katkı maddeleri (E kodları)
+cid:280 | Karbondioksit | E 290
+cid:1118 | Sülfürik asit | E 513
+cid:516892 | Sodyum bikarbonat | E 500(ii)
+cid:14798 | Sodyum hidroksit | E 524
+cid:24261 | Silisyum dioksit | E 551
+cid:10112 | Kalsiyum Karbonat | E 170
+cid:1119 | Kükürtdioksit | E 220
+cid:10340 | Sodyum karbonat | E 500(i)
+cid:1004 | Fosforik asit | E 338
+cid:23672308 | Monosodyum glutamat | E 621
+cid:14777 | Kalsiyum hidroksit | E 526
+cid:14778 | Kalsiyum oksit | E 529
+cid:10219853 | Boraks | E 285
+cid:611 | Glutamik asit | E 620
+cid:14797 | Potasyum hidroksit | E 525
+cid:4873 | Potasyum klorür | E 508
+cid:24268 | Sodyum nitrat | E 251
+cid:11430 | Potasyum karbonat | E 501
+cid:243 | Benzoik Asit | E 210
+cid:24436 | Sodyum sülfat | E 514
+cid:24854 | Kalsiyum klorür | E 509
+cid:14792 | Magnezyum oksit | E 530
+cid:24538 | Amonyum sülfat | E 517
+cid:518696 | Demir(III) oksit | E 172(ii)
+cid:6850749 | Şellak | E 904
+cid:23668193 | Sodyum nitrit | E 250
+cid:24497 | Kalsiyum sülfat | E 516
+cid:14923 | Amonyum hidroksit | E 527
+cid:517045 | Sodyum asetat | E 262
+cid:23665706 | Siklamat | E 952(iv)
+cid:24850 | Alüminyum sülfat | E 520
+cid:24507 | Potasyum sülfat | E 515
+cid:24584 | Magnezyum klorür | E 511
+cid:11029 | Magnezyum karbonat | E 504
+cid:24477 | Sodyum tiyosülfat | E 539
+cid:14791 | Magnezyum hidroksit | E 528
+cid:14013 | Amonyum hidrojen karbonat | E 503(ii)
+cid:24437 | Sodyum sülfit | E 221
+cid:517055 | Sodyum Benzoat | E 211
+cid:62667 | Potasyum alüminyum sülfat dodekahidrat | E 522
+cid:9605257 | Potasyum ferrosiyanür | E 536
+cid:24479 | Kalay klorür | E 512
+cid:11074431 | Asesulfam potasyum | E 950
+cid:3423265 | Sodyum lauryl sülfat | E 487
+cid:517044 | Potasyum asetat | E 261
+cid:890 | Fitik asit | E 391
+cid:516919 | Sodyum bisülfat | E 514(ii)
+cid:23676745 | Potasyum sorbat | E 202
+cid:165453 | Potasyum sodyum L-tartrat tetrahidrat | E 337
+cid:6116 | Kalsiyum asetat | E 263
+cid:493591 | Maltitol | E 965
+cid:21930556 | Potasyum hidrojen tartrat | E 336
+cid:23665710 | Potasyum iyodat | E 917
+cid:19118 | Karmoizin | E 122
+cid:516893 | Potasyum hidrojen karbonat | E 501(ii)
+cid:24412 | Potasyum persulfat | E 922
+cid:9290 | Kalsiyum glukonat | E 578
+cid:516920 | Potasyum bisülfat | E 515(ii)
+cid:2723810 | Sodyum format | E 237
+cid:14986 | Tokol | E 306
+cid:5284447 | Natamisin | E 235
+cid:656671 | Sodyum metabisülfit | E 223
+cid:17601 | Nitrosil klorür | E 919
+cid:6224 | Trizodyum sitrat | E 331iii
+cid:23661960 | Potasyum benzoat | E 212
+cid:54675779 | Oksitetrasiklin | E 703
+cid:28019 | Potasyum metabisülfit | E 224
+cid:62657 | Tribasik potasyum fosfat | E 340(iii)
+cid:24243 | Trizodyum fosfat | E 339(iii)
+cid:62425 | Kalsiyum benzoat | E 213
+cid:24506 | Monobasik potasyum fosfat | E 340(i)
+cid:24540 | Diamonyum fosfat | E 342(ii)
+cid:92092 | Tagatoz | E 963
+cid:3259 | Eritrosin | E 127
+cid:13344 | Tripotasyum sitrat | E 332
+cid:516910 | Potasyum nitrit | E 249
+cid:62648 | Amonyum persulfat | E 923
+cid:24203 | Dibasik sodyum fosfat | E 339(ii)
+cid:11192 | Çinko asetat | E 650
+cid:24454 | Monokalsyum fosfat | E 341(i)
+cid:24402 | Monoamonyum fosfat | E 342(i)
+cid:54675777 | Klortetrasiklin | E 702
+cid:24455 | Sodyum tripolifosfat | E 451
+cid:23673837 | Dokusat sodyum | E 480
+cid:91525 | Yeşil S | E 142
+cid:24566 | Amonyum alüminyum sülfat | E 523
+cid:2723816 | Sodyum propionat | E 281
+cid:23667548 | Sodyum askorbat | E 301
+cid:24450 | Dibasik potasyum fosfat | E 340(ii)
+cid:24441 | Dikalsyum fosfat | E 341(ii)
+cid:24204 | Monosodyum fosfat | E 339(i)
+cid:24671 | Dizodyum 2-(1,3-diokso-2,3-dihidro-1H-inden-2-il)kinolin-6,8-disulfonat | E 104
+cid:5356392 | Spiramisin | E 710
+cid:24619 | Kalsiyum iyodat | E 916
+cid:15232 | Benzatin benzilpenisilin | E 708
+cid:7456 | Metilparaben | E 218
+cid:797 | İnosinik asit | E 630
+cid:11177 | Magnezyum stearat | E 572
+cid:19999 | Kalsiyum propionat | E 282
+cid:26129 | Sodyum ferosiyanid | E 535
+cid:13136 | Kalsiyum sitrat | E 333
+cid:14779 | Kalsiyum peroksit | E 930
+cid:23663620 | Potasyum hidrojen sülfit | E 228
+cid:10154041 | Kalsiyum sülfit | E 226
+cid:10997 | Kalsiyum format | E 238
+cid:13144 | Kalsiyum DL-laktat | E 327
+cid:7896 | Butilen glikol | E 1502
+cid:24748 | Karboksimetil seluloz | E 466
+cid:9810996 | Neotam | E 961
+cid:16219761 | Nisin | E 234
+cid:23663619 | Potasyum propionat | E 283
+cid:3086 | Dimetil dikarbonat | E 242
+cid:17293 | Briliant blak BN | E 151
+cid:23665582 | Sodyum sorbat | E 201
+cid:57503849 | Hipromeloz | E 464
+cid:22842 | İelov 2G | E 107
+cid:6433506 | Kalsiyum sorbat | E 203
+cid:8434 | Etilparaben | E 214
+cid:75918 | Fast ielov AB | E 105
+cid:23666456 | Sodyum laktat | E 325
+cid:26268 | Kalsiyum bisülfit | E 227
+cid:7017 | 2-Fenilfenol | E 231
+cid:51063134 | Metil seluloz | E 461
+cid:14941 | Kalsiyum silikat | E 552
+cid:135414245 | Dizodyum 5'-inosinat | E 631
+cid:11248 | Demir(II) karbonat | E 505
+cid:8949 | Magnezyum sitrat | E 345
+cid:61478 | Kalsiyum bromat | E 924b
+cid:6430 | Kloropentafluoroetan | E 945
+cid:6536776 | Brovn HT | E 155
+cid:3080636 | Amonyum demir(III) sitrat | E 381
+cid:135414246 | Dizodyum 5'-guanilat | E 627
+cid:10313254 | Alüminyum silikat | E 559
+cid:5903 | Prokain Benzilpenisilin | E 707
+cid:9291 | Ferrous gluconate | E 579
+cid:9815471 | Kalsiyum L-tartrat | E 354
+cid:19522 | Red 2G | E 128
+cid:6506 | Trietil sitrat | E 1505
+cid:24403 | Sodyum pirofosfat | E 450(iii)
+cid:77073 | Patent blue V | E 131
+cid:23672301 | Sodyum D-glukonat | E 576
+cid:23683938 | Sodyum eritorbat | E 316
+cid:9837369 | Dizodyum pirofosfat | E 450(i)
+cid:5281955 | Polisorbat 80 | E 433
+cid:30231 | Neohesperidin dihidrokalon | E 959
+cid:6690 | İndantren | E 130
+cid:31269 | (E/Z)-Azodikarbonamit | E 927a
+cid:7175 | Propilparaben | E 216
+cid:22197 | Demir(II) laktat | E 585
+cid:977 | Dioksijen | E 948
+cid:66200 | Potasyum silikat | E 560
+cid:24073 | Sodyum adipat | E 356
+cid:64763 | Alitam | E 956
+cid:16887 | Fast green FCF | E 143
+cid:7533 | Siklamik asit | E 952
+cid:23669634 | Monopotasyum L-glutamat | E 622
+cid:13250 | Etil galat | E 313
+cid:54678494 | Dehidroasetik asit | E 265
+cid:16868 | Food orang 2 | E 111
+cid:8950 | Dizodyum sitrat | E 331ii
+cid:9571018 | D&C red 7 | E 180
+cid:72521 | Alkanin | E 103
+cid:9843407 | Poligliserol polirisinoleat | E 476
+cid:5478003 | Apokarotenal | E 160e
+cid:54725318 | Askorbil stearat | E 305
+cid:24939 | Sodyum alüminyum sülfat | E 521
+cid:62358 | Amonyum DL-laktat | E 328
+cid:9794493 | Potasyum adipat | E 357
+cid:22830 | Sitrus red 2 | E 121
+cid:7314 | Laktobionik asit | E 399
+cid:102204 | Magnezyum bikarbonat | E 504(ii)
+cid:6109 | Sodyum kalsiyum edetate | E 385
+cid:23671663 | Potasyum DL-laktat | E 326
+cid:5280440 | Tilosin | E 713
+cid:8263 | Oktafluorosiklobutan | E 946
+cid:6436724 | Sitranaksantin | E 161i
+cid:8736 | Sodyum malat | E 350
+cid:167659 | Kalsiyum malat | E 352
+cid:783 | Dihidrogen | E 949
+cid:21982747 | Monosodyum sitrat | E 331i
+cid:23687519 | Potasyum L-askorbat | E 303
+cid:165025 | Ponso 6R | E 126
+cid:123706 | Hidroksipropil seluloz | E 463
+cid:19758701 | Sodyum aluminosilikat | E 554
+cid:24384 | Kalsiyum fumarat | E 367
+cid:76745 | Skarlet GN | E 125
+cid:164689 | Dipotasyum malat | E 351
+cid:72493 | Oleandomisin | E 704
+cid:16760467 | Potasyum glukonat | E 577
+cid:4092622 | Magnezyum diglutamat | E 625
+cid:5674 | Virginiamisin grup | E 711
+cid:24632 | Kalsiyum pirofosfat | E 540
+cid:23675735 | Sodyum orto-fenilfenat | E 232
+cid:24439 | Magnezyum fosfat | E 343
+cid:24200 | Monoamonyum glutamat | E 624
+cid:123955 | Dibasik magnezyum fosfat | E 343(ii)
+cid:6391647 | Food orang 7 | E 160f
+cid:18954 | Tribasik amonyum sitrat | E 380
+cid:57462251 | Monokalsyum sitrat | E 333i
+cid:92094 | δ-Tokoferol | E 309
+
+@ atc | İlaç Rehberi (ATC)
+
+## A · Sindirim sistemi ve metabolizma
+cid:5234 | Sodyum klorür | ATC A12CA01
+cid:784 | Hidrojen peroksit | ATC A01AB02
+cid:56843331 | Semaglutid | ATC A10BJ06
+cid:24083 | Magnezyum sülfat | ATC A06AD04
+cid:10176082 | Alüminyum hidroksit | ATC A02AB01
+cid:16078 | THC | ATC A04AD10
+cid:153311 | Skopolamin | ATC A04AD01
+cid:5235 | Sodyum florür | ATC A01AA01
+cid:288 | Karnitin | ATC A16AA01
+cid:24424 | Zinc sulfate | ATC A12CB01
+cid:9552079 | Klorheksidin | ATC A01AB03
+cid:5039 | Ranitidin | ATC A02BA02
+cid:92024769 | Kaolin | ATC A07BC02
+cid:156588324 | Tirzepatid | ATC A10BX16
+cid:44424838 | Nistatin | ATC A07AA02
+cid:5353980 | Sulfasalazin | ATC A07EC01
+cid:3325 | Famotidin | ATC A02BA03
+cid:165580 | Paromomisin | ATC A07AA06
+cid:5210 | Sibutramin | ATC A08AA10
+cid:16134956 | Liraglutid | ATC A10BJ02
+cid:25249 | Winstrol | ATC A14AA02
+cid:4771 | Fentermin | ATC A08AA01
+cid:444254 | Akarboz | ATC A10BF01
+cid:5878 | Oxandrolone | ATC A14AA08
+cid:6436173 | Rifaksimin | ATC A07AA11
+cid:16157882 | Eksenatid | ATC A10BJ01
+cid:51537604 | Minosiklin | ATC A01AB23
+cid:6852391 | Hiyosin butilbromür | ATC A03BB01
+cid:12555 | Benzidamin | ATC A01AD02
+cid:5460514 | Sodyum perborat | ATC A01AB19
+cid:44146714 | İnsülin - Glarjin | ATC A10AE04
+cid:72165 | Tropisetron | ATC A04AA03
+cid:4031 | Mebeverin | ATC A03AA04
+cid:61745 | Magnezyum peroksit | ATC A02AA03
+cid:24934 | Sodyum selenit | ATC A12CE02
+cid:4678 | DL-Pantenol | ATC A11HA30
+cid:5284592 | Nabilon | ATC A04AD11
+cid:6917698 | Sisaprid | ATC A03FA02
+
+## B · Kan ve kan yapıcı organlar
+cid:184933 | B12 vitamini | ATC B03BA
+cid:25517 | Amonyum klorür | ATC B05XA04
+cid:866 | Lizin | ATC B05XB03
+cid:24393 | Demir tuzu | ATC B03AA07
+cid:5727 | Çinko klorür | ATC B05XA12
+cid:24458 | Demir(II) klorür | ATC B03AA05
+cid:16212801 | Siyanokobalamin | ATC B03BA01
+cid:44475014 | Hidroksokobalamin | ATC B03BA03
+cid:5282448 | Fondaparinuks | ATC B01AX05
+cid:5831 | Karbakol | ATC B05XA04
+cid:54676038 | Dikumarol | ATC B01AA01
+
+## C · Kalp ve damar sistemi
+cid:6518 | PETN | ATC C01DA05
+cid:33624 | Timolol | ATC C07AA06
+cid:6041 | Fenilefrin | ATC C01CA06
+cid:587 | Fosfokreatin | ATC C01EB06
+cid:123868 | Meldonyum | ATC C01EB22
+cid:3779 | İzoprenalin | ATC C01CA02
+cid:4828 | Pindolol | ATC C07AA03
+cid:3519 | Guanfasin | ATC C02AC02
+cid:4740 | Pentoksifilin | ATC C04AD03
+cid:4178 | Meksiletin | ATC C01BB02
+cid:10267 | β-Fruktoz 1,6-bisfosfat | ATC C01EB07
+cid:5362124 | Benazepril | ATC C09AA07
+cid:54892 | Kinapril | ATC C09AA06
+cid:2720 | Klorotiazid | ATC C03AA04
+cid:3019 | Diazoksit | ATC C02DA01
+cid:4497 | Nimodipin | ATC C08CA06
+cid:2369 | Betaksolol | ATC C07AB05
+cid:70695640 | Kolestiramin | ATC C10AC01
+cid:39147 | Nadolol | ATC C07AA12
+cid:3333 | Felodipin | ATC C08CA02
+cid:3025 | Dibukain | ATC C05AD04
+cid:59768 | Esmolol | ATC C07AB09
+
+## D · Deri (dermatolojik) ilaçlar
+cid:9989226 | Alüminyum oksit | ATC D10AX04
+cid:516875 | Potasyum permanganat | ATC D08AX06
+cid:24470 | Gümüş nitrat | ATC D08AL01
+cid:24012 | Alüminyum klorür | ATC D10AX01
+cid:23665760 | Sodyum hipoklorit | ATC D08AX07
+cid:1031 | Propanol | ATC D08AX03
+cid:29029 | Klindamisin | ATC D10AF01
+cid:3467 | Gentamisin | ATC D06AX07
+cid:7187 | Benzoil Peroksit | ATC D10AE01
+cid:410087 | Povidon iyot | ATC D08AG02
+cid:24085 | Merkurik klorür | ATC D08AK03
+cid:3823 | Ketokonazol | ATC D01AC08
+cid:5564 | Triklosan | ATC D08AE04
+cid:24452 | Sodyum klorit | ATC D03AX11
+cid:5908 | Tiyomersal | ATC D08AK06
+cid:3158 | Doksepin | ATC D04AX01
+cid:441373 | Merbromin | ATC D08AK04
+cid:441244 | Gümüş sülfadiazin | ATC D06BA01
+cid:2723 | Kloroksilenol | ATC D08AE05
+cid:5320 | Sulfasetamit | ATC D10AF06
+cid:47641 | Naftifine | ATC D01AE22
+cid:5284513 | Asitretin | ATC D05BB02
+cid:3009 | Eflornitin | ATC D11AX16
+cid:5311101 | Flutikazon | ATC D07AC17
+cid:24485 | Cıva(II) iyodür | ATC D08AK30
+cid:5430 | Tiyabendazol | ATC D01AC06
+cid:5510 | Tolnaftat | ATC D01AE18
+cid:5288783 | Kalsipotriol | ATC D05AX02
+cid:4725 | Pensiklovir | ATC D06BB06
+
+## G · Ürogenital sistem ve cinsiyet hormonları
+cid:6005 | Apomorfin | ATC G04BE07
+cid:110634 | Vardenafil | ATC G04BE09
+cid:129211 | Tamsulosin | ATC G04CA02
+cid:443884 | Ergometrin | ATC G02AB03
+cid:4634 | Oksibutinin | ATC G04BD04
+cid:71353 | Dapoksetin | ATC G04BX14
+cid:9865528 | Mirabegron | ATC G04BD12
+cid:8361 | Fenil salisilat | ATC G04BX12
+
+## H · Sistemik hormonal ilaçlar
+cid:439302 | Oksitosin | ATC H01BB02
+cid:16186314 | Glucagon | ATC H04AA01
+cid:24505 | Potasyum perklorat | ATC H03BC01
+cid:5311065 | Desmopressin | ATC H01BA02
+cid:448601 | Oktreotid | ATC H01CB02
+
+## J · Sistemik enfeksiyon ilaçları
+cid:464205 | Tenofovir | ATC J05AF07
+cid:358641 | Trimetoprim/sulfametoksazol | ATC J01EE01
+cid:4649 | P-aminosalisilik asit | ATC J04AA01
+cid:6087 | Metisilin | ATC J01CF03
+cid:18283 | Stavudin | ATC J05AF04
+cid:21319 | Flukloksasilin | ATC J01CF05
+cid:131704173 | Kolistin | ATC J01XB01
+cid:6323490 | Rifabutin | ATC J04AB04
+cid:6915744 | Roksitromisin | ATC J01FA06
+cid:6196 | Oksasilin | ATC J01CF04
+cid:18381 | Dikloksasilin | ATC J01CF01
+cid:153941 | Entekavir | ATC J05AF10
+cid:5282044 | Tigesiklin | ATC J01AA12
+cid:441243 | Sakinavir | ATC J05AE01
+cid:15541 | Spektinomisin | ATC J01XX04
+cid:5479 | Tinidazol | ATC J01XD02
+cid:5388906 | Bedakuilin | ATC J04AK05
+cid:6335986 | Sefpodoksim | ATC J01DD13
+cid:5281006 | (E)-Sefprozil | ATC J01DC10
+cid:2761171 | Etionamid | ATC J04AD03
+cid:441306 | Netilmisin | ATC J01GB07
+cid:2826718 | Kaspofungin | ATC J02AX04
+cid:3002977 | Maravirok | ATC J05AX09
+cid:64147 | Valgansiklovir | ATC J05AB14
+cid:6915944 | Sefdinir | ATC J01DD15
+cid:51039 | Sefaklor | ATC J01DC04
+cid:135483770 | Capreomycin | ATC J04AB30
+cid:11979606 | Lopinavir + Ritonavir | ATC J05AR10
+cid:3324 | Famsiklovir | ATC J05AB09
+
+## L · Kanser ve bağışıklık ilaçları
+cid:261004 | Arsenik trioksit | ATC L01XX27
+cid:5460033 | Sisplatin | ATC L01XA01
+cid:241903 | Vinblastin | ATC L01CA01
+cid:10339178 | Karboplatin | ATC L01XA02
+cid:457193 | Daktinomisin | ATC L01DA01
+cid:6442177 | Everolimus | ATC L01XE10
+cid:4915 | Prokarbazin | ATC L01XB01
+cid:30751 | Fludarabin fosfat | ATC L01BB05
+cid:60780 | Vinorelbin | ATC L01CA04
+cid:43805 | Oksaliplatin | ATC L01XA03
+cid:4211 | (RS)-Mitotan | ATC L01XX23
+cid:65628 | Bendamustin | ATC L01AA09
+cid:657181 | Loprolid | ATC L02AE02
+cid:4212 | Mitoksantron | ATC L01DB07
+cid:29327 | Streptozotosin | ATC L01AD04
+cid:3081884 | Glatiramer asetat | ATC L03AX13
+cid:3950 | Lomustin | ATC L01AD02
+cid:9854073 | Kabazitaksel | ATC L01CD04
+cid:2123 | Altretamin | ATC L01XX03
+cid:104741 | Fulvestrant | ATC L02BA03
+cid:40632 | Esbriet | ATC L04AX05
+cid:637568 | Dimetil fumarat | ATC L04AX07
+
+## M · Kas-iskelet sistemi
+cid:2094 | Allopurinol | ATC M04AA01
+cid:4495 | Nimesulid | ATC M01AX17
+cid:5090 | Rofekoksib | ATC M01AH02
+cid:4781 | Fenilbutazon | ATC M01AA01
+cid:2576 | Carisoprodol | ATC M03BA02
+cid:4107 | Metokarbamol | ATC M03BA03
+cid:124037382 | Nusinersen | ATC M09AX07
+cid:47320 | Atrakuryum | ATC M03AC04
+
+## N · Sinir sistemi
+cid:5462328 | Eroin | ATC N07BC06
+cid:644019 | Kannabidiol | ATC N03AX24
+cid:3380 | Flunitrazepam | ATC N05CD03
+cid:4737 | Pentobarbital | ATC N05CA01
+cid:522325 | Metamizol | ATC N02BB02
+cid:56955933 | Kalsiyum siyanamit | ATC N07BB02
+cid:2712 | Klordiazepoksid | ATC N05BA02
+cid:5826 | Dekstroamfetamin | ATC N06BA02
+cid:2441 | Bromazepam | ATC N05BA08
+cid:5391 | Temazepam | ATC N05CD07
+cid:31264 | Paraldehit | ATC N05CC05
+cid:3372 | Flufenazin | ATC N05AB02
+cid:170361 | Vareniklin | ATC N07BA03
+cid:2381 | Biperiden | ATC N04AA02
+cid:5735 | Zopiklon | ATC N05CF01
+cid:4064 | Meprobamat | ATC N05BC01
+cid:4754 | Fenasetin | ATC N02BE03
+cid:5556 | Triazolam | ATC N05CD05
+cid:11597698 | Lisdeksamfetamin | ATC N06BA12
+cid:6292 | Metakualon | ATC N05CM01
+cid:4116 | Metoksifluran | ATC N02BG09
+cid:4011 | Maprotilin | ATC N06AA21
+cid:3393 | Flurazepam | ATC N05CD01
+cid:2164 | Amobarbital | ATC N05CA02
+cid:2294 | Barbital | ATC N05CA04
+cid:2789 | Klobazam | ATC N05BA09
+cid:2159 | Amisülpirid | ATC N05AL05
+cid:19527 | Fenetillin | ATC N06BA10
+cid:5070 | Riluzol | ATC N07XX02
+cid:213046 | Lurasidon | ATC N05AE05
+cid:2809 | Klorazepat | ATC N05BA05
+cid:4909 | Primidon | ATC N03AA03
+cid:5355 | Sülpirid | ATC N05AL01
+cid:16362 | Pimozid | ATC N05AG02
+cid:16760658 | Sodyum salisilat | ATC N02BA04
+cid:11154555 | Kariprazin | ATC N05AX15
+cid:72287 | Levomepromazin | ATC N05AA02
+cid:4748 | Perfenazin | ATC N05AB03
+cid:24965990 | Suvoreksant | ATC N05CJ01
+cid:10100 | Dekstropropoksifen | ATC N02AC04
+cid:3168 | Droperidol | ATC N05AD08
+cid:5311507 | Zuklopentiksol | ATC N05AF05
+cid:439280 | 5-Hidroksitriptofan | ATC N06AX01
+cid:11978813 | Brekspiprazol | ATC N05AX16
+cid:3226 | Enfluran | ATC N01AB04
+cid:5584 | Trimipramin | ATC N06AA06
+cid:41693 | Sufentanil | ATC N01AH03
+cid:4917 | Proklorperazin | ATC N05AB04
+cid:3261 | Estazolam | ATC N05CD04
+cid:65833 | Milnasipran | ATC N06AX17
+cid:2995 | Desipramin | ATC N06AA01
+cid:51263 | Alfentanil | ATC N01AH02
+cid:3307 | Etizolam | ATC N05BA19
+cid:125017 | Desvenlafaksin | ATC N06AX23
+cid:182137 | Esketamin | ATC N01AX14
+cid:4184 | Mianserin | ATC N06AX03
+cid:5572 | Triheksifenidil | ATC N04AA01
+cid:4440 | Naratriptan | ATC N02CC02
+cid:2170 | Amoksapin | ATC N06AA17
+cid:5452 | Tiyoridazin | ATC N05AC02
+
+## P · Parazit ilaçları, böcek kovucular
+cid:4284 | DEET | ATC P03BX01
+cid:26879 | Levamizol | ATC P02CE01
+cid:4923 | Proguanil | ATC P01BB01
+cid:50248 | Triklabendazol | ATC P02BX04
+cid:3052 | Dietilkarbamazin | ATC P02CB02
+cid:2165 | Amodiakin | ATC P01BA06
+cid:4612 | Oksamnikin | ATC P02BA02
+cid:19529 | Diloksanid furoat | ATC P01AC01
+cid:237 | Mepakrin | ATC P01AX05
+cid:31593 | Benznidazol | ATC P01CA02
+
+## R · Solunum sistemi
+cid:4875 | Potasyum iyodür | ATC R05CA02
+cid:6726 | Siklizin | ATC R06AE03
+cid:3162 | Doksilamin | ATC R06AA09
+cid:657308 | İpratropium Bromür | ATC R01AX03
+cid:2783 | Klenbuterol | ATC R03AC14
+cid:23662354 | Mesna | ATC R05CB05
+cid:9433 | Aminofilin | ATC R03DA05
+cid:3827 | Ketotifen | ATC R06AX17
+cid:4786 | Fenilpropanolamin | ATC R01BA01
+cid:7699 | Benzonatat | ATC R05DB01
+cid:4436 | Nafazolin | ATC R01AA08
+cid:3086655 | Tiotropium bromür | ATC R03BB04
+cid:441336 | Mometason furoat | ATC R01AD09
+cid:2913 | Cyproheptadine alhavi 4 | ATC R06AX02
+cid:4034 | Meklizin | ATC R06AE05
+cid:2267 | Azelastin | ATC R01AC03
+cid:3191 | Ebastin | ATC R06AX22
+
+## S · Duyu organları
+cid:5311221 | Latanoprost | ATC S01EE01
+cid:5593 | Tropikamid | ATC S01FA06
+
+## V · Çeşitli
+cid:23912 | Disprozyum | ATC V10AX03
+cid:17358 | Kükürt hekza florür | ATC V08DA05
+cid:16158474 | Sekretin | ATC V04CK01
+cid:16129670 | Kolesistokinin | ATC V04CK02
+cid:638678 | Tirotropin salgılattırıcı hormon | ATC V04CJ02
+cid:3406 | Fomepizol | ATC V03AB34

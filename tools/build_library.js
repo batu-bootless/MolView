@@ -139,6 +139,13 @@ const WORDS = {
   magnesium: 'magnezyum', lithium: 'lityum', citrate: 'sitrat', hydrochloride: 'hidroklorür',
   alpha: 'α', beta: 'β', gamma: 'γ', delta: 'δ', epsilon: 'ε', and: 've',
   cis: 'cis', trans: 'trans', tert: 'tert', sec: 'sec', meso: 'meso', endo: 'endo', exo: 'exo',
+  zinc: 'çinko', iron: 'demir', copper: 'bakır', silver: 'gümüş', gold: 'altın', aluminium: 'alüminyum',
+  aluminum: 'alüminyum', manganese: 'mangan', barium: 'baryum', strontium: 'stronsiyum', tin: 'kalay',
+  lead: 'kurşun', mercury: 'cıva', ammonium: 'amonyum', ferrous: 'demir(II)', ferric: 'demir(III)',
+  cupric: 'bakır(II)', cuprous: 'bakır(I)', stannous: 'kalay(II)', sulfite: 'sülfit', bisulfite: 'bisülfit',
+  metabisulfite: 'metabisülfit', nitrite: 'nitrit', chlorite: 'klorit', hypochlorite: 'hipoklorit',
+  bicarbonate: 'bikarbonat', silicate: 'silikat', sulfate: 'sülfat', bisulfate: 'bisülfat',
+  thiosulfate: 'tiyosülfat', peroxide: 'peroksit', hydrogen: 'hidrojen', ponceau: 'ponso',
 };
 
 function translitPart(s) {
@@ -341,7 +348,7 @@ async function main() {
       else target.groups.push(g);
     }
   }
-  const ORDER = ['organik', 'biyokimya', 'dogal', 'ilac', 'makro'];
+  const ORDER = ['organik', 'biyokimya', 'dogal', 'gida', 'tarim', 'ilac', 'atc', 'makro'];
   lib.sort((a, b) => (ORDER.indexOf(a.id) + 1 || 99) - (ORDER.indexOf(b.id) + 1 || 99));
   if (typeof module !== 'undefined' && module.exports) module.exports = { EXT };
 })(typeof window !== 'undefined' ? window : globalThis);
