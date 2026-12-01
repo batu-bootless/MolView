@@ -750,10 +750,32 @@
         pos,
         shapes,
         atoms: A.map((a) => this.describeAtom(a)),
+        idx: A.map((a) => a.index), // proje dosyasında geri yüklemek için
       });
       M.picks = [];
       M.pickShapes = [];
       this.applyLabels();
+    }
+
+    /** Proje dosyasından ölçüm geri yükler: tür ve birincil modeldeki atom sıraları. */
+    restoreMeasurement(type, indices) {
+      if (!MEASURE_NEED[type] || !Array.isArray(indices) || indices.length !== MEASURE_NEED[type]) return false;
+      const A = indices.map((i) => this.atoms[i]);
+      if (A.some((a) => !a)) return false;
+      const M = this.measure;
+      const mode = M.mode;
+      M.mode = type;
+      M.picks = A;
+      M.pickShapes = [];
+      this.completeMeasurement();
+      M.mode = mode;
+      this.v.render();
+      this.emitMeasure();
+      return true;
+    }
+
+    measurementsForSave() {
+      return this.measure.items.map((m) => ({ type: m.type, idx: m.idx }));
     }
 
     removeMeasurement(id) {
@@ -797,6 +819,36 @@
     screenshot() {
       this.v.render();
       return this.v.pngURI();
+    }
+
+    /**
+     * Yüksek çözünürlüklü ve/veya şeffaf arka planlı PNG. scale: ekrandaki çizim çözünürlüğünün katı
+     * (kenar en çok 8192 piksel). Çizici geçici olarak daha yüksek piksel oranıyla yeniden boyutlanır.
+     */
+    capture({ scale = 1, transparent = false } = {}) {
+      const v = this.v;
+      const canvas = v.getCanvas();
+      const cur = (v.renderer && v.renderer.devicePixelRatio) || window.devicePixelRatio || 1;
+      const k = Math.max(1, Math.min(scale, 8192 / Math.max(canvas.width, canvas.height, 1)));
+      // Chromium'da devicePixelRatio pencerenin kendi (yeniden tanımlanabilir) özelliğidir: özgün tanım saklanır
+      const orig = Object.getOwnPropertyDescriptor(window, 'devicePixelRatio');
+      try {
+        if (k > 1) {
+          Object.defineProperty(window, 'devicePixelRatio', { configurable: true, get: () => cur * k });
+          v.resize();
+        }
+        if (transparent) v.setBackgroundColor(this.state.bg, 0);
+        v.render();
+        return { url: v.pngURI(), width: canvas.width, height: canvas.height };
+      } finally {
+        if (transparent) v.setBackgroundColor(this.state.bg, 1);
+        if (k > 1) {
+          if (orig) Object.defineProperty(window, 'devicePixelRatio', orig);
+          else delete window.devicePixelRatio;
+          v.resize();
+        }
+        v.render();
+      }
     }
   }
 

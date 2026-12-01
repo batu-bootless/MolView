@@ -41,7 +41,7 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19h16M12 4v11m0 0-4-4m4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" transform="rotate(180 12 11.5)"/></svg>
         <span>Dosya aç</span>
       </label>
-      <input type="file" id="file-input" accept=".pdb,.ent,.sdf,.sd,.mol,.mol2,.xyz,.cif,.mmcif,.pqr,.gro" hidden>
+      <input type="file" id="file-input" accept=".molview,.pdb,.ent,.sdf,.sd,.mol,.mol2,.xyz,.cif,.mmcif,.pqr,.gro" hidden>
       <button type="button" id="toggle-library" class="btn ghost lib-toggle">Kütüphane</button>
     </div>
   </header>
@@ -137,7 +137,7 @@
       <button type="button" class="icon-btn" id="btn-full" title="Tam ekran" aria-label="Tam ekran">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
       </button>
-      <button type="button" class="icon-btn" id="btn-export" title="Yapıyı dosyaya kaydet (Ctrl+E)" aria-label="Yapıyı dışa aktar">
+      <button type="button" class="icon-btn" id="btn-export" title="Dışa aktar: PNG, STL, GLB, PDF rapor, yapı dosyası, proje (Ctrl+Shift+E)" aria-label="Dışa aktar">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0-4-4m4 4 4-4M4 19h16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
       </button>
       <button type="button" class="icon-btn" id="btn-shot" title="Ekran görüntüsü (Ctrl+Shift+S)" aria-label="Ekran görüntüsü al">
@@ -266,6 +266,11 @@
       <button type="button" id="measure-clear" class="link-btn" hidden>Tüm ölçümleri sil</button>
     </details>
 
+    <details class="card notes-card" id="notes-card">
+      <summary>Notlar <span class="scene-count" id="notes-count"></span></summary>
+      <textarea id="notes" rows="6" placeholder="Bu çalışma hakkında notlarınız. Proje dosyasıyla (.molview) birlikte kaydedilir ve PDF raporuna eklenir." aria-label="Proje notları"></textarea>
+    </details>
+
     <details class="card" open>
       <summary>Element bileşimi</summary>
       <div id="composition"></div>
@@ -284,13 +289,55 @@
   </div>
 </dialog>
 
+<dialog id="export-dialog" class="export-dialog" aria-labelledby="export-title">
+  <h2 id="export-title">Dışa aktar</h2>
+  <div class="ex-grid">
+    <section class="ex-sec">
+      <h3>Görüntü (PNG)</h3>
+      <div class="seg" id="ex-scale" role="group" aria-label="Çözünürlük">
+        <button type="button" data-scale="1" aria-pressed="true">1×</button>
+        <button type="button" data-scale="2" aria-pressed="false">2×</button>
+        <button type="button" data-scale="4" aria-pressed="false">4×</button>
+      </div>
+      <label class="check"><input type="checkbox" id="ex-transparent"> Şeffaf arka plan</label>
+      <button type="button" class="btn primary small" id="ex-png">PNG kaydet</button>
+      <p class="pa-note" id="ex-png-note">Ekrandaki görünüm, seçilen katta çözünürlükle (afiş ve yayın için 4×).</p>
+    </section>
+    <section class="ex-sec">
+      <h3>3B model</h3>
+      <div class="pa-actions">
+        <button type="button" class="btn ghost small" id="ex-stl">STL (3B yazıcı)</button>
+        <button type="button" class="btn ghost small" id="ex-glb">GLB (renkli model)</button>
+      </div>
+      <p class="pa-note">Ekrandaki gösterim aktarılır (çubuk, top-çubuk, Van der Waals, kurdele, yüzey). STL en uzun kenarı 8 cm olacak biçimde ölçeklenir; GLB'de 1 Å = 1 cm (Blender, PowerPoint 3B, Windows 3B Görüntüleyici). Tel gösterimi ve yarı saydam öğeler STL'ye girmez.</p>
+    </section>
+    <section class="ex-sec">
+      <h3>Rapor</h3>
+      <button type="button" class="btn ghost small" id="ex-pdf">PDF raporu</button>
+      <p class="pa-note">3B görüntü, 2B formül, özellikler, protein özeti, sahne ve RMSD, ölçümler ve notlar tek belgede.</p>
+    </section>
+    <section class="ex-sec">
+      <h3>Yapı ve proje</h3>
+      <div class="pa-actions">
+        <button type="button" class="btn ghost small" id="ex-structure">Yapı dosyası</button>
+        <button type="button" class="btn ghost small" id="ex-project">Proje (.molview)</button>
+      </div>
+      <p class="pa-note">Proje dosyası yapıları, kamerayı, görünüm ayarlarını, ölçümleri, sahneyi ve notları saklar; internetsiz açılır.</p>
+    </section>
+  </div>
+  <p class="ex-status" id="ex-status" role="status" aria-live="polite"></p>
+  <div class="shot-actions"><button type="button" id="ex-close" class="btn ghost">Kapat</button></div>
+</dialog>
+
 <dialog id="help-dialog" class="help-dialog" aria-labelledby="help-title">
   <h2 id="help-title">Klavye kısayolları</h2>
   <dl class="keys">
-    <div><dt><kbd>Ctrl</kbd> <kbd>O</kbd></dt><dd>Yapı dosyası aç</dd></div>
+    <div><dt><kbd>Ctrl</kbd> <kbd>O</kbd></dt><dd>Yapı dosyası ya da proje aç</dd></div>
+    <div><dt><kbd>Ctrl</kbd> <kbd>S</kbd></dt><dd>Projeyi kaydet (<kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>S</kbd>: farklı kaydet)</dd></div>
+    <div><dt><kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>E</kbd></dt><dd>Dışa aktar: PNG, STL, GLB, PDF</dd></div>
+    <div><dt><kbd>Ctrl</kbd> <kbd>P</kbd></dt><dd>PDF raporu</dd></div>
     <div><dt><kbd>Ctrl</kbd> <kbd>F</kbd> · <kbd>/</kbd></dt><dd>Molekül ara</dd></div>
     <div><dt><kbd>Ctrl</kbd> <kbd>E</kbd></dt><dd>Yapıyı dışa aktar</dd></div>
-    <div><dt><kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>S</kbd></dt><dd>Görüntüyü PNG kaydet</dd></div>
     <div><dt><kbd>Ctrl</kbd> <kbd>L</kbd></dt><dd>Kütüphane panelini gizle/göster</dd></div>
     <div><dt><kbd>R</kbd> · <kbd>Home</kbd></dt><dd>Görünümü sıfırla</dd></div>
     <div><dt><kbd>Boşluk</kbd> · <kbd>Ctrl</kbd> <kbd>D</kbd></dt><dd>Otomatik döndür</dd></div>
@@ -312,6 +359,7 @@
 <script src="js/protein.js"></script>
 <script src="js/protein-panel.js"></script>
 <script src="js/align.js"></script>
+<script src="js/export3d.js"></script>
 <script src="js/formula2d.js"></script>
 <script src="js/draw.js"></script>
 <script src="js/app.js"></script>

@@ -71,6 +71,7 @@
       </div>`;
     return;
   }
+  M3D.viewer = viewer; // testler ve geliştirici konsolu için
   M3D.ProteinPanel.init({
     viewer,
     toast: (m, k) => toast(m, k),
@@ -89,7 +90,13 @@
     onUnhover: () => (els.tip.hidden = true),
     onBusy: (on, text) => setBusy(on, text),
     onNotice: (msg, kind) => toast(msg, kind),
-    onMeasure: renderMeasure,
+    onMeasure: (st) => {
+      renderMeasure(st);
+      if (st.items.length !== measureCount) {
+        measureCount = st.items.length;
+        markDirty();
+      }
+    },
     onPick: (atom) => {
       // Sahnedeki ek yapıların atomları dizide işaretlenmez
       if (viewer.model && atom.model === viewer.model.getID()) M3D.ProteinPanel.picked(atom);
@@ -180,10 +187,13 @@
     show(entry, null);
   }
 
+  const isProjectFile = (name) => /\.molview$/i.test(String(name || ''));
+
   async function loadFile(file) {
     if (!file) return;
     setBusy(true, 'Dosya okunuyor…');
     try {
+      if (isProjectFile(file.name)) return openProject(await file.text(), null, file.name);
       await showEntry(await Sources.loadFile(file));
     } catch (e) {
       toast(e.message || 'Dosya okunamadı.', 'error');
@@ -192,8 +202,9 @@
     }
   }
 
-  async function showText(name, text) {
+  async function showText(name, text, filePath = null) {
     try {
+      if (isProjectFile(name)) return openProject(text, filePath, name);
       await showEntry(Sources.fromText(name, text));
     } catch (e) {
       toast(e.message || 'Dosya okunamadı.', 'error');
@@ -209,7 +220,7 @@
     }
     try {
       const f = await desktop.openFile();
-      if (f) showText(f.name, f.text);
+      if (f) showText(f.name, f.text, f.path);
     } catch (e) {
       toast(`Dosya açılamadı: ${e.message}`, 'error');
     }
@@ -286,6 +297,8 @@
     }
     applyPendingHighlight();
     renderScene();
+    if (project.path) markDirty();
+    else syncTitle();
   }
 
   /* ---------- Bilgi paneli ---------- */
@@ -581,6 +594,7 @@
   }
 
   function update(patch) {
+    if (project.path) markDirty();
     viewer.set(patch);
     syncControls();
     renderLegend();
@@ -971,7 +985,7 @@
     els.shotDialog.close();
   });
   $('#shot-close').addEventListener('click', () => els.shotDialog.close());
-  $('#btn-export').addEventListener('click', exportStructure);
+  $('#btn-export').addEventListener('click', () => openExportDialog());
   $('#help-close').addEventListener('click', () => $('#help-dialog').close());
 
   /* ---------- Arama ve öneriler ---------- */
@@ -1395,6 +1409,7 @@
       if (Sources.ChemText.isFlat(entry.data) && entry.format === 'sdf') entry.data = (await Sources.ensure3D(entry)).data;
       const ov = viewer.addOverlay(entry);
       ov.label = entryLabel(entry);
+      markDirty();
       renderScene();
       $('#scene-card').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
       toast(`${ov.label} sahneye eklendi. Üst üste getirmek için “Çakıştır”.`);
@@ -1474,6 +1489,7 @@
       viewer.v.zoomTo({}, 500);
     } finally {
       setBusy(false);
+      markDirty();
       renderScene();
     }
   }
@@ -1507,6 +1523,7 @@
       viewer.removeOverlay(id);
       sceneResults.delete(id);
     } else if (b.dataset.act === 'promote') return promoteOverlay(id);
+    markDirty();
     renderScene();
   });
   $('#scene-align').addEventListener('click', alignScene);
@@ -1515,6 +1532,338 @@
     sceneResults.clear();
     renderScene();
   });
+
+  /* ---------- Proje dosyası (.molview) ve notlar ----------
+   * Proje: yapıların verisi (internetsiz açılır), sahne ve çakıştırma, kamera, görünüm ayarları,
+   * ölçümler, 2B görünüm ve notlar. JSON; sürüm alanı ileride biçim değişirse diye. */
+  const PROJECT_FORMAT = 'molview-project';
+  const PROJECT_VERSION = 1;
+  const STATE_KEYS = ['rep', 'color', 'uniformColor', 'showH', 'showWater', 'ligands', 'pocket', 'surface', 'surfaceOpacity', 'labels', 'bg'];
+  const project = { path: null, name: null, dirty: false };
+  let measureCount = 0;
+  const notesEl = $('#notes');
+
+  const worthSaving = () => !!(project.path || notesEl.value.trim() || viewer.measure.items.length || viewer.overlays.length);
+
+  function markDirty() {
+    if (project.dirty) return syncTitle();
+    project.dirty = true;
+    syncTitle();
+  }
+
+  function syncTitle() {
+    const named = project.path || project.name || worthSaving();
+    document.title = named ? `${project.name || 'Adsız proje'}${project.dirty ? ' •' : ''} — MolView` : 'MolView';
+    if (desktop && desktop.setDirty) desktop.setDirty(project.dirty && worthSaving()).catch(() => {});
+    const n = notesEl.value.trim().length;
+    $('#notes-count').textContent = n ? `${num(n, 0)} karakter` : '';
+  }
+
+  notesEl.addEventListener('input', markDirty);
+
+  const packEntry = (e) => ({ kind: e.kind, format: e.format, data: e.data, data2d: e.data2d || null, meta: e.meta || {}, transform: e.transform || null });
+
+  function serializeProject() {
+    const state = {};
+    for (const k of STATE_KEYS) state[k] = viewer.state[k];
+    return {
+      format: PROJECT_FORMAT,
+      version: PROJECT_VERSION,
+      app: 'MolView',
+      saved: new Date().toISOString(),
+      primary: { entry: packEntry(current.entry), key: current.key || null },
+      overlays: viewer.overlays.map((o) => ({
+        entry: packEntry(o.entry),
+        label: o.label || null,
+        visible: o.visible,
+        result: sceneResults.get(o.id) || null,
+      })),
+      view: {
+        state,
+        camera: viewer.v.getView(),
+        formula: { view: F2.view === 'draw' ? '3d' : F2.view, mode: F2.mode, colored: F2.colored },
+      },
+      measurements: viewer.measurementsForSave(),
+      notes: notesEl.value,
+    };
+  }
+
+  const validEntry = (e) => e && typeof e.data === 'string' && typeof e.format === 'string' && e.data.length > 0;
+
+  function openProject(text, filePath, name) {
+    let p;
+    try {
+      p = JSON.parse(text);
+    } catch {
+      toast('Proje dosyası okunamadı (bozuk ya da eksik).', 'error');
+      return false;
+    }
+    if (!p || p.format !== PROJECT_FORMAT || !p.primary || !validEntry(p.primary.entry)) {
+      toast('Bu bir MolView proje dosyası değil.', 'error');
+      return false;
+    }
+    if (p.version > PROJECT_VERSION) toast('Proje daha yeni bir MolView sürümüyle kaydedilmiş; bazı ayrıntılar açılmayabilir.');
+    const entry = { ...p.primary.entry, meta: { ...(p.primary.entry.meta || {}) } };
+    sceneResults.clear();
+    setView('3d');
+    show(entry, null);
+    if (!current || current.entry !== entry) return false; // yapı okunamadı (show iletisini gösterdi)
+    current.key = p.primary.key || null;
+    markActiveLibraryItem();
+    for (const o of p.overlays || []) {
+      if (!validEntry(o.entry)) continue;
+      try {
+        const ov = viewer.addOverlay({ ...o.entry, meta: { ...(o.entry.meta || {}) } });
+        ov.label = o.label || entryLabel(o.entry);
+        if (o.result) sceneResults.set(ov.id, o.result);
+        if (o.visible === false) viewer.setOverlayVisible(ov.id, false);
+      } catch (e) {
+        toast(`Sahnedeki bir yapı açılamadı: ${e.message}`, 'error');
+      }
+    }
+    const view = p.view || {};
+    const patch = {};
+    for (const k of STATE_KEYS) if (view.state && k in view.state) patch[k] = view.state[k];
+    viewer.set(patch);
+    syncControls();
+    renderLegend();
+    for (const m of p.measurements || []) viewer.restoreMeasurement(m.type, m.idx);
+    notesEl.value = typeof p.notes === 'string' ? p.notes : '';
+    if (notesEl.value.trim()) $('#notes-card').open = true;
+    const f = view.formula || {};
+    if (f.mode && f.mode !== F2.mode) $(`[data-fmode="${f.mode}"]`)?.click();
+    if (typeof f.colored === 'boolean' && f.colored !== F2.colored) $('#formula-color').click();
+    if (f.view && f.view !== '3d' && !current.info.isMacro) setView(f.view);
+    if (Array.isArray(view.camera)) viewer.v.setView(view.camera);
+    viewer.v.render();
+    renderScene();
+    project.path = filePath || null;
+    project.name = name || (filePath ? filePath.split(/[\\/]/).pop() : 'Proje');
+    project.dirty = false;
+    measureCount = viewer.measure.items.length;
+    syncTitle();
+    toast(`Proje açıldı: ${project.name}`);
+    return true;
+  }
+
+  async function saveProject(asNew) {
+    if (!current) {
+      toast('Kaydedilecek bir yapı yok.', 'error');
+      return false;
+    }
+    const text = JSON.stringify(serializeProject());
+    const defaultName = (project.name && /\.molview$/i.test(project.name) ? project.name : `${safeName()}.molview`);
+    try {
+      if (desktop) {
+        const saved = project.path && !asNew
+          ? await desktop.writeFile(project.path, text)
+          : await desktop.saveFile({ defaultName, text, title: 'Projeyi kaydet', filters: [{ name: 'MolView projesi', extensions: ['molview'] }] });
+        if (!saved) return false;
+        project.path = saved;
+        project.name = saved.split(/[\\/]/).pop();
+      } else {
+        await saveOutput({ name: defaultName, text, filterName: 'MolView projesi', ext: 'molview' });
+        project.name = defaultName;
+      }
+    } catch (e) {
+      toast(`Proje kaydedilemedi: ${e.message}`, 'error');
+      return false;
+    }
+    project.dirty = false;
+    syncTitle();
+    toast(`Proje kaydedildi: ${project.name}`);
+    return true;
+  }
+
+  // Test ve geliştirici konsolu için
+  M3D.project = { serialize: () => serializeProject(), open: openProject, state: project };
+
+  /* ---------- Dışa aktar: PNG, STL, GLB, PDF ---------- */
+  const exDialog = $('#export-dialog');
+  const exStatus = $('#ex-status');
+  let exScale = 1;
+
+  function openExportDialog() {
+    if (!current) return toast('Önce bir yapı açın.', 'error');
+    exStatus.textContent = '';
+    if (!exDialog.open) exDialog.showModal();
+  }
+
+  $('#ex-scale').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-scale]');
+    if (!b) return;
+    exScale = Number(b.dataset.scale);
+    $$('#ex-scale [data-scale]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+  });
+  $('#ex-close').addEventListener('click', () => exDialog.close());
+
+  async function saveBinary(name, buffer, filterName, ext) {
+    if (desktop) {
+      const saved = await desktop.saveFile({ defaultName: name, bytes: new Uint8Array(buffer), filters: [{ name: filterName, extensions: [ext] }] });
+      if (saved) toast(`Kaydedildi: ${saved}`);
+      return saved;
+    }
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([buffer], { type: 'application/octet-stream' }));
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    return name;
+  }
+
+  async function exportTask(label, fn) {
+    exStatus.textContent = `${label} hazırlanıyor…`;
+    setBusy(true, `${label} hazırlanıyor…`);
+    await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
+    try {
+      const msg = await fn();
+      exStatus.textContent = msg || '';
+    } catch (e) {
+      exStatus.textContent = `${label} oluşturulamadı: ${e.message}`;
+      toast(exStatus.textContent, 'error');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  $('#ex-png').addEventListener('click', () =>
+    exportTask('PNG', async () => {
+      const shot = viewer.capture({ scale: exScale, transparent: $('#ex-transparent').checked });
+      await saveOutput({ name: `${safeName()}${exScale > 1 ? `-${exScale}x` : ''}.png`, dataUrl: shot.url, filterName: 'PNG görüntüsü', ext: 'png' });
+      return `PNG: ${shot.width} × ${shot.height} piksel${$('#ex-transparent').checked ? ', şeffaf arka plan' : ''}.`;
+    }),
+  );
+
+  $('#ex-stl').addEventListener('click', () =>
+    exportTask('STL', async () => {
+      const r = M3D.Export3D.toSTL(M3D.Export3D.collect(viewer.v));
+      await saveBinary(`${safeName()}.stl`, r.buffer, 'STL modeli', 'stl');
+      const mm = r.sizeMM.map((x) => num(x, 0)).join(' × ');
+      return `STL: ${num(r.triangles, 0)} üçgen, ${mm} mm (1 Å = ${num(r.scale, 2)} mm).`;
+    }),
+  );
+
+  $('#ex-glb').addEventListener('click', () =>
+    exportTask('GLB', async () => {
+      const r = M3D.Export3D.toGLB(M3D.Export3D.collect(viewer.v), { title: safeName() });
+      await saveBinary(`${safeName()}.glb`, r.buffer, 'glTF ikili model', 'glb');
+      return `GLB: ${num(r.triangles, 0)} üçgen, ${r.meshes} parça (1 Å = 1 cm).`;
+    }),
+  );
+
+  $('#ex-pdf').addEventListener('click', () => exportPDF());
+  $('#ex-structure').addEventListener('click', exportStructure);
+  $('#ex-project').addEventListener('click', () => saveProject(true));
+
+  /* PDF raporu: tek sayfalık (gerekirse çok sayfalı) A4 belge; HTML burada üretilir, masaüstünde
+   * görünmez bir pencerede PDF'e basılır, tarayıcıda yazdırma penceresi açılır. */
+  async function reportHTML() {
+    const { entry, info } = current;
+    const m = entry.meta || {};
+    const p = m.props || {};
+    const shot = viewer.capture({ scale: 2 });
+    const title = m.label || (info.isMacro ? sentenceCase(m.title || '') : m.title) || 'Molekül';
+    const row = (k, v, unit = '') => (v === undefined || v === null || v === '' ? '' : `<tr><th>${esc(k)}</th><td>${v}${unit ? ` ${unit}` : ''}</td></tr>`);
+    let props = '';
+    let extra = '';
+    let formula2d = '';
+    if (info.isMacro) {
+      props += row('PDB kimliği', esc(m.pdbId || ''));
+      props += row('Başlık', esc(sentenceCase(m.title || '')));
+      props += row('Yöntem', esc(C.METHODS[m.method] || m.method || ''));
+      props += row('Çözünürlük', m.resolution ? num(m.resolution, 2) : '', m.resolution ? 'Å' : '');
+      props += row('Yayın yılı', esc(m.released || ''));
+      props += row('Zincir / kalıntı / atom', `${info.chains.length} / ${num(info.residueCount, 0)} / ${num(info.atomCount, 0)}`);
+      props += row('Ligandlar', esc(info.ligands.map((l) => `${l.resn}${l.count > 1 ? ` ×${l.count}` : ''}`).join(', ')));
+      const P = M3D.Protein;
+      const res = P.residues(viewer.atoms);
+      const pp = P.ramachandranSummary(P.phiPsi(res));
+      if (pp.scored) props += row('Ramachandran', `%${num((100 * pp.favored) / pp.scored, 1)} tercih edilen · %${num((100 * pp.allowed) / pp.scored, 1)} izinli · ${pp.outliers} aykırı`);
+      extra += `<h2>Diziler</h2>${P.chains(res).map((c) => `<p class="seq"><b>Zincir ${esc(c.chain)}</b> (${c.residues.length})<br>${esc(c.sequence.replace(/(.{10})/g, '$1 ').trim())}</p>`).join('')}`;
+    } else {
+      const formula = p.MolecularFormula || (info.hasH ? C.hillFormula(info.elements) : '');
+      props += row('Formül', formula ? formulaHTML(formula) : '');
+      props += row('Mol kütlesi', p.MolecularWeight !== undefined ? num(p.MolecularWeight, 2) : info.hasH ? num(C.molarMass(info.elements), 2) : '', 'g/mol');
+      props += row('IUPAC adı', esc(p.IUPACName || ''));
+      props += row('SMILES', p.SMILES ? `<code>${esc(p.SMILES)}</code>` : '');
+      props += row('InChIKey', p.InChIKey ? `<code>${esc(p.InChIKey)}</code>` : '');
+      props += row('XLogP', p.XLogP !== undefined ? num(p.XLogP, 1) : '');
+      props += row('TPSA', p.TPSA !== undefined ? num(p.TPSA, 1) : '', 'Å²');
+      props += row('H-bağı verici / alıcı', p.HBondDonorCount !== undefined ? `${p.HBondDonorCount} / ${p.HBondAcceptorCount}` : '');
+      props += row('Dönebilen bağ', p.RotatableBondCount);
+      const d = current.descriptors;
+      if (d) {
+        extra += `<h2>Hesaplanan özellikler (RDKit)</h2><table>${row('logP (Crippen)', num(d.logP, 2))}${row('TPSA', num(d.tpsa, 1), 'Å²')}${row('Halka / aromatik halka', `${d.rings} / ${d.aromaticRings}`)}${row('Fsp³', num(d.fsp3, 2))}${row('Stereomerkez', d.stereocenters)}${row('Molar refraktivite', num(d.mr, 1))}</table>`;
+      }
+      try {
+        const mol = await loadMol(entry);
+        if (mol && mol.atoms.length) {
+          const a = M3D.Formula2D.render(mol, { mode: 'condensed', colored: false, title });
+          const sk = M3D.Formula2D.render(mol, { mode: 'skeletal', colored: false, title });
+          formula2d = `<div class="f2"><figure>${a.svg}<figcaption>Açık formül</figcaption></figure><figure>${sk.svg}<figcaption>Çizgi-bağ gösterimi</figcaption></figure></div>`;
+        }
+      } catch {
+        /* 2B formül olmadan devam */
+      }
+    }
+    const ovs = viewer.overlays;
+    if (ovs.length) {
+      extra += `<h2>Sahne</h2><table>${ovs.map((o) => row(o.label || 'Yapı', esc(sceneResults.get(o.id)?.text || 'çakıştırılmadı'))).join('')}</table>`;
+    }
+    const meas = viewer.measure.items;
+    if (meas.length) {
+      const T = { distance: 'Uzaklık', angle: 'Açı', dihedral: 'Dihedral' };
+      extra += `<h2>Ölçümler</h2><table>${meas.map((x) => row(`${T[x.type]}: ${x.atoms.join(' – ')}`, esc(x.text))).join('')}</table>`;
+    }
+    const notes = notesEl.value.trim();
+    if (notes) extra += `<h2>Notlar</h2><div class="notes">${esc(notes)}</div>`;
+    const src = m.source ? `${esc(m.source)}${m.cid ? ` · CID ${m.cid}` : ''}${m.url ? ` · ${esc(m.url)}` : ''}` : '';
+    const date = new Date().toLocaleString('tr-TR', { dateStyle: 'long', timeStyle: 'short' });
+    return `<!doctype html><html lang="tr"><head><meta charset="utf-8"><title>${esc(title)} — MolView raporu</title><style>
+      @page { size: A4; }
+      body { font: 10.5pt/1.45 'Segoe UI', 'IBM Plex Sans', Arial, sans-serif; color: #16202f; margin: 0; }
+      header { display: flex; justify-content: space-between; align-items: baseline; border-bottom: 2px solid #16202f; padding-bottom: 6px; margin-bottom: 14px; }
+      header b { font-size: 12pt; letter-spacing: .02em; } header span { color: #5b687d; font-size: 9pt; }
+      h1 { font-size: 20pt; margin: 0 0 2px; } .src { color: #5b687d; font-size: 9pt; margin: 0 0 12px; }
+      h2 { font-size: 11pt; text-transform: uppercase; letter-spacing: .06em; color: #5b687d; margin: 18px 0 6px; border-bottom: 1px solid #d8e0ea; padding-bottom: 3px; }
+      .shot { box-sizing: border-box; width: 100%; max-height: 120mm; object-fit: contain; border: 1px solid #d8e0ea; border-radius: 6px; background: #fff; }
+      table { width: 100%; border-collapse: collapse; } th, td { text-align: left; vertical-align: top; padding: 4px 6px; border-bottom: 1px solid #e7edf5; }
+      th { width: 34%; font-weight: 500; color: #5b687d; } code { font: 8.5pt Consolas, monospace; word-break: break-all; }
+      sub, sup { font-size: .7em; } .f2 { display: flex; gap: 12px; } .f2 figure { flex: 1; margin: 0; text-align: center; border: 1px solid #e7edf5; border-radius: 6px; padding: 6px; }
+      .f2 svg { max-width: 100%; height: auto; max-height: 70mm; } figcaption { font-size: 8.5pt; color: #5b687d; }
+      .seq { font: 8pt/1.5 Consolas, monospace; word-break: break-all; margin: 4px 0; } .notes { white-space: pre-wrap; }
+      footer { margin-top: 18px; font-size: 8pt; color: #5b687d; border-top: 1px solid #d8e0ea; padding-top: 6px; }
+    </style></head><body>
+      <header><b>MolView</b><span>${esc(date)}</span></header>
+      <h1>${esc(title)}</h1>
+      <p class="src">${src}</p>
+      <img class="shot" src="${shot.url}" alt="3B görünüm">
+      ${formula2d ? `<h2>2B formül</h2>${formula2d}` : ''}
+      <h2>Özellikler</h2><table>${props}</table>
+      ${extra}
+      <footer>Veriler: PubChem (NCBI), RCSB Protein Data Bank, NCI CACTUS. Hesaplama: RDKit, OpenChemLib. Görselleştirme: 3Dmol.js. MolView ile oluşturuldu.</footer>
+    </body></html>`;
+  }
+
+  async function exportPDF() {
+    if (!current) return toast('Önce bir yapı açın.', 'error');
+    await exportTask('PDF raporu', async () => {
+      const html = await reportHTML();
+      if (desktop && desktop.exportPDF) {
+        const saved = await desktop.exportPDF(html, `${safeName()}-rapor.pdf`);
+        if (saved) toast(`PDF raporu kaydedildi: ${saved}`);
+        return saved ? `PDF raporu kaydedildi: ${saved}` : '';
+      }
+      const w = window.open('', '_blank');
+      if (!w) throw new Error('Açılır pencere engellendi.');
+      w.document.write(html);
+      w.document.close();
+      w.focus();
+      w.print();
+      return 'Yazdırma penceresinden “PDF olarak kaydet”i seçin.';
+    });
+  }
 
   /* ---------- Son açılanlar (yalnızca bu tarayıcıda) ---------- */
   const RECENT_KEY = 'molview.recent';
@@ -1562,6 +1911,25 @@
       e.preventDefault();
       $('#help-dialog').showModal();
     }
+    // Masaüstünde bu kısayolları menü karşılar; tarayıcı sürümünde burada
+    if (!desktop && (e.ctrlKey || e.metaKey) && !e.altKey) {
+      const k = e.key.toLowerCase();
+      if (k === 's') {
+        e.preventDefault();
+        saveProject(e.shiftKey);
+        return;
+      }
+      if (k === 'e' && e.shiftKey) {
+        e.preventDefault();
+        openExportDialog();
+        return;
+      }
+      if (k === 'p') {
+        e.preventDefault();
+        exportPDF();
+        return;
+      }
+    }
     if (typing || e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.key === '/') {
       e.preventDefault();
@@ -1601,14 +1969,21 @@
       'view-2d': () => setView('2d'),
       'view-split': () => setView('split'),
       'view-draw': () => setView('draw'),
+      'save-project': () => saveProject(false),
+      'save-project-as': () => saveProject(true),
+      'save-and-close': async () => {
+        if (await saveProject(false)) desktop.closeWindow();
+      },
+      'export-dialog': () => openExportDialog(),
+      'export-pdf': () => exportPDF(),
     };
     desktop.onMenu((a) => actions[a] && actions[a]());
-    desktop.onOpenFile((f) => showText(f.name, f.text));
+    desktop.onOpenFile((f) => showText(f.name, f.text, f.path));
   }
 
   (async () => {
     const pending = desktop ? await desktop.takePendingFile().catch(() => null) : null;
-    if (pending) showText(pending.name, pending.text);
+    if (pending) showText(pending.name, pending.text, pending.path);
     else loadQuery('Kafein', 'auto');
   })();
 })();

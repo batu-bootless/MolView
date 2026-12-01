@@ -2,11 +2,13 @@
  * MolView masaüstü ana süreci (Electron).
  *  - Arayüzü molview://app/ özel protokolüyle yükler (yerel veri paketine fetch çalışsın diye)
  *  - Türkçe uygulama menüsü, dosya açma/kaydetme diyalogları
- *  - Dosya ilişkilendirme: .pdb/.sdf… dosyasına çift tıklayınca uygulamada açılır
+ *  - Dosya ilişkilendirme: .pdb/.sdf… ve .molview proje dosyasına çift tıklayınca uygulamada açılır
+ *  - Proje kaydetme, kapatırken kaydedilmemiş değişiklik uyarısı, PDF rapor (printToPDF)
  *  - Güvenlik: contextIsolation + sandbox, dış bağlantılar varsayılan tarayıcıda açılır
  */
 'use strict';
 const { app, BrowserWindow, Menu, dialog, ipcMain, shell, protocol, net, nativeTheme } = require('electron');
+const os = require('node:os');
 const path = require('node:path');
 const fs = require('node:fs/promises');
 const { pathToFileURL } = require('node:url');
@@ -14,7 +16,7 @@ const { pathToFileURL } = require('node:url');
 const APP_ROOT = path.join(__dirname, '..');
 const SCHEME = 'molview';
 const START_URL = `${SCHEME}://app/index.html`;
-const OPENABLE = ['pdb', 'ent', 'sdf', 'sd', 'mol', 'mol2', 'xyz', 'cif', 'mmcif', 'pqr', 'gro'];
+const OPENABLE = ['molview', 'pdb', 'ent', 'sdf', 'sd', 'mol', 'mol2', 'xyz', 'cif', 'mmcif', 'pqr', 'gro'];
 const MAX_FILE_BYTES = 200 * 1024 * 1024;
 
 // Testler (ve taşınabilir kurulumlar) ayrı bir kullanıcı veri klasörü kullanabilir
@@ -31,6 +33,9 @@ protocol.registerSchemesAsPrivileged([
 
 let win = null;
 let pendingPath = fileFromArgv(process.argv);
+let dirty = false; // arayüz bildirir: kaydedilmemiş proje değişikliği var mı
+let forceClose = false;
+const writable = new Set(); // kullanıcının kaydet penceresinde seçtiği / açtığı yollar (yeniden yazılabilir)
 
 function fileFromArgv(argv) {
   const args = argv.slice(app.isPackaged ? 1 : 2);
@@ -40,6 +45,7 @@ function fileFromArgv(argv) {
 async function readStructureFile(filePath) {
   const stat = await fs.stat(filePath);
   if (stat.size > MAX_FILE_BYTES) throw new Error('Dosya çok büyük (200 MB sınırı).');
+  writable.add(filePath);
   return { name: path.basename(filePath), text: await fs.readFile(filePath, 'utf8'), path: filePath };
 }
 
@@ -64,10 +70,15 @@ function buildMenu() {
     {
       label: 'Dosya',
       submenu: [
-        { label: 'Yapı dosyası aç…', accelerator: 'CmdOrCtrl+O', click: menuAction('open') },
+        { label: 'Aç (yapı dosyası ya da proje)…', accelerator: 'CmdOrCtrl+O', click: menuAction('open') },
         { label: 'Molekül ara', accelerator: 'CmdOrCtrl+F', click: menuAction('focus-search') },
         { type: 'separator' },
-        { label: 'Görüntüyü PNG olarak kaydet…', accelerator: 'CmdOrCtrl+Shift+S', click: menuAction('save-image') },
+        { label: 'Projeyi kaydet', accelerator: 'CmdOrCtrl+S', click: menuAction('save-project') },
+        { label: 'Projeyi farklı kaydet…', accelerator: 'CmdOrCtrl+Shift+S', click: menuAction('save-project-as') },
+        { type: 'separator' },
+        { label: 'Dışa aktar (PNG, STL, GLB, PDF)…', accelerator: 'CmdOrCtrl+Shift+E', click: menuAction('export-dialog') },
+        { label: 'PDF raporu…', accelerator: 'CmdOrCtrl+P', click: menuAction('export-pdf') },
+        { label: 'Görüntüyü PNG olarak kaydet…', click: menuAction('save-image') },
         { label: 'Yapıyı dışa aktar…', accelerator: 'CmdOrCtrl+E', click: menuAction('export-structure') },
         { type: 'separator' },
         isMac ? { role: 'close', label: 'Kapat' } : { role: 'quit', label: 'Çıkış' },
@@ -157,6 +168,21 @@ function createWindow() {
     win.show();
   });
   win.on('closed', () => (win = null));
+  win.on('close', (e) => {
+    if (!dirty || forceClose || process.env.MOLVIEW_TEST) return; // testlerde uyarı penceresi açılmaz
+    const r = dialog.showMessageBoxSync(win, {
+      type: 'warning',
+      buttons: ['Kaydet', 'Kaydetme', 'İptal'],
+      defaultId: 0,
+      cancelId: 2,
+      title: 'Kaydedilmemiş değişiklikler',
+      message: 'Projede kaydedilmemiş değişiklikler var.',
+      detail: 'Kapatmadan önce kaydetmek ister misiniz? Kaydetmezseniz ölçümler, notlar ve sahnedeki yapılar kaybolur.',
+    });
+    if (r === 1) return; // kaydetmeden kapat
+    e.preventDefault();
+    if (r === 0) win.webContents.send('menu', 'save-and-close');
+  });
 
   // Dış bağlantılar (PubChem/RCSB sayfaları) sistem tarayıcısında açılır
   win.webContents.setWindowOpenHandler(({ url }) => {
@@ -189,14 +215,70 @@ ipcMain.handle('file:open', async () => {
   return readStructureFile(r.filePaths[0]);
 });
 
-ipcMain.handle('file:save', async (_e, { defaultName, text, dataUrl, filters }) => {
+// Daha önce kaydedilmiş / açılmış bir dosyanın üzerine yazma (Ctrl+S); başka yollara yazılamaz
+ipcMain.handle('file:write', async (_e, { filePath, text }) => {
+  if (!writable.has(filePath)) throw new Error('Bu konuma yazma izni yok; "Farklı kaydet" kullanın.');
+  await fs.writeFile(filePath, String(text ?? ''), 'utf8');
+  app.addRecentDocument(filePath);
+  return filePath;
+});
+
+ipcMain.handle('app:set-dirty', (_e, value) => {
+  dirty = !!value;
+});
+
+ipcMain.handle('app:close', () => {
+  forceClose = true;
+  if (win) win.close();
+});
+
+// PDF rapor: HTML geçici dosyaya yazılır, görünmez pencerede açılır ve A4 PDF'e basılır
+ipcMain.handle('pdf:export', async (_e, { html, defaultName }) => {
   const r = await dialog.showSaveDialog(win, {
-    title: 'Kaydet',
+    title: 'PDF raporu kaydet',
+    defaultPath: path.join(app.getPath('documents'), defaultName || 'molview-rapor.pdf'),
+    filters: [{ name: 'PDF belgesi', extensions: ['pdf'] }],
+  });
+  if (r.canceled || !r.filePath) return null;
+  const tmp = path.join(os.tmpdir(), `molview-rapor-${process.pid}-${Date.now()}.html`);
+  await fs.writeFile(tmp, String(html), 'utf8');
+  const pdfWin = new BrowserWindow({
+    show: false,
+    width: 900,
+    height: 1200,
+    webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false, javascript: false },
+  });
+  try {
+    await pdfWin.loadFile(tmp);
+    const pdf = await pdfWin.webContents.printToPDF({
+      pageSize: 'A4',
+      printBackground: true,
+      margins: { top: 0.5, bottom: 0.6, left: 0.5, right: 0.5 },
+      displayHeaderFooter: true,
+      headerTemplate: '<span></span>',
+      footerTemplate:
+        '<div style="width:100%;font:8px sans-serif;color:#888;padding:0 12mm;display:flex;justify-content:space-between">' +
+        '<span>MolView raporu</span><span><span class="pageNumber"></span> / <span class="totalPages"></span></span></div>',
+    });
+    await fs.writeFile(r.filePath, pdf);
+    return r.filePath;
+  } finally {
+    pdfWin.destroy();
+    fs.unlink(tmp).catch(() => {});
+  }
+});
+
+ipcMain.handle('file:save', async (_e, { defaultName, text, dataUrl, bytes, filters, title }) => {
+  const r = await dialog.showSaveDialog(win, {
+    title: title || 'Kaydet',
     defaultPath: path.join(app.getPath('documents'), defaultName || 'molekul'),
     filters: filters || [{ name: 'Tüm dosyalar', extensions: ['*'] }],
   });
   if (r.canceled || !r.filePath) return null;
-  if (dataUrl) {
+  writable.add(r.filePath);
+  if (bytes) {
+    await fs.writeFile(r.filePath, Buffer.from(bytes));
+  } else if (dataUrl) {
     const b64 = String(dataUrl).split(',')[1] || '';
     await fs.writeFile(r.filePath, Buffer.from(b64, 'base64'));
   } else {
