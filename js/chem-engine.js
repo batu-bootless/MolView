@@ -83,6 +83,9 @@
     similar: (input, { top = 20, min = 0.3 } = {}) => call('similar', { input, top, min }),
     matchAtoms: (molblock, query) => call('matchAtoms', { molblock, query }),
     identify: (input) => call('identify', { input }),
+    canonical: (input) => call('canonical', { input }),
+    xlStart: () => call('xlStart', {}),
+    xlStatus: () => call('xlStatus', {}),
     mcsMap: (a, b) => call('mcsMap', { a, b }),
   };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -129,6 +129,12 @@
     return LABELS.get(query) || null;
   }
 
+  // Kütüphaneye sonradan kategori eklenince (genişletilmiş kütüphane) sözlük yeniden kurulur
+  function resetDictionary() {
+    DICT = null;
+    LABELS = null;
+  }
+
   function lookupDict(text) {
     return dictionary().get(normalizeKey(text)) || null;
   }
@@ -290,6 +296,16 @@
     }
   }
 
+  /** Genişletilmiş kütüphanede (RDKit kanonik SMILES ile) bul: { cid, name, smiles } ya da null. */
+  async function xlLookup(input) {
+    const X = M3D.XL;
+    const E = engine();
+    if (!X || !E) return null;
+    const can = await E.canonical(input).catch(() => null);
+    const cid = can && X.canon.get(can);
+    return cid ? { cid, name: libraryLabel(`cid:${cid}`), smiles: can } : null;
+  }
+
   /* ---------- PubChem ---------- */
 
   async function cactus3D(smiles, signal) {
@@ -396,6 +412,13 @@
       if (packed) {
         packed.meta.label = label || libraryLabel(key);
         return packed;
+      }
+      // Genişletilmiş kütüphanede (PubChem) varsa adıyla ve CID'siyle, 3B yerelde
+      const xl = await xlLookup(smiles);
+      if (xl) {
+        const ent = await localStructure(xl.smiles, { label: label || xl.name, signal });
+        Object.assign(ent.meta, { cid: xl.cid, source: 'PubChem (3B yerelde)', url: `https://pubchem.ncbi.nlm.nih.gov/compound/${xl.cid}` });
+        return ent;
       }
     }
     // PubChem'de kayıtlı değil ya da internet yok: 3B yapıyı yerelde üret
@@ -585,7 +608,16 @@
     switch (mode) {
       case 'pdb': return tryLive(loadPDB);
       case 'ligand': return tryLive(loadLigand);
-      case 'cid': return tryLive(loadCID);
+      case 'cid':
+        try {
+          return await tryLive(loadCID);
+        } catch (e) {
+          const smi = e.network && M3D.XL && M3D.XL.smiles.get(Number(q));
+          if (!smi || !engine()) throw e;
+          const ent = await localStructure(smi, { label: label || libraryLabel(`cid:${q}`), signal });
+          Object.assign(ent.meta, { cid: Number(q), source: 'PubChem (3B yerelde)', url: `https://pubchem.ncbi.nlm.nih.gov/compound/${q}` });
+          return ent;
+        }
       case 'smiles': return tryLive(loadSmiles);
       case 'name':
         try {
@@ -677,6 +709,7 @@
 
   M3D.Sources = {
     load2D, ensure3D, localStructure, ChemText, setOnline, isOnline: () => ONLINE,
+    readPack: (name) => loadShard(name), resetDictionary, xlLookup, libraryLabel,
     resolve, autocomplete, loadFile, fromText, loadCID, loadName, loadSmiles, loadPDB, loadLigand,
     lookupDict, normalizeKey, looksLikeSmiles, LookupError, isAbort,
   };

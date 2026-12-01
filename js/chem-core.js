@@ -205,6 +205,56 @@
     return { lib, keys, sizes, fps, canon, size: keys.length };
   }
 
+  /**
+   * Büyük listeler için hafif dizin (genişletilmiş kütüphane): molekül nesnesi saklanmaz, yalnızca
+   * kanonik SMILES (SubstructLibrary kendi ön eleme parmak izini tutar) ve Morgan parmak izi.
+   * Her `chunk` molekülde bir iş parçacığı başka iletileri işleyebilsin diye ara verilir.
+   */
+  async function buildIndexChunked(RD, items, onProgress, chunk = 1000) {
+    const lib = new RD.SubstructLibrary();
+    const keys = [];
+    const sizes = [];
+    const fps = new Uint8Array(items.length * FP_BYTES);
+    const canon = new Map();
+    for (let n = 0; n < items.length; n++) {
+      const [key, smiles] = items[n];
+      const m = rdMol(RD, smiles);
+      if (m) {
+        try {
+          const fp = m.get_morgan_fp_as_uint8array(FP_OPTS);
+          const i = lib.add_trusted_smiles(smiles);
+          if (i === keys.length) {
+            fps.set(fp, i * FP_BYTES);
+            keys.push(key);
+            sizes.push(m.get_num_atoms());
+            canon.set(smiles, key);
+          }
+        } catch {
+          /* okunamayan yapı atlanır */
+        } finally {
+          m.delete();
+        }
+      }
+      if ((n + 1) % chunk === 0) {
+        if (onProgress) onProgress(n + 1, items.length);
+        await new Promise((r) => setTimeout(r, 0));
+      }
+    }
+    if (onProgress) onProgress(items.length, items.length);
+    return { lib, keys, sizes, fps, canon, size: keys.length };
+  }
+
+  /** RDKit kanonik SMILES (stereokimya dahil); okunamazsa null. */
+  function canonical(RD, input) {
+    const m = rdMol(RD, input);
+    if (!m) return null;
+    try {
+      return m.get_smiles();
+    } finally {
+      m.delete();
+    }
+  }
+
   /** Molekül kütüphanede varsa anahtarı (kanonik SMILES, stereokimya dahil), yoksa null. */
   function identify(RD, index, input) {
     const m = rdMol(RD, input);
@@ -231,9 +281,15 @@
     return either ? both / either : 0;
   }
 
-  function substructure(RD, index, query, { max = 300 } = {}) {
+  // exact: false → tam sayım yapılmaz, ilk `max` eşleşmede durulur (çok büyük dizinler için hızlı)
+  function substructure(RD, index, query, { max = 300, exact = true } = {}) {
     const q = queryMol(RD, query);
     try {
+      if (!exact) {
+        const hits = JSON.parse(index.lib.get_matches(q, false, 1, max));
+        hits.sort((a, b) => index.sizes[a] - index.sizes[b] || a - b);
+        return { total: hits.length, more: hits.length >= max, hits: hits.map((i) => ({ key: index.keys[i] })) };
+      }
       const total = index.lib.count_matches(q, false, 1);
       const hits = JSON.parse(index.lib.get_matches(q, false, 1, -1));
       // Sorguya en yakın (en küçük) yapılar önce
@@ -313,7 +369,7 @@
     }
   }
 
-  const ChemCore = { isMolblock, to3D, rdMol, descriptors, depict2D, queryMol, buildIndex, identify, tanimoto, substructure, similar, matchAtoms, mcsMap, FP_BYTES };
+  const ChemCore = { isMolblock, to3D, rdMol, descriptors, depict2D, queryMol, buildIndex, buildIndexChunked, identify, canonical, tanimoto, substructure, similar, matchAtoms, mcsMap, FP_BYTES };
   root.ChemCore = ChemCore;
   if (typeof module !== 'undefined' && module.exports) module.exports = ChemCore;
 })(typeof self !== 'undefined' ? self : globalThis);

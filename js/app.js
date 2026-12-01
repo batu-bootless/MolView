@@ -749,8 +749,12 @@
       key = await Engine.identify(smi).catch(() => null);
       setBusy(false);
     }
+    if (!key && Engine) {
+      const xl = await Sources.xlLookup(smi).catch(() => null);
+      if (xl) key = `cid:${xl.cid}`;
+    }
     const it = key && LIB_BY_KEY.get(key);
-    if (it) loadQuery(key, 'auto', it.tr);
+    if (it) loadQuery(key, 'auto', libName(it.tr, key));
     else loadQuery(`smiles:${smi}`, 'auto');
   });
   $('#draw-sub').addEventListener('click', async () => {
@@ -1167,14 +1171,68 @@
     </button></li>`;
   };
 
+  const catTitle = (c) => (EN && c.titleEn) || c.title;
+  const catHTML = (cat, ci) => `
+        <details class="lib-cat${cat.xl ? ' lib-xl' : ''}" data-ci="${ci}">
+          <summary>${esc(catTitle(cat))} <span class="muted">${num(cat.groups.reduce((n, g) => n + g.items.length, 0), 0)}</span></summary>
+          <div class="lib-body"></div>
+        </details>`;
+
   function renderLibrary() {
     $('#library-count').textContent = `${num(LIB_INDEX.length, 0)} yapı`;
-    els.library.innerHTML =
-      M3D.LIBRARY.map((cat, ci) => `
-        <details class="lib-cat" data-ci="${ci}">
-          <summary>${esc(cat.title)} <span class="muted">${num(cat.groups.reduce((n, g) => n + g.items.length, 0), 0)}</span></summary>
-          <div class="lib-body"></div>
-        </details>`).join('') + '<div id="lib-results" class="lib-results" hidden></div>';
+    els.library.innerHTML = M3D.LIBRARY.map(catHTML).join('') + '<div id="lib-results" class="lib-results" hidden></div>';
+  }
+
+  /* ---------- Genişletilmiş kütüphane (PubChem, ~150 bin molekül) ----------
+   * data/pack/xl.pak açılıştan sonra arka planda okunur ve kütüphaneye kategori olarak eklenir.
+   * Moleküller PubChem'den çevrimiçi açılır; internet yoksa SMILES'tan yerelde 3B üretilir. */
+  async function loadXL() {
+    let data;
+    try {
+      data = await Sources.readPack('xl');
+    } catch {
+      data = null;
+    }
+    if (!data || !Array.isArray(data.rows)) return;
+    const ci = M3D.LIBRARY.length;
+    const smiles = new Map();
+    const canon = new Map();
+    const groups = [];
+    let r = 0;
+    for (const g of data.groups) {
+      const items = [];
+      for (let k = 0; k < g.n; k++, r++) {
+        const [cid, tr, en, smi] = data.rows[r];
+        const q = `cid:${cid}`;
+        items.push([tr, q, '']);
+        smiles.set(cid, smi);
+        canon.set(smi, cid);
+        if (EN && M3D.NAMES_EN) M3D.NAMES_EN[q] = en || tr;
+      }
+      groups.push({ title: g.t, titleEn: g.e, items });
+    }
+    const cat = { title: data.title, titleEn: data.en, xl: true, groups };
+    M3D.LIBRARY.push(cat);
+    M3D.XL = { smiles, canon, total: data.total };
+    // Süzgeç dizini parça parça (arayüz donmasın)
+    let gi = 0;
+    while (gi < groups.length) {
+      const end = Math.min(groups.length, gi + 12);
+      for (; gi < end; gi++) {
+        for (const [tr, q] of groups[gi].items) {
+          const en = EN && M3D.NAMES_EN ? M3D.NAMES_EN[q] : '';
+          const it = { tr, q, hint: '', ci, gi, norm: Sources.normalizeKey(en && en !== tr ? `${tr} ${en}` : tr) };
+          LIB_INDEX.push(it);
+          if (!LIB_BY_KEY.has(q)) LIB_BY_KEY.set(q, it);
+        }
+      }
+      await new Promise((res) => setTimeout(res, 0));
+    }
+    Sources.resetDictionary(); // ada göre arama ve öneriler genişletilmiş kütüphaneyi de kapsasın
+    $('#lib-results').insertAdjacentHTML('beforebegin', catHTML(cat, ci));
+    $('#library-count').textContent = `${num(LIB_INDEX.length, 0)} yapı`;
+    $('#ss-xl-row').hidden = !Engine;
+    $('#ss-xl-count').textContent = num(data.total, 0);
   }
 
   // Kategori açılınca grup başlıkları, grup açılınca öğeler
@@ -1187,7 +1245,7 @@
       const cat = M3D.LIBRARY[Number(d.dataset.ci)];
       body.innerHTML = cat.groups.map((g, gi) => `
         <details class="lib-group" data-ci="${d.dataset.ci}" data-gi="${gi}">
-          <summary class="lib-group-title">${esc(g.title)} <span class="muted">${num(g.items.length, 0)}</span></summary>
+          <summary class="lib-group-title">${esc((EN && g.titleEn) || g.title)} <span class="muted">${num(g.items.length, 0)}</span></summary>
           <ul></ul>
         </details>`).join('');
     } else if (d.classList.contains('lib-group')) {
@@ -1234,7 +1292,7 @@
       box.hidden = false;
       box.innerHTML = hits.length
         ? `<div class="lib-results-count">${num(hits.length, 0)} sonuç${hits.length > shown.length ? ` · ilk ${shown.length} gösteriliyor` : ''}</div>
-           <ul>${shown.map((it) => itemHTML(it.tr, it.q, EN ? T(M3D.LIBRARY[it.ci].title) : it.hint || M3D.LIBRARY[it.ci].title)).join('')}</ul>`
+           <ul>${shown.map((it) => itemHTML(it.tr, it.q, M3D.LIBRARY[it.ci].xl ? 'PubChem' : EN ? T(M3D.LIBRARY[it.ci].title) : it.hint || M3D.LIBRARY[it.ci].title)).join('')}</ul>`
         : '<div class="lib-results-count">Sonuç yok. Üstteki arama kutusuyla PubChem\'de arayabilirsiniz.</div>';
       markActiveLibraryItem();
     }, 120);
@@ -1370,15 +1428,17 @@
     function render(r, m, label) {
       const n = r.hits.length;
       const what = label ? ` · ${label}` : '';
+      const plus = r.more ? '+' : '';
+      const xlNote = xlWanted() && r.xl && !r.xl.ready ? ` · genişletilmiş kütüphane hazırlanıyor (%${xlPct(r.xl)}); bitince yeniden arayın` : '';
       status.textContent = r.total
-        ? `${num(r.total, 0)} sonuç${r.total > n ? ` · ilk ${n} gösteriliyor` : ''}${what}`
-        : `Kütüphanede eşleşen molekül yok${what}.`;
+        ? `${num(r.total, 0)}${plus} sonuç${r.total > n || plus ? ` · ilk ${n} gösteriliyor` : ''}${what}${xlNote}`
+        : `Kütüphanede eşleşen molekül yok${what}.${xlNote}`;
       results.innerHTML = `<ul>${r.hits
         .map((h) => {
           const it = LIB_BY_KEY.get(h.key);
           const name = it ? libName(it.tr, it.q) : h.key;
           const pct = Math.round(h.score * 100);
-          const hint = m === 'sim' ? (EN ? `${pct}%` : `%${pct}`) : it ? T(M3D.LIBRARY[it.ci].title) : '';
+          const hint = m === 'sim' ? (EN ? `${pct}%` : `%${pct}`) : it ? (M3D.LIBRARY[it.ci].xl ? 'PubChem' : T(M3D.LIBRARY[it.ci].title)) : '';
           return `<li><button type="button" class="lib-item" data-key="${esc(h.key)}" data-q="${esc(name)}"${m === 'sim' ? ` title="Tanimoto benzerliği ${num(h.score, 2)}"` : ''}>
             <span class="lib-name">${esc(name)}</span><span class="lib-hint${m === 'sim' ? ' score' : ''}">${esc(hint)}</span></button></li>`;
         })
@@ -1424,6 +1484,39 @@
       loadQuery(b.dataset.key, 'auto', b.dataset.q);
       document.body.classList.remove('lib-open');
     });
+    // Genişletilmiş kütüphanede arama (isteğe bağlı; dizini ilk seferde ~1–2 dk arka planda kurulur)
+    const xlBox = $('#ss-xl');
+    let xlTimer = 0;
+    function xlWanted() {
+      return !!(xlBox && xlBox.checked);
+    }
+    function xlPct(x) {
+      return x && x.total ? Math.floor((100 * x.done) / x.total) : 0;
+    }
+    async function pollXL() {
+      clearTimeout(xlTimer);
+      if (!xlWanted() || !Engine) return;
+      const st = await Engine.xlStatus().catch(() => null);
+      const note = $('#ss-xl-note');
+      if (!st) return;
+      if (st.error) note.textContent = `Hazırlanamadı: ${st.error}`;
+      else if (st.ready) {
+        note.textContent = `Hazır: ${num(st.total, 0)} molekül de aranıyor.`;
+        if (last) run(last.mode, last.query);
+        return;
+      } else note.textContent = `Hazırlanıyor… %${xlPct(st)} (${num(st.done, 0)} / ${num(st.total || 0, 0)})`;
+      xlTimer = setTimeout(pollXL, 1500);
+    }
+    if (xlBox) {
+      xlBox.addEventListener('change', async () => {
+        if (xlBox.checked && Engine) {
+          await Engine.xlStart().catch(() => null);
+          pollXL();
+        } else {
+          $('#ss-xl-note').textContent = '';
+        }
+      });
+    }
     setMode('sub');
     return { run, setTab };
   })();
@@ -2136,6 +2229,7 @@
   (async () => {
     if (!(await loadSettings())) return; // dil değişti, yeniden yükleniyor
     await loadNamesEN();
+    setTimeout(() => loadXL(), 1500); // açılışı yavaşlatmasın
     const pending = desktop ? await desktop.takePendingFile().catch(() => null) : null;
     if (pending) showText(pending.name, pending.text, pending.path);
     else if (settings.startup) loadQuery(settings.startup, 'auto');

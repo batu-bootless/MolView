@@ -16,7 +16,7 @@ Uygulama imzasız olduğu için Windows SmartScreen uyarı gösterebilir: "Ek bi
 ## Özellikler (v0.7)
 
 - **Arama:** Türkçe ad sözlüğü (kafein, glikoz, hemoglobin…), PubChem adı, SMILES, PubChem CID, PDB kimliği, RCSB ligand kodu (`ligand:HEM`). Yazarken öneri listesi.
-- **Örnek kütüphanesi:** 10.428 yapı, 8 kategori (organik kimya, biyokimya, doğal ürünler, gıda kimyası, tarım ve çevre kimyası, ilaçlar, ATC ilaç rehberi, makromoleküller). Küçük moleküllerin hepsi ve seçilmiş PDB yapıları **internetsiz** açılır (`data/pack`).
+- **Kütüphane: 164.029 yapı.** 10.428 yapılık seçki, 8 kategori (organik kimya, biyokimya, doğal ürünler, gıda kimyası, tarım ve çevre kimyası, ilaçlar, ATC ilaç rehberi, makromoleküller); küçük moleküllerin hepsi ve seçilmiş PDB yapıları **internetsiz** açılır (`data/pack`). Buna ek olarak **PubChem Genişletilmiş Kütüphane: 153.601 molekül** (PubChem'de en çok çalışılanlar: MeSH başlığı olanlar ve PubMed bağlantı sayısına göre; 13 kimyasal sınıf). Bunlar PubChem'den çevrimiçi açılır; internet yokken 3B yapı yerelde üretilir. Ada, SMILES'a ve (isteğe bağlı) alt yapı/benzerlik aramasıyla bulunur.
 - **Kimya motoru (internetsiz):** RDKit.js ve OpenChemLib. SMILES ya da 2B mol dosyasından 3B yapı (konformer + MMFF94s+), hesaplanan özellikler, **alt yapı (SMILES/SMARTS) ve benzerlik (Morgan/Tanimoto) araması**; eşleşen atomlar 3B'de vurgulanır. İnternet yokken yazılan SMILES kütüphanede varsa adıyla açılır.
 - **Çizim tahtası:** Ketcher (Indigo wasm, tamamen yerel). Çizileni 3B'de göster, kütüphanede ara, açık molekülü düzenle.
 - **Protein analizi:** dizi görüntüleyici (3B ile iki yönlü seçim, FASTA), hidrojen bağları ve tuz köprüleri, Ramachandran grafiği, bağlanma cebi tablosu (etkileşim türleri, CSV).
@@ -80,6 +80,8 @@ npm run build:pack
 | `npm run vendor` | 3Dmol.js, RDKit.js, OpenChemLib ve yazı tiplerini `vendor/` ve `assets/fonts/` içine kopyalar (`npm install` sonrası kendiliğinden) |
 | `npm run build:editor` | Çizim tahtasını (Ketcher) derler ve lisans listesini üretir |
 | `npm run fetch:bulk` | Büyük ölçekli genişletme: PubChem bilgi başlıkları (gıda katkı sınıfları, tarım kimyasalları, pestisitler…), Wikidata (HMDB, DrugBank, ATC, doğal ürünler) ve RCSB aramasından her kategoriyi hedef sayıya tamamlar; PubChem literatür sayısına göre sıralar → `tools/library_src/07-toplu.txt` |
+| `npm run fetch:xl` | Genişletilmiş kütüphane adaylarını toplar: PubChem CID-MeSH ve CID-PMID (PubMed) dosyaları, en çok çalışılan 200 bin bileşiğin özellikleri → `tools/.cache/xl/candidates.json` |
+| `npm run build:xl` | Adayları süzer (tek bileşen, karbonlu, patlayıcı/kimyasal silah dışlama…), RDKit ile sınıflar, Türkçe adlandırır → `data/pack/xl.pak` |
 | `npm run fetch:wikidata` | Wikidata'dan ATC ilaçları, E kodları ve kimyasal sınıfları çekip `tools/library_src/06-wikidata.txt` dosyasını üretir |
 | `npm run build:library` | `tools/library_src/*.txt` listelerinden `js/data/library-ext.js` dosyasını üretir (PubChem'de doğrular, tekrarları ayıklar, Türkçe adları belirler) |
 | `npm run build:pack` | Kütüphanedeki tüm yapıları indirip çevrimdışı paketi (`data/pack`) yeniden üretir; daha önce indirilenler önbellekten okunur |

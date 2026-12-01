@@ -1,0 +1,234 @@
+#!/usr/bin/env node
+/*
+ * Genişletilmiş kütüphane (XL) paketi: tools/.cache/xl/candidates.json → data/pack/xl.pak
+ *
+ * Süzme: tek bileşen, karbonlu, 2–100 ağır atom, izotop etiketsiz, okunabilir ad; patlayıcılar,
+ * kimyasal savaş ajanları ve benzeri yapılar (ad + alt yapı kuralları) dışlanır; RDKit'in
+ * okuyamadığı ve kütüphanede zaten olan yapılar atlanır.
+ * Sınıflama: RDKit alt yapı kurallarıyla 13 kimyasal sınıf, her sınıf alfabetik 1000'lik gruplar.
+ * Çıktı (gzip JSON): { v, built, total, groups: [{ t, e, n }], rows: [[cid, tr, en|0, smiles], …] }
+ *   rows grup sırasıyla; smiles RDKit kanonik (yerel 3B ve kütüphanede tanıma için).
+ *
+ * Kullanım: node tools/build_xl.js
+ */
+'use strict';
+const fs = require('fs');
+const path = require('path');
+const zlib = require('zlib');
+const { translit } = require('./build_library');
+
+const ROOT = path.join(__dirname, '..');
+const CACHE = path.join(__dirname, '.cache/xl');
+const OUT = path.join(ROOT, 'data/pack/xl.pak');
+const GROUP_SIZE = 1000;
+
+/* ---------- Dışlama kuralları ---------- */
+const BLOCK_NAME = /\b(sarin|soman|tabun|cyclosarin|VX|VR|novichok|A-23[024]|mustard|lewisite|ricin|abrin|chloropicrin|phosgene|BZ|quinuclidinyl benzilate|diphosgene|adamsite|cyanogen chloride|nerve agent)\b/i;
+const EXPLOSIVE_NAME = /\b(trinitro|tetranitro|pentanitro|hexanitro|octanitro|azide|picrate|picric|fulminate|nitroglycerin|RDX|HMX|PETN|TATP|HMTD|TATB|tetryl|hexogen|octogen|cyclonite|CL-20|nitrocellulose|explosive)\b/i;
+// Alt yapı: sinir ajanı benzeri (P–F, P–CN, VX iskeleti), kükürt hardalı, lewisit, çoklu nitro/nitrat, çoklu peroksit
+const BLOCK_SMARTS = [
+  ['P(=O)F', 'P-F'],
+  ['P(=O)C#N', 'P-CN'],
+  ['P(=O)SCCN', 'VX'],
+  ['ClCCSCCCl', 'hardal'],
+  ['ClCCN(CCCl)C', 'azot hardalı'],
+  ['Cl[As]', 'arsenik klorür'],
+];
+const NITRO = '[$([N+](=O)[O-]),$(N(=O)=O)]';
+const PEROXIDE = '[OX2][OX2]';
+
+/* ---------- Sınıflar (öncelik sırasıyla) ---------- */
+const CLASSES = [
+  { id: 'metal', tr: 'Metal ve organoelement bileşikleri', en: 'Metal and organoelement compounds' },
+  { id: 'peptide', tr: 'Amino asitler ve peptitler', en: 'Amino acids and peptides' },
+  { id: 'nucleo', tr: 'Nükleozitler, nükleotitler ve bazlar', en: 'Nucleosides, nucleotides and bases' },
+  { id: 'sugar', tr: 'Şekerler ve glikozitler', en: 'Sugars and glycosides' },
+  { id: 'steroid', tr: 'Steroitler', en: 'Steroids' },
+  { id: 'lipid', tr: 'Lipitler ve yağ asitleri', en: 'Lipids and fatty acids' },
+  { id: 'nhet', tr: 'Azotlu heterohalkalılar ve alkaloitler', en: 'Nitrogen heterocycles and alkaloids' },
+  { id: 'ohet', tr: 'Oksijenli ve kükürtlü heterohalkalılar', en: 'Oxygen and sulfur heterocycles' },
+  { id: 'phos', tr: 'Fosforlu bileşikler', en: 'Phosphorus compounds' },
+  { id: 'halo', tr: 'Halojenli bileşikler', en: 'Halogenated compounds' },
+  { id: 'sulfur', tr: 'Kükürtlü bileşikler', en: 'Sulfur compounds' },
+  { id: 'arom', tr: 'Aromatik bileşikler', en: 'Aromatic compounds' },
+  { id: 'aliph', tr: 'Alifatik bileşikler', en: 'Aliphatic compounds' },
+];
+const ORGANIC = new Set(['C', 'H', 'N', 'O', 'S', 'P', 'F', 'Cl', 'Br', 'I', 'B', 'Si', 'Se']);
+const STEROID = '[#6]1~[#6]~[#6]~[#6]2~[#6](~[#6]~1)~[#6]~[#6]~[#6]1~[#6]~2~[#6]~[#6]~[#6]2~[#6]~[#6]~[#6]~[#6]~1~2';
+
+// Türkçeleştirilen adda kelime başlarının büyük/küçük harfini özgün addaki gibi yap
+// ("N-(4-nitrophenyl)" → "N-(4-nitrofenil)", "Nitrofenil" değil)
+function matchCase(orig, tr) {
+  const SEP = /([\s\-(),[\]{}:;'′]+)/;
+  const a = orig.split(SEP);
+  const b = tr.split(SEP);
+  if (a.length !== b.length) return tr;
+  return b
+    .map((w, i) => {
+      const o = a[i];
+      if (!w || !o || SEP.test(w)) return w;
+      const oc = o.charAt(0);
+      if (oc === oc.toLowerCase() && oc !== oc.toUpperCase()) return w.charAt(0).toLocaleLowerCase('tr') + w.slice(1);
+      return w;
+    })
+    .join('');
+}
+
+// Kod biçimli adlar (ICI 145680, SR-141716, L-365,260) Türkçeleştirilmez
+const CODE_LIKE = /^[A-Z][A-Za-z]{0,4}[\s-]?\d[\d,.\-]*[A-Za-z]?$/;
+
+// Alfabetik sıralama anahtarı: baştaki konum numaraları, stereo ve tek harfli önekler atlanır
+function sortKey(name) {
+  let k = name;
+  for (let i = 0; i < 4; i++) {
+    k = k
+      .replace(/^[^\p{L}]+/u, '')
+      .replace(/^(?:[NOSLDRZEPC]|alfa|beta|gama|delta|omega|cis|trans|endo|ekzo|exo|sek|ter|tert|izo|neo|nor|bis|tris)(?=[\d,'′]*[-)])[\d,'′]*[-)]+/iu, '')
+      .replace(/^\([^)]{0,12}\)-?/u, '');
+  }
+  return k || name;
+}
+
+function elementsOf(formula) {
+  return new Set((formula || '').match(/[A-Z][a-z]?/g) || []);
+}
+
+async function main() {
+  const RD = await require('@rdkit/rdkit')();
+  RD.disable_logging();
+  const q = (s) => RD.get_qmol(s);
+  const Q = {
+    block: BLOCK_SMARTS.map(([s, n]) => [q(s), n]),
+    nitro: q(NITRO),
+    peroxide: q(PEROXIDE),
+    aminoAcid: q('[NX3;!$(N-C=O)][CX4][CX3](=O)[OX2H1,OX1-]'),
+    peptide: q('[NX3][CX4][CX3](=O)[NX3][CX4][CX3]=O'),
+    nucleobase: q('[$(c1ncc2nc[nH0,nH]c2n1),$(O=c1nc[nH0,nH]cc1),$(O=c1cc[nH0,nH]c(=O)[nH]1),$(O=c1[nH]c(=O)cc[nH0]1),$(c1nc2c(nc[n]2)c(N)n1),$(O=c1ccn([#6])c(=O)[nH]1)]'),
+    // Piranoz (O + 5 C) ve furanoz (O + 4 C) halkası, en az iki oksijen sübstitüentiyle
+    sugarRing: q('[OX2;R1]1[CX4;R1][CX4;R1]([OX2])[CX4;R1]([OX2])[CX4;R1][CX4;R1]1'),
+    furanose: q('[OX2;R1]1[CX4;R1][CX4;R1]([OX2])[CX4;R1]([OX2])[CX4;R1]1'),
+    steroid: q(STEROID),
+    longChain: q('[CH2][CH2][CH2][CH2][CH2][CH2][CH2][CH2]'),
+    acidEster: q('[CX3](=O)[OX2][#6]'),
+    acid: q('[CX3](=O)[OX2H1,OX1-]'),
+    nRing: q('[#7;R]'),
+    oRing: q('[#8,#16;R]'),
+    aromatic: q('a'),
+  };
+  const count = (m, qm) => {
+    const raw = m.get_substruct_matches(qm);
+    if (!raw || raw === '{}') return 0;
+    const list = JSON.parse(raw);
+    return Array.isArray(list) ? list.length : 1;
+  };
+  const has = (m, qm) => {
+    const raw = m.get_substruct_match(qm);
+    return !!raw && raw !== '{}';
+  };
+
+  // Mevcut kütüphane: CID'ler ve kanonik SMILES (aynı yapı iki kez girmesin)
+  const index = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/pack/index.json'), 'utf8'));
+  const haveCid = new Set(Object.keys(index.entries).filter((k) => k.startsWith('cid:')).map((k) => Number(k.slice(4))));
+  const haveCanon = new Set();
+  for (const [, smi] of JSON.parse(fs.readFileSync(path.join(ROOT, 'data/pack/smiles.json'), 'utf8')).items) {
+    const m = RD.get_mol(smi);
+    if (m) {
+      haveCanon.add(m.get_smiles());
+      m.delete();
+    }
+  }
+
+  const cand = JSON.parse(fs.readFileSync(path.join(CACHE, 'candidates.json'), 'utf8'));
+  const why = {};
+  const drop = (k) => (why[k] = (why[k] || 0) + 1);
+  const rows = [];
+  const seenCanon = new Set();
+  const seenName = new Set();
+  let i = 0;
+  for (const p of cand) {
+    if (++i % 20000 === 0) console.log(`  ${i}/${cand.length} · kalan ${rows.length}`);
+    if (haveCid.has(p.CID)) { drop('kütüphanede'); continue; }
+    const smi = p.SMILES || '';
+    if (!smi || smi.includes('.')) { drop('çok bileşenli'); continue; }
+    if (/\[\d+[A-Z]/.test(smi)) { drop('izotop'); continue; }
+    const hac = p.HeavyAtomCount || 0;
+    if (hac < 2 || hac > 100) { drop('boyut'); continue; }
+    const el = elementsOf(p.MolecularFormula);
+    if (!el.has('C')) { drop('karbonsuz'); continue; }
+    let name = (p.Title || '').trim();
+    const CAS = /^\d{2,7}-\d{2}-\d$/;
+    if (!name || /^CID\s/i.test(name) || name.length > 80 || CAS.test(name)) name = (p.mesh || '').trim();
+    if (CAS.test(name)) name = '';
+    if (!name || name.length > 80 || /^\d+$/.test(name)) { drop('ad'); continue; }
+    if (BLOCK_NAME.test(name) || EXPLOSIVE_NAME.test(name) || BLOCK_NAME.test(p.mesh || '') || EXPLOSIVE_NAME.test(p.mesh || '')) { drop('dışlanan ad'); continue; }
+    const m = RD.get_mol(smi);
+    if (!m) { drop('okunamadı'); continue; }
+    try {
+      if (Q.block.some(([qm]) => has(m, qm))) { drop('dışlanan yapı'); continue; }
+      if (count(m, Q.nitro) >= 3 || count(m, Q.peroxide) >= 2) { drop('patlayıcı benzeri'); continue; }
+      const canon = m.get_smiles();
+      if (haveCanon.has(canon) || seenCanon.has(canon)) { drop('aynı yapı'); continue; }
+      const key = name.toLowerCase();
+      if (seenName.has(key)) { drop('aynı ad'); continue; }
+      seenCanon.add(canon);
+      seenName.add(key);
+
+      // Sınıf
+      let cls;
+      if ([...el].some((e) => !ORGANIC.has(e))) cls = 'metal';
+      else if (has(m, Q.peptide) || (has(m, Q.aminoAcid) && hac <= 30)) cls = 'peptide';
+      else if (has(m, Q.nucleobase)) cls = 'nucleo';
+      else if (has(m, Q.sugarRing) || has(m, Q.furanose)) cls = 'sugar';
+      else if (has(m, Q.steroid)) cls = 'steroid';
+      else if (has(m, Q.longChain) && (has(m, Q.acid) || has(m, Q.acidEster))) cls = 'lipid';
+      else if (has(m, Q.nRing)) cls = 'nhet';
+      else if (has(m, Q.oRing)) cls = 'ohet';
+      else if (el.has('P')) cls = 'phos';
+      else if (['F', 'Cl', 'Br', 'I'].some((h) => el.has(h))) cls = 'halo';
+      else if (el.has('S')) cls = 'sulfur';
+      else if (has(m, Q.aromatic)) cls = 'arom';
+      else cls = 'aliph';
+
+      const en = name.charAt(0).toUpperCase() + name.slice(1);
+      let tr = CODE_LIKE.test(name) ? name : matchCase(name, translit(name));
+      tr = tr.charAt(0).toLocaleUpperCase('tr') + tr.slice(1);
+      rows.push({ cid: p.CID, tr, en, smi: canon, cls, key: sortKey(tr) });
+    } finally {
+      m.delete();
+    }
+  }
+  console.log(`Seçilen: ${rows.length} · dışlanan: ${JSON.stringify(why)}`);
+
+  // Sınıf içinde alfabetik, 1000'lik gruplar; başlıkta harf aralığı
+  const coll = new Intl.Collator('tr', { sensitivity: 'base', numeric: true });
+  const initial = (s) => {
+    const c = (s.match(/[\p{L}]/u) || ['#'])[0];
+    return c.toLocaleUpperCase('tr');
+  };
+  const groups = [];
+  const outRows = [];
+  for (const c of CLASSES) {
+    const list = rows.filter((r) => r.cls === c.id).sort((a, b) => coll.compare(a.key, b.key) || coll.compare(a.tr, b.tr));
+    if (!list.length) continue;
+    const parts = Math.ceil(list.length / GROUP_SIZE);
+    for (let k = 0; k < parts; k++) {
+      const chunk = list.slice(k * GROUP_SIZE, (k + 1) * GROUP_SIZE);
+      const a0 = initial(chunk[0].key);
+      const a1 = initial(chunk[chunk.length - 1].key);
+      const rng = parts > 1 ? ` (${a0 === a1 ? `${a0} ${k + 1}` : `${a0}–${a1}`})` : '';
+      const rngEn = parts > 1 ? ` (${k + 1}/${parts})` : '';
+      groups.push({ t: `${c.tr}${rng}`, e: `${c.en}${rngEn}`, n: chunk.length });
+      for (const r of chunk) outRows.push([r.cid, r.tr, r.en === r.tr ? 0 : r.en, r.smi]);
+    }
+    console.log(`  ${c.tr}: ${list.length}`);
+  }
+  const data = { v: 1, built: new Date().toISOString().slice(0, 10), total: outRows.length, title: 'PubChem Genişletilmiş Kütüphane', en: 'PubChem Extended Library', groups, rows: outRows };
+  const json = JSON.stringify(data);
+  fs.writeFileSync(OUT, zlib.gzipSync(json, { level: 9 }));
+  console.log(`xl.pak: ${outRows.length} yapı, ${groups.length} grup, ${(json.length / 1048576).toFixed(1)} MB JSON → ${(fs.statSync(OUT).size / 1048576).toFixed(1)} MB gzip`);
+}
+
+main().catch((e) => {
+  console.error(e);
+  process.exit(1);
+});

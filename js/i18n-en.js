@@ -152,6 +152,9 @@
     "Çevrimiçi kaynaklar Ayarlar'da kapalı. Kütüphanedeki yapılar ve SMILES/çizimden üretilen yapılar açılabilir.": 'Online sources are turned off in Settings. Library structures and structures built from SMILES or drawings can be opened.',
     'Sunucu şu anda yoğun. Birkaç saniye sonra tekrar deneyin.': 'The server is busy. Try again in a few seconds.',
     'Eklenecek molekülün adını, SMILES gösterimini ya da PDB kimliğini yazın.': 'Enter the name, SMILES or PDB ID of the molecule to add.',
+    'Genişletilmiş kütüphanede de ara (': 'Also search the extended library (', 'molekül)': 'molecules)',
+    'İlk kullanımda arka planda 1–2 dakikada hazırlanır.': 'Prepared in the background in 1–2 minutes on first use.',
+    'PubChem (3B yerelde)': 'PubChem (3D computed locally)', 'PubChem Genişletilmiş Kütüphane': 'PubChem Extended Library',
 
     /* --- Kütüphane kategorileri ve grupları --- */
     'Organik Kimya': 'Organic Chemistry', Hidrokarbonlar: 'Hydrocarbons', 'Fonksiyonel gruplar': 'Functional groups', 'İzomeri ve stereokimya': 'Isomerism and stereochemistry',
@@ -238,6 +241,9 @@
     [/^“(.+)” bulunamadı\. İngilizce adını \(ör\. caffeine\), SMILES gösterimini veya PDB kimliğini deneyin\.$/, '“$1” was not found. Try its English name (e.g. caffeine), SMILES or PDB ID.'],
     [/^Yeni sürüm \(MolView (.+)\) arka planda indiriliyor; hazır olunca haber verilecek\.$/, 'A new version (MolView $1) is downloading in the background; you will be notified when it is ready.'],
     [/^Uygulama bileşenleri \((\d+)\)$/, 'Application components ($1)'],
+    [/^Hazırlanıyor… %(\d+) \((.+)\)$/, 'Preparing… $1% ($2)'], [/^Hazır: (.+) molekül de aranıyor\.$/, 'Ready: $1 more molecules are searched.'],
+    [/ · genişletilmiş kütüphane hazırlanıyor \(%(\d+)\); bitince yeniden arayın/, ' · extended library is being prepared ($1%); search again when ready'],
+    [/^Hazırlanamadı: /, 'Could not prepare: '],
     [/\((\d+) atom\)$/, '($1 atoms)'], [/ \(iyon\)$/, ' (ion)'], [/^(\d+) atom$/, '$1 atoms'],
     [/^Çizim tahtası: Ketcher ve bağımlılıkları \((\d+)\)$/, 'Drawing board: Ketcher and dependencies ($1)'],
   ];

@@ -50,6 +50,47 @@ function libraryIndex() {
   return indexP;
 }
 
+// Genişletilmiş kütüphane (data/pack/xl.pak, ~150 bin molekül): istek üzerine arka planda dizinlenir
+let xlP = null;
+const xlState = { started: false, done: 0, total: 0, ready: false, error: null };
+
+async function readPak(rel) {
+  const res = await fetch(here(rel));
+  if (!res.ok) throw new Error(`${rel} bulunamadı.`);
+  let buf = new Uint8Array(await res.arrayBuffer());
+  if (buf[0] === 0x48 && buf[1] === 0x34 && buf[2] === 0x73 && buf[3] === 0x49) {
+    const bin = atob(new TextDecoder().decode(buf).trim()); // base64'e çevrilmiş gzip (önizleme)
+    buf = Uint8Array.from(bin, (c) => c.charCodeAt(0));
+  }
+  if (buf[0] === 0x1f && buf[1] === 0x8b) {
+    const stream = new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'));
+    return JSON.parse(await new Response(stream).text());
+  }
+  return JSON.parse(new TextDecoder().decode(buf));
+}
+
+function xlIndex() {
+  if (!xlP) {
+    xlState.started = true;
+    xlState.error = null;
+    xlP = (async () => {
+      const RD = await rdkit();
+      const data = await readPak('../data/pack/xl.pak');
+      const items = data.rows.map((r) => [`cid:${r[0]}`, r[3]]);
+      xlState.total = items.length;
+      const idx = await self.ChemCore.buildIndexChunked(RD, items, (n) => (xlState.done = n));
+      xlState.ready = true;
+      return idx;
+    })();
+    xlP.catch((e) => {
+      xlState.error = String((e && e.message) || e);
+      xlState.started = false;
+      xlP = null;
+    });
+  }
+  return xlP;
+}
+
 const Core = self.ChemCore;
 const OPS = {
   async warm({ index }) {
@@ -68,15 +109,39 @@ const OPS = {
   },
   async substructure({ query, max }) {
     const RD = await rdkit();
-    return Core.substructure(RD, await libraryIndex(), query, { max });
+    const r = Core.substructure(RD, await libraryIndex(), query, { max });
+    if (xlState.ready) {
+      const x = Core.substructure(RD, await xlP, query, { max, exact: false });
+      r.total += x.total;
+      r.more = x.more;
+      r.hits = r.hits.concat(x.hits).slice(0, max);
+      r.xlTotal = x.total;
+    }
+    return { ...r, xl: { ...xlState } };
   },
   async similar({ input, top, min }) {
     const RD = await rdkit();
-    return Core.similar(RD, await libraryIndex(), input, { top, min });
+    const r = Core.similar(RD, await libraryIndex(), input, { top, min });
+    if (xlState.ready) {
+      const x = Core.similar(RD, await xlP, input, { top, min });
+      r.total += x.total;
+      r.hits = r.hits.concat(x.hits).sort((a, b) => b.score - a.score).slice(0, top);
+    }
+    return { ...r, xl: { ...xlState } };
+  },
+  async xlStart() {
+    xlIndex();
+    return { ...xlState };
+  },
+  async xlStatus() {
+    return { ...xlState };
+  },
+  async canonical({ input }) {
+    return Core.canonical(await rdkit(), input);
   },
   async identify({ input }) {
     const RD = await rdkit();
-    return Core.identify(RD, await libraryIndex(), input);
+    return Core.identify(RD, await libraryIndex(), input) || (xlState.ready ? Core.identify(RD, await xlP, input) : null);
   },
   async mcsMap({ a, b }) {
     return Core.mcsMap(await rdkit(), a, b);
