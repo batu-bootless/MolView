@@ -42,6 +42,9 @@
         <span>Dosya aç</span>
       </label>
       <input type="file" id="file-input" accept=".molview,.pdb,.ent,.sdf,.sd,.mol,.mol2,.xyz,.cif,.mmcif,.pqr,.gro" hidden>
+      <button type="button" id="open-settings" class="btn ghost icon-only" title="Ayarlar (Ctrl+,)" aria-label="Ayarlar">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15.2a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4Z" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M19.4 13.5a7.6 7.6 0 0 0 0-3l2-1.6-2-3.4-2.4 1a7.4 7.4 0 0 0-2.6-1.5L14 2.5h-4l-.4 2.5A7.4 7.4 0 0 0 7 6.5l-2.4-1-2 3.4 2 1.6a7.6 7.6 0 0 0 0 3l-2 1.6 2 3.4 2.4-1a7.4 7.4 0 0 0 2.6 1.5l.4 2.5h4l.4-2.5a7.4 7.4 0 0 0 2.6-1.5l2.4 1 2-3.4Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>
+      </button>
       <button type="button" id="toggle-library" class="btn ghost lib-toggle">Kütüphane</button>
     </div>
   </header>
@@ -329,6 +332,50 @@
   <div class="shot-actions"><button type="button" id="ex-close" class="btn ghost">Kapat</button></div>
 </dialog>
 
+<dialog id="settings-dialog" class="export-dialog settings-dialog" aria-labelledby="settings-title">
+  <h2 id="settings-title">Ayarlar</h2>
+  <form id="settings-form" class="settings-form" autocomplete="off">
+    <label class="pa-field">Dil / Language
+      <select name="language"><option value="tr">Türkçe</option><option value="en">English</option></select>
+    </label>
+    <label class="pa-field">Küçük moleküllerde varsayılan gösterim
+      <select name="smallRep">
+        <option value="ballstick">Top-çubuk</option><option value="stick">Çubuk</option>
+        <option value="line">Tel</option><option value="spacefill">Van der Waals</option>
+      </select>
+    </label>
+    <label class="pa-field">Proteinlerde varsayılan gösterim
+      <select name="macroRep">
+        <option value="cartoon">Kurdele</option><option value="cartoon-sc">Kurdele + yan zincir</option>
+        <option value="trace">Omurga izi</option><option value="line">Tel</option>
+      </select>
+    </label>
+    <label class="pa-field">Arka plan
+      <select name="background">
+        <option value="#ffffff">Beyaz</option><option value="#f1f4f8">Açık gri</option><option value="#3a4150">Koyu gri</option>
+        <option value="#0b0f17">Gece mavisi</option><option value="#000000">Siyah</option>
+      </select>
+    </label>
+    <label class="pa-field">Açılışta gösterilecek molekül
+      <input name="startup" type="text" placeholder="Boş bırakılırsa açılışta molekül yüklenmez" spellcheck="false">
+    </label>
+    <label class="check"><input type="checkbox" name="showH"> Küçük moleküllerde hidrojenleri göster</label>
+    <label class="check"><input type="checkbox" name="online"> Çevrimiçi kaynakları kullan (PubChem, RCSB, CACTUS)</label>
+    <label class="check"><input type="checkbox" name="checkUpdates"> Açılışta güncellemeleri denetle</label>
+  </form>
+  <p class="pa-note">Dil değiştirilince arayüz yeniden yüklenir. Ayarlar bu bilgisayarda saklanır.</p>
+  <div class="shot-actions">
+    <button type="button" id="settings-cancel" class="btn ghost">Vazgeç</button>
+    <button type="button" id="settings-save" class="btn primary">Kaydet</button>
+  </div>
+</dialog>
+
+<dialog id="licenses-dialog" class="export-dialog licenses-dialog" aria-labelledby="lic-title">
+  <h2 id="lic-title">Lisanslar ve kaynaklar</h2>
+  <div id="lic-body" class="lic-body"></div>
+  <div class="shot-actions"><button type="button" id="lic-close" class="btn ghost">Kapat</button></div>
+</dialog>
+
 <dialog id="help-dialog" class="help-dialog" aria-labelledby="help-title">
   <h2 id="help-title">Klavye kısayolları</h2>
   <dl class="keys">
@@ -349,6 +396,8 @@
   <div class="shot-actions"><button type="button" id="help-close" class="btn ghost">Kapat</button></div>
 </dialog>
 
+<script src="js/i18n-en.js"></script>
+<script src="js/i18n.js"></script>
 <script src="vendor/3Dmol-min.js"></script>
 <script src="js/data/library.js"></script>
 <script src="js/data/library-ext.js"></script>

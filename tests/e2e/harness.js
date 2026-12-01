@@ -10,16 +10,17 @@ const ROOT = path.join(__dirname, '..', '..');
 const ELECTRON = require(path.join(ROOT, 'node_modules/electron'));
 const IGNORED_CONSOLE = /GL Driver|GPU stall|Autofill|DevTools/;
 
-async function launch({ offline = false, args = [] } = {}) {
-  // Her çalıştırma temiz bir kullanıcı veri klasörüyle başlar (son açılanlar, ayarlar, tek örnek kilidi)
-  const userData = fs.mkdtempSync(path.join(os.tmpdir(), 'molview-userdata-'));
+async function launch({ offline = false, args = [], userData: keep = null } = {}) {
+  // Her çalıştırma temiz bir kullanıcı veri klasörüyle başlar (son açılanlar, ayarlar, tek örnek kilidi);
+  // userData verilirse o klasör kullanılır ve silinmez (yeniden başlatma testleri)
+  const userData = keep || fs.mkdtempSync(path.join(os.tmpdir(), 'molview-userdata-'));
   const app = await electron.launch({
     executablePath: ELECTRON,
     args: ['--no-sandbox', ROOT, ...args],
     cwd: ROOT,
     env: { ...process.env, MOLVIEW_TEST: '1', MOLVIEW_USER_DATA: userData },
   });
-  app.on('close', () => fs.rmSync(userData, { recursive: true, force: true }));
+  if (!keep) app.on('close', () => fs.rmSync(userData, { recursive: true, force: true }));
   if (offline) {
     // İnternet yokmuş gibi: bütün http(s) istekleri iptal edilir (uygulama dosyaları molview:// ile gelir)
     await app.evaluate(({ session }) => {

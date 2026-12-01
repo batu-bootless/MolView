@@ -12,6 +12,7 @@ const os = require('node:os');
 const path = require('node:path');
 const fs = require('node:fs/promises');
 const { pathToFileURL } = require('node:url');
+const log = require('electron-log/main');
 
 const APP_ROOT = path.join(__dirname, '..');
 const SCHEME = 'molview';
@@ -21,6 +22,12 @@ const MAX_FILE_BYTES = 200 * 1024 * 1024;
 
 // Testler (ve taşınabilir kurulumlar) ayrı bir kullanıcı veri klasörü kullanabilir
 if (process.env.MOLVIEW_USER_DATA) app.setPath('userData', process.env.MOLVIEW_USER_DATA);
+
+// Hata günlüğü: userData/logs/main.log (Yardım › Günlük klasörünü aç); yakalanmamış hatalar da yazılır
+log.transports.file.resolvePathFn = () => path.join(app.getPath('userData'), 'logs', 'main.log');
+log.transports.file.maxSize = 2 * 1024 * 1024;
+log.transports.console.level = process.env.MOLVIEW_TEST ? false : 'info';
+log.errorHandler.startCatching({ showDialog: false });
 
 // Ekran kartı engelli/eksik bilgisayarlarda (sanal makine, Uzak Masaüstü, eski sürücü)
 // WebGL'in yazılımsal çizime (SwiftShader) düşebilmesi için. İçerik yalnızca yereldir.
@@ -63,79 +70,102 @@ function menuAction(action) {
   return () => win && win.webContents.send('menu', action);
 }
 
+// Menü etiketleri: arayüz dili İngilizceyse çevrilir (arayüzün geri kalanı js/i18n.js ile)
+const MENU_EN = {
+  Dosya: 'File', 'Aç (yapı dosyası ya da proje)…': 'Open (structure file or project)…', 'Molekül ara': 'Search molecule',
+  'Projeyi kaydet': 'Save project', 'Projeyi farklı kaydet…': 'Save project as…', 'Dışa aktar (PNG, STL, GLB, PDF)…': 'Export (PNG, STL, GLB, PDF)…',
+  'PDF raporu…': 'PDF report…', 'Görüntüyü PNG olarak kaydet…': 'Save image as PNG…', 'Yapıyı dışa aktar…': 'Export structure…',
+  Kapat: 'Close', Çıkış: 'Exit', Düzen: 'Edit', 'Geri al': 'Undo', Yinele: 'Redo', Kes: 'Cut', Kopyala: 'Copy', Yapıştır: 'Paste',
+  'Tümünü seç': 'Select all', 'Ayarlar…': 'Settings…', Görünüm: 'View', '3B görünüm': '3D view', '2B formül': '2D formula',
+  '3B + 2B yan yana': '3D + 2D side by side', 'Çizim tahtası': 'Drawing board', 'Görünümü sıfırla': 'Reset view',
+  'Otomatik döndür': 'Auto-rotate', 'Kütüphane panelini göster/gizle': 'Show/hide library panel', 'Tam ekran': 'Full screen',
+  'Arayüzü büyüt': 'Zoom in interface', 'Arayüzü küçült': 'Zoom out interface', 'Arayüz boyutunu sıfırla': 'Reset interface zoom',
+  'Yeniden yükle': 'Reload', 'Geliştirici araçları': 'Developer tools', Yardım: 'Help', 'Klavye kısayolları': 'Keyboard shortcuts',
+  'Güncellemeleri denetle…': 'Check for updates…', 'Lisanslar ve kaynaklar': 'Licenses and sources', 'Günlük klasörünü aç': 'Open log folder',
+  'Hata bildir…': 'Report a problem…', 'MolView hakkında': 'About MolView',
+};
+const L = (tr) => (settings.language === 'en' && MENU_EN[tr]) || tr;
+
 function buildMenu() {
   const isMac = process.platform === 'darwin';
   const template = [
     ...(isMac ? [{ role: 'appMenu' }] : []),
     {
-      label: 'Dosya',
+      label: L('Dosya'),
       submenu: [
-        { label: 'Aç (yapı dosyası ya da proje)…', accelerator: 'CmdOrCtrl+O', click: menuAction('open') },
-        { label: 'Molekül ara', accelerator: 'CmdOrCtrl+F', click: menuAction('focus-search') },
+        { label: L('Aç (yapı dosyası ya da proje)…'), accelerator: 'CmdOrCtrl+O', click: menuAction('open') },
+        { label: L('Molekül ara'), accelerator: 'CmdOrCtrl+F', click: menuAction('focus-search') },
         { type: 'separator' },
-        { label: 'Projeyi kaydet', accelerator: 'CmdOrCtrl+S', click: menuAction('save-project') },
-        { label: 'Projeyi farklı kaydet…', accelerator: 'CmdOrCtrl+Shift+S', click: menuAction('save-project-as') },
+        { label: L('Projeyi kaydet'), accelerator: 'CmdOrCtrl+S', click: menuAction('save-project') },
+        { label: L('Projeyi farklı kaydet…'), accelerator: 'CmdOrCtrl+Shift+S', click: menuAction('save-project-as') },
         { type: 'separator' },
-        { label: 'Dışa aktar (PNG, STL, GLB, PDF)…', accelerator: 'CmdOrCtrl+Shift+E', click: menuAction('export-dialog') },
-        { label: 'PDF raporu…', accelerator: 'CmdOrCtrl+P', click: menuAction('export-pdf') },
-        { label: 'Görüntüyü PNG olarak kaydet…', click: menuAction('save-image') },
-        { label: 'Yapıyı dışa aktar…', accelerator: 'CmdOrCtrl+E', click: menuAction('export-structure') },
+        { label: L('Dışa aktar (PNG, STL, GLB, PDF)…'), accelerator: 'CmdOrCtrl+Shift+E', click: menuAction('export-dialog') },
+        { label: L('PDF raporu…'), accelerator: 'CmdOrCtrl+P', click: menuAction('export-pdf') },
+        { label: L('Görüntüyü PNG olarak kaydet…'), click: menuAction('save-image') },
+        { label: L('Yapıyı dışa aktar…'), accelerator: 'CmdOrCtrl+E', click: menuAction('export-structure') },
         { type: 'separator' },
-        isMac ? { role: 'close', label: 'Kapat' } : { role: 'quit', label: 'Çıkış' },
+        isMac ? { role: 'close', label: L('Kapat') } : { role: 'quit', label: L('Çıkış') },
       ],
     },
     {
-      label: 'Düzen',
+      label: L('Düzen'),
       submenu: [
-        { role: 'undo', label: 'Geri al' },
-        { role: 'redo', label: 'Yinele' },
+        { role: 'undo', label: L('Geri al') },
+        { role: 'redo', label: L('Yinele') },
         { type: 'separator' },
-        { role: 'cut', label: 'Kes' },
-        { role: 'copy', label: 'Kopyala' },
-        { role: 'paste', label: 'Yapıştır' },
-        { role: 'selectAll', label: 'Tümünü seç' },
+        { role: 'cut', label: L('Kes') },
+        { role: 'copy', label: L('Kopyala') },
+        { role: 'paste', label: L('Yapıştır') },
+        { role: 'selectAll', label: L('Tümünü seç') },
+        { type: 'separator' },
+        { label: L('Ayarlar…'), accelerator: 'CmdOrCtrl+,', click: menuAction('settings') },
       ],
     },
     {
-      label: 'Görünüm',
+      label: L('Görünüm'),
       submenu: [
-        { label: '3B görünüm', accelerator: 'CmdOrCtrl+1', click: menuAction('view-3d') },
-        { label: '2B formül', accelerator: 'CmdOrCtrl+2', click: menuAction('view-2d') },
-        { label: '3B + 2B yan yana', accelerator: 'CmdOrCtrl+3', click: menuAction('view-split') },
-        { label: 'Çizim tahtası', accelerator: 'CmdOrCtrl+4', click: menuAction('view-draw') },
+        { label: L('3B görünüm'), accelerator: 'CmdOrCtrl+1', click: menuAction('view-3d') },
+        { label: L('2B formül'), accelerator: 'CmdOrCtrl+2', click: menuAction('view-2d') },
+        { label: L('3B + 2B yan yana'), accelerator: 'CmdOrCtrl+3', click: menuAction('view-split') },
+        { label: L('Çizim tahtası'), accelerator: 'CmdOrCtrl+4', click: menuAction('view-draw') },
         { type: 'separator' },
-        { label: 'Görünümü sıfırla', accelerator: 'Home', click: menuAction('reset') },
-        { label: 'Otomatik döndür', accelerator: 'CmdOrCtrl+D', click: menuAction('spin') },
-        { label: 'Kütüphane panelini göster/gizle', accelerator: 'CmdOrCtrl+L', click: menuAction('toggle-library') },
+        { label: L('Görünümü sıfırla'), accelerator: 'Home', click: menuAction('reset') },
+        { label: L('Otomatik döndür'), accelerator: 'CmdOrCtrl+D', click: menuAction('spin') },
+        { label: L('Kütüphane panelini göster/gizle'), accelerator: 'CmdOrCtrl+L', click: menuAction('toggle-library') },
         { type: 'separator' },
-        { role: 'togglefullscreen', label: 'Tam ekran' },
-        { role: 'zoomIn', label: 'Arayüzü büyüt' },
-        { role: 'zoomOut', label: 'Arayüzü küçült' },
-        { role: 'resetZoom', label: 'Arayüz boyutunu sıfırla' },
+        { role: 'togglefullscreen', label: L('Tam ekran') },
+        { role: 'zoomIn', label: L('Arayüzü büyüt') },
+        { role: 'zoomOut', label: L('Arayüzü küçült') },
+        { role: 'resetZoom', label: L('Arayüz boyutunu sıfırla') },
         { type: 'separator' },
-        { role: 'reload', label: 'Yeniden yükle' },
-        { role: 'toggleDevTools', label: 'Geliştirici araçları' },
+        { role: 'reload', label: L('Yeniden yükle') },
+        { role: 'toggleDevTools', label: L('Geliştirici araçları') },
       ],
     },
     {
-      label: 'Yardım',
+      label: L('Yardım'),
       submenu: [
-        { label: 'Klavye kısayolları', accelerator: 'F1', click: menuAction('shortcuts') },
+        { label: L('Klavye kısayolları'), accelerator: 'F1', click: menuAction('shortcuts') },
+        { label: L('Güncellemeleri denetle…'), click: () => checkForUpdates(true) },
+        { type: 'separator' },
+        { label: L('Lisanslar ve kaynaklar'), click: menuAction('licenses') },
+        { label: L('Günlük klasörünü aç'), click: () => shell.openPath(path.dirname(log.transports.file.getFile().path)) },
+        { label: L('Hata bildir…'), click: () => shell.openExternal(issueURL()) },
         { type: 'separator' },
         { label: 'PubChem', click: () => shell.openExternal('https://pubchem.ncbi.nlm.nih.gov/') },
         { label: 'RCSB Protein Data Bank', click: () => shell.openExternal('https://www.rcsb.org/') },
         { type: 'separator' },
         {
-          label: 'MolView hakkında',
+          label: L('MolView hakkında'),
           click: () =>
             dialog.showMessageBox(win, {
               type: 'info',
-              title: 'MolView hakkında',
+              title: L('MolView hakkında'),
               message: `MolView ${app.getVersion()}`,
               detail:
-                'Organik kimya ve biyokimya için 3B molekül görüntüleyici.\n\n' +
-                'Veriler: PubChem (NCBI), RCSB Protein Data Bank, NCI CACTUS.\n' +
-                'Görselleştirme: 3Dmol.js (BSD-3).\n\n' +
+                (settings.language === 'en'
+                  ? '3D molecule viewer for organic chemistry and biochemistry.\n\nData: PubChem (NCBI), RCSB Protein Data Bank, NCI CACTUS.\nChemistry: RDKit, OpenChemLib. Drawing board: Ketcher. Graphics: 3Dmol.js.\n\n'
+                  : 'Organik kimya ve biyokimya için 3B molekül görüntüleyici.\n\nVeriler: PubChem (NCBI), RCSB Protein Data Bank, NCI CACTUS.\nKimya: RDKit, OpenChemLib. Çizim tahtası: Ketcher. Görselleştirme: 3Dmol.js.\n\n') +
                 `Electron ${process.versions.electron} · Chromium ${process.versions.chrome}`,
             }),
         },
@@ -143,6 +173,100 @@ function buildMenu() {
     },
   ];
   return Menu.buildFromTemplate(template);
+}
+
+/* ---------- Ayarlar (userData/settings.json) ---------- */
+const SETTINGS_DEFAULTS = {
+  language: 'tr', // 'tr' | 'en'
+  smallRep: 'ballstick',
+  macroRep: 'cartoon',
+  background: '#ffffff',
+  showH: true,
+  startup: 'Kafein', // boş: açılışta molekül yok
+  online: true,
+  checkUpdates: true,
+};
+const SETTINGS_FILE = () => path.join(app.getPath('userData'), 'settings.json');
+let settings = { ...SETTINGS_DEFAULTS };
+
+function loadSettings() {
+  try {
+    const raw = require('node:fs').readFileSync(SETTINGS_FILE(), 'utf8');
+    settings = { ...SETTINGS_DEFAULTS, ...JSON.parse(raw) };
+  } catch {
+    settings = { ...SETTINGS_DEFAULTS };
+  }
+}
+
+async function saveSettings(patch) {
+  const next = { ...settings };
+  for (const [k, v] of Object.entries(patch || {})) if (k in SETTINGS_DEFAULTS && typeof v === typeof SETTINGS_DEFAULTS[k]) next[k] = v;
+  if (!['tr', 'en'].includes(next.language)) next.language = 'tr';
+  const langChanged = next.language !== settings.language;
+  settings = next;
+  await fs.mkdir(path.dirname(SETTINGS_FILE()), { recursive: true });
+  await fs.writeFile(SETTINGS_FILE(), JSON.stringify(settings, null, 2), 'utf8');
+  if (langChanged) Menu.setApplicationMenu(buildMenu());
+  return settings;
+}
+
+/* ---------- Hata bildirimi ve güncelleme ---------- */
+function issueURL() {
+  const body = [
+    settings.language === 'en' ? '**What happened?**' : '**Ne oldu?**',
+    '',
+    '',
+    settings.language === 'en' ? '**Steps to reproduce**' : '**Nasıl tekrarlanır?**',
+    '',
+    '',
+    '---',
+    `MolView ${app.getVersion()} · Electron ${process.versions.electron} · ${process.platform} ${os.release()} (${process.arch})`,
+  ].join('\n');
+  return `https://github.com/batu-bootless/MolView/issues/new?body=${encodeURIComponent(body)}`;
+}
+
+let updater = null;
+function checkForUpdates(manual) {
+  const en = settings.language === 'en';
+  const info = (message, detail = '') => manual && win && dialog.showMessageBox(win, { type: 'info', title: en ? 'Updates' : 'Güncellemeler', message, detail });
+  if (!app.isPackaged || process.env.MOLVIEW_TEST) return info(en ? 'Updates are not checked in the development build.' : 'Geliştirme sürümünde güncelleme denetlenmez.');
+  if (process.env.PORTABLE_EXECUTABLE_DIR) {
+    return info(
+      en ? 'The portable version does not update itself.' : 'Taşınabilir sürüm kendini güncellemez.',
+      en ? 'Download the new version from GitHub Releases, or use the installer for automatic updates.' : 'Yeni sürümü GitHub Releases sayfasından indirin ya da otomatik güncelleme için kurulum sürümünü kullanın.',
+    );
+  }
+  if (!updater) {
+    updater = require('electron-updater').autoUpdater;
+    updater.logger = log;
+    updater.autoDownload = true;
+    updater.autoInstallOnAppQuit = true;
+    updater.on('update-available', (i) => win && win.webContents.send('updater', { state: 'downloading', version: i.version }));
+    updater.on('update-not-available', () => {
+      if (updater.manual) info(en ? `MolView is up to date (${app.getVersion()}).` : `MolView güncel (${app.getVersion()}).`);
+    });
+    updater.on('error', (e) => {
+      log.warn('Güncelleme denetlenemedi:', e && e.message);
+      if (updater.manual) info(en ? 'Could not check for updates.' : 'Güncelleme denetlenemedi.', String((e && e.message) || e));
+    });
+    updater.on('update-downloaded', async (i) => {
+      const r = await dialog.showMessageBox(win, {
+        type: 'info',
+        buttons: en ? ['Restart and update', 'Later'] : ['Yeniden başlat ve güncelle', 'Sonra'],
+        defaultId: 0,
+        cancelId: 1,
+        title: en ? 'Update ready' : 'Güncelleme hazır',
+        message: en ? `MolView ${i.version} has been downloaded.` : `MolView ${i.version} indirildi.`,
+        detail: en ? 'It will be installed when you restart (or the next time you close MolView).' : 'Yeniden başlattığınızda (ya da MolView’i bir sonraki kapatışınızda) kurulur.',
+      });
+      if (r.response === 0) {
+        forceClose = true;
+        updater.quitAndInstall();
+      }
+    });
+  }
+  updater.manual = !!manual;
+  updater.checkForUpdates().catch(() => {});
 }
 
 function createWindow() {
@@ -222,6 +346,16 @@ ipcMain.handle('file:write', async (_e, { filePath, text }) => {
   app.addRecentDocument(filePath);
   return filePath;
 });
+
+ipcMain.handle('settings:get', () => settings);
+ipcMain.handle('settings:set', (_e, patch) => saveSettings(patch));
+
+// Arayüzdeki hatalar (window.onerror, yakalanmamış söz reddi) ana günlüğe
+ipcMain.on('log:renderer', (_e, { level, message, stack, source }) => {
+  const fn = level === 'warn' ? log.warn : level === 'info' ? log.info : log.error;
+  fn('[arayüz]', String(message || '').slice(0, 2000), source ? `(${String(source).slice(0, 300)})` : '', stack ? `\n${String(stack).slice(0, 4000)}` : '');
+});
+ipcMain.handle('log:path', () => log.transports.file.getFile().path);
 
 ipcMain.handle('app:set-dirty', (_e, value) => {
   dirty = !!value;
@@ -326,6 +460,8 @@ if (!app.requestSingleInstanceLock()) {
   });
 
   app.whenReady().then(() => {
+    loadSettings();
+    log.info(`MolView ${app.getVersion()} başladı · Electron ${process.versions.electron} · ${process.platform} ${os.release()}`);
     nativeTheme.themeSource = 'light'; // menüler ve diyaloglar da açık temada
     protocol.handle(SCHEME, (req) => {
       const { pathname } = new URL(req.url);
@@ -337,6 +473,8 @@ if (!app.requestSingleInstanceLock()) {
       return net.fetch(pathToFileURL(full).toString());
     });
     createWindow();
+    // Açılıştan biraz sonra sessizce güncelleme denetimi (yalnızca kurulum sürümü)
+    if (settings.checkUpdates) setTimeout(() => checkForUpdates(false), 8000);
     app.on('activate', () => {
       if (BrowserWindow.getAllWindows().length === 0) createWindow();
     });

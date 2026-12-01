@@ -296,6 +296,7 @@ async function main() {
   console.log(`\n${records.length}/${unique.length} yapı, ${failed} hata, ${shardNo} parça, ${(bytes / 1048576).toFixed(1)} MB`);
   console.log('Koordinat kaynağı:', JSON.stringify(conformers));
   require('./build_smiles').buildSmilesIndex(); // yapı araması dizini (data/pack/smiles.json)
+  require('./build_names').buildNames(); // İngilizce arayüz adları (data/pack/names-en.json)
   if (failed) process.exitCode = 1;
 }
 

@@ -10,7 +10,7 @@
   const C = M3D.CHEM;
   const $ = (sel, el = document) => el.querySelector(sel);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const fmt = (x, d = 1) => Number(x).toLocaleString('tr-TR', { minimumFractionDigits: d, maximumFractionDigits: d });
+  const fmt = (x, d = 1) => Number(x).toLocaleString((window.M3D && window.M3D.I18N ? window.M3D.I18N.locale : 'tr-TR'), { minimumFractionDigits: d, maximumFractionDigits: d });
   const resName = (rn) => (C.AMINO[rn] ? C.AMINO[rn][0] : C.NUCLEIC[rn] || rn);
   const short = (rn) => rn.charAt(0) + rn.slice(1).toLowerCase();
   const resLabel = (r) => `${short(r.resn)}${r.resi}${r.icode || ''} (${r.chain || '–'})`;

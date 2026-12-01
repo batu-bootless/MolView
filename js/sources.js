@@ -48,7 +48,14 @@
     return signal && AbortSignal.any ? AbortSignal.any([signal, t]) : signal || t;
   }
 
+  // Ayarlar › "Çevrimiçi kaynaklar" kapalıysa hiçbir dış istek yapılmaz (paket + yerel motor çalışır)
+  let ONLINE = true;
+  function setOnline(on) {
+    ONLINE = !!on;
+  }
+
   async function http(url, { signal, method = 'GET', body } = {}) {
+    if (!ONLINE) throw new LookupError('Çevrimiçi kaynaklar Ayarlar\'da kapalı.', { network: true });
     let res;
     try {
       res = await fetch(url, { signal: withTimeout(signal), method, body });
@@ -531,7 +538,9 @@
     if (mode === 'auto' || mode === 'name') {
       const hit = lookupDict(q);
       if (hit) {
-        label = label || hit.label;
+        // İngilizce arayüzde kütüphane adının İngilizcesi (data/pack/names-en.json)
+        const en = M3D.I18N && M3D.I18N.lang === 'en' && M3D.NAMES_EN && M3D.NAMES_EN[hit.query];
+        label = label || en || hit.label;
         const sub = hit.query.match(/^(pdb|ligand|cid):(.+)$/i);
         if (sub) {
           mode = sub[1].toLowerCase();
@@ -563,7 +572,9 @@
       } catch (e) {
         if (e.network && (await loadPackIndex())) {
           throw new LookupError(
-            'Canlı veri kaynaklarına bu ortamdan erişilemiyor. Şimdilik yalnızca örnek kütüphanesindeki yapılar açılabilir.',
+            ONLINE
+              ? 'Canlı veri kaynaklarına bu ortamdan erişilemiyor. Şimdilik yalnızca örnek kütüphanesindeki yapılar açılabilir.'
+              : 'Çevrimiçi kaynaklar Ayarlar\'da kapalı. Kütüphanedeki yapılar ve SMILES/çizimden üretilen yapılar açılabilir.',
             { network: true },
           );
         }
@@ -665,7 +676,7 @@
   }
 
   M3D.Sources = {
-    load2D, ensure3D, localStructure, ChemText,
+    load2D, ensure3D, localStructure, ChemText, setOnline, isOnline: () => ONLINE,
     resolve, autocomplete, loadFile, fromText, loadCID, loadName, loadSmiles, loadPDB, loadLigand,
     lookupDict, normalizeKey, looksLikeSmiles, LookupError, isAbort,
   };

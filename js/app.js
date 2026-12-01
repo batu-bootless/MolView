@@ -6,10 +6,29 @@
   const desktop = window.desktop || null; // Electron köprüsü (tarayıcıda yok)
   if (desktop) document.body.classList.add('is-desktop');
 
+  // Arayüz hataları ana süreçteki günlük dosyasına da yazılır (Yardım › Günlük klasörünü aç)
+  if (desktop && desktop.logError) {
+    window.addEventListener('error', (e) =>
+      desktop.logError({ level: 'error', message: e.message, stack: e.error && e.error.stack, source: `${e.filename || ''}:${e.lineno || 0}` }));
+    window.addEventListener('unhandledrejection', (e) => {
+      const r = e.reason;
+      desktop.logError({ level: 'error', message: (r && r.message) || String(r), stack: r && r.stack, source: 'unhandledrejection' });
+    });
+    const origError = console.error.bind(console);
+    console.error = (...args) => {
+      origError(...args);
+      try {
+        desktop.logError({ level: 'warn', message: args.map((a) => (a && a.message) || String(a)).join(' '), stack: args.find((a) => a && a.stack)?.stack });
+      } catch {
+        /* günlük yazılamazsa sessiz */
+      }
+    };
+  }
+
   const $ = (sel, el = document) => el.querySelector(sel);
   const $$ = (sel, el = document) => [...el.querySelectorAll(sel)];
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const num = (x, d = 2) => Number(x).toLocaleString('tr-TR', { maximumFractionDigits: d });
+  const num = (x, d = 2) => Number(x).toLocaleString((window.M3D && window.M3D.I18N ? window.M3D.I18N.locale : 'tr-TR'), { maximumFractionDigits: d });
 
   const els = {
     form: $('#search-form'),
@@ -168,7 +187,7 @@
       show(entry, q, label);
     } catch (e) {
       if (Sources.isAbort(e)) return;
-      console.error(e);
+      if (!(e instanceof Sources.LookupError)) console.error(e); // beklenen durumlar (bulunamadı, çevrimdışı) yalnızca bildirimde
       toast(e.message || 'Beklenmeyen bir hata oluştu.', 'error');
     } finally {
       if (loadCtrl === ctrl) {
@@ -368,7 +387,7 @@
         </div>
         <dl class="props">
           ${prop('Yöntem', esc(C.METHODS[m.method] || m.method || ''))}
-          ${prop('Çözünürlük', m.resolution ? Number(m.resolution).toLocaleString('tr-TR', { minimumFractionDigits: 1, maximumFractionDigits: 2 }) : '', m.resolution ? 'Å' : '')}
+          ${prop('Çözünürlük', m.resolution ? Number(m.resolution).toLocaleString((window.M3D && window.M3D.I18N ? window.M3D.I18N.locale : 'tr-TR'), { minimumFractionDigits: 1, maximumFractionDigits: 2 }) : '', m.resolution ? 'Å' : '')}
           ${prop('Yayın yılı', esc(m.released || ''))}
           ${prop('Zincir', info.chains.length)}
           ${prop('Kalıntı', num(info.residueCount, 0))}
@@ -1123,10 +1142,30 @@
       g.items.forEach(([tr, q, hint]) => LIB_INDEX.push({ tr, q, hint, ci, gi, norm: Sources.normalizeKey(`${tr} ${hint || ''}`) })),
     ),
   );
-  const itemHTML = (tr, q, hint) => `
-    <li><button type="button" class="lib-item" data-q="${esc(tr)}" data-key="${esc(q)}">
-      <span class="lib-name">${esc(tr)}</span>${hint ? `<span class="lib-hint">${esc(hint)}</span>` : ''}
+  // İngilizce arayüzde kütüphane adları data/pack/names-en.json'dan (PubChem / RCSB başlıkları)
+  const EN = !!(M3D.I18N && M3D.I18N.lang === 'en');
+  const T = (s) => (M3D.I18N ? M3D.I18N.t(s) : s);
+  const libName = (tr, q) => (EN && M3D.NAMES_EN && M3D.NAMES_EN[q]) || tr;
+  async function loadNamesEN() {
+    if (!EN || M3D.NAMES_EN) return;
+    try {
+      const r = await fetch('data/pack/names-en.json');
+      M3D.NAMES_EN = r.ok ? await r.json() : {};
+    } catch {
+      M3D.NAMES_EN = {};
+    }
+    for (const it of LIB_INDEX) {
+      const en = M3D.NAMES_EN[it.q];
+      if (en) it.norm += ` ${Sources.normalizeKey(en)}`;
+    }
+  }
+  const itemHTML = (tr, q, hint) => {
+    const name = libName(tr, q);
+    return `
+    <li><button type="button" class="lib-item" data-q="${esc(name)}" data-key="${esc(q)}">
+      <span class="lib-name">${esc(name)}</span>${hint ? `<span class="lib-hint">${esc(hint)}</span>` : ''}
     </button></li>`;
+  };
 
   function renderLibrary() {
     $('#library-count').textContent = `${num(LIB_INDEX.length, 0)} yapı`;
@@ -1155,7 +1194,7 @@
       const ul = d.querySelector('ul');
       if (ul.childElementCount) return;
       const g = M3D.LIBRARY[Number(d.dataset.ci)].groups[Number(d.dataset.gi)];
-      ul.innerHTML = g.items.map(([tr, q, hint]) => itemHTML(tr, q, hint)).join('');
+      ul.innerHTML = g.items.map(([tr, q, hint]) => itemHTML(tr, q, EN ? '' : hint)).join('');
       markActiveLibraryItem();
     }
   }, true);
@@ -1195,7 +1234,7 @@
       box.hidden = false;
       box.innerHTML = hits.length
         ? `<div class="lib-results-count">${num(hits.length, 0)} sonuç${hits.length > shown.length ? ` · ilk ${shown.length} gösteriliyor` : ''}</div>
-           <ul>${shown.map((it) => itemHTML(it.tr, it.q, it.hint || M3D.LIBRARY[it.ci].title)).join('')}</ul>`
+           <ul>${shown.map((it) => itemHTML(it.tr, it.q, EN ? T(M3D.LIBRARY[it.ci].title) : it.hint || M3D.LIBRARY[it.ci].title)).join('')}</ul>`
         : '<div class="lib-results-count">Sonuç yok. Üstteki arama kutusuyla PubChem\'de arayabilirsiniz.</div>';
       markActiveLibraryItem();
     }, 120);
@@ -1337,8 +1376,9 @@
       results.innerHTML = `<ul>${r.hits
         .map((h) => {
           const it = LIB_BY_KEY.get(h.key);
-          const name = it ? it.tr : h.key;
-          const hint = m === 'sim' ? `%${Math.round(h.score * 100)}` : it ? M3D.LIBRARY[it.ci].title : '';
+          const name = it ? libName(it.tr, it.q) : h.key;
+          const pct = Math.round(h.score * 100);
+          const hint = m === 'sim' ? (EN ? `${pct}%` : `%${pct}`) : it ? T(M3D.LIBRARY[it.ci].title) : '';
           return `<li><button type="button" class="lib-item" data-key="${esc(h.key)}" data-q="${esc(name)}"${m === 'sim' ? ` title="Tanimoto benzerliği ${num(h.score, 2)}"` : ''}>
             <span class="lib-name">${esc(name)}</span><span class="lib-hint${m === 'sim' ? ' score' : ''}">${esc(hint)}</span></button></li>`;
         })
@@ -1819,7 +1859,7 @@
     const notes = notesEl.value.trim();
     if (notes) extra += `<h2>Notlar</h2><div class="notes">${esc(notes)}</div>`;
     const src = m.source ? `${esc(m.source)}${m.cid ? ` · CID ${m.cid}` : ''}${m.url ? ` · ${esc(m.url)}` : ''}` : '';
-    const date = new Date().toLocaleString('tr-TR', { dateStyle: 'long', timeStyle: 'short' });
+    const date = new Date().toLocaleString((window.M3D && window.M3D.I18N ? window.M3D.I18N.locale : 'tr-TR'), { dateStyle: 'long', timeStyle: 'short' });
     return `<!doctype html><html lang="tr"><head><meta charset="utf-8"><title>${esc(title)} — MolView raporu</title><style>
       @page { size: A4; }
       body { font: 10.5pt/1.45 'Segoe UI', 'IBM Plex Sans', Arial, sans-serif; color: #16202f; margin: 0; }
@@ -1945,6 +1985,111 @@
     }
   });
 
+  /* ---------- Ayarlar ---------- */
+  const SETTINGS_KEY = 'molview.settings';
+  const SETTINGS_DEFAULTS = { language: 'tr', smallRep: 'ballstick', macroRep: 'cartoon', background: '#ffffff', showH: true, startup: 'Kafein', online: true, checkUpdates: true };
+  let settings = { ...SETTINGS_DEFAULTS };
+  const settingsDialog = $('#settings-dialog');
+  const settingsForm = $('#settings-form');
+
+  async function loadSettings() {
+    try {
+      const raw = desktop && desktop.getSettings ? await desktop.getSettings() : JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}');
+      settings = { ...SETTINGS_DEFAULTS, ...(raw || {}) };
+    } catch {
+      settings = { ...SETTINGS_DEFAULTS };
+    }
+    return applySettings();
+  }
+
+  // false dönerse arayüz dili değişti ve sayfa yeniden yükleniyor
+  function applySettings() {
+    if (M3D.I18N && M3D.I18N.lang !== settings.language) {
+      M3D.I18N.setLang(settings.language);
+      location.reload();
+      return false;
+    }
+    viewer.prefs = { smallRep: settings.smallRep, macroRep: settings.macroRep, showH: settings.showH };
+    Sources.setOnline(settings.online);
+    if (viewer.state.bg !== settings.background) {
+      viewer.set({ bg: settings.background });
+      syncControls();
+    }
+    return true;
+  }
+
+  function openSettings() {
+    for (const el of settingsForm.elements) {
+      if (!el.name) continue;
+      if (el.type === 'checkbox') el.checked = !!settings[el.name];
+      else el.value = settings[el.name] ?? '';
+    }
+    if (!settingsDialog.open) settingsDialog.showModal();
+  }
+
+  async function saveSettings() {
+    const patch = {};
+    for (const el of settingsForm.elements) {
+      if (!el.name) continue;
+      patch[el.name] = el.type === 'checkbox' ? el.checked : el.value.trim();
+    }
+    try {
+      if (desktop && desktop.setSettings) settings = { ...SETTINGS_DEFAULTS, ...(await desktop.setSettings(patch)) };
+      else {
+        settings = { ...settings, ...patch };
+        localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+      }
+    } catch (e) {
+      toast(`Ayarlar kaydedilemedi: ${e.message}`, 'error');
+      return;
+    }
+    settingsDialog.close();
+    if (applySettings()) toast('Ayarlar kaydedildi.');
+  }
+
+  $('#open-settings').addEventListener('click', openSettings);
+  $('#settings-cancel').addEventListener('click', () => settingsDialog.close());
+  $('#settings-save').addEventListener('click', saveSettings);
+  settingsForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    saveSettings();
+  });
+
+  /* ---------- Lisanslar ve kaynaklar ---------- */
+  const DATA_SOURCES = [
+    ['PubChem (NCBI)', 'Küçük molekül yapıları, özellikler ve açıklamalar. ABD hükümeti eseri; kamu malı (kaynak gösterilerek).', 'https://pubchem.ncbi.nlm.nih.gov/'],
+    ['RCSB Protein Data Bank', 'Makromolekül yapıları. PDB verileri CC0 1.0 ile sunulur.', 'https://www.rcsb.org/'],
+    ['NCI CACTUS', 'Gerektiğinde SMILES → 3B koordinat dönüşümü (ABD Ulusal Kanser Enstitüsü).', 'https://cactus.nci.nih.gov/'],
+    ['Wikidata', 'Kütüphane seçimi ve Türkçe adlar için (ATC kodları, E kodları vb.). CC0 1.0.', 'https://www.wikidata.org/'],
+    ['HMDB, DrugBank', 'Kütüphanedeki biyokimya ve ilaç seçkisi için başvuru kaynakları (yalnızca kimlik eşleme).', 'https://hmdb.ca/'],
+  ];
+  let licensesCache = null;
+  async function openLicenses() {
+    const body = $('#lic-body');
+    const dlg = $('#licenses-dialog');
+    if (!dlg.open) dlg.showModal();
+    body.innerHTML = '<p class="pa-note">Yükleniyor…</p>';
+    if (!licensesCache) {
+      try {
+        const r = await fetch('vendor/licenses.json');
+        licensesCache = r.ok ? await r.json() : { packages: [] };
+      } catch {
+        licensesCache = { packages: [] };
+      }
+    }
+    const pk = licensesCache.packages || [];
+    const item = (p) => `<li><details><summary><span>${esc(p.name)} <span class="muted">${esc(p.version || '')}</span></span><span class="muted">${esc(p.license)}</span></summary>${p.url ? `<p class="pa-note" style="margin:2px 6px"><a href="${esc(p.url)}" target="_blank" rel="noopener">${esc(p.url)}</a></p>` : ''}${p.text ? `<pre>${esc(p.text)}</pre>` : ''}</details></li>`;
+    const app = pk.filter((p) => p.group !== 'editor');
+    const ed = pk.filter((p) => p.group === 'editor');
+    body.innerHTML = `
+      <h3>Veri kaynakları</h3>
+      <ul class="src-list">${DATA_SOURCES.map(([n, d, u]) => `<li><b>${esc(n)}</b> — ${esc(d)} <a href="${esc(u)}" target="_blank" rel="noopener">${esc(u)}</a></li>`).join('')}</ul>
+      <h3>Uygulama bileşenleri (${app.length})</h3>
+      <ul>${app.map(item).join('') || '<li class="pa-note">Lisans listesi bu kurulumda yok (geliştirici: npm run build:licenses).</li>'}</ul>
+      ${ed.length ? `<h3>Çizim tahtası: Ketcher ve bağımlılıkları (${ed.length})</h3><ul>${ed.map(item).join('')}</ul>` : ''}`;
+  }
+  $('#lic-close').addEventListener('click', () => $('#licenses-dialog').close());
+
   /* ---------- Başlangıç ---------- */
   renderLibrary();
   renderRecent();
@@ -1965,6 +2110,8 @@
       spin: () => update({ spin: !viewer.state.spin }),
       'toggle-library': toggleLibrary,
       shortcuts: () => $('#help-dialog').showModal(),
+      settings: openSettings,
+      licenses: openLicenses,
       'view-3d': () => setView('3d'),
       'view-2d': () => setView('2d'),
       'view-split': () => setView('split'),
@@ -1979,11 +2126,22 @@
     };
     desktop.onMenu((a) => actions[a] && actions[a]());
     desktop.onOpenFile((f) => showText(f.name, f.text, f.path));
+    if (desktop.onUpdater) {
+      desktop.onUpdater((u) => {
+        if (u && u.state === 'downloading') toast(`Yeni sürüm (MolView ${u.version}) arka planda indiriliyor; hazır olunca haber verilecek.`);
+      });
+    }
   }
 
   (async () => {
+    if (!(await loadSettings())) return; // dil değişti, yeniden yükleniyor
+    await loadNamesEN();
     const pending = desktop ? await desktop.takePendingFile().catch(() => null) : null;
     if (pending) showText(pending.name, pending.text, pending.path);
-    else loadQuery('Kafein', 'auto');
+    else if (settings.startup) loadQuery(settings.startup, 'auto');
+    else {
+      els.info.innerHTML = `<div class="info-head"><div class="eyebrow">MolView</div><h2>Bir molekül seçin</h2>
+        <p class="subtitle">Üstteki kutuya bir ad, SMILES ya da PDB kimliği yazın; soldaki kütüphaneden seçin ya da bir yapı dosyası açın.</p></div>`;
+    }
   })();
 })();

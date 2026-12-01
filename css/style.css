@@ -644,7 +644,8 @@ details.card[open] > summary { margin-bottom: 14px; }
 
 /* Protein analizi */
 .pa-tabs { margin-bottom: 12px; }
-.pa-tabs button { flex: 1; padding: 0 6px; font-size: 12px; }
+.pa-tabs { flex-wrap: nowrap; }
+.pa-tabs button { flex: 1 1 auto; min-width: 0; padding: 0 5px; font-size: 12px; }
 .pa-body { display: grid; gap: 10px; min-width: 0; }
 .pa-note { margin: 0; font-size: 11.5px; color: var(--muted); line-height: 1.45; }
 .pa-controls { display: grid; gap: 8px; }
@@ -915,3 +916,17 @@ kbd {
 .ex-sec .btn.primary.small { justify-self: start; }
 .ex-status { min-height: 1.4em; margin: 10px 0 0; font-size: 12.5px; color: var(--muted); }
 @media (max-width: 640px) { .ex-grid { grid-template-columns: 1fr; } }
+
+/* Ayarlar ve lisanslar */
+.btn.icon-only { width: 38px; padding: 0; justify-content: center; }
+.settings-dialog { width: min(520px, calc(100vw - 32px)); }
+.settings-form { display: grid; gap: 12px; }
+.settings-form select, .settings-form input[type='text'] { height: 34px; padding: 0 10px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--ink-0); font-size: 13px; color: var(--text); }
+.licenses-dialog { width: min(760px, calc(100vw - 32px)); }
+.lic-body { max-height: min(62vh, 640px); overflow-y: auto; display: grid; gap: 14px; font-size: 13px; scrollbar-width: thin; }
+.lic-body h3 { margin: 4px 0 0; font: 600 11px/1 var(--font-body); letter-spacing: 0.09em; text-transform: uppercase; color: var(--muted); }
+.lic-body ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 2px; }
+.lic-body li > details > summary { cursor: pointer; padding: 4px 6px; border-radius: 6px; display: flex; justify-content: space-between; gap: 8px; }
+.lic-body li > details > summary:hover { background: var(--ink-3); }
+.lic-body pre { margin: 4px 6px 8px; padding: 8px 10px; max-height: 220px; overflow: auto; white-space: pre-wrap; font: 11px/1.45 var(--font-mono); background: var(--ink-1); border: 1px solid var(--line); border-radius: var(--radius-sm); }
+.lic-body .src-list li { padding: 3px 6px; }

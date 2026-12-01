@@ -208,6 +208,7 @@
       this.hlShapes = [];
       this.ixShapes = [];
       this.atoms = [];
+      this.prefs = { smallRep: 'ballstick', macroRep: 'cartoon', showH: true }; // Ayarlar'dan
       this.overlays = []; // sahneye eklenen yapılar: { id, entry, model, atoms, isMacro, visible, color }
       this.ovSeq = 0;
       if (typeof ResizeObserver !== 'undefined') {
@@ -249,8 +250,8 @@
       Object.assign(
         this.state,
         I.isMacro
-          ? { rep: big ? 'trace' : 'cartoon', color: I.hasProtein ? 'ss' : 'chain', showH: false, showWater: false, ligands: true, pocket: false, surface: 'none', labels: 'none' }
-          : { rep: 'ballstick', color: 'element', showH: true, pocket: false, surface: 'none', labels: 'none' },
+          ? { rep: big ? 'trace' : this.prefs.macroRep, color: I.hasProtein ? 'ss' : 'chain', showH: false, showWater: false, ligands: true, pocket: false, surface: 'none', labels: 'none' }
+          : { rep: this.prefs.smallRep, color: 'element', showH: this.prefs.showH, pocket: false, surface: 'none', labels: 'none' },
       );
 
       v.setHoverable({}, true,
@@ -853,7 +854,7 @@
   }
 
   function fmt(x, d) {
-    return Number(x).toLocaleString('tr-TR', { minimumFractionDigits: d, maximumFractionDigits: d });
+    return Number(x).toLocaleString((window.M3D && window.M3D.I18N ? window.M3D.I18N.locale : 'tr-TR'), { minimumFractionDigits: d, maximumFractionDigits: d });
   }
 
   MolViewer.DEFAULTS = DEFAULTS;
