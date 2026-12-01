@@ -1,13 +1,15 @@
-## MolView 0.8.2
+## MolView 0.9.0
 
-**Sade arayüz: yabancı marka adları kaldırıldı**
-- Bilgi kartı, arama, ayarlar, menüler, Hakkında penceresi, ipuçları ve PDF raporundaki veri kaynağı ve kütüphane adları kaldırıldı; kaynaklar artık "Bileşik veritabanı", "Protein yapı veritabanı", "Ligand sözlüğü" gibi Türkçe adlarla gösteriliyor
-- Arama türleri: "Protein kodu" (ör. 4HHB) ve "Bileşik no" (ör. 2244)
-- Açık kaynak lisans metinleri yasal zorunluluk gereği yalnızca Yardım › Lisanslar ve kaynaklar penceresinde duruyor
+**Kütüphane 1 milyonu aştı: 1.171.011 yapı**
+- Genişletilmiş kütüphane 153.600'den **1.160.583 moleküle** çıktı: en az bir bilimsel makalede geçen bileşikler (önce tıbbi konu başlığı olanlar, sonra makale sayısına göre)
+- Hepsi kütüphanenin ilgili bölümlerinde, diğer bölümlerle aynı görünümde: İlaçlar (tedavi sınıfına göre), Doğal Ürünler, Biyokimya, Gıda Kimyası, Tarım ve Çevre Kimyası, Organik Kimya
+- Çok büyük sınıflar tek başlık altında harf aralıklarına bölünür (ör. Organik Kimya › Azotlu heterohalkalı bileşikler › "Ab–Am", "Ami–Amo"…)
+- Kütüphane süzgeci, arama kutusu ve öneriler 1 milyonun tamamında çalışır; çizilen ya da yazılan SMILES kütüphanede varsa adıyla açılır; internet yokken 3B yapı bilgisayarda hesaplanır
 
-**Kütüphane: eklenen moleküller diğerleriyle aynı görünüyor**
-- Sonradan eklenen 153.600 molekülün alt bölümleri artık mavi değil, diğerleri gibi siyah yazıyla ve aynı biçimde adlandırılıyor (ör. "Alkaloitler (A–K)", "Steroitler (L–T)")
-- Aynı adlı bölümler birleştirildi: ör. İlaçlar › Antibiyotikler tek bölümde 230 molekül
-- Büyük bölümlerde harf aralıkları sözlükteki gibi ayırt edici (ör. "Benze–Benzi")
+**Hız ve bellek**
+- Açılış hızı değişmedi; genişletilmiş kütüphane açılıştan birkaç saniye sonra arka planda yüklenir
+- Adlar bellek dostu biçimde tutulur (yaklaşık 300 MB); yapı bilgileri yalnızca gerektiğinde okunur
+- Ayarlar › "Genişletilmiş kütüphaneyi yükle" ile kapatılabilir (düşük bellekli bilgisayarlar için)
+- Yapı aramasında "Genişletilmiş kütüphanede de ara": dizin parça parça hazırlanır, hazır olan kısımda hemen aranır
 
-İndirme: **MolView-Kurulum-0.8.2.exe** (önerilir, kendini günceller) ya da **MolView-Tasinabilir-0.8.2.exe** (kurulumsuz). Uygulama imzasız olduğu için Windows SmartScreen uyarı gösterebilir: "Ek bilgi › Yine de çalıştır".
+İndirme: **MolView-Kurulum-0.9.0.exe** (önerilir, kendini günceller) ya da **MolView-Tasinabilir-0.9.0.exe** (kurulumsuz). Uygulama imzasız olduğu için Windows SmartScreen uyarı gösterebilir: "Ek bilgi › Yine de çalıştır".

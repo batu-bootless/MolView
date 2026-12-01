@@ -138,6 +138,8 @@
     'Dil / Language': 'Language / Dil', 'Küçük moleküllerde varsayılan gösterim': 'Default representation for small molecules', 'Proteinlerde varsayılan gösterim': 'Default representation for proteins',
     'Açılışta gösterilecek molekül': 'Molecule shown at start-up', 'Boş bırakılırsa açılışta molekül yüklenmez': 'Leave empty to start without a molecule',
     'Küçük moleküllerde hidrojenleri göster': 'Show hydrogens on small molecules', 'Çevrimiçi kaynakları kullan (yapı veritabanları)': 'Use online sources (structure databases)',
+    'Genişletilmiş kütüphaneyi yükle (1,16 milyon molekül; yaklaşık 300 MB bellek)': 'Load the extended library (1.16 million molecules; about 300 MB of memory)',
+    'Ayarlar kaydedildi. Genişletilmiş kütüphane uygulama yeniden açılınca kapanır.': 'Settings saved. The extended library is turned off when the app is restarted.',
     'Açılışta güncellemeleri denetle': 'Check for updates at start-up', 'Dil değiştirilince arayüz yeniden yüklenir. Ayarlar bu bilgisayarda saklanır.': 'The interface reloads when the language changes. Settings are stored on this computer.',
     Vazgeç: 'Cancel', Kaydet: 'Save', 'Ayarlar kaydedildi.': 'Settings saved.', 'Lisanslar ve kaynaklar': 'Licenses and sources', 'Veri kaynakları': 'Data sources',
     'Yapı dosyası aç': 'Open structure file', 'Projeyi kaydet': 'Save project',

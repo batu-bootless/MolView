@@ -181,6 +181,7 @@ const SETTINGS_DEFAULTS = {
   startup: 'Kafein', // boş: açılışta molekül yok
   online: true,
   checkUpdates: true,
+  xl: true, // genişletilmiş kütüphane (~1 milyon molekül)
 };
 const SETTINGS_FILE = () => path.join(app.getPath('userData'), 'settings.json');
 let settings = { ...SETTINGS_DEFAULTS };

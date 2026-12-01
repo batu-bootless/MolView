@@ -2175,7 +2175,7 @@
 
   /* ---------- Ayarlar ---------- */
   const SETTINGS_KEY = 'molview.settings';
-  const SETTINGS_DEFAULTS = { language: 'tr', smallRep: 'ballstick', macroRep: 'cartoon', background: '#ffffff', showH: true, startup: 'Kafein', online: true, checkUpdates: true };
+  const SETTINGS_DEFAULTS = { language: 'tr', smallRep: 'ballstick', macroRep: 'cartoon', background: '#ffffff', showH: true, startup: 'Kafein', online: true, checkUpdates: true, xl: true };
   let settings = { ...SETTINGS_DEFAULTS };
   const settingsDialog = $('#settings-dialog');
   const settingsForm = $('#settings-form');
@@ -2232,7 +2232,9 @@
       return;
     }
     settingsDialog.close();
-    if (applySettings()) toast('Ayarlar kaydedildi.');
+    if (!applySettings()) return;
+    if (settings.xl && !M3D.XL) loadXL();
+    toast(!settings.xl && M3D.XL ? 'Ayarlar kaydedildi. Genişletilmiş kütüphane uygulama yeniden açılınca kapanır.' : 'Ayarlar kaydedildi.');
   }
 
   $('#open-settings').addEventListener('click', openSettings);
@@ -2324,7 +2326,7 @@
   (async () => {
     if (!(await loadSettings())) return; // dil değişti, yeniden yükleniyor
     await loadNamesEN();
-    setTimeout(() => loadXL(), 1500); // açılışı yavaşlatmasın
+    if (settings.xl) setTimeout(() => loadXL(), 1500); // açılışı yavaşlatmasın
     const pending = desktop ? await desktop.takePendingFile().catch(() => null) : null;
     if (pending) showText(pending.name, pending.text, pending.path);
     else if (settings.startup) loadQuery(settings.startup, 'auto');
