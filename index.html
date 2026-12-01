@@ -155,6 +155,17 @@
   <aside class="panel panel-right" aria-label="Yapı bilgisi ve görünüm ayarları">
     <section class="card info-card" id="info" aria-live="polite"></section>
 
+    <details class="card protein-card" id="protein-card" open hidden>
+      <summary>Protein analizi</summary>
+      <div class="seg pa-tabs" id="pa-tabs" role="group" aria-label="Analiz türü">
+        <button type="button" data-pa="seq" aria-pressed="true">Dizi</button>
+        <button type="button" data-pa="ix" aria-pressed="false">Etkileşim</button>
+        <button type="button" data-pa="rama" aria-pressed="false">Ramachandran</button>
+        <button type="button" data-pa="pocket" aria-pressed="false">Cep</button>
+      </div>
+      <div id="pa-body" class="pa-body"></div>
+    </details>
+
     <details class="card" open>
       <summary>Görünüm</summary>
       <div class="field">
@@ -287,6 +298,8 @@
 <script src="js/chem-engine.js"></script>
 <script src="js/sources.js"></script>
 <script src="js/viewer.js"></script>
+<script src="js/protein.js"></script>
+<script src="js/protein-panel.js"></script>
 <script src="js/formula2d.js"></script>
 <script src="js/draw.js"></script>
 <script src="js/app.js"></script>

@@ -177,6 +177,7 @@
   const MEASURE_NEED = { distance: 2, angle: 3, dihedral: 4 };
   const MEASURE_COLOR = '#f59e0b';
   const HIGHLIGHT_COLOR = '#7c3aed'; // yapı araması eşleşmeleri (CPK renkleriyle karışmaz)
+  const INTERACTION_COLORS = { hbond: '#0284c7', salt: '#db2777' };
 
   class MolViewer {
     constructor(el, callbacks = {}) {
@@ -192,6 +193,8 @@
       this.measure = { mode: null, picks: [], pickShapes: [], items: [], seq: 0 };
       this.highlight = null;
       this.hlShapes = [];
+      this.ixShapes = [];
+      this.atoms = [];
       if (typeof ResizeObserver !== 'undefined') {
         new ResizeObserver(() => {
           this.v.resize();
@@ -212,9 +215,10 @@
       this.measure = { mode: this.measure.mode, picks: [], pickShapes: [], items: [], seq: 0 };
       this.highlight = null;
       this.hlShapes = [];
+      this.ixShapes = [];
 
       this.model = v.addModel(entry.data, entry.format, { keepH: true });
-      const atoms = this.model.selectedAtoms({});
+      const atoms = (this.atoms = this.model.selectedAtoms({}));
       if (!atoms.length) {
         v.removeAllModels();
         this.model = null;
@@ -269,10 +273,37 @@
 
     /* ----- Vurgulama: yapı araması eşleşen atomları yarı saydam mor kabukla gösterir ----- */
     setHighlight(indices) {
+      const had = !!this.highlight;
       this.highlight = indices && indices.length ? new Set(indices) : null;
+      if ((had || this.highlight) && this.model && POLYMER_REPS.has(this.effectiveRep())) this.applyStyle();
       this.drawHighlight();
       this.v.render();
       return this.highlight ? this.highlight.size : 0;
+    }
+
+    /* ----- Etkileşim çizgileri (H-bağı, tuz köprüsü): kesikli silindirler ----- */
+    setInteractions(list) {
+      const v = this.v;
+      for (const sh of this.ixShapes) v.removeShape(sh);
+      this.ixShapes = [];
+      const many = list && list.length > 400; // çok sayıda kesikli çizgi yazılımsal çizimi yavaşlatır
+      for (const it of list || []) {
+        this.ixShapes.push(
+          v.addCylinder({
+            start: pt(it.a), end: pt(it.b), radius: it.type === 'salt' ? 0.07 : 0.05, color: INTERACTION_COLORS[it.type] || MEASURE_COLOR,
+            dashed: !many, dashLength: 0.22, gapLength: 0.16, fromCap: 1, toCap: 1,
+          }),
+        );
+      }
+      v.render();
+    }
+
+    /** Atomları vurgular ve kamerayı onlara çevirir (dizi, Ramachandran, cep tablosu tıklamaları). */
+    focusAtoms(atoms, { zoom = true } = {}) {
+      const idx = atoms.map((a) => a.index);
+      this.setHighlight(idx);
+      // Çevresiyle birlikte (8 Å) göster: tek kalıntıya yapışık yakınlaşma yönü kaybettirir
+      if (zoom && idx.length) this.v.zoomTo({ within: { distance: 8, sel: { index: idx } } }, 600);
     }
 
     drawHighlight() {
@@ -406,6 +437,11 @@
         }
         if (s.showWater) {
           v.addStyle({ predicate: (a) => isWater(a) && !isHydrogen(a) }, { sphere: { radius: 0.24, color: '#ff6b6b' } });
+        }
+        // Vurgulanan kalıntılar (dizi, cep tablosu…) kurdele üzerinde çubuk olarak görünür
+        if (this.highlight) {
+          const hl = this.highlight;
+          v.addStyle({ predicate: (a) => hl.has(a.index) && vis(a) && !isWater(a) }, { stick: { radius: 0.18, colorscheme: 'Jmol' } });
         }
       } else {
         const cs = this.colorSpec('atom');

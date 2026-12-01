@@ -71,6 +71,11 @@
       </div>`;
     return;
   }
+  M3D.ProteinPanel.init({
+    viewer,
+    toast: (m, k) => toast(m, k),
+    save: (name, text, ext, filterName) => saveOutput({ name, text, ext, filterName }),
+  });
 
   function createViewer() {
     const probe = document.createElement('canvas');
@@ -85,6 +90,7 @@
     onBusy: (on, text) => setBusy(on, text),
     onNotice: (msg, kind) => toast(msg, kind),
     onMeasure: renderMeasure,
+    onPick: (atom) => M3D.ProteinPanel.picked(atom),
     });
   }
 
@@ -260,6 +266,7 @@
     els.tip.hidden = true;
     renderInfo();
     renderComposition();
+    M3D.ProteinPanel.update(current);
     syncControls();
     renderLegend();
     markActiveLibraryItem();
