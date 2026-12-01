@@ -7,6 +7,7 @@ const { describe, it, before } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
+const { pathToFileURL } = require('url');
 const { ROOT } = require('../helpers/data');
 const Core = require('../../js/chem-core.js');
 const Sources = require('../../js/sources.js');
@@ -32,7 +33,7 @@ describe('Kimya motoru çekirdeği', { timeout: 180000 }, () => {
   before(async () => {
     RD = await require('@rdkit/rdkit')();
     RD.disable_logging();
-    OCL = await import(path.join(ROOT, 'node_modules/openchemlib/dist/openchemlib.js'));
+    OCL = await import(pathToFileURL(path.join(ROOT, 'node_modules/openchemlib/dist/openchemlib.js')).href);
     OCL.Resources.registerFromNodejs();
     require('../helpers/data').loadLibrary();
     labels = new Map();
