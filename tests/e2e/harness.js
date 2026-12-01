@@ -30,7 +30,10 @@ async function launch({ offline = false, args = [] } = {}) {
   const errors = [];
   win.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
   win.on('console', (m) => {
-    if (m.type() === 'error' && !IGNORED_CONSOLE.test(m.text())) errors.push(`console: ${m.text()}`);
+    if (m.type() !== 'error' || IGNORED_CONSOLE.test(m.text())) return;
+    // İnternetsiz kipte engellenen istekler beklenen durumdur
+    if (offline && /ERR_BLOCKED_BY_CLIENT/.test(m.text())) return;
+    errors.push(`console: ${m.text()}`);
   });
   return { app, win, errors };
 }

@@ -1,0 +1,268 @@
+/*
+ * Kimya motorunun saf işlevleri (DOM yok). Hem kimya iş parçacığında (js/chem-worker.js)
+ * hem de Node'daki birim testlerinde aynı kod çalışır; kütüphane nesneleri parametre olarak gelir:
+ *
+ *   OCL  OpenChemLib   SMILES / mol dosyasından 3B konformer + MMFF94s+ enerji küçültme
+ *   RD   RDKit.js      2B çizim koordinatları, tanımlayıcılar, Morgan parmak izi,
+ *                      alt yapı (SubstructLibrary) ve benzerlik (Tanimoto) araması
+ */
+(function (root) {
+  'use strict';
+
+  const isMolblock = (s) => /M {2}END/.test(s) || /V[23]000/.test(s);
+
+  /* ---------- OpenChemLib: 3B yapı ---------- */
+
+  const MAX_HEAVY = 250;
+
+  /**
+   * SMILES ya da mol dosyasından hidrojenli 3B yapı üretir. Birkaç konformer denenir,
+   * her biri MMFF94s+ kuvvet alanıyla küçültülür, en düşük enerjili olan seçilir.
+   */
+  function to3D(OCL, input, { conformers = 8, seed = 7, budgetMs = 4000, title = '' } = {}) {
+    const text = String(input || '').trim();
+    if (!text) throw new Error('Boş yapı.');
+    let mol;
+    try {
+      mol = isMolblock(text) ? OCL.Molecule.fromMolfile(text) : OCL.Molecule.fromSmiles(text);
+    } catch {
+      throw new Error('Yapı okunamadı: geçerli bir SMILES ya da mol dosyası değil.');
+    }
+    const atoms = mol.getAllAtoms();
+    if (!atoms) throw new Error('Yapıda atom yok.');
+    let heavy = 0;
+    for (let i = 0; i < atoms; i++) if (mol.getAtomicNo(i) !== 1) heavy++;
+    if (heavy > MAX_HEAVY) throw new Error(`3B yapı üretimi en çok ${MAX_HEAVY} ağır atomlu moleküller içindir.`);
+
+    const started = Date.now();
+    const gen = new OCL.ConformerGenerator(seed);
+    const minimise = (m) => {
+      try {
+        const ff = new OCL.ForceFieldMMFF94(m, OCL.ForceFieldMMFF94.MMFF94SPLUS, {});
+        ff.minimise({ maxIts: 3000 });
+        return ff.getTotalEnergy();
+      } catch {
+        return null; // kuvvet alanında parametresi olmayan atom (ör. metal): konformer olduğu gibi kalır
+      }
+    };
+
+    let best = null;
+    let bestE = Infinity;
+    let tried = 0;
+    let minimised = false;
+    const work = mol.getCompactCopy();
+    if (gen.initializeConformers(work, { maxTorsionSets: conformers * 8 }) !== false) {
+      while (tried < conformers) {
+        const c = gen.getNextConformerAsMolecule(null);
+        if (!c) break;
+        tried++;
+        const e = minimise(c);
+        const score = e === null ? Number.MAX_VALUE : e;
+        if (!best || score < bestE) {
+          best = c;
+          bestE = score;
+          minimised = e !== null;
+        }
+        if (Date.now() - started > budgetMs) break;
+      }
+    }
+    if (!best) {
+      best = gen.getOneConformerAsMolecule(mol);
+      if (!best) throw new Error('Bu yapı için 3B koordinat üretilemedi.');
+      tried = 1;
+      const e = minimise(best);
+      minimised = e !== null;
+      bestE = e === null ? NaN : e;
+    }
+    if (title) best.setName(String(title).slice(0, 78));
+    return {
+      molblock: best.toMolfile(),
+      energy: minimised ? bestE : null,
+      conformers: tried,
+      ms: Date.now() - started,
+    };
+  }
+
+  /* ---------- RDKit ---------- */
+
+  const FP_OPTS = JSON.stringify({ radius: 2, nBits: 2048 });
+  const FP_BYTES = 256;
+
+  function rdMol(RD, input, { keepH = false } = {}) {
+    const text = String(input || '').trim();
+    if (!text) return null;
+    let m = null;
+    try {
+      m = isMolblock(text) ? RD.get_mol(text, JSON.stringify({ removeHs: !keepH })) : RD.get_mol(text);
+    } catch {
+      m = null;
+    }
+    if (m && typeof m.is_valid === 'function' && !m.is_valid()) {
+      m.delete();
+      m = null;
+    }
+    return m;
+  }
+
+  function withMol(RD, input, fn, opts) {
+    const m = rdMol(RD, input, opts);
+    if (!m) throw new Error('Yapı okunamadı.');
+    try {
+      return fn(m);
+    } finally {
+      m.delete();
+    }
+  }
+
+  const round = (x, d) => (typeof x === 'number' && Number.isFinite(x) ? Number(x.toFixed(d)) : null);
+
+  function descriptors(RD, input) {
+    return withMol(RD, input, (m) => {
+      const d = JSON.parse(m.get_descriptors());
+      let inchikey = null;
+      try {
+        const inchi = m.get_inchi();
+        if (inchi) inchikey = RD.get_inchikey_for_inchi(inchi) || null;
+      } catch {
+        /* InChI bu yapı için üretilemedi */
+      }
+      return {
+        smiles: m.get_smiles(),
+        inchikey,
+        mw: round(d.amw, 2),
+        exactMass: round(d.exactmw, 4),
+        logP: round(d.CrippenClogP, 2),
+        mr: round(d.CrippenMR, 1),
+        tpsa: round(d.tpsa, 1),
+        hbd: d.NumHBD,
+        hba: d.NumHBA,
+        rotatable: d.NumRotatableBonds,
+        heavyAtoms: d.NumHeavyAtoms,
+        rings: d.NumRings,
+        aromaticRings: d.NumAromaticRings,
+        heterocycles: d.NumHeterocycles,
+        fsp3: round(d.FractionCSP3, 2),
+        stereocenters: d.NumAtomStereoCenters,
+        amideBonds: d.NumAmideBonds,
+      };
+    });
+  }
+
+  /** Ders kitabı çizimi için 2B koordinatlı mol dosyası (hidrojenler örtük). */
+  function depict2D(RD, input) {
+    return withMol(RD, input, (m) => {
+      m.set_new_coords(true);
+      if (typeof m.normalize_depiction === 'function') m.normalize_depiction();
+      return m.get_molblock();
+    });
+  }
+
+  /** Arama sorgusu: önce SMILES (aromatiklik algılanır), olmazsa SMARTS. */
+  function queryMol(RD, text) {
+    const s = String(text || '').trim();
+    if (!s) throw new Error('Bir SMILES ya da SMARTS sorgusu yazın.');
+    let q = null;
+    // Yalnızca SMARTS'ta olan sözdizimi (~ ; & , ! $( ve köşeli parantez içinde #n) yoksa önce SMILES
+    if (!/[~;&,!$]|\[[^\]]*#/.test(s)) q = rdMol(RD, s);
+    if (!q) {
+      try {
+        q = RD.get_qmol(s);
+      } catch {
+        q = null;
+      }
+      if (q && typeof q.is_valid === 'function' && !q.is_valid()) {
+        q.delete();
+        q = null;
+      }
+    }
+    if (!q) throw new Error('Sorgu okunamadı: geçerli bir SMILES ya da SMARTS değil.');
+    return q;
+  }
+
+  /** Kütüphane dizini: SubstructLibrary + Morgan parmak izleri (aynı sırada). */
+  function buildIndex(RD, items) {
+    const lib = new RD.SubstructLibrary();
+    const keys = [];
+    const sizes = [];
+    const fps = new Uint8Array(items.length * FP_BYTES);
+    for (const [key, smiles] of items) {
+      const m = rdMol(RD, smiles);
+      if (!m) continue;
+      try {
+        const fp = m.get_morgan_fp_as_uint8array(FP_OPTS);
+        const i = lib.add_mol(m);
+        if (i !== keys.length) throw new Error('Dizin sırası bozuldu.');
+        fps.set(fp, i * FP_BYTES);
+        keys.push(key);
+        sizes.push(m.get_num_atoms ? m.get_num_atoms() : smiles.length);
+      } finally {
+        m.delete();
+      }
+    }
+    return { lib, keys, sizes, fps, size: keys.length };
+  }
+
+  const POP = new Uint8Array(256);
+  for (let i = 1; i < 256; i++) POP[i] = (i & 1) + POP[i >> 1];
+
+  function tanimoto(a, aOff, b, bOff) {
+    let both = 0;
+    let either = 0;
+    for (let k = 0; k < FP_BYTES; k++) {
+      const x = a[aOff + k];
+      const y = b[bOff + k];
+      both += POP[x & y];
+      either += POP[x | y];
+    }
+    return either ? both / either : 0;
+  }
+
+  function substructure(RD, index, query, { max = 300 } = {}) {
+    const q = queryMol(RD, query);
+    try {
+      const total = index.lib.count_matches(q, false, 1);
+      const hits = JSON.parse(index.lib.get_matches(q, false, 1, -1));
+      // Sorguya en yakın (en küçük) yapılar önce
+      hits.sort((a, b) => index.sizes[a] - index.sizes[b] || a - b);
+      return { total, hits: hits.slice(0, max).map((i) => ({ key: index.keys[i] })) };
+    } finally {
+      q.delete();
+    }
+  }
+
+  function similar(RD, index, input, { top = 20, min = 0.3 } = {}) {
+    const fp = withMol(RD, input, (m) => m.get_morgan_fp_as_uint8array(FP_OPTS));
+    const scored = [];
+    for (let i = 0; i < index.size; i++) {
+      const s = tanimoto(fp, 0, index.fps, i * FP_BYTES);
+      if (s >= min) scored.push([i, s]);
+    }
+    scored.sort((a, b) => b[1] - a[1]);
+    return { total: scored.length, hits: scored.slice(0, top).map(([i, s]) => ({ key: index.keys[i], score: round(s, 3) })) };
+  }
+
+  /** 3B yapıdaki (mol dosyası, hidrojenler korunur) sorgu eşleşmelerinin atom sıraları. */
+  function matchAtoms(RD, molblock, query) {
+    const q = queryMol(RD, query);
+    try {
+      return withMol(
+        RD,
+        molblock,
+        (m) => {
+          const raw = m.get_substruct_matches(q);
+          const list = raw ? JSON.parse(raw) : [];
+          const atoms = new Set();
+          for (const hit of Array.isArray(list) ? list : [list]) for (const a of hit.atoms || []) atoms.add(a);
+          return { matches: Array.isArray(list) ? list.length : 1, atoms: [...atoms].sort((a, b) => a - b) };
+        },
+        { keepH: true },
+      );
+    } finally {
+      q.delete();
+    }
+  }
+
+  const ChemCore = { isMolblock, to3D, rdMol, descriptors, depict2D, queryMol, buildIndex, tanimoto, substructure, similar, matchAtoms, FP_BYTES };
+  root.ChemCore = ChemCore;
+  if (typeof module !== 'undefined' && module.exports) module.exports = ChemCore;
+})(typeof self !== 'undefined' ? self : globalThis);

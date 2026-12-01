@@ -2,7 +2,8 @@
  * Veri kaynakları: sorguyu çözümler ve 3B yapı verisini getirir.
  *
  *   PubChem        küçük moleküller (ad, SMILES, CID) + özellikler
- *   NCI CACTUS     PubChem'de 3B konformeri olmayanlar için 3B koordinat üretimi
+ *   Kimya motoru   SMILES / 2B dosyadan yerelde 3B yapı (OpenChemLib), 2B çizim (RDKit); internetsiz de çalışır
+ *   NCI CACTUS     yerel motor yoksa ya da başaramazsa son çare 3B koordinat üretimi
  *   RCSB PDB       proteinler, nükleik asitler, kompleksler
  *   RCSB Ligand    kofaktör/ligandların ideal 3B koordinatları
  *   Veri paketi    data/pack/ altındaki çevrimdışı kopyalar (kütüphane öğeleri)
@@ -205,6 +206,74 @@
     return idx ? idx.titles || [] : [];
   }
 
+  /* ---------- Yerel kimya motoru ---------- */
+
+  const engine = () => (M3D.ChemEngine && M3D.ChemEngine.available() ? M3D.ChemEngine : null);
+
+  /** SMILES ya da mol dosyasından yerelde 3B yapı (hidrojenli, MMFF94 ile küçültülmüş). */
+  async function localStructure(input, { label = null, title = null, signal } = {}) {
+    const E = engine();
+    if (!E) throw new LookupError('Yerel kimya motoru bu ortamda kullanılamıyor.');
+    let r;
+    try {
+      r = await E.to3D(input, title || label || '');
+    } catch (e) {
+      throw new LookupError(e.message || '3B yapı üretilemedi.', { notFound: true });
+    }
+    if (signal && signal.aborted) throw new DOMException('İptal edildi', 'AbortError');
+    const smiles = ChemText.isMolblock(input) ? null : String(input).trim();
+    return {
+      kind: 'small',
+      format: 'sdf',
+      data: r.molblock,
+      meta: {
+        source: 'Hesaplanmış yapı',
+        title: title || label || smiles || 'Adsız molekül',
+        label: label || null,
+        props: smiles ? { SMILES: smiles } : {},
+        conformer: 'local',
+        energy: r.energy,
+      },
+    };
+  }
+
+  // Mol dosyası yardımcıları (DOM'suz, Node'da da çalışır)
+  const ChemText = {
+    isMolblock: (s) => /M {2}END/.test(String(s)) || /V[23]000/.test(String(s)),
+    /** Tek kayıtlı V2000 mol dosyasında bütün z koordinatları sıfırsa (2B çizim) true. */
+    isFlat(text) {
+      const t = String(text);
+      if ((t.match(/\$\$\$\$/g) || []).length > 1) return false;
+      const lines = t.split(/\r?\n/);
+      const ci = lines.findIndex((l) => /V2000\s*$/.test(l));
+      if (ci < 0) return false;
+      const n = parseInt(lines[ci].slice(0, 3), 10);
+      if (!(n > 1)) return false;
+      for (let i = 1; i <= n; i++) {
+        const z = parseFloat((lines[ci + i] || '').slice(20, 30));
+        if (!Number.isFinite(z) || Math.abs(z) > 1e-4) return false;
+      }
+      return true;
+    },
+  };
+
+  /** 2B (düz) mol/SDF dosyalarını yerelde 3B'ye çevirir; çizim 2B formül için saklanır. */
+  async function ensure3D(entry) {
+    if (!entry || entry.format !== 'sdf' || !ChemText.isFlat(entry.data) || !engine()) return entry;
+    try {
+      const r = await engine().to3D(entry.data, entry.meta.title || '');
+      return {
+        ...entry,
+        kind: 'small',
+        data: r.molblock,
+        data2d: entry.data,
+        meta: { ...entry.meta, conformer: 'local-2d', energy: r.energy },
+      };
+    } catch {
+      return entry; // çevrilemezse düz yapı gösterilir
+    }
+  }
+
   /* ---------- PubChem ---------- */
 
   async function cactus3D(smiles, signal) {
@@ -239,12 +308,18 @@
       conformer = 'pubchem3d';
     } else {
       try {
-        sdf = await cactus3D(props.SMILES, signal);
-        conformer = 'generated';
+        sdf = (await localStructure(props.SMILES, { title: props.Title, signal })).data;
+        conformer = 'local';
       } catch (e) {
         if (isAbort(e)) throw e;
-        sdf = await getText(`${base}/record/SDF?record_type=2d`, { signal });
-        conformer = '2d';
+        try {
+          sdf = await cactus3D(props.SMILES, signal);
+          conformer = 'generated';
+        } catch (e2) {
+          if (isAbort(e2)) throw e2;
+          sdf = await getText(`${base}/record/SDF?record_type=2d`, { signal });
+          conformer = '2d';
+        }
       }
     }
 
@@ -283,14 +358,32 @@
   }
 
   async function loadSmiles(smiles, { signal, label } = {}) {
-    const d = await getJSON(`${PUG}/compound/smiles/cids/JSON`, {
-      signal,
-      method: 'POST',
-      body: new URLSearchParams({ smiles }),
-    });
-    const cid = d?.IdentifierList?.CID?.[0] || 0;
+    let cid = 0;
+    let offline = null;
+    try {
+      const d = await getJSON(`${PUG}/compound/smiles/cids/JSON`, {
+        signal,
+        method: 'POST',
+        body: new URLSearchParams({ smiles }),
+      });
+      cid = d?.IdentifierList?.CID?.[0] || 0;
+    } catch (e) {
+      if (isAbort(e)) throw e;
+      if (!e.network && !e.notFound) throw e;
+      if (e.network) offline = e;
+    }
     if (cid) return loadCID(cid, { signal, label });
-    // PubChem'de kayıtlı değil: 3B koordinatları CACTUS ile üret
+    // PubChem'de kayıtlı değil ya da internet yok: 3B yapıyı yerelde üret
+    if (engine()) {
+      try {
+        return await localStructure(smiles, { label, signal });
+      } catch (e) {
+        if (isAbort(e)) throw e;
+        if (offline || !e.notFound) throw e;
+      }
+    }
+    if (offline) throw offline;
+    // Son çare: 3B koordinatları CACTUS ile üret
     const sdf = await cactus3D(smiles, signal);
     return {
       kind: 'small',
@@ -522,20 +615,39 @@
     const tries = [];
     if (m.cid) tries.push(`${PUG}/compound/cid/${m.cid}/record/SDF?record_type=2d`);
     if (p.InChIKey) tries.push(`${PUG}/compound/inchikey/${encodeURIComponent(p.InChIKey)}/record/SDF?record_type=2d`);
-    if (p.SMILES) tries.push(`${CACTUS}/${encodeURIComponent(p.SMILES)}/file?format=sdf`);
-    for (const url of tries) {
+    const fetch2D = async (url) => {
       try {
         const text = await getText(url, { signal });
-        if (/V2000/.test(text)) return (entry.data2d = text);
+        return /V2000/.test(text) ? text : null;
       } catch (e) {
         if (isAbort(e)) throw e;
+        return null;
       }
+    };
+    for (const url of tries) {
+      const text = await fetch2D(url);
+      if (text) return (entry.data2d = text);
+    }
+    // Yerelde: RDKit ile 2B çizim koordinatları (SMILES ya da 3B mol dosyasından)
+    const E = engine();
+    const input = p.SMILES || (entry.format === 'sdf' ? entry.data : null);
+    if (E && input) {
+      try {
+        const mb = await E.depict2D(input);
+        if (/V2000/.test(mb)) return (entry.data2d = mb);
+      } catch {
+        /* izdüşüme düş */
+      }
+    }
+    if (p.SMILES) {
+      const text = await fetch2D(`${CACTUS}/${encodeURIComponent(p.SMILES)}/file?format=sdf`);
+      if (text) return (entry.data2d = text);
     }
     return null;
   }
 
   M3D.Sources = {
-    load2D,
+    load2D, ensure3D, localStructure, ChemText,
     resolve, autocomplete, loadFile, fromText, loadCID, loadName, loadSmiles, loadPDB, loadLigand,
     lookupDict, normalizeKey, looksLikeSmiles, LookupError, isAbort,
   };

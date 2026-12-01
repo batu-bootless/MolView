@@ -162,12 +162,20 @@
     }
   }
 
+  // 2B çizim içeren mol/SDF dosyaları yerelde 3B'ye çevrilir (kimya motoru)
+  async function showEntry(entry) {
+    if (Sources.ChemText.isFlat(entry.data) && entry.format === 'sdf') {
+      setBusy(true, '2B çizimden 3B yapı hesaplanıyor…');
+      entry = await Sources.ensure3D(entry);
+    }
+    show(entry, null);
+  }
+
   async function loadFile(file) {
     if (!file) return;
     setBusy(true, 'Dosya okunuyor…');
     try {
-      const entry = await Sources.loadFile(file);
-      show(entry, null);
+      await showEntry(await Sources.loadFile(file));
     } catch (e) {
       toast(e.message || 'Dosya okunamadı.', 'error');
     } finally {
@@ -175,11 +183,13 @@
     }
   }
 
-  function showText(name, text) {
+  async function showText(name, text) {
     try {
-      show(Sources.fromText(name, text), null);
+      await showEntry(Sources.fromText(name, text));
     } catch (e) {
       toast(e.message || 'Dosya okunamadı.', 'error');
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -263,6 +273,7 @@
       els.input.value = /^(cid|pdb|ligand):/i.test(query) ? shown : entry.meta.label || query;
       addRecent(shown, query);
     }
+    applyPendingHighlight();
   }
 
   /* ---------- Bilgi paneli ---------- */
@@ -296,6 +307,8 @@
     generated: 'PubChem\'de 3B konformer yok; koordinatlar NCI CACTUS ile üretildi.',
     '2d': 'Bu bileşik için 3B koordinat bulunamadı; düzlemsel (2B) yapı gösteriliyor.',
     ideal: 'RCSB Kimyasal Bileşen Sözlüğü\'ndeki ideal 3B koordinatlar.',
+    local: '3B koordinatlar bu bilgisayarda hesaplandı (OpenChemLib konformer üreteci, MMFF94s+ kuvvet alanıyla küçültüldü).',
+    'local-2d': 'Dosyadaki 2B çizimden 3B yapı hesaplandı (OpenChemLib, MMFF94s+). 2B formül görünümünde dosyadaki çizim kullanılır.',
   };
 
   function lipinski(p) {
@@ -365,7 +378,7 @@
       html += `
         <div class="info-head">
           <div class="eyebrow">${eyebrow}${m.offline ? ' · <span class="offline">çevrimdışı kopya</span>' : ''}</div>
-          <h2>${esc(title)}</h2>
+          <h2${title === p.SMILES ? ' class="smiles-title"' : ''}>${esc(title)}</h2>
           ${m.label && m.title && m.label !== m.title ? `<p class="subtitle">${esc(m.title)}</p>` : ''}
           ${formula ? `<div class="formula">${formulaHTML(formula)}</div>` : ''}
         </div>
@@ -384,6 +397,15 @@
         ${p.IUPACName ? `<div class="block"><div class="block-label">IUPAC adı</div><div class="iupac">${esc(p.IUPACName)}</div></div>` : ''}
         ${p.SMILES ? `<div class="block"><div class="block-label">SMILES <button type="button" class="link-btn" data-copy="${esc(p.SMILES)}">Kopyala</button></div><code class="smiles">${esc(p.SMILES)}</code></div>` : ''}
         ${lipinski(p)}
+        ${chemInput() && Engine ? `
+        <div class="info-actions">
+          <button type="button" class="btn ghost small" data-similar title="Kütüphanede bu moleküle en çok benzeyenler (Tanimoto)">Benzer moleküller</button>
+          <button type="button" class="btn ghost small" data-substruct title="Kütüphanede bu yapıyı parça olarak içerenler">Bu yapıyı içerenler</button>
+        </div>
+        <details class="desc rd-props" id="rd-props"${p.XLogP === undefined && p.TPSA === undefined ? ' open' : ''}>
+          <summary>Hesaplanan özellikler <span class="muted">(RDKit)</span></summary>
+          <div class="rd-body"><p class="note">Hesaplanıyor…</p></div>
+        </details>` : ''}
         ${m.conformer ? `<p class="note">${esc(CONFORMER_NOTE[m.conformer] || '')}</p>` : ''}
         ${m.description ? `<details class="desc"><summary>Açıklama <span class="muted">(${esc(m.description.source || 'PubChem')}, İngilizce)</span></summary><p>${esc(m.description.text)}</p></details>` : ''}`;
     }
@@ -391,9 +413,74 @@
       html += `<a class="ext-link" href="${esc(m.url)}" target="_blank" rel="noopener">${esc(m.source)} sayfasında aç ↗</a>`;
     }
     els.info.innerHTML = html;
+    fillDescriptors();
+  }
+
+  /* ---------- Kimya motoru: hesaplanan özellikler ---------- */
+  const Engine = M3D.ChemEngine && M3D.ChemEngine.available() ? M3D.ChemEngine : null;
+
+  // Motorun okuyabileceği girdi: SMILES ya da (SDF ise) 3B mol dosyası
+  function chemInput() {
+    if (!current || current.info.isMacro) return null;
+    const { entry } = current;
+    const p = entry.meta.props || {};
+    return p.SMILES || (entry.format === 'sdf' ? entry.data : null);
+  }
+
+  async function fillDescriptors() {
+    const box = $('#rd-props .rd-body');
+    const input = chemInput();
+    if (!box || !Engine || !input) return;
+    const entry = current.entry;
+    let d;
+    try {
+      d = await Engine.descriptors(input);
+    } catch (e) {
+      if (current && current.entry === entry) box.innerHTML = `<p class="note">Hesaplanamadı: ${esc(e.message)}</p>`;
+      return;
+    }
+    if (!current || current.entry !== entry || !box.isConnected) return;
+    current.descriptors = d;
+    const p = entry.meta.props || {};
+    const n = (x, k = 2) => (x === null || x === undefined ? '' : num(x, k));
+    box.innerHTML = `
+      <dl class="props">
+        ${prop('Mol kütlesi', n(d.mw), 'g/mol')}
+        ${prop('Tam kütle', n(d.exactMass, 4), 'Da')}
+        ${prop('logP (Crippen)', n(d.logP))}
+        ${prop('Molar refraktivite', n(d.mr, 1))}
+        ${prop('TPSA', n(d.tpsa, 1), 'Å²')}
+        ${prop('H-bağı verici', d.hbd)}
+        ${prop('H-bağı alıcı', d.hba)}
+        ${prop('Dönebilen bağ', d.rotatable)}
+        ${prop('Ağır atom', d.heavyAtoms)}
+        ${prop('Halka', d.rings)}
+        ${prop('Aromatik halka', d.aromaticRings)}
+        ${prop('Heterohalka', d.heterocycles)}
+        ${prop('Fsp³', n(d.fsp3))}
+        ${prop('Stereomerkez', d.stereocenters)}
+      </dl>
+      ${p.HBondDonorCount === undefined ? lipinski({ MolecularWeight: d.mw, XLogP: d.logP, HBondDonorCount: d.hbd, HBondAcceptorCount: d.hba }) : ''}
+      ${!p.SMILES && d.smiles ? `<div class="block"><div class="block-label">SMILES <button type="button" class="link-btn" data-copy="${esc(d.smiles)}">Kopyala</button></div><code class="smiles">${esc(d.smiles)}</code></div>` : ''}
+      ${!p.InChIKey && d.inchikey ? `<div class="block"><div class="block-label">InChIKey</div><code class="smiles">${esc(d.inchikey)}</code></div>` : ''}
+      <p class="note">RDKit ile hesaplandı; PubChem değerlerinden (XLogP3 vb.) yöntem farkı kadar ayrılabilir.</p>`;
   }
 
   els.info.addEventListener('click', async (e) => {
+    if (e.target.closest('[data-similar]')) {
+      const input = (current.descriptors && current.descriptors.smiles) || chemInput();
+      StructSearch.run('sim', input, { label: current.entry.meta.label || current.entry.meta.title, exclude: current.key });
+      return;
+    }
+    if (e.target.closest('[data-substruct]')) {
+      const input = (current.descriptors && current.descriptors.smiles) || (current.entry.meta.props || {}).SMILES;
+      if (!input) {
+        toast('Bu yapının SMILES gösterimi henüz hesaplanmadı; birazdan tekrar deneyin.', 'error');
+        return;
+      }
+      StructSearch.run('sub', input, { label: current.entry.meta.label || current.entry.meta.title });
+      return;
+    }
     const lig = e.target.closest('[data-ligand]');
     if (lig) {
       viewer.focusLigand(lig.dataset.ligand);
@@ -973,8 +1060,189 @@
 
   function markActiveLibraryItem() {
     const key = current && current.key;
-    $$('.lib-item', els.library).forEach((b) => b.classList.toggle('active', !!key && b.dataset.key === key));
+    $$('.lib-item', $('#library-panel')).forEach((b) => b.classList.toggle('active', !!key && b.dataset.key === key));
   }
+
+  /* ---------- Yapı araması: alt yapı (SMILES/SMARTS) ve benzerlik (Morgan + Tanimoto) ----------
+   * Kimya iş parçacığı kütüphanedeki küçük molekülleri (data/pack/smiles.json) ilk kullanımda dizinler. */
+  const LIB_BY_KEY = new Map();
+  for (const it of LIB_INDEX) if (!LIB_BY_KEY.has(it.q)) LIB_BY_KEY.set(it.q, it);
+
+  const SS_EXAMPLES = [
+    ['Benzen halkası', 'c1ccccc1'],
+    ['Karboksilik asit', 'C(=O)[OX2H1,OX1-]'],
+    ['Ester', '[#6][CX3](=O)[OX2][#6]'],
+    ['Amit', '[NX3][CX3]=O'],
+    ['Primer amin', '[NX3;H2;!$(NC=O)][#6]'],
+    ['Fenol', 'c[OX2H]'],
+    ['Aldehit', '[CX3H1](=O)[#6]'],
+    ['Keton', '[#6][CX3](=O)[#6]'],
+    ['İndol', 'c1ccc2[nH]ccc2c1'],
+    ['Pürin', 'c1ncc2nc[nH]c2n1'],
+    ['β-Laktam', 'O=C1CCN1'],
+    ['Steroid iskeleti', '[#6]1~[#6]~[#6]~[#6]2~[#6](~[#6]~1)~[#6]~[#6]~[#6]1~[#6]~2~[#6]~[#6]~[#6]2~[#6]~[#6]~[#6]~[#6]~1~2'],
+    ['Fosfat', 'P(=O)(O)O'],
+    ['Sülfonamit', 'S(=O)(=O)N'],
+  ];
+  const SS_HELP = {
+    sub: 'Sorgudaki parçayı içeren kütüphane molekülleri listelenir. Açtığınız molekülde eşleşen atomlar 3B\'de mor kabukla vurgulanır.',
+    sim: 'Morgan parmak izi (yarıçap 2) ile Tanimoto benzerliği: en benzer 50 molekül (%30 ve üstü).',
+  };
+
+  let pendingHL = null; // { key, query }: açılınca vurgulanacak arama eşleşmesi
+  async function applyPendingHighlight() {
+    $('#ss-clear-hl').hidden = true;
+    const hl = pendingHL;
+    pendingHL = null;
+    if (!hl || !Engine || !current || current.key !== hl.key || current.entry.format !== 'sdf') return;
+    const entry = current.entry;
+    try {
+      const r = await Engine.matchAtoms(entry.data, hl.query);
+      if (!current || current.entry !== entry) return;
+      if (viewer.setHighlight(r.atoms)) $('#ss-clear-hl').hidden = false;
+    } catch {
+      /* eşleşme bulunamazsa vurgusuz gösterilir */
+    }
+  }
+
+  const StructSearch = (() => {
+    const input = $('#ss-query');
+    const status = $('#ss-status');
+    const results = $('#ss-results');
+    let mode = 'sub';
+    let last = null; // son başarılı arama { mode, query }
+    let epoch = 0;
+    let warmed = false;
+
+    function setTab(tab) {
+      $$('[data-tab]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === tab)));
+      $('#pane-library').hidden = tab !== 'library';
+      $('#pane-search').hidden = tab !== 'search';
+      if (tab === 'search') warm();
+    }
+
+    function setMode(m) {
+      mode = m;
+      $$('[data-ssmode]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.ssmode === m)));
+      $('#ss-help').textContent = SS_HELP[m];
+      input.placeholder = m === 'sub' ? 'SMILES ya da SMARTS (ör. c1ccccc1)' : 'SMILES (ör. CC(=O)Oc1ccccc1C(=O)O)';
+    }
+
+    function warm() {
+      if (warmed) return;
+      if (!Engine) {
+        status.textContent = 'Yapı araması bu ortamda kullanılamıyor (kimya motoru yüklenemedi).';
+        return;
+      }
+      warmed = true;
+      const my = epoch;
+      if (!last) status.textContent = 'Arama dizini hazırlanıyor (ilk kullanımda bir kez, birkaç saniye)…';
+      Engine.warm(true)
+        .then((r) => {
+          if (my === epoch && !last) status.textContent = `${num(r.size, 0)} küçük molekül aranmaya hazır.`;
+        })
+        .catch((e) => {
+          warmed = false;
+          if (my === epoch) status.textContent = `Kimya motoru başlatılamadı: ${e.message}`;
+        });
+    }
+
+    function reveal() {
+      if (window.matchMedia('(max-width: 1180px)').matches) document.body.classList.add('lib-open');
+      else if (document.body.classList.contains('lib-collapsed')) {
+        document.body.classList.remove('lib-collapsed');
+        requestAnimationFrame(() => viewer.v.resize());
+      }
+    }
+
+    async function run(m, query, { label = '', exclude = null } = {}) {
+      query = String(query || '').trim();
+      setTab('search');
+      setMode(m);
+      reveal();
+      if (!query) {
+        status.textContent = 'Bir SMILES ya da SMARTS sorgusu yazın.';
+        input.focus();
+        return;
+      }
+      input.value = Sources.ChemText.isMolblock(query) ? '' : query;
+      if (!Engine) return;
+      const my = ++epoch;
+      results.innerHTML = '';
+      status.textContent = m === 'sub' ? 'Aranıyor…' : 'Benzerlik hesaplanıyor…';
+      try {
+        let r = m === 'sub' ? await Engine.substructure(query, 300) : await Engine.similar(query, { top: 51, min: 0.3 });
+        if (m === 'sim') {
+          // Bilgi kartından açıldıysa molekülün kendisi listelenmez
+          const self = exclude ? r.hits.filter((h) => h.key === exclude).length : 0;
+          r = { total: r.total - self, hits: r.hits.filter((h) => h.key !== exclude).slice(0, 50) };
+        }
+        if (my !== epoch) return;
+        last = { mode: m, query };
+        render(r, m, label);
+      } catch (e) {
+        if (my === epoch) status.textContent = e.message;
+      }
+    }
+
+    function render(r, m, label) {
+      const n = r.hits.length;
+      const what = label ? ` · ${label}` : '';
+      status.textContent = r.total
+        ? `${num(r.total, 0)} sonuç${r.total > n ? ` · ilk ${n} gösteriliyor` : ''}${what}`
+        : `Kütüphanede eşleşen molekül yok${what}.`;
+      results.innerHTML = `<ul>${r.hits
+        .map((h) => {
+          const it = LIB_BY_KEY.get(h.key);
+          const name = it ? it.tr : h.key;
+          const hint = m === 'sim' ? `%${Math.round(h.score * 100)}` : it ? M3D.LIBRARY[it.ci].title : '';
+          return `<li><button type="button" class="lib-item" data-key="${esc(h.key)}" data-q="${esc(name)}"${m === 'sim' ? ` title="Tanimoto benzerliği ${num(h.score, 2)}"` : ''}>
+            <span class="lib-name">${esc(name)}</span><span class="lib-hint${m === 'sim' ? ' score' : ''}">${esc(hint)}</span></button></li>`;
+        })
+        .join('')}</ul>`;
+      markActiveLibraryItem();
+    }
+
+    $$('[data-tab]').forEach((b) => b.addEventListener('click', () => setTab(b.dataset.tab)));
+    $$('[data-ssmode]').forEach((b) =>
+      b.addEventListener('click', () => {
+        setMode(b.dataset.ssmode);
+        if (input.value.trim()) run(mode, input.value);
+      }),
+    );
+    $('#ss-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      run(mode, input.value);
+    });
+    $('#ss-examples').innerHTML = SS_EXAMPLES.map(([t, q]) => `<button type="button" class="chip" data-smarts="${esc(q)}" title="${esc(q)}">${esc(t)}</button>`).join('');
+    $('#ss-examples').addEventListener('click', (e) => {
+      const b = e.target.closest('[data-smarts]');
+      if (b) run('sub', b.dataset.smarts, { label: b.textContent });
+    });
+    $('#ss-use-current').addEventListener('click', () => {
+      const q = current && ((current.descriptors && current.descriptors.smiles) || (current.entry.meta.props || {}).SMILES);
+      if (!q) {
+        toast(current && current.info.isMacro ? 'Yapı araması küçük moleküller içindir.' : 'Açık molekülün SMILES gösterimi yok.', 'error');
+        return;
+      }
+      input.value = q;
+      input.focus();
+    });
+    $('#ss-clear-hl').addEventListener('click', () => {
+      viewer.setHighlight(null);
+      $('#ss-clear-hl').hidden = true;
+    });
+    results.addEventListener('click', (e) => {
+      const b = e.target.closest('.lib-item');
+      if (!b) return;
+      pendingHL = last && last.mode === 'sub' ? { key: b.dataset.key, query: last.query } : null;
+      els.mode.value = 'auto';
+      loadQuery(b.dataset.key, 'auto', b.dataset.q);
+      document.body.classList.remove('lib-open');
+    });
+    setMode('sub');
+    return { run, setTab };
+  })();
 
   /* ---------- Son açılanlar (yalnızca bu tarayıcıda) ---------- */
   const RECENT_KEY = 'molview.recent';

@@ -176,6 +176,7 @@
 
   const MEASURE_NEED = { distance: 2, angle: 3, dihedral: 4 };
   const MEASURE_COLOR = '#f59e0b';
+  const HIGHLIGHT_COLOR = '#7c3aed'; // yapı araması eşleşmeleri (CPK renkleriyle karışmaz)
 
   class MolViewer {
     constructor(el, callbacks = {}) {
@@ -189,6 +190,8 @@
       this.surf = { id: null, key: null, token: 0 };
       this.pocketKeys = null;
       this.measure = { mode: null, picks: [], pickShapes: [], items: [], seq: 0 };
+      this.highlight = null;
+      this.hlShapes = [];
       if (typeof ResizeObserver !== 'undefined') {
         new ResizeObserver(() => {
           this.v.resize();
@@ -207,6 +210,8 @@
       this.surf = { id: null, key: null, token: this.surf.token + 1 };
       this.pocketKeys = null;
       this.measure = { mode: this.measure.mode, picks: [], pickShapes: [], items: [], seq: 0 };
+      this.highlight = null;
+      this.hlShapes = [];
 
       this.model = v.addModel(entry.data, entry.format, { keepH: true });
       const atoms = this.model.selectedAtoms({});
@@ -258,7 +263,40 @@
       if (styleKeys.some(changed)) this.applyStyle();
       if (['labels', 'showH', 'showWater', 'rep', 'ligands'].some(changed)) this.applyLabels();
       if (['surface', 'surfaceOpacity', 'color', 'uniformColor', 'showH'].some(changed)) this.applySurface();
+      if (this.highlight && ['rep', 'showH'].some(changed)) this.drawHighlight();
       this.v.render();
+    }
+
+    /* ----- Vurgulama: yapı araması eşleşen atomları yarı saydam mor kabukla gösterir ----- */
+    setHighlight(indices) {
+      this.highlight = indices && indices.length ? new Set(indices) : null;
+      this.drawHighlight();
+      this.v.render();
+      return this.highlight ? this.highlight.size : 0;
+    }
+
+    drawHighlight() {
+      const v = this.v;
+      for (const sh of this.hlShapes) v.removeShape(sh);
+      this.hlShapes = [];
+      if (!this.highlight || !this.model) return;
+      const atoms = this.model.selectedAtoms({}).filter((a) => this.highlight.has(a.index) && this.isVisible(a));
+      const vdw = this.effectiveRep() === 'spacefill';
+      const byIndex = new Map(atoms.map((a) => [a.index, a]));
+      for (const a of atoms) {
+        const h = isHydrogen(a);
+        const radius = vdw ? (h ? 1.35 : 1.95) : h ? 0.36 : 0.56;
+        this.hlShapes.push(v.addSphere({ center: pt(a), radius, color: HIGHLIGHT_COLOR, opacity: 0.5 }));
+      }
+      if (!vdw) {
+        for (const a of atoms) {
+          for (const j of a.bonds || []) {
+            const b = byIndex.get(j);
+            if (!b || j < a.index) continue;
+            this.hlShapes.push(v.addCylinder({ start: pt(a), end: pt(b), radius: 0.3, color: HIGHLIGHT_COLOR, opacity: 0.5, fromCap: 1, toCap: 1 }));
+          }
+        }
+      }
     }
 
     effectiveRep() {

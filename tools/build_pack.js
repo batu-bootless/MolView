@@ -295,6 +295,7 @@ async function main() {
   const bytes = fs.readdirSync(OUT).reduce((s, f) => s + fs.statSync(path.join(OUT, f)).size, 0);
   console.log(`\n${records.length}/${unique.length} yapı, ${failed} hata, ${shardNo} parça, ${(bytes / 1048576).toFixed(1)} MB`);
   console.log('Koordinat kaynağı:', JSON.stringify(conformers));
+  require('./build_smiles').buildSmilesIndex(); // yapı araması dizini (data/pack/smiles.json)
   if (failed) process.exitCode = 1;
 }
 

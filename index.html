@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>MolView</title>
 <meta name="description" content="Organik kimya ve biyokimya için 3 boyutlu molekül görüntüleyici: PubChem ve Protein Data Bank'tan yapı arayın, döndürün, ölçün.">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; worker-src 'self' blob:; connect-src 'self' https://pubchem.ncbi.nlm.nih.gov https://files.rcsb.org https://data.rcsb.org https://cactus.nci.nih.gov">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; worker-src 'self' blob:; connect-src 'self' https://pubchem.ncbi.nlm.nih.gov https://files.rcsb.org https://data.rcsb.org https://cactus.nci.nih.gov">
 <link rel="stylesheet" href="css/fonts.css">
 <link rel="stylesheet" href="css/style.css">
 </head>
@@ -45,13 +45,42 @@
     </div>
   </header>
 
-  <aside class="panel panel-left" id="library-panel" aria-label="Örnek kütüphanesi">
-    <div class="panel-head">
-      <h2 class="panel-title">Örnek kütüphanesi <span id="library-count" class="lib-count"></span></h2>
-      <input id="library-filter" type="search" placeholder="Kütüphanede süz…" aria-label="Kütüphanede süz">
+  <aside class="panel panel-left" id="library-panel" aria-label="Kütüphane ve yapı araması">
+    <div class="panel-tabs" role="tablist" aria-label="Sol panel">
+      <button type="button" role="tab" id="tab-library" data-tab="library" aria-selected="true" aria-controls="pane-library">Kütüphane</button>
+      <button type="button" role="tab" id="tab-search" data-tab="search" aria-selected="false" aria-controls="pane-search">Yapı ara</button>
     </div>
-    <div id="recent" class="recent" hidden></div>
-    <nav id="library" class="library"></nav>
+
+    <div id="pane-library" role="tabpanel" aria-labelledby="tab-library">
+      <div class="panel-head">
+        <h2 class="panel-title">Örnek kütüphanesi <span id="library-count" class="lib-count"></span></h2>
+        <input id="library-filter" type="search" placeholder="Kütüphanede süz…" aria-label="Kütüphanede süz">
+      </div>
+      <div id="recent" class="recent" hidden></div>
+      <nav id="library" class="library"></nav>
+    </div>
+
+    <div id="pane-search" role="tabpanel" aria-labelledby="tab-search" hidden>
+      <div class="panel-head">
+        <h2 class="panel-title">Yapı araması</h2>
+        <div class="seg ss-mode" id="ss-mode">
+          <button type="button" data-ssmode="sub" aria-pressed="true" title="Sorgudaki parçayı içeren kütüphane molekülleri">Alt yapı</button>
+          <button type="button" data-ssmode="sim" aria-pressed="false" title="Morgan parmak izi ile en benzer moleküller (Tanimoto)">Benzerlik</button>
+        </div>
+        <form id="ss-form" class="ss-form" autocomplete="off">
+          <input id="ss-query" type="search" class="mono" placeholder="SMILES ya da SMARTS" spellcheck="false" aria-label="Arama sorgusu (SMILES ya da SMARTS)">
+          <button type="submit" class="btn primary small">Ara</button>
+        </form>
+        <div class="ss-tools">
+          <button type="button" class="link-btn" id="ss-use-current">Açık molekülü sorgu yap</button>
+          <button type="button" class="link-btn" id="ss-clear-hl" hidden>Vurguyu kaldır</button>
+        </div>
+        <p class="ss-help" id="ss-help"></p>
+        <div class="chips ss-examples" id="ss-examples"></div>
+      </div>
+      <p id="ss-status" class="lib-results-count" role="status" aria-live="polite"></p>
+      <div id="ss-results" class="lib-results"></div>
+    </div>
   </aside>
   <div id="lib-scrim" class="scrim"></div>
 
@@ -240,6 +269,7 @@
 <script src="js/data/library.js"></script>
 <script src="js/data/library-ext.js"></script>
 <script src="js/data/chem.js"></script>
+<script src="js/chem-engine.js"></script>
 <script src="js/sources.js"></script>
 <script src="js/viewer.js"></script>
 <script src="js/formula2d.js"></script>
