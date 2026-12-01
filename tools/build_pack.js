@@ -207,7 +207,18 @@ async function main() {
   const queries = [];
   for (const cat of M3D.LIBRARY) for (const g of cat.groups) for (const it of g.items) queries.push(it[1]);
   for (const q of Object.values(M3D.EXTRA_SYNONYMS)) queries.push(q);
-  const unique = [...new Set(queries)];
+  // Toplu eklenen PDB yapıları (07-toplu.txt) pakete girmez, RCSB'den çevrimiçi yüklenir:
+  // hepsini gömmek .exe'yi ~100 MB büyütürdü. Elle seçilen 129 yapı pakette kalır.
+  const bulkFile = path.join(__dirname, 'library_src/07-toplu.txt');
+  const onlineOnly = new Set();
+  if (fs.existsSync(bulkFile)) {
+    for (const line of fs.readFileSync(bulkFile, 'utf8').split('\n')) {
+      const q = line.split('|')[0].trim();
+      if (/^pdb:/i.test(q)) onlineOnly.add(q);
+    }
+  }
+  const unique = [...new Set(queries)].filter((q) => !onlineOnly.has(q));
+  if (onlineOnly.size) console.log(`Çevrimiçi yüklenecek (pakete girmeyen) PDB: ${onlineOnly.size}`);
   await batchPubChem(unique.filter((q) => /^cid:\d+$/i.test(q)).map((q) => Number(q.slice(4))));
 
   const records = [];

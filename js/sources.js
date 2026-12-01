@@ -406,10 +406,10 @@
 
   const PREFIXES = { pdb: 'pdb', cid: 'cid', smiles: 'smiles', ligand: 'ligand', name: 'name', ad: 'name' };
 
-  async function resolve(input, mode = 'auto', { signal } = {}) {
+  async function resolve(input, mode = 'auto', { signal, label: forcedLabel } = {}) {
     let q = String(input || '').trim();
     if (!q) throw new LookupError('Bir molekül adı, SMILES veya PDB kimliği yazın.');
-    let label = null;
+    let label = forcedLabel || null;
 
     const pre = q.match(/^(pdb|cid|smiles|ligand|name|ad)\s*:\s*(.+)$/i);
     if (pre) {
@@ -420,7 +420,7 @@
     if (mode === 'auto' || mode === 'name') {
       const hit = lookupDict(q);
       if (hit) {
-        label = hit.label;
+        label = label || hit.label;
         const sub = hit.query.match(/^(pdb|ligand|cid):(.+)$/i);
         if (sub) {
           mode = sub[1].toLowerCase();

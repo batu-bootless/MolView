@@ -7,7 +7,7 @@ Bir molekülün Türkçe ya da İngilizce adını, SMILES gösterimini veya PDB 
 ## Özellikler (v0.2)
 
 - **Arama:** Türkçe ad sözlüğü (kafein, glikoz, hemoglobin…), PubChem adı, SMILES, PubChem CID, PDB kimliği, RCSB ligand kodu (`ligand:HEM`). Yazarken öneri listesi.
-- **Örnek kütüphanesi:** 2903 yapı, 8 kategori: organik kimya (683), biyokimya (441), doğal ürünler (423), gıda kimyası ve E kodları (204), tarım ve çevre kimyası (270), ilaçlar (486), ATC sınıflamalı ilaç rehberi (267) ve protein / nükleik asit yapıları (129). Hepsi **internetsiz** açılır (`data/pack`, 15 MB).
+- **Örnek kütüphanesi:** 10.442 yapı, 8 kategori: organik kimya (2092), biyokimya (2133), doğal ürünler (1038), gıda kimyası (1030), tarım ve çevre kimyası (1030), ilaçlar (1039), ATC sınıflamalı ilaç rehberi (1030) ve protein / nükleik asit yapıları (1050). Küçük moleküllerin hepsi ve elle seçilmiş 129 PDB yapısı **internetsiz** açılır (`data/pack`); toplu eklenen PDB yapıları RCSB'den çevrimiçi yüklenir.
 - **Gösterim:** top-çubuk, çubuk, tel, Van der Waals, kurdele, kurdele + yan zincir, omurga izi.
 - **Renklendirme:** element (CPK), ikincil yapı, zincir, amino asit türü, polarite, hidrofobiklik (Kyte–Doolittle), B-faktörü, gökkuşağı, tek renk. Her şema için lejant.
 - **Yüzeyler:** Van der Waals, çözücü erişilebilir (SAS), moleküler (SES), opaklık ayarı.
@@ -55,6 +55,7 @@ npm run build:pack
 | Komut | Ne yapar |
 |---|---|
 | `npm run vendor` | 3Dmol.js ve yazı tiplerini `vendor/` ve `assets/fonts/` içine kopyalar (bağımlılık sürümü değişince) |
+| `npm run fetch:bulk` | Büyük ölçekli genişletme: PubChem bilgi başlıkları (gıda katkı sınıfları, tarım kimyasalları, pestisitler…), Wikidata (HMDB, DrugBank, ATC, doğal ürünler) ve RCSB aramasından her kategoriyi hedef sayıya tamamlar; PubChem literatür sayısına göre sıralar → `tools/library_src/07-toplu.txt` |
 | `npm run fetch:wikidata` | Wikidata'dan ATC ilaçları, E kodları ve kimyasal sınıfları çekip `tools/library_src/06-wikidata.txt` dosyasını üretir |
 | `npm run build:library` | `tools/library_src/*.txt` listelerinden `js/data/library-ext.js` dosyasını üretir (PubChem'de doğrular, tekrarları ayıklar, Türkçe adları belirler) |
 | `npm run build:pack` | Kütüphanedeki tüm yapıları indirip çevrimdışı paketi (`data/pack`) yeniden üretir; daha önce indirilenler önbellekten okunur |

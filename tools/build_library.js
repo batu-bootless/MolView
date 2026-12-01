@@ -146,11 +146,20 @@ const WORDS = {
   metabisulfite: 'metabisülfit', nitrite: 'nitrit', chlorite: 'klorit', hypochlorite: 'hipoklorit',
   bicarbonate: 'bikarbonat', silicate: 'silikat', sulfate: 'sülfat', bisulfate: 'bisülfat',
   thiosulfate: 'tiyosülfat', peroxide: 'peroksit', hydrogen: 'hidrojen', ponceau: 'ponso',
+  // protein adlarında sık geçen kelimeler
+  chain: 'zinciri', subunit: 'alt birimi', domain: 'alanı', fragment: 'parçası', heavy: 'ağır', light: 'hafif',
+  binding: 'bağlayıcı', human: 'insan', receptor: 'reseptörü', factor: 'faktörü', complex: 'kompleksi',
+  inhibitor: 'inhibitörü', putative: 'olası', uncharacterized: 'tanımlanmamış', protein: 'protein',
+  of: '', with: 've', from: '', the: '', in: '',
 };
 
 function translitPart(s) {
   let t = s
     .replace(/qui/g, 'ki').replace(/qu/g, 'ku')
+    .replace(/sulf/g, 'sülf') // sülfat, sülfonik, sülfür
+    .replace(/^but(?=[aiy])/, 'büt') // bütan, bütil, bütirik
+    .replace(/^succ/, 'süks') // süksinik
+    .replace(/iod(?=[aeiou])/g, 'i\u0001od') // iyodo-, triiyodo-
     .replace(/ph/g, 'f')
     .replace(/thi(?=[aeou])/g, 'ti\u0001')
     .replace(/cya/g, 'si\u0001a')
@@ -173,6 +182,7 @@ function translitPart(s) {
   t = t
     .replace(/oside$/, 'ozit')
     .replace(/ose$/, 'oz')
+    .replace(/ase$/, 'az') // enzimler: kinase → kinaz, protease → proteaz
     .replace(/([aeiou])sine$/, '$1zin')
     .replace(/mide$/, 'mit')
     .replace(/ide$/, 'id')
@@ -208,7 +218,9 @@ function translit(name) {
         })
         .join('');
     })
-    .join('');
+    .join('')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
   return capitalizeTr(out);
 }
 
@@ -270,7 +282,9 @@ async function main() {
       for (const it of g.items) {
         n++;
         const m = it.query.match(/^(pdb|ligand|cid):(.+)$/i);
-        if (m && m[1].toLowerCase() === 'pdb') {
+        if (m && m[1].toLowerCase() === 'pdb' && it.file === '07-toplu.txt') {
+          it.id = `pdb:${m[2].toUpperCase()}`; // RCSB aramasından geldi: ayrıca doğrulamaya gerek yok
+        } else if (m && m[1].toLowerCase() === 'pdb') {
           const t = await checkRemote(`pdb:${m[2].toUpperCase()}`, `https://data.rcsb.org/rest/v1/core/entry/${m[2]}`);
           if (!t) failed.push(`${it.query} (RCSB'de yok)`);
           it.remoteTitle = typeof t === 'string' ? t : null;
@@ -303,6 +317,34 @@ async function main() {
   for (const c of cats) for (const g of c.groups) for (const it of g.items) if (it.id && it.id.startsWith('cid:')) cids.push(it.id.slice(4));
   const wd = await wikidataLabels(cids);
   saveCache();
+
+  // Organik Kimya'da karbon içermeyen madde kalmasın (kullanım alanından gelen inorganikler: ör. sodyum bisülfit)
+  const propsFile = path.join(CACHE_DIR, 'bulk/props.json');
+  const formulas = {};
+  if (fs.existsSync(propsFile)) {
+    for (const [c, pr] of Object.entries(JSON.parse(fs.readFileSync(propsFile, 'utf8')))) if (pr) formulas[c] = pr.MolecularFormula;
+  }
+  const orgCids = [];
+  for (const c of cats) if (c.id === 'organik') for (const g of c.groups) for (const it of g.items) if (it.id && it.id.startsWith('cid:')) orgCids.push(it.id.slice(4));
+  const missing = orgCids.filter((c) => !(c in formulas));
+  for (let i = 0; i < missing.length; i += 300) {
+    const res = await post(`${PUG}/compound/cid/property/MolecularFormula/JSON`, { cid: missing.slice(i, i + 300).join(',') });
+    if (res.ok) for (const pr of (await res.json()).PropertyTable.Properties) formulas[pr.CID] = pr.MolecularFormula;
+  }
+  let inorganic = 0;
+  for (const c of cats) {
+    if (c.id !== 'organik') continue;
+    for (const g of c.groups) {
+      for (const it of g.items) {
+        const f = it.id && it.id.startsWith('cid:') ? formulas[it.id.slice(4)] : null;
+        if (f && !/C(?![adelorsu])/.test(f)) {
+          it.id = null;
+          inorganic++;
+        }
+      }
+    }
+  }
+  if (inorganic) console.log(`Organik kimyadan çıkarılan inorganik madde: ${inorganic}`);
 
   let count = 0;
   const sources = { list: 0, wikidata: 0, auto: 0 };

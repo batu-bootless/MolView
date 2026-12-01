@@ -130,7 +130,7 @@
   let current = null;
   let loadCtrl = null;
 
-  async function loadQuery(query, mode) {
+  async function loadQuery(query, mode, label) {
     const q = String(query || '').trim();
     if (!q) {
       toast('Bir molekül adı, SMILES veya PDB kimliği yazın.', 'error');
@@ -145,11 +145,11 @@
     hideSuggestions();
     setBusy(true, 'Aranıyor…');
     try {
-      const entry = await Sources.resolve(q, mode || els.mode.value, { signal: ctrl.signal });
+      const entry = await Sources.resolve(q, mode || els.mode.value, { signal: ctrl.signal, label });
       if (ctrl.signal.aborted) return;
       setBusy(true, 'Yapı oluşturuluyor…');
       await new Promise((r) => requestAnimationFrame(() => r()));
-      show(entry, q);
+      show(entry, q, label);
     } catch (e) {
       if (Sources.isAbort(e)) return;
       console.error(e);
@@ -238,7 +238,7 @@
     requestAnimationFrame(() => viewer.v.resize());
   }
 
-  function show(entry, query) {
+  function show(entry, query, label) {
     let info;
     try {
       info = viewer.load(entry);
@@ -246,7 +246,7 @@
       toast(`Yapı okunamadı: ${e.message}`, 'error');
       return;
     }
-    current = { entry, info };
+    current = { entry, info, key: query || null };
     els.tip.hidden = true;
     renderInfo();
     renderComposition();
@@ -259,8 +259,9 @@
       else renderFormula();
     }
     if (query) {
-      els.input.value = entry.meta.label || query;
-      addRecent(entry.meta.label || entry.meta.title || query, query);
+      const shown = label || entry.meta.label || entry.meta.title || query;
+      els.input.value = /^(cid|pdb|ligand):/i.test(query) ? shown : entry.meta.label || query;
+      addRecent(shown, query);
     }
   }
 
@@ -884,47 +885,95 @@
     loadFile(e.dataTransfer.files[0]);
   });
 
-  /* ---------- Kütüphane ---------- */
+  /* ---------- Kütüphane ----------
+   * ~10.000 öğe: kategoriler açılınca yalnızca grup başlıkları, grup açılınca öğeler çizilir.
+   * Süzgeç ağacı gizler ve düz bir sonuç listesi gösterir. Öğeler kalıcı kimlikle (cid:/pdb:) yüklenir. */
+  const LIB_INDEX = [];
+  M3D.LIBRARY.forEach((cat, ci) =>
+    cat.groups.forEach((g, gi) =>
+      g.items.forEach(([tr, q, hint]) => LIB_INDEX.push({ tr, q, hint, ci, gi, norm: Sources.normalizeKey(`${tr} ${hint || ''}`) })),
+    ),
+  );
+  const itemHTML = (tr, q, hint) => `
+    <li><button type="button" class="lib-item" data-q="${esc(tr)}" data-key="${esc(q)}">
+      <span class="lib-name">${esc(tr)}</span>${hint ? `<span class="lib-hint">${esc(hint)}</span>` : ''}
+    </button></li>`;
+
   function renderLibrary() {
-    const total = M3D.LIBRARY.reduce((n, c) => n + c.groups.reduce((m, g) => m + g.items.length, 0), 0);
-    $('#library-count').textContent = `${num(total, 0)} yapı`;
-    els.library.innerHTML = M3D.LIBRARY.map((cat) => `
-      <details class="lib-cat">
-        <summary>${esc(cat.title)} <span class="muted">${cat.groups.reduce((n, g) => n + g.items.length, 0)}</span></summary>
-        ${cat.groups.map((g) => `
-          <div class="lib-group">
-            <div class="lib-group-title">${esc(g.title)}</div>
-            <ul>${g.items.map(([tr, q, hint]) => `
-              <li><button type="button" class="lib-item" data-q="${esc(tr)}" data-key="${esc(q)}" data-search="${esc(Sources.normalizeKey(`${tr} ${q} ${hint || ''} ${g.title}`))}">
-                <span class="lib-name">${esc(tr)}</span>${hint ? `<span class="lib-hint">${esc(hint)}</span>` : ''}
-              </button></li>`).join('')}
-            </ul>
-          </div>`).join('')}
-      </details>`).join('');
+    $('#library-count').textContent = `${num(LIB_INDEX.length, 0)} yapı`;
+    els.library.innerHTML =
+      M3D.LIBRARY.map((cat, ci) => `
+        <details class="lib-cat" data-ci="${ci}">
+          <summary>${esc(cat.title)} <span class="muted">${num(cat.groups.reduce((n, g) => n + g.items.length, 0), 0)}</span></summary>
+          <div class="lib-body"></div>
+        </details>`).join('') + '<div id="lib-results" class="lib-results" hidden></div>';
   }
+
+  // Kategori açılınca grup başlıkları, grup açılınca öğeler
+  els.library.addEventListener('toggle', (e) => {
+    const d = e.target;
+    if (!d.open) return;
+    if (d.classList.contains('lib-cat')) {
+      const body = d.querySelector('.lib-body');
+      if (body.childElementCount) return;
+      const cat = M3D.LIBRARY[Number(d.dataset.ci)];
+      body.innerHTML = cat.groups.map((g, gi) => `
+        <details class="lib-group" data-ci="${d.dataset.ci}" data-gi="${gi}">
+          <summary class="lib-group-title">${esc(g.title)} <span class="muted">${num(g.items.length, 0)}</span></summary>
+          <ul></ul>
+        </details>`).join('');
+    } else if (d.classList.contains('lib-group')) {
+      const ul = d.querySelector('ul');
+      if (ul.childElementCount) return;
+      const g = M3D.LIBRARY[Number(d.dataset.ci)].groups[Number(d.dataset.gi)];
+      ul.innerHTML = g.items.map(([tr, q, hint]) => itemHTML(tr, q, hint)).join('');
+      markActiveLibraryItem();
+    }
+  }, true);
 
   els.library.addEventListener('click', (e) => {
     const b = e.target.closest('.lib-item');
     if (!b) return;
     els.mode.value = 'auto';
-    loadQuery(b.dataset.q, 'auto');
+    loadQuery(b.dataset.key, 'auto', b.dataset.q);
     document.body.classList.remove('lib-open');
   });
 
+  let libFilterTimer = 0;
   els.libFilter.addEventListener('input', () => {
-    const n = Sources.normalizeKey(els.libFilter.value);
-    $$('.lib-item', els.library).forEach((b) => (b.parentElement.hidden = n && !b.dataset.search.includes(n)));
-    $$('.lib-group', els.library).forEach((g) => (g.hidden = !$$('li:not([hidden])', g).length));
-    $$('.lib-cat', els.library).forEach((c) => {
-      const any = $$('.lib-group:not([hidden])', c).length;
-      c.hidden = !any;
-      c.open = !!(n && any);
-    });
+    clearTimeout(libFilterTimer);
+    libFilterTimer = setTimeout(() => {
+      const n = Sources.normalizeKey(els.libFilter.value);
+      const box = $('#lib-results');
+      const tree = $$('.lib-cat', els.library);
+      if (n.length < 2) {
+        box.hidden = true;
+        tree.forEach((c) => (c.hidden = false));
+        return;
+      }
+      // Önce başı eşleşenler, sonra içinde geçenler
+      const starts = [];
+      const contains = [];
+      for (const it of LIB_INDEX) {
+        const i = it.norm.indexOf(n);
+        if (i === 0) starts.push(it);
+        else if (i > 0) contains.push(it);
+      }
+      const hits = starts.concat(contains);
+      const shown = hits.slice(0, 300);
+      tree.forEach((c) => (c.hidden = true));
+      box.hidden = false;
+      box.innerHTML = hits.length
+        ? `<div class="lib-results-count">${num(hits.length, 0)} sonuç${hits.length > shown.length ? ` · ilk ${shown.length} gösteriliyor` : ''}</div>
+           <ul>${shown.map((it) => itemHTML(it.tr, it.q, it.hint || M3D.LIBRARY[it.ci].title)).join('')}</ul>`
+        : '<div class="lib-results-count">Sonuç yok. Üstteki arama kutusuyla PubChem\'de arayabilirsiniz.</div>';
+      markActiveLibraryItem();
+    }, 120);
   });
 
   function markActiveLibraryItem() {
-    const label = current && current.entry.meta.label;
-    $$('.lib-item', els.library).forEach((b) => b.classList.toggle('active', !!label && b.dataset.q === label));
+    const key = current && current.key;
+    $$('.lib-item', els.library).forEach((b) => b.classList.toggle('active', !!key && b.dataset.key === key));
   }
 
   /* ---------- Son açılanlar (yalnızca bu tarayıcıda) ---------- */
@@ -955,7 +1004,7 @@
   }
   els.recent.addEventListener('click', (e) => {
     const b = e.target.closest('[data-recent]');
-    if (b) loadQuery(b.dataset.recent, 'auto');
+    if (b) loadQuery(b.dataset.recent, 'auto', b.textContent.trim());
   });
 
   /* ---------- Mobil kütüphane çekmecesi ---------- */
