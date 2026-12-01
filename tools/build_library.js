@@ -157,7 +157,7 @@ function translitPart(s) {
   let t = s
     .replace(/qui/g, 'ki').replace(/qu/g, 'ku')
     .replace(/sulf/g, 'sülf') // sülfat, sülfonik, sülfür
-    .replace(/^but(?=[aiy])/, 'büt') // bütan, bütil, bütirik
+    .replace(/^but(?=[aeiy])/, 'büt') // bütan, büten, bütil, bütirik
     .replace(/^succ/, 'süks') // süksinik
     .replace(/iod(?=[aeiou])/g, 'i\u0001od') // iyodo-, triiyodo-
     .replace(/ph/g, 'f')

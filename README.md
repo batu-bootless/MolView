@@ -38,6 +38,14 @@ npm run dist:win
 
 GitHub'a gönderilen her değişiklikte `.github/workflows/windows.yml` Windows derlemesini otomatik yapar; dosyalar Actions sekmesinde "MolView-Windows" adıyla indirilebilir. `v0.2.0` gibi bir etiket gönderildiğinde kurulum dosyaları Releases sayfasına da konur.
 
+### Testler
+
+```bash
+npm test
+```
+
+Birim testleri (`tests/unit`, Node'un yerleşik test aracı) kütüphane bütünlüğünü, 2B formül çizicisini, kaynak katmanını ve Türkçe çeviri kurallarını denetler. Uçtan uca testler (`tests/e2e`, Playwright ile gerçek Electron penceresi) uygulamayı açıp Görünüm panelindeki her denetimin görüntüyü değiştirdiğini, kütüphaneyi, 2B görünümü, dosya açmayı ve internetsiz çalışmayı sınar. Linux'ta ekran yoksa: `xvfb-run -a npm run test:e2e`. GitHub'da her gönderimde `.github/workflows/test.yml` ile otomatik çalışır.
+
 ### Kütüphaneye molekül eklemek
 
 `tools/library_src/` altındaki uygun `.txt` dosyasına bir satır ekleyin (ör. `naproxen` ya da `ibuprofen | İbuprofen | Ağrı kesici`), sonra:

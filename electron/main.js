@@ -17,6 +17,9 @@ const START_URL = `${SCHEME}://app/index.html`;
 const OPENABLE = ['pdb', 'ent', 'sdf', 'sd', 'mol', 'mol2', 'xyz', 'cif', 'mmcif', 'pqr', 'gro'];
 const MAX_FILE_BYTES = 200 * 1024 * 1024;
 
+// Testler (ve taşınabilir kurulumlar) ayrı bir kullanıcı veri klasörü kullanabilir
+if (process.env.MOLVIEW_USER_DATA) app.setPath('userData', process.env.MOLVIEW_USER_DATA);
+
 // Ekran kartı engelli/eksik bilgisayarlarda (sanal makine, Uzak Masaüstü, eski sürücü)
 // WebGL'in yazılımsal çizime (SwiftShader) düşebilmesi için. İçerik yalnızca yereldir.
 app.commandLine.appendSwitch('ignore-gpu-blocklist');

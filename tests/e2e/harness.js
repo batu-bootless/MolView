@@ -1,0 +1,63 @@
+/* E2E yardımcıları: MolView masaüstü uygulamasını Playwright ile başlatır ve sürer. */
+'use strict';
+const path = require('path');
+const crypto = require('crypto');
+const fs = require('fs');
+const os = require('os');
+const { _electron: electron } = require('playwright-core');
+
+const ROOT = path.join(__dirname, '..', '..');
+const ELECTRON = require(path.join(ROOT, 'node_modules/electron'));
+const IGNORED_CONSOLE = /GL Driver|GPU stall|Autofill|DevTools/;
+
+async function launch({ offline = false, args = [] } = {}) {
+  // Her çalıştırma temiz bir kullanıcı veri klasörüyle başlar (son açılanlar, ayarlar, tek örnek kilidi)
+  const userData = fs.mkdtempSync(path.join(os.tmpdir(), 'molview-userdata-'));
+  const app = await electron.launch({
+    executablePath: ELECTRON,
+    args: ['--no-sandbox', ROOT, ...args],
+    cwd: ROOT,
+    env: { ...process.env, MOLVIEW_TEST: '1', MOLVIEW_USER_DATA: userData },
+  });
+  app.on('close', () => fs.rmSync(userData, { recursive: true, force: true }));
+  if (offline) {
+    // İnternet yokmuş gibi: bütün http(s) istekleri iptal edilir (uygulama dosyaları molview:// ile gelir)
+    await app.evaluate(({ session }) => {
+      session.defaultSession.webRequest.onBeforeRequest({ urls: ['http://*/*', 'https://*/*'] }, (_d, cb) => cb({ cancel: true }));
+    });
+  }
+  const win = await app.firstWindow();
+  const errors = [];
+  win.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
+  win.on('console', (m) => {
+    if (m.type() === 'error' && !IGNORED_CONSOLE.test(m.text())) errors.push(`console: ${m.text()}`);
+  });
+  return { app, win, errors };
+}
+
+const lower = (s) => String(s).toLocaleLowerCase('tr');
+
+async function waitForTitle(win, text, timeout = 60000) {
+  await win.waitForFunction(
+    (t) => (document.querySelector('#info h2')?.textContent || '').toLocaleLowerCase('tr').includes(t),
+    lower(text),
+    { timeout },
+  );
+}
+
+async function idle(win) {
+  await win.waitForFunction(() => document.querySelector('#loading').hidden, null, { timeout: 90000 });
+}
+
+async function search(win, query) {
+  await win.fill('#search-input', query);
+  await win.press('#search-input', 'Enter');
+}
+
+// Sahne alanının kırpılmış görüntüsü: öğe görüntüsü "durgunluk" bekler, molekül dönerken bu hiç olmaz
+async function viewerHash(win) {
+  const clip = await win.locator('#viewer').boundingBox();
+  return crypto.createHash('md5').update(await win.screenshot({ clip })).digest('hex');
+}
+
+module.exports = { ROOT, launch, waitForTitle, idle, search, viewerHash };

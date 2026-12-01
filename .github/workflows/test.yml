@@ -1,0 +1,32 @@
+# Her gönderimde ve çekme isteğinde birim + uçtan uca (Electron) testleri çalıştırır.
+name: Testler
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Sanal ekran (Electron için)
+        run: sudo apt-get update && sudo apt-get install -y xvfb
+
+      - name: Bağımlılıkları kur
+        run: npm ci
+
+      - name: Birim testleri
+        run: npm run test:unit
+
+      - name: Uçtan uca testler (Electron, sanal ekranda)
+        run: xvfb-run -a -s "-screen 0 1440x900x24" npm run test:e2e

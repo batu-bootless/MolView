@@ -9,6 +9,9 @@
   "repository": "github:batu-bootless/MolView",
   "scripts": {
     "start": "electron .",
+    "test": "npm run test:unit && npm run test:e2e",
+    "test:unit": "node --test \"tests/unit/**/*.test.js\"",
+    "test:e2e": "node --test --test-concurrency=1 \"tests/e2e/**/*.spec.js\"",
     "vendor": "node tools/vendor.js",
     "fetch:bulk": "node tools/fetch_bulk.js",
     "fetch:wikidata": "node tools/fetch_wikidata.js",
@@ -19,12 +22,13 @@
     "dist:linux": "electron-builder --linux AppImage --publish never"
   },
   "devDependencies": {
-    "3dmol": "2.5.5",
     "@fontsource/ibm-plex-mono": "5.3.0",
     "@fontsource/ibm-plex-sans": "5.3.0",
     "@fontsource/sora": "5.3.0",
+    "3dmol": "2.5.5",
     "electron": "45.3.2",
-    "electron-builder": "26.18.1"
+    "electron-builder": "26.18.1",
+    "playwright-core": "^1.65.1"
   },
   "build": {
     "appId": "app.molview.desktop",

@@ -26,6 +26,9 @@ jobs:
       - name: Bağımlılıkları kur
         run: npm ci
 
+      - name: Birim testleri
+        run: npm run test:unit
+
       - name: Kurulum (.exe) ve taşınabilir sürümü derle
         run: npm run dist:win
         env:
