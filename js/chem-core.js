@@ -276,7 +276,44 @@
     }
   }
 
-  const ChemCore = { isMolblock, to3D, rdMol, descriptors, depict2D, queryMol, buildIndex, identify, tanimoto, substructure, similar, matchAtoms, FP_BYTES };
+  /**
+   * İki 3B mol dosyası arasında ağır atom eşlemesi (çakıştırma için): en büyük ortak alt yapı (MCS)
+   * bulunur, A'daki bir eşleşmeye karşı B'deki tüm simetrik eşleşmeler döner (en düşük RMSD'li seçilir).
+   * Atom sıraları dosyadaki sıradır (hidrojenler korunur), 3Dmol atom sırasıyla aynıdır.
+   */
+  function mcsMap(RD, mbA, mbB, { maxMatches = 64, timeout = 5 } = {}) {
+    const a = rdMol(RD, mbA);
+    const b = rdMol(RD, mbB);
+    if (!a || !b) {
+      if (a) a.delete();
+      if (b) b.delete();
+      throw new Error('Yapı okunamadı (çakıştırma SDF/MOL biçiminde küçük moleküller içindir).');
+    }
+    const list = new RD.MolList();
+    let q = null;
+    let aH = null;
+    let bH = null;
+    try {
+      list.append(a);
+      list.append(b);
+      const params = { Timeout: timeout, RingMatchesRingOnly: true, CompleteRingsOnly: true, AtomCompare: 'Elements', BondCompare: 'Order' };
+      const mcs = JSON.parse(RD.get_mcs_as_json(list, JSON.stringify(params)));
+      if (!mcs.smarts || mcs.numAtoms < 3) throw new Error('İki molekülün ortak alt yapısı çakıştırma için çok küçük (en az 3 atom).');
+      q = RD.get_qmol(mcs.smarts);
+      aH = rdMol(RD, mbA, { keepH: true });
+      bH = rdMol(RD, mbB, { keepH: true });
+      const ma = JSON.parse(aH.get_substruct_match(q) || '{}');
+      const mb = JSON.parse(bH.get_substruct_matches(q, JSON.stringify({ maxMatches, uniquify: false })) || '[]');
+      const listB = (Array.isArray(mb) ? mb : [mb]).map((m) => m.atoms).filter((x) => x && x.length === (ma.atoms || []).length);
+      if (!ma.atoms || !listB.length) throw new Error('Ortak alt yapı eşlenemedi.');
+      return { atoms: mcs.numAtoms, smarts: mcs.smarts, a: ma.atoms, b: listB, timedOut: !!mcs.canceled };
+    } finally {
+      for (const m of [a, b, q, aH, bH]) if (m) m.delete();
+      list.delete();
+    }
+  }
+
+  const ChemCore = { isMolblock, to3D, rdMol, descriptors, depict2D, queryMol, buildIndex, identify, tanimoto, substructure, similar, matchAtoms, mcsMap, FP_BYTES };
   root.ChemCore = ChemCore;
   if (typeof module !== 'undefined' && module.exports) module.exports = ChemCore;
 })(typeof self !== 'undefined' ? self : globalThis);

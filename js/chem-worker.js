@@ -78,6 +78,9 @@ const OPS = {
     const RD = await rdkit();
     return Core.identify(RD, await libraryIndex(), input);
   },
+  async mcsMap({ a, b }) {
+    return Core.mcsMap(await rdkit(), a, b);
+  },
   async matchAtoms({ molblock, query }) {
     return Core.matchAtoms(await rdkit(), molblock, query);
   },

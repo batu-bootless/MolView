@@ -178,6 +178,19 @@
   const MEASURE_COLOR = '#f59e0b';
   const HIGHLIGHT_COLOR = '#7c3aed'; // yapı araması eşleşmeleri (CPK renkleriyle karışmaz)
   const INTERACTION_COLORS = { hbond: '#0284c7', salt: '#db2777' };
+  // Sahnedeki ek yapıların karbon / kurdele renkleri (CPK ile karışmayan tonlar)
+  const OVERLAY_COLORS = ['#f97316', '#0ea5e9', '#a855f7', '#14b8a6', '#e11d48', '#ca8a04'];
+
+  function moveAtoms(atoms, T) {
+    const R = T.R;
+    const t = T.t;
+    for (const a of atoms) {
+      const { x, y, z } = a;
+      a.x = R[0][0] * x + R[0][1] * y + R[0][2] * z + t[0];
+      a.y = R[1][0] * x + R[1][1] * y + R[1][2] * z + t[1];
+      a.z = R[2][0] * x + R[2][1] * y + R[2][2] * z + t[2];
+    }
+  }
 
   class MolViewer {
     constructor(el, callbacks = {}) {
@@ -195,6 +208,8 @@
       this.hlShapes = [];
       this.ixShapes = [];
       this.atoms = [];
+      this.overlays = []; // sahneye eklenen yapılar: { id, entry, model, atoms, isMacro, visible, color }
+      this.ovSeq = 0;
       if (typeof ResizeObserver !== 'undefined') {
         new ResizeObserver(() => {
           this.v.resize();
@@ -216,9 +231,12 @@
       this.highlight = null;
       this.hlShapes = [];
       this.ixShapes = [];
+      this.overlays = [];
 
       this.model = v.addModel(entry.data, entry.format, { keepH: true });
       const atoms = (this.atoms = this.model.selectedAtoms({}));
+      // Çakıştırmayla taşınmış bir yapı yeniden açılırsa (etkin yapılınca) konumu korunur
+      if (entry.transform && atoms.length) moveAtoms(atoms, entry.transform);
       if (!atoms.length) {
         v.removeAllModels();
         this.model = null;
@@ -268,6 +286,7 @@
       if (['labels', 'showH', 'showWater', 'rep', 'ligands'].some(changed)) this.applyLabels();
       if (['surface', 'surfaceOpacity', 'color', 'uniformColor', 'showH'].some(changed)) this.applySurface();
       if (this.highlight && ['rep', 'showH'].some(changed)) this.drawHighlight();
+      if (changed('showH')) this.overlays.forEach((ov) => this.styleOverlay(ov));
       this.v.render();
     }
 
@@ -279,6 +298,66 @@
       this.drawHighlight();
       this.v.render();
       return this.highlight ? this.highlight.size : 0;
+    }
+
+    /* ----- Sahne: etkin yapının yanında karşılaştırma için ek yapılar ----- */
+    addOverlay(entry) {
+      if (!this.model) throw new Error('Önce bir yapı açın.');
+      const m = this.v.addModel(entry.data, entry.format, { keepH: true });
+      const atoms = m.selectedAtoms({});
+      if (!atoms.length) {
+        this.v.removeModel(m);
+        throw new Error('Dosyada okunabilir atom bulunamadı.');
+      }
+      if (entry.transform) moveAtoms(atoms, entry.transform);
+      const used = new Set(this.overlays.map((o) => o.color));
+      const color = OVERLAY_COLORS.find((c) => !used.has(c)) || OVERLAY_COLORS[this.overlays.length % OVERLAY_COLORS.length];
+      const ov = { id: ++this.ovSeq, entry, model: m, atoms, isMacro: analyze(atoms).isMacro, visible: true, color };
+      this.overlays.push(ov);
+      this.styleOverlay(ov);
+      this.v.zoomTo();
+      this.v.render();
+      return ov;
+    }
+
+    styleOverlay(ov) {
+      const m = ov.model;
+      const c = toNum(ov.color);
+      const showH = this.state.showH;
+      const colorfunc = (a) => (C.normElem(a.elem) === 'C' ? c : elementColor(C.normElem(a.elem)));
+      m.setStyle({}, {});
+      if (ov.isMacro) {
+        m.setStyle({ predicate: (a) => !a.hetflag && !isWater(a) }, { cartoon: { color: ov.color, opacity: 0.85 } });
+        m.setStyle({ predicate: (a) => a.hetflag && !isWater(a) && !isHydrogen(a) }, { stick: { radius: 0.15, colorfunc } }, true);
+      } else {
+        m.setStyle({ predicate: (a) => showH || !isHydrogen(a) }, { stick: { radius: 0.12, colorfunc }, sphere: { scale: 0.22, colorfunc } });
+      }
+    }
+
+    setOverlayVisible(id, visible) {
+      const ov = this.overlays.find((o) => o.id === id);
+      if (!ov) return;
+      ov.visible = visible;
+      if (visible) ov.model.show();
+      else ov.model.hide();
+      this.v.render();
+    }
+
+    removeOverlay(id) {
+      const i = this.overlays.findIndex((o) => o.id === id);
+      if (i < 0) return;
+      this.v.removeModel(this.overlays[i].model);
+      this.overlays.splice(i, 1);
+      this.v.render();
+    }
+
+    /** Ek yapının atomlarını katı dönüşümle taşır (çakıştırma) ve yeniden çizer. */
+    transformOverlay(id, T) {
+      const ov = this.overlays.find((o) => o.id === id);
+      if (!ov) return;
+      moveAtoms(ov.atoms, T);
+      this.styleOverlay(ov);
+      this.v.render();
     }
 
     /* ----- Etkileşim çizgileri (H-bağı, tuz köprüsü): kesikli silindirler ----- */
@@ -303,7 +382,7 @@
       const idx = atoms.map((a) => a.index);
       this.setHighlight(idx);
       // Çevresiyle birlikte (8 Å) göster: tek kalıntıya yapışık yakınlaşma yönü kaybettirir
-      if (zoom && idx.length) this.v.zoomTo({ within: { distance: 8, sel: { index: idx } } }, 600);
+      if (zoom && idx.length) this.v.zoomTo({ model: this.model, within: { distance: 8, sel: { model: this.model, index: idx } } }, 600);
     }
 
     drawHighlight() {
@@ -405,7 +484,11 @@
       const I = this.info;
       const vis = (a) => this.isVisible(a);
       const rep = this.effectiveRep();
-      v.setStyle({}, {});
+      // Yalnızca birincil (etkin) model: sahnedeki ek yapıların kendi biçimi var
+      const M = this.model;
+      const set = (sel, style) => M.setStyle(sel, style);
+      const add = (sel, style) => M.setStyle(sel, style, true);
+      set({}, {});
 
       if (POLYMER_REPS.has(rep)) {
         const cartoon = { ...this.colorSpec('cartoon') };
@@ -413,35 +496,35 @@
           cartoon.style = 'trace';
           cartoon.thickness = 0.4;
         }
-        v.setStyle({ predicate: (a) => !a.hetflag && !isWater(a) }, { cartoon });
+        set({ predicate: (a) => !a.hetflag && !isWater(a) }, { cartoon });
 
         if (rep === 'cartoon-sc') {
-          v.addStyle(
+          add(
             { predicate: (a) => !a.hetflag && vis(a) && C.AMINO[resn(a)] && !BACKBONE.has(a.atom) },
             { stick: { radius: 0.16, ...this.colorSpec('atom') } },
           );
         }
         if (s.ligands && I.ligands.length) {
-          v.addStyle(
+          add(
             { predicate: (a) => a.hetflag && !isWater(a) && vis(a) && !I.ionResns.has(resn(a)) },
             { stick: { radius: 0.17, colorscheme: 'greenCarbon' }, sphere: { scale: 0.3, colorscheme: 'greenCarbon' } },
           );
-          v.addStyle({ predicate: (a) => a.hetflag && I.ionResns.has(resn(a)) }, { sphere: { scale: 0.7, colorscheme: 'Jmol' } });
+          add({ predicate: (a) => a.hetflag && I.ionResns.has(resn(a)) }, { sphere: { scale: 0.7, colorscheme: 'Jmol' } });
         }
         if (s.pocket && I.ligandResns.length) {
           const keys = this.getPocketKeys();
-          v.addStyle(
+          add(
             { predicate: (a) => !a.hetflag && vis(a) && keys.has(resKey(a)) },
             { stick: { radius: 0.15, colorscheme: 'Jmol' } },
           );
         }
         if (s.showWater) {
-          v.addStyle({ predicate: (a) => isWater(a) && !isHydrogen(a) }, { sphere: { radius: 0.24, color: '#ff6b6b' } });
+          add({ predicate: (a) => isWater(a) && !isHydrogen(a) }, { sphere: { radius: 0.24, color: '#ff6b6b' } });
         }
         // Vurgulanan kalıntılar (dizi, cep tablosu…) kurdele üzerinde çubuk olarak görünür
         if (this.highlight) {
           const hl = this.highlight;
-          v.addStyle({ predicate: (a) => hl.has(a.index) && vis(a) && !isWater(a) }, { stick: { radius: 0.18, colorscheme: 'Jmol' } });
+          add({ predicate: (a) => hl.has(a.index) && vis(a) && !isWater(a) }, { stick: { radius: 0.18, colorscheme: 'Jmol' } });
         }
       } else {
         const cs = this.colorSpec('atom');
@@ -450,10 +533,10 @@
         else if (rep === 'line') style = { line: { ...cs } };
         else if (rep === 'spacefill') style = { sphere: { scale: 1, ...cs } };
         else style = { stick: { radius: 0.13, ...cs }, sphere: { scale: 0.26, ...cs } };
-        v.setStyle({ predicate: vis }, style);
+        set({ predicate: vis }, style);
         // Su moleküllerinde bağ olmadığı için çizgi/çubukta görünmezler; küreyle göster
         if (I.isMacro && s.showWater && rep !== 'spacefill') {
-          v.addStyle({ predicate: (a) => isWater(a) && !isHydrogen(a) }, { sphere: { radius: 0.24, color: '#ff6b6b' } });
+          add({ predicate: (a) => isWater(a) && !isHydrogen(a) }, { sphere: { radius: 0.24, color: '#ff6b6b' } });
         }
       }
       v.render();
@@ -493,8 +576,8 @@
       }
 
       const sel = this.info.isMacro
-        ? { predicate: (a) => !a.hetflag && !isWater(a) && (s.showH || !isHydrogen(a)) }
-        : { predicate: (a) => s.showH || !isHydrogen(a) };
+        ? { model: this.model, predicate: (a) => !a.hetflag && !isWater(a) && (s.showH || !isHydrogen(a)) }
+        : { model: this.model, predicate: (a) => s.showH || !isHydrogen(a) };
       this.cb.onBusy && this.cb.onBusy(true, 'Yüzey hesaplanıyor…');
       const p = v.addSurface($3Dmol.SurfaceType[s.surface], style, sel, sel);
       const sid = p.surfid;
@@ -708,7 +791,7 @@
 
     focusLigand(rn) {
       if (!this.state.ligands) this.set({ ligands: true });
-      this.v.zoomTo({ resn: rn, hetflag: true }, 700);
+      this.v.zoomTo({ model: this.model, resn: rn, hetflag: true }, 700);
     }
 
     screenshot() {

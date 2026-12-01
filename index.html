@@ -33,6 +33,7 @@
         <ul id="suggestions" class="suggestions" role="listbox" hidden></ul>
       </div>
       <button type="submit" class="btn primary">Göster</button>
+      <button type="button" class="btn ghost" id="search-add" title="Açık yapının yanına ekle: karşılaştırma ve çakıştırma için (Shift+Enter)">+ Ekle</button>
     </form>
 
     <div class="top-actions">
@@ -154,6 +155,16 @@
 
   <aside class="panel panel-right" aria-label="Yapı bilgisi ve görünüm ayarları">
     <section class="card info-card" id="info" aria-live="polite"></section>
+
+    <details class="card scene-card" id="scene-card" open hidden>
+      <summary>Sahne <span class="scene-count" id="scene-count"></span></summary>
+      <ul class="scene-list" id="scene-list"></ul>
+      <div class="pa-actions">
+        <button type="button" class="btn primary small" id="scene-align" title="Eklenen yapıları etkin yapının üzerine oturt ve RMSD hesapla">Çakıştır (RMSD)</button>
+        <button type="button" class="btn ghost small" id="scene-clear">Eklenenleri kaldır</button>
+      </div>
+      <p class="pa-note">Küçük moleküller en büyük ortak alt yapıyla (RDKit MCS), proteinler dizi hizalamasıyla eşleşen Cα atomlarından çakıştırılır. Kütüphanede Shift+tıklama da sahneye ekler.</p>
+    </details>
 
     <details class="card protein-card" id="protein-card" open hidden>
       <summary>Protein analizi</summary>
@@ -300,6 +311,7 @@
 <script src="js/viewer.js"></script>
 <script src="js/protein.js"></script>
 <script src="js/protein-panel.js"></script>
+<script src="js/align.js"></script>
 <script src="js/formula2d.js"></script>
 <script src="js/draw.js"></script>
 <script src="js/app.js"></script>

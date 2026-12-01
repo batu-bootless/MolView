@@ -90,7 +90,10 @@
     onBusy: (on, text) => setBusy(on, text),
     onNotice: (msg, kind) => toast(msg, kind),
     onMeasure: renderMeasure,
-    onPick: (atom) => M3D.ProteinPanel.picked(atom),
+    onPick: (atom) => {
+      // Sahnedeki ek yapıların atomları dizide işaretlenmez
+      if (viewer.model && atom.model === viewer.model.getID()) M3D.ProteinPanel.picked(atom);
+    },
     });
   }
 
@@ -282,6 +285,7 @@
       addRecent(shown, query);
     }
     applyPendingHighlight();
+    renderScene();
   }
 
   /* ---------- Bilgi paneli ---------- */
@@ -1047,6 +1051,13 @@
     e.preventDefault();
     loadQuery(els.input.value);
   });
+  $('#search-add').addEventListener('click', () => addQuery(els.input.value));
+  els.input.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && e.shiftKey) {
+      e.preventDefault();
+      addQuery(els.input.value);
+    }
+  });
 
   els.mode.addEventListener('change', () => {
     const ph = {
@@ -1139,6 +1150,7 @@
     const b = e.target.closest('.lib-item');
     if (!b) return;
     els.mode.value = 'auto';
+    if (e.shiftKey || e.ctrlKey || e.metaKey) return addQuery(b.dataset.key, 'auto', b.dataset.q);
     loadQuery(b.dataset.key, 'auto', b.dataset.q);
     document.body.classList.remove('lib-open');
   });
@@ -1352,14 +1364,157 @@
     results.addEventListener('click', (e) => {
       const b = e.target.closest('.lib-item');
       if (!b) return;
-      pendingHL = last && last.mode === 'sub' ? { key: b.dataset.key, query: last.query } : null;
       els.mode.value = 'auto';
+      if (e.shiftKey || e.ctrlKey || e.metaKey) return addQuery(b.dataset.key, 'auto', b.dataset.q);
+      pendingHL = last && last.mode === 'sub' ? { key: b.dataset.key, query: last.query } : null;
       loadQuery(b.dataset.key, 'auto', b.dataset.q);
       document.body.classList.remove('lib-open');
     });
     setMode('sub');
     return { run, setTab };
   })();
+
+  /* ---------- Sahne: karşılaştırma için ek yapılar ve çakıştırma ---------- */
+  const sceneResults = new Map(); // ek yapı kimliği → çakıştırma sonucu metni
+
+  function entryLabel(entry) {
+    const m = entry.meta || {};
+    if (m.label) return m.label;
+    if (m.pdbId) return `${m.pdbId} · ${sentenceCase(m.title || '')}`.replace(/ · $/, '');
+    return m.title || 'Adsız yapı';
+  }
+
+  async function addQuery(query, mode, label) {
+    const q = String(query || '').trim();
+    if (!q) return toast('Eklenecek molekülün adını, SMILES gösterimini ya da PDB kimliğini yazın.', 'error');
+    if (!current) return loadQuery(q, mode, label);
+    setBusy(true, 'Sahneye ekleniyor…');
+    try {
+      const entry = await Sources.resolve(q, mode || els.mode.value, { label });
+      if (label) entry.meta.label = label;
+      if (Sources.ChemText.isFlat(entry.data) && entry.format === 'sdf') entry.data = (await Sources.ensure3D(entry)).data;
+      const ov = viewer.addOverlay(entry);
+      ov.label = entryLabel(entry);
+      renderScene();
+      $('#scene-card').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      toast(`${ov.label} sahneye eklendi. Üst üste getirmek için “Çakıştır”.`);
+    } catch (e) {
+      if (!Sources.isAbort(e)) toast(e.message || 'Eklenemedi.', 'error');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function renderScene() {
+    const card = $('#scene-card');
+    const ovs = viewer.overlays;
+    card.hidden = !current || !ovs.length;
+    if (card.hidden) {
+      $('#scene-list').innerHTML = '';
+      return;
+    }
+    $('#scene-count').textContent = `${ovs.length + 1} yapı`;
+    const row = (ov) => {
+      const res = sceneResults.get(ov.id);
+      return `
+        <li class="scene-row${ov.visible ? '' : ' off'}" data-ov="${ov.id}">
+          <span class="scene-dot" style="background:${esc(ov.color)}"></span>
+          <span class="scene-name">${esc(ov.label)}${res ? `<small class="${res.ok ? 'ok' : 'bad'}">${esc(res.text)}</small>` : ''}</span>
+          <span class="scene-btns">
+            <button type="button" class="link-btn" data-act="vis">${ov.visible ? 'Gizle' : 'Göster'}</button>
+            <button type="button" class="link-btn" data-act="promote" title="Bu yapıyı etkin yap: bilgi kartı ve görünüm ayarları ona uygulanır">Etkin yap</button>
+            <button type="button" class="link-btn danger" data-act="remove" title="Sahneden kaldır">Kaldır</button>
+          </span>
+        </li>`;
+    };
+    $('#scene-list').innerHTML = `
+      <li class="scene-row primary"><span class="scene-dot primary"></span><span class="scene-name">${esc(entryLabel(current.entry))}</span><span class="badge good">etkin</span></li>
+      ${ovs.map(row).join('')}`;
+  }
+
+  async function alignOverlay(ov) {
+    const A = M3D.Align;
+    const fmt2 = (x) => num(x, 2);
+    if (current.info.isMacro !== ov.isMacro) throw new Error('protein ile küçük molekül çakıştırılamaz');
+    let fit;
+    let text;
+    if (ov.isMacro) {
+      const { pairs, chainPairs } = A.proteinPairs(viewer.atoms, ov.atoms);
+      fit = A.refine(pairs.map((p) => p[1]), pairs.map((p) => p[0]));
+      text = `RMSD ${fmt2(fit.rmsd)} Å · ${fit.n}/${fit.total} Cα` +
+        (fit.n < fit.total ? ` (tümü ${fmt2(fit.rmsdAll)} Å)` : '') +
+        ` · ${chainPairs.map((c) => `${c.b}→${c.a} %${Math.round(c.identity * 100)} özdeş`).join(', ')}`;
+    } else {
+      if (!Engine) throw new Error('kimya motoru kullanılamıyor');
+      if (current.entry.format !== 'sdf' || ov.entry.format !== 'sdf') throw new Error('küçük moleküller SDF/MOL biçiminde olmalı');
+      const m = await Engine.mcsMap(current.entry.data, ov.entry.data);
+      const Q = m.a.map((i) => viewer.atoms[i]);
+      for (const bl of m.b) {
+        const f = A.superpose(bl.map((i) => ov.atoms[i]), Q);
+        if (!fit || f.rmsd < fit.rmsd) fit = f;
+      }
+      text = `RMSD ${fmt2(fit.rmsd)} Å · ${m.atoms} ortak ağır atom`;
+    }
+    viewer.transformOverlay(ov.id, fit);
+    ov.entry.transform = A.compose(fit, ov.entry.transform);
+    return { ok: true, text, rmsd: fit.rmsd };
+  }
+
+  async function alignScene() {
+    if (!viewer.overlays.length) return;
+    setBusy(true, 'Çakıştırılıyor…');
+    try {
+      for (const ov of viewer.overlays) {
+        try {
+          sceneResults.set(ov.id, await alignOverlay(ov));
+        } catch (e) {
+          sceneResults.set(ov.id, { ok: false, text: `Çakıştırılamadı: ${e.message}` });
+        }
+      }
+      viewer.v.zoomTo({}, 500);
+    } finally {
+      setBusy(false);
+      renderScene();
+    }
+  }
+
+  // Ek yapıyı etkin yap: o yapı yeniden açılır, eski etkin yapı ve diğerleri sahneye eklenir
+  function promoteOverlay(id) {
+    const ov = viewer.overlays.find((o) => o.id === id);
+    if (!ov) return;
+    const keep = [{ entry: current.entry, label: entryLabel(current.entry), visible: true }].concat(
+      viewer.overlays.filter((o) => o.id !== id).map((o) => ({ entry: o.entry, label: o.label, visible: o.visible })),
+    );
+    sceneResults.clear();
+    show(ov.entry, null);
+    for (const k of keep) {
+      const n = viewer.addOverlay(k.entry);
+      n.label = k.label;
+      if (!k.visible) viewer.setOverlayVisible(n.id, false);
+    }
+    renderScene();
+  }
+
+  $('#scene-list').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-act]');
+    const li = e.target.closest('[data-ov]');
+    if (!b || !li) return;
+    const id = Number(li.dataset.ov);
+    const ov = viewer.overlays.find((o) => o.id === id);
+    if (!ov) return;
+    if (b.dataset.act === 'vis') viewer.setOverlayVisible(id, !ov.visible);
+    else if (b.dataset.act === 'remove') {
+      viewer.removeOverlay(id);
+      sceneResults.delete(id);
+    } else if (b.dataset.act === 'promote') return promoteOverlay(id);
+    renderScene();
+  });
+  $('#scene-align').addEventListener('click', alignScene);
+  $('#scene-clear').addEventListener('click', () => {
+    for (const ov of [...viewer.overlays]) viewer.removeOverlay(ov.id);
+    sceneResults.clear();
+    renderScene();
+  });
 
   /* ---------- Son açılanlar (yalnızca bu tarayıcıda) ---------- */
   const RECENT_KEY = 'molview.recent';

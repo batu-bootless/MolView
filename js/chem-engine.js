@@ -8,6 +8,7 @@
  *   ChemEngine.similar(smiles|molblock, opts)  → { total, hits: [{ key, score }] }
  *   ChemEngine.matchAtoms(molblock, query)     → { matches, atoms: [atom sırası] }
  *   ChemEngine.identify(smiles|molblock)       → kütüphane anahtarı ya da null
+ *   ChemEngine.mcsMap(molblockA, molblockB)    → { atoms, a: [sıra], b: [[sıra], …] } (çakıştırma)
  *
  * İş parçacığı ilk çağrıda oluşur. Yanıt vermezse (ör. çok büyük bir molekül) sonlandırılıp
  * yeniden başlatılır.
@@ -82,5 +83,6 @@
     similar: (input, { top = 20, min = 0.3 } = {}) => call('similar', { input, top, min }),
     matchAtoms: (molblock, query) => call('matchAtoms', { molblock, query }),
     identify: (input) => call('identify', { input }),
+    mcsMap: (a, b) => call('mcsMap', { a, b }),
   };
 })(typeof window !== 'undefined' ? window : globalThis);
