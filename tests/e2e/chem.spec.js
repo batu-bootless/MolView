@@ -21,25 +21,33 @@ describe('Kimya motoru', { timeout: 600000 }, () => {
   });
   after(async () => ctx && ctx.app.close());
 
-  it('internet yokken SMILES\'tan 3B yapı yerelde üretilir', async () => {
+  it('internet yokken kütüphanedeki bir molekülün SMILES\'ı adıyla açılır (kanonik eşleşme)', async () => {
     const { win } = ctx;
     await win.selectOption('#search-mode', 'smiles');
-    await search(win, 'CC(=O)Oc1ccccc1C(=O)O');
+    await search(win, 'OC(=O)c1ccccc1OC(C)=O'); // aspirin, farklı yazılışla
+    await waitForTitle(win, 'Aspirin', 90000);
+    await idle(win);
+    assert.match(await win.textContent('#info .eyebrow'), /çevrimdışı kopya/);
+  });
+
+  it('internet yokken kütüphanede olmayan SMILES\'tan 3B yapı yerelde üretilir', async () => {
+    const { win } = ctx;
+    await search(win, 'CCOC(=O)c1ccccc1OC(C)=O'); // etil asetilsalisilat
     await win.waitForFunction(() => /Hesaplanmış yapı/.test(document.querySelector('#info .eyebrow')?.textContent || ''), null, { timeout: 90000 });
     await idle(win);
     await win.selectOption('#search-mode', 'auto');
     const info = await win.textContent('#info');
-    assert.match(info, /Atom\s*21/);
+    assert.match(info, /Atom\s*27/);
     assert.match(info, /OpenChemLib/);
-    assert.match(await win.textContent('#info .formula'), /C9H8O4/);
+    assert.match(await win.textContent('#info .formula'), /C11H12O4/);
   });
 
   it('hesaplanan özellikler (RDKit) ve Lipinski bilgi kartında', async () => {
     const { win } = ctx;
     await win.waitForSelector('#rd-props .props', { timeout: 60000 });
     const rd = await win.textContent('#rd-props');
-    assert.match(rd, /180,16/);
-    assert.match(rd, /TPSA\s*63,6/);
+    assert.match(rd, /208,21/);
+    assert.match(rd, /Halka\s*1/);
     assert.match(rd, /Lipinski/);
   });
 

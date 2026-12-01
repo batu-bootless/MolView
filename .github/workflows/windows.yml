@@ -22,9 +22,15 @@ jobs:
         with:
           node-version: 22
           cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            editor/package-lock.json
 
       - name: Bağımlılıkları kur
         run: npm ci
+
+      - name: Çizim tahtasını (Ketcher) derle
+        run: npm run build:editor
 
       - name: Birim testleri
         run: npm run test:unit

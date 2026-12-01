@@ -1,0 +1,22 @@
+{
+  "name": "molview-editor",
+  "private": true,
+  "version": "1.0.0",
+  "description": "MolView çizim tahtası: Ketcher (EPAM) + yerel Indigo (wasm). Çıktı: ../vendor/ketcher/",
+  "type": "module",
+  "scripts": {
+    "build": "vite build"
+  },
+  "dependencies": {
+    "events": "3.3.0",
+    "ketcher-core": "3.18.0",
+    "ketcher-react": "3.18.0",
+    "ketcher-standalone": "3.18.0",
+    "react": "18.3.1",
+    "react-dom": "18.3.1"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "4.7.0",
+    "vite": "6.4.6"
+  }
+}

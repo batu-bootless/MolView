@@ -7,6 +7,7 @@
  *   ChemEngine.substructure(query, max)        → { total, hits: [{ key }] }
  *   ChemEngine.similar(smiles|molblock, opts)  → { total, hits: [{ key, score }] }
  *   ChemEngine.matchAtoms(molblock, query)     → { matches, atoms: [atom sırası] }
+ *   ChemEngine.identify(smiles|molblock)       → kütüphane anahtarı ya da null
  *
  * İş parçacığı ilk çağrıda oluşur. Yanıt vermezse (ör. çok büyük bir molekül) sonlandırılıp
  * yeniden başlatılır.
@@ -15,7 +16,7 @@
   'use strict';
   const M3D = (root.M3D = root.M3D || {});
 
-  const TIMEOUT = { to3D: 60000, substructure: 90000, similar: 90000, warm: 90000 };
+  const TIMEOUT = { to3D: 60000, substructure: 90000, similar: 90000, identify: 90000, warm: 90000 };
   let worker = null;
   let seq = 0;
   const pending = new Map();
@@ -80,5 +81,6 @@
     substructure: (query, max = 300) => call('substructure', { query, max }),
     similar: (input, { top = 20, min = 0.3 } = {}) => call('similar', { input, top, min }),
     matchAtoms: (molblock, query) => call('matchAtoms', { molblock, query }),
+    identify: (input) => call('identify', { input }),
   };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -113,6 +113,15 @@
     return DICT;
   }
 
+  let LABELS = null; // kütüphane sorgusu → Türkçe ad
+  function libraryLabel(query) {
+    if (!LABELS) {
+      LABELS = new Map();
+      for (const cat of M3D.LIBRARY || []) for (const g of cat.groups) for (const [tr, q] of g.items) if (!LABELS.has(q)) LABELS.set(q, tr);
+    }
+    return LABELS.get(query) || null;
+  }
+
   function lookupDict(text) {
     return dictionary().get(normalizeKey(text)) || null;
   }
@@ -373,6 +382,15 @@
       if (e.network) offline = e;
     }
     if (cid) return loadCID(cid, { signal, label });
+    // İnternet yok: molekül kütüphanede varsa çevrimdışı kopyası adıyla birlikte açılır
+    if (offline && engine()) {
+      const key = await engine().identify(smiles).catch(() => null);
+      const packed = key && (await fromPack(String(key)).catch(() => null));
+      if (packed) {
+        packed.meta.label = label || libraryLabel(key);
+        return packed;
+      }
+    }
     // PubChem'de kayıtlı değil ya da internet yok: 3B yapıyı yerelde üret
     if (engine()) {
       try {

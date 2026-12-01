@@ -18,12 +18,18 @@ jobs:
         with:
           node-version: 22
           cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            editor/package-lock.json
 
       - name: Sanal ekran (Electron için)
         run: sudo apt-get update && sudo apt-get install -y xvfb
 
       - name: Bağımlılıkları kur
         run: npm ci
+
+      - name: Çizim tahtasını (Ketcher) derle
+        run: npm run build:editor
 
       - name: Birim testleri
         run: npm run test:unit

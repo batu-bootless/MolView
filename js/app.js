@@ -264,7 +264,8 @@
     renderLegend();
     markActiveLibraryItem();
     F2.entry = null;
-    if (F2.view !== '3d') {
+    if (F2.view === 'draw') setView('3d'); // çizim tahtasındayken açılan molekül 3B'de gösterilir
+    else if (F2.view !== '3d') {
       if (info.isMacro) setView('3d');
       else renderFormula();
     }
@@ -401,6 +402,7 @@
         <div class="info-actions">
           <button type="button" class="btn ghost small" data-similar title="Kütüphanede bu moleküle en çok benzeyenler (Tanimoto)">Benzer moleküller</button>
           <button type="button" class="btn ghost small" data-substruct title="Kütüphanede bu yapıyı parça olarak içerenler">Bu yapıyı içerenler</button>
+          <button type="button" class="btn ghost small" data-edit title="Molekülü çizim tahtasına aktar ve düzenle">Çizim tahtasında düzenle</button>
         </div>
         <details class="desc rd-props" id="rd-props"${p.XLogP === undefined && p.TPSA === undefined ? ' open' : ''}>
           <summary>Hesaplanan özellikler <span class="muted">(RDKit)</span></summary>
@@ -481,6 +483,10 @@
       StructSearch.run('sub', input, { label: current.entry.meta.label || current.entry.meta.title });
       return;
     }
+    if (e.target.closest('[data-edit]')) {
+      editInDraw();
+      return;
+    }
     const lig = e.target.closest('[data-ligand]');
     if (lig) {
       viewer.focusLigand(lig.dataset.ligand);
@@ -555,7 +561,7 @@
     const labelSel = $('#label-mode');
     $$('option', labelSel).forEach((o) => (o.hidden = o.disabled = o.dataset.macro === '1' && !macro));
     $$('[data-view]').forEach((b) => {
-      b.disabled = b.dataset.view !== '3d' && macro;
+      b.disabled = (b.dataset.view === '2d' || b.dataset.view === 'split') && macro;
       b.title = b.disabled ? '2B formül yalnızca küçük moleküller için çizilir' : '';
     });
     labelSel.value = s.labels;
@@ -646,15 +652,119 @@
   const paper = $('#formula-paper');
   const fnote = $('#formula-note');
 
+  /* ---------- Çizim tahtası (Ketcher) ---------- */
+  const Draw = M3D.DrawBoard;
+  const drawStatus = $('#draw-status');
+  let drawStatusTimer = 0;
+  function drawSay(msg, ms = 4000) {
+    drawStatus.textContent = msg;
+    clearTimeout(drawStatusTimer);
+    if (ms) drawStatusTimer = setTimeout(() => (drawStatus.textContent = ''), ms);
+  }
+
+  function openDraw() {
+    const msg = $('#draw-msg');
+    return Draw.open($('#draw-frame')).then(
+      (k) => {
+        msg.hidden = true;
+        return k;
+      },
+      (e) => {
+        msg.hidden = false;
+        msg.textContent = e.message;
+        throw e;
+      },
+    );
+  }
+
+  // Çizimin SMILES'ı; boşsa kullanıcıya söyler ve null döner
+  async function drawnSmiles() {
+    try {
+      await openDraw();
+      const smi = await Draw.smiles();
+      if (!smi) {
+        drawSay('Önce bir molekül çizin.');
+        return null;
+      }
+      return smi;
+    } catch (e) {
+      drawSay(e.message || 'Çizim okunamadı.', 6000);
+      return null;
+    }
+  }
+
+  $('#draw-to3d').addEventListener('click', async () => {
+    const smi = await drawnSmiles();
+    if (!smi) return;
+    els.mode.value = 'auto';
+    setView('3d');
+    // Çizilen molekül kütüphanede varsa adıyla ve bütün bilgileriyle açılır
+    let key = null;
+    if (Engine) {
+      setBusy(true, 'Kütüphanede aranıyor…');
+      key = await Engine.identify(smi).catch(() => null);
+      setBusy(false);
+    }
+    const it = key && LIB_BY_KEY.get(key);
+    if (it) loadQuery(key, 'auto', it.tr);
+    else loadQuery(`smiles:${smi}`, 'auto');
+  });
+  $('#draw-sub').addEventListener('click', async () => {
+    const smi = await drawnSmiles();
+    if (smi) StructSearch.run('sub', smi, { label: 'Çizim' });
+  });
+  $('#draw-sim').addEventListener('click', async () => {
+    const smi = await drawnSmiles();
+    if (smi) StructSearch.run('sim', smi, { label: 'Çizim' });
+  });
+  $('#draw-copy').addEventListener('click', async () => {
+    const smi = await drawnSmiles();
+    if (!smi) return;
+    try {
+      await navigator.clipboard.writeText(smi);
+      drawSay(`SMILES panoya kopyalandı: ${smi}`);
+    } catch {
+      drawSay(smi, 0);
+    }
+  });
+  $('#draw-clear').addEventListener('click', async () => {
+    try {
+      await openDraw();
+      await Draw.clear();
+    } catch (e) {
+      drawSay(e.message, 6000);
+    }
+  });
+  Draw.on('error', (m) => drawSay(m, 8000));
+
+  // Açık küçük molekülü çizim tahtasına aktarır (SMILES varsa düzgün yerleşim için o kullanılır)
+  async function editInDraw() {
+    if (!current || current.info.isMacro) return;
+    const { entry } = current;
+    const p = entry.meta.props || {};
+    setView('draw');
+    try {
+      await openDraw();
+      let input = p.SMILES || entry.data2d || null;
+      if (!input && entry.format === 'sdf' && Engine) input = await Engine.depict2D(entry.data);
+      if (!input) throw new Error('Bu dosya biçimi çizim tahtasına aktarılamıyor.');
+      await Draw.load(input);
+      drawSay(`${entry.meta.label || entry.meta.title || 'Molekül'} çizim tahtasına aktarıldı.`);
+    } catch (e) {
+      drawSay(e.message || 'Aktarılamadı.', 6000);
+    }
+  }
+
   function setView(v) {
-    if (v !== '3d' && current && current.info.isMacro) {
+    if ((v === '2d' || v === 'split') && current && current.info.isMacro) {
       toast('2B formül yalnızca küçük moleküller için çizilir.', 'error');
       return;
     }
     F2.view = v;
     els.stage.dataset.view = v;
     $$('[data-view]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.view === v)));
-    if (v !== '3d') renderFormula();
+    if (v === '2d' || v === 'split') renderFormula();
+    if (v === 'draw') openDraw().catch(() => {}); // hata iletisi tahtanın yerinde gösterilir
     requestAnimationFrame(() => {
       viewer.v.resize();
       viewer.v.render();
@@ -674,7 +784,7 @@
   }
 
   async function renderFormula() {
-    if (!current || F2.view === '3d' || current.info.isMacro) return;
+    if (!current || (F2.view !== '2d' && F2.view !== 'split') || current.info.isMacro) return;
     const entry = current.entry;
     if (F2.entry !== entry) {
       F2.entry = entry;
@@ -683,7 +793,7 @@
       fnote.hidden = true;
     }
     const mol = await F2.molPromise;
-    if (!current || current.entry !== entry || F2.view === '3d') return;
+    if (!current || current.entry !== entry || (F2.view !== '2d' && F2.view !== 'split')) return;
     drawFormula(mol);
   }
 
@@ -1295,8 +1405,8 @@
       e.preventDefault();
       els.input.focus();
       els.input.select();
-    } else if (e.key === '1' || e.key === '2' || e.key === '3') {
-      setView({ 1: '3d', 2: '2d', 3: 'split' }[e.key]);
+    } else if (e.key === '1' || e.key === '2' || e.key === '3' || e.key === '4') {
+      setView({ 1: '3d', 2: '2d', 3: 'split', 4: 'draw' }[e.key]);
     } else if (e.key === 'r' || e.key === 'R') {
       viewer.reset();
     } else if (e.key === ' ' && document.activeElement === document.body) {
@@ -1328,6 +1438,7 @@
       'view-3d': () => setView('3d'),
       'view-2d': () => setView('2d'),
       'view-split': () => setView('split'),
+      'view-draw': () => setView('draw'),
     };
     desktop.onMenu((a) => actions[a] && actions[a]());
     desktop.onOpenFile((f) => showText(f.name, f.text));

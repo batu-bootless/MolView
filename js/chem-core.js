@@ -182,6 +182,7 @@
   /** Kütüphane dizini: SubstructLibrary + Morgan parmak izleri (aynı sırada). */
   function buildIndex(RD, items) {
     const lib = new RD.SubstructLibrary();
+    const canon = new Map(); // kanonik SMILES → ilk anahtar (aynı molekülü kütüphanede tanımak için)
     const keys = [];
     const sizes = [];
     const fps = new Uint8Array(items.length * FP_BYTES);
@@ -193,13 +194,26 @@
         const i = lib.add_mol(m);
         if (i !== keys.length) throw new Error('Dizin sırası bozuldu.');
         fps.set(fp, i * FP_BYTES);
+        const can = m.get_smiles();
+        if (!canon.has(can)) canon.set(can, key);
         keys.push(key);
         sizes.push(m.get_num_atoms ? m.get_num_atoms() : smiles.length);
       } finally {
         m.delete();
       }
     }
-    return { lib, keys, sizes, fps, size: keys.length };
+    return { lib, keys, sizes, fps, canon, size: keys.length };
+  }
+
+  /** Molekül kütüphanede varsa anahtarı (kanonik SMILES, stereokimya dahil), yoksa null. */
+  function identify(RD, index, input) {
+    const m = rdMol(RD, input);
+    if (!m) return null;
+    try {
+      return index.canon.get(m.get_smiles()) || null;
+    } finally {
+      m.delete();
+    }
   }
 
   const POP = new Uint8Array(256);
@@ -262,7 +276,7 @@
     }
   }
 
-  const ChemCore = { isMolblock, to3D, rdMol, descriptors, depict2D, queryMol, buildIndex, tanimoto, substructure, similar, matchAtoms, FP_BYTES };
+  const ChemCore = { isMolblock, to3D, rdMol, descriptors, depict2D, queryMol, buildIndex, identify, tanimoto, substructure, similar, matchAtoms, FP_BYTES };
   root.ChemCore = ChemCore;
   if (typeof module !== 'undefined' && module.exports) module.exports = ChemCore;
 })(typeof self !== 'undefined' ? self : globalThis);

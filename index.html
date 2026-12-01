@@ -91,7 +91,22 @@
       <button type="button" data-view="3d" aria-pressed="true">3B</button>
       <button type="button" data-view="2d" aria-pressed="false">2B formül</button>
       <button type="button" data-view="split" aria-pressed="false">3B + 2B</button>
+      <button type="button" data-view="draw" aria-pressed="false" title="Molekül çizim tahtası (Ketcher)">Çiz</button>
     </div>
+
+    <section id="draw-pane" class="draw-pane" aria-label="Molekül çizim tahtası">
+      <div class="draw-bar">
+        <div class="draw-actions">
+          <button type="button" class="btn primary small" id="draw-to3d" title="Çizilen molekülü 3B olarak aç (PubChem'de varsa bilgileriyle)">3B'de göster</button>
+          <button type="button" class="btn ghost small" id="draw-sub" title="Çizimi alt yapı olarak kütüphanede ara">Kütüphanede ara</button>
+          <button type="button" class="btn ghost small" id="draw-sim" title="Kütüphanede çizime en çok benzeyen moleküller">Benzerlerini bul</button>
+          <button type="button" class="btn ghost small" id="draw-copy">SMILES kopyala</button>
+          <button type="button" class="btn ghost small" id="draw-clear">Temizle</button>
+        </div>
+        <span class="draw-status" id="draw-status" role="status" aria-live="polite"></span>
+      </div>
+      <div class="draw-frame" id="draw-frame"><p class="formula-msg" id="draw-msg">Çizim tahtası yükleniyor…</p></div>
+    </section>
 
     <section id="formula-pane" class="formula-pane" aria-label="2B yapı formülü">
       <div class="formula-bar">
@@ -257,7 +272,7 @@
     <div><dt><kbd>Ctrl</kbd> <kbd>L</kbd></dt><dd>Kütüphane panelini gizle/göster</dd></div>
     <div><dt><kbd>R</kbd> · <kbd>Home</kbd></dt><dd>Görünümü sıfırla</dd></div>
     <div><dt><kbd>Boşluk</kbd> · <kbd>Ctrl</kbd> <kbd>D</kbd></dt><dd>Otomatik döndür</dd></div>
-    <div><dt><kbd>1</kbd> · <kbd>2</kbd> · <kbd>3</kbd></dt><dd>3B · 2B formül · 3B + 2B görünümü</dd></div>
+    <div><dt><kbd>1</kbd> · <kbd>2</kbd> · <kbd>3</kbd> · <kbd>4</kbd></dt><dd>3B · 2B formül · 3B + 2B · çizim tahtası</dd></div>
     <div><dt><kbd>Esc</kbd></dt><dd>Ölçüm modundan çık</dd></div>
     <div><dt>Fare</dt><dd>Sol: döndür · Sağ / Ctrl+sol: kaydır · Tekerlek: yakınlaştır</dd></div>
     <div><dt><kbd>F11</kbd></dt><dd>Tam ekran</dd></div>
@@ -273,6 +288,7 @@
 <script src="js/sources.js"></script>
 <script src="js/viewer.js"></script>
 <script src="js/formula2d.js"></script>
+<script src="js/draw.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>

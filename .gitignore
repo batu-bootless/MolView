@@ -6,3 +6,5 @@ out/
 tools/.cache/
 vendor/rdkit/
 vendor/openchemlib/
+vendor/ketcher/
+editor/node_modules/

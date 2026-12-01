@@ -122,6 +122,13 @@ describe('Kimya motoru çekirdeği', { timeout: 180000 }, () => {
     assert.ok(caf.includes('Teobromin'), caf.join(', '));
   });
 
+  it('kütüphanede tanıma: farklı yazılmış SMILES aynı anahtara, stereo fark ederse başkasına', () => {
+    assert.equal(Core.identify(RD, index, 'OC(=O)c1ccccc1OC(C)=O'), 'aspirin');
+    assert.equal(Core.identify(RD, index, 'CC(C)Cc1ccc(cc1)C(C)C(=O)O'), 'ibuprofen');
+    assert.notEqual(Core.identify(RD, index, 'CC(C)Cc1ccc(cc1)[C@H](C)C(=O)O'), 'ibuprofen');
+    assert.equal(Core.identify(RD, index, 'CCOC(=O)c1ccccc1OC(C)=O'), null);
+  });
+
   it('3B yapıda eşleşen atomlar (vurgulama için, hidrojenler dahil sıra)', () => {
     const mb = Core.to3D(OCL, 'CC(=O)Oc1ccccc1C(=O)O').molblock;
     const r = Core.matchAtoms(RD, mb, 'c1ccccc1');

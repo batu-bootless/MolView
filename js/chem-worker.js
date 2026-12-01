@@ -74,6 +74,10 @@ const OPS = {
     const RD = await rdkit();
     return Core.similar(RD, await libraryIndex(), input, { top, min });
   },
+  async identify({ input }) {
+    const RD = await rdkit();
+    return Core.identify(RD, await libraryIndex(), input);
+  },
   async matchAtoms({ molblock, query }) {
     return Core.matchAtoms(await rdkit(), molblock, query);
   },

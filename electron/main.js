@@ -91,6 +91,7 @@ function buildMenu() {
         { label: '3B görünüm', accelerator: 'CmdOrCtrl+1', click: menuAction('view-3d') },
         { label: '2B formül', accelerator: 'CmdOrCtrl+2', click: menuAction('view-2d') },
         { label: '3B + 2B yan yana', accelerator: 'CmdOrCtrl+3', click: menuAction('view-split') },
+        { label: 'Çizim tahtası', accelerator: 'CmdOrCtrl+4', click: menuAction('view-draw') },
         { type: 'separator' },
         { label: 'Görünümü sıfırla', accelerator: 'Home', click: menuAction('reset') },
         { label: 'Otomatik döndür', accelerator: 'CmdOrCtrl+D', click: menuAction('spin') },
