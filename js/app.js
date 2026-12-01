@@ -1245,12 +1245,19 @@
   const XL_AT = { starts: null, refs: [] }; // satır → [ci, gi] (ikili arama)
   async function loadXL() {
     let X = null;
+    const counter = $('#library-count');
+    const progress = (done, total) => {
+      counter.textContent = `${num(LIB_INDEX.length, 0)} yapı · +${num(total / 1e6, 2)} milyon yükleniyor %${Math.floor((100 * done) / total)}`;
+    };
     try {
-      X = await M3D.XLData.load({ readPack: Sources.readPack, normalizeKey: Sources.normalizeKey, english: EN });
+      X = await M3D.XLData.load({ readPack: Sources.readPack, normalizeKey: Sources.normalizeKey, english: EN, onProgress: progress });
     } catch (e) {
       console.warn('Genişletilmiş kütüphane yüklenemedi:', e);
     }
-    if (!X) return;
+    if (!X) {
+      counter.textContent = `${num(libCount(), 0)} yapı`;
+      return;
+    }
     const starts = [];
     for (const g of X.groups) {
       let ci = M3D.LIBRARY.findIndex((c) => c.title === g.cat);

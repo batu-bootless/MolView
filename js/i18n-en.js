@@ -251,6 +251,7 @@
     [/^Hazırlanıyor… %(\d+) \((.+)\) · hazır kısımda aranır$/, 'Preparing… $1% ($2) · the indexed part is searched'], [/^Hazır: (.+) molekül de aranıyor\.$/, 'Ready: $1 more molecules are searched.'],
     [/ · genişletilmiş kütüphane hazırlanıyor \(%(\d+)\); şimdilik hazır kısımda arandı/, ' · extended library is being prepared ($1%); the indexed part was searched'],
     [/^Hazırlanamadı: /, 'Could not prepare: '],
+    [/^([\d.,]+) yapı · \+([\d.,]+) milyon yükleniyor %(\d+)$/, '$1 structures · +$2 million loading $3%'],
     [/\((\d+) atom\)$/, '($1 atoms)'], [/ \(iyon\)$/, ' (ion)'], [/^(\d+) atom$/, '$1 atoms'],
     [/^Çizim tahtası: Ketcher ve bağımlılıkları \((\d+)\)$/, 'Drawing board: Ketcher and dependencies ($1)'],
   ];

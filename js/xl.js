@@ -26,15 +26,22 @@
     if (!meta || meta.v !== 3 || !Array.isArray(meta.groups) || !Array.isArray(meta.classes)) return null;
     const N = meta.total;
     if (N >= SHIFT) throw new Error('Genişletilmiş kütüphane çok büyük.');
+    if (onProgress) onProgress(0, N);
     const cids = new Int32Array(N);
     const tr = new Array(N);
     const norm = new Array(N);
     const en = english ? new Array(N) : null;
     const normEn = english ? new Array(N) : null;
 
+    // Parçalar önden birkaç tane birden indirilir (ağ gecikmesi), sırayla işlenir
+    const AHEAD = 3;
+    const pending = [];
+    const fetchPart = (s) => (s < meta.shards ? readPack(`xl-n${s}`) : null);
+    for (let s = 0; s < Math.min(AHEAD, meta.shards); s++) pending.push(fetchPart(s));
     let row = 0;
     for (let s = 0; s < meta.shards; s++) {
-      const part = await readPack(`xl-n${s}`);
+      const part = await pending.shift();
+      if (s + AHEAD < meta.shards) pending.push(fetchPart(s + AHEAD));
       if (!Array.isArray(part)) throw new Error(`xl-n${s} okunamadı`);
       for (let j = 0; j < part.length; j++, row++) {
         const p = part[j];
