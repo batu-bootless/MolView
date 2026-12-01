@@ -38,7 +38,7 @@ describe('Kimya motoru', { timeout: 600000 }, () => {
     await win.selectOption('#search-mode', 'auto');
     const info = await win.textContent('#info');
     assert.match(info, /Atom\s*27/);
-    assert.match(info, /OpenChemLib/);
+    assert.match(info, /bu bilgisayarda hesaplandı \(konformer üreteci, MMFF94s\+/);
     assert.match(await win.textContent('#info .formula'), /C11H12O4/);
   });
 

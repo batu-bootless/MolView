@@ -152,9 +152,6 @@ function buildMenu() {
         { label: L('Günlük klasörünü aç'), click: () => shell.openPath(path.dirname(log.transports.file.getFile().path)) },
         { label: L('Hata bildir…'), click: () => shell.openExternal(issueURL()) },
         { type: 'separator' },
-        { label: 'PubChem', click: () => shell.openExternal('https://pubchem.ncbi.nlm.nih.gov/') },
-        { label: 'RCSB Protein Data Bank', click: () => shell.openExternal('https://www.rcsb.org/') },
-        { type: 'separator' },
         {
           label: L('MolView hakkında'),
           click: () =>
@@ -164,9 +161,8 @@ function buildMenu() {
               message: `MolView ${app.getVersion()}`,
               detail:
                 (settings.language === 'en'
-                  ? '3D molecule viewer for organic chemistry and biochemistry.\n\nData: PubChem (NCBI), RCSB Protein Data Bank, NCI CACTUS.\nChemistry: RDKit, OpenChemLib. Drawing board: Ketcher. Graphics: 3Dmol.js.\n\n'
-                  : 'Organik kimya ve biyokimya için 3B molekül görüntüleyici.\n\nVeriler: PubChem (NCBI), RCSB Protein Data Bank, NCI CACTUS.\nKimya: RDKit, OpenChemLib. Çizim tahtası: Ketcher. Görselleştirme: 3Dmol.js.\n\n') +
-                `Electron ${process.versions.electron} · Chromium ${process.versions.chrome}`,
+                  ? '3D molecule viewer for organic chemistry and biochemistry.\n\nOpen-source components and data sources: Help › Licenses and sources.'
+                  : 'Organik kimya ve biyokimya için 3B molekül görüntüleyici.\n\nAçık kaynak bileşenler ve veri kaynakları: Yardım › Lisanslar ve kaynaklar.'),
             }),
         },
       ],
@@ -233,7 +229,7 @@ function checkForUpdates(manual) {
   if (process.env.PORTABLE_EXECUTABLE_DIR) {
     return info(
       en ? 'The portable version does not update itself.' : 'Taşınabilir sürüm kendini güncellemez.',
-      en ? 'Download the new version from GitHub Releases, or use the installer for automatic updates.' : 'Yeni sürümü GitHub Releases sayfasından indirin ya da otomatik güncelleme için kurulum sürümünü kullanın.',
+      en ? 'Download the new version from the releases page, or use the installer for automatic updates.' : 'Yeni sürümü sürümler sayfasından indirin ya da otomatik güncelleme için kurulum sürümünü kullanın.',
     );
   }
   if (!updater) {

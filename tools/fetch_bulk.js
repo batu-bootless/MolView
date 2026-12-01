@@ -427,7 +427,7 @@ async function main() {
   // Büyük grupları alfabetik parçalara böl (≤200)
   const TITLES = {
     organik: 'Organik Kimya', biyokimya: 'Biyokimya', dogal: 'Doğal Ürünler', gida: 'Gıda Kimyası',
-    tarim: 'Tarım ve Çevre Kimyası', ilac: 'İlaçlar', atc: 'İlaç Rehberi (ATC)', makro: 'Makromoleküller (PDB)',
+    tarim: 'Tarım ve Çevre Kimyası', ilac: 'İlaçlar', atc: 'İlaç Rehberi (ATC)', makro: 'Makromoleküller',
   };
   // Sıralama ve aralık etiketleri için adın asıl başı: "(-)-", "2,4-", "β-", "N-", "L-" gibi önekler atlanır
   const sortKey = (name) => {

@@ -109,7 +109,7 @@ describe('Ayarlar, dil, lisanslar, günlük', { timeout: 600000 }, () => {
     assert.equal((await win.textContent('[data-tab="library"]')).trim(), 'Library');
     assert.equal((await win.textContent('[data-tab="search"]')).trim(), 'Structure search');
     assert.match(await win.textContent('#info'), /Molar mass\s*180\.16/);
-    assert.equal(await win.getAttribute('#search-input', 'placeholder'), 'Molecule name, SMILES or PDB ID (e.g. caffeine, CCO, 4HHB)');
+    assert.equal(await win.getAttribute('#search-input', 'placeholder'), 'Molecule name, SMILES or protein code (e.g. caffeine, CCO, 4HHB)');
     const cats = await win.$$eval('.lib-cat > summary', (s) => s.map((x) => x.firstChild.textContent.trim()));
     assert.ok(cats.includes('Organic Chemistry') && cats.includes('Biochemistry'), cats.join(', '));
     // Kütüphane öğeleri İngilizce adla

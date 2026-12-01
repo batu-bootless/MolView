@@ -6795,7 +6795,7 @@ cid:9873 | Perfluorooktil bromür | ATC V08CX01
 cid:12675 | Perfluoropentan | ATC V08DA03
 cid:5505 | Tolbutamit | ATC V04CA01
 
-@ makro | Makromoleküller (PDB)
+@ makro | Makromoleküller
 
 ## Protein kinazlar
 pdb:43QX | Adaptiv-respons sensori kinaz sasa | 43QX · 2,3 Å

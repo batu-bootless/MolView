@@ -168,7 +168,7 @@
   async function loadQuery(query, mode, label) {
     const q = String(query || '').trim();
     if (!q) {
-      toast('Bir molekül adı, SMILES veya PDB kimliği yazın.', 'error');
+      toast('Bir molekül adı, SMILES veya protein kodu yazın.', 'error');
       return;
     }
     if (loadCtrl) loadCtrl.abort();
@@ -346,13 +346,23 @@
     return `<div class="prop"><dt>${esc(label)}</dt><dd>${value}${unit ? ` <span class="unit">${unit}</span>` : ''}</dd></div>`;
   }
 
+  // Kaynak adları arayüzde markasız gösterilir (paket ve proje dosyalarındaki eski etiketler dahil)
+  const SOURCE_LABEL = {
+    PubChem: 'Bileşik veritabanı',
+    'PubChem (3B yerelde)': 'Bileşik veritabanı (3B yerelde)',
+    'NCI CACTUS': 'Çevrimiçi yapı dönüştürücü',
+    'RCSB PDB': 'Protein yapı veritabanı',
+    'RCSB Ligand': 'Ligand sözlüğü',
+  };
+  const srcLabel = (s) => SOURCE_LABEL[s] || s || '';
+
   const CONFORMER_NOTE = {
-    pubchem3d: 'PubChem tarafından hesaplanmış 3B konformer.',
-    generated: 'PubChem\'de 3B konformer yok; koordinatlar NCI CACTUS ile üretildi.',
+    pubchem3d: 'Veritabanında hesaplanmış 3B konformer.',
+    generated: 'Veritabanında 3B konformer yok; koordinatlar çevrimiçi yapı dönüştürücüyle üretildi.',
     '2d': 'Bu bileşik için 3B koordinat bulunamadı; düzlemsel (2B) yapı gösteriliyor.',
-    ideal: 'RCSB Kimyasal Bileşen Sözlüğü\'ndeki ideal 3B koordinatlar.',
-    local: '3B koordinatlar bu bilgisayarda hesaplandı (OpenChemLib konformer üreteci, MMFF94s+ kuvvet alanıyla küçültüldü).',
-    'local-2d': 'Dosyadaki 2B çizimden 3B yapı hesaplandı (OpenChemLib, MMFF94s+). 2B formül görünümünde dosyadaki çizim kullanılır.',
+    ideal: 'Kimyasal bileşen sözlüğündeki ideal 3B koordinatlar.',
+    local: '3B koordinatlar bu bilgisayarda hesaplandı (konformer üreteci, MMFF94s+ kuvvet alanıyla küçültüldü).',
+    'local-2d': 'Dosyadaki 2B çizimden 3B yapı hesaplandı (MMFF94s+ kuvvet alanı). 2B formül görünümünde dosyadaki çizim kullanılır.',
   };
 
   function lipinski(p) {
@@ -381,7 +391,7 @@
       const title = m.label || sentenceCase(m.title);
       html += `
         <div class="info-head">
-          <div class="eyebrow">${esc(m.source)} · <span class="mono">${esc(m.pdbId)}</span>${m.offline ? ' · <span class="offline">çevrimdışı kopya</span>' : ''}</div>
+          <div class="eyebrow"><span>${esc(srcLabel(m.source))}</span> · <span class="mono">${esc(m.pdbId)}</span>${m.offline ? ' · <span class="offline">çevrimdışı kopya</span>' : ''}</div>
           <h2>${esc(title)}</h2>
           ${m.label ? `<p class="subtitle">${esc(sentenceCase(m.title))}</p>` : ''}
         </div>
@@ -414,11 +424,12 @@
       const computedMass = computedFormula ? C.molarMass(counts) : null;
       const formula = p.MolecularFormula || computedFormula;
       const mass = p.MolecularWeight !== undefined ? Number(p.MolecularWeight) : computedMass;
+      const src = `<span>${esc(srcLabel(m.source))}</span>`;
       const eyebrow = m.cid
-        ? `${esc(m.source)} · CID <span class="mono">${m.cid}</span>`
+        ? `${src} · No <span class="mono">${m.cid}</span>`
         : m.ligandId
-          ? `${esc(m.source)} · <span class="mono">${esc(m.ligandId)}</span>`
-          : esc(m.source);
+          ? `${src} · <span class="mono">${esc(m.ligandId)}</span>`
+          : src;
       html += `
         <div class="info-head">
           <div class="eyebrow">${eyebrow}${m.offline ? ' · <span class="offline">çevrimdışı kopya</span>' : ''}</div>
@@ -448,14 +459,14 @@
           <button type="button" class="btn ghost small" data-edit title="Molekülü çizim tahtasına aktar ve düzenle">Çizim tahtasında düzenle</button>
         </div>
         <details class="desc rd-props" id="rd-props"${p.XLogP === undefined && p.TPSA === undefined ? ' open' : ''}>
-          <summary>Hesaplanan özellikler <span class="muted">(RDKit)</span></summary>
+          <summary>Hesaplanan özellikler</summary>
           <div class="rd-body"><p class="note">Hesaplanıyor…</p></div>
         </details>` : ''}
         ${m.conformer ? `<p class="note">${esc(CONFORMER_NOTE[m.conformer] || '')}</p>` : ''}
-        ${m.description ? `<details class="desc"><summary>Açıklama <span class="muted">(${esc(m.description.source || 'PubChem')}, İngilizce)</span></summary><p>${esc(m.description.text)}</p></details>` : ''}`;
+        ${m.description ? `<details class="desc"><summary>Açıklama <span class="muted">(İngilizce)</span></summary><p>${esc(m.description.text)}</p></details>` : ''}`;
     }
     if (m.url) {
-      html += `<a class="ext-link" href="${esc(m.url)}" target="_blank" rel="noopener">${esc(m.source)} sayfasında aç ↗</a>`;
+      html += `<a class="ext-link" href="${esc(m.url)}" target="_blank" rel="noopener">Veritabanı sayfasında aç ↗</a>`;
     }
     els.info.innerHTML = html;
     fillDescriptors();
@@ -508,7 +519,7 @@
       ${p.HBondDonorCount === undefined ? lipinski({ MolecularWeight: d.mw, XLogP: d.logP, HBondDonorCount: d.hbd, HBondAcceptorCount: d.hba }) : ''}
       ${!p.SMILES && d.smiles ? `<div class="block"><div class="block-label">SMILES <button type="button" class="link-btn" data-copy="${esc(d.smiles)}">Kopyala</button></div><code class="smiles">${esc(d.smiles)}</code></div>` : ''}
       ${!p.InChIKey && d.inchikey ? `<div class="block"><div class="block-label">InChIKey</div><code class="smiles">${esc(d.inchikey)}</code></div>` : ''}
-      <p class="note">RDKit ile hesaplandı; PubChem değerlerinden (XLogP3 vb.) yöntem farkı kadar ayrılabilir.</p>`;
+      <p class="note">Bu bilgisayarda hesaplandı; veritabanı değerlerinden (XLogP3 vb.) yöntem farkı kadar ayrılabilir.</p>`;
   }
 
   els.info.addEventListener('click', async (e) => {
@@ -1027,8 +1038,8 @@
 
   function renderSuggestions(local, remote) {
     suggItems = [
-      ...local.map((l) => ({ value: l.label || l.query, label: l.label || l.query, hint: l.query.replace(/^(pdb|ligand|cid):/i, (m) => m.toUpperCase()), tr: true })),
-      ...remote.map((r) => ({ value: r, label: r, hint: 'PubChem', tr: false })),
+      ...local.map((l) => ({ value: l.label || l.query, label: l.label || l.query, hint: l.query.replace(/^(pdb|ligand|cid):/i, (m, k) => ({ pdb: 'Protein ', ligand: 'Ligand ', cid: 'No ' })[k.toLowerCase()]), tr: true })),
+      ...remote.map((r) => ({ value: r, label: r, hint: 'Çevrimiçi', tr: false })),
     ];
     suggIndex = -1;
     if (!suggItems.length) return hideSuggestions();
@@ -1098,11 +1109,11 @@
 
   els.mode.addEventListener('change', () => {
     const ph = {
-      auto: 'Molekül adı, SMILES veya PDB kimliği (ör. kafein, CCO, 4HHB)',
+      auto: 'Molekül adı, SMILES veya protein kodu (ör. kafein, CCO, 4HHB)',
       name: 'Türkçe ya da İngilizce ad (ör. glikoz, serotonin)',
       smiles: 'SMILES gösterimi (ör. CC(=O)Oc1ccccc1C(=O)O)',
-      pdb: 'PDB kimliği (ör. 1HSG)',
-      cid: 'PubChem CID (ör. 2244)',
+      pdb: 'Protein kodu (ör. 1HSG)',
+      cid: 'Bileşik numarası (ör. 2244)',
     };
     els.input.placeholder = ph[els.mode.value];
     els.input.focus();
@@ -1179,22 +1190,22 @@
           <div class="lib-body"></div>
         </details>`;
   const groupHTML = (g, ci, gi) => `
-        <details class="lib-group${g.xl ? ' lib-xl' : ''}" data-ci="${ci}" data-gi="${gi}">
+        <details class="lib-group" data-ci="${ci}" data-gi="${gi}">
           <summary class="lib-group-title">${esc((EN && g.titleEn) || g.title)} <span class="muted">${num(g.items.length, 0)}</span></summary>
           <ul></ul>
         </details>`;
-  // Süzgeç ve yapı araması sonuçlarındaki kısa açıklama
-  const libHint = (it) => (it.xl ? 'PubChem' : EN ? T(M3D.LIBRARY[it.ci].title) : it.hint || M3D.LIBRARY[it.ci].title);
+  // Süzgeç ve yapı araması sonuçlarındaki kısa açıklama: kategori adı
+  const libHint = (it) => (EN ? T(M3D.LIBRARY[it.ci].title) : it.hint || M3D.LIBRARY[it.ci].title);
 
   function renderLibrary() {
     $('#library-count').textContent = `${num(LIB_INDEX.length, 0)} yapı`;
     els.library.innerHTML = M3D.LIBRARY.map(catHTML).join('') + '<div id="lib-results" class="lib-results" hidden></div>';
   }
 
-  /* ---------- Genişletilmiş kütüphane (PubChem, ~150 bin molekül) ----------
-   * data/pack/xl.pak açılıştan sonra arka planda okunur; her grup ilgili kategoriye (İlaçlar, Doğal
-   * Ürünler, Biyokimya…) "(PubChem)" ekli alt bölüm olarak eklenir. Moleküller PubChem'den çevrimiçi
-   * açılır; internet yoksa SMILES'tan yerelde 3B üretilir. */
+  /* ---------- Genişletilmiş kütüphane (~150 bin molekül) ----------
+   * data/pack/xl.pak açılıştan sonra arka planda okunur. Her grup ilgili kategoriye (İlaçlar, Doğal
+   * Ürünler, Biyokimya…) alt bölüm olarak eklenir; aynı adlı alt bölüm varsa onunla birleşir.
+   * Moleküller çevrimiçi açılır; internet yoksa SMILES'tan yerelde 3B üretilir. */
   async function loadXL() {
     let data;
     try {
@@ -1205,15 +1216,15 @@
     if (!data || !Array.isArray(data.rows) || !Array.isArray(data.groups)) return;
     const smiles = new Map();
     const canon = new Map();
-    const added = []; // [ci, gi]
+    const added = []; // [ci, gi, ilk yeni öğenin sırası]
     let r = 0;
     for (const g of data.groups) {
       let ci = M3D.LIBRARY.findIndex((c) => c.title === g.c);
       if (ci < 0) {
-        // Bilinmeyen kategori adı: yeni kategori, PDB'den önce
-        ci = M3D.LIBRARY.findIndex((c) => /PDB/.test(c.title));
+        // Bilinmeyen kategori adı: yeni kategori, makromoleküllerden önce
+        ci = M3D.LIBRARY.findIndex((c) => /^Makromolek/.test(c.title));
         if (ci < 0) ci = M3D.LIBRARY.length;
-        M3D.LIBRARY.splice(ci, 0, { title: g.c || 'PubChem', groups: [] });
+        M3D.LIBRARY.splice(ci, 0, { title: g.c || 'Diğer', groups: [] });
         for (const it of LIB_INDEX) if (it.ci >= ci) it.ci++;
         for (const a of added) if (a[0] >= ci) a[0]++;
         renderLibrary();
@@ -1228,30 +1239,44 @@
         if (EN && M3D.NAMES_EN) M3D.NAMES_EN[q] = en || tr;
       }
       const cat = M3D.LIBRARY[ci];
-      cat.groups.push({ title: g.t, titleEn: g.e, xl: true, items });
-      added.push([ci, cat.groups.length - 1]);
+      const same = cat.groups.findIndex((x) => x.title === g.t);
+      if (same >= 0) {
+        added.push([ci, same, cat.groups[same].items.length]);
+        cat.groups[same].items.push(...items);
+      } else {
+        cat.groups.push({ title: g.t, titleEn: g.e, items });
+        added.push([ci, cat.groups.length - 1, 0]);
+      }
     }
     M3D.XL = { smiles, canon, total: data.total };
     // Süzgeç dizini parça parça (arayüz donmasın)
     for (let a = 0; a < added.length; a++) {
-      const [ci, gi] = added[a];
-      for (const [tr, q] of M3D.LIBRARY[ci].groups[gi].items) {
+      const [ci, gi, from] = added[a];
+      for (const [tr, q] of M3D.LIBRARY[ci].groups[gi].items.slice(from)) {
         const en = EN && M3D.NAMES_EN ? M3D.NAMES_EN[q] : '';
-        const it = { tr, q, hint: '', ci, gi, xl: true, norm: Sources.normalizeKey(en && en !== tr ? `${tr} ${en}` : tr) };
+        const it = { tr, q, hint: '', ci, gi, norm: Sources.normalizeKey(en && en !== tr ? `${tr} ${en}` : tr) };
         LIB_INDEX.push(it);
         if (!LIB_BY_KEY.has(q)) LIB_BY_KEY.set(q, it);
       }
       if (a % 12 === 11) await new Promise((res) => setTimeout(res, 0));
     }
     Sources.resetDictionary(); // ada göre arama ve öneriler genişletilmiş kütüphaneyi de kapsasın
-    // Kategori sayaçları; önceden açılmış kategorilere yeni alt bölümler eklenir
+    // Sayaçlar; önceden açılmış kategori ve alt bölümler yerinde güncellenir
     for (const d of $$('.lib-cat', els.library)) {
       const ci = Number(d.dataset.ci);
       const cat = M3D.LIBRARY[ci];
       d.querySelector(':scope > summary > .muted').textContent = num(catCount(cat), 0);
       const body = d.querySelector('.lib-body');
       if (!body.childElementCount) continue;
-      body.insertAdjacentHTML('beforeend', cat.groups.map((g, gi) => (g.xl ? groupHTML(g, ci, gi) : '')).join(''));
+      const shown = $$(':scope > .lib-group', body);
+      for (const gd of shown) {
+        const g = cat.groups[Number(gd.dataset.gi)];
+        gd.querySelector(':scope > summary > .muted').textContent = num(g.items.length, 0);
+        const ul = gd.querySelector('ul');
+        if (ul.childElementCount && ul.childElementCount < g.items.length)
+          ul.insertAdjacentHTML('beforeend', g.items.slice(ul.childElementCount).map(([tr, q, hint]) => itemHTML(tr, q, EN ? '' : hint)).join(''));
+      }
+      body.insertAdjacentHTML('beforeend', cat.groups.slice(shown.length).map((g, k) => groupHTML(g, ci, shown.length + k)).join(''));
     }
     $('#library-count').textContent = `${num(LIB_INDEX.length, 0)} yapı`;
     els.library.dataset.xl = 'ready';
@@ -1313,7 +1338,7 @@
       box.innerHTML = hits.length
         ? `<div class="lib-results-count">${num(hits.length, 0)} sonuç${hits.length > shown.length ? ` · ilk ${shown.length} gösteriliyor` : ''}</div>
            <ul>${shown.map((it) => itemHTML(it.tr, it.q, libHint(it))).join('')}</ul>`
-        : '<div class="lib-results-count">Sonuç yok. Üstteki arama kutusuyla PubChem\'de arayabilirsiniz.</div>';
+        : '<div class="lib-results-count">Sonuç yok. Üstteki arama kutusuyla çevrimiçi veritabanında arayabilirsiniz.</div>';
       markActiveLibraryItem();
     }, 120);
   });
@@ -1458,7 +1483,7 @@
           const it = LIB_BY_KEY.get(h.key);
           const name = it ? libName(it.tr, it.q) : h.key;
           const pct = Math.round(h.score * 100);
-          const hint = m === 'sim' ? (EN ? `${pct}%` : `%${pct}`) : it ? (it.xl ? 'PubChem' : T(M3D.LIBRARY[it.ci].title)) : '';
+          const hint = m === 'sim' ? (EN ? `${pct}%` : `%${pct}`) : it ? T(M3D.LIBRARY[it.ci].title) : '';
           return `<li><button type="button" class="lib-item" data-key="${esc(h.key)}" data-q="${esc(name)}"${m === 'sim' ? ` title="Tanimoto benzerliği ${num(h.score, 2)}"` : ''}>
             <span class="lib-name">${esc(name)}</span><span class="lib-hint${m === 'sim' ? ' score' : ''}">${esc(hint)}</span></button></li>`;
         })
@@ -1553,7 +1578,7 @@
 
   async function addQuery(query, mode, label) {
     const q = String(query || '').trim();
-    if (!q) return toast('Eklenecek molekülün adını, SMILES gösterimini ya da PDB kimliğini yazın.', 'error');
+    if (!q) return toast('Eklenecek molekülün adını, SMILES gösterimini ya da protein kodunu yazın.', 'error');
     if (!current) return loadQuery(q, mode, label);
     setBusy(true, 'Sahneye ekleniyor…');
     try {
@@ -1922,7 +1947,7 @@
     let extra = '';
     let formula2d = '';
     if (info.isMacro) {
-      props += row('PDB kimliği', esc(m.pdbId || ''));
+      props += row('Protein kodu', esc(m.pdbId || ''));
       props += row('Başlık', esc(sentenceCase(m.title || '')));
       props += row('Yöntem', esc(C.METHODS[m.method] || m.method || ''));
       props += row('Çözünürlük', m.resolution ? num(m.resolution, 2) : '', m.resolution ? 'Å' : '');
@@ -1947,7 +1972,7 @@
       props += row('Dönebilen bağ', p.RotatableBondCount);
       const d = current.descriptors;
       if (d) {
-        extra += `<h2>Hesaplanan özellikler (RDKit)</h2><table>${row('logP (Crippen)', num(d.logP, 2))}${row('TPSA', num(d.tpsa, 1), 'Å²')}${row('Halka / aromatik halka', `${d.rings} / ${d.aromaticRings}`)}${row('Fsp³', num(d.fsp3, 2))}${row('Stereomerkez', d.stereocenters)}${row('Molar refraktivite', num(d.mr, 1))}</table>`;
+        extra += `<h2>Hesaplanan özellikler</h2><table>${row('logP (Crippen)', num(d.logP, 2))}${row('TPSA', num(d.tpsa, 1), 'Å²')}${row('Halka / aromatik halka', `${d.rings} / ${d.aromaticRings}`)}${row('Fsp³', num(d.fsp3, 2))}${row('Stereomerkez', d.stereocenters)}${row('Molar refraktivite', num(d.mr, 1))}</table>`;
       }
       try {
         const mol = await loadMol(entry);
@@ -1971,7 +1996,7 @@
     }
     const notes = notesEl.value.trim();
     if (notes) extra += `<h2>Notlar</h2><div class="notes">${esc(notes)}</div>`;
-    const src = m.source ? `${esc(m.source)}${m.cid ? ` · CID ${m.cid}` : ''}${m.url ? ` · ${esc(m.url)}` : ''}` : '';
+    const src = m.source ? `${esc(srcLabel(m.source))}${m.cid ? ` · No ${m.cid}` : ''}${m.pdbId ? ` · ${esc(m.pdbId)}` : ''}` : '';
     const date = new Date().toLocaleString((window.M3D && window.M3D.I18N ? window.M3D.I18N.locale : 'tr-TR'), { dateStyle: 'long', timeStyle: 'short' });
     return `<!doctype html><html lang="tr"><head><meta charset="utf-8"><title>${esc(title)} — MolView raporu</title><style>
       @page { size: A4; }
@@ -1995,7 +2020,7 @@
       ${formula2d ? `<h2>2B formül</h2>${formula2d}` : ''}
       <h2>Özellikler</h2><table>${props}</table>
       ${extra}
-      <footer>Veriler: PubChem (NCBI), RCSB Protein Data Bank, NCI CACTUS. Hesaplama: RDKit, OpenChemLib. Görselleştirme: 3Dmol.js. MolView ile oluşturuldu.</footer>
+      <footer>MolView ile oluşturuldu.</footer>
     </body></html>`;
   }
 
@@ -2255,7 +2280,7 @@
     else if (settings.startup) loadQuery(settings.startup, 'auto');
     else {
       els.info.innerHTML = `<div class="info-head"><div class="eyebrow">MolView</div><h2>Bir molekül seçin</h2>
-        <p class="subtitle">Üstteki kutuya bir ad, SMILES ya da PDB kimliği yazın; soldaki kütüphaneden seçin ya da bir yapı dosyası açın.</p></div>`;
+        <p class="subtitle">Üstteki kutuya bir ad, SMILES ya da protein kodu yazın; soldaki kütüphaneden seçin ya da bir yapı dosyası açın.</p></div>`;
     }
   })();
 })();

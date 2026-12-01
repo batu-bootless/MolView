@@ -244,7 +244,7 @@
     },
     {
       id: 'makro',
-      title: 'Makromoleküller (PDB)',
+      title: 'Makromoleküller',
       groups: [
         {
           title: 'Proteinler',

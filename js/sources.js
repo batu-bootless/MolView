@@ -104,16 +104,15 @@
       const k = normalizeKey(key);
       if (k && !DICT.has(k)) DICT.set(k, { query, label });
     };
-    // Önce çekirdek kütüphane, sonra genişletilmiş (PubChem) alt bölümler: aynı ad çekirdekteki yapıyı açsın
-    const groups = (M3D.LIBRARY || []).flatMap((cat) => cat.groups);
-    for (const g of groups.filter((x) => !x.xl).concat(groups.filter((x) => x.xl))) {
-      for (const [tr, q] of g.items) {
-        add(tr, q, tr);
-        const m = tr.match(/^(.*?)\s*\((.*)\)\s*$/);
-        if (m) {
-          add(m[1], q, tr);
-          add(m[2], q, tr);
-        }
+    // Önce çekirdek kütüphane, sonra genişletilmiş kütüphane öğeleri: aynı ad çekirdekteki yapıyı açsın
+    const items = (M3D.LIBRARY || []).flatMap((cat) => cat.groups.flatMap((g) => g.items));
+    const isXL = (q) => !!(M3D.XL && q.startsWith('cid:') && M3D.XL.smiles.has(Number(q.slice(4))));
+    for (const [tr, q] of items.filter((x) => !isXL(x[1])).concat(items.filter((x) => isXL(x[1])))) {
+      add(tr, q, tr);
+      const m = tr.match(/^(.*?)\s*\((.*)\)\s*$/);
+      if (m) {
+        add(m[1], q, tr);
+        add(m[2], q, tr);
       }
     }
     for (const [k, q] of Object.entries(M3D.EXTRA_SYNONYMS || {})) add(k, q, capitalizeTr(k));
@@ -319,7 +318,7 @@
 
   async function loadCID(cid, { signal, label } = {}) {
     cid = Number(cid);
-    if (!Number.isInteger(cid) || cid <= 0) throw new LookupError('Geçersiz PubChem CID.', { notFound: true });
+    if (!Number.isInteger(cid) || cid <= 0) throw new LookupError('Geçersiz bileşik numarası.', { notFound: true });
     const base = `${PUG}/compound/cid/${cid}`;
     const [propsR, sdfR, descR] = await Promise.allSettled([
       getJSON(`${base}/property/${PROPS.join(',')}/JSON`, { signal }),
@@ -328,7 +327,7 @@
     ]);
     for (const r of [propsR, sdfR, descR]) if (r.status === 'rejected' && isAbort(r.reason)) throw r.reason;
     if (propsR.status === 'rejected') {
-      if (propsR.reason.notFound) throw new LookupError(`PubChem'de CID ${cid} bulunamadı.`, { notFound: true });
+      if (propsR.reason.notFound) throw new LookupError(`${cid} numaralı bileşik veritabanında bulunamadı.`, { notFound: true });
       throw propsR.reason;
     }
     const props = propsR.value.PropertyTable.Properties[0];
@@ -366,7 +365,7 @@
       format: 'sdf',
       data: sdf,
       meta: {
-        source: 'PubChem',
+        source: 'Bileşik veritabanı',
         cid,
         title: props.Title || `CID ${cid}`,
         label: label || null,
@@ -417,7 +416,7 @@
       const xl = await xlLookup(smiles);
       if (xl) {
         const ent = await localStructure(xl.smiles, { label: label || xl.name, signal });
-        Object.assign(ent.meta, { cid: xl.cid, source: 'PubChem (3B yerelde)', url: `https://pubchem.ncbi.nlm.nih.gov/compound/${xl.cid}` });
+        Object.assign(ent.meta, { cid: xl.cid, source: 'Bileşik veritabanı (3B yerelde)', url: `https://pubchem.ncbi.nlm.nih.gov/compound/${xl.cid}` });
         return ent;
       }
     }
@@ -437,7 +436,7 @@
       kind: 'small',
       format: 'sdf',
       data: sdf,
-      meta: { source: 'NCI CACTUS', title: label || smiles, label: label || null, props: { SMILES: smiles }, conformer: 'generated' },
+      meta: { source: 'Çevrimiçi yapı dönüştürücü', title: label || smiles, label: label || null, props: { SMILES: smiles }, conformer: 'generated' },
     };
   }
 
@@ -446,7 +445,7 @@
   async function loadPDB(id, { signal, label } = {}) {
     id = String(id).trim().toUpperCase();
     if (!/^[0-9][A-Z0-9]{3}$/.test(id)) {
-      throw new LookupError('PDB kimliği 4 karakterden oluşur ve rakamla başlar (ör. 4HHB).', { notFound: true });
+      throw new LookupError('Protein kodu 4 karakterden oluşur ve rakamla başlar (ör. 4HHB).', { notFound: true });
     }
     const infoP = getJSON(`${RCSB_ENTRY}/${id}`, { signal }).catch((e) => {
       if (isAbort(e)) throw e;
@@ -462,7 +461,7 @@
         data = await getText(`${RCSB_FILES}/${id}.cif`, { signal });
         format = 'cif';
       } catch (e2) {
-        if (e2.notFound) throw new LookupError(`PDB'de “${id}” kimlikli bir yapı bulunamadı.`, { notFound: true });
+        if (e2.notFound) throw new LookupError(`“${id}” kodlu bir protein yapısı bulunamadı.`, { notFound: true });
         throw e2;
       }
     }
@@ -473,7 +472,7 @@
       format,
       data,
       meta: {
-        source: 'RCSB PDB',
+        source: 'Protein yapı veritabanı',
         pdbId: id,
         title: info?.struct?.title || id,
         label: label || null,
@@ -506,7 +505,7 @@
       format: 'sdf',
       data: sdfR.value,
       meta: {
-        source: 'RCSB Ligand',
+        source: 'Ligand sözlüğü',
         ligandId: code,
         title: cc.name ? capitalizeTr(cc.name.toLowerCase()) : code,
         label: label || null,
@@ -549,7 +548,7 @@
 
   async function resolve(input, mode = 'auto', { signal, label: forcedLabel } = {}) {
     let q = String(input || '').trim();
-    if (!q) throw new LookupError('Bir molekül adı, SMILES veya PDB kimliği yazın.');
+    if (!q) throw new LookupError('Bir molekül adı, SMILES veya protein kodu yazın.');
     let label = forcedLabel || null;
 
     const pre = q.match(/^(pdb|cid|smiles|ligand|name|ad)\s*:\s*(.+)$/i);
@@ -615,7 +614,7 @@
           const smi = e.network && M3D.XL && M3D.XL.smiles.get(Number(q));
           if (!smi || !engine()) throw e;
           const ent = await localStructure(smi, { label: label || libraryLabel(`cid:${q}`), signal });
-          Object.assign(ent.meta, { cid: Number(q), source: 'PubChem (3B yerelde)', url: `https://pubchem.ncbi.nlm.nih.gov/compound/${q}` });
+          Object.assign(ent.meta, { cid: Number(q), source: 'Bileşik veritabanı (3B yerelde)', url: `https://pubchem.ncbi.nlm.nih.gov/compound/${q}` });
           return ent;
         }
       case 'smiles': return tryLive(loadSmiles);
@@ -643,7 +642,7 @@
 
   function notFoundError(input) {
     return new LookupError(
-      `“${String(input).trim()}” bulunamadı. İngilizce adını (ör. caffeine), SMILES gösterimini veya PDB kimliğini deneyin.`,
+      `“${String(input).trim()}” bulunamadı. İngilizce adını (ör. caffeine), SMILES gösterimini veya protein kodunu deneyin.`,
       { notFound: true },
     );
   }

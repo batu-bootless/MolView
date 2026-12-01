@@ -1,6 +1,6 @@
 'use strict';
 /*
- * Genişletilmiş kütüphane (PubChem, 150 bin+): arka planda yüklenir, kütüphanede ve süzgeçte
+ * Genişletilmiş kütüphane (150 bin+): arka planda yüklenir, kütüphanede ve süzgeçte
  * görünür, internet yokken yerel 3B ile açılır, SMILES'tan tanınır, yapı aramasına eklenebilir.
  */
 const { describe, it, before, after } = require('node:test');
@@ -19,7 +19,7 @@ describe('Genişletilmiş kütüphane', { timeout: 900000 }, () => {
   });
   after(async () => ctx && ctx.app.close());
 
-  it('açılıştan sonra yüklenir: 160 bin+ yapı, ilgili kategorilere "(PubChem)" alt bölümleri', async () => {
+  it('açılıştan sonra yüklenir: 160 bin+ yapı, ilgili kategorilere diğerleri gibi alt bölümler', async () => {
     const { win } = ctx;
     await win.waitForSelector('#library[data-xl="ready"]', { timeout: 60000 });
     const n = Number((await win.textContent('#library-count')).replace(/\D/g, ''));
@@ -27,32 +27,33 @@ describe('Genişletilmiş kütüphane', { timeout: 900000 }, () => {
     // Ayrı bir "genişletilmiş" kategorisi yok; kategori sayısı aynı kalır
     const cats = await win.$$eval('#library > .lib-cat', (c) => c.map((x) => x.querySelector('summary').textContent.trim()));
     assert.equal(cats.length, 8, cats.join(' | '));
-    // Doğal Ürünler: önce çekirdek alt bölümler, sonra PubChem alt bölümleri (alkaloit, flavonoit…)
+    // Doğal Ürünler: çekirdek alt bölümlerin ardından alkaloit, flavonoit… (harf aralıklı, markasız)
     const natural = await win.evaluateHandle(() => [...document.querySelectorAll('#library > .lib-cat')].find((d) => /^Doğal Ürünler/.test(d.querySelector('summary').textContent)));
     await natural.evaluate((d) => d.querySelector('summary').click());
     await win.waitForFunction((d) => d.querySelectorAll('.lib-group').length > 20, natural);
-    const titles = await natural.evaluate((d) => [...d.querySelectorAll('.lib-group')].map((g) => ({ t: g.querySelector('summary').textContent, xl: g.classList.contains('lib-xl') })));
-    const firstXl = titles.findIndex((g) => g.xl);
-    assert.ok(firstXl > 0 && titles.slice(firstXl).every((g) => g.xl), 'PubChem alt bölümleri sonda');
-    const xlTitles = titles.filter((g) => g.xl).map((g) => g.t);
-    for (const re of [/^Alkaloitler \(PubChem/, /^Flavonoitler/, /^Glikozitler/, /^Terpenoitler/])
-      assert.ok(xlTitles.some((t) => re.test(t)), `${re} yok: ${xlTitles.join(' | ')}`);
-    // Bir PubChem alt bölümü açılınca öğeler çizilir
-    await natural.evaluate((d) => d.querySelector('.lib-group.lib-xl > summary').click());
-    await win.waitForFunction((d) => d.querySelectorAll('.lib-group.lib-xl[open] .lib-item').length > 100, natural);
-    await natural.evaluate((d) => {
-      d.querySelector('.lib-group.lib-xl[open] > summary').click();
-      d.querySelector('summary').click();
-    });
-    // Steroitler (PubChem) Biyokimya altında; İlaçlar altında Antibiyotikler (PubChem)
+    const titles = await natural.evaluate((d) => [...d.querySelectorAll('.lib-group > summary')].map((s) => s.textContent.trim()));
+    for (const re of [/^Alkaloitler \(A–/, /^Flavonoitler ve polifenoller \(/, /^Glikozitler ve saponinler \(/, /^Terpenoitler ve diğer doğal ürünler \(/, /^Makrolitler ve poliketitler/])
+      assert.ok(titles.some((t) => re.test(t)), `${re} yok: ${titles.join(' | ')}`);
+    assert.ok(titles.every((t) => !/pubchem/i.test(t)), titles.join(' | '));
+    // Eklenen alt bölümler diğerleriyle aynı renkte
+    const colors = await natural.evaluate((d) => [...new Set([...d.querySelectorAll('.lib-group > summary')].map((s) => getComputedStyle(s).color))]);
+    assert.equal(colors.length, 1, `renkler: ${colors}`);
+    // Bir alt bölüm açılınca öğeler çizilir
+    const alk = await natural.evaluateHandle((d) => [...d.querySelectorAll('.lib-group')].find((g) => /^Alkaloitler \(A–/.test(g.querySelector('summary').textContent)));
+    await alk.evaluate((g) => g.querySelector('summary').click());
+    await win.waitForFunction((g) => g.querySelectorAll('.lib-item').length > 100, alk);
+    await alk.evaluate((g) => g.querySelector('summary').click());
+    await natural.evaluate((d) => d.querySelector('summary').click());
+    // Aynı adlı alt bölümler birleşir (İlaçlar › Antibiyotikler tek bölüm, sayısı arttı); sınıflar doğru kategoride
     const where = await win.evaluate(() => {
       const out = {};
-      window.M3D.LIBRARY.forEach((c) => c.groups.forEach((g) => g.xl && (out[g.title.replace(/ \(PubChem.*$/, '')] = c.title)));
+      for (const c of window.M3D.LIBRARY) for (const g of c.groups) (out[g.title.replace(/ \(.*$/, '')] ||= []).push({ c: c.title, n: g.items.length });
       return out;
     });
-    assert.equal(where['Steroitler'], 'Biyokimya');
-    assert.equal(where['Antibiyotikler'], 'İlaçlar');
-    assert.equal(where['Aroma ve koku bileşenleri'], 'Gıda Kimyası');
+    assert.equal(where['Antibiyotikler'].length, 1);
+    assert.ok(where['Antibiyotikler'][0].c === 'İlaçlar' && where['Antibiyotikler'][0].n > 200, JSON.stringify(where['Antibiyotikler']));
+    assert.ok(where['Steroitler'].every((g) => g.c === 'Biyokimya') && where['Steroitler'].length >= 3);
+    assert.equal(where['Aroma ve koku bileşenleri'][0].c, 'Gıda Kimyası');
   });
 
   it('süzgeçte bulunur ve internet yokken yerel 3B ile açılır', async () => {
@@ -62,7 +63,7 @@ describe('Genişletilmiş kütüphane', { timeout: 900000 }, () => {
     await win.click('#lib-results .lib-item[data-key="cid:91439"]');
     await waitForTitle(win, 'Smilagenin', 90000);
     await idle(win);
-    assert.match(await win.textContent('#info .eyebrow'), /PubChem \(3B yerelde\) · CID 91439/);
+    assert.match(await win.textContent('#info .eyebrow'), /Bileşik veritabanı \(3B yerelde\) · No 91439/);
     await win.fill('#library-filter', '');
   });
 
@@ -71,7 +72,7 @@ describe('Genişletilmiş kütüphane', { timeout: 900000 }, () => {
     await search(win, 'Toripriston');
     await waitForTitle(win, 'Toripriston', 90000);
     await idle(win);
-    assert.match(await win.textContent('#info .eyebrow'), /CID 3086344/);
+    assert.match(await win.textContent('#info .eyebrow'), /No 3086344/);
   });
 
   it('internet yokken farklı yazılmış SMILES genişletilmiş kütüphanede tanınır', async () => {
@@ -81,7 +82,7 @@ describe('Genişletilmiş kütüphane', { timeout: 900000 }, () => {
     await waitForTitle(win, 'Smilagenin', 90000);
     await idle(win);
     await win.selectOption('#search-mode', 'auto');
-    assert.match(await win.textContent('#info .eyebrow'), /CID 91439/);
+    assert.match(await win.textContent('#info .eyebrow'), /No 91439/);
   });
 
   it('yapı araması genişletilmiş kütüphaneyi de kapsar (isteğe bağlı dizin)', async () => {
@@ -96,6 +97,20 @@ describe('Genişletilmiş kütüphane', { timeout: 900000 }, () => {
     assert.ok(total > 150, `β-laktam: ${total}`);
     const keys = await win.$$eval('#ss-results .lib-item', (b) => b.map((x) => x.dataset.key));
     assert.ok(keys.length >= 100);
+  });
+
+  it('arayüzde yabancı marka adı yok (görünen metin, ipuçları, yer tutucular)', async () => {
+    const { win } = ctx;
+    await win.click('[data-tab="library"]');
+    const text = await win.evaluate(() => {
+      const attrs = [...document.querySelectorAll('[title], [placeholder], [aria-label]')]
+        .map((e) => [e.title, e.placeholder, e.getAttribute('aria-label')].join(' '));
+      const options = [...document.querySelectorAll('option')].map((o) => o.textContent);
+      return [document.body.innerText, ...attrs, ...options].join('\n');
+    });
+    const brand = /pubchem|rcsb|cactus|rdkit|openchemlib|ketcher|3dmol|wikidata|drugbank|electron|chromium/i;
+    const hit = text.split('\n').filter((l) => brand.test(l));
+    assert.deepEqual(hit, []);
   });
 
   it('konsolda hata yok', () => assert.deepEqual(ctx.errors, []));

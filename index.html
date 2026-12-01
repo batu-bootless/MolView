@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>MolView</title>
-<meta name="description" content="Organik kimya ve biyokimya için 3 boyutlu molekül görüntüleyici: PubChem ve Protein Data Bank'tan yapı arayın, döndürün, ölçün.">
+<meta name="description" content="Organik kimya ve biyokimya için 3 boyutlu molekül görüntüleyici: yapı arayın, döndürün, ölçün.">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; worker-src 'self' blob:; connect-src 'self' https://pubchem.ncbi.nlm.nih.gov https://files.rcsb.org https://data.rcsb.org https://cactus.nci.nih.gov">
 <link rel="stylesheet" href="css/fonts.css">
 <link rel="stylesheet" href="css/style.css">
@@ -25,11 +25,11 @@
         <option value="auto">Otomatik</option>
         <option value="name">Ad</option>
         <option value="smiles">SMILES</option>
-        <option value="pdb">PDB</option>
-        <option value="cid">CID</option>
+        <option value="pdb">Protein kodu</option>
+        <option value="cid">Bileşik no</option>
       </select>
       <div class="search-field">
-        <input id="search-input" type="search" placeholder="Molekül adı, SMILES veya PDB kimliği (ör. kafein, CCO, 4HHB)" spellcheck="false" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="suggestions" aria-label="Molekül ara">
+        <input id="search-input" type="search" placeholder="Molekül adı, SMILES veya protein kodu (ör. kafein, CCO, 4HHB)" spellcheck="false" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="suggestions" aria-label="Molekül ara">
         <ul id="suggestions" class="suggestions" role="listbox" hidden></ul>
       </div>
       <button type="submit" class="btn primary">Göster</button>
@@ -99,13 +99,13 @@
       <button type="button" data-view="3d" aria-pressed="true">3B</button>
       <button type="button" data-view="2d" aria-pressed="false">2B formül</button>
       <button type="button" data-view="split" aria-pressed="false">3B + 2B</button>
-      <button type="button" data-view="draw" aria-pressed="false" title="Molekül çizim tahtası (Ketcher)">Çiz</button>
+      <button type="button" data-view="draw" aria-pressed="false" title="Molekül çizim tahtası">Çiz</button>
     </div>
 
     <section id="draw-pane" class="draw-pane" aria-label="Molekül çizim tahtası">
       <div class="draw-bar">
         <div class="draw-actions">
-          <button type="button" class="btn primary small" id="draw-to3d" title="Çizilen molekülü 3B olarak aç (PubChem'de varsa bilgileriyle)">3B'de göster</button>
+          <button type="button" class="btn primary small" id="draw-to3d" title="Çizilen molekülü 3B olarak aç (veritabanında varsa bilgileriyle)">3B'de göster</button>
           <button type="button" class="btn ghost small" id="draw-sub" title="Çizimi alt yapı olarak kütüphanede ara">Kütüphanede ara</button>
           <button type="button" class="btn ghost small" id="draw-sim" title="Kütüphanede çizime en çok benzeyen moleküller">Benzerlerini bul</button>
           <button type="button" class="btn ghost small" id="draw-copy">SMILES kopyala</button>
@@ -170,7 +170,7 @@
         <button type="button" class="btn primary small" id="scene-align" title="Eklenen yapıları etkin yapının üzerine oturt ve RMSD hesapla">Çakıştır (RMSD)</button>
         <button type="button" class="btn ghost small" id="scene-clear">Eklenenleri kaldır</button>
       </div>
-      <p class="pa-note">Küçük moleküller en büyük ortak alt yapıyla (RDKit MCS), proteinler dizi hizalamasıyla eşleşen Cα atomlarından çakıştırılır. Kütüphanede Shift+tıklama da sahneye ekler.</p>
+      <p class="pa-note">Küçük moleküller en büyük ortak alt yapıyla, proteinler dizi hizalamasıyla eşleşen Cα atomlarından çakıştırılır. Kütüphanede Shift+tıklama da sahneye ekler.</p>
     </details>
 
     <details class="card protein-card" id="protein-card" open hidden>
@@ -283,7 +283,6 @@
       <div id="composition"></div>
     </details>
 
-    <p class="credits">Veriler: PubChem (NCBI), RCSB Protein Data Bank, NCI CACTUS. Görselleştirme: 3Dmol.js.</p>
   </aside>
 </div>
 
@@ -364,7 +363,7 @@
       <input name="startup" type="text" placeholder="Boş bırakılırsa açılışta molekül yüklenmez" spellcheck="false">
     </label>
     <label class="check"><input type="checkbox" name="showH"> Küçük moleküllerde hidrojenleri göster</label>
-    <label class="check"><input type="checkbox" name="online"> Çevrimiçi kaynakları kullan (PubChem, RCSB, CACTUS)</label>
+    <label class="check"><input type="checkbox" name="online"> Çevrimiçi kaynakları kullan (yapı veritabanları)</label>
     <label class="check"><input type="checkbox" name="checkUpdates"> Açılışta güncellemeleri denetle</label>
   </form>
   <p class="pa-note">Dil değiştirilince arayüz yeniden yüklenir. Ayarlar bu bilgisayarda saklanır.</p>

@@ -24,7 +24,7 @@ describe('Genişletilmiş kütüphane', () => {
     const cats = new Set(loadLibrary().map((c) => c.title));
     for (const g of d.groups) {
       assert.ok(cats.has(g.c), `bilinmeyen kategori: ${g.c}`);
-      assert.match(g.t, /\(PubChem/);
+      assert.doesNotMatch(`${g.t} ${g.e}`, /pubchem/i, 'başlıkta marka adı olmamalı');
     }
     const per = {};
     for (const g of d.groups) per[g.c] = (per[g.c] || 0) + g.n;

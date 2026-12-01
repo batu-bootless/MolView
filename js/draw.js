@@ -32,7 +32,7 @@
       if (!probe || !probe.ok) throw new Error('Çizim tahtası bu kurulumda bulunamadı (geliştirici: npm run build:editor).');
       frame = document.createElement('iframe');
       frame.className = 'draw-iframe';
-      frame.title = 'Molekül çizim tahtası (Ketcher)';
+      frame.title = 'Molekül çizim tahtası';
       const loaded = new Promise((resolve, reject) => {
         const timer = setTimeout(() => {
           window.removeEventListener('message', onReady);

@@ -38,7 +38,7 @@ const NITRO = '[$([N+](=O)[O-]),$(N(=O)=O)]';
 const PEROXIDE = '[OX2][OX2]';
 
 /* ---------- Sınıflar (öncelik sırasıyla) ---------- */
-// Sınıflar (bölüm = mevcut kütüphane kategorisi). Grup başlıklarına "(PubChem…)" eklenir.
+// Sınıflar (bölüm = mevcut kütüphane kategorisi). Grup başlıkları çekirdek kütüphanedeki gibi.
 const ORG = 'Organik Kimya', BIO = 'Biyokimya', NAT = 'Doğal Ürünler', FOOD = 'Gıda Kimyası', AGRO = 'Tarım ve Çevre Kimyası', DRUG = 'İlaçlar';
 const CLASSES = [
   // İlaçlar (PubChem ilaç adları ya da tedavi edici MeSH etkisi)
@@ -347,18 +347,29 @@ async function main() {
   const groups = [];
   const outRows = [];
   for (const c of CLASSES) {
-    const list = rows.filter((r) => r.cls === c.id).sort((a, b) => coll.compare(a.key, b.key) || coll.compare(a.tr, b.tr));
+    // Sıra: yalnızca harflere göre (konum numaraları ve Yunan harfleri yok sayılır), sonra tam anahtar
+    const list = rows.filter((r) => r.cls === c.id);
+    for (const r of list) r.lk = r.key.replace(/[^A-Za-zÇĞİÖŞÜçğıöşü]/g, '');
+    list.sort((a, b) => coll.compare(a.lk, b.lk) || coll.compare(a.key, b.key) || coll.compare(a.tr, b.tr));
     if (!list.length) continue;
     const parts = Math.ceil(list.length / GROUP_SIZE);
     for (let k = 0; k < parts; k++) {
       const chunk = list.slice(k * GROUP_SIZE, (k + 1) * GROUP_SIZE);
-      // Aralık harfleri: Latin harfle başlayan ilk ve son ad (Ε(Ap4A) gibi istisnalar atlanır)
-      const letters = chunk.map((r) => initial(r.key)).filter((x) => x !== '#');
-      const a0 = letters[0] || '#';
-      const a1 = letters[letters.length - 1] || '#';
-      const rng = parts > 1 ? `, ${a0 === a1 ? `${a0} ${k + 1}` : `${a0}–${a1}`}` : '';
-      const rngEn = parts > 1 ? `, ${k + 1}/${parts}` : '';
-      groups.push({ c: c.cat, t: `${c.tr} (PubChem${rng})`, e: `${c.en} (PubChem${rngEn})`, n: chunk.length });
+      // Aralık, sözlükteki kılavuz sözcükler gibi: ilk ve son adın baş harfleri; aynıysa
+      // ayrışana kadar uzatılır ("A–K", "Ba–Bi", "Dih–Dim"). Latin harfle başlamayanlar atlanır.
+      const words = chunk.map((r) => r.lk).filter((w) => w && initial(w) !== '#');
+      const w0 = (words[0] || '#').toLocaleLowerCase('tr');
+      const w1 = (words[words.length - 1] || '#').toLocaleLowerCase('tr');
+      let L = 1;
+      while (L < 8 && w0.slice(0, L) === w1.slice(0, L)) L++;
+      const cap = (w) => w.charAt(0).toLocaleUpperCase('tr') + w.slice(1, L);
+      // Başlıklar çekirdek kütüphanedeki gibi: "Alkaloitler (A–K)"; tek parçalı sınıflar yalın ad
+      // (aynı adlı çekirdek alt bölüm varsa uygulama ikisini birleştirir)
+      const rng = parts > 1 ? ` (${cap(w0)}–${cap(w1)})` : '';
+      const rngEn = parts > 1 ? ` (${k + 1}/${parts})` : '';
+      let t = `${c.tr}${rng}`;
+      for (let i = 2; groups.some((g) => g.c === c.cat && g.t === t); i++) t = `${c.tr}${rng.replace(/\)$/, ` ${i})`)}`;
+      groups.push({ c: c.cat, t, e: `${c.en}${rngEn}`, n: chunk.length });
       for (const r of chunk) outRows.push([r.cid, r.tr, r.en === r.tr ? 0 : r.en, r.smi]);
     }
     console.log(`  ${c.cat} › ${c.tr}: ${list.length}`);

@@ -5783,7 +5783,7 @@
  },
  {
   "id": "makro",
-  "title": "Makromoleküller (PDB)",
+  "title": "Makromoleküller",
   "groups": [
    {
     "title": "Enzimler",
@@ -39827,7 +39827,7 @@
  },
  {
   "id": "makro",
-  "title": "Makromoleküller (PDB)",
+  "title": "Makromoleküller",
   "groups": [
    {
     "title": "Protein kinazlar",

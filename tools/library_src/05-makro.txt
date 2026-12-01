@@ -1,4 +1,4 @@
-@ makro | Makromoleküller (PDB)
+@ makro | Makromoleküller
 
 ## Enzimler
 pdb:2LZM | T4 lizozimi | Bakteriyofaj enzimi
