@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const zlib = require('zlib');
-const { ROOT, packIndex } = require('../helpers/data');
+const { ROOT, loadLibrary, packIndex } = require('../helpers/data');
 
 describe('Genişletilmiş kütüphane', () => {
   let d;
@@ -18,6 +18,19 @@ describe('Genişletilmiş kütüphane', () => {
     assert.equal(d.rows.length, d.total);
     assert.equal(d.groups.reduce((n, g) => n + g.n, 0), d.total);
     assert.ok(d.groups.every((g) => g.n > 0 && g.n <= 1000 && g.t && g.e));
+  });
+
+  it('gruplar kütüphanenin ilgili kategorilerine dağıtılmış', () => {
+    const cats = new Set(loadLibrary().map((c) => c.title));
+    for (const g of d.groups) {
+      assert.ok(cats.has(g.c), `bilinmeyen kategori: ${g.c}`);
+      assert.match(g.t, /\(PubChem/);
+    }
+    const per = {};
+    for (const g of d.groups) per[g.c] = (per[g.c] || 0) + g.n;
+    for (const c of ['Organik Kimya', 'Biyokimya', 'Doğal Ürünler', 'Gıda Kimyası', 'Tarım ve Çevre Kimyası', 'İlaçlar'])
+      assert.ok(per[c] > 100, `${c}: ${per[c]}`);
+    assert.ok(per['Doğal Ürünler'] > 5000 && per['Biyokimya'] > 5000, JSON.stringify(per));
   });
 
   it('tekrar yok; çekirdek kütüphaneyle çakışma yok', () => {

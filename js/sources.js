@@ -104,15 +104,15 @@
       const k = normalizeKey(key);
       if (k && !DICT.has(k)) DICT.set(k, { query, label });
     };
-    for (const cat of M3D.LIBRARY || []) {
-      for (const g of cat.groups) {
-        for (const [tr, q] of g.items) {
-          add(tr, q, tr);
-          const m = tr.match(/^(.*?)\s*\((.*)\)\s*$/);
-          if (m) {
-            add(m[1], q, tr);
-            add(m[2], q, tr);
-          }
+    // Önce çekirdek kütüphane, sonra genişletilmiş (PubChem) alt bölümler: aynı ad çekirdekteki yapıyı açsın
+    const groups = (M3D.LIBRARY || []).flatMap((cat) => cat.groups);
+    for (const g of groups.filter((x) => !x.xl).concat(groups.filter((x) => x.xl))) {
+      for (const [tr, q] of g.items) {
+        add(tr, q, tr);
+        const m = tr.match(/^(.*?)\s*\((.*)\)\s*$/);
+        if (m) {
+          add(m[1], q, tr);
+          add(m[2], q, tr);
         }
       }
     }
@@ -129,7 +129,7 @@
     return LABELS.get(query) || null;
   }
 
-  // Kütüphaneye sonradan kategori eklenince (genişletilmiş kütüphane) sözlük yeniden kurulur
+  // Kütüphaneye sonradan alt bölümler eklenince (genişletilmiş kütüphane) sözlük yeniden kurulur
   function resetDictionary() {
     DICT = null;
     LABELS = null;

@@ -934,4 +934,4 @@ kbd {
 /* Genişletilmiş kütüphane */
 .ss-xl { display: grid; gap: 4px; padding: 8px 10px; border: 1px dashed var(--line); border-radius: var(--radius-sm); background: var(--ink-0); }
 .ss-xl .check { font-size: 12.5px; }
-.lib-cat.lib-xl > summary { color: var(--accent-strong); }
+.lib-group.lib-xl > summary { color: var(--accent-strong); }

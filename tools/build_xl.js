@@ -38,21 +38,83 @@ const NITRO = '[$([N+](=O)[O-]),$(N(=O)=O)]';
 const PEROXIDE = '[OX2][OX2]';
 
 /* ---------- Sınıflar (öncelik sırasıyla) ---------- */
+// Sınıflar (bölüm = mevcut kütüphane kategorisi). Grup başlıklarına "(PubChem…)" eklenir.
+const ORG = 'Organik Kimya', BIO = 'Biyokimya', NAT = 'Doğal Ürünler', FOOD = 'Gıda Kimyası', AGRO = 'Tarım ve Çevre Kimyası', DRUG = 'İlaçlar';
 const CLASSES = [
-  { id: 'metal', tr: 'Metal ve organoelement bileşikleri', en: 'Metal and organoelement compounds' },
-  { id: 'peptide', tr: 'Amino asitler ve peptitler', en: 'Amino acids and peptides' },
-  { id: 'nucleo', tr: 'Nükleozitler, nükleotitler ve bazlar', en: 'Nucleosides, nucleotides and bases' },
-  { id: 'sugar', tr: 'Şekerler ve glikozitler', en: 'Sugars and glycosides' },
-  { id: 'steroid', tr: 'Steroitler', en: 'Steroids' },
-  { id: 'lipid', tr: 'Lipitler ve yağ asitleri', en: 'Lipids and fatty acids' },
-  { id: 'nhet', tr: 'Azotlu heterohalkalılar ve alkaloitler', en: 'Nitrogen heterocycles and alkaloids' },
-  { id: 'ohet', tr: 'Oksijenli ve kükürtlü heterohalkalılar', en: 'Oxygen and sulfur heterocycles' },
-  { id: 'phos', tr: 'Fosforlu bileşikler', en: 'Phosphorus compounds' },
-  { id: 'halo', tr: 'Halojenli bileşikler', en: 'Halogenated compounds' },
-  { id: 'sulfur', tr: 'Kükürtlü bileşikler', en: 'Sulfur compounds' },
-  { id: 'arom', tr: 'Aromatik bileşikler', en: 'Aromatic compounds' },
-  { id: 'aliph', tr: 'Alifatik bileşikler', en: 'Aliphatic compounds' },
+  // İlaçlar (PubChem ilaç adları ya da tedavi edici MeSH etkisi)
+  { id: 'd-abx', cat: DRUG, tr: 'Antibiyotikler', en: 'Antibiotics' },
+  { id: 'd-fung', cat: DRUG, tr: 'Antifungaller', en: 'Antifungals' },
+  { id: 'd-vir', cat: DRUG, tr: 'Antiviraller', en: 'Antivirals' },
+  { id: 'd-par', cat: DRUG, tr: 'Antiparaziter ve sıtma ilaçları', en: 'Antiparasitics and antimalarials' },
+  { id: 'd-onc', cat: DRUG, tr: 'Kanser ilaçları', en: 'Cancer drugs' },
+  { id: 'd-pain', cat: DRUG, tr: 'Ağrı kesiciler ve antiinflamatuvarlar', en: 'Analgesics and anti-inflammatories' },
+  { id: 'd-cv', cat: DRUG, tr: 'Kalp ve damar ilaçları', en: 'Cardiovascular drugs' },
+  { id: 'd-met', cat: DRUG, tr: 'Diyabet ve metabolizma ilaçları', en: 'Diabetes and metabolic drugs' },
+  { id: 'd-cns', cat: DRUG, tr: 'Sinir sistemi ve psikiyatri ilaçları', en: 'Nervous system and psychiatric drugs' },
+  { id: 'd-anes', cat: DRUG, tr: 'Anestezikler', en: 'Anaesthetics' },
+  { id: 'd-resp', cat: DRUG, tr: 'Solunum ve alerji ilaçları', en: 'Respiratory and allergy drugs' },
+  { id: 'd-gi', cat: DRUG, tr: 'Sindirim sistemi ilaçları', en: 'Gastrointestinal drugs' },
+  { id: 'd-horm', cat: DRUG, tr: 'Hormon ve endokrin ilaçları', en: 'Hormonal and endocrine drugs' },
+  { id: 'd-imm', cat: DRUG, tr: 'Bağışıklık sistemi ilaçları', en: 'Immune system drugs' },
+  { id: 'd-other', cat: DRUG, tr: 'Diğer ilaçlar', en: 'Other drugs' },
+  // Tarım ve çevre
+  { id: 'a-ins', cat: AGRO, tr: 'İnsektisitler ve akarisitler', en: 'Insecticides and acaricides' },
+  { id: 'a-herb', cat: AGRO, tr: 'Herbisitler ve bitki büyüme düzenleyicileri', en: 'Herbicides and plant growth regulators' },
+  { id: 'a-fung', cat: AGRO, tr: 'Fungisitler ve diğer pestisitler', en: 'Fungicides and other pesticides' },
+  { id: 'a-op', cat: AGRO, tr: 'Organofosforlu bileşikler (tiyofosfatlar)', en: 'Organophosphorus compounds (thiophosphates)' },
+  { id: 'a-poll', cat: AGRO, tr: 'Çevre kirleticileri (PAH, polihalojenli aromatikler)', en: 'Environmental pollutants (PAHs, polyhalogenated aromatics)' },
+  // Gıda
+  { id: 'f-add', cat: FOOD, tr: 'Gıda katkı maddeleri', en: 'Food additives' },
+  { id: 'f-aroma', cat: FOOD, tr: 'Aroma ve koku bileşenleri', en: 'Flavour and aroma compounds' },
+  // Doğal ürünler
+  { id: 'n-flav', cat: NAT, tr: 'Flavonoitler ve polifenoller', en: 'Flavonoids and polyphenols' },
+  { id: 'n-glyc', cat: NAT, tr: 'Glikozitler ve saponinler', en: 'Glycosides and saponins' },
+  { id: 'n-macro', cat: NAT, tr: 'Makrolitler ve poliketitler', en: 'Macrolides and polyketides' },
+  { id: 'n-alk', cat: NAT, tr: 'Alkaloitler', en: 'Alkaloids' },
+  { id: 'n-terp', cat: NAT, tr: 'Terpenoitler ve diğer doğal ürünler', en: 'Terpenoids and other natural products' },
+  // Biyokimya
+  { id: 'peptide', cat: BIO, tr: 'Amino asitler ve peptitler', en: 'Amino acids and peptides' },
+  { id: 'nucleo', cat: BIO, tr: 'Nükleozitler, nükleotitler ve bazlar', en: 'Nucleosides, nucleotides and bases' },
+  { id: 'sugar', cat: BIO, tr: 'Şekerler ve şeker türevleri', en: 'Sugars and sugar derivatives' },
+  { id: 'lipid', cat: BIO, tr: 'Lipitler ve yağ asitleri', en: 'Lipids and fatty acids' },
+  { id: 'steroid', cat: BIO, tr: 'Steroitler', en: 'Steroids' },
+  { id: 'bioact', cat: BIO, tr: 'Biyoaktif moleküller ve enzim inhibitörleri', en: 'Bioactive molecules and enzyme inhibitors' },
+  // Organik kimya
+  { id: 'dye', cat: ORG, tr: 'Boyalar, floresan işaretleyiciler ve indikatörler', en: 'Dyes, fluorescent labels and indicators' },
+  { id: 'metal', cat: ORG, tr: 'Metal ve organoelement bileşikleri', en: 'Metal and organoelement compounds' },
+  { id: 'nhet', cat: ORG, tr: 'Azotlu heterohalkalı bileşikler', en: 'Nitrogen heterocyclic compounds' },
+  { id: 'ohet', cat: ORG, tr: 'Oksijenli ve kükürtlü heterohalkalı bileşikler', en: 'Oxygen and sulfur heterocyclic compounds' },
+  { id: 'phos', cat: ORG, tr: 'Fosforlu bileşikler', en: 'Phosphorus compounds' },
+  { id: 'halo', cat: ORG, tr: 'Halojenli bileşikler', en: 'Halogenated compounds' },
+  { id: 'sulfur', cat: ORG, tr: 'Kükürtlü bileşikler', en: 'Sulfur compounds' },
+  { id: 'arom', cat: ORG, tr: 'Aromatik bileşikler', en: 'Aromatic compounds' },
+  { id: 'aliph', cat: ORG, tr: 'Alifatik bileşikler', en: 'Aliphatic compounds' },
 ];
+
+// MeSH farmakolojik etkisi → sınıf (ilk eşleşen)
+const PHARM_RULES = [
+  [/Insecticid|Acaricid|Pediculicid|Insect Repellent|Molluscacid|Rodenticid|Nematicid/i, 'a-ins'],
+  [/Herbicid|Plant Growth Regulator|Defoliant/i, 'a-herb'],
+  [/Fungicides, Industrial|^Pesticides|Pesticide/i, 'a-fung'],
+  [/Environmental Pollutant|Water Pollutant|Air Pollutant|Soil Pollutant/i, 'a-poll'],
+  [/Food Additive|Sweetening|Flavoring|Food Preservative|Food Coloring|Emulsifying/i, 'f-add'],
+  [/Anti-Bacterial|Antitubercular|Antibiotics, Antitubercular|beta-Lactamase|Anti-Infective Agents, Urinary/i, 'd-abx'],
+  [/Antifungal/i, 'd-fung'],
+  [/Antiviral|Anti-HIV|Anti-Retroviral|Reverse Transcriptase Inhibitor/i, 'd-vir'],
+  [/Antimalarial|Antiprotozoal|Anthelmintic|Antiparasitic|Trypanocidal|Leishmanicid|Amebicid|Schistosomicid|Antitrichomonal/i, 'd-par'],
+  [/Antineoplastic|Antimitotic|Tubulin Modulator|Topoisomerase|Antibiotics, Antineoplastic/i, 'd-onc'],
+  [/Analgesic|Anti-Inflammatory|Antipyretic|Narcotic|Cyclooxygenase/i, 'd-pain'],
+  [/Antihypertensive|Anti-Arrhythmia|Cardiotonic|Vasodilator|Vasoconstrictor|Diuretic|Anticoagulant|Fibrinolytic|Platelet Aggregation|Hypolipidemic|Anticholesteremic|Calcium Channel Blocker|Adrenergic beta-Antagonist|Hydroxymethylglutaryl-CoA|Angiotensin/i, 'd-cv'],
+  [/Hypoglycemic|Antiobesity|Appetite Depressant/i, 'd-met'],
+  [/Antidepressive|Antipsychotic|Anticonvulsant|Hypnotics|Anti-Anxiety|Central Nervous System|Psychotropic|Antiparkinson|Nootropic|Neuroprotective|Dopamine|Serotonin|Muscle Relaxants|Cholinesterase Inhibitor|Excitatory Amino Acid|GABA/i, 'd-cns'],
+  [/Anesthetic/i, 'd-anes'],
+  [/Histamine|Anti-Asthmatic|Bronchodilator|Antitussive|Anti-Allergic|Expectorant/i, 'd-resp'],
+  [/Anti-Ulcer|Gastrointestinal|Antiemetic|Laxative|Proton Pump|Cathartic|Antidiarrheal/i, 'd-gi'],
+  [/Hormone|Contraceptive|Estrogen|Androgen|Glucocorticoid|Thyroid|Progestin|Steroid Synthesis Inhibitor|Aromatase/i, 'd-horm'],
+  [/Immunosuppressive|Immunologic|Antirheumatic|Adjuvants/i, 'd-imm'],
+  [/Fluorescent Dye|Coloring Agent|Indicators and Reagents|Contrast Media|Histological|Photosensitizing/i, 'dye'],
+];
+const THERAPEUTIC = new Set(['d-abx', 'd-fung', 'd-vir', 'd-par', 'd-onc', 'd-pain', 'd-cv', 'd-met', 'd-cns', 'd-anes', 'd-resp', 'd-gi', 'd-horm', 'd-imm']);
 const ORGANIC = new Set(['C', 'H', 'N', 'O', 'S', 'P', 'F', 'Cl', 'Br', 'I', 'B', 'Si', 'Se']);
 const STEROID = '[#6]1~[#6]~[#6]~[#6]2~[#6](~[#6]~1)~[#6]~[#6]~[#6]1~[#6]~2~[#6]~[#6]~[#6]2~[#6]~[#6]~[#6]~[#6]~1~2';
 
@@ -84,8 +146,11 @@ function sortKey(name) {
     k = k
       .replace(/^[^\p{L}]+/u, '')
       .replace(/^(?:[NOSLDRZEPC]|alfa|beta|gama|delta|omega|cis|trans|endo|ekzo|exo|sek|ter|tert|izo|neo|nor|bis|tris)(?=[\d,'′]*[-)])[\d,'′]*[-)]+/iu, '')
+      .replace(/^[\u0391-\u03c9](?=[\d,'′]*[-)])[\d,'′]*[-)]+/u, '') // α-, β-, Δ9- …
       .replace(/^\([^)]{0,12}\)-?/u, '');
   }
+  // Hâlâ harfle başlamıyorsa (Δ(9)-…, (3β,13α)-…, Z,4E)-…): ilk anlamlı sözcüğe atla
+  k = k.replace(/^.*?(?=[A-Za-zÇĞİÖŞÜçğıöşü]{3})/su, '');
   return k || name;
 }
 
@@ -114,6 +179,23 @@ async function main() {
     nRing: q('[#7;R]'),
     oRing: q('[#8,#16;R]'),
     aromatic: q('a'),
+    flavonoid: [
+      'O=c1cc(-c2ccccc2)oc2ccccc12', 'O=C1CC(c2ccccc2)Oc2ccccc21', 'O=c1c(-c2ccccc2)coc2ccccc12', 'C1CC(c2ccccc2)Oc2ccccc21',
+      'O=C(C=Cc1ccccc1)c1ccccc1', 'O=c1ccc2ccccc2o1', 'O=c1c2ccccc2oc2ccccc12', 'c1ccc(C=Cc2ccccc2)cc1', 'O=C1c2ccccc2C(=O)c2ccccc21',
+      '[o+]1c(-c2ccccc2)ccc2ccccc12',
+    ].map(q),
+    phenolOH: q('c[OX2H]'),
+    arylO: q('c[OX2]'),
+    basicRingN: q('[$([NX3;R;!$(N-[C,S]=[O,S]);!$(N-a)]),$([nX2;r6])]'),
+    amide: q('[NX3][CX3]=O'),
+    lactoneMacro: q('[C;R](=O)[O;R]'),
+    pThio: q('P(=S)([O,S])[O,S]'),
+    pah: q('c1ccc2cc3ccccc3cc2c1'),
+    pah2: q('c1ccc2c(c1)ccc1ccccc12'),
+    dioxin: q('c1ccc2Oc3ccccc3Oc2c1'),
+    ester: q('[#6][CX3](=O)[OX2][#6]'),
+    carbonyl: q('[CX3]=O'),
+    aldehyde: q('[CX3H1](=O)[#6]'),
   };
   const count = (m, qm) => {
     const raw = m.get_substruct_matches(qm);
@@ -121,6 +203,8 @@ async function main() {
     const list = JSON.parse(raw);
     return Array.isArray(list) ? list.length : 1;
   };
+  const MACRO = q('[r{12-}]');
+  const macroRing = (m) => !!MACRO && has(m, MACRO);
   const has = (m, qm) => {
     const raw = m.get_substruct_match(qm);
     return !!raw && raw !== '{}';
@@ -137,6 +221,32 @@ async function main() {
       m.delete();
     }
   }
+
+  // MeSH farmakolojik etkileri (terim → etkiler) ve PubChem ilaç adı listesi
+  const pharm = new Map();
+  for (const l of fs.readFileSync(path.join(CACHE, 'MeSH-Pharm'), 'utf8').split('\n')) {
+    const [t, ...acts] = l.split('\t');
+    if (t && acts.length) pharm.set(t.toLowerCase(), acts);
+  }
+  const meshTerms = new Map();
+  for (const l of fs.readFileSync(path.join(CACHE, 'CID-MeSH'), 'utf8').split('\n')) {
+    const [c, ...t] = l.split('\t');
+    if (c && t.length) meshTerms.set(Number(c), t);
+  }
+  const drugCids = new Set(
+    zlib.gunzipSync(fs.readFileSync(path.join(CACHE, 'Drug-Names.tsv.gz'))).toString('utf8').split('\n').slice(1).map((l) => Number(l.split('\t')[2])).filter(Boolean),
+  );
+  const actionsOf = (cid) => {
+    const out = new Set();
+    for (const t of meshTerms.get(cid) || []) for (const a of pharm.get(t.toLowerCase()) || []) out.add(a);
+    return [...out];
+  };
+  const pharmClass = (acts, preferTherapeutic) => {
+    const hits = [];
+    for (const a of acts) for (const [re, id] of PHARM_RULES) if (re.test(a)) hits.push(id);
+    if (preferTherapeutic) return hits.find((h) => THERAPEUTIC.has(h)) || null;
+    return hits[0] || null;
+  };
 
   const cand = JSON.parse(fs.readFileSync(path.join(CACHE, 'candidates.json'), 'utf8'));
   const why = {};
@@ -158,7 +268,7 @@ async function main() {
     let name = (p.Title || '').trim();
     const CAS = /^\d{2,7}-\d{2}-\d$/;
     if (!name || /^CID\s/i.test(name) || name.length > 80 || CAS.test(name)) name = (p.mesh || '').trim();
-    if (CAS.test(name)) name = '';
+    if (CAS.test(name) || /^[\d\s\-.,]+$/.test(name)) name = '';
     if (!name || name.length > 80 || /^\d+$/.test(name)) { drop('ad'); continue; }
     if (BLOCK_NAME.test(name) || EXPLOSIVE_NAME.test(name) || BLOCK_NAME.test(p.mesh || '') || EXPLOSIVE_NAME.test(p.mesh || '')) { drop('dışlanan ad'); continue; }
     const m = RD.get_mol(smi);
@@ -173,21 +283,50 @@ async function main() {
       seenCanon.add(canon);
       seenName.add(key);
 
-      // Sınıf
-      let cls;
-      if ([...el].some((e) => !ORGANIC.has(e))) cls = 'metal';
-      else if (has(m, Q.peptide) || (has(m, Q.aminoAcid) && hac <= 30)) cls = 'peptide';
-      else if (has(m, Q.nucleobase)) cls = 'nucleo';
-      else if (has(m, Q.sugarRing) || has(m, Q.furanose)) cls = 'sugar';
-      else if (has(m, Q.steroid)) cls = 'steroid';
-      else if (has(m, Q.longChain) && (has(m, Q.acid) || has(m, Q.acidEster))) cls = 'lipid';
-      else if (has(m, Q.nRing)) cls = 'nhet';
-      else if (has(m, Q.oRing)) cls = 'ohet';
-      else if (el.has('P')) cls = 'phos';
-      else if (['F', 'Cl', 'Br', 'I'].some((h) => el.has(h))) cls = 'halo';
-      else if (el.has('S')) cls = 'sulfur';
-      else if (has(m, Q.aromatic)) cls = 'arom';
-      else cls = 'aliph';
+      // Bölüm ve sınıf: önce ilaç / tarım / gıda bilgisi, sonra yapısal kurallar
+      const acts = actionsOf(p.CID);
+      const stereo = (canon.match(/@/g) || []).length - (canon.match(/@@/g) || []).length; // her merkez bir kez
+      const halogen = ['F', 'Cl', 'Br', 'I'].some((h) => el.has(h));
+      const nC = (canon.match(/C(?!l)|c/g) || []).length;
+      const aromAtoms = (canon.match(/[cnosp](?![a-z])/g) || []).length;
+      const ringClosures = (canon.match(/\d|%\d\d/g) || []).length / 2;
+      const isSteroid = has(m, Q.steroid);
+      const isSugar = has(m, Q.sugarRing) || has(m, Q.furanose);
+      let cls = null;
+      if (drugCids.has(p.CID)) cls = pharmClass(acts, true) || 'd-other';
+      if (!cls) {
+        const pc = pharmClass(acts, false);
+        if (pc && (THERAPEUTIC.has(pc) || pc.startsWith('a-') || pc.startsWith('f-') || pc === 'dye')) cls = pc;
+        else if (acts.length) cls = 'bioact';
+      }
+      if (!cls) {
+        if ([...el].some((e) => !ORGANIC.has(e))) cls = 'metal';
+        else if (!el.has('N') && (has(m, Q.dioxin) || (el.has('C') && [...el].every((e) => ['C', 'H'].includes(e)) && (has(m, Q.pah) || has(m, Q.pah2)))))
+          cls = 'a-poll';
+        else if (halogen && aromAtoms >= 6 && ((canon.match(/Cl|Br/g) || []).length >= 4) && [...el].every((e) => ['C', 'H', 'O', 'Cl', 'Br'].includes(e)))
+          cls = 'a-poll';
+        else if (has(m, Q.peptide) || (has(m, Q.aminoAcid) && hac <= 30)) cls = 'peptide';
+        else if (has(m, Q.nucleobase)) cls = 'nucleo';
+        else if (el.has('P') && !isSugar && has(m, Q.pThio)) cls = 'a-op';
+        else if (isSugar && (isSteroid || aromAtoms >= 6 || ringClosures >= 3)) cls = 'n-glyc';
+        else if (isSugar) cls = 'sugar';
+        else if (isSteroid) cls = 'steroid';
+        else if (has(m, Q.longChain) && (has(m, Q.acid) || has(m, Q.acidEster))) cls = 'lipid';
+        else if (!halogen && !el.has('N') && !el.has('S') && Q.flavonoid.some((fq) => has(m, fq)) && count(m, Q.arylO) >= 2) cls = 'n-flav';
+        else if (!halogen && stereo >= 3 && hac >= 18 && has(m, Q.lactoneMacro) && macroRing(m)) cls = 'n-macro';
+        else if (!halogen && !el.has('S') && !el.has('P') && stereo >= 2 && has(m, Q.basicRingN) && count(m, Q.amide) <= 1) cls = 'n-alk';
+        else if (!halogen && !el.has('N') && !el.has('P') && !el.has('S') && nC >= 10 && stereo >= 2 && aromAtoms <= 6) cls = 'n-terp';
+        else if (hac <= 14 && [...el].every((e) => ['C', 'H', 'O'].includes(e)) && aromAtoms <= 6 && (canon.match(/O/g) || []).length <= 3 &&
+          !has(m, Q.acid) && (has(m, Q.ester) || has(m, Q.aldehyde) || has(m, Q.carbonyl)))
+          cls = 'f-aroma';
+        else if (has(m, Q.nRing)) cls = 'nhet';
+        else if (has(m, Q.oRing)) cls = 'ohet';
+        else if (el.has('P')) cls = 'phos';
+        else if (halogen) cls = 'halo';
+        else if (el.has('S')) cls = 'sulfur';
+        else if (has(m, Q.aromatic)) cls = 'arom';
+        else cls = 'aliph';
+      }
 
       const en = name.charAt(0).toUpperCase() + name.slice(1);
       let tr = CODE_LIKE.test(name) ? name : matchCase(name, translit(name));
@@ -202,8 +341,8 @@ async function main() {
   // Sınıf içinde alfabetik, 1000'lik gruplar; başlıkta harf aralığı
   const coll = new Intl.Collator('tr', { sensitivity: 'base', numeric: true });
   const initial = (s) => {
-    const c = (s.match(/[\p{L}]/u) || ['#'])[0];
-    return c.toLocaleUpperCase('tr');
+    const c = (s.match(/[\p{L}]/u) || ['#'])[0].toLocaleUpperCase('tr');
+    return /[A-ZÇĞİÖŞÜ]/.test(c) ? c : '#';
   };
   const groups = [];
   const outRows = [];
@@ -213,16 +352,18 @@ async function main() {
     const parts = Math.ceil(list.length / GROUP_SIZE);
     for (let k = 0; k < parts; k++) {
       const chunk = list.slice(k * GROUP_SIZE, (k + 1) * GROUP_SIZE);
-      const a0 = initial(chunk[0].key);
-      const a1 = initial(chunk[chunk.length - 1].key);
-      const rng = parts > 1 ? ` (${a0 === a1 ? `${a0} ${k + 1}` : `${a0}–${a1}`})` : '';
-      const rngEn = parts > 1 ? ` (${k + 1}/${parts})` : '';
-      groups.push({ t: `${c.tr}${rng}`, e: `${c.en}${rngEn}`, n: chunk.length });
+      // Aralık harfleri: Latin harfle başlayan ilk ve son ad (Ε(Ap4A) gibi istisnalar atlanır)
+      const letters = chunk.map((r) => initial(r.key)).filter((x) => x !== '#');
+      const a0 = letters[0] || '#';
+      const a1 = letters[letters.length - 1] || '#';
+      const rng = parts > 1 ? `, ${a0 === a1 ? `${a0} ${k + 1}` : `${a0}–${a1}`}` : '';
+      const rngEn = parts > 1 ? `, ${k + 1}/${parts}` : '';
+      groups.push({ c: c.cat, t: `${c.tr} (PubChem${rng})`, e: `${c.en} (PubChem${rngEn})`, n: chunk.length });
       for (const r of chunk) outRows.push([r.cid, r.tr, r.en === r.tr ? 0 : r.en, r.smi]);
     }
-    console.log(`  ${c.tr}: ${list.length}`);
+    console.log(`  ${c.cat} › ${c.tr}: ${list.length}`);
   }
-  const data = { v: 1, built: new Date().toISOString().slice(0, 10), total: outRows.length, title: 'PubChem Genişletilmiş Kütüphane', en: 'PubChem Extended Library', groups, rows: outRows };
+  const data = { v: 1, built: new Date().toISOString().slice(0, 10), total: outRows.length, v2: 'bölümlere dağıtılmış', groups, rows: outRows };
   const json = JSON.stringify(data);
   fs.writeFileSync(OUT, zlib.gzipSync(json, { level: 9 }));
   console.log(`xl.pak: ${outRows.length} yapı, ${groups.length} grup, ${(json.length / 1048576).toFixed(1)} MB JSON → ${(fs.statSync(OUT).size / 1048576).toFixed(1)} MB gzip`);
