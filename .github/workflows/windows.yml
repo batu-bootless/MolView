@@ -34,7 +34,7 @@ jobs:
       - name: Derlenen dosyaları yükle
         uses: actions/upload-artifact@v4
         with:
-          name: Molekul3D-Windows
+          name: MolView-Windows
           path: dist/*.exe
           retention-days: 30
 

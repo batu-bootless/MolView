@@ -1,11 +1,12 @@
 {
-  "name": "molekul3d",
-  "productName": "Molekül3D",
-  "version": "0.5.0",
+  "name": "molview",
+  "productName": "MolView",
+  "version": "0.6.0",
   "description": "Organik kimya ve biyokimya için 3B molekül görüntüleyici",
   "main": "electron/main.js",
   "private": true,
-  "author": "Molekül3D",
+  "author": "MolView",
+  "repository": "github:batu-bootless/MolView",
   "scripts": {
     "start": "electron .",
     "vendor": "node tools/vendor.js",
@@ -26,9 +27,9 @@
     "electron-builder": "26.18.1"
   },
   "build": {
-    "appId": "app.molekul3d.desktop",
-    "productName": "Molekül3D",
-    "copyright": "Molekül3D",
+    "appId": "app.molview.desktop",
+    "productName": "MolView",
+    "copyright": "MolView",
     "directories": {
       "output": "dist",
       "buildResources": "build"
@@ -45,15 +46,53 @@
       "package.json"
     ],
     "fileAssociations": [
-      { "ext": ["pdb", "ent"], "name": "PDB", "description": "Protein Data Bank yapı dosyası", "role": "Viewer" },
-      { "ext": ["sdf", "sd", "mol"], "name": "SDF", "description": "MDL Molfile / SDF yapı dosyası", "role": "Viewer" },
-      { "ext": "mol2", "name": "MOL2", "description": "Tripos MOL2 yapı dosyası", "role": "Viewer" },
-      { "ext": "xyz", "name": "XYZ", "description": "XYZ koordinat dosyası", "role": "Viewer" },
-      { "ext": ["cif", "mmcif"], "name": "mmCIF", "description": "mmCIF yapı dosyası", "role": "Viewer" }
+      {
+        "ext": [
+          "pdb",
+          "ent"
+        ],
+        "name": "PDB",
+        "description": "Protein Data Bank yapı dosyası",
+        "role": "Viewer"
+      },
+      {
+        "ext": [
+          "sdf",
+          "sd",
+          "mol"
+        ],
+        "name": "SDF",
+        "description": "MDL Molfile / SDF yapı dosyası",
+        "role": "Viewer"
+      },
+      {
+        "ext": "mol2",
+        "name": "MOL2",
+        "description": "Tripos MOL2 yapı dosyası",
+        "role": "Viewer"
+      },
+      {
+        "ext": "xyz",
+        "name": "XYZ",
+        "description": "XYZ koordinat dosyası",
+        "role": "Viewer"
+      },
+      {
+        "ext": [
+          "cif",
+          "mmcif"
+        ],
+        "name": "mmCIF",
+        "description": "mmCIF yapı dosyası",
+        "role": "Viewer"
+      }
     ],
     "win": {
-      "target": ["nsis", "portable"],
-      "artifactName": "Molekul3D-${version}-${arch}.${ext}"
+      "target": [
+        "nsis",
+        "portable"
+      ],
+      "artifactName": "MolView-${version}-${arch}.${ext}"
     },
     "nsis": {
       "oneClick": false,
@@ -61,18 +100,20 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "Molekül3D",
-      "installerLanguages": ["tr_TR"],
+      "shortcutName": "MolView",
+      "installerLanguages": [
+        "tr_TR"
+      ],
       "language": "1055",
-      "artifactName": "Molekul3D-Kurulum-${version}.${ext}"
+      "artifactName": "MolView-Kurulum-${version}.${ext}"
     },
     "portable": {
-      "artifactName": "Molekul3D-Tasinabilir-${version}.${ext}"
+      "artifactName": "MolView-Tasinabilir-${version}.${ext}"
     },
     "linux": {
       "target": "AppImage",
       "category": "Science",
-      "artifactName": "Molekul3D-${version}.${ext}"
+      "artifactName": "MolView-${version}.${ext}"
     }
   }
 }

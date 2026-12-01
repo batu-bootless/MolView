@@ -19,7 +19,7 @@ const CACHE_DIR = path.join(__dirname, '.cache');
 const CACHE_FILE = path.join(CACHE_DIR, 'resolve.json');
 const OUT = path.join(ROOT, 'js/data/library-ext.js');
 const PUG = 'https://pubchem.ncbi.nlm.nih.gov/rest/pug';
-const UA = 'molekul3d-library-builder/0.2';
+const UA = 'molview-library-builder/0.2';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 fs.mkdirSync(CACHE_DIR, { recursive: true });

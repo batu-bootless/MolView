@@ -977,7 +977,7 @@
   }
 
   /* ---------- Son açılanlar (yalnızca bu tarayıcıda) ---------- */
-  const RECENT_KEY = 'molekul3d.recent';
+  const RECENT_KEY = 'molview.recent';
   function readRecent() {
     try {
       return JSON.parse(localStorage.getItem(RECENT_KEY) || '[]');

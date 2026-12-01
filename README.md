@@ -1,4 +1,4 @@
-# Molekül3D
+# MolView
 
 Organik kimya ve biyokimya için 3 boyutlu molekül görüntüleyici. Windows masaüstü uygulaması (Electron).
 
@@ -36,7 +36,7 @@ Windows kurulum dosyası (`dist/` klasörüne):
 npm run dist:win
 ```
 
-GitHub'a gönderilen her değişiklikte `.github/workflows/windows.yml` Windows derlemesini otomatik yapar; dosyalar Actions sekmesinde "Molekul3D-Windows" adıyla indirilebilir. `v0.2.0` gibi bir etiket gönderildiğinde kurulum dosyaları Releases sayfasına da konur.
+GitHub'a gönderilen her değişiklikte `.github/workflows/windows.yml` Windows derlemesini otomatik yapar; dosyalar Actions sekmesinde "MolView-Windows" adıyla indirilebilir. `v0.2.0` gibi bir etiket gönderildiğinde kurulum dosyaları Releases sayfasına da konur.
 
 ### Kütüphaneye molekül eklemek
 

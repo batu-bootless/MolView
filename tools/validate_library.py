@@ -19,7 +19,7 @@ PUG = "https://pubchem.ncbi.nlm.nih.gov/rest/pug"
 
 
 def get(url):
-    req = urllib.request.Request(url, headers={"User-Agent": "molekul3d-validator"})
+    req = urllib.request.Request(url, headers={"User-Agent": "molview-validator"})
     try:
         with urllib.request.urlopen(req, timeout=30) as r:
             return r.status, r.read()

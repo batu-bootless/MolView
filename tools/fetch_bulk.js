@@ -25,7 +25,7 @@ const { translit } = require('./build_library.js');
 const ROOT = path.join(__dirname, '..');
 const OUT = path.join(__dirname, 'library_src/07-toplu.txt');
 const CACHE = path.join(__dirname, '.cache/bulk');
-const UA = 'molekul3d-library-builder/0.5';
+const UA = 'molview-library-builder/0.5';
 const PUG = 'https://pubchem.ncbi.nlm.nih.gov/rest/pug';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 fs.mkdirSync(CACHE, { recursive: true });

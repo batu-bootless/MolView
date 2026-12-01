@@ -18,7 +18,7 @@ const { translit } = require('./build_library.js');
 
 const ROOT = path.join(__dirname, '..');
 const OUT = path.join(__dirname, 'library_src/06-wikidata.txt');
-const UA = 'molekul3d-library-builder/0.3';
+const UA = 'molview-library-builder/0.3';
 const TARGET = Number(process.argv[2]) || 1060;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 

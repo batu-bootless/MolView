@@ -1,6 +1,6 @@
 /*
- * Molekül3D masaüstü ana süreci (Electron).
- *  - Arayüzü molekul3d://app/ özel protokolüyle yükler (yerel veri paketine fetch çalışsın diye)
+ * MolView masaüstü ana süreci (Electron).
+ *  - Arayüzü molview://app/ özel protokolüyle yükler (yerel veri paketine fetch çalışsın diye)
  *  - Türkçe uygulama menüsü, dosya açma/kaydetme diyalogları
  *  - Dosya ilişkilendirme: .pdb/.sdf… dosyasına çift tıklayınca uygulamada açılır
  *  - Güvenlik: contextIsolation + sandbox, dış bağlantılar varsayılan tarayıcıda açılır
@@ -12,7 +12,7 @@ const fs = require('node:fs/promises');
 const { pathToFileURL } = require('node:url');
 
 const APP_ROOT = path.join(__dirname, '..');
-const SCHEME = 'molekul3d';
+const SCHEME = 'molview';
 const START_URL = `${SCHEME}://app/index.html`;
 const OPENABLE = ['pdb', 'ent', 'sdf', 'sd', 'mol', 'mol2', 'xyz', 'cif', 'mmcif', 'pqr', 'gro'];
 const MAX_FILE_BYTES = 200 * 1024 * 1024;
@@ -111,12 +111,12 @@ function buildMenu() {
         { label: 'RCSB Protein Data Bank', click: () => shell.openExternal('https://www.rcsb.org/') },
         { type: 'separator' },
         {
-          label: 'Molekül3D hakkında',
+          label: 'MolView hakkında',
           click: () =>
             dialog.showMessageBox(win, {
               type: 'info',
-              title: 'Molekül3D hakkında',
-              message: `Molekül3D ${app.getVersion()}`,
+              title: 'MolView hakkında',
+              message: `MolView ${app.getVersion()}`,
               detail:
                 'Organik kimya ve biyokimya için 3B molekül görüntüleyici.\n\n' +
                 'Veriler: PubChem (NCBI), RCSB Protein Data Bank, NCI CACTUS.\n' +
@@ -137,7 +137,7 @@ function createWindow() {
     minWidth: 960,
     minHeight: 620,
     backgroundColor: '#ffffff',
-    title: 'Molekül3D',
+    title: 'MolView',
     show: false,
     icon: path.join(APP_ROOT, 'build', 'icon.png'),
     webPreferences: {
