@@ -21,6 +21,8 @@ const fs = require('fs');
 const readline = require('readline');
 const path = require('path');
 const zlib = require('zlib');
+const os = require('os');
+const { Worker, isMainThread, parentPort, workerData } = require('worker_threads');
 const { translit } = require('./build_library');
 
 const ROOT = path.join(__dirname, '..');
@@ -28,7 +30,9 @@ const CACHE = path.join(__dirname, '.cache/xl');
 const PACK = path.join(ROOT, 'data/pack');
 const GROUP_SIZE = 1000;
 const SHARD = 100000; // paket başına satır
-const MAX_NAME = Number(process.env.XL_MAX_NAME) || 80;
+const MAX_NAME = Number(process.env.XL_MAX_NAME) || 140; // uzun sistematik adlar da (1 milyon hedefi için)
+// Adaylar iş parçacıklarına bölünür (her biri kendi RDKit'iyle); sonuçlar aday sırasıyla birleştirilir
+const THREADS = Math.max(1, Math.min(Number(process.env.XL_THREADS) || os.cpus().length, 8));
 
 /* ---------- Dışlama kuralları ---------- */
 const BLOCK_NAME = /\b(sarin|soman|tabun|cyclosarin|VX|VR|novichok|A-23[024]|mustard|lewisite|ricin|abrin|chloropicrin|phosgene|BZ|quinuclidinyl benzilate|diphosgene|adamsite|cyanogen chloride|nerve agent)\b/i;
@@ -167,6 +171,8 @@ function elementsOf(formula) {
 }
 
 async function main() {
+  if (isMainThread && THREADS > 1) return mainParallel();
+  const W = isMainThread ? null : workerData; // { from, to }: bu iş parçacığının aday aralığı
   const RD = await require('@rdkit/rdkit')();
   RD.disable_logging();
   const q = (s) => RD.get_qmol(s);
@@ -267,7 +273,11 @@ async function main() {
   const rl = readline.createInterface({ input: fs.createReadStream(candFile), crlfDelay: Infinity });
   for await (const line of rl) {
     if (!line) continue;
-    if (i >= candTotal) break;
+    if (i >= candTotal || (W && i >= W.to)) break;
+    if (W && i < W.from) {
+      i++;
+      continue;
+    }
     const p = JSON.parse(line);
     if (++i % 50000 === 0) console.log(`  ${i} aday · seçilen ${rows.length}`);
     if (haveCid.has(p.CID)) { drop('kütüphanede'); continue; }
@@ -344,11 +354,54 @@ async function main() {
       const en = name.charAt(0).toUpperCase() + name.slice(1);
       let tr = CODE_LIKE.test(name) ? name : matchCase(name, translit(name));
       tr = tr.charAt(0).toLocaleUpperCase('tr') + tr.slice(1);
-      rows.push({ cid: p.CID, tr, en: en === tr ? 0 : en, smi: canon, cls, key: sortKey(tr) });
+      rows.push({ cid: p.CID, tr, en: en === tr ? 0 : en, smi: canon, cls, key: sortKey(tr), nk: key });
     } finally {
       m.delete();
     }
   }
+  if (W) {
+    parentPort.postMessage({ rows, why });
+    return;
+  }
+  writeOutput(rows, why);
+}
+
+// Paralel: adaylar eşit aralıklara bölünür; her aralıktaki tekrarlar orada, aralıklar arası burada elenir
+async function mainParallel() {
+  const candFile = path.join(CACHE, 'candidates.ndjson');
+  let total = 0;
+  for await (const chunk of fs.createReadStream(candFile)) for (let k = 0; k < chunk.length; k++) if (chunk[k] === 10) total++;
+  total = Math.min(total, Number(process.env.XL_LIMIT) || Infinity);
+  const per = Math.ceil(total / THREADS);
+  console.log(`${total} aday, ${THREADS} iş parçacığı`);
+  const parts = await Promise.all(
+    Array.from({ length: THREADS }, (_, t) => new Promise((resolve, reject) => {
+      const w = new Worker(__filename, { workerData: { from: t * per, to: Math.min(total, (t + 1) * per) }, resourceLimits: { maxOldGenerationSizeMb: 3072 } });
+      w.once('message', resolve);
+      w.once('error', reject);
+      w.once('exit', (code) => code && reject(new Error(`iş parçacığı ${t}: çıkış ${code}`)));
+    })),
+  );
+  const why = {};
+  const rows = [];
+  const seenCanon = new Set();
+  const seenName = new Set();
+  for (const part of parts) {
+    for (const [k, v] of Object.entries(part.why)) why[k] = (why[k] || 0) + v;
+    for (const r of part.rows) {
+      if (seenCanon.has(r.smi)) why['aynı yapı'] = (why['aynı yapı'] || 0) + 1;
+      else if (seenName.has(r.nk)) why['aynı ad'] = (why['aynı ad'] || 0) + 1;
+      else {
+        seenCanon.add(r.smi);
+        seenName.add(r.nk);
+        rows.push(r);
+      }
+    }
+  }
+  writeOutput(rows, why);
+}
+
+function writeOutput(rows, why) {
   console.log(`Seçilen: ${rows.length} · dışlanan: ${JSON.stringify(why)}`);
 
   // Sınıf içinde alfabetik, 1000'lik gruplar; başlıkta harf aralığı

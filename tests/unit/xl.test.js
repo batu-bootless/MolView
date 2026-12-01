@@ -73,7 +73,7 @@ describe('Genişletilmiş kütüphane', () => {
   it('adlar dolu; patlayıcı ve kimyasal silah adları yok', () => {
     const bad = /\b(sarin|soman|tabun|VX|novichok|mustard gas|lewisite|trinitrotoluene|RDX|HMX|PETN|TATP)\b/i;
     for (const [cid, tr, en] of names) {
-      if (!(tr && tr.length <= 130)) assert.fail(`ad: ${cid}`);
+      if (!(tr && tr.length <= 170)) assert.fail(`ad: ${cid}`);
       if (bad.test(tr) || bad.test(en || '')) assert.fail(`${cid} ${tr}`);
     }
   });
