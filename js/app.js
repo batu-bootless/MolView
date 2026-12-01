@@ -251,10 +251,10 @@
   }
 
   /* Masaüstünde kaydetme diyaloğu, tarayıcıda indirme bağlantısı */
-  async function saveOutput({ name, text, dataUrl, filterName, ext }) {
+  async function saveOutput({ name, text, dataUrl, bytes, filterName, ext }) {
     if (desktop) {
       try {
-        const saved = await desktop.saveFile({ defaultName: name, text, dataUrl, filters: [{ name: filterName, extensions: [ext] }] });
+        const saved = await desktop.saveFile({ defaultName: name, text, dataUrl, bytes: bytes ? Array.from(bytes) : undefined, filters: [{ name: filterName, extensions: [ext] }] });
         if (saved) toast(`Kaydedildi: ${saved}`);
       } catch (e) {
         toast(`Kaydedilemedi: ${e.message}`, 'error');
@@ -262,7 +262,7 @@
       return;
     }
     const a = document.createElement('a');
-    a.href = dataUrl || URL.createObjectURL(new Blob([text], { type: 'text/plain' }));
+    a.href = dataUrl || URL.createObjectURL(new Blob([bytes || text], { type: bytes ? 'application/octet-stream' : 'text/plain' }));
     a.download = name;
     document.body.appendChild(a);
     a.click();
@@ -470,6 +470,89 @@
     }
     els.info.innerHTML = html;
     fillDescriptors();
+    renderSafety();
+  }
+
+  /* ---------- Güvenlik ve mevzuat ----------
+   * data/pack/safety*.pak açılıştan sonra arka planda okunur (js/safety.js). Açık küçük molekülün
+   * CID'si varsa GHS etiketi, mevzuat durumu ve taşıma bilgisi gösterilir. */
+  let safetyRow = null; // etkin molekülün güvenlik kaydı (rapor/GBF için)
+  async function renderSafety() {
+    const card = $('#safety-card');
+    safetyRow = null;
+    const S = M3D.Safety;
+    const m = current && current.entry.meta;
+    const cid = m && !current.info.isMacro ? m.cid : null;
+    if (!S || !cid) {
+      card.hidden = true;
+      return;
+    }
+    const row = await S.get(cid).catch(() => null);
+    if (!current || current.entry.meta !== m) return; // başka molekül açıldı
+    if (!row) {
+      card.hidden = true;
+      return;
+    }
+    safetyRow = row;
+    card.hidden = false;
+    const body = $('#safety-body');
+    const chunks = [];
+    const picNames = { GHS01: 'Patlayıcı', GHS02: 'Alevlenir', GHS03: 'Oksitleyici', GHS04: 'Basınçlı gaz', GHS05: 'Aşındırıcı', GHS06: 'Toksik', GHS07: 'Zararlı/tahriş edici', GHS08: 'Ciddi sağlık tehlikesi', GHS09: 'Çevreye zararlı' };
+    if (row.pic && row.pic.length) {
+      chunks.push(`<div class="ghs-row">${row.pic.map((c) => `<img src="assets/ghs/${c}.svg" width="46" height="46" alt="${esc(picNames[c] || c)}" title="${esc(picNames[c] || c)}">`).join('')}</div>`);
+    }
+    if (row.sig) chunks.push(`<div class="ghs-signal ${row.sig === 'D' ? 'danger' : 'warn'}">${S.signal(row.sig)}</div>`);
+    // Mevzuat rozetleri
+    const badges = [];
+    const cmr = (row.h || []).some((h) => /^H3[456]0/.test(h));
+    if (row.svhc) badges.push(`<span class="reg-badge svhc" title="Yüksek önem arz eden madde (REACH aday listesi)${row.svhc.reason ? ' — ' + esc(row.svhc.reason) : ''}">SVHC${row.svhc.date ? ' · ' + esc(row.svhc.date) : ''}</span>`);
+    if (row.rest) badges.push('<span class="reg-badge rest" title="REACH Ek XVII kapsamında kısıtlanmış madde">Ek XVII kısıtlı</span>');
+    if (cmr) badges.push('<span class="reg-badge cmr" title="Kanserojen, mutajen veya üreme sistemine toksik (H340/H350/H360)">KMÜT (CMR)</span>');
+    if (row.reg) badges.push(`<span class="reg-badge reg" title="REACH/KKDİK kayıtlı madde">Kayıtlı · ${esc(row.reg)}</span>`);
+    if (badges.length) chunks.push(`<div class="reg-badges">${badges.join('')}</div>`);
+    // H ifadeleri
+    if (row.h && row.h.length) {
+      chunks.push(`<div class="hp-block"><div class="block-label">Zararlılık ifadeleri</div><ul class="hp-list">${row.h
+        .map((c) => `<li><span class="hp-code">${esc(c)}</span> ${esc(S.hText(c) || '—')}</li>`)
+        .join('')}</ul></div>`);
+    }
+    // P ifadeleri (katlanır)
+    if (row.p && row.p.length) {
+      chunks.push(`<details class="hp-block"><summary><span class="block-label">Önlem ifadeleri</span> <span class="muted">(${row.p.length})</span></summary><ul class="hp-list">${row.p
+        .map((c) => `<li><span class="hp-code">${esc(c)}</span> ${esc(S.pText(c) || '—')}</li>`)
+        .join('')}</ul></details>`);
+    }
+    // Taşıma ve fiziksel
+    const facts = [];
+    if (row.un) facts.push(['UN numarası', String(row.un)]);
+    if (row.dot) facts.push(['Taşıma sınıfı', esc(row.dot)]);
+    if (row.flash !== undefined) facts.push(['Parlama noktası', `${num(row.flash, 0)} °C`]);
+    if (facts.length) chunks.push(`<dl class="props safety-facts">${facts.map(([k, v]) => prop(k, v)).join('')}</dl>`);
+    // Depolama sınıfları
+    const cls = S.classesOf(row);
+    if (cls.length) {
+      chunks.push(`<div class="hp-block"><div class="block-label">Depolama sınıfı</div><div class="chips">${cls
+        .map((id) => `<span class="chip">${esc(S.className(id))}</span>`)
+        .join('')}</div></div>`);
+    }
+    body.innerHTML = chunks.join('') || '<p class="note">Bu madde için sınıflandırma bilgisi bulunamadı.</p>';
+  }
+
+  async function loadSafety() {
+    try {
+      M3D.Safety = await M3D.SafetyData.load({
+        readPack: Sources.readPack,
+        fetchJSON: async (u) => {
+          const r = await fetch(u);
+          if (!r.ok) throw new Error(u);
+          return r.json();
+        },
+      });
+    } catch (e) {
+      console.warn('Güvenlik verisi yüklenemedi:', e);
+      return;
+    }
+    if (current) renderSafety();
   }
 
   /* ---------- Kimya motoru: hesaplanan özellikler ---------- */
@@ -2100,6 +2183,359 @@
     });
   }
 
+  /* ---------- Güvenlik: uygunluk raporu ve GBF taslağı ---------- */
+  function company() {
+    return {
+      name: settings.compName || '',
+      addr: settings.compAddr || '',
+      phone: settings.compPhone || '',
+      email: settings.compEmail || '',
+      emergency: settings.compEmergency || '114',
+      logo: settings.compLogo || '',
+    };
+  }
+  async function moleculeSVG(entry, title) {
+    try {
+      const mol = await loadMol(entry);
+      if (mol && mol.atoms.length) return M3D.Formula2D.render(mol, { mode: 'skeletal', colored: false, title }).svg;
+    } catch {
+      /* 2B olmadan devam */
+    }
+    return '';
+  }
+  // GHS etiket öğeleri (ortak): piktogramlar, uyarı kelimesi, H ve P metinleri
+  function ghsLabel(row) {
+    const S = M3D.Safety;
+    return {
+      pics: row.pic || [],
+      signal: S.signal(row.sig),
+      h: (row.h || []).map((c) => `${c}: ${S.hText(c) || ''}`),
+      p: (row.p || []).map((c) => `${c}: ${S.pText(c) || ''}`),
+    };
+  }
+
+  async function safetyReportHTML(row) {
+    const S = M3D.Safety;
+    const m = current.entry.meta;
+    const name = m.label || m.title || 'Madde';
+    const c = company();
+    const lbl = ghsLabel(row);
+    const svg = await moleculeSVG(current.entry, name);
+    const date = new Date().toLocaleString('tr-TR', { dateStyle: 'long', timeStyle: 'short' });
+    const cmr = (row.h || []).some((h) => /^H3[456]0/.test(h));
+    const regRows = [];
+    if (row.reg) regRows.push(['REACH/KKDİK kaydı', `Kayıtlı · EC ${esc(row.reg)}`]);
+    if (row.svhc) regRows.push(['Yüksek önem arz eden madde (SVHC)', `Evet${row.svhc.date ? ` · ${esc(row.svhc.date)}` : ''}${row.svhc.reason ? ` · ${esc(row.svhc.reason)}` : ''}`]);
+    if (row.rest) regRows.push(['REACH Ek XVII kısıtlaması', 'Kapsamda — kısıtlama koşullarını denetleyin']);
+    if (cmr) regRows.push(['KMÜT (kanserojen/mutajen/üreme toksik)', 'H340/H350/H360 kapsamında']);
+    const trRows = [];
+    if (row.un) trRows.push(['UN numarası', String(row.un)]);
+    if (row.dot) trRows.push(['Taşıma tehlike sınıfı', esc(row.dot)]);
+    if (row.flash !== undefined) trRows.push(['Parlama noktası', `${num(row.flash, 0)} °C`]);
+    const row2 = (k, v) => `<tr><th>${esc(k)}</th><td>${v}</td></tr>`;
+    const list = (items) => `<ul class="hp">${items.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>`;
+    return `<!doctype html><html lang="tr"><head><meta charset="utf-8"><title>${esc(name)} — Madde uygunluk raporu</title><style>
+      @page { size: A4; margin: 16mm; }
+      body { font: 10pt/1.45 'Segoe UI','IBM Plex Sans',Arial,sans-serif; color:#16202f; margin:0; }
+      .top { display:flex; justify-content:space-between; align-items:flex-start; border-bottom:2px solid #16202f; padding-bottom:8px; }
+      .top .co { font-size:9pt; color:#5b687d; text-align:right; } .top .co b { color:#16202f; font-size:11pt; display:block; }
+      .top img { max-height:48px; max-width:180px; }
+      h1 { font-size:18pt; margin:14px 0 2px; } .sub { color:#5b687d; font-size:9pt; margin:0 0 10px; }
+      h2 { font-size:10.5pt; text-transform:uppercase; letter-spacing:.05em; color:#5b687d; margin:16px 0 6px; border-bottom:1px solid #d8e0ea; padding-bottom:3px; }
+      table { width:100%; border-collapse:collapse; } th,td { text-align:left; vertical-align:top; padding:4px 6px; border-bottom:1px solid #e7edf5; }
+      th { width:38%; font-weight:500; color:#5b687d; }
+      .ghs { display:flex; gap:6px; margin:6px 0; } .ghs img { width:54px; height:54px; }
+      .signal { display:inline-block; font-weight:700; padding:3px 12px; border-radius:6px; background:#f6dada; color:#c53030; }
+      ul.hp { margin:4px 0; padding-left:18px; } ul.hp li { margin:2px 0; }
+      .mol { float:right; width:52mm; border:1px solid #e7edf5; border-radius:6px; padding:6px; margin:0 0 8px 10px; } .mol svg { width:100%; height:auto; max-height:50mm; }
+      .note { color:#5b687d; font-size:8.5pt; } .sign { margin-top:28px; display:flex; gap:40px; } .sign div { flex:1; border-top:1px solid #16202f; padding-top:4px; font-size:9pt; color:#5b687d; }
+      footer { margin-top:16px; border-top:1px solid #d8e0ea; padding-top:6px; font-size:8pt; color:#5b687d; }
+    </style></head><body>
+      <div class="top"><div>${c.logo ? `<img src="${esc(c.logo)}" alt="">` : `<b style="font-size:13pt">${esc(c.name || '')}</b>`}</div>
+        <div class="co">${c.name && c.logo ? `<b>${esc(c.name)}</b>` : ''}${esc(c.addr)}${c.phone ? `<br>Tel: ${esc(c.phone)}` : ''}${c.email ? `<br>${esc(c.email)}` : ''}</div></div>
+      <h1>Madde Uygunluk Raporu</h1>
+      <p class="sub">${esc(date)}</p>
+      ${svg ? `<div class="mol">${svg}<div class="note" style="text-align:center">Çizgi-bağ gösterimi</div></div>` : ''}
+      <h2>Madde kimliği</h2>
+      <table>
+        ${row2('Madde adı', esc(name))}
+        ${row2('Bileşik numarası', m.cid ? String(m.cid) : '—')}
+        ${row2('EC numarası', row.reg ? esc(row.reg) : row.svhc && row.svhc.ec ? esc(row.svhc.ec) : '—')}
+        ${row2('Formül', (m.props && m.props.MolecularFormula) ? formulaHTML(m.props.MolecularFormula) : '—')}
+        ${row2('SMILES', m.props && m.props.SMILES ? `<code>${esc(m.props.SMILES)}</code>` : '—')}
+      </table>
+      <h2>GHS etiket öğeleri</h2>
+      ${lbl.pics.length ? `<div class="ghs">${lbl.pics.map((p) => `<img src="assets/ghs/${p}.svg" alt="">`).join('')}</div>` : ''}
+      ${lbl.signal ? `<p><span class="signal">${esc(lbl.signal)}</span></p>` : ''}
+      ${lbl.h.length ? `<p><b>Zararlılık ifadeleri</b></p>${list(lbl.h)}` : '<p class="note">Zararlılık ifadesi kaydı bulunamadı.</p>'}
+      ${lbl.p.length ? `<p><b>Önlem ifadeleri</b></p>${list(lbl.p)}` : ''}
+      <h2>Mevzuat durumu</h2>
+      <table>${regRows.length ? regRows.map(([k, v]) => row2(k, v)).join('') : row2('Kısıtlama/SVHC kaydı', 'Bu listelerde kayıt bulunamadı')}</table>
+      ${trRows.length ? `<h2>Taşımacılık ve fiziksel</h2><table>${trRows.map(([k, v]) => row2(k, v)).join('')}</table>` : ''}
+      <div class="sign"><div>Hazırlayan</div><div>Onaylayan</div><div>Tarih</div></div>
+      <footer>${S.hpNote} Veriler kamuya açık resmî listelerden derlenmiştir ve bilgi amaçlıdır; bağlayıcı sınıflandırma güncel resmî listelerle doğrulanmalıdır.</footer>
+    </body></html>`;
+  }
+
+  // GBF (16 bölüm) ortak belge modeli — hem PDF hem Word için
+  function sdsModel(row) {
+    const S = M3D.Safety;
+    const m = current.entry.meta;
+    const p = m.props || {};
+    const name = m.label || m.title || 'Madde';
+    const c = company();
+    const lbl = ghsLabel(row);
+    const todo = 'Doldurulacak';
+    const B = [];
+    const h2 = (t) => B.push({ type: 'h2', text: t });
+    const kv = (items) => B.push({ type: 'kv', items: items.map(([k, v]) => [k, v == null || v === '' ? todo : String(v)]) });
+    const par = (t) => B.push({ type: 'p', text: t });
+
+    h2('1. Madde / karışım ve şirket / iş sahibinin tanıtımı');
+    kv([['Madde adı', name], ['Bileşik numarası', m.cid || ''], ['EC numarası', row.reg || (row.svhc && row.svhc.ec) || ''], ['Önerilen kullanım', ''], ['Tedarikçi', c.name], ['Adres', c.addr], ['Telefon', c.phone], ['E-posta', c.email], ['Acil durum telefonu', c.emergency]]);
+
+    h2('2. Zararlılık tanımlaması');
+    kv([['Uyarı kelimesi', lbl.signal], ['Piktogramlar', lbl.pics.join(', ')]]);
+    if (lbl.h.length) { par('Zararlılık ifadeleri:'); lbl.h.forEach((t) => par('• ' + t)); } else par('Zararlılık ifadesi: ' + todo);
+    if (lbl.p.length) { par('Önlem ifadeleri:'); lbl.p.forEach((t) => par('• ' + t)); }
+
+    h2('3. Bileşim / içindekiler hakkında bilgi');
+    kv([['Madde adı', name], ['EC numarası', row.reg || (row.svhc && row.svhc.ec) || ''], ['CAS numarası', ''], ['Formül', p.MolecularFormula || ''], ['Konsantrasyon', '%100 (saf madde)']]);
+
+    h2('4. İlk yardım önlemleri');
+    par('Genel: Şüphe duyulması veya belirti görülmesi halinde tıbbi yardım alınız.');
+    par('Soluma: Kişiyi temiz havaya çıkarınız ve rahat nefes alabileceği bir konumda dinlendiriniz.');
+    par('Cilt: Kirlenmiş giysileri çıkarınız, cildi bol su ile yıkayınız.');
+    par('Göz: Birkaç dakika bol su ile dikkatlice durulayınız; varsa ve kolaysa kontak lensleri çıkarınız.');
+    par('Yutma: Ağzı çalkalayınız, kusturmaya çalışmayınız, derhal Zehir Danışma Merkezini (' + c.emergency + ') arayınız.');
+
+    h2('5. Yangınla mücadele önlemleri');
+    kv([['Parlama noktası', row.flash !== undefined ? num(row.flash, 0) + ' °C' : ''], ['Uygun söndürücüler', 'Köpük, kuru kimyasal toz, karbondioksit (CO₂)'], ['Özel tehlikeler', (row.h || []).some((h) => /^H2[02]/.test(h)) ? 'Alevlenir; buharları hava ile patlayıcı karışım oluşturabilir' : '']]);
+
+    h2('6. Kaza sonucu yayılmaya karşı önlemler');
+    par('Ateşleme kaynaklarını uzaklaştırınız, ortamı havalandırınız, kişisel koruyucu ekipman kullanınız.');
+    par('Dökülen madde emici (kum, vermikülit) ile toplanmalı ve mevzuata uygun bertaraf edilmelidir. Kanalizasyona ve çevreye verilmesini önleyiniz.');
+
+    h2('7. Elleçleme ve depolama');
+    const cls = S.classesOf(row).map((id) => S.className(id));
+    par('Elleçleme: İyi havalandırılan alanda çalışınız; göz, cilt ve giysi temasından kaçınınız.');
+    par('Depolama: Kabı sıkıca kapalı ve serin, kuru, iyi havalandırılan yerde saklayınız.' + (cls.length ? ' Depolama sınıfı: ' + cls.join(', ') + '.' : '') + (row.store ? ' ' + row.store : ''));
+
+    h2('8. Maruz kalma kontrolleri / kişisel korunma');
+    kv([['Mesleki maruz kalma sınır değeri', ''], ['Solunum koruması', 'Yetersiz havalandırmada uygun maske'], ['El koruması', 'Dirençli koruyucu eldiven'], ['Göz koruması', 'Koruyucu gözlük / yüz siperi']]);
+
+    h2('9. Fiziksel ve kimyasal özellikler');
+    kv([['Görünüm', ''], ['Mol kütlesi', p.MolecularWeight !== undefined ? num(p.MolecularWeight, 2) + ' g/mol' : ''], ['Parlama noktası', row.flash !== undefined ? num(row.flash, 0) + ' °C' : ''], ['Suda çözünürlük', ''], ['log P (XLogP)', p.XLogP !== undefined ? num(p.XLogP, 1) : '']]);
+
+    h2('10. Kararlılık ve tepkime');
+    par('Kararlılık: Önerilen koşullarda kararlıdır.');
+    par('Kaçınılması gereken maddeler: ' + (cls.length ? 'Özellikle ' + cls.join(', ') + ' sınıfı maddelerle temastan kaçınınız. Ayrıntı için depolama uyumluluğu bölümüne bakınız.' : todo));
+    if (row.react && row.react.length) par('Kaydedilmiş reaktif gruplar: ' + row.react.join(', ') + '.');
+
+    h2('11. Toksikolojik bilgiler');
+    const tox = (row.h || []).filter((h) => /^H3/.test(h)).map((h) => `${h}: ${S.hText(h) || ''}`);
+    if (tox.length) tox.forEach((t) => par('• ' + t)); else par(todo);
+
+    h2('12. Ekolojik bilgiler');
+    const eco = (row.h || []).filter((h) => /^H4/.test(h)).map((h) => `${h}: ${S.hText(h) || ''}`);
+    if (eco.length) eco.forEach((t) => par('• ' + t)); else par('Çevresel zararlılık ifadesi kaydı bulunamadı. ' + todo);
+
+    h2('13. Bertaraf etme bilgileri');
+    par('Atıklar ve kaplar, atık yönetimi mevzuatına uygun olarak lisanslı tesislerde bertaraf edilmelidir (P501).');
+
+    h2('14. Taşımacılık bilgileri');
+    kv([['UN numarası', row.un || ''], ['Taşıma tehlike sınıfı', row.dot || ''], ['Uygun sevkiyat adı', ''], ['Ambalaj grubu', '']]);
+
+    h2('15. Mevzuat bilgileri');
+    const reg = [];
+    reg.push(['REACH/KKDİK kaydı', row.reg ? 'Kayıtlı · EC ' + row.reg : '']);
+    reg.push(['SVHC (yüksek önem arz eden madde)', row.svhc ? 'Evet' + (row.svhc.date ? ' · ' + row.svhc.date : '') : 'Kayıt bulunamadı']);
+    reg.push(['REACH Ek XVII kısıtlaması', row.rest ? 'Kapsamda' : 'Kayıt bulunamadı']);
+    kv(reg);
+    par('Bu bölüm AB/ECHA kaynaklı listelerden derlenmiştir; KKDİK kapsamındaki güncel ulusal listelerle doğrulanmalıdır.');
+
+    h2('16. Diğer bilgiler');
+    par('Bu güvenlik bilgi formu taslağı MolView tarafından, kamuya açık resmî listelerden derlenen verilerle hazırlanmıştır. Taslaktır ve bağlayıcı değildir; SEA/KKDİK yönetmeliklerine göre yetkili kişi tarafından tamamlanmalı ve onaylanmalıdır.');
+    if (lbl.h.length) { par('Kullanılan zararlılık ifadelerinin tam metni:'); lbl.h.forEach((t) => par(t)); }
+
+    return { title: `Güvenlik Bilgi Formu (taslak) — ${name}`, name, blocks: B };
+  }
+  function modelToHTML(model) {
+    const c = company();
+    const date = new Date().toLocaleString('tr-TR', { dateStyle: 'long', timeStyle: 'short' });
+    const body = model.blocks
+      .map((b) => {
+        if (b.type === 'h2') return `<h2>${esc(b.text)}</h2>`;
+        if (b.type === 'p') return `<p>${esc(b.text)}</p>`;
+        if (b.type === 'kv') return `<table>${b.items.map(([k, v]) => `<tr><th>${esc(k)}</th><td>${esc(v)}</td></tr>`).join('')}</table>`;
+        return '';
+      })
+      .join('');
+    return `<!doctype html><html lang="tr"><head><meta charset="utf-8"><title>${esc(model.title)}</title><style>
+      @page { size:A4; margin:16mm; }
+      body { font:9.5pt/1.4 'Segoe UI','IBM Plex Sans',Arial,sans-serif; color:#16202f; margin:0; }
+      .top { display:flex; justify-content:space-between; align-items:flex-start; border-bottom:2px solid #16202f; padding-bottom:6px; }
+      .top img { max-height:40px; max-width:150px; } .co { font-size:8.5pt; color:#5b687d; text-align:right; }
+      h1 { font-size:16pt; margin:12px 0 2px; } .sub { color:#5b687d; font-size:8.5pt; margin:0 0 6px; }
+      h2 { font-size:10pt; color:#1d4ed8; margin:14px 0 4px; } p { margin:3px 0; }
+      table { width:100%; border-collapse:collapse; margin:4px 0; } th,td { text-align:left; vertical-align:top; padding:3px 6px; border:1px solid #e7edf5; font-size:9pt; }
+      th { width:34%; background:#f1f4f8; font-weight:500; }
+      .wm { color:#b91c1c; font-weight:600; } footer { margin-top:14px; border-top:1px solid #d8e0ea; padding-top:6px; font-size:8pt; color:#5b687d; }
+    </style></head><body>
+      <div class="top"><div>${c.logo ? `<img src="${esc(c.logo)}" alt="">` : `<b>${esc(c.name || '')}</b>`}</div><div class="co">${esc(c.name)}<br>${esc(c.addr)}${c.phone ? `<br>${esc(c.phone)}` : ''}</div></div>
+      <h1>${esc(model.title)}</h1>
+      <p class="sub"><span class="wm">TASLAK</span> · ${esc(date)}</p>
+      ${body}
+      <footer>Taslaktır, bağlayıcı değildir; yetkili kişi tarafından tamamlanıp onaylanmalıdır.</footer>
+    </body></html>`;
+  }
+
+  async function runSafetyTask(label, fn) {
+    setBusy(true, `${label} hazırlanıyor…`);
+    try {
+      const msg = await fn();
+      if (msg) toast(msg);
+    } catch (e) {
+      toast(`${label} oluşturulamadı: ${e.message}`, 'error');
+    } finally {
+      setBusy(false);
+    }
+  }
+  $('#safety-report').addEventListener('click', () => {
+    if (!safetyRow) return;
+    runSafetyTask('Uygunluk raporu', async () => {
+      const html = await safetyReportHTML(safetyRow);
+      if (desktop && desktop.exportPDF) {
+        const saved = await desktop.exportPDF(html, `${safeName()}-uygunluk-raporu.pdf`);
+        return saved ? `Uygunluk raporu kaydedildi: ${saved}` : '';
+      }
+      const w = window.open('', '_blank');
+      if (!w) throw new Error('Açılır pencere engellendi.');
+      w.document.write(html);
+      w.document.close();
+      w.print();
+      return 'Yazdırma penceresinden “PDF olarak kaydet”i seçin.';
+    });
+  });
+  $('#safety-sds').addEventListener('click', () => {
+    if (!safetyRow) return;
+    openSdsChoice();
+  });
+  function openSdsChoice() {
+    const model = sdsModel(safetyRow);
+    const dlg = $('#sds-dialog');
+    $('#sds-name').textContent = model.name;
+    dlg.returnValue = '';
+    dlg.showModal();
+    $('#sds-pdf').onclick = () => {
+      dlg.close();
+      runSafetyTask('GBF taslağı (PDF)', async () => {
+        const html = modelToHTML(model);
+        if (desktop && desktop.exportPDF) {
+          const saved = await desktop.exportPDF(html, `${safeName()}-GBF-taslak.pdf`);
+          return saved ? `GBF taslağı kaydedildi: ${saved}` : '';
+        }
+        const w = window.open('', '_blank');
+        if (!w) throw new Error('Açılır pencere engellendi.');
+        w.document.write(html);
+        w.document.close();
+        w.print();
+        return 'Yazdırma penceresinden “PDF olarak kaydet”i seçin.';
+      });
+    };
+    $('#sds-word').onclick = () => {
+      dlg.close();
+      runSafetyTask('GBF taslağı (Word)', async () => {
+        const bytes = M3D.Docx.build(model);
+        await saveOutput({ name: `${safeName()}-GBF-taslak.docx`, bytes, filterName: 'Word belgesi', ext: 'docx' });
+        return 'GBF taslağı (Word) kaydedildi.';
+      });
+    };
+  }
+
+  /* ---------- Depolama uyumluluğu aracı ---------- */
+  function resolveToCid(text) {
+    const t = String(text || '').trim();
+    if (!t) return null;
+    const mm = /^(?:cid:)?(\d+)$/i.exec(t);
+    if (mm) return { cid: Number(mm[1]), label: null };
+    const n = Sources.normalizeKey(t);
+    for (const it of LIB_INDEX) {
+      if (Sources.normalizeKey(it.tr) === n) {
+        const m = /^cid:(\d+)$/.exec(it.q);
+        if (m) return { cid: Number(m[1]), label: it.tr };
+      }
+    }
+    if (M3D.XL) {
+      const r = M3D.XL.findName(n);
+      if (r >= 0) return { cid: M3D.XL.cid(r), label: M3D.XL.name(r) };
+    }
+    return null;
+  }
+  $('#safety-storage').addEventListener('click', () => {
+    $('#storage-result').innerHTML = '';
+    $('#storage-dialog').showModal();
+  });
+  $('#storage-run').addEventListener('click', async () => {
+    const S = M3D.Safety;
+    if (!S) return;
+    // Sahnedeki ve etkin molekül + yazılan satırlar
+    const items = [];
+    const seen = new Set();
+    const add = (cid, label) => {
+      if (!cid || seen.has(cid)) return;
+      seen.add(cid);
+      items.push({ cid, label });
+    };
+    if (current && !current.info.isMacro && current.entry.meta.cid) add(current.entry.meta.cid, current.entry.meta.label || current.entry.meta.title);
+    for (const ov of viewer.overlays) if (ov.entry && ov.entry.meta && ov.entry.meta.cid) add(ov.entry.meta.cid, ov.label || ov.entry.meta.title);
+    const unresolved = [];
+    for (const line of $('#storage-input').value.split('\n')) {
+      const t = line.trim();
+      if (!t) continue;
+      const r = resolveToCid(t);
+      if (r) add(r.cid, r.label || t);
+      else unresolved.push(t);
+    }
+    if (!items.length) {
+      $('#storage-result').innerHTML = '<p class="note">Denetlenecek madde yok. Sahneye molekül ekleyin ya da yukarıya ad/numara yazın.</p>';
+      return;
+    }
+    // Her madde için güvenlik sınıfları
+    for (const it of items) {
+      const row = await S.get(it.cid).catch(() => null);
+      it.classes = row ? S.classesOf(row) : [];
+      it.label = it.label || (row ? `No ${it.cid}` : `No ${it.cid}`);
+    }
+    // İkili uyumsuzluklar
+    const pairs = [];
+    for (let i = 0; i < items.length; i++)
+      for (let j = i + 1; j < items.length; j++) {
+        let worst = null;
+        for (const a of items[i].classes)
+          for (const b of items[j].classes) {
+            const inc = S.incompat(a, b);
+            if (inc && (!worst || sev(inc.severity) > sev(worst.severity))) worst = inc;
+          }
+        if (worst) pairs.push({ a: items[i], b: items[j], inc: worst });
+      }
+    pairs.sort((x, y) => sev(y.inc.severity) - sev(x.inc.severity));
+    const sevTr = { high: 'Yüksek', medium: 'Orta', low: 'Düşük' };
+    let html = `<div class="block-label">Maddeler (${items.length})</div><ul class="store-list">${items
+      .map((it) => `<li><b>${esc(it.label)}</b> ${it.classes.length ? it.classes.map((c) => `<span class="chip">${esc(S.className(c))}</span>`).join(' ') : '<span class="muted">sınıf bilgisi yok</span>'}</li>`)
+      .join('')}</ul>`;
+    if (unresolved.length) html += `<p class="note">Çözümlenemeyen: ${esc(unresolved.join(', '))}</p>`;
+    if (pairs.length) {
+      html += `<div class="block-label" style="margin-top:10px">Uyumsuzluklar (${pairs.length})</div><ul class="store-warn">${pairs
+        .map((pr) => `<li class="sev-${pr.inc.severity}"><span class="sev-tag">${sevTr[pr.inc.severity]}</span> <b>${esc(pr.a.label)}</b> × <b>${esc(pr.b.label)}</b><br><span class="muted">${esc(pr.inc.reason)}</span></li>`)
+        .join('')}</ul>`;
+    } else {
+      html += '<p class="note" style="color:var(--good)">Bilinen bir depolama uyumsuzluğu bulunamadı. Yine de GBF’lerdeki özel koşulları denetleyin.</p>';
+    }
+    $('#storage-result').innerHTML = html;
+  });
+  const sev = (s) => (s === 'high' ? 3 : s === 'medium' ? 2 : 1);
+
   /* ---------- Son açılanlar (yalnızca bu tarayıcıda) ---------- */
   const RECENT_KEY = 'molview.recent';
   function readRecent() {
@@ -2182,7 +2618,7 @@
 
   /* ---------- Ayarlar ---------- */
   const SETTINGS_KEY = 'molview.settings';
-  const SETTINGS_DEFAULTS = { language: 'tr', smallRep: 'ballstick', macroRep: 'cartoon', background: '#ffffff', showH: true, startup: 'Kafein', online: true, checkUpdates: true, xl: true };
+  const SETTINGS_DEFAULTS = { language: 'tr', smallRep: 'ballstick', macroRep: 'cartoon', background: '#ffffff', showH: true, startup: 'Kafein', online: true, checkUpdates: true, xl: true, compName: '', compAddr: '', compPhone: '', compEmail: '', compEmergency: '114', compLogo: '' };
   let settings = { ...SETTINGS_DEFAULTS };
   const settingsDialog = $('#settings-dialog');
   const settingsForm = $('#settings-form');
@@ -2213,14 +2649,40 @@
     return true;
   }
 
+  let pendingLogo = null; // '' kaldır, null değiştirme, dataURL yeni logo
   function openSettings() {
     for (const el of settingsForm.elements) {
       if (!el.name) continue;
       if (el.type === 'checkbox') el.checked = !!settings[el.name];
       else el.value = settings[el.name] ?? '';
     }
+    pendingLogo = null;
+    showLogo(settings.compLogo || '');
     if (!settingsDialog.open) settingsDialog.showModal();
   }
+  function showLogo(url) {
+    const img = $('#comp-logo-preview');
+    img.src = url || '';
+    img.hidden = !url;
+    $('#comp-logo-clear').hidden = !url;
+  }
+  $('#comp-logo-btn').addEventListener('click', () => $('#comp-logo-input').click());
+  $('#comp-logo-clear').addEventListener('click', () => {
+    pendingLogo = '';
+    showLogo('');
+  });
+  $('#comp-logo-input').addEventListener('change', (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    if (file.size > 1048576) return toast('Logo en çok 1 MB olmalı.', 'error');
+    const reader = new FileReader();
+    reader.onload = () => {
+      pendingLogo = String(reader.result);
+      showLogo(pendingLogo);
+    };
+    reader.readAsDataURL(file);
+    e.target.value = '';
+  });
 
   async function saveSettings() {
     const patch = {};
@@ -2228,6 +2690,7 @@
       if (!el.name) continue;
       patch[el.name] = el.type === 'checkbox' ? el.checked : el.value.trim();
     }
+    if (pendingLogo !== null) patch.compLogo = pendingLogo;
     try {
       if (desktop && desktop.setSettings) settings = { ...SETTINGS_DEFAULTS, ...(await desktop.setSettings(patch)) };
       else {
@@ -2259,6 +2722,8 @@
     ['NCI CACTUS', 'Gerektiğinde SMILES → 3B koordinat dönüşümü (ABD Ulusal Kanser Enstitüsü).', 'https://cactus.nci.nih.gov/'],
     ['Wikidata', 'Kütüphane seçimi ve Türkçe adlar için (ATC kodları, E kodları vb.). CC0 1.0.', 'https://www.wikidata.org/'],
     ['HMDB, DrugBank', 'Kütüphanedeki biyokimya ve ilaç seçkisi için başvuru kaynakları (yalnızca kimlik eşleme).', 'https://hmdb.ca/'],
+    ['GHS sınıflandırması ve mevzuat verisi', 'Güvenlik ve mevzuat modülündeki GHS etiket öğeleri, SVHC/Ek XVII durumu, UN numarası ve reaktif grup bilgileri kamuya açık kaynaklardan (uyumlaştırılmış CLP sınıflandırması, Avrupa Kimyasallar Ajansı bildirimleri, Tehlikeli Maddeler Veri Bankası, CAMEO) PubChem üzerinden derlenmiştir; bilgi amaçlıdır.', 'https://pubchem.ncbi.nlm.nih.gov/'],
+    ['Türkçe zararlılık (H) ve önlem (P) ifadeleri', 'SEA Yönetmeliği (Maddelerin ve Karışımların Sınıflandırılması, Etiketlenmesi ve Ambalajlanması) terminolojisine göre hazırlanmıştır; resmî metinle doğrulanmalıdır.', 'https://www.mevzuat.gov.tr/'],
   ];
   let licensesCache = null;
   async function openLicenses() {
@@ -2334,6 +2799,7 @@
     if (!(await loadSettings())) return; // dil değişti, yeniden yükleniyor
     await loadNamesEN();
     if (settings.xl) setTimeout(() => loadXL(), 1500); // açılışı yavaşlatmasın
+    setTimeout(() => loadSafety(), 800); // güvenlik/mevzuat verisi (küçük) arka planda
     const pending = desktop ? await desktop.takePendingFile().catch(() => null) : null;
     if (pending) showText(pending.name, pending.text, pending.path);
     else if (settings.startup) loadQuery(settings.startup, 'auto');

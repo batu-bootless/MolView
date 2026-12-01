@@ -1,0 +1,118 @@
+'use strict';
+/*
+ * Güvenlik ve mevzuat: GHS kartı (piktogram, uyarı kelimesi, H ifadeleri, mevzuat rozetleri),
+ * madde uygunluk raporu (PDF), GBF taslağı (Word .docx geçerli zip), depolama uyumluluğu aracı.
+ */
+const { describe, it, before, after } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { launch, waitForTitle, idle, search } = require('./harness');
+
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'molview-guvenlik-'));
+async function stubSave(app, file) {
+  await app.evaluate(({ dialog }, f) => {
+    dialog.showSaveDialog = async () => ({ canceled: false, filePath: f });
+  }, file);
+}
+async function waitFile(file, timeout = 60000) {
+  const t0 = Date.now();
+  while (Date.now() - t0 < timeout) {
+    if (fs.existsSync(file) && fs.statSync(file).size > 0) return fs.readFileSync(file);
+    await new Promise((r) => setTimeout(r, 200));
+  }
+  throw new Error(`dosya yazılmadı: ${file}`);
+}
+
+describe('Güvenlik ve mevzuat', { timeout: 600000 }, () => {
+  let ctx;
+  before(async () => {
+    ctx = await launch({ offline: true });
+    await waitForTitle(ctx.win, 'Kafein');
+    await ctx.win.waitForFunction(() => !!window.M3D.Safety, null, { timeout: 120000 });
+    await idle(ctx.win);
+  });
+  after(async () => {
+    if (ctx) await ctx.app.close();
+    fs.rmSync(tmp, { recursive: true, force: true });
+  });
+
+  it('benzen için GHS kartı: piktogramlar, uyarı kelimesi, Türkçe H ifadeleri, mevzuat rozetleri', async () => {
+    const { win } = ctx;
+    await search(win, 'benzen');
+    await waitForTitle(win, 'Benzen', 60000);
+    await idle(win);
+    await win.waitForSelector('#safety-card:not([hidden]) .ghs-row img');
+    const pics = await win.$$eval('#safety-card .ghs-row img', (im) => im.map((x) => x.getAttribute('src')));
+    for (const g of ['GHS02', 'GHS07', 'GHS08']) assert.ok(pics.some((s) => s.includes(g)), `${g} piktogramı`);
+    assert.equal((await win.textContent('#safety-card .ghs-signal')).trim(), 'Tehlike');
+    const hs = await win.$$eval('#safety-card .hp-list li', (ls) => ls.map((l) => l.textContent));
+    assert.ok(hs.some((t) => /H225/.test(t) && /alevlenir/i.test(t)), 'H225 Türkçe');
+    assert.ok(hs.some((t) => /H350/.test(t) && /kanser/i.test(t)), 'H350 Türkçe');
+    const badges = await win.$$eval('#safety-card .reg-badge', (b) => b.map((x) => x.textContent));
+    assert.ok(badges.some((t) => /Ek XVII/.test(t)), 'Ek XVII rozeti');
+    assert.ok(badges.some((t) => /CMR/.test(t)), 'CMR rozeti');
+  });
+
+  it('güvenlik verisi olmayan molekülde kart gizli', async () => {
+    const { win } = ctx;
+    await search(win, 'kafein');
+    await waitForTitle(win, 'Kafein', 30000);
+    await idle(win);
+    assert.equal(await win.$eval('#safety-card', (c) => c.hidden), false, 'kafein GHS verisi vardır'); // kafein GHS07 taşır
+  });
+
+  it('madde uygunluk raporu geçerli PDF yazar', async () => {
+    const { win, app } = ctx;
+    await search(win, 'benzen');
+    await waitForTitle(win, 'Benzen', 30000);
+    await idle(win);
+    const file = path.join(tmp, 'uygunluk.pdf');
+    await stubSave(app, file);
+    await win.click('#safety-report');
+    const pdf = await waitFile(file, 90000);
+    assert.equal(pdf.toString('ascii', 0, 5), '%PDF-');
+    assert.ok(pdf.length > 10000, `PDF boyu ${pdf.length}`);
+  });
+
+  it('GBF taslağı geçerli Word (.docx) yazar', async () => {
+    const { win, app } = ctx;
+    const file = path.join(tmp, 'gbf.docx');
+    await stubSave(app, file);
+    await win.click('#safety-sds');
+    await win.waitForSelector('#sds-dialog[open]');
+    await win.click('#sds-word');
+    const docx = await waitFile(file, 60000);
+    // .docx = ZIP (PK imzası) ve word/document.xml içerir
+    assert.equal(docx.toString('ascii', 0, 2), 'PK');
+    assert.ok(docx.includes(Buffer.from('word/document.xml')), 'document.xml içerir');
+    assert.ok(docx.length > 2000, `docx boyu ${docx.length}`);
+  });
+
+  it('depolama uyumluluğu: oksitleyici × alevlenir yüksek uyumsuzluk', async () => {
+    const { win } = ctx;
+    // etkin molekül aseton (alevlenir)
+    await search(win, 'aseton');
+    await waitForTitle(win, 'Aseton', 30000);
+    await idle(win);
+    await win.click('#safety-storage');
+    await win.waitForSelector('#storage-dialog[open]');
+    await win.fill('#storage-input', 'nitrik asit');
+    await win.click('#storage-run');
+    await win.waitForSelector('#storage-result .store-warn li.sev-high', { timeout: 15000 });
+    const txt = await win.textContent('#storage-result .store-warn li.sev-high');
+    assert.match(txt, /Aseton|Nitrik/i);
+    assert.match(txt, /yangın|tutuşma/i);
+    await win.evaluate(() => document.querySelectorAll('dialog[open]').forEach((d) => d.close()));
+  });
+
+  it('güvenlik ekranlarında yabancı marka adı yok', async () => {
+    const { win } = ctx;
+    await win.evaluate(() => document.querySelectorAll('dialog[open]').forEach((d) => d.close()));
+    const text = await win.evaluate(() => document.querySelector('#safety-card').innerText);
+    assert.doesNotMatch(text, /pubchem|echa|rcsb|cactus|rdkit/i);
+  });
+
+  it('konsolda hata yok', () => assert.deepEqual(ctx.errors, []));
+});

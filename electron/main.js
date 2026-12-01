@@ -182,6 +182,12 @@ const SETTINGS_DEFAULTS = {
   online: true,
   checkUpdates: true,
   xl: true, // genişletilmiş kütüphane (~1 milyon molekül)
+  compName: '',
+  compAddr: '',
+  compPhone: '',
+  compEmail: '',
+  compEmergency: '114',
+  compLogo: '', // data URL (şirket logosu)
 };
 const SETTINGS_FILE = () => path.join(app.getPath('userData'), 'settings.json');
 let settings = { ...SETTINGS_DEFAULTS };

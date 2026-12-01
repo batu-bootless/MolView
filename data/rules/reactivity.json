@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "note": "Depolama uyumluluğu, yaygın laboratuvar/depo ayrım şemasına ve GHS sınıflarına dayanır; bağlayıcı değildir, resmî GBF ve yerel mevzuatla doğrulanmalıdır. Sınıflar hem GHS verisinden (piktogram/H kodu) hem de yapısal SMARTS kurallarından atanır.",
+  "classes": [
+    { "id": "ox", "tr": "Oksitleyiciler", "en": "Oxidizers", "ghsPictogram": ["GHS03"], "h": ["H270", "H271", "H272"],
+      "smarts": ["[NX3](=[OX1])(=[OX1])", "[Cl,Br,I][OX1]", "[OX2][OX2]", "[Cr](=O)(=O)", "[Mn](=O)(=O)(=O)", "[N+](=O)[O-]"] },
+    { "id": "flam", "tr": "Alevlenir maddeler ve çözücüler", "en": "Flammables and solvents", "ghsPictogram": ["GHS02"], "h": ["H220", "H221", "H222", "H223", "H224", "H225", "H226", "H227", "H228", "H250", "H251", "H252", "H260", "H261"] },
+    { "id": "acid", "tr": "Asitler", "en": "Acids", "smarts": ["[CX3](=O)[OX2H1]", "[SX4](=O)(=O)([OX2H1])", "[PX4](=O)([OX2H1])", "[Cl,Br,I,F][H0]", "[OX2H1][SX4]", "[nX3+]", "[#7][H0]"] },
+    { "id": "base", "tr": "Bazlar", "en": "Bases", "smarts": ["[OH-]", "[NX3;H2,H1;!$(NC=O)]", "[#7X3;!$([#7]~[!#6;!#1]);!$([#7]C=O)]", "[Li,Na,K,Cs][OX2H1]", "[OX2H1][Ca,Mg,Ba]"] },
+    { "id": "watreact", "tr": "Suyla tepkimeye girenler", "en": "Water-reactive", "h": ["H260", "H261"], "euh": ["EUH014", "EUH029"],
+      "smarts": ["[Li,Na,K,Cs,Rb;!$([#3,#11,#19]~[#6])]", "[Cl,Br][Si,Al,Ti,P,S]", "[AlX3]([Cl,Br,C])([Cl,Br,C])", "[Mg,Ca,Zn][H]", "[#6][Li,Na,K,MgX2]"] },
+    { "id": "pyro", "tr": "Piroforikler (havada tutuşanlar)", "en": "Pyrophoric", "h": ["H250", "H232"] },
+    { "id": "perox", "tr": "Peroksit oluşturan maddeler", "en": "Peroxide-forming", "euh": ["EUH019"],
+      "smarts": ["[CX4H1]([#6])([#6])[OX2][#6]", "C=C[CX4][OX2H]", "[CX3]=[CX2]=[CX3]", "c1ccccc1[CX4H2][#8,#7]"] },
+    { "id": "toxic", "tr": "Toksik maddeler", "en": "Toxic substances", "ghsPictogram": ["GHS06"], "h": ["H300", "H301", "H310", "H311", "H330", "H331"] },
+    { "id": "cyanide", "tr": "Siyanürler ve sülfürler", "en": "Cyanides and sulfides", "smarts": ["[C-]#[N+]", "[N+]#[C-]", "[#6][SX2H]", "[S-2]", "[SX1]=[#6]"] },
+    { "id": "gas", "tr": "Sıkıştırılmış ve sıvılaştırılmış gazlar", "en": "Compressed and liquefied gases", "h": ["H280", "H281"] }
+  ],
+  "matrix": [
+    { "a": "ox", "b": "flam", "severity": "high", "reason": "Oksitleyici ile alevlenir madde bir arada: tutuşma ve yangın riski. Ayrı depolayın." },
+    { "a": "ox", "b": "pyro", "severity": "high", "reason": "Oksitleyici piroforik maddenin tutuşmasını şiddetlendirir." },
+    { "a": "ox", "b": "acid", "severity": "high", "reason": "Birçok oksitleyici asitle temasında toksik/aşındırıcı gaz veya ısı açığa çıkarır." },
+    { "a": "ox", "b": "base", "severity": "medium", "reason": "Bazı oksitleyiciler bazlarla ısı açığa çıkararak tepkimeye girebilir." },
+    { "a": "ox", "b": "toxic", "severity": "medium", "reason": "Oksitleyici kaynaklı yangın toksik maddelerin yayılmasına yol açabilir." },
+    { "a": "ox", "b": "cyanide", "severity": "high", "reason": "Oksitleyici ile siyanür/sülfür: şiddetli, bazen patlayıcı tepkime." },
+    { "a": "acid", "b": "base", "severity": "high", "reason": "Asit-baz nötrleşmesi ısı açığa çıkarır; sıçrama ve kaynama riski. Ayrı depolayın." },
+    { "a": "acid", "b": "cyanide", "severity": "high", "reason": "Asit ile siyanür/sülfür temasında çok toksik hidrojen siyanür/hidrojen sülfür gazı açığa çıkar." },
+    { "a": "acid", "b": "watreact", "severity": "high", "reason": "Su-reaktif maddeler asitlerle şiddetli tepkimeye girebilir." },
+    { "a": "acid", "b": "flam", "severity": "medium", "reason": "Oksitleyici asitler alevlenir maddeleri tutuşturabilir; ayrı tutun." },
+    { "a": "base", "b": "watreact", "severity": "medium", "reason": "Su-reaktif maddeler bazlarla ısı açığa çıkararak tepkimeye girebilir." },
+    { "a": "base", "b": "toxic", "severity": "low", "reason": "Bazı toksik maddeler bazlarla temasta gaz açığa çıkarabilir." },
+    { "a": "watreact", "b": "flam", "severity": "medium", "reason": "Su-reaktif maddelerin açığa çıkardığı gazlar alevlenir olabilir." },
+    { "a": "pyro", "b": "flam", "severity": "medium", "reason": "Piroforik madde alevlenir buharları tutuşturabilir." },
+    { "a": "perox", "b": "ox", "severity": "medium", "reason": "Peroksit oluşturanlar oksitleyicilerle kararsızlaşabilir." },
+    { "a": "gas", "b": "ox", "severity": "medium", "reason": "Oksitleyici gazlar yanıcı gazlarla bir arada bulundurulmamalı." },
+    { "a": "toxic", "b": "flam", "severity": "low", "reason": "Yangın durumunda toksik maddelerin yayılma riski." }
+  ]
+}

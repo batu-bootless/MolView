@@ -163,6 +163,17 @@
   <aside class="panel panel-right" aria-label="Yapı bilgisi ve görünüm ayarları">
     <section class="card info-card" id="info" aria-live="polite"></section>
 
+    <details class="card safety-card" id="safety-card" open hidden>
+      <summary>Güvenlik ve mevzuat</summary>
+      <div id="safety-body" class="safety-body"></div>
+      <div class="pa-actions">
+        <button type="button" class="btn ghost small" id="safety-report" title="Şirket logolu madde uygunluk raporu (PDF)">Uygunluk raporu</button>
+        <button type="button" class="btn ghost small" id="safety-sds" title="Güvenlik bilgi formu taslağı (PDF / Word)">GBF taslağı</button>
+        <button type="button" class="btn ghost small" id="safety-storage" title="Sahnedeki/listelenen maddelerin birlikte depolanabilirliği">Depolama uyumluluğu</button>
+      </div>
+      <p class="pa-note">Veriler kamuya açık resmî listelerden derlenmiştir ve bilgi amaçlıdır; bağlayıcı sınıflandırma için güncel resmî listelerle ve güvenlik bilgi formuyla doğrulayınız.</p>
+    </details>
+
     <details class="card scene-card" id="scene-card" open hidden>
       <summary>Sahne <span class="scene-count" id="scene-count"></span></summary>
       <ul class="scene-list" id="scene-list"></ul>
@@ -366,11 +377,50 @@
     <label class="check"><input type="checkbox" name="online"> Çevrimiçi kaynakları kullan (yapı veritabanları)</label>
     <label class="check"><input type="checkbox" name="xl"> Genişletilmiş kütüphaneyi yükle (1,16 milyon molekül; yaklaşık 300 MB bellek)</label>
     <label class="check"><input type="checkbox" name="checkUpdates"> Açılışta güncellemeleri denetle</label>
+    <details class="settings-company">
+      <summary>Şirket bilgileri <span class="muted">(rapor ve GBF taslaklarında kullanılır)</span></summary>
+      <label class="pa-field">Şirket adı<input name="compName" type="text" spellcheck="false"></label>
+      <label class="pa-field">Adres<input name="compAddr" type="text" spellcheck="false"></label>
+      <div class="field-row">
+        <label class="pa-field">Telefon<input name="compPhone" type="text" spellcheck="false"></label>
+        <label class="pa-field">E-posta<input name="compEmail" type="text" spellcheck="false"></label>
+      </div>
+      <label class="pa-field">Acil durum telefonu<input name="compEmergency" type="text" spellcheck="false" placeholder="114 (Ulusal Zehir Danışma Merkezi)"></label>
+      <div class="pa-field"><span>Logo</span>
+        <div class="logo-row">
+          <img id="comp-logo-preview" alt="" hidden>
+          <button type="button" class="btn ghost small" id="comp-logo-btn">Logo seç…</button>
+          <button type="button" class="btn ghost small" id="comp-logo-clear" hidden>Kaldır</button>
+          <input type="file" id="comp-logo-input" accept="image/png,image/jpeg,image/svg+xml" hidden>
+        </div>
+      </div>
+    </details>
   </form>
   <p class="pa-note">Dil değiştirilince arayüz yeniden yüklenir. Ayarlar bu bilgisayarda saklanır.</p>
   <div class="shot-actions">
     <button type="button" id="settings-cancel" class="btn ghost">Vazgeç</button>
     <button type="button" id="settings-save" class="btn primary">Kaydet</button>
+  </div>
+</dialog>
+
+<dialog id="storage-dialog" class="export-dialog storage-dialog" aria-labelledby="storage-title">
+  <h2 id="storage-title">Depolama uyumluluğu</h2>
+  <p class="pa-note">Sahnedeki ve aşağıya yazdığınız maddelerin birlikte depolanabilirliği, GHS sınıfları ve yaygın ayrım kurallarına göre denetlenir. Sonuç bağlayıcı değildir; yerel mevzuat ve GBF esas alınmalıdır.</p>
+  <textarea id="storage-input" class="notes" rows="4" placeholder="Her satıra bir madde adı veya bileşik no yazın (ör. aseton, nitrik asit, 2244)"></textarea>
+  <div class="shot-actions" style="margin:8px 0">
+    <button type="button" id="storage-run" class="btn primary">Denetle</button>
+    <button type="button" class="btn ghost" onclick="this.closest('dialog').close()">Kapat</button>
+  </div>
+  <div id="storage-result" class="storage-result"></div>
+</dialog>
+
+<dialog id="sds-dialog" class="export-dialog" aria-labelledby="sds-title">
+  <h2 id="sds-title">Güvenlik bilgi formu taslağı</h2>
+  <p class="pa-note"><span id="sds-name"></span> için 16 bölümlü GBF taslağı oluşturulur. Veriden ve önlem ifadelerinden doldurulabilen alanlar yazılır; kalanlar “Doldurulacak” olarak işaretlenir. Taslaktır; yetkili kişi tamamlamalı ve onaylamalıdır.</p>
+  <div class="shot-actions">
+    <button type="button" id="sds-pdf" class="btn primary">PDF olarak</button>
+    <button type="button" id="sds-word" class="btn primary">Word (.docx) olarak</button>
+    <button type="button" class="btn ghost" onclick="this.closest('dialog').close()">Vazgeç</button>
   </div>
 </dialog>
 
@@ -409,6 +459,8 @@
 <script src="js/chem-engine.js"></script>
 <script src="js/sources.js"></script>
 <script src="js/xl.js"></script>
+<script src="js/safety.js"></script>
+<script src="js/docx.js"></script>
 <script src="js/viewer.js"></script>
 <script src="js/protein.js"></script>
 <script src="js/protein-panel.js"></script>

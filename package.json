@@ -1,7 +1,7 @@
 {
   "name": "molview",
   "productName": "MolView",
-  "version": "0.9.1",
+  "version": "0.10.0",
   "description": "Organik kimya ve biyokimya için 3B molekül görüntüleyici",
   "main": "electron/main.js",
   "private": true,
@@ -18,6 +18,9 @@
     "fetch:wikidata": "node tools/fetch_wikidata.js",
     "fetch:xl": "node --max-old-space-size=6144 tools/fetch_xl.js",
     "build:xl": "node --max-old-space-size=12288 tools/build_xl.js",
+    "fetch:safety": "node tools/fetch_safety.js",
+    "build:safety": "node --max-old-space-size=8192 tools/build_safety.js",
+    "make:ghs": "node tools/make_ghs.js",
     "build:library": "node tools/build_library.js",
     "build:pack": "node tools/build_pack.js",
     "pack:dir": "electron-builder --dir --publish never",
@@ -53,6 +56,7 @@
       "vendor/**",
       "assets/**",
       "data/pack/**",
+      "data/rules/**",
       "electron/**",
       "build/icon.png",
       "package.json"
