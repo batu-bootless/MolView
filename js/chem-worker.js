@@ -218,7 +218,33 @@ const OPS = {
   async matchAtoms({ molblock, query }) {
     return Core.matchAtoms(await rdkit(), molblock, query);
   },
+  // Toplu analiz: bir öbek molekülün ilaç benzerliği / uyarı / çözünürlük özellikleri
+  async profileBatch({ items }) {
+    const RD = await rdkit();
+    const q = await alertQueries();
+    return items.map((it) => {
+      const p = Core.profile(RD, it.input, q);
+      return { id: it.id, ok: !!p, ...(p || {}) };
+    });
+  },
 };
+
+// Yapısal uyarı/PAINS sorguları bir kez derlenir
+let alertQ = null;
+async function alertQueries() {
+  if (!alertQ) {
+    const RD = await rdkit();
+    const res = await fetch(here('../data/rules/alerts.json'));
+    if (!res.ok) throw new Error('alerts.json bulunamadı');
+    const rules = await res.json();
+    alertQ = {
+      painsQ: Core.compileSmarts(RD, rules.pains),
+      alertQ: Core.compileSmarts(RD, rules.qedAlerts),
+      aromQ: RD.get_qmol('[a]'),
+    };
+  }
+  return alertQ;
+}
 
 self.onmessage = async (e) => {
   const { id, op, args } = e.data || {};

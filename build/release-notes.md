@@ -1,20 +1,12 @@
-## MolView 0.10.0
+## MolView 0.11.0
 
-**Yeni: Güvenlik ve mevzuat modülü (KKDİK / REACH / GHS)**
-Kimya üreticileri, distribütörler, boya/kozmetik firmaları ile İSG ve kalite birimleri için. Açık bir küçük molekülün bilgi kartının altında:
-- **GHS etiketi:** tehlike piktogramları, uyarı kelimesi (Tehlike/Uyarı), **Türkçe** zararlılık (H) ve önlem (P) ifadeleri
-- **Mevzuat durumu:** yüksek önem arz eden madde (SVHC) — gerekçe ve tarihle; REACH Ek XVII kısıtlaması; KMÜT (kanserojen/mutajen/üreme toksik); REACH/KKDİK kaydı
-- **Taşımacılık:** UN numarası, taşıma sınıfı, parlama noktası
-- 44.608 madde için resmî listelerden derlenmiş veri (uyumlaştırılmış CLP sınıflandırması, Avrupa Kimyasallar Ajansı bildirimleri, CAMEO reaktivite)
+**Yeni: Toplu analiz tablosu (AR-GE taraması)**
+İlaç, tarım ilacı, kozmetik ve malzeme AR-GE'si için. Görünüm geçişinde yeni **"Tablo"** çalışma alanı:
+- **İçe aktarma:** CSV, **Excel (.xlsx)** ve **SDF** dosyaları, ya da metinden (her satıra bir SMILES/ad/numara). SMILES ve ad sütunları otomatik bulunur; binlerce satır desteklenir.
+- **Hesaplama** (bilgisayarda, internetsiz): mol kütlesi, clogP, TPSA, H-bağı verici/alıcı, dönebilen bağ, Fsp³; **ilaç benzerliği QED**, **çözünürlük tahmini (logS)**, **Lipinski ihlali**, **PAINS** (deney girişimi yapan yapılar) ve **yapısal uyarı** sayısı; kütüphanede tanınan maddelerde **tehlike** sütunu.
+- **Süzme ve sıralama:** sütun başlığına tıklayarak sıralama; hazır süzgeçler (Lipinski uyumlu, öncü benzeri QED ≥ 0,5, PAINS yok, yapısal uyarı yok). Satıra tıklayınca molekül 3B'de açılır.
+- **Dışa aktarma:** hesaplanan sütunlarla **CSV, Excel, SDF** ve şirket logolu **PDF özet**.
 
-**Depolama uyumluluğu aracı**
-- Sahnedeki ya da yazdığınız maddelerin birlikte depolanabilirliği; oksitleyici–alevlenir, asit–baz, asit–siyanür gibi tehlikeli ikililer gerekçeleriyle uyarılır
+QED, kaynak RDKit değerleriyle birebir doğrulanmıştır. Hesaplanan değerler tahmindir.
 
-**Belgeler**
-- **Madde uygunluk raporu (PDF):** şirket logolu, madde kimliği + GHS etiketi + mevzuat durumu + taşıma + imza alanı
-- **Güvenlik bilgi formu (GBF) taslağı:** 16 bölümlü, veriden doldurulabilen alanlar yazılır; **PDF ve Word (.docx)** olarak
-- Ayarlar › **Şirket bilgileri:** ad, adres, iletişim, acil durum telefonu (varsayılan 114), logo
-
-Veriler bilgi amaçlıdır; bağlayıcı sınıflandırma için güncel resmî listeler ve güvenlik bilgi formu esas alınmalıdır. Türkçe H/P metinleri SEA Yönetmeliği terminolojisine göre hazırlanmıştır.
-
-İndirme: **MolView-Kurulum-0.10.0.exe** (önerilir, kendini günceller) ya da **MolView-Tasinabilir-0.10.0.exe**. Uygulama imzasız olduğu için Windows SmartScreen uyarı gösterebilir: "Ek bilgi › Yine de çalıştır".
+İndirme: **MolView-Kurulum-0.11.0.exe** (önerilir, kendini günceller) ya da **MolView-Tasinabilir-0.11.0.exe**. Uygulama imzasız olduğu için Windows SmartScreen uyarı gösterebilir: "Ek bilgi › Yine de çalıştır".

@@ -463,6 +463,33 @@ button:disabled { cursor: not-allowed; opacity: 0.38; }
 .stage[data-view='split'] .formula-pane { left: 54%; border-left: 1px solid var(--line); }
 .stage[data-view='split'] .measure-hint { left: 27%; }
 
+/* Toplu analiz tablosu */
+.table-pane { position: absolute; inset: 0; display: none; flex-direction: column; background: var(--ink-1); z-index: 3; }
+.stage[data-view='table'] .table-pane { display: flex; }
+.stage[data-view='table'] :is(.viewer, .toolbar, .legend, .measure-hint, .hover-tip) { visibility: hidden; }
+.table-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 12px; padding-top: 54px; border-bottom: 1px solid var(--line); background: var(--ink-2); }
+.table-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.table-select { padding: 4px 8px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--ink-0); font-size: 12.5px; }
+.table-status { font-size: 12px; color: var(--muted); flex: 1; min-width: 180px; }
+.table-scroll { position: relative; flex: 1; overflow: auto; }
+.table-sizer { position: relative; width: 100%; }
+.table-rows { position: absolute; inset: 0; }
+.trow { position: absolute; left: 0; right: 0; display: flex; height: 30px; align-items: stretch; border-bottom: 1px solid var(--line); }
+.trow:not(.thead) { cursor: pointer; }
+.trow:not(.thead):hover { background: var(--ink-3); }
+.trow.thead { position: sticky; top: 0; z-index: 2; background: var(--ink-2); border-bottom: 2px solid var(--line); }
+.tcell { flex: 1 0 72px; padding: 0 8px; display: flex; align-items: center; font-size: 12px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; border-right: 1px solid var(--line); }
+.tcell:first-child { flex: 2 0 120px; }
+.tcell.mono { font-family: var(--font-mono); }
+.tcell.small { font-size: 10.5px; }
+.tcell.numeric { justify-content: flex-end; font-variant-numeric: tabular-nums; }
+.trow.thead .tcell { font-weight: 600; color: var(--muted); cursor: pointer; user-select: none; }
+.trow.thead .tcell:hover { color: var(--text); background: var(--ink-3); }
+.trow.thead .tcell.sorted { color: var(--accent); }
+.trow.thead .tcell.sorted.asc::after { content: ' ▲'; font-size: 9px; }
+.trow.thead .tcell.sorted.desc::after { content: ' ▼'; font-size: 9px; }
+.tcell.warn { color: var(--bad); }
+
 /* Çizim tahtası (Ketcher) */
 .draw-pane {
   position: absolute;

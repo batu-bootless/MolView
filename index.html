@@ -100,6 +100,7 @@
       <button type="button" data-view="2d" aria-pressed="false">2B formül</button>
       <button type="button" data-view="split" aria-pressed="false">3B + 2B</button>
       <button type="button" data-view="draw" aria-pressed="false" title="Molekül çizim tahtası">Çiz</button>
+      <button type="button" data-view="table" aria-pressed="false" title="Toplu molekül analizi: CSV/Excel/SDF içe aktar, özellik hesapla, süz">Tablo</button>
     </div>
 
     <section id="draw-pane" class="draw-pane" aria-label="Molekül çizim tahtası">
@@ -132,6 +133,28 @@
       </div>
       <div id="formula-paper" class="formula-paper"></div>
       <p id="formula-note" class="formula-note" hidden></p>
+    </section>
+
+    <section id="table-pane" class="table-pane" aria-label="Toplu molekül analizi">
+      <div class="table-bar">
+        <div class="table-actions">
+          <button type="button" class="btn primary small" id="table-import" title="CSV, Excel veya SDF dosyası aç">İçe aktar…</button>
+          <input type="file" id="table-file" accept=".csv,.tsv,.txt,.xlsx,.sdf,.sd,.smi" hidden>
+          <button type="button" class="btn ghost small" id="table-paste" title="Her satıra bir SMILES ya da ad yapıştır">Metinden ekle…</button>
+          <button type="button" class="btn ghost small" id="table-compute" title="Özellikleri hesapla (ilaç benzerliği, uyarılar, çözünürlük)" disabled>Özellikleri hesapla</button>
+          <select id="table-filter-preset" class="table-select" title="Hazır süzgeç" disabled>
+            <option value="">Süzgeç yok</option>
+            <option value="lipinski">Lipinski uyumlu (≤1 ihlal)</option>
+            <option value="lead">Öncü benzeri (QED ≥ 0,5)</option>
+            <option value="nopains">PAINS uyarısı yok</option>
+            <option value="noalert">Yapısal uyarı yok</option>
+          </select>
+          <button type="button" class="btn ghost small" id="table-export" title="CSV, Excel, SDF ya da PDF olarak kaydet" disabled>Dışa aktar…</button>
+          <button type="button" class="btn ghost small" id="table-clear" title="Tabloyu temizle" disabled>Temizle</button>
+        </div>
+        <span class="table-status" id="table-status" role="status" aria-live="polite">CSV, Excel (.xlsx) ya da SDF dosyası içe aktarın; molekül listesini işleyip süzün.</span>
+      </div>
+      <div class="table-scroll" id="table-scroll"><div id="table-sizer" class="table-sizer"></div><div id="table-rows" class="table-rows"></div></div>
     </section>
 
     <div class="toolbar" role="toolbar" aria-label="Görüntüleyici araçları">
@@ -403,6 +426,28 @@
   </div>
 </dialog>
 
+<dialog id="table-export-dialog" class="export-dialog" aria-labelledby="texp-title">
+  <h2 id="texp-title">Tabloyu dışa aktar</h2>
+  <p class="pa-note">Görünen (süzülmüş) satırlar, hesaplanan sütunlarla birlikte kaydedilir.</p>
+  <div class="shot-actions" style="flex-wrap:wrap">
+    <button type="button" class="btn primary" data-texp="csv">CSV</button>
+    <button type="button" class="btn primary" data-texp="xlsx">Excel (.xlsx)</button>
+    <button type="button" class="btn primary" data-texp="sdf">SDF</button>
+    <button type="button" class="btn primary" data-texp="pdf">PDF özet</button>
+    <button type="button" class="btn ghost" onclick="this.closest('dialog').close()">Vazgeç</button>
+  </div>
+</dialog>
+
+<dialog id="table-paste-dialog" class="export-dialog" aria-labelledby="tpaste-title">
+  <h2 id="tpaste-title">Metinden molekül ekle</h2>
+  <p class="pa-note">Her satıra bir SMILES, molekül adı ya da bileşik numarası yazın.</p>
+  <textarea id="table-paste-input" class="notes" rows="6" placeholder="CC(=O)Oc1ccccc1C(=O)O&#10;kafein&#10;2244"></textarea>
+  <div class="shot-actions" style="margin-top:8px">
+    <button type="button" id="table-paste-add" class="btn primary">Ekle</button>
+    <button type="button" class="btn ghost" onclick="this.closest('dialog').close()">Vazgeç</button>
+  </div>
+</dialog>
+
 <dialog id="storage-dialog" class="export-dialog storage-dialog" aria-labelledby="storage-title">
   <h2 id="storage-title">Depolama uyumluluğu</h2>
   <p class="pa-note">Sahnedeki ve aşağıya yazdığınız maddelerin birlikte depolanabilirliği, GHS sınıfları ve yaygın ayrım kurallarına göre denetlenir. Sonuç bağlayıcı değildir; yerel mevzuat ve GBF esas alınmalıdır.</p>
@@ -461,6 +506,8 @@
 <script src="js/xl.js"></script>
 <script src="js/safety.js"></script>
 <script src="js/docx.js"></script>
+<script src="js/xlsx.js"></script>
+<script src="js/table.js"></script>
 <script src="js/viewer.js"></script>
 <script src="js/protein.js"></script>
 <script src="js/protein-panel.js"></script>

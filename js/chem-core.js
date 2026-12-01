@@ -369,7 +369,126 @@
     }
   }
 
-  const ChemCore = { isMolblock, to3D, rdMol, descriptors, depict2D, queryMol, buildIndex, buildIndexChunked, identify, canonical, tanimoto, substructure, similar, matchAtoms, mcsMap, FP_BYTES };
+  /* ---------- Toplu analiz: ilaç benzerliği (QED), çözünürlük (ESOL), yapısal uyarılar ---------- */
+  // QED (Bickerton 2012) ağırlıklı ortalama parametreleri (RDKit QED.py, BSD-3)
+  const QED_ADS = {
+    MW: [2.817065973, 392.5754953, 290.7489764, 2.419764353, 49.22325677, 65.37051707, 104.9805561],
+    ALOGP: [3.172690585, 137.8624751, 2.534937431, 4.581497897, 0.822739154, 0.576295591, 131.3186604],
+    HBA: [2.948620388, 160.4605972, 3.615294657, 4.435986202, 0.290141953, 1.300669958, 148.7763046],
+    HBD: [1.618662227, 1010.051101, 0.985094388, 1e-9, 0.713820843, 0.920922555, 258.1632616],
+    PSA: [1.876861559, 125.2232657, 62.90773554, 87.83366614, 12.01999824, 28.51324732, 104.5686167],
+    ROTB: [0.01, 272.4121427, 2.55837997, 1.565547684, 1.271567166, 2.758063707, 105.4420403],
+    AROM: [3.21778897, 957.7374108, 2.274627939, 1e-9, 1.317690384, 0.375760881, 312.337261],
+    ALERTS: [0.01, 1199.094025, -0.09002883, 1e-9, 0.185904477, 0.875193782, 417.725314],
+  };
+  const QED_W = { MW: 0.66, ALOGP: 0.46, HBA: 0.05, HBD: 0.61, PSA: 0.06, ROTB: 0.65, AROM: 0.48, ALERTS: 0.95 };
+  function adsf(x, p) {
+    const exp1 = 1 + Math.exp(-(x - p[2] + p[3] / 2) / p[4]);
+    const exp2 = 1 + Math.exp(-(x - p[2] - p[3] / 2) / p[5]);
+    return (p[0] + (p[1] / exp1) * (1 - 1 / exp2)) / p[6];
+  }
+  function qedScore(vals) {
+    let wSum = 0;
+    let acc = 0;
+    for (const k of Object.keys(QED_ADS)) {
+      const d = Math.max(adsf(vals[k], QED_ADS[k]), 1e-9);
+      acc += QED_W[k] * Math.log(d);
+      wSum += QED_W[k];
+    }
+    return Math.exp(acc / wSum);
+  }
+
+  // Yapısal uyarı/PAINS sorgu derlemesi (bir kez kurulur, yeniden kullanılır)
+  function compileSmarts(RD, list) {
+    const out = [];
+    for (const item of list) {
+      const smarts = typeof item === 'string' ? item : item.s;
+      let q = null;
+      try {
+        q = RD.get_qmol(smarts);
+        if (q && typeof q.is_valid === 'function' && !q.is_valid()) {
+          q.delete();
+          q = null;
+        }
+      } catch {
+        q = null;
+      }
+      if (q) out.push({ q, name: typeof item === 'string' ? '' : item.n });
+    }
+    return out;
+  }
+  function firstHit(mol, compiled) {
+    for (const c of compiled) {
+      const r = mol.get_substruct_match(c.q);
+      if (r && r !== '{}') return c.name || true;
+    }
+    return null;
+  }
+  function countHits(mol, compiled) {
+    let n = 0;
+    for (const c of compiled) {
+      const r = mol.get_substruct_match(c.q);
+      if (r && r !== '{}') n++;
+    }
+    return n;
+  }
+
+  /**
+   * Bir molekül için toplu analiz özellikleri. painsQ/alertQ: compileSmarts çıktıları (bir kez kurulup
+   * tüm moleküllerde yeniden kullanılır). aromQ: '[a]' derlenmiş sorgusu (aromatik atom sayımı).
+   */
+  function profile(RD, input, { painsQ = [], alertQ = [], aromQ = null } = {}) {
+    const m = rdMol(RD, input);
+    if (!m) return null;
+    try {
+      const d = JSON.parse(m.get_descriptors());
+      const mw = d.amw;
+      const clogP = d.CrippenClogP;
+      const hba = d.NumHBA;
+      const hbd = d.NumHBD;
+      const tpsa = d.tpsa;
+      const rotb = d.NumRotatableBonds;
+      const arom = d.NumAromaticRings;
+      const heavy = d.NumHeavyAtoms;
+      const alerts = countHits(m, alertQ);
+      const pains = firstHit(m, painsQ);
+      const qed = qedScore({ MW: mw, ALOGP: clogP, HBA: hba, HBD: hbd, PSA: tpsa, ROTB: rotb, AROM: arom, ALERTS: alerts });
+      // ESOL (Delaney) çözünürlük: aromatik oran = aromatik atom / ağır atom
+      let aromAtoms = 0;
+      if (aromQ) {
+        const raw = m.get_substruct_matches(aromQ);
+        const list = raw && raw !== '{}' ? JSON.parse(raw) : [];
+        aromAtoms = Array.isArray(list) ? list.length : 0;
+      }
+      const ap = heavy ? aromAtoms / heavy : 0;
+      const logS = 0.16 - 0.63 * clogP - 0.0062 * mw + 0.066 * rotb - 0.74 * ap;
+      // Lipinski / Veber
+      const lipinskiViol = (mw > 500 ? 1 : 0) + (clogP > 5 ? 1 : 0) + (hbd > 5 ? 1 : 0) + (hba > 10 ? 1 : 0);
+      const veberOk = rotb <= 10 && tpsa <= 140;
+      return {
+        smiles: m.get_smiles(),
+        mw: round(mw, 2),
+        clogP: round(clogP, 2),
+        tpsa: round(tpsa, 1),
+        hbd,
+        hba,
+        rotb,
+        arom,
+        heavy,
+        fsp3: round(d.FractionCSP3, 2),
+        qed: round(qed, 3),
+        logS: round(logS, 2),
+        lipinskiViol,
+        veberOk,
+        pains: pains || null,
+        alerts,
+      };
+    } finally {
+      m.delete();
+    }
+  }
+
+  const ChemCore = { isMolblock, to3D, rdMol, descriptors, depict2D, queryMol, buildIndex, buildIndexChunked, identify, canonical, tanimoto, substructure, similar, matchAtoms, mcsMap, compileSmarts, profile, qedScore, FP_BYTES };
   root.ChemCore = ChemCore;
   if (typeof module !== 'undefined' && module.exports) module.exports = ChemCore;
 })(typeof self !== 'undefined' ? self : globalThis);

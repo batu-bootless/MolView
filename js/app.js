@@ -2536,6 +2536,101 @@
   });
   const sev = (s) => (s === 'high' ? 3 : s === 'medium' ? 2 : 1);
 
+  /* ---------- Toplu analiz tablosu ---------- */
+  async function resolveSmiles(text) {
+    const t = String(text || '').trim();
+    if (M3D.TableView.looksLikeSmiles(t)) return { smiles: t };
+    const r = resolveToCid(t);
+    if (r && M3D.XL && Engine && Engine.xlSmiles) {
+      const row = M3D.XL.rowOf(r.cid);
+      if (row >= 0) {
+        const smi = await Engine.xlSmiles(r.cid, row).catch(() => null);
+        if (smi) return { smiles: smi, cid: r.cid, name: r.label };
+      }
+    }
+    return null;
+  }
+  const tableCtl = M3D.TableView.create({
+    els: {
+      scroll: $('#table-scroll'), sizer: $('#table-sizer'), rows: $('#table-rows'), status: $('#table-status'),
+      compute: $('#table-compute'), exportBtn: $('#table-export'), clear: $('#table-clear'), filter: $('#table-filter-preset'),
+    },
+    resolve: resolveSmiles,
+    engine: () => Engine,
+    safety: () => M3D.Safety,
+    num,
+    toast,
+    onOpen: (r) => {
+      setView('3d');
+      if (r.cid) loadQuery(`cid:${r.cid}`, 'auto', r.name);
+      else if (r.smiles) loadQuery(`smiles:${r.smiles}`, 'smiles', r.name);
+      else if (r.input) showText(`${(r.name || 'molekul').replace(/[^\p{L}\p{N}]+/gu, '-')}.mol`, r.input);
+    },
+  });
+  $('#table-import').addEventListener('click', () => $('#table-file').click());
+  $('#table-file').addEventListener('change', (e) => {
+    const f = e.target.files[0];
+    if (f) tableCtl.importFile(f);
+    e.target.value = '';
+  });
+  $('#table-paste').addEventListener('click', () => {
+    $('#table-paste-input').value = '';
+    $('#table-paste-dialog').showModal();
+  });
+  $('#table-paste-add').addEventListener('click', () => {
+    const t = $('#table-paste-input').value;
+    $('#table-paste-dialog').close();
+    if (t.trim()) tableCtl.addFromText(t);
+  });
+  $('#table-compute').addEventListener('click', () => {
+    setBusy(true, 'Hesaplanıyor…');
+    tableCtl.compute().finally(() => setBusy(false));
+  });
+  $('#table-filter-preset').addEventListener('change', (e) => tableCtl.setFilter(e.target.value));
+  $('#table-clear').addEventListener('click', () => tableCtl.clear());
+  $('#table-export').addEventListener('click', () => {
+    if (!tableCtl.hasRows()) return;
+    $('#table-export-dialog').showModal();
+  });
+  $$('[data-texp]').forEach((b) =>
+    b.addEventListener('click', async () => {
+      $('#table-export-dialog').close();
+      const fmt = b.dataset.texp;
+      if (fmt === 'pdf') return exportTablePDF();
+      const out = tableCtl.exportData(fmt);
+      await saveOutput({ name: `analiz.${out.ext}`, text: out.text, bytes: out.bytes, filterName: out.name, ext: out.ext });
+    }),
+  );
+  async function exportTablePDF() {
+    const out = tableCtl.exportData('pdf');
+    const c = company();
+    const date = new Date().toLocaleString('tr-TR', { dateStyle: 'long', timeStyle: 'short' });
+    const head = `<tr>${out.head.map((h) => `<th>${esc(h)}</th>`).join('')}</tr>`;
+    const body = out.body.slice(0, 2000).map((r) => `<tr>${r.map((v) => `<td>${esc(typeof v === 'number' ? num(v, 2) : v)}</td>`).join('')}</tr>`).join('');
+    const html = `<!doctype html><html lang="tr"><head><meta charset="utf-8"><title>Toplu analiz</title><style>
+      @page { size:A4 landscape; margin:12mm; } body { font:7.5pt/1.3 'Segoe UI',Arial,sans-serif; color:#16202f; margin:0; }
+      .top { display:flex; justify-content:space-between; border-bottom:2px solid #16202f; padding-bottom:6px; } .top img { max-height:36px; }
+      h1 { font-size:14pt; margin:10px 0 2px; } .sub { color:#5b687d; font-size:8pt; margin:0 0 8px; }
+      table { width:100%; border-collapse:collapse; } th,td { border:1px solid #e7edf5; padding:2px 4px; text-align:left; white-space:nowrap; }
+      th { background:#f1f4f8; } td:nth-child(2) { font-family:monospace; font-size:6.5pt; max-width:50mm; overflow:hidden; text-overflow:ellipsis; }
+      footer { margin-top:10px; font-size:7pt; color:#5b687d; }
+    </style></head><body>
+      <div class="top"><div>${c.logo ? `<img src="${esc(c.logo)}">` : `<b>${esc(c.name || 'MolView')}</b>`}</div><div class="sub">${esc(c.name)}<br>${esc(date)}</div></div>
+      <h1>Toplu molekül analizi</h1><p class="sub">${num(out.rows, 0)} molekül${out.rows > 2000 ? ' (ilk 2000 gösteriliyor)' : ''}</p>
+      <table>${head}${body}</table><footer>MolView ile oluşturuldu. Hesaplanan değerler tahmindir.</footer></body></html>`;
+    if (desktop && desktop.exportPDF) {
+      const saved = await desktop.exportPDF(html, 'toplu-analiz.pdf');
+      if (saved) toast(`PDF kaydedildi: ${saved}`);
+    } else {
+      const w = window.open('', '_blank');
+      if (w) {
+        w.document.write(html);
+        w.document.close();
+        w.print();
+      }
+    }
+  }
+
   /* ---------- Son açılanlar (yalnızca bu tarayıcıda) ---------- */
   const RECENT_KEY = 'molview.recent';
   function readRecent() {

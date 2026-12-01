@@ -152,6 +152,11 @@
     'Şirket bilgileri': 'Company details', 'Şirket adı': 'Company name', Adres: 'Address', Telefon: 'Phone', 'E-posta': 'E-mail',
     'Acil durum telefonu': 'Emergency phone', Logo: 'Logo', 'Logo seç…': 'Choose logo…', Kaldır: 'Remove',
     'Bu madde için sınıflandırma bilgisi bulunamadı.': 'No classification data was found for this substance.',
+    Tablo: 'Table', 'İçe aktar…': 'Import…', 'Metinden ekle…': 'Add from text…', 'Özellikleri hesapla': 'Compute properties',
+    'Süzgeç yok': 'No filter', 'Lipinski uyumlu (≤1 ihlal)': 'Lipinski compliant (≤1 violation)', 'Öncü benzeri (QED ≥ 0,5)': 'Lead-like (QED ≥ 0.5)',
+    'PAINS uyarısı yok': 'No PAINS alert', 'Yapısal uyarı yok': 'No structural alert', 'Dışa aktar…': 'Export…', Temizle: 'Clear',
+    'Tabloyu dışa aktar': 'Export table', 'PDF özet': 'PDF summary', 'Metinden molekül ekle': 'Add molecules from text', Ekle: 'Add',
+    'Toplu molekül analizi': 'Batch molecule analysis', 'CSV, Excel (.xlsx) ya da SDF dosyası içe aktarın; molekül listesini işleyip süzün.': 'Import a CSV, Excel (.xlsx) or SDF file; process and filter the molecule list.',
     'Yapı dosyası aç': 'Open structure file', 'Projeyi kaydet': 'Save project',
     /* --- İletiler --- */
     'SMILES panoya kopyalandı.': 'SMILES copied to the clipboard.', 'Metin seçildi; Ctrl+C ile kopyalayabilirsiniz.': 'Text selected; press Ctrl+C to copy.',
