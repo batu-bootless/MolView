@@ -9,6 +9,8 @@
  *   ChemEngine.matchAtoms(molblock, query)     → { matches, atoms: [atom sırası] }
  *   ChemEngine.identify(smiles|molblock)       → kütüphane anahtarı ya da null
  *   ChemEngine.mcsMap(molblockA, molblockB)    → { atoms, a: [sıra], b: [[sıra], …] } (çakıştırma)
+ *   ChemEngine.xlFind(smiles|molblock)         → { cid, smiles } genişletilmiş kütüphanede ya da null
+ *   ChemEngine.xlSmiles(cid, satır)            → genişletilmiş kütüphanedeki molekülün SMILES'ı
  *
  * İş parçacığı ilk çağrıda oluşur. Yanıt vermezse (ör. çok büyük bir molekül) sonlandırılıp
  * yeniden başlatılır.
@@ -17,7 +19,7 @@
   'use strict';
   const M3D = (root.M3D = root.M3D || {});
 
-  const TIMEOUT = { to3D: 60000, substructure: 90000, similar: 90000, identify: 90000, warm: 90000 };
+  const TIMEOUT = { to3D: 60000, substructure: 90000, similar: 90000, identify: 120000, xlFind: 120000, xlSmiles: 60000, warm: 90000 };
   let worker = null;
   let seq = 0;
   const pending = new Map();
@@ -86,6 +88,8 @@
     canonical: (input) => call('canonical', { input }),
     xlStart: () => call('xlStart', {}),
     xlStatus: () => call('xlStatus', {}),
+    xlFind: (input) => call('xlFind', { input }),
+    xlSmiles: (cid, row) => call('xlSmiles', { cid, row }),
     mcsMap: (a, b) => call('mcsMap', { a, b }),
   };
 })(typeof window !== 'undefined' ? window : globalThis);

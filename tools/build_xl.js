@@ -1,26 +1,34 @@
 #!/usr/bin/env node
 /*
- * Genişletilmiş kütüphane (XL) paketi: tools/.cache/xl/candidates.json → data/pack/xl.pak
+ * Genişletilmiş kütüphane (XL) paketleri: tools/.cache/xl/candidates.ndjson → data/pack/xl*.pak
  *
  * Süzme: tek bileşen, karbonlu, 2–100 ağır atom, izotop etiketsiz, okunabilir ad; patlayıcılar,
  * kimyasal savaş ajanları ve benzeri yapılar (ad + alt yapı kuralları) dışlanır; RDKit'in
  * okuyamadığı ve kütüphanede zaten olan yapılar atlanır.
- * Sınıflama: RDKit alt yapı kurallarıyla 13 kimyasal sınıf, her sınıf alfabetik 1000'lik gruplar.
- * Çıktı (gzip JSON): { v, built, total, groups: [{ t, e, n }], rows: [[cid, tr, en|0, smiles], …] }
- *   rows grup sırasıyla; smiles RDKit kanonik (yerel 3B ve kütüphanede tanıma için).
+ * Sınıflama: MeSH farmakolojik etki + RDKit alt yapı kurallarıyla kütüphane bölümlerine; her sınıf
+ * alfabetik 1000'lik gruplar.
+ * Çıktı (gzip JSON, satırlar grup sırasıyla):
+ *   xl.pak       dizin: { v: 3, built, total, shard, shards, classes: [{ c, t, e }], groups: [{ k, r, n }] }
+ *                (k: sınıf sırası, r: harf aralığı ya da '' — tek parçalı sınıf)
+ *   xl-n{i}.pak  adlar:  [[cid, tr, en|0], …]   (satır i·shard … )
+ *   xl-s{i}.pak  yapı:   [[cid, smiles], …]     (RDKit kanonik; yerel 3B, tanıma, yapı araması)
+ *   Uygulama açılışta dizin + adları okur; SMILES yalnızca gerektiğinde kimya iş parçacığında okunur.
  *
  * Kullanım: node tools/build_xl.js
  */
 'use strict';
 const fs = require('fs');
+const readline = require('readline');
 const path = require('path');
 const zlib = require('zlib');
 const { translit } = require('./build_library');
 
 const ROOT = path.join(__dirname, '..');
 const CACHE = path.join(__dirname, '.cache/xl');
-const OUT = path.join(ROOT, 'data/pack/xl.pak');
+const PACK = path.join(ROOT, 'data/pack');
 const GROUP_SIZE = 1000;
+const SHARD = 100000; // paket başına satır
+const MAX_NAME = Number(process.env.XL_MAX_NAME) || 80;
 
 /* ---------- Dışlama kuralları ---------- */
 const BLOCK_NAME = /\b(sarin|soman|tabun|cyclosarin|VX|VR|novichok|A-23[024]|mustard|lewisite|ricin|abrin|chloropicrin|phosgene|BZ|quinuclidinyl benzilate|diphosgene|adamsite|cyanogen chloride|nerve agent)\b/i;
@@ -248,15 +256,20 @@ async function main() {
     return hits[0] || null;
   };
 
-  const cand = JSON.parse(fs.readFileSync(path.join(CACHE, 'candidates.json'), 'utf8'));
+  const candFile = path.join(CACHE, 'candidates.ndjson');
+  const candTotal = Number(process.env.XL_LIMIT) || Infinity;
   const why = {};
   const drop = (k) => (why[k] = (why[k] || 0) + 1);
   const rows = [];
   const seenCanon = new Set();
   const seenName = new Set();
   let i = 0;
-  for (const p of cand) {
-    if (++i % 20000 === 0) console.log(`  ${i}/${cand.length} · kalan ${rows.length}`);
+  const rl = readline.createInterface({ input: fs.createReadStream(candFile), crlfDelay: Infinity });
+  for await (const line of rl) {
+    if (!line) continue;
+    if (i >= candTotal) break;
+    const p = JSON.parse(line);
+    if (++i % 50000 === 0) console.log(`  ${i} aday · seçilen ${rows.length}`);
     if (haveCid.has(p.CID)) { drop('kütüphanede'); continue; }
     const smi = p.SMILES || '';
     if (!smi || smi.includes('.')) { drop('çok bileşenli'); continue; }
@@ -267,9 +280,9 @@ async function main() {
     if (!el.has('C')) { drop('karbonsuz'); continue; }
     let name = (p.Title || '').trim();
     const CAS = /^\d{2,7}-\d{2}-\d$/;
-    if (!name || /^CID\s/i.test(name) || name.length > 80 || CAS.test(name)) name = (p.mesh || '').trim();
+    if (!name || /^CID\s/i.test(name) || name.length > MAX_NAME || CAS.test(name)) name = (p.mesh || '').trim();
     if (CAS.test(name) || /^[\d\s\-.,]+$/.test(name)) name = '';
-    if (!name || name.length > 80 || /^\d+$/.test(name)) { drop('ad'); continue; }
+    if (!name || name.length > MAX_NAME || /^\d+$/.test(name)) { drop('ad'); continue; }
     if (BLOCK_NAME.test(name) || EXPLOSIVE_NAME.test(name) || BLOCK_NAME.test(p.mesh || '') || EXPLOSIVE_NAME.test(p.mesh || '')) { drop('dışlanan ad'); continue; }
     const m = RD.get_mol(smi);
     if (!m) { drop('okunamadı'); continue; }
@@ -331,7 +344,7 @@ async function main() {
       const en = name.charAt(0).toUpperCase() + name.slice(1);
       let tr = CODE_LIKE.test(name) ? name : matchCase(name, translit(name));
       tr = tr.charAt(0).toLocaleUpperCase('tr') + tr.slice(1);
-      rows.push({ cid: p.CID, tr, en, smi: canon, cls, key: sortKey(tr) });
+      rows.push({ cid: p.CID, tr, en: en === tr ? 0 : en, smi: canon, cls, key: sortKey(tr) });
     } finally {
       m.delete();
     }
@@ -344,15 +357,20 @@ async function main() {
     const c = (s.match(/[\p{L}]/u) || ['#'])[0].toLocaleUpperCase('tr');
     return /[A-ZÇĞİÖŞÜ]/.test(c) ? c : '#';
   };
+  const classes = [];
   const groups = [];
   const outRows = [];
+  const byCls = new Map();
+  for (const r of rows) (byCls.get(r.cls) || byCls.set(r.cls, []).get(r.cls)).push(r);
   for (const c of CLASSES) {
     // Sıra: yalnızca harflere göre (konum numaraları ve Yunan harfleri yok sayılır), sonra tam anahtar
-    const list = rows.filter((r) => r.cls === c.id);
+    const list = byCls.get(c.id) || [];
     for (const r of list) r.lk = r.key.replace(/[^A-Za-zÇĞİÖŞÜçğıöşü]/g, '');
     list.sort((a, b) => coll.compare(a.lk, b.lk) || coll.compare(a.key, b.key) || coll.compare(a.tr, b.tr));
     if (!list.length) continue;
+    const k0 = classes.push({ c: c.cat, t: c.tr, e: c.en }) - 1;
     const parts = Math.ceil(list.length / GROUP_SIZE);
+    const labels = new Set();
     for (let k = 0; k < parts; k++) {
       const chunk = list.slice(k * GROUP_SIZE, (k + 1) * GROUP_SIZE);
       // Aralık, sözlükteki kılavuz sözcükler gibi: ilk ve son adın baş harfleri; aynıysa
@@ -365,19 +383,32 @@ async function main() {
       const cap = (w) => w.charAt(0).toLocaleUpperCase('tr') + w.slice(1, L);
       // Başlıklar çekirdek kütüphanedeki gibi: "Alkaloitler (A–K)"; tek parçalı sınıflar yalın ad
       // (aynı adlı çekirdek alt bölüm varsa uygulama ikisini birleştirir)
-      const rng = parts > 1 ? ` (${cap(w0)}–${cap(w1)})` : '';
-      const rngEn = parts > 1 ? ` (${k + 1}/${parts})` : '';
-      let t = `${c.tr}${rng}`;
-      for (let i = 2; groups.some((g) => g.c === c.cat && g.t === t); i++) t = `${c.tr}${rng.replace(/\)$/, ` ${i})`)}`;
-      groups.push({ c: c.cat, t, e: `${c.en}${rngEn}`, n: chunk.length });
-      for (const r of chunk) outRows.push([r.cid, r.tr, r.en === r.tr ? 0 : r.en, r.smi]);
+      const base = parts > 1 ? `${cap(w0)}–${cap(w1)}` : '';
+      let r = base;
+      for (let n = 2; labels.has(r); n++) r = `${base} ${n}`;
+      labels.add(r);
+      groups.push({ k: k0, r, n: chunk.length });
+      for (const x of chunk) outRows.push(x);
     }
     console.log(`  ${c.cat} › ${c.tr}: ${list.length}`);
   }
-  const data = { v: 1, built: new Date().toISOString().slice(0, 10), total: outRows.length, v2: 'bölümlere dağıtılmış', groups, rows: outRows };
-  const json = JSON.stringify(data);
-  fs.writeFileSync(OUT, zlib.gzipSync(json, { level: 9 }));
-  console.log(`xl.pak: ${outRows.length} yapı, ${groups.length} grup, ${(json.length / 1048576).toFixed(1)} MB JSON → ${(fs.statSync(OUT).size / 1048576).toFixed(1)} MB gzip`);
+  // Eski paketler silinir (parça sayısı değişmiş olabilir)
+  for (const f of fs.readdirSync(PACK)) if (/^xl(-[ns]\d+)?\.pak$/.test(f)) fs.unlinkSync(path.join(PACK, f));
+  const shards = Math.ceil(outRows.length / SHARD);
+  const write = (name, obj) => {
+    const gz = zlib.gzipSync(JSON.stringify(obj), { level: 9 });
+    fs.writeFileSync(path.join(PACK, name), gz);
+    return gz.length;
+  };
+  let bytes = 0;
+  for (let s = 0; s < shards; s++) {
+    const part = outRows.slice(s * SHARD, (s + 1) * SHARD);
+    bytes += write(`xl-n${s}.pak`, part.map((x) => [x.cid, x.tr, x.en]));
+    bytes += write(`xl-s${s}.pak`, part.map((x) => [x.cid, x.smi]));
+  }
+  const meta = { v: 3, built: new Date().toISOString().slice(0, 10), total: outRows.length, shard: SHARD, shards, classes, groups };
+  bytes += write('xl.pak', meta);
+  console.log(`xl: ${outRows.length} yapı, ${classes.length} sınıf, ${groups.length} grup, ${shards}×2 parça · ${(bytes / 1048576).toFixed(1)} MB gzip`);
 }
 
 main().catch((e) => {

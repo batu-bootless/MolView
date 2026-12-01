@@ -104,10 +104,8 @@
       const k = normalizeKey(key);
       if (k && !DICT.has(k)) DICT.set(k, { query, label });
     };
-    // Önce çekirdek kütüphane, sonra genişletilmiş kütüphane öğeleri: aynı ad çekirdekteki yapıyı açsın
-    const items = (M3D.LIBRARY || []).flatMap((cat) => cat.groups.flatMap((g) => g.items));
-    const isXL = (q) => !!(M3D.XL && q.startsWith('cid:') && M3D.XL.smiles.has(Number(q.slice(4))));
-    for (const [tr, q] of items.filter((x) => !isXL(x[1])).concat(items.filter((x) => isXL(x[1])))) {
+    // Çekirdek kütüphane; genişletilmiş kütüphane (M3D.XL) ayrıca, aynı ad çekirdekteki yapıyı açar
+    for (const [tr, q] of (M3D.LIBRARY || []).flatMap((cat) => cat.groups.flatMap((g) => g.items))) {
       add(tr, q, tr);
       const m = tr.match(/^(.*?)\s*\((.*)\)\s*$/);
       if (m) {
@@ -125,7 +123,12 @@
       LABELS = new Map();
       for (const cat of M3D.LIBRARY || []) for (const g of cat.groups) for (const [tr, q] of g.items) if (!LABELS.has(q)) LABELS.set(q, tr);
     }
-    return LABELS.get(query) || null;
+    const hit = LABELS.get(query);
+    if (hit) return hit;
+    const X = M3D.XL;
+    const m = X && /^cid:(\d+)$/i.exec(query);
+    const row = m ? X.rowOf(Number(m[1])) : -1;
+    return row >= 0 ? X.display(row) : null;
   }
 
   // Kütüphaneye sonradan alt bölümler eklenince (genişletilmiş kütüphane) sözlük yeniden kurulur
@@ -135,7 +138,12 @@
   }
 
   function lookupDict(text) {
-    return dictionary().get(normalizeKey(text)) || null;
+    const n = normalizeKey(text);
+    const hit = dictionary().get(n);
+    if (hit) return hit;
+    const X = M3D.XL;
+    const row = X && n ? X.findName(n) : -1;
+    return row >= 0 ? { query: `cid:${X.cid(row)}`, label: X.display(row) } : null;
   }
 
   function suggestLocal(text, limit = 6) {
@@ -153,6 +161,14 @@
         contains.push(v);
         seen.add(v.query);
       }
+    }
+    // Genişletilmiş kütüphane: önerileri tamamlar
+    const X = M3D.XL;
+    if (X && starts.length < limit) {
+      const r = X.scan(n, limit, { count: false, contains: n.length >= 3 });
+      const item = (row) => ({ query: `cid:${X.cid(row)}`, label: X.display(row) });
+      for (const row of r.starts) if (starts.length < limit) starts.push(item(row));
+      if (n.length >= 3) for (const row of r.contains) if (contains.length < limit) contains.push(item(row));
     }
     return starts.concat(contains).slice(0, limit);
   }
@@ -185,7 +201,7 @@
 
   // Parçalar (sNNN.json) ihtiyaç oldukça okunur; son birkaçı bellekte tutulur
   const shardCache = new Map();
-  function loadShard(name) {
+  function loadShard(name, { cache = true } = {}) {
     if (shardCache.has(name)) return shardCache.get(name);
     const p = fetch(`${PACK_BASE}${name}.pak`)
       .then(async (r) => {
@@ -207,6 +223,7 @@
         return JSON.parse(text);
       })
       .catch(() => null);
+    if (!cache) return p; // büyük, bir kez okunan parçalar (genişletilmiş kütüphane) bellekte tutulmaz
     shardCache.set(name, p);
     if (shardCache.size > 8) shardCache.delete(shardCache.keys().next().value);
     return p;
@@ -295,14 +312,21 @@
     }
   }
 
-  /** Genişletilmiş kütüphanede (RDKit kanonik SMILES ile) bul: { cid, name, smiles } ya da null. */
+  /** Genişletilmiş kütüphanede (kanonik SMILES ile, kimya iş parçacığında) bul: { cid, name, smiles } ya da null. */
   async function xlLookup(input) {
+    const E = engine();
+    if (!M3D.XL || !E || !E.xlFind) return null;
+    const r = await E.xlFind(input).catch(() => null);
+    return r ? { cid: r.cid, name: libraryLabel(`cid:${r.cid}`), smiles: r.smiles } : null;
+  }
+
+  /** Genişletilmiş kütüphanedeki bir CID'nin SMILES'ı (internet yokken yerel 3B için) ya da null. */
+  async function xlSmiles(cid) {
     const X = M3D.XL;
     const E = engine();
-    if (!X || !E) return null;
-    const can = await E.canonical(input).catch(() => null);
-    const cid = can && X.canon.get(can);
-    return cid ? { cid, name: libraryLabel(`cid:${cid}`), smiles: can } : null;
+    const row = X ? X.rowOf(cid) : -1;
+    if (row < 0 || !E || !E.xlSmiles) return null;
+    return E.xlSmiles(Number(cid), row).catch(() => null);
   }
 
   /* ---------- PubChem ---------- */
@@ -611,7 +635,7 @@
         try {
           return await tryLive(loadCID);
         } catch (e) {
-          const smi = e.network && M3D.XL && M3D.XL.smiles.get(Number(q));
+          const smi = e.network ? await xlSmiles(Number(q)) : null;
           if (!smi || !engine()) throw e;
           const ent = await localStructure(smi, { label: label || libraryLabel(`cid:${q}`), signal });
           Object.assign(ent.meta, { cid: Number(q), source: 'Bileşik veritabanı (3B yerelde)', url: `https://pubchem.ncbi.nlm.nih.gov/compound/${q}` });
@@ -708,7 +732,7 @@
 
   M3D.Sources = {
     load2D, ensure3D, localStructure, ChemText, setOnline, isOnline: () => ONLINE,
-    readPack: (name) => loadShard(name), resetDictionary, xlLookup, libraryLabel,
+    readPack: (name) => loadShard(name, { cache: false }), resetDictionary, xlLookup, libraryLabel,
     resolve, autocomplete, loadFile, fromText, loadCID, loadName, loadSmiles, loadPDB, loadLigand,
     lookupDict, normalizeKey, looksLikeSmiles, LookupError, isAbort,
   };

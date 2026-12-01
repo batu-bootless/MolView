@@ -1,6 +1,6 @@
 'use strict';
 /*
- * Genişletilmiş kütüphane (150 bin+): arka planda yüklenir, kütüphanede ve süzgeçte
+ * Genişletilmiş kütüphane (~1 milyon): arka planda yüklenir, kütüphanede ve süzgeçte
  * görünür, internet yokken yerel 3B ile açılır, SMILES'tan tanınır, yapı aramasına eklenebilir.
  */
 const { describe, it, before, after } = require('node:test');
@@ -19,35 +19,41 @@ describe('Genişletilmiş kütüphane', { timeout: 900000 }, () => {
   });
   after(async () => ctx && ctx.app.close());
 
-  it('açılıştan sonra yüklenir: 160 bin+ yapı, ilgili kategorilere diğerleri gibi alt bölümler', async () => {
+  it('açılıştan sonra yüklenir: 1 milyon+ yapı, ilgili kategorilere diğerleri gibi alt bölümler', async () => {
     const { win } = ctx;
-    await win.waitForSelector('#library[data-xl="ready"]', { timeout: 60000 });
+    await win.waitForSelector('#library[data-xl="ready"]', { timeout: 120000 });
     const n = Number((await win.textContent('#library-count')).replace(/\D/g, ''));
-    assert.ok(n > 160000, `sayaç ${n}`);
+    assert.ok(n >= 1000000, `sayaç ${n}`);
     // Ayrı bir "genişletilmiş" kategorisi yok; kategori sayısı aynı kalır
     const cats = await win.$$eval('#library > .lib-cat', (c) => c.map((x) => x.querySelector('summary').textContent.trim()));
     assert.equal(cats.length, 8, cats.join(' | '));
-    // Doğal Ürünler: çekirdek alt bölümlerin ardından alkaloit, flavonoit… (harf aralıklı, markasız)
+    // Doğal Ürünler: çekirdek alt bölümlerin ardından alkaloit, flavonoit… (çok parçalılar tek başlık altında)
     const natural = await win.evaluateHandle(() => [...document.querySelectorAll('#library > .lib-cat')].find((d) => /^Doğal Ürünler/.test(d.querySelector('summary').textContent)));
     await natural.evaluate((d) => d.querySelector('summary').click());
-    await win.waitForFunction((d) => d.querySelectorAll('.lib-group').length > 20, natural);
-    const titles = await natural.evaluate((d) => [...d.querySelectorAll('.lib-group > summary')].map((s) => s.textContent.trim()));
-    for (const re of [/^Alkaloitler \(A–/, /^Flavonoitler ve polifenoller \(/, /^Glikozitler ve saponinler \(/, /^Terpenoitler ve diğer doğal ürünler \(/, /^Makrolitler ve poliketitler/])
+    await win.waitForFunction((d) => d.querySelectorAll('.lib-section').length > 0, natural);
+    const titles = await natural.evaluate((d) => [...d.querySelectorAll('.lib-group > summary, .lib-section > summary')].map((s) => s.textContent.trim()));
+    for (const re of [/^Alkaloitler/, /^Flavonoitler ve polifenoller/, /^Glikozitler ve saponinler/, /^Terpenoitler ve diğer doğal ürünler/, /^Makrolitler ve poliketitler/])
       assert.ok(titles.some((t) => re.test(t)), `${re} yok: ${titles.join(' | ')}`);
     assert.ok(titles.every((t) => !/pubchem/i.test(t)), titles.join(' | '));
-    // Eklenen alt bölümler diğerleriyle aynı renkte
-    const colors = await natural.evaluate((d) => [...new Set([...d.querySelectorAll('.lib-group > summary')].map((s) => getComputedStyle(s).color))]);
+    // Eklenen bölümler diğerleriyle aynı renkte
+    const colors = await natural.evaluate((d) => [...new Set([...d.querySelectorAll('.lib-group > summary, .lib-section > summary')].map((s) => getComputedStyle(s).color))]);
     assert.equal(colors.length, 1, `renkler: ${colors}`);
-    // Bir alt bölüm açılınca öğeler çizilir
-    const alk = await natural.evaluateHandle((d) => [...d.querySelectorAll('.lib-group')].find((g) => /^Alkaloitler \(A–/.test(g.querySelector('summary').textContent)));
-    await alk.evaluate((g) => g.querySelector('summary').click());
-    await win.waitForFunction((g) => g.querySelectorAll('.lib-item').length > 100, alk);
-    await alk.evaluate((g) => g.querySelector('summary').click());
+    // Bölüm açılınca alt bölümler, alt bölüm açılınca öğeler çizilir
+    const sec = await natural.evaluateHandle((d) => d.querySelector('.lib-section'));
+    await sec.evaluate((s) => s.querySelector('summary').click());
+    await win.waitForFunction((s) => s.querySelectorAll('.lib-group').length >= 6, sec);
+    await sec.evaluate((s) => s.querySelector('.lib-group > summary').click());
+    await win.waitForFunction((s) => s.querySelectorAll('.lib-item').length > 100, sec);
+    await sec.evaluate((s) => {
+      s.querySelector('.lib-group[open] > summary').click();
+      s.querySelector('summary').click();
+    });
     await natural.evaluate((d) => d.querySelector('summary').click());
     // Aynı adlı alt bölümler birleşir (İlaçlar › Antibiyotikler tek bölüm, sayısı arttı); sınıflar doğru kategoride
     const where = await win.evaluate(() => {
       const out = {};
-      for (const c of window.M3D.LIBRARY) for (const g of c.groups) (out[g.title.replace(/ \(.*$/, '')] ||= []).push({ c: c.title, n: g.items.length });
+      for (const c of window.M3D.LIBRARY)
+        for (const g of c.groups) (out[(g.sec || g.title).replace(/ \(.*$/, '')] ||= []).push({ c: c.title, n: g.items.length + (g.xr ? g.xr[1] - g.xr[0] : 0) });
       return out;
     });
     assert.equal(where['Antibiyotikler'].length, 1);
@@ -90,11 +96,20 @@ describe('Genişletilmiş kütüphane', { timeout: 900000 }, () => {
     await win.click('[data-tab="search"]');
     await win.waitForSelector('#ss-xl-row:not([hidden])');
     await win.check('#ss-xl');
-    await win.waitForFunction(() => /Hazır:/.test(document.querySelector('#ss-xl-note').textContent), null, { timeout: 600000 });
+    // Dizin parça parça kurulur; ilk 100 bin molekül hazır olunca o kısımda aranabilir
+    const t0 = Date.now();
+    for (;;) {
+      const st = await win.evaluate(() => window.M3D.ChemEngine.xlStatus());
+      assert.ok(!st.error, st.error);
+      if (st.done >= 100000) break;
+      assert.ok(Date.now() - t0 < 600000, `dizin: ${st.done}`);
+      await new Promise((r) => setTimeout(r, 2000));
+    }
+    assert.match(await win.textContent('#ss-xl-note'), /Hazırlanıyor… %\d+ .* · hazır kısımda aranır|Hazır:/);
     await win.click('[data-smarts="O=C1CCN1"]');
     await win.waitForFunction(() => /sonuç.*β-Laktam/.test(document.querySelector('#ss-status').textContent), null, { timeout: 60000 });
     const total = Number((await win.textContent('#ss-status')).match(/^([\d.]+)/)[1].replace(/\./g, ''));
-    assert.ok(total > 150, `β-laktam: ${total}`);
+    assert.ok(total > 100, `β-laktam: ${total}`);
     const keys = await win.$$eval('#ss-results .lib-item', (b) => b.map((x) => x.dataset.key));
     assert.ok(keys.length >= 100);
   });

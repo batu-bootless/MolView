@@ -210,7 +210,7 @@
    * kanonik SMILES (SubstructLibrary kendi ön eleme parmak izini tutar) ve Morgan parmak izi.
    * Her `chunk` molekülde bir iş parçacığı başka iletileri işleyebilsin diye ara verilir.
    */
-  async function buildIndexChunked(RD, items, onProgress, chunk = 1000) {
+  async function buildIndexChunked(RD, items, onProgress, chunk = 1000, { canon: keepCanon = true } = {}) {
     const lib = new RD.SubstructLibrary();
     const keys = [];
     const sizes = [];
@@ -227,7 +227,7 @@
             fps.set(fp, i * FP_BYTES);
             keys.push(key);
             sizes.push(m.get_num_atoms());
-            canon.set(smiles, key);
+            if (keepCanon) canon.set(smiles, key);
           }
         } catch {
           /* okunamayan yapı atlanır */

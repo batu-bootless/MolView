@@ -50,9 +50,10 @@ function libraryIndex() {
   return indexP;
 }
 
-// Genişletilmiş kütüphane (data/pack/xl.pak, ~150 bin molekül): istek üzerine arka planda dizinlenir
-let xlP = null;
-const xlState = { started: false, done: 0, total: 0, ready: false, error: null };
+// Genişletilmiş kütüphane (~1 milyon molekül). SMILES paketleri (xl-s{i}.pak: [[cid, smiles], …])
+// yalnızca gerektiğinde okunur: yerel 3B için tek parça, tanıma için hepsi, yapı araması için hepsi.
+let xlMetaP = null;
+const xlShards = new Map();
 
 async function readPak(rel) {
   const res = await fetch(here(rel));
@@ -69,26 +70,67 @@ async function readPak(rel) {
   return JSON.parse(new TextDecoder().decode(buf));
 }
 
+function xlMeta() {
+  if (!xlMetaP) {
+    xlMetaP = readPak('../data/pack/xl.pak');
+    xlMetaP.catch(() => (xlMetaP = null));
+  }
+  return xlMetaP;
+}
+
+function xlShard(i) {
+  if (!xlShards.has(i)) {
+    const p = readPak(`../data/pack/xl-s${i}.pak`);
+    xlShards.set(i, p);
+    p.catch(() => xlShards.delete(i));
+  }
+  return xlShards.get(i);
+}
+
+// Kanonik SMILES → CID (çizimi ya da SMILES'ı genişletilmiş kütüphanede tanımak için)
+let xlCanonP = null;
+function xlCanon() {
+  if (!xlCanonP) {
+    xlCanonP = (async () => {
+      const meta = await xlMeta();
+      const map = new Map();
+      for (let i = 0; i < meta.shards; i++) for (const [cid, smi] of await xlShard(i)) if (!map.has(smi)) map.set(smi, cid);
+      return map;
+    })();
+    xlCanonP.catch(() => (xlCanonP = null));
+  }
+  return xlCanonP;
+}
+
+// Yapı araması dizini: parça parça (100 bin molekül) kurulur; biten parçalarda hemen aranabilir
+const xlState = { started: false, done: 0, total: 0, ready: false, error: null };
+const xlParts = [];
+let xlBuild = null;
 function xlIndex() {
-  if (!xlP) {
+  if (!xlBuild) {
     xlState.started = true;
     xlState.error = null;
-    xlP = (async () => {
+    xlBuild = (async () => {
       const RD = await rdkit();
-      const data = await readPak('../data/pack/xl.pak');
-      const items = data.rows.map((r) => [`cid:${r[0]}`, r[3]]);
-      xlState.total = items.length;
-      const idx = await self.ChemCore.buildIndexChunked(RD, items, (n) => (xlState.done = n));
+      const meta = await xlMeta();
+      xlState.total = meta.total;
+      for (let i = xlParts.length; i < meta.shards; i++) {
+        const items = (await xlShard(i)).map(([cid, smi]) => [`cid:${cid}`, smi]);
+        const base = i * meta.shard;
+        const part = await self.ChemCore.buildIndexChunked(RD, items, (n) => (xlState.done = base + n), 1000, { canon: false });
+        xlParts.push(part);
+        xlState.done = base + items.length;
+      }
+      xlState.done = meta.total;
       xlState.ready = true;
-      return idx;
     })();
-    xlP.catch((e) => {
+    xlBuild.catch((e) => {
       xlState.error = String((e && e.message) || e);
       xlState.started = false;
-      xlP = null;
+      xlBuild = null;
     });
   }
-  return xlP;
+  return xlBuild;
 }
 
 const Core = self.ChemCore;
@@ -110,20 +152,28 @@ const OPS = {
   async substructure({ query, max }) {
     const RD = await rdkit();
     const r = Core.substructure(RD, await libraryIndex(), query, { max });
-    if (xlState.ready) {
-      const x = Core.substructure(RD, await xlP, query, { max, exact: false });
-      r.total += x.total;
-      r.more = x.more;
-      r.hits = r.hits.concat(x.hits).slice(0, max);
-      r.xlTotal = x.total;
+    if (xlParts.length) {
+      let total = 0;
+      let more = false;
+      let hits = [];
+      for (const part of xlParts) {
+        const x = Core.substructure(RD, part, query, { max, exact: false });
+        total += x.total;
+        more = more || x.more;
+        if (hits.length < max) hits = hits.concat(x.hits);
+      }
+      r.total += total;
+      r.more = more;
+      r.hits = r.hits.concat(hits).slice(0, max);
+      r.xlTotal = total;
     }
     return { ...r, xl: { ...xlState } };
   },
   async similar({ input, top, min }) {
     const RD = await rdkit();
     const r = Core.similar(RD, await libraryIndex(), input, { top, min });
-    if (xlState.ready) {
-      const x = Core.similar(RD, await xlP, input, { top, min });
+    for (const part of xlParts) {
+      const x = Core.similar(RD, part, input, { top, min });
       r.total += x.total;
       r.hits = r.hits.concat(x.hits).sort((a, b) => b.score - a.score).slice(0, top);
     }
@@ -136,12 +186,31 @@ const OPS = {
   async xlStatus() {
     return { ...xlState };
   },
+  async xlFind({ input }) {
+    const smiles = Core.canonical(await rdkit(), input);
+    if (!smiles) return null;
+    const cid = (await xlCanon()).get(smiles);
+    return cid ? { cid, smiles } : null;
+  },
+  async xlSmiles({ cid, row }) {
+    const meta = await xlMeta();
+    const i = Math.floor(row / meta.shard);
+    if (!(i >= 0 && i < meta.shards)) return null;
+    const shard = await xlShard(i);
+    const pair = shard[row - i * meta.shard];
+    if (pair && pair[0] === cid) return pair[1];
+    const hit = shard.find((p) => p[0] === cid);
+    return hit ? hit[1] : null;
+  },
   async canonical({ input }) {
     return Core.canonical(await rdkit(), input);
   },
   async identify({ input }) {
     const RD = await rdkit();
-    return Core.identify(RD, await libraryIndex(), input) || (xlState.ready ? Core.identify(RD, await xlP, input) : null);
+    const key = Core.identify(RD, await libraryIndex(), input);
+    if (key) return key;
+    const x = await OPS.xlFind({ input }).catch(() => null);
+    return x ? `cid:${x.cid}` : null;
   },
   async mcsMap({ a, b }) {
     return Core.mcsMap(await rdkit(), a, b);

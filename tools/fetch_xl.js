@@ -6,7 +6,7 @@
  *   2. Sıralama: MeSH'te olanlar önce, sonra PubMed bağlantı sayısı
  *   3. Mevcut kütüphanedeki CID'ler atlanır; adayların PubChem özellikleri 1000'lik toplu
  *      isteklerle alınır (önbellek: tools/.cache/xl/props/)
- *   4. tools/.cache/xl/candidates.json → tools/build_xl.js süzer, sınıflar ve paketler
+ *   4. tools/.cache/xl/candidates.ndjson → tools/build_xl.js süzer, sınıflar ve paketler
  *
  * Kullanım: NODE_USE_ENV_PROXY=1 node tools/fetch_xl.js [aday_sayısı]
  */
@@ -22,7 +22,7 @@ const PROPS_DIR = path.join(CACHE, 'props');
 const FTP = 'https://ftp.ncbi.nlm.nih.gov/pubchem/Compound/Extras';
 const PUG = 'https://pubchem.ncbi.nlm.nih.gov/rest/pug';
 const PROPS = ['Title', 'SMILES', 'MolecularFormula', 'MolecularWeight', 'HeavyAtomCount', 'Charge', 'ConformerCount3D'];
-const TARGET = Number(process.argv[2]) || 200000;
+const TARGET = Number(process.argv[2]) || 1250000;
 const BATCH = 1000;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -47,6 +47,16 @@ async function readMeSH() {
 
 // CID → PubMed makale sayısı (CID-PMID.gz satırları: CID \t PMID \t tür)
 async function readPmidCounts() {
+  // Tüm sayılar (sayı \t CID): ilk çalıştırmada CID-PMID.gz'den üretilir
+  const tsv = path.join(CACHE, 'pmid-counts.tsv');
+  if (fs.existsSync(tsv)) {
+    const m = new Map();
+    for (const line of fs.readFileSync(tsv, 'utf8').split('\n')) {
+      const tab = line.indexOf('\t');
+      if (tab > 0) m.set(Number(line.slice(tab + 1)), Number(line.slice(0, tab)));
+    }
+    return m;
+  }
   const cacheFile = path.join(CACHE, 'pmid-counts.json');
   if (fs.existsSync(cacheFile)) return new Map(JSON.parse(fs.readFileSync(cacheFile, 'utf8')));
   const counts = new Map();
@@ -57,8 +67,7 @@ async function readPmidCounts() {
     const cid = Number(line.slice(0, tab));
     counts.set(cid, (counts.get(cid) || 0) + 1);
   }
-  // Önbellek: yalnızca 3+ bağlantılılar
-  fs.writeFileSync(cacheFile, JSON.stringify([...counts].filter(([, n]) => n >= 3)));
+  fs.writeFileSync(tsv, [...counts].map(([cid, n]) => `${n}\t${cid}`).join('\n'));
   return counts;
 }
 
@@ -102,28 +111,40 @@ async function main() {
 
   const score = (cid) => (mesh.has(cid) ? 1e6 : 0) + (pmid.get(cid) || 0);
   const pool = new Set([...mesh.keys()]);
-  for (const [cid, n] of pmid) if (n >= 3) pool.add(cid);
+  for (const [cid] of pmid) pool.add(cid); // en az bir PubMed makalesi
   const ranked = [...pool].filter((c) => !have.has(c)).sort((a, b) => score(b) - score(a) || a - b).slice(0, TARGET);
   console.log(`Aday: ${ranked.length} (MeSH'te olan: ${ranked.filter((c) => mesh.has(c)).length})`);
 
   const batches = [];
   for (let i = 0; i < ranked.length; i += BATCH) batches.push(ranked.slice(i, i + BATCH));
-  const out = [];
   let next = 0;
+  let got = 0;
   const t0 = Date.now();
   async function worker() {
     while (next < batches.length) {
       const n = next++;
-      const rows = await fetchBatch(batches[n], n);
-      for (const r of rows) out.push({ ...r, mesh: mesh.get(r.CID) || null, pmid: pmid.get(r.CID) || 0 });
+      got += (await fetchBatch(batches[n], n)).length;
       if (n % 20 === 0) console.log(`  ${Math.min((n + 1) * BATCH, ranked.length)}/${ranked.length} · ${Math.round((Date.now() - t0) / 1000)} sn`);
       await sleep(250); // PubChem: saniyede en çok 5 istek
     }
   }
   await Promise.all([worker(), worker(), worker()]);
-  out.sort((a, b) => score(b.CID) - score(a.CID) || a.CID - b.CID);
-  fs.writeFileSync(path.join(CACHE, 'candidates.json'), JSON.stringify(out));
-  console.log(`candidates.json: ${out.length} kayıt`);
+  // Sıralı NDJSON (satır başına bir aday; 1 milyonu aşan listede tek dev JSON dizesinden kaçınılır)
+  const fd = fs.openSync(path.join(CACHE, 'candidates.ndjson'), 'w');
+  let written = 0;
+  for (let n = 0; n < batches.length; n++) {
+    const rows = await fetchBatch(batches[n], n);
+    const byCid = new Map(rows.map((r) => [r.CID, r]));
+    const lines = [];
+    for (const cid of batches[n]) {
+      const r = byCid.get(cid);
+      if (r) lines.push(JSON.stringify({ ...r, mesh: mesh.get(cid) || null, pmid: pmid.get(cid) || 0 }));
+    }
+    if (lines.length) fs.writeSync(fd, lines.join('\n') + '\n');
+    written += lines.length;
+  }
+  fs.closeSync(fd);
+  console.log(`candidates.ndjson: ${written} kayıt (${got} özellik satırı)`);
 }
 
 main().catch((e) => {

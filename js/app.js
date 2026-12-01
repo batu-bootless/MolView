@@ -764,8 +764,8 @@
       const xl = await Sources.xlLookup(smi).catch(() => null);
       if (xl) key = `cid:${xl.cid}`;
     }
-    const it = key && LIB_BY_KEY.get(key);
-    if (it) loadQuery(key, 'auto', libName(it.tr, key));
+    const it = libItem(key);
+    if (it) loadQuery(key, 'auto', it.name);
     else loadQuery(`smiles:${smi}`, 'auto');
   });
   $('#draw-sub').addEventListener('click', async () => {
@@ -1149,7 +1149,8 @@
   });
 
   /* ---------- Kütüphane ----------
-   * ~10.000 öğe: kategoriler açılınca yalnızca grup başlıkları, grup açılınca öğeler çizilir.
+   * ~10.000 öğe + genişletilmiş kütüphane (~1 milyon): kategoriler açılınca yalnızca grup başlıkları,
+   * grup açılınca öğeler çizilir.
    * Süzgeç ağacı gizler ve düz bir sonuç listesi gösterir. Öğeler kalıcı kimlikle (cid:/pdb:) yüklenir. */
   const LIB_INDEX = [];
   M3D.LIBRARY.forEach((cat, ci) =>
@@ -1174,16 +1175,26 @@
       if (en) it.norm += ` ${Sources.normalizeKey(en)}`;
     }
   }
-  const itemHTML = (tr, q, hint) => {
-    const name = libName(tr, q);
+  const itemHTML = (tr, q, hint, display) => {
+    const name = display || libName(tr, q);
     return `
     <li><button type="button" class="lib-item" data-q="${esc(name)}" data-key="${esc(q)}">
       <span class="lib-name">${esc(name)}</span>${hint ? `<span class="lib-hint">${esc(hint)}</span>` : ''}
     </button></li>`;
   };
+  // Genişletilmiş kütüphane satırı (M3D.XL; nesne üretmeden)
+  const xlItemHTML = (row, hint) => itemHTML(M3D.XL.name(row), `cid:${M3D.XL.cid(row)}`, hint, EN ? M3D.XL.display(row) : '');
+
+  // Bir alt bölüm: çekirdek öğeler (items) + genişletilmiş kütüphaneden satır aralığı (xr)
+  const groupSize = (g) => g.items.length + (g.xr ? g.xr[1] - g.xr[0] : 0);
+  function groupItemsHTML(g, from = 0) {
+    let html = g.items.slice(from).map(([tr, q, hint]) => itemHTML(tr, q, EN ? '' : hint)).join('');
+    if (g.xr) for (let r = g.xr[0] + Math.max(0, from - g.items.length); r < g.xr[1]; r++) html += xlItemHTML(r, '');
+    return html;
+  }
 
   const catTitle = (c) => (EN && c.titleEn) || c.title;
-  const catCount = (cat) => cat.groups.reduce((n, g) => n + g.items.length, 0);
+  const catCount = (cat) => cat.groups.reduce((n, g) => n + groupSize(g), 0);
   const catHTML = (cat, ci) => `
         <details class="lib-cat" data-ci="${ci}">
           <summary>${esc(catTitle(cat))} <span class="muted">${num(catCount(cat), 0)}</span></summary>
@@ -1191,75 +1202,76 @@
         </details>`;
   const groupHTML = (g, ci, gi) => `
         <details class="lib-group" data-ci="${ci}" data-gi="${gi}">
-          <summary class="lib-group-title">${esc((EN && g.titleEn) || g.title)} <span class="muted">${num(g.items.length, 0)}</span></summary>
+          <summary class="lib-group-title">${esc((EN && g.titleEn) || g.title)} <span class="muted">${num(groupSize(g), 0)}</span></summary>
           <ul></ul>
         </details>`;
+  // Kategori gövdesi: alt bölümler; çok parçalı genişletilmiş sınıflar (ör. 400 grup) tek başlık altında
+  function groupsHTML(cat, ci, from = 0) {
+    let html = '';
+    for (let gi = from; gi < cat.groups.length; gi++) {
+      const g = cat.groups[gi];
+      if (!g.sec) {
+        html += groupHTML(g, ci, gi);
+        continue;
+      }
+      let end = gi;
+      let n = 0;
+      while (end < cat.groups.length && cat.groups[end].sec === g.sec) n += groupSize(cat.groups[end++]);
+      html += `
+        <details class="lib-section" data-ci="${ci}" data-g0="${gi}" data-g1="${end}">
+          <summary class="lib-group-title">${esc((EN && g.secEn) || g.sec)} <span class="muted">${num(n, 0)}</span></summary>
+          <div class="lib-section-body"></div>
+        </details>`;
+      gi = end - 1;
+    }
+    return html;
+  }
   // Süzgeç ve yapı araması sonuçlarındaki kısa açıklama: kategori adı
   const libHint = (it) => (EN ? T(M3D.LIBRARY[it.ci].title) : it.hint || M3D.LIBRARY[it.ci].title);
 
+  function libCount() {
+    return LIB_INDEX.length + (M3D.XL ? M3D.XL.total : 0);
+  }
   function renderLibrary() {
-    $('#library-count').textContent = `${num(LIB_INDEX.length, 0)} yapı`;
+    $('#library-count').textContent = `${num(libCount(), 0)} yapı`;
     els.library.innerHTML = M3D.LIBRARY.map(catHTML).join('') + '<div id="lib-results" class="lib-results" hidden></div>';
   }
 
-  /* ---------- Genişletilmiş kütüphane (~150 bin molekül) ----------
-   * data/pack/xl.pak açılıştan sonra arka planda okunur. Her grup ilgili kategoriye (İlaçlar, Doğal
-   * Ürünler, Biyokimya…) alt bölüm olarak eklenir; aynı adlı alt bölüm varsa onunla birleşir.
-   * Moleküller çevrimiçi açılır; internet yoksa SMILES'tan yerelde 3B üretilir. */
+  /* ---------- Genişletilmiş kütüphane (~1 milyon molekül) ----------
+   * Açılıştan sonra arka planda okunur (js/xl.js; adlar sütunlu dizilerde, her molekül için nesne yok).
+   * Her grup ilgili kategoriye (İlaçlar, Doğal Ürünler, Biyokimya…) alt bölüm olarak eklenir; aynı adlı
+   * alt bölüm varsa onunla birleşir. Moleküller çevrimiçi açılır; internet yoksa SMILES'tan yerelde 3B
+   * üretilir (SMILES kimya iş parçacığında). */
+  const XL_AT = { starts: null, refs: [] }; // satır → [ci, gi] (ikili arama)
   async function loadXL() {
-    let data;
+    let X = null;
     try {
-      data = await Sources.readPack('xl');
-    } catch {
-      data = null;
+      X = await M3D.XLData.load({ readPack: Sources.readPack, normalizeKey: Sources.normalizeKey, english: EN });
+    } catch (e) {
+      console.warn('Genişletilmiş kütüphane yüklenemedi:', e);
     }
-    if (!data || !Array.isArray(data.rows) || !Array.isArray(data.groups)) return;
-    const smiles = new Map();
-    const canon = new Map();
-    const added = []; // [ci, gi, ilk yeni öğenin sırası]
-    let r = 0;
-    for (const g of data.groups) {
-      let ci = M3D.LIBRARY.findIndex((c) => c.title === g.c);
+    if (!X) return;
+    const starts = [];
+    for (const g of X.groups) {
+      let ci = M3D.LIBRARY.findIndex((c) => c.title === g.cat);
       if (ci < 0) {
         // Bilinmeyen kategori adı: yeni kategori, makromoleküllerden önce
         ci = M3D.LIBRARY.findIndex((c) => /^Makromolek/.test(c.title));
         if (ci < 0) ci = M3D.LIBRARY.length;
-        M3D.LIBRARY.splice(ci, 0, { title: g.c || 'Diğer', groups: [] });
+        M3D.LIBRARY.splice(ci, 0, { title: g.cat || 'Diğer', groups: [] });
         for (const it of LIB_INDEX) if (it.ci >= ci) it.ci++;
-        for (const a of added) if (a[0] >= ci) a[0]++;
+        for (const r of XL_AT.refs) if (r[0] >= ci) r[0]++;
         renderLibrary();
       }
-      const items = [];
-      for (let k = 0; k < g.n; k++, r++) {
-        const [cid, tr, en, smi] = data.rows[r];
-        const q = `cid:${cid}`;
-        items.push([tr, q, '']);
-        smiles.set(cid, smi);
-        canon.set(smi, cid);
-        if (EN && M3D.NAMES_EN) M3D.NAMES_EN[q] = en || tr;
-      }
       const cat = M3D.LIBRARY[ci];
-      const same = cat.groups.findIndex((x) => x.title === g.t);
-      if (same >= 0) {
-        added.push([ci, same, cat.groups[same].items.length]);
-        cat.groups[same].items.push(...items);
-      } else {
-        cat.groups.push({ title: g.t, titleEn: g.e, items });
-        added.push([ci, cat.groups.length - 1, 0]);
-      }
+      let gi = g.sec ? -1 : cat.groups.findIndex((x) => x.title === g.title && !x.xr);
+      if (gi >= 0) cat.groups[gi].xr = [g.start, g.end];
+      else gi = cat.groups.push({ title: g.title, titleEn: g.titleEn, sec: g.sec, secEn: g.secEn, items: [], xr: [g.start, g.end] }) - 1;
+      starts.push(g.start);
+      XL_AT.refs.push([ci, gi]);
     }
-    M3D.XL = { smiles, canon, total: data.total };
-    // Süzgeç dizini parça parça (arayüz donmasın)
-    for (let a = 0; a < added.length; a++) {
-      const [ci, gi, from] = added[a];
-      for (const [tr, q] of M3D.LIBRARY[ci].groups[gi].items.slice(from)) {
-        const en = EN && M3D.NAMES_EN ? M3D.NAMES_EN[q] : '';
-        const it = { tr, q, hint: '', ci, gi, norm: Sources.normalizeKey(en && en !== tr ? `${tr} ${en}` : tr) };
-        LIB_INDEX.push(it);
-        if (!LIB_BY_KEY.has(q)) LIB_BY_KEY.set(q, it);
-      }
-      if (a % 12 === 11) await new Promise((res) => setTimeout(res, 0));
-    }
+    XL_AT.starts = Int32Array.from(starts);
+    M3D.XL = X;
     Sources.resetDictionary(); // ada göre arama ve öneriler genişletilmiş kütüphaneyi de kapsasın
     // Sayaçlar; önceden açılmış kategori ve alt bölümler yerinde güncellenir
     for (const d of $$('.lib-cat', els.library)) {
@@ -1271,33 +1283,62 @@
       const shown = $$(':scope > .lib-group', body);
       for (const gd of shown) {
         const g = cat.groups[Number(gd.dataset.gi)];
-        gd.querySelector(':scope > summary > .muted').textContent = num(g.items.length, 0);
+        gd.querySelector(':scope > summary > .muted').textContent = num(groupSize(g), 0);
         const ul = gd.querySelector('ul');
-        if (ul.childElementCount && ul.childElementCount < g.items.length)
-          ul.insertAdjacentHTML('beforeend', g.items.slice(ul.childElementCount).map(([tr, q, hint]) => itemHTML(tr, q, EN ? '' : hint)).join(''));
+        if (ul.childElementCount && ul.childElementCount < groupSize(g)) ul.insertAdjacentHTML('beforeend', groupItemsHTML(g, ul.childElementCount));
       }
-      body.insertAdjacentHTML('beforeend', cat.groups.slice(shown.length).map((g, k) => groupHTML(g, ci, shown.length + k)).join(''));
+      body.insertAdjacentHTML('beforeend', groupsHTML(cat, ci, shown.length));
     }
-    $('#library-count').textContent = `${num(LIB_INDEX.length, 0)} yapı`;
+    $('#library-count').textContent = `${num(libCount(), 0)} yapı`;
     els.library.dataset.xl = 'ready';
     $('#ss-xl-row').hidden = !Engine;
-    $('#ss-xl-count').textContent = num(data.total, 0);
+    $('#ss-xl-count').textContent = num(X.total, 0);
   }
 
-  // Kategori açılınca grup başlıkları, grup açılınca öğeler
+  // Satır → { tr, q, ci, gi, name } (süzgeç ve yapı araması sonuçları için)
+  function xlItem(row) {
+    const X = M3D.XL;
+    const s = XL_AT.starts;
+    let lo = 0;
+    let hi = s.length - 1;
+    while (lo < hi) {
+      const mid = (lo + hi + 1) >> 1;
+      if (s[mid] <= row) lo = mid;
+      else hi = mid - 1;
+    }
+    const [ci, gi] = XL_AT.refs[lo];
+    return { tr: X.name(row), q: `cid:${X.cid(row)}`, hint: '', ci, gi, name: EN ? X.display(row) : X.name(row) };
+  }
+  // Kütüphane anahtarı (cid:/pdb:/ad) → öğe ya da null; çekirdek önce, sonra genişletilmiş kütüphane
+  function libItem(key) {
+    const it = key && LIB_BY_KEY.get(key);
+    if (it) return { ...it, name: libName(it.tr, it.q) };
+    const m = M3D.XL && /^cid:(\d+)$/i.exec(key || '');
+    const row = m ? M3D.XL.rowOf(Number(m[1])) : -1;
+    return row >= 0 ? xlItem(row) : null;
+  }
+
+  // Kategori açılınca grup başlıkları, bölüm açılınca grupları, grup açılınca öğeler
   els.library.addEventListener('toggle', (e) => {
     const d = e.target;
     if (!d.open) return;
     if (d.classList.contains('lib-cat')) {
       const body = d.querySelector('.lib-body');
       if (body.childElementCount) return;
-      const cat = M3D.LIBRARY[Number(d.dataset.ci)];
-      body.innerHTML = cat.groups.map((g, gi) => groupHTML(g, Number(d.dataset.ci), gi)).join('');
+      const ci = Number(d.dataset.ci);
+      body.innerHTML = groupsHTML(M3D.LIBRARY[ci], ci);
+    } else if (d.classList.contains('lib-section')) {
+      const body = d.querySelector('.lib-section-body');
+      if (body.childElementCount) return;
+      const ci = Number(d.dataset.ci);
+      const cat = M3D.LIBRARY[ci];
+      let html = '';
+      for (let gi = Number(d.dataset.g0); gi < Number(d.dataset.g1); gi++) html += groupHTML(cat.groups[gi], ci, gi);
+      body.innerHTML = html;
     } else if (d.classList.contains('lib-group')) {
       const ul = d.querySelector('ul');
       if (ul.childElementCount) return;
-      const g = M3D.LIBRARY[Number(d.dataset.ci)].groups[Number(d.dataset.gi)];
-      ul.innerHTML = g.items.map(([tr, q, hint]) => itemHTML(tr, q, EN ? '' : hint)).join('');
+      ul.innerHTML = groupItemsHTML(M3D.LIBRARY[Number(d.dataset.ci)].groups[Number(d.dataset.gi)]);
       markActiveLibraryItem();
     }
   }, true);
@@ -1323,7 +1364,8 @@
         tree.forEach((c) => (c.hidden = false));
         return;
       }
-      // Önce başı eşleşenler, sonra içinde geçenler
+      // Önce başı eşleşenler, sonra içinde geçenler (çekirdek kütüphane önce)
+      const LIMIT = 300;
       const starts = [];
       const contains = [];
       for (const it of LIB_INDEX) {
@@ -1331,13 +1373,21 @@
         if (i === 0) starts.push(it);
         else if (i > 0) contains.push(it);
       }
-      const hits = starts.concat(contains);
-      const shown = hits.slice(0, 300);
+      let total = starts.length + contains.length;
+      let shown = starts.slice(0, LIMIT).map((it) => itemHTML(it.tr, it.q, libHint(it)));
+      const rest = contains.slice(0, LIMIT).map((it) => itemHTML(it.tr, it.q, libHint(it)));
+      if (M3D.XL) {
+        const r = M3D.XL.scan(n, LIMIT);
+        total += r.nStarts + r.nContains;
+        shown = shown.concat(r.starts.map((row) => xlItemHTML(row, libHint(xlItem(row)))));
+        shown = shown.concat(rest, r.contains.map((row) => xlItemHTML(row, libHint(xlItem(row)))));
+      } else shown = shown.concat(rest);
+      shown = shown.slice(0, LIMIT);
       tree.forEach((c) => (c.hidden = true));
       box.hidden = false;
-      box.innerHTML = hits.length
-        ? `<div class="lib-results-count">${num(hits.length, 0)} sonuç${hits.length > shown.length ? ` · ilk ${shown.length} gösteriliyor` : ''}</div>
-           <ul>${shown.map((it) => itemHTML(it.tr, it.q, libHint(it))).join('')}</ul>`
+      box.innerHTML = total
+        ? `<div class="lib-results-count">${num(total, 0)} sonuç${total > shown.length ? ` · ilk ${shown.length} gösteriliyor` : ''}</div>
+           <ul>${shown.join('')}</ul>`
         : '<div class="lib-results-count">Sonuç yok. Üstteki arama kutusuyla çevrimiçi veritabanında arayabilirsiniz.</div>';
       markActiveLibraryItem();
     }, 120);
@@ -1474,14 +1524,14 @@
       const n = r.hits.length;
       const what = label ? ` · ${label}` : '';
       const plus = r.more ? '+' : '';
-      const xlNote = xlWanted() && r.xl && !r.xl.ready ? ` · genişletilmiş kütüphane hazırlanıyor (%${xlPct(r.xl)}); bitince yeniden arayın` : '';
+      const xlNote = xlWanted() && r.xl && !r.xl.ready ? ` · genişletilmiş kütüphane hazırlanıyor (%${xlPct(r.xl)}); şimdilik hazır kısımda arandı` : '';
       status.textContent = r.total
         ? `${num(r.total, 0)}${plus} sonuç${r.total > n || plus ? ` · ilk ${n} gösteriliyor` : ''}${what}${xlNote}`
         : `Kütüphanede eşleşen molekül yok${what}.${xlNote}`;
       results.innerHTML = `<ul>${r.hits
         .map((h) => {
-          const it = LIB_BY_KEY.get(h.key);
-          const name = it ? libName(it.tr, it.q) : h.key;
+          const it = libItem(h.key);
+          const name = it ? it.name : h.key;
           const pct = Math.round(h.score * 100);
           const hint = m === 'sim' ? (EN ? `${pct}%` : `%${pct}`) : it ? T(M3D.LIBRARY[it.ci].title) : '';
           return `<li><button type="button" class="lib-item" data-key="${esc(h.key)}" data-q="${esc(name)}"${m === 'sim' ? ` title="Tanimoto benzerliği ${num(h.score, 2)}"` : ''}>
@@ -1549,7 +1599,7 @@
         note.textContent = `Hazır: ${num(st.total, 0)} molekül de aranıyor.`;
         if (last) run(last.mode, last.query);
         return;
-      } else note.textContent = `Hazırlanıyor… %${xlPct(st)} (${num(st.done, 0)} / ${num(st.total || 0, 0)})`;
+      } else note.textContent = `Hazırlanıyor… %${xlPct(st)} (${num(st.done, 0)} / ${num(st.total || 0, 0)}) · hazır kısımda aranır`;
       xlTimer = setTimeout(pollXL, 1500);
     }
     if (xlBox) {
