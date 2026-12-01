@@ -59,7 +59,6 @@ describe('Proje dosyası ve dışa aktarma', { timeout: 600000 }, () => {
     await win.fill('#notes', 'Asetil grubu salisilik asitte yok.');
     assert.match(await win.title(), /•/);
     saved = await win.evaluate(() => ({
-      view: window.M3D.viewer.v.getView(),
       measures: window.M3D.viewer.measure.items.map((m) => m.text),
       rep: window.M3D.viewer.state.rep,
     }));
@@ -97,7 +96,9 @@ describe('Proje dosyası ve dışa aktarma', { timeout: 600000 }, () => {
     assert.equal(now.rep, 'stick');
     assert.equal(now.overlays, 1);
     assert.match(now.notes, /Asetil/);
-    now.view.forEach((x, i) => assert.ok(Math.abs(x - saved.view[i]) < 1e-3, `kamera ${i}`));
+    // Kamera: kaydedilen dosyadaki görünüm (çakıştırma sonrası yakınlaşma animasyonu yavaş makinede sürüyor olabilir)
+    const camera = JSON.parse(text).view.camera;
+    now.view.forEach((x, i) => assert.ok(Math.abs(x - camera[i]) < 1e-3, `kamera ${i}: ${x} ≠ ${camera[i]}`));
     assert.match(await win.textContent('.scene-row small'), /RMSD/);
   });
 

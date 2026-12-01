@@ -1,6 +1,7 @@
 # Her main güncellemesinde Windows kurulum dosyalarını derler.
 # package.json sürümü için henüz bir GitHub sürümü (v<sürüm>) yoksa derleme otomatik olarak
 # yayınlanır: kurulum + taşınabilir .exe + latest.yml (uygulama içi otomatik güncelleme bunu okur).
+# Yeni sürüm için package.json'daki "version" alanını artırmak ve build/release-notes.md'yi güncellemek yeterli.
 name: Windows derlemesi
 
 on:
@@ -35,32 +36,34 @@ jobs:
       - name: Birim testleri
         run: npm run test:unit
 
-      - name: Bu sürüm daha önce yayınlandı mı?
-        id: ver
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          V=$(node -p "require('./package.json').version")
-          echo "version=$V" >> "$GITHUB_OUTPUT"
-          if gh release view "v$V" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            echo "publish=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "publish=true" >> "$GITHUB_OUTPUT"
-          fi
-
       - name: Kurulum (.exe) ve taşınabilir sürümü derle
-        if: ${{ !(github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.ver.outputs.publish == 'true') }}
         run: npm run dist:win
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: false
 
-      - name: Derle ve yeni sürüm olarak yayınla (v${{ steps.ver.outputs.version }})
-        if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.ver.outputs.publish == 'true' }}
-        run: npm run release:win
+      # package.json sürümü için tam bir GitHub sürümü (latest.yml dahil) yoksa oluşturulur ya da
+      # eksik dosyaları tamamlanır. latest.yml uygulama içi otomatik güncellemenin okuduğu dosyadır.
+      - name: Sürümü yayınla (gerekiyorsa)
+        if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+        shell: bash
         env:
-          CSC_IDENTITY_AUTO_DISCOVERY: false
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          V=$(node -p "require('./package.json').version")
+          TAG="v$V"
+          FILES=(dist/MolView-Kurulum-$V.exe dist/MolView-Kurulum-$V.exe.blockmap dist/MolView-Tasinabilir-$V.exe dist/latest.yml)
+          for f in "${FILES[@]}"; do test -f "$f" || { echo "Eksik derleme çıktısı: $f"; exit 1; }; done
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' | grep -qx latest.yml; then
+              echo "$TAG zaten eksiksiz yayınlanmış; atlanıyor."
+              exit 0
+            fi
+            echo "$TAG var ama eksik; dosyalar tamamlanıyor."
+            gh release upload "$TAG" "${FILES[@]}" --clobber --repo "$GITHUB_REPOSITORY"
+            gh release edit "$TAG" --title "MolView $V" --notes-file build/release-notes.md --repo "$GITHUB_REPOSITORY"
+          else
+            gh release create "$TAG" "${FILES[@]}" --target "$GITHUB_SHA" --title "MolView $V" --notes-file build/release-notes.md --repo "$GITHUB_REPOSITORY"
+          fi
 
       - name: Derlenen dosyaları yükle
         uses: actions/upload-artifact@v4

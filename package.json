@@ -23,8 +23,7 @@
     "dist:linux": "electron-builder --linux AppImage --publish never",
     "postinstall": "node tools/vendor.js",
     "build:smiles": "node tools/build_smiles.js",
-    "build:licenses": "node tools/build_licenses.js",
-    "release:win": "electron-builder --win --x64 --publish always"
+    "build:licenses": "node tools/build_licenses.js"
   },
   "devDependencies": {
     "@fontsource/ibm-plex-mono": "5.3.0",
