@@ -89,6 +89,10 @@ describe('Görünüm denetimleri', { timeout: 600000 }, () => {
 
   it('araç çubuğu: sıfırla, döndür, ekran görüntüsü penceresi', async () => {
     const { win } = ctx;
+    // Küçük molekülle: yazılımsal çizimde (CI) dev protein döndürülürken kare süresi çok uzar
+    await search(win, 'kafein');
+    await waitForTitle(win, 'Kafein');
+    await idle(win);
     // Dönerken ekran görüntüsü alınmaz (yazılımsal çizim iş parçacığını meşgul eder):
     // başlat, bekle, durdur; açı değişmiş olmalı
     await expectChange('döndür', async () => {
