@@ -1,3 +1,14 @@
+## MolView 0.15.0
+
+**Anorganik yapılar ve arayüz iyileştirmeleri**
+- **Anorganik / koordinasyon bileşikleri:** merkez metal ile ligand/iyonlar arasındaki etkileşim artık otomatik gösteriliyor. 3B'de tuz ve kompleksler eskisi gibi kopuk durmuyor; metal–donor/iyon arasına kesikli **koordinasyon/iyonik bağlar** çiziliyor. 2B formülde kompleks/iyonlar **köşeli parantez [ ]** içine alınıyor, toplam yük sağ üstte gösteriliyor ve koordinasyon bağları kesikli çiziliyor.
+- Sol paneldeki **"Örnek kütüphanesi" başlığı "Moleküller"** oldu.
+- **Kütüphane panelini gizleyip açan düğme** artık her ekranda üst çubukta (yalnızca dar ekranda değil).
+- Bilgi kartındaki **"Hesaplanan özellikler"** bölümü artık her zaman açık.
+
+İndirme: **MolView-Kurulum-0.15.0.exe** (önerilir, kendini günceller) ya da **MolView-Tasinabilir-0.15.0.exe**. Uygulama imzasız olduğu için Windows SmartScreen uyarı gösterebilir: "Ek bilgi › Yine de çalıştır".
+
+### 0.14.0'daki yenilikler
 ## MolView 0.14.0
 
 **Kütüphane 3 milyonu aştı + yeni Anorganik Kimya kategorisi**
