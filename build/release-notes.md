@@ -1,3 +1,15 @@
+## MolView 0.17.0
+
+**Yeni: Gerçek (deneysel) kristal yapılar**
+Anorganik tuz, oksit, mineral ve metal kompleksleri için, hesaplanarak üretilen yaklaşık 3B geometri yerine **deneysel kristal yapıyı** getirebilirsiniz. Böyle bir yapı açıkken bilgi kartında **"Gerçek kristal yapısı"** düğmesi çıkar:
+
+- Düğmeye basınca bileşiğin kimyasal formülüne göre, kamu malı bir kristal yapı veritabanından deneysel yapı (CIF) çevrimiçi bulunur ve 3B görüntüleyiciye yüklenir.
+- Birim hücre içeriği, mineral/ad, kimyasal formül, uzay grubu ve hücre boyutları gösterilir; metal–anyon koordinasyon (iyonik) bağları çizilir.
+- Kristal yapıların koordinatları deneyseldir; bu yapılarda otomatik "iyon toplama" uygulanmaz (gerçek hücre korunur).
+
+Not: Bu özellik internet bağlantısı gerektirir; bağlantı yoksa ya da bileşiğin formülü için kayıt bulunamazsa anlaşılır bir uyarı verir. Kristal veritabanı kayıtları kamu malıdır (atıf: Yardım › Lisanslar).
+
+### 0.16.1'deki yenilikler
 ## MolView 0.16.1
 
 **Kod imzalama altyapısı (hazırlık)**
