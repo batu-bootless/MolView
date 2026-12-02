@@ -17,7 +17,7 @@
 (function (root) {
   'use strict';
   const M3D = (root.M3D = root.M3D || {});
-  const SHIFT = 2097152; // 2^21 — CID·2^21 + satır, Float64 içinde kesin (CID < 2^31, satır < 2^21)
+  const SHIFT = 8388608; // 2^23 — CID·2^23 + satır, Float64 içinde kesin (CID < 2^28, satır < 2^23 ≈ 8,3M)
   const tick = () => new Promise((r) => setTimeout(r, 0));
   const SECTION_MIN = 6; // bu kadar ya da daha çok grubu olan sınıflar tek başlık altında toplanır
 
