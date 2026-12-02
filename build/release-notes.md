@@ -1,3 +1,10 @@
+## MolView 0.15.1
+
+**Anorganik yapılar 3B'de artık gerçekten bütünleşiyor (düzeltme)**
+- Tuz ve komplekslerin (ör. bakır sülfat, sodyum klorür, potasyum permanganat) 3B gösterimi düzeltildi. Bu yapıların 3B koordinatları kaynakta iyon/ligand parçaları birbirinden 10 Å'a varan uzaklıkta serpiştirilmiş geldiği için koordinasyon bağları çizilemiyor, yapı "kopuk ayrı moleküller" gibi görünüyordu. Artık merkez atom/iyon ile çevresindeki iyon ve ligandlar otomatik olarak iyonik/koordinasyon temas mesafesine toplanıyor ve aralarına kesikli bağ çiziliyor; yapı tek, bütünleşik bir birim olarak görünüyor.
+- 2B açık formülde köşeli parantez `[ ]`, toplam yük ve iyonlar arası kesikli bağlar doğru çiziliyor (organik moleküller etkilenmez).
+
+### 0.15.0'daki yenilikler
 ## MolView 0.15.0
 
 **Anorganik yapılar ve arayüz iyileştirmeleri**

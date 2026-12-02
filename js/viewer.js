@@ -271,6 +271,7 @@
         (atom) => this.cb.onUnhover && this.cb.onUnhover(atom));
       v.setClickable({}, true, (atom) => this.pick(atom));
 
+      this.repackInorganic();
       this.applyStyle();
       this.applyLabels();
       this.applySurface();
@@ -279,6 +280,63 @@
       v.render();
       this.emitMeasure();
       return I;
+    }
+
+    /* ----- Anorganik: kopuk iyon/ligand bileşenlerini merkez yapının çevresine topla -----
+       PubChem gibi kaynaklar tuz/kompleksleri (ör. CuSO4: Cu ile SO4 ayrı) 3B'de birbirinden
+       10 Å uzağa serper; yapı "kopuk ayrı moleküller" gibi görünür. Bileşenleri katı olarak
+       öteleyip iyonik/koordinasyon temas mesafesine getiririz; sonra aradaki bağ çizilir. */
+    repackInorganic() {
+      const atoms = this.atoms;
+      if (!this.model || !atoms || atoms.length < 2 || atoms.length > 2000) return;
+      if (this.info && this.info.isMacro) return;
+      if (!atoms.some((a) => COORD_METAL.has(a.elem))) return;
+      const pos = new Map();
+      atoms.forEach((a, i) => pos.set(a.index, i));
+      // bağlı bileşenler (union by BFS)
+      const comp = new Array(atoms.length).fill(-1);
+      let nc = 0;
+      for (let i = 0; i < atoms.length; i++) {
+        if (comp[i] !== -1) continue;
+        const q = [i];
+        comp[i] = nc;
+        while (q.length) {
+          const a = q.pop();
+          for (const bIdx of atoms[a].bonds || []) {
+            const bp = pos.get(bIdx);
+            if (bp != null && comp[bp] === -1) { comp[bp] = nc; q.push(bp); }
+          }
+        }
+        nc++;
+      }
+      if (nc < 2) return; // tek parça — zaten bütünleşik
+      const groups = [];
+      for (let c = 0; c < nc; c++) groups.push([]);
+      for (let i = 0; i < atoms.length; i++) groups[comp[i]].push(i);
+      groups.sort((a, b) => b.length - a.length); // en büyük bileşen çekirdek
+      const placed = groups[0].slice();
+      for (let g = 1; g < groups.length; g++) {
+        const gi = groups[g];
+        let best = Infinity, bp = -1, bq = -1;
+        for (const qi of gi) {
+          const aq = atoms[qi];
+          for (const p of placed) {
+            const ap = atoms[p];
+            const dx = aq.x - ap.x, dy = aq.y - ap.y, dz = aq.z - ap.z;
+            const d = dx * dx + dy * dy + dz * dz;
+            if (d < best) { best = d; bp = p; bq = qi; }
+          }
+        }
+        if (bp >= 0) {
+          const ap = atoms[bp], aq = atoms[bq];
+          const dist = Math.sqrt(best) || 1;
+          const target = 1.15 * (covR(ap.elem) + covR(aq.elem)); // iyonik/koordinasyon teması
+          const ux = (aq.x - ap.x) / dist, uy = (aq.y - ap.y) / dist, uz = (aq.z - ap.z) / dist;
+          const shift = target - dist; // negatifse bileşeni içeri çeker
+          for (const i of gi) { atoms[i].x += ux * shift; atoms[i].y += uy * shift; atoms[i].z += uz * shift; }
+        }
+        for (const i of gi) placed.push(i);
+      }
     }
 
     /* ----- Anorganik koordinasyon/iyonik etkileşim (kesikli bağ) ----- */
