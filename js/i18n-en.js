@@ -157,6 +157,9 @@
     'PAINS uyarısı yok': 'No PAINS alert', 'Yapısal uyarı yok': 'No structural alert', 'Dışa aktar…': 'Export…', Temizle: 'Clear',
     'Tabloyu dışa aktar': 'Export table', 'PDF özet': 'PDF summary', 'Metinden molekül ekle': 'Add molecules from text', Ekle: 'Add',
     'Toplu molekül analizi': 'Batch molecule analysis', 'CSV, Excel (.xlsx) ya da SDF dosyası içe aktarın; molekül listesini işleyip süzün.': 'Import a CSV, Excel (.xlsx) or SDF file; process and filter the molecule list.',
+    'Analitik (kütle spektrumu)': 'Analytics (mass spectrum)', 'Monoizotopik kütle': 'Monoisotopic mass', 'Ortalama kütle': 'Average mass',
+    'İzotop deseni': 'Isotope pattern', 'Addükt iyonları (m/z)': 'Adduct ions (m/z)', 'Ölçülen m/z': 'Measured m/z',
+    'Laboratuvar hesaplayıcıları': 'Lab calculators', Molarite: 'Molarity', Seyreltme: 'Dilution', Tampon: 'Buffer', Verim: 'Yield', Saflık: 'Purity',
     'Yapı dosyası aç': 'Open structure file', 'Projeyi kaydet': 'Save project',
     /* --- İletiler --- */
     'SMILES panoya kopyalandı.': 'SMILES copied to the clipboard.', 'Metin seçildi; Ctrl+C ile kopyalayabilirsiniz.': 'Text selected; press Ctrl+C to copy.',

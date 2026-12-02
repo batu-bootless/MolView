@@ -471,6 +471,72 @@
     els.info.innerHTML = html;
     fillDescriptors();
     renderSafety();
+    renderAnalytics();
+  }
+
+  /* ---------- Analitik: kütle spektrumu ---------- */
+  function renderAnalytics() {
+    const card = $('#analytics-card');
+    const m = current && current.entry.meta;
+    const info = current && current.info;
+    if (!m || info.isMacro) {
+      card.hidden = true;
+      return;
+    }
+    const p = m.props || {};
+    const formula = p.MolecularFormula || (info.hasH ? C.hillFormula(info.elements) : null);
+    const A = M3D.Analytics;
+    if (!formula || !A) {
+      card.hidden = true;
+      return;
+    }
+    const counts = A.parseFormula(formula);
+    const mono = A.monoisotopic(counts);
+    if (!mono) {
+      card.hidden = true;
+      return;
+    }
+    card.hidden = false;
+    const avg = p.MolecularWeight !== undefined ? Number(p.MolecularWeight) : info.hasH ? C.molarMass(info.elements) : null;
+    const pattern = A.isotopePattern(formula, { topN: 8 });
+    const add = A.adducts(mono);
+    // İzotop deseni SVG çubuk grafiği
+    const W = 300;
+    const H = 90;
+    const mzs = pattern.map((d) => d.mz);
+    const lo = Math.floor(Math.min(...mzs) - 1);
+    const hi = Math.ceil(Math.max(...mzs) + 1);
+    const x = (mz) => 4 + ((mz - lo) / (hi - lo || 1)) * (W - 8);
+    const bars = pattern
+      .map((d) => `<line x1="${x(d.mz).toFixed(1)}" y1="${H - 16}" x2="${x(d.mz).toFixed(1)}" y2="${(H - 16 - (d.rel / 100) * (H - 24)).toFixed(1)}" stroke="var(--accent)" stroke-width="2"/>`)
+      .join('');
+    const labels = pattern
+      .filter((d) => d.rel > 15)
+      .map((d) => `<text x="${x(d.mz).toFixed(1)}" y="${(H - 18 - (d.rel / 100) * (H - 24)).toFixed(1)}" font-size="8" text-anchor="middle" fill="var(--muted)">${d.mz.toFixed(2)}</text>`)
+      .join('');
+    const chart = `<svg viewBox="0 0 ${W} ${H}" class="ms-chart"><line x1="4" y1="${H - 16}" x2="${W - 4}" y2="${H - 16}" stroke="var(--line)"/>${bars}${labels}<text x="4" y="${H - 4}" font-size="8" fill="var(--muted)">${lo}</text><text x="${W - 4}" y="${H - 4}" font-size="8" text-anchor="end" fill="var(--muted)">${hi} m/z</text></svg>`;
+    const addRows = add
+      .map((a) => `<tr><td class="${a.mode === '+' ? 'pos' : 'neg'}">${esc(a.name)}</td><td class="mono">${a.mz.toFixed(4)}</td></tr>`)
+      .join('');
+    $('#analytics-body').innerHTML = `
+      <dl class="props">
+        ${prop('Monoizotopik kütle', num(mono, 4), 'Da')}
+        ${prop('Ortalama kütle', avg ? num(avg, 2) : '', avg ? 'g/mol' : '')}
+      </dl>
+      <div class="block-label">İzotop deseni</div>${chart}
+      <details class="hp-block" open><summary><span class="block-label">Addükt iyonları (m/z)</span></summary>
+        <table class="adduct-table">${addRows}</table>
+        <div class="ppm-row"><label>Ölçülen m/z<input type="number" step="0.0001" id="ppm-measured" placeholder="ör. 195.0881"></label>
+          <select id="ppm-adduct">${add.map((a, i) => `<option value="${a.mz}">${esc(a.name)}</option>`).join('')}</select>
+          <span id="ppm-out" class="ppm-out"></span></div>
+      </details>`;
+    const ppmCalc = () => {
+      const meas = parseFloat($('#ppm-measured').value);
+      const exact = parseFloat($('#ppm-adduct').value);
+      $('#ppm-out').textContent = Number.isFinite(meas) && exact ? `${A.ppm(meas, exact) >= 0 ? '+' : ''}${num(A.ppm(meas, exact), 1)} ppm` : '';
+    };
+    $('#ppm-measured').addEventListener('input', ppmCalc);
+    $('#ppm-adduct').addEventListener('change', ppmCalc);
   }
 
   /* ---------- Güvenlik ve mevzuat ----------
@@ -2630,6 +2696,96 @@
       }
     }
   }
+
+  /* ---------- Laboratuvar hesaplayıcıları ---------- */
+  const CALC_DEFS = {
+    molarity: {
+      fields: [['mass', 'Kütle (g)'], ['mw', 'Molekül kütlesi (g/mol)'], ['volume', 'Hacim (L)']],
+      run: (v) => {
+        const r = M3D.Calc.molarity({ mass: v.mass, mw: v.mw, volume: v.volume });
+        return `${num(r.mol, 4)} mol · <b>${num(r.molarity, 4)} mol/L (M)</b>`;
+      },
+    },
+    dilution: {
+      fields: [['c1', 'Stok derişim C₁ (M)'], ['v1', 'Stok hacim V₁ (mL)'], ['c2', 'Hedef derişim C₂ (M)'], ['v2', 'Son hacim V₂ (mL)']],
+      note: 'Bir alanı boş bırakın; C₁·V₁ = C₂·V₂ ile hesaplanır.',
+      run: (v) => {
+        const r = M3D.Calc.dilution(v);
+        const k = Object.keys(r)[0];
+        const names = { c1: 'C₁', v1: 'V₁', c2: 'C₂', v2: 'V₂' };
+        const unit = { c1: 'M', c2: 'M', v1: 'mL', v2: 'mL' };
+        return k ? `<b>${names[k]} = ${num(r[k], 4)} ${unit[k]}</b>` : 'Bir alanı boş bırakın.';
+      },
+    },
+    solution: {
+      fields: [['percent', 'Yüzde (% a/a)'], ['ppm', 'ppm (mg/L)'], ['mw', 'Molekül kütlesi (g/mol)'], ['density', 'Yoğunluk (g/mL)']],
+      note: 'Yüzde ya da ppm değerinden derişim (seyreltik sulu çözelti varsayımı).',
+      run: (v) => {
+        const out = [];
+        if (v.percent != null) out.push(`% ${num(v.percent, 2)} → <b>${num(M3D.Calc.percentToMolarity({ percent: v.percent, mw: v.mw, density: v.density || 1 }).molarity, 4)} M</b>`);
+        if (v.ppm != null) out.push(`${num(v.ppm, 2)} ppm → <b>${num(M3D.Calc.ppmToMolarity({ ppm: v.ppm, mw: v.mw, density: v.density || 1 }).molarity, 6)} M</b>`);
+        return out.join('<br>') || 'Yüzde ya da ppm girin.';
+      },
+    },
+    buffer: {
+      fields: [['pKa', 'pKa'], ['acid', 'Asit [HA] derişimi'], ['base', 'Baz [A⁻] derişimi'], ['pH', 'pH (oran için)']],
+      note: 'Henderson–Hasselbalch: pH = pKa + log([A⁻]/[HA]). pH girerseniz gereken baz/asit oranı bulunur.',
+      run: (v) => {
+        if (v.pH != null && v.pKa != null) return `Gereken [A⁻]/[HA] oranı: <b>${num(M3D.Calc.buffer({ pKa: v.pKa, pH: v.pH }).ratio, 3)}</b>`;
+        if (v.pKa != null && v.acid != null && v.base != null) return `<b>pH = ${num(M3D.Calc.buffer({ pKa: v.pKa, acid: v.acid, base: v.base }).pH, 2)}</b>`;
+        return 'pKa ile asit+baz, ya da pKa+pH girin.';
+      },
+    },
+    yield: {
+      fields: [['molA', 'Reaktif A (mol)'], ['coefA', 'A katsayısı'], ['molB', 'Reaktif B (mol)'], ['coefB', 'B katsayısı'], ['mwProduct', 'Ürün MK (g/mol)'], ['actualMass', 'Elde edilen kütle (g)']],
+      note: 'Sınırlayıcı reaktif ve kuramsal verim.',
+      run: (v) => {
+        const r = M3D.Calc.yield_({ molA: v.molA, coefA: v.coefA || 1, molB: v.molB, coefB: v.coefB || 1, coefProduct: 1, mwProduct: v.mwProduct, actualMass: v.actualMass });
+        let s = `Sınırlayıcı: <b>${r.limiting === 'A' ? 'A' : 'B'}</b> · Kuramsal ürün: ${num(r.prodMol, 4)} mol`;
+        if (r.theoMass) s += ` (${num(r.theoMass, 3)} g)`;
+        if (r.yieldPct != null) s += ` · <b>Verim %${num(r.yieldPct, 1)}</b>`;
+        return s;
+      },
+    },
+    purity: {
+      fields: [['mass', 'Tartılan kütle (g)'], ['purityPct', 'Saflık (%)']],
+      note: 'Etken madde kütlesi.',
+      run: (v) => `Etken madde: <b>${num(M3D.Calc.purity({ mass: v.mass, purityPct: v.purityPct }).effective, 4)} g</b>`,
+    },
+  };
+  let calcTab = 'molarity';
+  function renderCalc() {
+    const def = CALC_DEFS[calcTab];
+    const mw = current && !current.info.isMacro && current.entry.meta.props && current.entry.meta.props.MolecularWeight;
+    $('#calc-form').innerHTML =
+      (def.note ? `<p class="pa-note">${esc(def.note)}</p>` : '') +
+      def.fields
+        .map(([k, label]) => `<label class="pa-field">${esc(label)}<input type="number" step="any" name="${k}"${k === 'mw' && mw ? ` value="${num(mw, 2).replace(',', '.')}"` : ''}></label>`)
+        .join('');
+    $('#calc-result').innerHTML = '';
+  }
+  function runCalc() {
+    const def = CALC_DEFS[calcTab];
+    const v = {};
+    for (const el of $('#calc-form').elements) if (el.name && el.value.trim() !== '') v[el.name] = parseFloat(el.value);
+    try {
+      $('#calc-result').innerHTML = def.run(v);
+    } catch {
+      $('#calc-result').textContent = 'Değerleri kontrol edin.';
+    }
+  }
+  $('#open-calc').addEventListener('click', () => {
+    renderCalc();
+    $('#calc-dialog').showModal();
+  });
+  $('#calc-tabs').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-calc]');
+    if (!b) return;
+    calcTab = b.dataset.calc;
+    $$('#calc-tabs [data-calc]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+    renderCalc();
+  });
+  $('#calc-form').addEventListener('input', runCalc);
 
   /* ---------- Son açılanlar (yalnızca bu tarayıcıda) ---------- */
   const RECENT_KEY = 'molview.recent';

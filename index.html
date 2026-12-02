@@ -197,6 +197,13 @@
       <p class="pa-note">Veriler kamuya açık resmî listelerden derlenmiştir ve bilgi amaçlıdır; bağlayıcı sınıflandırma için güncel resmî listelerle ve güvenlik bilgi formuyla doğrulayınız.</p>
     </details>
 
+    <details class="card analytics-card" id="analytics-card" open hidden>
+      <summary>Analitik (kütle spektrumu)</summary>
+      <div id="analytics-body" class="analytics-body"></div>
+      <div class="pa-actions"><button type="button" class="btn ghost small" id="open-calc">Laboratuvar hesaplayıcıları</button></div>
+      <p class="pa-note">Değerler tek izotoplu (monoizotopik) kütleye göre hesaplanır; cihaz ve iyonlaşma koşullarına göre değişebilir.</p>
+    </details>
+
     <details class="card scene-card" id="scene-card" open hidden>
       <summary>Sahne <span class="scene-count" id="scene-count"></span></summary>
       <ul class="scene-list" id="scene-list"></ul>
@@ -426,6 +433,21 @@
   </div>
 </dialog>
 
+<dialog id="calc-dialog" class="export-dialog calc-dialog" aria-labelledby="calc-title">
+  <h2 id="calc-title">Laboratuvar hesaplayıcıları</h2>
+  <div class="seg calc-tabs" id="calc-tabs" role="group" aria-label="Hesaplayıcı">
+    <button type="button" data-calc="molarity" aria-pressed="true">Molarite</button>
+    <button type="button" data-calc="dilution" aria-pressed="false">Seyreltme</button>
+    <button type="button" data-calc="solution" aria-pressed="false">% / ppm</button>
+    <button type="button" data-calc="buffer" aria-pressed="false">Tampon</button>
+    <button type="button" data-calc="yield" aria-pressed="false">Verim</button>
+    <button type="button" data-calc="purity" aria-pressed="false">Saflık</button>
+  </div>
+  <form id="calc-form" class="calc-form" autocomplete="off"></form>
+  <div class="calc-result" id="calc-result"></div>
+  <div class="shot-actions"><button type="button" class="btn ghost" onclick="this.closest('dialog').close()">Kapat</button></div>
+</dialog>
+
 <dialog id="table-export-dialog" class="export-dialog" aria-labelledby="texp-title">
   <h2 id="texp-title">Tabloyu dışa aktar</h2>
   <p class="pa-note">Görünen (süzülmüş) satırlar, hesaplanan sütunlarla birlikte kaydedilir.</p>
@@ -508,6 +530,8 @@
 <script src="js/docx.js"></script>
 <script src="js/xlsx.js"></script>
 <script src="js/table.js"></script>
+<script src="js/analytics.js"></script>
+<script src="js/calc.js"></script>
 <script src="js/viewer.js"></script>
 <script src="js/protein.js"></script>
 <script src="js/protein-panel.js"></script>
