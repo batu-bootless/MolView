@@ -446,6 +446,9 @@ ipcMain.handle('app:info', () => ({
   platform: process.platform,
 }));
 
+// Yarı-ampirik kuantum hesap (xtb) köprüsü
+require('./xtb').register(ipcMain, app);
+
 /* ---------- Yaşam döngüsü ---------- */
 if (!app.requestSingleInstanceLock()) {
   app.quit();

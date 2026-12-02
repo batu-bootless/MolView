@@ -36,6 +36,9 @@ jobs:
       - name: Birim testleri
         run: npm run test:unit
 
+      - name: Kuantum motoru (xtb) ikilisini indir
+        run: npm run fetch:xtb -- --platform win
+
       - name: Kurulum (.exe) ve taşınabilir sürümü derle
         run: npm run dist:win
         env:

@@ -1,7 +1,7 @@
 {
   "name": "molview",
   "productName": "MolView",
-  "version": "0.15.1",
+  "version": "0.16.0",
   "description": "Organik kimya ve biyokimya için 3B molekül görüntüleyici",
   "main": "electron/main.js",
   "private": true,
@@ -17,6 +17,7 @@
     "fetch:bulk": "node tools/fetch_bulk.js",
     "fetch:wikidata": "node tools/fetch_wikidata.js",
     "fetch:xl": "node --max-old-space-size=6144 tools/fetch_xl.js",
+    "fetch:xtb": "node tools/fetch_xtb.js",
     "build:xl": "node --max-old-space-size=12288 tools/build_xl.js",
     "fetch:safety": "node tools/fetch_safety.js",
     "build:safety": "node --max-old-space-size=8192 tools/build_safety.js",
@@ -55,6 +56,7 @@
       "css/**",
       "js/**",
       "vendor/**",
+      "!vendor/xtb/**",
       "assets/**",
       "data/pack/**",
       "data/rules/**",
@@ -115,7 +117,13 @@
         "nsis",
         "portable"
       ],
-      "artifactName": "MolView-${version}-${arch}.${ext}"
+      "artifactName": "MolView-${version}-${arch}.${ext}",
+      "extraResources": [
+        {
+          "from": "vendor/xtb/win",
+          "to": "xtb"
+        }
+      ]
     },
     "nsis": {
       "oneClick": false,

@@ -814,6 +814,14 @@ details.card[open] > summary { margin-bottom: 14px; }
 .pa-table tbody tr { cursor: pointer; }
 .pa-table tbody tr:hover, .pa-table tbody tr.on { background: #f1ecfd; }
 .info-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.qm-result { margin-top: 12px; padding: 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-2, rgba(127,127,127,0.05)); }
+.qm-head { font-weight: 600; font-size: 13px; margin-bottom: 8px; }
+.qm-head .muted { font-weight: 400; color: var(--muted); }
+.qm-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.qm-table th { text-align: left; font-weight: 500; color: var(--muted); padding: 3px 0; }
+.qm-table td { text-align: right; font-variant-numeric: tabular-nums; padding: 3px 0; }
+.qm-table .unit { color: var(--muted); font-weight: 400; font-size: 12px; }
+.qm-toggle { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; margin-top: 10px; cursor: pointer; }
 .desc p { font-size: 13px; color: var(--text); margin: 8px 0 0; max-width: 65ch; }
 .ext-link { color: var(--accent); text-decoration: none; font-size: 13px; }
 .ext-link:hover { text-decoration: underline; }

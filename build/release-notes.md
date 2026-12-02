@@ -1,3 +1,16 @@
+## MolView 0.16.0
+
+**Yeni: Yarı-ampirik kuantum hesap (geometri iyileştirme + elektronik özellikler)**
+Küçük moleküller için artık kuvvet alanının ötesinde gerçek bir kuantum kimya hesabı yapılabiliyor. Bilgi kartındaki **"Geometriyi iyileştir"** düğmesi:
+
+- **Geometri iyileştirme (GFN2):** 3B yapı yarı-ampirik yöntemle optimize edilir ve görüntüleyiciye yüklenir — kuvvet alanıyla üretilen yapıdan daha gerçekçi bağ uzunlukları ve açıları.
+- **Elektronik özellikler:** toplam enerji (Eₕ), HOMO ve LUMO enerjileri (eV), HOMO–LUMO aralığı (eV) ve dipol momenti (D).
+- **Kısmi yük renklendirme:** Mulliken kısmi yüklerine göre atomları kırmızı (−) → mavi (+) rampasıyla renklendirme seçeneği.
+- Hesap bilgisayarda, internetsiz çalışır ve en çok 300 atomluk yapılar içindir. Sonuçlar tahminidir; kritik çalışmalarda üst düzey yöntemlerle doğrulanmalıdır.
+
+Bu özellik yalnızca masaüstü **Windows** (ve Linux) sürümünde bulunur. Hesap motorunun paketlenmesiyle kurulum boyutu bir miktar büyümüştür.
+
+### 0.15.1'deki yenilikler
 ## MolView 0.15.1
 
 **Anorganik yapılar 3B'de artık gerçekten bütünleşiyor (düzeltme)**

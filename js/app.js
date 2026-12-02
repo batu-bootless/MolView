@@ -457,7 +457,9 @@
           <button type="button" class="btn ghost small" data-similar title="Kütüphanede bu moleküle en çok benzeyenler (Tanimoto)">Benzer moleküller</button>
           <button type="button" class="btn ghost small" data-substruct title="Kütüphanede bu yapıyı parça olarak içerenler">Bu yapıyı içerenler</button>
           <button type="button" class="btn ghost small" data-edit title="Molekülü çizim tahtasına aktar ve düzenle">Çizim tahtasında düzenle</button>
+          ${M3D.QM && M3D.QM.available() && !info.isMacro ? `<button type="button" class="btn ghost small" data-qm title="Yarı-ampirik yöntemle (GFN2) 3B geometriyi iyileştirir ve elektronik özellikleri hesaplar">Geometriyi iyileştir</button>` : ''}
         </div>
+        ${M3D.QM && M3D.QM.available() && !info.isMacro ? `<div id="qm-result" class="qm-result" hidden></div>` : ''}
         <details class="desc rd-props" id="rd-props" open>
           <summary>Hesaplanan özellikler</summary>
           <div class="rd-body"><p class="note">Hesaplanıyor…</p></div>
@@ -690,6 +692,11 @@
       editInDraw();
       return;
     }
+    const qmBtn = e.target.closest('[data-qm]');
+    if (qmBtn) {
+      runQM(qmBtn);
+      return;
+    }
     const lig = e.target.closest('[data-ligand]');
     if (lig) {
       viewer.focusLigand(lig.dataset.ligand);
@@ -712,6 +719,56 @@
       }
     }
   });
+
+  /* ---------- Kuantum hesap (yarı-ampirik, xtb) ---------- */
+  async function runQM(btn) {
+    if (!current || !viewer.atoms || !viewer.atoms.length) return;
+    const atoms = viewer.atoms.map((a) => ({ elem: a.elem, x: a.x, y: a.y, z: a.z }));
+    const box = $('#qm-result');
+    if (atoms.length > M3D.QM.maxAtoms()) {
+      toast(`Bu özellik en çok ${M3D.QM.maxAtoms()} atomluk yapılar içindir (${atoms.length} atom).`, 'error');
+      return;
+    }
+    btn.disabled = true;
+    const old = btn.textContent;
+    btn.textContent = 'Hesaplanıyor…';
+    if (box) {
+      box.hidden = false;
+      box.innerHTML = '<p class="note">Yarı-ampirik hesap sürüyor (geometri iyileştiriliyor)…</p>';
+    }
+    try {
+      const r = await M3D.QM.optimize(atoms, current.entry.meta);
+      if (!r || !r.ok) throw new Error((r && r.error) || 'Hesap tamamlanamadı.');
+      if (r.atoms || r.charges) viewer.applyQMResult(r.atoms || null, r.charges || null);
+      renderQMResult(box, r);
+    } catch (err) {
+      if (box) box.innerHTML = `<p class="note error">${esc(String((err && err.message) || err))}</p>`;
+    } finally {
+      btn.disabled = false;
+      btn.textContent = old;
+    }
+  }
+
+  function renderQMResult(box, r) {
+    if (!box) return;
+    const fmt = (v, d) => (Number.isFinite(v) ? v.toFixed(d) : '—');
+    const rows = [
+      ['Toplam enerji', fmt(r.energy, 6), 'Eₕ'],
+      ['HOMO', fmt(r.homo, 2), 'eV'],
+      ['LUMO', fmt(r.lumo, 2), 'eV'],
+      ['HOMO–LUMO aralığı', fmt(r.gap, 2), 'eV'],
+      ['Dipol momenti', fmt(r.dipole, 2), 'D'],
+    ]
+      .map(([k, v, u]) => `<tr><th>${k}</th><td>${v} <span class="unit">${u}</span></td></tr>`)
+      .join('');
+    box.innerHTML = `
+      <div class="qm-head">Kuantum hesap <span class="muted">(yarı-ampirik, GFN2)</span></div>
+      <table class="qm-table">${rows}</table>
+      ${r.charges ? `<label class="qm-toggle"><input type="checkbox" id="qm-charge-color"> Kısmi yüke göre renklendir</label>` : ''}
+      <p class="note">3B geometri iyileştirildi. Sonuçlar tahminidir; kritik çalışmalarda üst düzey yöntemlerle doğrulayın.${Number.isFinite(r.elapsedMs) ? ` (${(r.elapsedMs / 1000).toFixed(1)} sn)` : ''}</p>`;
+    const cb = $('#qm-charge-color');
+    if (cb) cb.addEventListener('change', () => update({ color: cb.checked ? 'charge' : 'element' }));
+  }
 
   function renderComposition() {
     const { info } = current;
@@ -3103,6 +3160,7 @@
 
   (async () => {
     if (!(await loadSettings())) return; // dil değişti, yeniden yükleniyor
+    if (M3D.QM) await M3D.QM.init().catch(() => {}); // kuantum hesap ikilisi var mı (masaüstü)
     await loadNamesEN();
     if (settings.xl) setTimeout(() => loadXL(), 1500); // açılışı yavaşlatmasın
     setTimeout(() => loadSafety(), 800); // güvenlik/mevzuat verisi (küçük) arka planda

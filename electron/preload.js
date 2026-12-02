@@ -26,6 +26,8 @@ contextBridge.exposeInMainWorld('desktop', {
   closeWindow: () => ipcRenderer.invoke('app:close'),
   takePendingFile: () => ipcRenderer.invoke('file:pending'),
   info: () => ipcRenderer.invoke('app:info'),
+  xtbInfo: () => ipcRenderer.invoke('xtb:info'),
+  runXtb: (opts) => ipcRenderer.invoke('xtb:run', opts),
   onMenu: (cb) => subscribe('menu', cb),
   onOpenFile: (cb) => subscribe('open-file', cb),
 });

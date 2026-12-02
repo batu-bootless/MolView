@@ -35,6 +35,31 @@ PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONT
 DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.`;
 
+const XTB_LGPL_NOTICE = `xtb — Semiempirical Extended Tight-Binding Program Package
+Copyright (C) Stefan Grimme, Sebastian Ehlert, Sebastian Spicher and contributors,
+Mulliken Center for Theoretical Chemistry, University of Bonn.
+
+This program is free software: you can redistribute it and/or modify it under the
+terms of the GNU Lesser General Public License as published by the Free Software
+Foundation, either version 3 of the License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful, but WITHOUT ANY
+WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
+PARTICULAR PURPOSE. See the GNU Lesser General Public License for more details.
+
+You should have received a copy of the GNU Lesser General Public License along with
+this program. If not, see <https://www.gnu.org/licenses/>.
+
+NOTE (LGPL compliance): This application bundles an UNMODIFIED, separately-invoked
+xtb executable (version 6.7.1) and calls it as an external process. The complete
+corresponding source code of xtb and the full text of the GNU LGPL v3 are available
+at https://github.com/grimme-lab/xtb (releases and LICENSE / COPYING.LESSER).
+The bundled binary may be replaced by a compatible build obtained from that source.
+
+When using xtb results, please cite:
+C. Bannwarth, E. Caldeweyher, S. Ehlert, A. Hansen, P. Pracht, J. Seibert,
+S. Spicher, S. Grimme, WIREs Comput. Mol. Sci., 2021, 11, e01493.`;
+
 function readPackage(dir) {
   try {
     const pkg = JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf8'));
@@ -97,6 +122,17 @@ function main() {
       text: fs.readFileSync(vinaLic, 'utf8'),
     }, 'app');
   }
+
+  // Yarı-ampirik kuantum kimya ikilisi (yalnızca masaüstü Windows/Linux derlemelerinde paketlenir).
+  // Ayrı çalıştırılabilir ikili olarak çağrılır; vendor/xtb/ git'e girmez, CI'da indirilir (tools/fetch_xtb.js).
+  // LGPL-3.0: değiştirilmemiş ikili, kaynağına atıfla ve lisans metni/kaynak bağlantısıyla dağıtılır.
+  add({
+    name: 'xtb (yarı-ampirik kuantum kimya motoru)',
+    version: '6.7.1',
+    license: 'LGPL-3.0-or-later',
+    url: 'https://github.com/grimme-lab/xtb',
+    text: XTB_LGPL_NOTICE,
+  }, 'app');
 
   // Çizim tahtası (derlenmişse)
   const editor = path.join(ROOT, 'editor');

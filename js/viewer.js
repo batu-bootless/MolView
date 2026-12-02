@@ -41,6 +41,7 @@
   const RAINBOW = ['#3a5bff', '#00b8ff', '#22cf74', '#ffd31a', '#ff3b30'];
   const BFACTOR = ['#3a5bff', '#f4f6fb', '#ff3b30'];
   const HYDRO = ['#1f8fff', '#f4f6fb', '#ff8a1f'];
+  const CHARGE = ['#ff3b30', '#f4f6fb', '#3a5bff']; // kısmi yük: negatif (kırmızı) → 0 → pozitif (mavi)
 
   const toNum = (c) => (typeof c === 'number' ? c : parseInt(String(c).replace('#', ''), 16));
   const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
@@ -368,6 +369,37 @@
       this.coordCount = n;
     }
 
+    /* ----- Kuantum hesap sonucu: optimize geometri + kısmi yükler ----- */
+    applyQMResult(atoms, charges) {
+      if (!this.model || !this.atoms) return;
+      if (Array.isArray(atoms)) {
+        const n = Math.min(atoms.length, this.atoms.length);
+        for (let i = 0; i < n; i++) {
+          const s = atoms[i];
+          if (!s || !Number.isFinite(s.x)) continue;
+          this.atoms[i].x = s.x;
+          this.atoms[i].y = s.y;
+          this.atoms[i].z = s.z;
+        }
+      }
+      if (Array.isArray(charges)) {
+        let mx = 0;
+        const n = Math.min(charges.length, this.atoms.length);
+        for (let i = 0; i < n; i++) {
+          const q = charges[i];
+          if (!Number.isFinite(q)) continue;
+          this.atoms[i].partialCharge = q;
+          if (Math.abs(q) > mx) mx = Math.abs(q);
+        }
+        this.chargeMax = Math.max(0.3, mx);
+      }
+      // Optimize geometri gerçek koordinat olduğundan anorganik toplama (repack) uygulanmaz
+      this.applyStyle();
+      this.applyLabels();
+      this.drawCoordination();
+      this.v.render();
+    }
+
     /* ----- Durum güncelleme ----- */
     set(patch) {
       const prev = { ...this.state };
@@ -557,6 +589,12 @@
           const r = I.chainRanges.get(a.chain);
           return ramp(r && r.max > r.min ? (a.resi - r.min) / (r.max - r.min) : 0, RAINBOW);
         },
+        charge: (a) => {
+          // Kuantum hesaptan gelen kısmi yük (xtb); yoksa element rengi
+          if (typeof a.partialCharge !== 'number') return el(a);
+          const m = this.chargeMax || 0.5;
+          return ramp((a.partialCharge + m) / (2 * m || 1), CHARGE);
+        },
       };
     }
 
@@ -572,6 +610,7 @@
         case 'hydro': return { colorfunc: this.fn.hydro };
         case 'bfactor': return { colorfunc: this.fn.bfactor };
         case 'spectrum': return { colorfunc: this.fn.spectrum };
+        case 'charge': return { colorfunc: this.fn.charge };
         case 'uniform': return { color: s.uniformColor };
         default: return { colorscheme: 'Jmol' };
       }

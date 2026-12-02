@@ -21,8 +21,15 @@ async function stubSave(app, file) {
 
 async function waitFile(file, timeout = 60000) {
   const t0 = Date.now();
+  // Dosya boyutu iki ardışık ölçümde aynı kalana kadar bekle: büyük dışa aktarmalar (STL/GLB)
+  // parça parça yazılır; boyut sabitlenmeden okumak kısmi (ör. 1 MiB) içerik döndürebilir.
+  let last = -1;
   while (Date.now() - t0 < timeout) {
-    if (fs.existsSync(file) && fs.statSync(file).size > 0) return fs.readFileSync(file);
+    if (fs.existsSync(file)) {
+      const size = fs.statSync(file).size;
+      if (size > 0 && size === last) return fs.readFileSync(file);
+      last = size;
+    }
     await new Promise((r) => setTimeout(r, 200));
   }
   throw new Error(`dosya yazılmadı: ${file}`);

@@ -31,6 +31,9 @@ jobs:
       - name: Çizim tahtasını (Ketcher) derle
         run: npm run build:editor
 
+      - name: Kuantum motoru (xtb) ikilisini indir
+        run: npm run fetch:xtb -- --platform linux
+
       - name: Birim testleri
         run: npm run test:unit
 

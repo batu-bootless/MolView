@@ -34,6 +34,16 @@
     'Benzen halkası': 'Benzene ring', 'Karboksilik asit': 'Carboxylic acid', Ester: 'Ester', Amit: 'Amide', 'Primer amin': 'Primary amine',
     Fenol: 'Phenol', Aldehit: 'Aldehyde', Keton: 'Ketone', İndol: 'Indole', Pürin: 'Purine', 'β-Laktam': 'β-Lactam', 'Steroid iskeleti': 'Steroid scaffold',
     Fosfat: 'Phosphate', Sülfonamit: 'Sulfonamide', 'Yapı araması bu ortamda kullanılamıyor (kimya motoru yüklenemedi).': 'Structure search is unavailable here (chemistry engine could not load).',
+    /* --- Kuantum hesap (yarı-ampirik, xtb) --- */
+    'Geometriyi iyileştir': 'Optimize geometry',
+    'Yarı-ampirik yöntemle (GFN2) 3B geometriyi iyileştirir ve elektronik özellikleri hesaplar':
+      'Optimizes the 3D geometry with a semi-empirical method (GFN2) and computes electronic properties',
+    'Hesaplanıyor…': 'Computing…',
+    'Yarı-ampirik hesap sürüyor (geometri iyileştiriliyor)…': 'Semi-empirical calculation in progress (optimizing the geometry)…',
+    'Hesap tamamlanamadı.': 'The calculation could not be completed.',
+    'Kuantum hesap': 'Quantum calculation', '(yarı-ampirik, GFN2)': '(semi-empirical, GFN2)',
+    'Toplam enerji': 'Total energy', 'HOMO–LUMO aralığı': 'HOMO–LUMO gap', 'Dipol momenti': 'Dipole moment',
+    'Kısmi yüke göre renklendir': 'Colour by partial charge',
     /* --- Sahne, görünüm geçişi, araç çubuğu --- */
     '3B molekül görüntüleyici': '3D molecule viewer', 'Görünüm türü': 'View type', '3B': '3D', '2B formül': '2D formula', '3B + 2B': '3D + 2D', Çiz: 'Draw',
     'Molekül çizim tahtası': 'Molecule drawing board',
@@ -286,6 +296,9 @@
     [/^([\d.,]+) yapı · \+([\d.,]+) milyon yükleniyor %(\d+)$/, '$1 structures · +$2 million loading $3%'],
     [/\((\d+) atom\)$/, '($1 atoms)'], [/ \(iyon\)$/, ' (ion)'], [/^(\d+) atom$/, '$1 atoms'],
     [/^Çizim tahtası: Ketcher ve bağımlılıkları \((\d+)\)$/, 'Drawing board: Ketcher and dependencies ($1)'],
+    [/^Bu özellik en çok (\d+) atomluk yapılar içindir \((\d+) atom\)\.$/, 'This feature is for structures of at most $1 atoms ($2 atoms).'],
+    [/^3B geometri iyileştirildi\. Sonuçlar tahminidir; kritik çalışmalarda üst düzey yöntemlerle doğrulayın\.( \(([\d.,]+) sn\))?$/,
+      (m, _p, s) => `The 3D geometry was optimized. Results are approximate; verify with higher-level methods for critical work.${s ? ` (${s} s)` : ''}`],
   ];
 
   M3D.I18N_EN = { exact, subs };

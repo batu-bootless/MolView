@@ -7,5 +7,6 @@ tools/.cache/
 vendor/rdkit/
 vendor/openchemlib/
 vendor/ketcher/
+vendor/xtb/
 editor/node_modules/
 vendor/licenses.json
