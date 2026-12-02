@@ -23,10 +23,11 @@ describe('Genişletilmiş kütüphane', { timeout: 900000 }, () => {
     const { win } = ctx;
     await win.waitForSelector('#library[data-xl="ready"]', { timeout: 120000 });
     const n = Number((await win.textContent('#library-count')).replace(/\D/g, ''));
-    assert.ok(n >= 1000000, `sayaç ${n}`);
-    // Ayrı bir "genişletilmiş" kategorisi yok; kategori sayısı aynı kalır
+    assert.ok(n >= 3000000, `sayaç ${n}`);
+    // Genişletilmiş kütüphane karbonsuz bileşiklerle "Anorganik Kimya" kategorisini de ekler (9 kategori)
     const cats = await win.$$eval('#library > .lib-cat', (c) => c.map((x) => x.querySelector('summary').textContent.trim()));
-    assert.equal(cats.length, 8, cats.join(' | '));
+    assert.equal(cats.length, 9, cats.join(' | '));
+    assert.ok(cats.some((t) => /^Anorganik Kimya/.test(t)), `Anorganik Kimya yok: ${cats.join(' | ')}`);
     // Doğal Ürünler: çekirdek alt bölümlerin ardından alkaloit, flavonoit… (çok parçalılar tek başlık altında)
     const natural = await win.evaluateHandle(() => [...document.querySelectorAll('#library > .lib-cat')].find((d) => /^Doğal Ürünler/.test(d.querySelector('summary').textContent)));
     await natural.evaluate((d) => d.querySelector('summary').click());

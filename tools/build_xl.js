@@ -330,6 +330,14 @@ async function main() {
       if (Q.block.some(([qm]) => has(m, qm))) { drop('dışlanan yapı'); continue; }
       if (count(m, Q.nitro) >= 3 || count(m, Q.peroxide) >= 2) { drop('patlayıcı benzeri'); continue; }
       const canon = m.get_smiles();
+      // Karbonsuz (anorganik/organometalik) yapılarda RDKit kanonik SMILES bazen geri okunamıyor;
+      // uygulamada 3B üretilemeyecek bu bozuk kayıtları ele
+      if (carbonFree) {
+        const back = RD.get_mol(canon);
+        const ok = back && back.is_valid();
+        if (back) back.delete();
+        if (!ok) { drop('kanonik bozuk'); continue; }
+      }
       if (haveCanon.has(canon) || seenCanon.has(canon)) { drop('aynı yapı'); continue; }
       const key = name.toLowerCase();
       if (seenName.has(key)) { drop('aynı ad'); continue; }
