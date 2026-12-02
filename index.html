@@ -445,7 +445,7 @@
   </div>
   <form id="calc-form" class="calc-form" autocomplete="off"></form>
   <div class="calc-result" id="calc-result"></div>
-  <div class="shot-actions"><button type="button" class="btn ghost" onclick="this.closest('dialog').close()">Kapat</button></div>
+  <div class="shot-actions"><button type="button" class="btn ghost" data-close-dialog>Kapat</button></div>
 </dialog>
 
 <dialog id="table-export-dialog" class="export-dialog" aria-labelledby="texp-title">
@@ -456,7 +456,7 @@
     <button type="button" class="btn primary" data-texp="xlsx">Excel (.xlsx)</button>
     <button type="button" class="btn primary" data-texp="sdf">SDF</button>
     <button type="button" class="btn primary" data-texp="pdf">PDF özet</button>
-    <button type="button" class="btn ghost" onclick="this.closest('dialog').close()">Vazgeç</button>
+    <button type="button" class="btn ghost" data-close-dialog>Vazgeç</button>
   </div>
 </dialog>
 
@@ -466,7 +466,7 @@
   <textarea id="table-paste-input" class="notes" rows="6" placeholder="CC(=O)Oc1ccccc1C(=O)O&#10;kafein&#10;2244"></textarea>
   <div class="shot-actions" style="margin-top:8px">
     <button type="button" id="table-paste-add" class="btn primary">Ekle</button>
-    <button type="button" class="btn ghost" onclick="this.closest('dialog').close()">Vazgeç</button>
+    <button type="button" class="btn ghost" data-close-dialog>Vazgeç</button>
   </div>
 </dialog>
 
@@ -476,7 +476,7 @@
   <textarea id="storage-input" class="notes" rows="4" placeholder="Her satıra bir madde adı veya bileşik no yazın (ör. aseton, nitrik asit, 2244)"></textarea>
   <div class="shot-actions" style="margin:8px 0">
     <button type="button" id="storage-run" class="btn primary">Denetle</button>
-    <button type="button" class="btn ghost" onclick="this.closest('dialog').close()">Kapat</button>
+    <button type="button" class="btn ghost" data-close-dialog>Kapat</button>
   </div>
   <div id="storage-result" class="storage-result"></div>
 </dialog>
@@ -487,7 +487,7 @@
   <div class="shot-actions">
     <button type="button" id="sds-pdf" class="btn primary">PDF olarak</button>
     <button type="button" id="sds-word" class="btn primary">Word (.docx) olarak</button>
-    <button type="button" class="btn ghost" onclick="this.closest('dialog').close()">Vazgeç</button>
+    <button type="button" class="btn ghost" data-close-dialog>Vazgeç</button>
   </div>
 </dialog>
 

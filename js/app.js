@@ -2697,6 +2697,15 @@
     }
   }
 
+  // Pencereleri kapatan düğmeler (CSP satır içi işleyiciye izin vermez)
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-close-dialog]');
+    if (b) {
+      const dlg = b.closest('dialog');
+      if (dlg) dlg.close();
+    }
+  });
+
   /* ---------- Laboratuvar hesaplayıcıları ---------- */
   const CALC_DEFS = {
     molarity: {

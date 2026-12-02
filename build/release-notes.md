@@ -1,4 +1,8 @@
-## MolView 0.12.0
+## MolView 0.12.1
+
+- Düzeltme: güvenlik, tablo ve hesaplayıcı pencerelerindeki "Kapat/Vazgeç" düğmeleri uygulama güvenlik ilkesi (CSP) nedeniyle çalışmıyordu; düzeltildi
+
+### 0.12.0'daki yenilikler
 
 **Yeni: Analitik ve kalite kontrol araçları**
 Analitik ve KK laboratuvarları için. Açık bir küçük molekülde bilgi kartının altında **"Analitik"** kartı:
@@ -15,4 +19,4 @@ Analitik ve KK laboratuvarları için. Açık bir küçük molekülde bilgi kart
 
 Tüm hesaplar internetsiz ve bilgisayarda yapılır. Değerler cihaz ve koşullara göre değişebilir.
 
-İndirme: **MolView-Kurulum-0.12.0.exe** (önerilir, kendini günceller) ya da **MolView-Tasinabilir-0.12.0.exe**. Uygulama imzasız olduğu için Windows SmartScreen uyarı gösterebilir: "Ek bilgi › Yine de çalıştır".
+İndirme: **MolView-Kurulum-0.12.1.exe** (önerilir, kendini günceller) ya da **MolView-Tasinabilir-0.12.1.exe**. Uygulama imzasız olduğu için Windows SmartScreen uyarı gösterebilir: "Ek bilgi › Yine de çalıştır".
