@@ -18,12 +18,19 @@ async function launch({ offline = false, args = [], userData: keep = null, xl = 
   const userData = keep || fs.mkdtempSync(path.join(os.tmpdir(), 'molview-userdata-'));
   const env = { ...process.env, MOLVIEW_TEST: '1', MOLVIEW_USER_DATA: userData };
   if (!xl) env.MOLVIEW_NO_XL = '1';
-  const app = await electron.launch({
-    executablePath: ELECTRON,
-    args: ['--no-sandbox', ROOT, ...args],
-    cwd: ROOT,
-    env,
-  });
+  // Yavaş/yüklü CI makinelerinde Electron bazen başlatmada takılır; geçici başlatma
+  // hatalarında bir kez daha denenir ki bütün paket boşuna kırmızıya düşmesin.
+  const launchOpts = { executablePath: ELECTRON, args: ['--no-sandbox', ROOT, ...args], cwd: ROOT, env, timeout: 120000 };
+  let app;
+  for (let attempt = 1; ; attempt++) {
+    try {
+      app = await electron.launch(launchOpts);
+      break;
+    } catch (e) {
+      if (attempt >= 3 || !/Timeout|Target page|crashed|closed|ECONNREFUSED/i.test(String(e))) throw e;
+      await new Promise((r) => setTimeout(r, 3000));
+    }
+  }
   if (!keep) app.on('close', () => fs.rmSync(userData, { recursive: true, force: true }));
   if (offline) {
     // İnternet yokmuş gibi: bütün http(s) istekleri iptal edilir (uygulama dosyaları molview:// ile gelir)
