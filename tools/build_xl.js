@@ -318,9 +318,10 @@ async function main() {
     if (CAS.test(name) || /^[\d\s\-.,]+$/.test(name)) name = '';
     if (!name || name.length > MAX_NAME || /^\d+$/.test(name)) { drop('ad'); continue; }
     if (BLOCK_NAME.test(name) || EXPLOSIVE_NAME.test(name) || BLOCK_NAME.test(p.mesh || '') || EXPLOSIVE_NAME.test(p.mesh || '')) { drop('dışlanan ad'); continue; }
-    const m = RD.get_mol(smi);
-    if (!m) { drop('okunamadı'); continue; }
+    let m = null;
     try {
+      m = RD.get_mol(smi);
+      if (!m) { drop('okunamadı'); continue; }
       const { hac, el } = molStats(m);
       if (hac < 2 || hac > 100) { drop('boyut'); continue; }
       const carbonFree = !el.has('C');
@@ -386,8 +387,10 @@ async function main() {
       let tr = CODE_LIKE.test(name) ? name : matchCase(name, translit(name));
       tr = tr.charAt(0).toLocaleUpperCase('tr') + tr.slice(1);
       rows.push({ cid: p.CID, tr, en: en === tr ? 0 : en, smi: canon, cls, key: sortKey(tr), nk: key });
+    } catch (e) {
+      drop('işlem hatası'); // bozuk/sorunlu molekül: atla, iş parçacığı devam etsin
     } finally {
-      m.delete();
+      if (m) m.delete();
     }
   }
   if (W) {
