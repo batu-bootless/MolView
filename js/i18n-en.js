@@ -18,7 +18,7 @@
     'PDB, SDF, MOL, MOL2, XYZ veya CIF dosyası aç (Ctrl+O)': 'Open a PDB, SDF, MOL, MOL2, XYZ or CIF file (Ctrl+O)',
     /* --- Sol panel --- */
     'Kütüphane ve yapı araması': 'Library and structure search', 'Sol panel': 'Left panel', 'Yapı ara': 'Structure search',
-    'Örnek kütüphanesi': 'Example library', 'Kütüphanede süz…': 'Filter library…', 'Kütüphanede süz': 'Filter library', 'Son açılanlar': 'Recent',
+    'Örnek kütüphanesi': 'Example library', Moleküller: 'Molecules', 'Kütüphanede süz…': 'Filter library…', 'Kütüphanede süz': 'Filter library', 'Son açılanlar': 'Recent',
     'Yapı araması': 'Structure search', 'Alt yapı': 'Substructure', Benzerlik: 'Similarity', Ara: 'Search',
     'SMILES ya da SMARTS': 'SMILES or SMARTS', 'SMILES ya da SMARTS (ör. c1ccccc1)': 'SMILES or SMARTS (e.g. c1ccccc1)',
     'SMILES (ör. CC(=O)Oc1ccccc1C(=O)O)': 'SMILES (e.g. CC(=O)Oc1ccccc1C(=O)O)', 'Arama sorgusu (SMILES ya da SMARTS)': 'Search query (SMILES or SMARTS)',

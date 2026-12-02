@@ -150,7 +150,9 @@ button:disabled { cursor: not-allowed; opacity: 0.38; }
 .btn.primary:hover { background: var(--accent-strong); }
 .btn.ghost { background: transparent; border-color: var(--line); color: var(--text); }
 .btn.ghost:hover { background: var(--ink-2); }
-.lib-toggle { display: none; }
+/* Kütüphane panelini gizle/göster düğmesi: her ekran genişliğinde görünür */
+.lib-toggle { display: inline-flex; align-items: center; gap: 6px; }
+body.lib-collapsed .lib-toggle { background: var(--ink-2); }
 
 /* ---------- Paneller ---------- */
 .panel { background: var(--ink-1); overflow-y: auto; min-height: 0; scrollbar-width: thin; scrollbar-color: var(--ink-3) transparent; }

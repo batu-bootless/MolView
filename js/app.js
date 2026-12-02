@@ -458,7 +458,7 @@
           <button type="button" class="btn ghost small" data-substruct title="Kütüphanede bu yapıyı parça olarak içerenler">Bu yapıyı içerenler</button>
           <button type="button" class="btn ghost small" data-edit title="Molekülü çizim tahtasına aktar ve düzenle">Çizim tahtasında düzenle</button>
         </div>
-        <details class="desc rd-props" id="rd-props"${p.XLogP === undefined && p.TPSA === undefined ? ' open' : ''}>
+        <details class="desc rd-props" id="rd-props" open>
           <summary>Hesaplanan özellikler</summary>
           <div class="rd-body"><p class="note">Hesaplanıyor…</p></div>
         </details>` : ''}

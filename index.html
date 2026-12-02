@@ -45,7 +45,10 @@
       <button type="button" id="open-settings" class="btn ghost icon-only" title="Ayarlar (Ctrl+,)" aria-label="Ayarlar">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15.2a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4Z" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M19.4 13.5a7.6 7.6 0 0 0 0-3l2-1.6-2-3.4-2.4 1a7.4 7.4 0 0 0-2.6-1.5L14 2.5h-4l-.4 2.5A7.4 7.4 0 0 0 7 6.5l-2.4-1-2 3.4 2 1.6a7.6 7.6 0 0 0 0 3l-2 1.6 2 3.4 2.4-1a7.4 7.4 0 0 0 2.6 1.5l.4 2.5h4l.4-2.5a7.4 7.4 0 0 0 2.6-1.5l2.4 1 2-3.4Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>
       </button>
-      <button type="button" id="toggle-library" class="btn ghost lib-toggle">Kütüphane</button>
+      <button type="button" id="toggle-library" class="btn ghost lib-toggle" title="Kütüphane panelini gizle/göster" aria-label="Kütüphane panelini gizle/göster">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M9 4v16" fill="none" stroke="currentColor" stroke-width="1.7"/></svg>
+        <span>Kütüphane</span>
+      </button>
     </div>
   </header>
 
@@ -57,7 +60,7 @@
 
     <div id="pane-library" role="tabpanel" aria-labelledby="tab-library">
       <div class="panel-head">
-        <h2 class="panel-title">Örnek kütüphanesi <span id="library-count" class="lib-count"></span></h2>
+        <h2 class="panel-title">Moleküller <span id="library-count" class="lib-count"></span></h2>
         <input id="library-filter" type="search" placeholder="Kütüphanede süz…" aria-label="Kütüphanede süz">
       </div>
       <div id="recent" class="recent" hidden></div>
