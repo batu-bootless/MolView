@@ -973,6 +973,7 @@
     $$('[data-view]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.view === v)));
     if (v === '2d' || v === 'split') renderFormula();
     if (v === 'draw') openDraw().catch(() => {}); // hata iletisi tahtanın yerinde gösterilir
+    if (v === 'dock') dockCtl.activate();
     requestAnimationFrame(() => {
       viewer.v.resize();
       viewer.v.render();
@@ -2705,6 +2706,51 @@
       if (dlg) dlg.close();
     }
   });
+
+  /* ---------- Moleküler kenetlenme ---------- */
+  const dockCtl = M3D.Dock.create({
+    els: {
+      viewer: $('#dock-viewer'), warn: $('#dock-warn'),
+      useReceptor: $('#dock-use-receptor'), useLigand: $('#dock-use-ligand'),
+      recStatus: $('#dock-receptor-status'), ligStatus: $('#dock-ligand-status'),
+      cx: $('#dock-cx'), cy: $('#dock-cy'), cz: $('#dock-cz'), sx: $('#dock-sx'), sy: $('#dock-sy'), sz: $('#dock-sz'),
+      centerBtn: $('#dock-center'), exh: $('#dock-exh'),
+      run: $('#dock-run'), progress: $('#dock-progress'), progressText: $('#dock-progress-text'),
+      poses: $('#dock-poses'), exportBtn: $('#dock-export'),
+    },
+    engine: () => Engine,
+    dockEngine: M3D.DockEngine,
+    getCurrent: () => current,
+    toast, setBusy, num, esc, company,
+    exportPDF: (html, name) => (desktop && desktop.exportPDF ? desktop.exportPDF(html, name) : Promise.resolve(null)),
+    saveOutput,
+  });
+  $('#dock-receptor-file-btn').addEventListener('click', () => $('#dock-receptor-file').click());
+  $('#dock-receptor-file').addEventListener('change', async (e) => {
+    const f = e.target.files[0];
+    e.target.value = '';
+    if (!f) return;
+    const text = await f.text();
+    dockCtl.setReceptor(text, f.name.replace(/\.[^.]+$/, ''));
+  });
+  $('#dock-ligand-text-btn').addEventListener('click', () => {
+    $('#dock-ligand-input').value = '';
+    $('#dock-ligand-dialog').showModal();
+  });
+  $('#dock-ligand-add').addEventListener('click', () => {
+    const t = $('#dock-ligand-input').value;
+    $('#dock-ligand-dialog').close();
+    if (t.trim()) dockCtl.setLigandText(t);
+  });
+  $('#dock-export').addEventListener('click', () => $('#dock-export-dialog').showModal());
+  $$('[data-dexp]').forEach((b) =>
+    b.addEventListener('click', () => {
+      $('#dock-export-dialog').close();
+      const fmt = b.dataset.dexp;
+      if (fmt === 'pdf') dockCtl.exportReport();
+      else dockCtl.exportPose(fmt);
+    }),
+  );
 
   /* ---------- Laboratuvar hesaplayıcıları ---------- */
   const CALC_DEFS = {

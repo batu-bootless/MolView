@@ -490,6 +490,34 @@ button:disabled { cursor: not-allowed; opacity: 0.38; }
 .trow.thead .tcell.sorted.desc::after { content: ' ▼'; font-size: 9px; }
 .tcell.warn { color: var(--bad); }
 
+/* Kenetlenme çalışma alanı */
+.dock-pane { position: absolute; inset: 0; display: none; z-index: 3; background: var(--ink-1); }
+.stage[data-view='dock'] .dock-pane { display: flex; }
+.stage[data-view='dock'] :is(.viewer, .toolbar, .legend, .measure-hint, .hover-tip, .formula-pane) { visibility: hidden; }
+.dock-side { width: 340px; flex: 0 0 340px; overflow-y: auto; padding: 54px 14px 14px; border-right: 1px solid var(--line); background: var(--ink-2); display: flex; flex-direction: column; gap: 14px; }
+.dock-viewer { position: relative; flex: 1; min-width: 0; background: #0b1020; }
+.dock-group h3 { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 0 0 6px; }
+.dock-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.dock-status { font-size: 12.5px; margin: 6px 0 0; }
+.dock-box-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 10px; margin-bottom: 8px; }
+.dock-box-grid label { display: flex; flex-direction: column; font-size: 11px; color: var(--muted); gap: 2px; }
+.dock-box-grid input { padding: 4px 6px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--ink-0); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.dock-inline { display: flex; align-items: center; gap: 8px; font-size: 12.5px; }
+.dock-run { display: flex; flex-direction: column; gap: 6px; }
+.dock-run .btn.primary { width: 100%; }
+#dock-progress { width: 100%; height: 8px; }
+.dock-progress-text { font-size: 12px; color: var(--muted); min-height: 15px; }
+.dock-warn { font-size: 12px; color: var(--bad); background: var(--ink-0); border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 8px; margin: 0; }
+.dock-note { font-size: 11px; margin: 0; }
+.dock-poses table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.dock-poses th, .dock-poses td { border-bottom: 1px solid var(--line); padding: 4px 6px; text-align: left; }
+.dock-poses th { color: var(--muted); font-weight: 600; }
+.dock-poses td.num { text-align: right; font-variant-numeric: tabular-nums; }
+.dock-poses tbody tr { cursor: pointer; }
+.dock-poses tbody tr:hover { background: var(--ink-3); }
+.dock-poses tbody tr.sel { background: var(--accent-weak, rgba(56,232,198,.14)); }
+.text-input { width: 100%; padding: 7px 10px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--ink-0); font-size: 13px; }
+
 /* Çizim tahtası (Ketcher) */
 .draw-pane {
   position: absolute;

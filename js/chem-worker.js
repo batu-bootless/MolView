@@ -4,7 +4,7 @@
  * Kütüphaneler ilk ihtiyaçta yüklenir; RDKit ~7 MB wasm, OpenChemLib ~2,5 MB.
  */
 'use strict';
-importScripts('chem-core.js', '../vendor/rdkit/RDKit_minimal.js');
+importScripts('chem-core.js', 'dock-prep.js', '../vendor/rdkit/RDKit_minimal.js');
 
 const here = (p) => new URL(p, self.location.href).href;
 let rdP = null;
@@ -142,6 +142,16 @@ const OPS = {
   },
   async to3D({ input, title }) {
     return Core.to3D(await ocl(), input, { title });
+  },
+  async ligandPdbqt({ input, title }) {
+    // Ligand: SMILES ya da mol → temiz 3B konformer → PDBQT (burulma ağacı)
+    const molblock = Core.to3D(await ocl(), input, { title }).molblock;
+    const r = self.M3D.DockPrep.ligandPDBQT(await rdkit(), molblock, { name: 'LIG' });
+    return { pdbqt: r.pdbqt, torsions: r.torsions, molblock };
+  },
+  async receptorPdbqt({ pdbText, excludeLigand, keepMetals }) {
+    // Reseptör: gerçek koordinatlar korunur (protein); su ve seçili ligand atılır
+    return self.M3D.DockPrep.receptorPDBQT(pdbText, { excludeLigand: excludeLigand || null, keepMetals: keepMetals !== false });
   },
   async descriptors({ input }) {
     return Core.descriptors(await rdkit(), input);

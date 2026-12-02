@@ -466,14 +466,21 @@ if (!app.requestSingleInstanceLock()) {
     loadSettings();
     log.info(`MolView ${app.getVersion()} başladı · Electron ${process.versions.electron} · ${process.platform} ${os.release()}`);
     nativeTheme.themeSource = 'light'; // menüler ve diyaloglar da açık temada
-    protocol.handle(SCHEME, (req) => {
+    protocol.handle(SCHEME, async (req) => {
       const { pathname } = new URL(req.url);
       const rel = decodeURIComponent(pathname).replace(/^\/+/, '') || 'index.html';
       const full = path.normalize(path.join(APP_ROOT, rel));
       if (full !== APP_ROOT && !full.startsWith(APP_ROOT + path.sep)) {
         return new Response('Erişim engellendi', { status: 403 });
       }
-      return net.fetch(pathToFileURL(full).toString());
+      const resp = await net.fetch(pathToFileURL(full).toString());
+      // Çapraz köken yalıtımı (SharedArrayBuffer → kenetlenme motorunun çok iş parçacıklı WebAssembly'si).
+      // Uygulamanın dış istekleri (bileşik/protein veritabanları) CORS olduğundan require-corp ile çalışır.
+      const headers = new Headers(resp.headers);
+      headers.set('Cross-Origin-Opener-Policy', 'same-origin');
+      headers.set('Cross-Origin-Embedder-Policy', 'require-corp');
+      headers.set('Cross-Origin-Resource-Policy', 'same-origin');
+      return new Response(resp.body, { status: resp.status, statusText: resp.statusText, headers });
     });
     createWindow();
     // Açılıştan biraz sonra sessizce güncelleme denetimi (yalnızca kurulum sürümü)

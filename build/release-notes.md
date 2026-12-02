@@ -1,22 +1,19 @@
-## MolView 0.12.1
+## MolView 0.13.0
 
-- Düzeltme: güvenlik, tablo ve hesaplayıcı pencerelerindeki "Kapat/Vazgeç" düğmeleri uygulama güvenlik ilkesi (CSP) nedeniyle çalışmıyordu; düzeltildi
+**Yeni: Moleküler kenetlenme (docking)**
+İlaç ve AR-GE araştırmaları için. Üst çubuktaki görünüm düğmelerinden **"Kenetlenme"** çalışma alanı:
 
-### 0.12.0'daki yenilikler
+- **Reseptör:** görüntüleyicide açık proteini kullanın ya da bir PDB dosyası açın. Su molekülleri ayıklanır, atomlar AutoDock türlerine eşlenir.
+- **Ligand:** açık küçük molekülü kullanın ya da SMILES/ad girin. Ligandın 3B yapısı üretilir, dönebilen bağlardan burulma ağacı çıkarılır.
+- **Arama kutusu:** merkez ve boyut elle girilebilir ya da tek düğmeyle reseptöre ortalanır; kutu 3B sahnede saydam olarak gösterilir.
+- **Titizlik ayarı** (hızlıdan hassasa) ve ilerleme göstergesi.
+- **Sonuç:** bağlanma enerjisine (kcal/mol) göre sıralı poz tablosu; poza tıklayınca 3B sahnede gösterilir. Pozu PDB/PDBQT olarak ya da bütün sonuçları şirket logolu **PDF rapor** olarak dışa aktarın.
 
-**Yeni: Analitik ve kalite kontrol araçları**
-Analitik ve KK laboratuvarları için. Açık bir küçük molekülde bilgi kartının altında **"Analitik"** kartı:
-- **Kütle spektrumu:** tek izotoplu (monoizotopik) ve ortalama kütle, **izotop deseni** grafiği (klor/brom imzaları dahil), **addükt iyon tablosu** (ESI+: [M+H]⁺, [M+Na]⁺, [M+K]⁺, [M+NH₄]⁺, [2M+H]⁺, [M+2H]²⁺…; ESI−: [M−H]⁻, [M+Cl]⁻, [M+HCOO]⁻…) dört ondalıklı m/z ile
-- **ppm hatası:** ölçülen m/z'yi girin, seçili addükte göre kütle doğruluğu hesaplansın
+Kenetlenme motoru (AutoDock Vina) bilgisayarda, internetsiz, çok iş parçacıklı WebAssembly ile çalışır. Sonuçlar tahminidir ve deneysel doğrulama gerektirir.
 
-**Laboratuvar hesaplayıcıları** (Analitik kartından açılır)
-- Molarite (kütle ↔ derişim; açık molekülün kütlesi hazır gelir)
-- Seyreltme (C₁·V₁ = C₂·V₂)
-- Yüzde / ppm → derişim
-- Tampon (Henderson–Hasselbalch)
-- Verim (sınırlayıcı reaktif, kuramsal verim)
-- Saflık düzeltmesi
+### Önceki sürümlerdeki başlıca yenilikler
+- **0.12:** Analitik ve kalite kontrol — kütle spektrumu, izotop deseni, addükt tablosu, ppm hatası ve laboratuvar hesaplayıcıları (molarite, seyreltme, tampon, verim, saflık).
+- **0.11:** Toplu molekül analizi tablosu — CSV/Excel/SDF içe aktarma, ilaç benzerliği (QED), PAINS/yapısal uyarılar, çözünürlük tahmini, süzme ve dışa aktarma.
+- **0.10:** Kimyasal güvenlik ve mevzuat — GHS etiketi, Türkçe H/P ifadeleri, SVHC/kısıtlama rozetleri, taşıma bilgisi, depolama uyumluluğu, madde raporu ve GBF taslağı.
 
-Tüm hesaplar internetsiz ve bilgisayarda yapılır. Değerler cihaz ve koşullara göre değişebilir.
-
-İndirme: **MolView-Kurulum-0.12.1.exe** (önerilir, kendini günceller) ya da **MolView-Tasinabilir-0.12.1.exe**. Uygulama imzasız olduğu için Windows SmartScreen uyarı gösterebilir: "Ek bilgi › Yine de çalıştır".
+İndirme: **MolView-Kurulum-0.13.0.exe** (önerilir, kendini günceller) ya da **MolView-Tasinabilir-0.13.0.exe**. Uygulama imzasız olduğu için Windows SmartScreen uyarı gösterebilir: "Ek bilgi › Yine de çalıştır".

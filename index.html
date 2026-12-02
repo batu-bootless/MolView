@@ -101,6 +101,7 @@
       <button type="button" data-view="split" aria-pressed="false">3B + 2B</button>
       <button type="button" data-view="draw" aria-pressed="false" title="Molekül çizim tahtası">Çiz</button>
       <button type="button" data-view="table" aria-pressed="false" title="Toplu molekül analizi: CSV/Excel/SDF içe aktar, özellik hesapla, süz">Tablo</button>
+      <button type="button" data-view="dock" aria-pressed="false" title="Moleküler kenetlenme: ligandı protein cebine yerleştir, bağlanma enerjisini kestir">Kenetlenme</button>
     </div>
 
     <section id="draw-pane" class="draw-pane" aria-label="Molekül çizim tahtası">
@@ -155,6 +156,63 @@
         <span class="table-status" id="table-status" role="status" aria-live="polite">CSV, Excel (.xlsx) ya da SDF dosyası içe aktarın; molekül listesini işleyip süzün.</span>
       </div>
       <div class="table-scroll" id="table-scroll"><div id="table-sizer" class="table-sizer"></div><div id="table-rows" class="table-rows"></div></div>
+    </section>
+
+    <section id="dock-pane" class="dock-pane" aria-label="Moleküler kenetlenme">
+      <div class="dock-side">
+        <p class="dock-warn" id="dock-warn" hidden>Kenetlenme için çok iş parçacıklı WebAssembly gerekir; masaüstü uygulamasında çalışır.</p>
+        <div class="dock-group">
+          <h3>Reseptör (protein)</h3>
+          <div class="dock-row">
+            <button type="button" class="btn ghost small" id="dock-use-receptor" title="Görüntüleyicide açık proteini reseptör olarak kullan">Açık proteini kullan</button>
+            <button type="button" class="btn ghost small" id="dock-receptor-file-btn" title="PDB dosyası aç">PDB aç…</button>
+            <input type="file" id="dock-receptor-file" accept=".pdb,.ent" hidden>
+          </div>
+          <p class="dock-status"><span class="muted">Reseptör:</span> <b id="dock-receptor-status">Seçilmedi</b></p>
+        </div>
+        <div class="dock-group">
+          <h3>Ligand (küçük molekül)</h3>
+          <div class="dock-row">
+            <button type="button" class="btn ghost small" id="dock-use-ligand" title="Açık küçük molekülü ligand olarak kullan">Açık molekülü kullan</button>
+            <button type="button" class="btn ghost small" id="dock-ligand-text-btn" title="SMILES ya da ad gir">SMILES/ad…</button>
+          </div>
+          <p class="dock-status"><span class="muted">Ligand:</span> <b id="dock-ligand-status">Seçilmedi</b></p>
+        </div>
+        <div class="dock-group">
+          <h3>Arama kutusu (Å)</h3>
+          <div class="dock-box-grid">
+            <label>Merkez X<input type="number" id="dock-cx" step="0.5"></label>
+            <label>Boyut X<input type="number" id="dock-sx" step="1" min="4" max="40"></label>
+            <label>Merkez Y<input type="number" id="dock-cy" step="0.5"></label>
+            <label>Boyut Y<input type="number" id="dock-sy" step="1" min="4" max="40"></label>
+            <label>Merkez Z<input type="number" id="dock-cz" step="0.5"></label>
+            <label>Boyut Z<input type="number" id="dock-sz" step="1" min="4" max="40"></label>
+          </div>
+          <button type="button" class="btn ghost small" id="dock-center" title="Kutuyu reseptörün tamamına ortala">Reseptöre ortala</button>
+        </div>
+        <div class="dock-group">
+          <h3>Ayarlar</h3>
+          <label class="dock-inline">Titizlik
+            <select id="dock-exh" class="table-select" title="Yüksek titizlik daha iyi sonuç ama daha yavaş">
+              <option value="1">Hızlı (1)</option>
+              <option value="4">Dengeli (4)</option>
+              <option value="8" selected>İyi (8)</option>
+              <option value="16">Hassas (16)</option>
+            </select>
+          </label>
+        </div>
+        <div class="dock-run">
+          <button type="button" class="btn primary" id="dock-run">Kenetle</button>
+          <progress id="dock-progress" max="1" value="0" hidden></progress>
+          <span class="dock-progress-text" id="dock-progress-text" role="status" aria-live="polite"></span>
+        </div>
+        <div class="dock-results" id="dock-poses"></div>
+        <div class="dock-row">
+          <button type="button" class="btn ghost small" id="dock-export" title="Seçili pozu ve sonuçları dışa aktar" disabled>Dışa aktar…</button>
+        </div>
+        <p class="dock-note muted">Sonuçlar tahminidir; deneysel doğrulama gerektirir.</p>
+      </div>
+      <div class="dock-viewer" id="dock-viewer" aria-label="Kenetlenme 3B görünümü"></div>
     </section>
 
     <div class="toolbar" role="toolbar" aria-label="Görüntüleyici araçları">
@@ -460,6 +518,27 @@
   </div>
 </dialog>
 
+<dialog id="dock-export-dialog" class="export-dialog" aria-labelledby="dexp-title">
+  <h2 id="dexp-title">Kenetlenmeyi dışa aktar</h2>
+  <p class="pa-note">Seçili poz bir yapı dosyası olarak, ya da bütün sonuçlar PDF rapor olarak kaydedilir.</p>
+  <div class="shot-actions" style="flex-wrap:wrap">
+    <button type="button" class="btn primary" data-dexp="pdb">Seçili poz (PDB)</button>
+    <button type="button" class="btn primary" data-dexp="pdbqt">Seçili poz (PDBQT)</button>
+    <button type="button" class="btn primary" data-dexp="pdf">PDF rapor</button>
+    <button type="button" class="btn ghost" data-close-dialog>Vazgeç</button>
+  </div>
+</dialog>
+
+<dialog id="dock-ligand-dialog" class="export-dialog" aria-labelledby="dlig-title">
+  <h2 id="dlig-title">Ligand gir</h2>
+  <p class="pa-note">SMILES, molekül adı ya da bileşik numarası yazın. Ligandın 3B yapısı üretilip kenetlenir.</p>
+  <input type="text" id="dock-ligand-input" class="text-input" placeholder="CC(=O)Oc1ccccc1C(=O)O ya da ibuprofen">
+  <div class="shot-actions" style="margin-top:8px">
+    <button type="button" id="dock-ligand-add" class="btn primary">Kullan</button>
+    <button type="button" class="btn ghost" data-close-dialog>Vazgeç</button>
+  </div>
+</dialog>
+
 <dialog id="table-paste-dialog" class="export-dialog" aria-labelledby="tpaste-title">
   <h2 id="tpaste-title">Metinden molekül ekle</h2>
   <p class="pa-note">Her satıra bir SMILES, molekül adı ya da bileşik numarası yazın.</p>
@@ -532,6 +611,8 @@
 <script src="js/table.js"></script>
 <script src="js/analytics.js"></script>
 <script src="js/calc.js"></script>
+<script src="js/dock-engine.js"></script>
+<script src="js/dock.js"></script>
 <script src="js/viewer.js"></script>
 <script src="js/protein.js"></script>
 <script src="js/protein-panel.js"></script>

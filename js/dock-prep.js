@@ -1,0 +1,260 @@
+/*
+ * Kenetlenme hazırlığı (saf işlevler): molekül → AutoDock PDBQT. Vina atom türlerine ve ligand için
+ * burulma ağacına (ROOT/BRANCH) göre yazar. Yükler 0 kabul edilir (Vina öntanımlı skorlama elektrostatiği
+ * kullanmaz). Aromatiklik ve H-bağı akseptörlüğü RDKit ile algılanır; koordinatlar ve elementler molblock'tan.
+ *
+ *   DockPrep.parseMolblock(mol) → { atoms:[{el,x,y,z}], bonds:[{a,b,order}] }
+ *   DockPrep.atomTypes(RD, molblock) → [AutoDock türü, …]  (molblock atom sırasıyla)
+ *   DockPrep.ligandPDBQT(RD, molblock, { name }) → { pdbqt, torsions, atomMap }
+ *   DockPrep.receptorPDBQT(RD, molblock) → { pdbqt, atomCount }
+ */
+(function (root) {
+  'use strict';
+  const M3D = (root.M3D = root.M3D || {});
+
+  function parseMolblock(mol) {
+    const lines = String(mol).split(/\r?\n/);
+    const counts = lines[3];
+    const na = parseInt(counts.slice(0, 3), 10);
+    const nb = parseInt(counts.slice(3, 6), 10);
+    const atoms = [];
+    for (let i = 0; i < na; i++) {
+      const l = lines[4 + i];
+      atoms.push({ x: parseFloat(l.slice(0, 10)), y: parseFloat(l.slice(10, 20)), z: parseFloat(l.slice(20, 30)), el: l.slice(31, 34).trim() });
+    }
+    const bonds = [];
+    for (let i = 0; i < nb; i++) {
+      const l = lines[4 + na + i];
+      bonds.push({ a: parseInt(l.slice(0, 3), 10) - 1, b: parseInt(l.slice(3, 6), 10) - 1, order: parseInt(l.slice(6, 9), 10) || 1 });
+    }
+    return { atoms, bonds };
+  }
+
+  // RDKit ile aromatik atom ve H-bağı akseptörü indekslerini çıkar (molblock atom sırasıyla)
+  function perceive(RD, molblock) {
+    const m = RD.get_mol(molblock, JSON.stringify({ removeHs: false, sanitize: true }));
+    if (!m) throw new Error('Yapı okunamadı.');
+    try {
+      const matchSet = (smarts) => {
+        const q = RD.get_qmol(smarts);
+        const raw = m.get_substruct_matches(q);
+        q.delete();
+        const out = new Set();
+        if (raw && raw !== '{}') for (const hit of JSON.parse(raw)) for (const a of hit.atoms || []) out.add(a);
+        return out;
+      };
+      return {
+        aromatic: matchSet('[a]'),
+        acceptor: matchSet('[$([O;!$([OX2](C)C=O);!$(O=N)]),$([#7;!$([nX3]);!$([NX3]C=O);!$([NX4]);!$([N]=*)]),$([#16X2;!$(S=O)])]'),
+        donorH: matchSet('[#1][#7,#8]'), // polar H (N-H, O-H)
+      };
+    } finally {
+      m.delete();
+    }
+  }
+
+  // Dönebilen bağlar: tek, halka dışı, iki ucu da uçsuz (en az bir ağır komşu daha), amid C-N hariç
+  function rotatableBonds(RD, molblock) {
+    const m = RD.get_mol(molblock, JSON.stringify({ removeHs: false }));
+    try {
+      const q = RD.get_qmol('[!$(*#*)&!D1&!$(C(F)(F)F)&!$(C(Cl)(Cl)Cl)&!$(C(Br)(Br)Br)&!$([CD3](=[N,O,S])-!@[#7,O,S!D1])&!$([#7,O,S!D1]-!@[CD3]=[N,O,S])&!$([CD3](=[N+])-!@[#7!D1])&!$([#7!D1]-!@[CD3]=[N+])]-!@[!$(*#*)&!D1&!$(C(F)(F)F)&!$(C(Cl)(Cl)Cl)&!$(C(Br)(Br)Br)]');
+      const raw = m.get_substruct_matches(q);
+      q.delete();
+      const out = [];
+      if (raw && raw !== '{}') for (const hit of JSON.parse(raw)) if (hit.atoms && hit.atoms.length === 2) out.push([hit.atoms[0], hit.atoms[1]]);
+      return out;
+    } finally {
+      m.delete();
+    }
+  }
+
+  function atomTypes(RD, molblock) {
+    const { atoms, bonds } = parseMolblock(molblock);
+    const per = perceive(RD, molblock);
+    const neigh = atoms.map(() => []);
+    for (const b of bonds) {
+      neigh[b.a].push(b.b);
+      neigh[b.b].push(b.a);
+    }
+    return atoms.map((at, i) => {
+      const el = at.el;
+      if (el === 'H') return per.donorH.has(i) ? 'HD' : 'H';
+      if (el === 'C') return per.aromatic.has(i) ? 'A' : 'C';
+      if (el === 'N') return per.acceptor.has(i) ? 'NA' : 'N';
+      if (el === 'O') return per.acceptor.has(i) ? 'OA' : 'O';
+      if (el === 'S') return per.acceptor.has(i) ? 'SA' : 'S';
+      return el; // F, Cl, Br, I, P, metaller…
+    });
+  }
+
+  const f = (n, w, d = 3) => n.toFixed(d).padStart(w);
+  function pdbqtLine(serial, name, resn, resi, x, y, z, type, charge = 0) {
+    const atomName = (name.length < 4 ? ' ' + name : name).padEnd(4).slice(0, 4);
+    return (
+      'ATOM  ' +
+      String(serial).padStart(5) +
+      ' ' +
+      atomName +
+      ' ' +
+      resn.padEnd(3).slice(0, 3) +
+      ' A' +
+      String(resi).padStart(4) +
+      '    ' +
+      f(x, 8) +
+      f(y, 8) +
+      f(z, 8) +
+      '  0.00  0.00    ' +
+      charge.toFixed(3).padStart(6) +
+      ' ' +
+      type.padEnd(2)
+    );
+  }
+
+  // Ligand: burulma ağacı. Dönebilen bağlar çıkarılıp rijit parçalara ayrılır; en büyük parça ROOT.
+  function ligandPDBQT(RD, molblock, { name = 'LIG' } = {}) {
+    const { atoms, bonds } = parseMolblock(molblock);
+    const types = atomTypes(RD, molblock);
+    // AutoDock: apolar hidrojenler birleştirilir (yazılmaz, dönebilen bağ sayılmaz)
+    const keep = atoms.map((a, i) => types[i] !== 'H');
+    // Ağır-atom derecesi (apolar H sayılmaz): uçta kalan metil/amin dönüşleri etkin burulma değildir
+    const heavyDeg = atoms.map(() => 0);
+    for (const b of bonds) {
+      if (keep[b.a] && keep[b.b]) {
+        heavyDeg[b.a]++;
+        heavyDeg[b.b]++;
+      }
+    }
+    const rot = rotatableBonds(RD, molblock).filter(([a, b]) => keep[a] && keep[b] && heavyDeg[a] >= 2 && heavyDeg[b] >= 2);
+    const rotKey = new Set(rot.map(([a, b]) => (a < b ? `${a}_${b}` : `${b}_${a}`)));
+    // Rijit parça grafiği: yalnızca tutulan atomlar, dönebilen bağlar hariç komşuluk
+    const adj = atoms.map(() => []);
+    for (const b of bonds) {
+      if (!keep[b.a] || !keep[b.b]) continue;
+      const key = b.a < b.b ? `${b.a}_${b.b}` : `${b.b}_${b.a}`;
+      if (!rotKey.has(key)) {
+        adj[b.a].push(b.b);
+        adj[b.b].push(b.a);
+      }
+    }
+    // Bağlı bileşenler (rijit parçalar) — yalnızca tutulan atomlar
+    const frag = atoms.map(() => -1);
+    let nf = 0;
+    for (let i = 0; i < atoms.length; i++) {
+      if (!keep[i] || frag[i] >= 0) continue;
+      const stack = [i];
+      frag[i] = nf;
+      while (stack.length) {
+        const u = stack.pop();
+        for (const v of adj[u]) if (frag[v] < 0) {
+          frag[v] = nf;
+          stack.push(v);
+        }
+      }
+      nf++;
+    }
+    // Parça büyüklükleri; ROOT = en çok ağır atomlu parça
+    const size = new Array(nf).fill(0);
+    for (let i = 0; i < atoms.length; i++) if (keep[i] && frag[i] >= 0) size[frag[i]]++;
+    let rootFrag = 0;
+    for (let k = 1; k < nf; k++) if (size[k] > size[rootFrag]) rootFrag = k;
+    // Parçalar arası dönebilen bağ kenarları
+    const fedges = []; // { fa, fb, a, b }
+    for (const [a, b] of rot) if (frag[a] !== frag[b]) fedges.push({ fa: frag[a], fb: frag[b], a, b });
+
+    let serial = 0;
+    const atomMap = new Array(atoms.length).fill(0); // molblock indeksi → PDBQT serisi
+    const visitedFrag = new Set();
+    const atomLine = (i) => {
+      serial++;
+      atomMap[i] = serial;
+      return pdbqtLine(serial, atoms[i].el, name, 1, atoms[i].x, atoms[i].y, atoms[i].z, types[i]);
+    };
+    // Bir parçayı ve altındaki tüm dalları yazar (atomlar önce, sonra çocuk BRANCH'ler)
+    function emitFrag(fk) {
+      visitedFrag.add(fk);
+      const lines = [];
+      for (let i = 0; i < atoms.length; i++) if (frag[i] === fk) lines.push(atomLine(i));
+      for (const e of fedges) {
+        let child = null;
+        let pa = null;
+        let ca = null;
+        if (e.fa === fk && !visitedFrag.has(e.fb)) [child, pa, ca] = [e.fb, e.a, e.b];
+        else if (e.fb === fk && !visitedFrag.has(e.fa)) [child, pa, ca] = [e.fa, e.b, e.a];
+        if (child != null) {
+          const head = `BRANCH ${String(atomMap[pa]).padStart(3)} ${String(serial + 1).padStart(3)}`;
+          const sub = emitFrag(child);
+          lines.push(head, ...sub, `ENDBRANCH ${String(atomMap[pa]).padStart(3)} ${String(atomMap[ca]).padStart(3)}`);
+        }
+      }
+      return lines;
+    }
+    // ROOT parçası (atomları ROOT/ENDROOT arasında), sonra ROOT'tan çıkan dallar
+    visitedFrag.add(rootFrag);
+    const rootAtoms = [];
+    for (let i = 0; i < atoms.length; i++) if (frag[i] === rootFrag) rootAtoms.push(atomLine(i));
+    const body = ['ROOT', ...rootAtoms, 'ENDROOT'];
+    for (const e of fedges) {
+      let child = null;
+      let pa = null;
+      let ca = null;
+      if (e.fa === rootFrag && !visitedFrag.has(e.fb)) [child, pa, ca] = [e.fb, e.a, e.b];
+      else if (e.fb === rootFrag && !visitedFrag.has(e.fa)) [child, pa, ca] = [e.fa, e.b, e.a];
+      if (child != null) {
+        const head = `BRANCH ${String(atomMap[pa]).padStart(3)} ${String(serial + 1).padStart(3)}`;
+        const sub = emitFrag(child);
+        body.push(head, ...sub, `ENDBRANCH ${String(atomMap[pa]).padStart(3)} ${String(atomMap[ca]).padStart(3)}`);
+      }
+    }
+    // AutoDock PDBQT: TORSDOF dosyanın SON satırıdır (ROOT/BRANCH yapısından sonra)
+    const pdbqt = `REMARK  MolView ligand\n${body.join('\n')}\nTORSDOF ${fedges.length}\n`;
+    return { pdbqt, torsions: fedges.length, atomMap };
+  }
+
+  // Protein PDB → PDBQT (ağır atomlar; AutoDock türleri kalıntı/atom adından). Su ve seçili ligand atılır.
+  // Not: apolar H birleştirilir; polar H eklenmez (basitleştirme) — reseptör verici H-bağları modellenmez.
+  const AROM_C = {
+    PHE: new Set(['CG', 'CD1', 'CD2', 'CE1', 'CE2', 'CZ']),
+    TYR: new Set(['CG', 'CD1', 'CD2', 'CE1', 'CE2', 'CZ']),
+    TRP: new Set(['CG', 'CD1', 'CD2', 'CE2', 'CE3', 'CZ2', 'CZ3', 'CH2']),
+    HIS: new Set(['CG', 'CD2', 'CE1']),
+  };
+  const HIS_N = new Set(['ND1', 'NE2']);
+  function receptorType(resn, atomName, el) {
+    if (el === 'C') return (AROM_C[resn] && AROM_C[resn].has(atomName)) ? 'A' : 'C';
+    if (el === 'N') return resn === 'HIS' && HIS_N.has(atomName) ? 'NA' : 'N';
+    if (el === 'O') return 'OA';
+    if (el === 'S') return 'SA';
+    return el;
+  }
+  function receptorPDBQT(pdbText, { excludeLigand = null, keepMetals = true } = {}) {
+    const metals = new Set(['NA', 'MG', 'K', 'CA', 'MN', 'FE', 'ZN', 'CO', 'NI', 'CU', 'CD']);
+    const out = [];
+    let serial = 0;
+    let atomCount = 0;
+    for (const line of String(pdbText).split(/\r?\n/)) {
+      const rec = line.slice(0, 6).trim();
+      if (rec !== 'ATOM' && rec !== 'HETATM') continue;
+      const resn = line.slice(17, 20).trim();
+      if (resn === 'HOH' || resn === 'WAT' || resn === 'DOD') continue;
+      if (excludeLigand && resn === excludeLigand) continue;
+      let el = line.slice(76, 78).trim().toUpperCase();
+      const atomName = line.slice(12, 16).trim();
+      if (!el) el = atomName.replace(/[^A-Za-z]/g, '').slice(0, 1); // element sütunu yoksa addan
+      if (el === 'H' || el === 'D') continue; // apolar H birleştir
+      const isHet = rec === 'HETATM';
+      if (isHet && metals.has(el.toUpperCase()) && !keepMetals) continue;
+      const x = parseFloat(line.slice(30, 38));
+      const y = parseFloat(line.slice(38, 46));
+      const z = parseFloat(line.slice(46, 54));
+      if (!Number.isFinite(x)) continue;
+      const elc = el.length === 2 ? el[0] + el[1].toLowerCase() : el;
+      const type = metals.has(el.toUpperCase()) ? elc : receptorType(resn, atomName, el);
+      serial++;
+      atomCount++;
+      out.push(pdbqtLine(serial, atomName, resn, parseInt(line.slice(22, 26), 10) || 1, x, y, z, type));
+    }
+    return { pdbqt: `REMARK  MolView receptor\n${out.join('\n')}\nTER\n`, atomCount };
+  }
+
+  M3D.DockPrep = { parseMolblock, perceive, rotatableBonds, atomTypes, ligandPDBQT, receptorPDBQT, pdbqtLine };
+})(typeof window !== 'undefined' ? window : globalThis);

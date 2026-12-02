@@ -86,6 +86,18 @@ function main() {
   }
   for (const dir of productionDirs(ROOT)) add(readPackage(dir), 'app');
 
+  // Elle paketlenen (node_modules dışı) bileşenler: AutoDock Vina WebAssembly derlemesi
+  const vinaLic = path.join(ROOT, 'vendor', 'vina', 'LICENSE.md');
+  if (fs.existsSync(vinaLic)) {
+    add({
+      name: 'AutoDock Vina (WebAssembly)',
+      version: '1.2.3',
+      license: 'Apache-2.0',
+      url: 'https://github.com/durrantlab/webina',
+      text: fs.readFileSync(vinaLic, 'utf8'),
+    }, 'app');
+  }
+
   // Çizim tahtası (derlenmişse)
   const editor = path.join(ROOT, 'editor');
   if (fs.existsSync(path.join(editor, 'node_modules'))) {

@@ -19,7 +19,7 @@
   'use strict';
   const M3D = (root.M3D = root.M3D || {});
 
-  const TIMEOUT = { to3D: 60000, substructure: 90000, similar: 90000, identify: 120000, xlFind: 120000, xlSmiles: 60000, profileBatch: 120000, warm: 90000 };
+  const TIMEOUT = { to3D: 60000, substructure: 90000, similar: 90000, identify: 120000, xlFind: 120000, xlSmiles: 60000, profileBatch: 120000, warm: 90000, ligandPdbqt: 60000, receptorPdbqt: 60000 };
   let worker = null;
   let seq = 0;
   const pending = new Map();
@@ -92,5 +92,7 @@
     xlSmiles: (cid, row) => call('xlSmiles', { cid, row }),
     profileBatch: (items) => call('profileBatch', { items }),
     mcsMap: (a, b) => call('mcsMap', { a, b }),
+    ligandPdbqt: (input, title) => call('ligandPdbqt', { input, title }),
+    receptorPdbqt: (pdbText, opts = {}) => call('receptorPdbqt', { pdbText, ...opts }),
   };
 })(typeof window !== 'undefined' ? window : globalThis);
