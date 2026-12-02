@@ -57,6 +57,10 @@ npm run dist:win
 
 GitHub'a gönderilen her değişiklikte `.github/workflows/windows.yml` Windows derlemesini otomatik yapar; dosyalar Actions sekmesinde "MolView-Windows" adıyla indirilebilir. **Yeni sürüm yayınlamak için `package.json` içindeki `version` alanını artırmak yeterli:** o sürüm henüz yayınlanmamışsa derleme GitHub Releases'e kurulum, taşınabilir sürüm ve `latest.yml` (otomatik güncelleme) olarak konur. Sürüm notları `build/release-notes.md`.
 
+### Kod imzalama
+
+Windows iş akışı, kod imzalama sertifikası sırları (`WIN_CSC_LINK`, `WIN_CSC_KEY_PASSWORD`) tanımlıysa kurulum/çalıştırılabilir dosyaları kendiliğinden imzalar; tanımlı değilse derleme imzasız üretilir (mevcut davranış). İmzalama kullanıcıların gördüğü SmartScreen / "bilinmeyen yayımcı" uyarılarını azaltır. Sertifika edinme, bulut imzalama seçenekleri ve sırları ekleme adımları: [`build/IMZALAMA.md`](build/IMZALAMA.md).
+
 ### Testler
 
 ```bash

@@ -42,6 +42,13 @@ jobs:
       - name: Kurulum (.exe) ve taşınabilir sürümü derle
         run: npm run dist:win
         env:
+          # Kod imzalama: WIN_CSC_LINK (base64 .pfx) ve WIN_CSC_KEY_PASSWORD sırları tanımlıysa
+          # electron-builder kurulumu/çalıştırılabilirleri kendiliğinden imzalar. Sırlar yoksa
+          # bu değişkenler boş kalır, imzalama atlanır ve derleme eskisi gibi imzasız üretilir
+          # (regresyon yok). Sertifika edinme ve sırları ekleme: build/IMZALAMA.md.
+          CSC_LINK: ${{ secrets.WIN_CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.WIN_CSC_KEY_PASSWORD }}
+          # macOS kimlik keşfini kapat (yalnızca Windows derliyoruz; Windows imzası CSC_LINK ile gelir).
           CSC_IDENTITY_AUTO_DISCOVERY: false
 
       # package.json sürümü için tam bir GitHub sürümü (latest.yml dahil) yoksa oluşturulur ya da

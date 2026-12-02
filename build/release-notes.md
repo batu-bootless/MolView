@@ -1,3 +1,15 @@
+## MolView 0.16.1
+
+**Kod imzalama altyapısı (hazırlık)**
+Bu sürüm uygulamanın işleyişini değiştirmez; 0.16.0 ile aynı özellikleri taşır. Arka planda, Windows kurulum ve çalıştırılabilir dosyalarının **dijital imzalanması** için derleme hattı hazırlandı:
+
+- Derleme, bir kod imzalama sertifikası tanımlıysa kurulumu/çalıştırılabilirleri kendiliğinden imzalar; tanımlı değilse eskisi gibi imzasız üretir.
+- İmzalama, indirme sırasında görülen Windows SmartScreen / "bilinmeyen yayımcı" uyarılarını azaltır.
+- Sertifika edinme, bulut imzalama seçenekleri ve kurulum adımları depoda belgelendi (`build/IMZALAMA.md`).
+
+Not: Uygulama **geçerli bir sertifika sağlanana kadar hâlâ imzasızdır**; SmartScreen uyarısı sürebilir ("Ek bilgi › Yine de çalıştır").
+
+### 0.16.0'daki yenilikler
 ## MolView 0.16.0
 
 **Yeni: Yarı-ampirik kuantum hesap (geometri iyileştirme + elektronik özellikler)**
