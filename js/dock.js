@@ -168,16 +168,24 @@
       state.running = true;
       els.run.disabled = true;
       setProgress(0, 'Ligand hazırlanıyor…');
+      const t0 = Date.now();
+      let phase = 'Kenetlenme çalışıyor…';
+      const tick = setInterval(() => {
+        if (!state.running) return;
+        const s = Math.round((Date.now() - t0) / 1000);
+        if (els.progressText) els.progressText.textContent = `${phase} (${s} sn)`;
+      }, 1000);
       try {
         const lig = await engine().ligandPdbqt(state.ligand.input, state.ligand.name);
-        setProgress(0.05, 'Kenetlenme çalışıyor…');
+        if (lig.torsions >= 10) toast(`Ligand çok esnek (${lig.torsions} dönebilen bağ); kenetlenme uzun sürebilir. Daha hızlı sonuç için titizliği düşürün.`, 'info');
+        setProgress(0.05, phase);
         const result = await dockEngine.dock({
           receptorPdbqt: state.receptor.pdbqt,
           ligandPdbqt: lig.pdbqt,
           box: state.box,
           exhaustiveness: state.exhaustiveness,
-          onProgress: (p) => setProgress(0.05 + p * 0.93, 'Kenetlenme çalışıyor…'),
-          onLog: (s) => { if (/grid/i.test(s)) setProgress(0.08, 'Enerji ızgarası hesaplanıyor…'); },
+          onProgress: (p) => setProgress(0.05 + p * 0.93, phase),
+          onLog: (s) => { if (/grid/i.test(s)) { phase = 'Enerji ızgarası hesaplanıyor…'; setProgress(0.08, phase); } else if (/docking/i.test(s)) { phase = 'Kenetlenme çalışıyor…'; } },
         });
         state.result = result;
         state.selected = 0;
@@ -188,6 +196,7 @@
         setProgress(0, '');
         toast('Kenetlenme başarısız: ' + e.message, 'error');
       } finally {
+        clearInterval(tick);
         state.running = false;
         els.run.disabled = false;
       }

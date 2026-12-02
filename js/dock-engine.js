@@ -22,6 +22,13 @@
     return typeof root.crossOriginIsolated === 'undefined' || root.crossOriginIsolated === true;
   }
 
+  // Vina aramayı titizlik (exhaustiveness) kopyaları arasında iş parçacıklarına böler.
+  // Çekirdek sayısınca (en çok 8) kullan → büyük/esnek ligandlarda belirgin hızlanma.
+  function defaultCpu() {
+    const n = (root.navigator && root.navigator.hardwareConcurrency) || 4;
+    return Math.max(1, Math.min(8, n));
+  }
+
   // Vina çıktı PDBQT'sini pozlara böler: her MODEL bloğu + "VINA RESULT:" enerjisi.
   function parsePoses(outText) {
     const poses = [];
@@ -52,7 +59,7 @@
       exhaustiveness = 8,
       numModes = 9,
       seed = 0,
-      cpu = 1,
+      cpu = defaultCpu(),
       onLog = () => {},
       onProgress = () => {},
     } = opts;
@@ -122,7 +129,8 @@
         try { mod.callMain(args); } catch (e) { /* proxied main; onExit ile biter */ }
         // Çıktı dosyasını yokla (çözülme onExit ile de gelebilir)
         const t0 = Date.now();
-        const limit = Math.max(60000, exhaustiveness * 60000);
+        // Büyük/esnek ligandlar uzun sürebilir; kullanıcı aramayı bilerek başlattı
+        const limit = Math.max(120000, exhaustiveness * 90000);
         const timer = setInterval(() => {
           if (settled) { clearInterval(timer); return; }
           const text = readOut();

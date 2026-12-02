@@ -169,11 +169,15 @@
       atomMap[i] = serial;
       return pdbqtLine(serial, atoms[i].el, name, 1, atoms[i].x, atoms[i].y, atoms[i].z, types[i]);
     };
-    // Bir parçayı ve altındaki tüm dalları yazar (atomlar önce, sonra çocuk BRANCH'ler)
-    function emitFrag(fk) {
+    // Bir parçayı ve altındaki tüm dalları yazar. AutoDock kuralı: bir dalın bağlanma atomu (ca)
+    // o dalın İLK yazılan atomu olmalı; böylece BRANCH'in ikinci numarası (serial+1) ENDBRANCH ile
+    // tutarlı olur. entry verilirse o atom önce yazılır.
+    function emitFragInto(lines, fk, entry) {
       visitedFrag.add(fk);
-      const lines = [];
-      for (let i = 0; i < atoms.length; i++) if (frag[i] === fk) lines.push(atomLine(i));
+      const order = [];
+      if (entry != null && frag[entry] === fk) order.push(entry);
+      for (let i = 0; i < atoms.length; i++) if (frag[i] === fk && i !== entry) order.push(i);
+      for (const i of order) lines.push(atomLine(i));
       for (const e of fedges) {
         let child = null;
         let pa = null;
@@ -181,12 +185,13 @@
         if (e.fa === fk && !visitedFrag.has(e.fb)) [child, pa, ca] = [e.fb, e.a, e.b];
         else if (e.fb === fk && !visitedFrag.has(e.fa)) [child, pa, ca] = [e.fa, e.b, e.a];
         if (child != null) {
+          // serial = şu ana dek yazılan atom sayısı; çocuğun ilk atomu (ca) serial+1 alacak
           const head = `BRANCH ${String(atomMap[pa]).padStart(3)} ${String(serial + 1).padStart(3)}`;
-          const sub = emitFrag(child);
-          lines.push(head, ...sub, `ENDBRANCH ${String(atomMap[pa]).padStart(3)} ${String(atomMap[ca]).padStart(3)}`);
+          lines.push(head);
+          emitFragInto(lines, child, ca);
+          lines.push(`ENDBRANCH ${String(atomMap[pa]).padStart(3)} ${String(atomMap[ca]).padStart(3)}`);
         }
       }
-      return lines;
     }
     // ROOT parçası (atomları ROOT/ENDROOT arasında), sonra ROOT'tan çıkan dallar
     visitedFrag.add(rootFrag);
@@ -201,7 +206,8 @@
       else if (e.fb === rootFrag && !visitedFrag.has(e.fa)) [child, pa, ca] = [e.fa, e.b, e.a];
       if (child != null) {
         const head = `BRANCH ${String(atomMap[pa]).padStart(3)} ${String(serial + 1).padStart(3)}`;
-        const sub = emitFrag(child);
+        const sub = [];
+        emitFragInto(sub, child, ca);
         body.push(head, ...sub, `ENDBRANCH ${String(atomMap[pa]).padStart(3)} ${String(atomMap[ca]).padStart(3)}`);
       }
     }

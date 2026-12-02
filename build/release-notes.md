@@ -1,4 +1,9 @@
-## MolView 0.13.0
+## MolView 0.13.1
+
+- **Düzeltme:** çok sayıda dönebilen bağı olan (dallı) ligandlarda kenetlenme, PDBQT burulma ağacındaki tutarsız dal numaraları yüzünden başarısız oluyordu; düzeltildi. Artık ilaç benzeri karmaşık moleküller (ör. proteaz inhibitörleri) de kenetlenebiliyor.
+- **İyileştirme:** kenetlenme motoru artık birden çok çekirdeği kullanıyor (titizlik kopyaları paralel) — büyük/esnek ligandlarda belirgin hızlanma. Çalışma süresi göstergesi eklendi; çok esnek ligandlarda bilgilendirici uyarı.
+
+### 0.13.0'daki yenilikler
 
 **Yeni: Moleküler kenetlenme (docking)**
 İlaç ve AR-GE araştırmaları için. Üst çubuktaki görünüm düğmelerinden **"Kenetlenme"** çalışma alanı:
@@ -16,4 +21,4 @@ Kenetlenme motoru (AutoDock Vina) bilgisayarda, internetsiz, çok iş parçacık
 - **0.11:** Toplu molekül analizi tablosu — CSV/Excel/SDF içe aktarma, ilaç benzerliği (QED), PAINS/yapısal uyarılar, çözünürlük tahmini, süzme ve dışa aktarma.
 - **0.10:** Kimyasal güvenlik ve mevzuat — GHS etiketi, Türkçe H/P ifadeleri, SVHC/kısıtlama rozetleri, taşıma bilgisi, depolama uyumluluğu, madde raporu ve GBF taslağı.
 
-İndirme: **MolView-Kurulum-0.13.0.exe** (önerilir, kendini günceller) ya da **MolView-Tasinabilir-0.13.0.exe**. Uygulama imzasız olduğu için Windows SmartScreen uyarı gösterebilir: "Ek bilgi › Yine de çalıştır".
+İndirme: **MolView-Kurulum-0.13.1.exe** (önerilir, kendini günceller) ya da **MolView-Tasinabilir-0.13.1.exe**. Uygulama imzasız olduğu için Windows SmartScreen uyarı gösterebilir: "Ek bilgi › Yine de çalıştır".

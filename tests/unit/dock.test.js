@@ -19,6 +19,33 @@ const lig = (smiles, title = 'LIG') => DockPrep.ligandPDBQT(RD, Core.to3D(OCL, s
 // PDBQT atom satırlarının tür sütunu (77. sütundan sonra, padEnd(2) kırpılır)
 const atomTypesOf = (pdbqt) => pdbqt.split('\n').filter((l) => l.startsWith('ATOM')).map((l) => l.slice(77).trim());
 
+// AutoDock burulma ağacı doğrulaması: BRANCH/ENDBRANCH numaraları tutarlı mı, dalın bağlanma
+// atomu (ikinci numara) dalın İLK yazılan atomu mu, yığın dengeli mi.
+function validateBranchTree(pdbqt) {
+  const lines = pdbqt.split('\n');
+  const stack = [];
+  let serial = 0;
+  let expectFirst = null; // bir sonraki ATOM'un seri numarası bu olmalı
+  for (const l of lines) {
+    if (l.startsWith('ATOM')) {
+      serial += 1;
+      if (expectFirst !== null) {
+        if (serial !== expectFirst) return { ok: false, why: `dalın ilk atomu ${serial}, BRANCH ${expectFirst} diyordu` };
+        expectFirst = null;
+      }
+    } else if (l.startsWith('BRANCH')) {
+      const m = l.match(/BRANCH\s+(\d+)\s+(\d+)/);
+      stack.push([+m[1], +m[2]]);
+      expectFirst = +m[2];
+    } else if (l.startsWith('ENDBRANCH')) {
+      const m = l.match(/ENDBRANCH\s+(\d+)\s+(\d+)/);
+      const top = stack.pop();
+      if (!top || top[0] !== +m[1] || top[1] !== +m[2]) return { ok: false, why: `ENDBRANCH ${m[1]} ${m[2]} ≠ BRANCH ${top}` };
+    }
+  }
+  return { ok: stack.length === 0, why: stack.length ? 'BRANCH yığını dengesiz' : '' };
+}
+
 describe('Kenetlenme hazırlığı (PDBQT)', { timeout: 180000 }, () => {
   before(async () => {
     RD = await require('@rdkit/rdkit')();
@@ -51,6 +78,19 @@ describe('Kenetlenme hazırlığı (PDBQT)', { timeout: 180000 }, () => {
     // TORSDOF satırındaki sayı torsions ile aynı
     const p = lig('CC(C)Cc1ccc(cc1)C(C)C(=O)O');
     assert.match(p.pdbqt, new RegExp(`TORSDOF ${p.torsions}\\n?$`));
+  });
+
+  it('burulma ağacı numaraları tutarlı (karmaşık, çok dallı ligandlar)', () => {
+    // Basit ve çok dallı moleküllerde BRANCH/ENDBRANCH tutarlı ve dal bağlanma atomu ilk sırada olmalı
+    for (const [smiles, name] of [
+      ['CCCCCC', 'heksan'],
+      ['CC(C)Cc1ccc(cc1)C(C)C(=O)O', 'ibuprofen'],
+      // indinavir: 14 dönebilen bağ, iç içe dallar — eski hatanın ("Inconsistent branch numbers") ortaya çıktığı yapı
+      ['CC(C)(C)NC(=O)C1CN(CCN1CC(CC(CC2=CC=CC=C2)C(=O)NC3C(CC4=CC=CC=C34)O)O)CC5=CN=CC=C5', 'indinavir'],
+    ]) {
+      const v = validateBranchTree(lig(smiles, name).pdbqt);
+      assert.ok(v.ok, `${name}: ${v.why}`);
+    }
   });
 
   it('apolar hidrojenler birleştirilir, polar H (HD) yazılır', () => {
