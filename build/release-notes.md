@@ -1,3 +1,14 @@
+## MolView 0.14.0
+
+**Kütüphane 3 milyonu aştı + yeni Anorganik Kimya kategorisi**
+- Genişletilmiş kütüphane **1,16 milyondan 3.084.740 moleküle** çıkarıldı (çekirdekle birlikte ~3,09 milyon yapı). Kaynak: bilimsel yayınlarda geçen (~2,6M) ve en çok patentli bileşikler.
+- Yeni **Anorganik Kimya** kategorisi: metal bileşikleri, tuzlar ve kompleksler + ametal bileşikleri (oksitler, asitler, tuzlar) — toplam ~30 bin yapı. (Önceden karbonsuz bileşikler kütüphaneye hiç alınmıyordu.)
+- Gıda kimyası, tarım ve çevre kimyası, ilaç ve diğer kategoriler de büyüdü.
+- İçe aktarma hızlandırıldı; adıyla ve SMILES'la arama, yapı araması ve internetsiz 3B üretimi 3 milyonluk kütüphanede de çalışır. Bellek için genişletilmiş kütüphane Ayarlar'dan kapatılabilir.
+
+İndirme: **MolView-Kurulum-0.14.0.exe** (önerilir, kendini günceller) ya da **MolView-Tasinabilir-0.14.0.exe**. Uygulama imzasız olduğu için Windows SmartScreen uyarı gösterebilir: "Ek bilgi › Yine de çalıştır".
+
+### 0.13.1'deki yenilikler
 ## MolView 0.13.1
 
 - **Düzeltme:** çok sayıda dönebilen bağı olan (dallı) ligandlarda kenetlenme, PDBQT burulma ağacındaki tutarsız dal numaraları yüzünden başarısız oluyordu; düzeltildi. Artık ilaç benzeri karmaşık moleküller (ör. proteaz inhibitörleri) de kenetlenebiliyor.
