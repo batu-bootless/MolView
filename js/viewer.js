@@ -272,7 +272,9 @@
         (atom) => this.cb.onUnhover && this.cb.onUnhover(atom));
       v.setClickable({}, true, (atom) => this.pick(atom));
 
-      this.repackInorganic();
+      // CIF/kristal yapılarda koordinatlar deneyseldir (gerçek hücre); kopuk iyonları toplama.
+      // repackInorganic yalnızca PubChem gibi kaynakların serpiştirdiği üretilmiş geometriler içindir.
+      if (!(entry.format === 'cif' || (entry.meta && entry.meta.crystal))) this.repackInorganic();
       this.applyStyle();
       this.applyLabels();
       this.applySurface();

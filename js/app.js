@@ -464,6 +464,17 @@
           <summary>Hesaplanan özellikler</summary>
           <div class="rd-body"><p class="note">Hesaplanıyor…</p></div>
         </details>` : ''}
+        ${M3D.COD && M3D.COD.candidate(info) && !m.crystal && entry.format !== 'cif' ? `
+        <div class="info-actions">
+          <button type="button" class="btn ghost small" data-crystal title="Bu bileşik için deneysel kristal yapıyı (CIF) çevrimiçi getirir ve gösterir">Gerçek kristal yapısı</button>
+        </div>
+        <div id="crystal-result" class="qm-result" hidden></div>` : ''}
+        ${m.crystal ? `<div class="qm-result"><div class="qm-head">Deneysel kristal yapısı</div><table class="qm-table">
+          ${m.mineral ? `<tr><th>Mineral/ad</th><td>${esc(m.mineral)}</td></tr>` : ''}
+          ${m.formulaSum ? `<tr><th>Formül</th><td>${esc(m.formulaSum)}</td></tr>` : ''}
+          ${m.spaceGroup ? `<tr><th>Uzay grubu</th><td>${esc(m.spaceGroup)}</td></tr>` : ''}
+          ${m.cell ? `<tr><th>Hücre</th><td>${num(m.cell.a, 3)} × ${num(m.cell.b, 3)} × ${num(m.cell.c, 3)} Å</td></tr>` : ''}
+        </table><p class="note">Deneysel kristal koordinatları (kamu malı kaynaktan). Birim hücre içeriği gösterilir.</p></div>` : ''}
         ${m.conformer ? `<p class="note">${esc(CONFORMER_NOTE[m.conformer] || '')}</p>` : ''}
         ${m.description ? `<details class="desc"><summary>Açıklama <span class="muted">(İngilizce)</span></summary><p>${esc(m.description.text)}</p></details>` : ''}`;
     }
@@ -697,6 +708,11 @@
       runQM(qmBtn);
       return;
     }
+    const crBtn = e.target.closest('[data-crystal]');
+    if (crBtn) {
+      runCrystal(crBtn);
+      return;
+    }
     const lig = e.target.closest('[data-ligand]');
     if (lig) {
       viewer.focusLigand(lig.dataset.ligand);
@@ -768,6 +784,30 @@
       <p class="note">3B geometri iyileştirildi. Sonuçlar tahminidir; kritik çalışmalarda üst düzey yöntemlerle doğrulayın.${Number.isFinite(r.elapsedMs) ? ` (${(r.elapsedMs / 1000).toFixed(1)} sn)` : ''}</p>`;
     const cb = $('#qm-charge-color');
     if (cb) cb.addEventListener('change', () => update({ color: cb.checked ? 'charge' : 'element' }));
+  }
+
+  /* ---------- Gerçek kristal yapısı (deneysel, CIF) ---------- */
+  async function runCrystal(btn) {
+    if (!current || !current.info) return;
+    const box = $('#crystal-result');
+    btn.disabled = true;
+    const old = btn.textContent;
+    btn.textContent = 'Getiriliyor…';
+    if (box) {
+      box.hidden = false;
+      box.innerHTML = '<p class="note">Deneysel kristal yapısı aranıyor…</p>';
+    }
+    try {
+      const entry = await M3D.COD.crystal(current.info, current.entry.meta || {});
+      show(entry, null); // CIF yüklenir; bilgi kartı deneysel kristal bilgisini gösterir
+      toast('Deneysel kristal yapısı yüklendi.');
+    } catch (err) {
+      const msg = String((err && err.message) || err);
+      if (box) box.innerHTML = `<p class="note error">${esc(msg)}</p>`;
+      else toast(msg, 'error');
+      btn.disabled = false;
+      btn.textContent = old;
+    }
   }
 
   function renderComposition() {
@@ -3084,6 +3124,7 @@
     ['RCSB Protein Data Bank', 'Makromolekül yapıları. PDB verileri CC0 1.0 ile sunulur.', 'https://www.rcsb.org/'],
     ['NCI CACTUS', 'Gerektiğinde SMILES → 3B koordinat dönüşümü (ABD Ulusal Kanser Enstitüsü).', 'https://cactus.nci.nih.gov/'],
     ['Wikidata', 'Kütüphane seçimi ve Türkçe adlar için (ATC kodları, E kodları vb.). CC0 1.0.', 'https://www.wikidata.org/'],
+    ['Crystallography Open Database (COD)', 'Deneysel kristal yapılar (CIF). Kayıtlar kamu malıdır; OPTIMADE arayüzüyle erişilir.', 'https://www.crystallography.net/cod/'],
     ['HMDB, DrugBank', 'Kütüphanedeki biyokimya ve ilaç seçkisi için başvuru kaynakları (yalnızca kimlik eşleme).', 'https://hmdb.ca/'],
     ['GHS sınıflandırması ve mevzuat verisi', 'Güvenlik ve mevzuat modülündeki GHS etiket öğeleri, SVHC/Ek XVII durumu, UN numarası ve reaktif grup bilgileri kamuya açık kaynaklardan (uyumlaştırılmış CLP sınıflandırması, Avrupa Kimyasallar Ajansı bildirimleri, Tehlikeli Maddeler Veri Bankası, CAMEO) PubChem üzerinden derlenmiştir; bilgi amaçlıdır.', 'https://pubchem.ncbi.nlm.nih.gov/'],
     ['Türkçe zararlılık (H) ve önlem (P) ifadeleri', 'SEA Yönetmeliği (Maddelerin ve Karışımların Sınıflandırılması, Etiketlenmesi ve Ambalajlanması) terminolojisine göre hazırlanmıştır; resmî metinle doğrulanmalıdır.', 'https://www.mevzuat.gov.tr/'],

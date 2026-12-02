@@ -1,0 +1,36 @@
+#------------------------------------------------------------------------------
+# Test amaçlı kaya tuzu (NaCl) birim hücresi. Kamu malı yapı (rock salt, Fm-3m).
+# Simetri açıkça kimlik (x,y,z); hücredeki 8 atom tek tek verilmiştir, böylece
+# ayrıştırıcı ek simetri üretmeden tam hücreyi gösterir. En yakın Na–Cl = a/2 ≈ 2,82 Å.
+#------------------------------------------------------------------------------
+data_1000041
+_chemical_name_mineral           'Halite'
+_chemical_name_common            'Sodium chloride'
+_chemical_formula_sum            'Cl4 Na4'
+_cell_length_a                   5.6402
+_cell_length_b                   5.6402
+_cell_length_c                   5.6402
+_cell_angle_alpha                90.0
+_cell_angle_beta                 90.0
+_cell_angle_gamma                90.0
+_symmetry_space_group_name_H-M   'F m -3 m'
+_cod_database_code               1000041
+
+loop_
+_symmetry_equiv_pos_as_xyz
+x,y,z
+
+loop_
+_atom_site_label
+_atom_site_type_symbol
+_atom_site_fract_x
+_atom_site_fract_y
+_atom_site_fract_z
+Na1 Na 0.0 0.0 0.0
+Na2 Na 0.5 0.5 0.0
+Na3 Na 0.5 0.0 0.5
+Na4 Na 0.0 0.5 0.5
+Cl1 Cl 0.5 0.0 0.0
+Cl2 Cl 0.0 0.5 0.0
+Cl3 Cl 0.0 0.0 0.5
+Cl4 Cl 0.5 0.5 0.5

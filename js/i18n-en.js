@@ -44,6 +44,22 @@
     'Kuantum hesap': 'Quantum calculation', '(yarı-ampirik, GFN2)': '(semi-empirical, GFN2)',
     'Toplam enerji': 'Total energy', 'HOMO–LUMO aralığı': 'HOMO–LUMO gap', 'Dipol momenti': 'Dipole moment',
     'Kısmi yüke göre renklendir': 'Colour by partial charge',
+    /* --- Gerçek kristal yapısı (COD) --- */
+    'Gerçek kristal yapısı': 'Real crystal structure',
+    'Bu bileşik için deneysel kristal yapıyı (CIF) çevrimiçi getirir ve gösterir':
+      'Fetches and shows the experimental crystal structure (CIF) for this compound online',
+    'Getiriliyor…': 'Fetching…',
+    'Deneysel kristal yapısı aranıyor…': 'Searching for the experimental crystal structure…',
+    'Deneysel kristal yapısı yüklendi.': 'Experimental crystal structure loaded.',
+    'Deneysel kristal yapısı': 'Experimental crystal structure',
+    'Mineral/ad': 'Mineral / name', 'Formül': 'Formula', 'Uzay grubu': 'Space group', 'Hücre': 'Cell',
+    'Deneysel kristal koordinatları (kamu malı kaynaktan). Birim hücre içeriği gösterilir.':
+      'Experimental crystal coordinates (from a public-domain source). The unit cell contents are shown.',
+    'Kristal yapı veritabanı': 'Crystal structure database',
+    'Formül belirlenemedi.': 'Could not determine the formula.',
+    'İnternet bağlantısı yok ya da kristal yapı veritabanına ulaşılamadı.':
+      'No internet connection, or the crystal structure database is unreachable.',
+    'Kristal yapı araması başarısız oldu.': 'The crystal structure search failed.',
     /* --- Sahne, görünüm geçişi, araç çubuğu --- */
     '3B molekül görüntüleyici': '3D molecule viewer', 'Görünüm türü': 'View type', '3B': '3D', '2B formül': '2D formula', '3B + 2B': '3D + 2D', Çiz: 'Draw',
     'Molekül çizim tahtası': 'Molecule drawing board',
@@ -297,6 +313,8 @@
     [/\((\d+) atom\)$/, '($1 atoms)'], [/ \(iyon\)$/, ' (ion)'], [/^(\d+) atom$/, '$1 atoms'],
     [/^Çizim tahtası: Ketcher ve bağımlılıkları \((\d+)\)$/, 'Drawing board: Ketcher and dependencies ($1)'],
     [/^Bu özellik en çok (\d+) atomluk yapılar içindir \((\d+) atom\)\.$/, 'This feature is for structures of at most $1 atoms ($2 atoms).'],
+    [/^Bu formül için \((.+?)\) deneysel kristal yapı bulunamadı\.$/, 'No experimental crystal structure was found for this formula ($1).'],
+    [/^Kristal yapı veritabanı yanıt vermedi \((\d+)\)\.$/, 'The crystal structure database did not respond ($1).'],
     [/^3B geometri iyileştirildi\. Sonuçlar tahminidir; kritik çalışmalarda üst düzey yöntemlerle doğrulayın\.( \(([\d.,]+) sn\))?$/,
       (m, _p, s) => `The 3D geometry was optimized. Results are approximate; verify with higher-level methods for critical work.${s ? ` (${s} s)` : ''}`],
   ];
