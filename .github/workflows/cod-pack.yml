@@ -1,0 +1,41 @@
+# Çevrimdışı kristal paketini (data/pack/cod.pak) açık internetli bir koşucuda üretir.
+# Elle tetiklenir (workflow_dispatch). tools/fetch_cod.js kamu malı kristal yapı veritabanından
+# (OPTIMADE) CIF'leri indirir — bu aynı zamanda çevrimiçi erişim kodunun canlı doğrulamasıdır —
+# ardından tools/build_cod.js paketler ve sonuç main'e işlenir. Yeni sürüm YAYINLAMAZ
+# (sürüm artırımı ayrıca yapılır).
+name: COD kristal paketi
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  cod-pack:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Kristal CIF'lerini indir (canlı doğrulama)
+        run: node tools/fetch_cod.js
+
+      - name: Çevrimdışı paketi üret
+        run: node tools/build_cod.js
+
+      - name: Paketi main'e işle (değiştiyse)
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git diff --quiet -- data/pack/cod.pak; then
+            echo "cod.pak değişmedi; işlenmiyor."
+            exit 0
+          fi
+          git add data/pack/cod.pak
+          git commit -m "COD çevrimdışı kristal paketini üret (data/pack/cod.pak)"
+          git push origin HEAD:main
