@@ -391,7 +391,10 @@ async function main() {
     }
   }
   if (W) {
-    parentPort.postMessage({ rows, why });
+    // Sonucu diske yaz (checkpoint): büyük rows postMessage'dan geçmez, süreç ölse bile korunur
+    const partFile = path.join(CACHE, `part-${W.from}-${W.to}.json`);
+    fs.writeFileSync(partFile, JSON.stringify({ rows, why }));
+    parentPort.postMessage({ partFile });
     return;
   }
   writeOutput(rows, why);
@@ -403,21 +406,37 @@ async function mainParallel() {
   let total = 0;
   for await (const chunk of fs.createReadStream(candFile)) for (let k = 0; k < chunk.length; k++) if (chunk[k] === 10) total++;
   total = Math.min(total, Number(process.env.XL_LIMIT) || Infinity);
-  const per = Math.ceil(total / THREADS);
-  console.log(`${total} aday, ${THREADS} iş parçacığı`);
-  const parts = await Promise.all(
-    Array.from({ length: THREADS }, (_, t) => new Promise((resolve, reject) => {
-      const w = new Worker(__filename, { workerData: { from: t * per, to: Math.min(total, (t + 1) * per) }, resourceLimits: { maxOldGenerationSizeMb: 3072 } });
-      w.once('message', resolve);
-      w.once('error', reject);
-      w.once('exit', (code) => code && reject(new Error(`iş parçacığı ${t}: çıkış ${code}`)));
-    })),
-  );
+  // Adaylar THREADS'ten çok parçaya bölünür (dalga dalga): biten her parça diske yazılır (checkpoint),
+  // böylece 30 dk arka plan sınırında süreç ölse bile sonraki çalıştırma kaldığı yerden sürer.
+  const NPARTS = Math.max(THREADS, Number(process.env.XL_PARTS) || THREADS * 3);
+  const per = Math.ceil(total / NPARTS);
+  console.log(`${total} aday, ${NPARTS} parça, ${THREADS} iş parçacığı`);
+  const specs = Array.from({ length: NPARTS }, (_, t) => {
+    const from = t * per;
+    const to = Math.min(total, (t + 1) * per);
+    return { from, to, file: path.join(CACHE, `part-${from}-${to}.json`) };
+  }).filter((s) => s.from < s.to);
+  let next = 0;
+  let doneParts = 0;
+  async function runner() {
+    while (next < specs.length) {
+      const s = specs[next++];
+      if (fs.existsSync(s.file) && fs.statSync(s.file).size > 0) { doneParts++; continue; }
+      await new Promise((resolve, reject) => {
+        const w = new Worker(__filename, { workerData: { from: s.from, to: s.to }, resourceLimits: { maxOldGenerationSizeMb: 2560 } });
+        w.once('message', () => { doneParts++; console.log(`  parça bitti ${doneParts}/${specs.length}`); resolve(); });
+        w.once('error', reject);
+        w.once('exit', (code) => code && reject(new Error(`parça ${s.from}-${s.to}: çıkış ${code}`)));
+      });
+    }
+  }
+  await Promise.all(Array.from({ length: THREADS }, runner));
   const why = {};
   const rows = [];
   const seenCanon = new Set();
   const seenName = new Set();
-  for (const part of parts) {
+  for (const s of specs) {
+    const part = JSON.parse(fs.readFileSync(s.file, 'utf8'));
     for (const [k, v] of Object.entries(part.why)) why[k] = (why[k] || 0) + v;
     for (const r of part.rows) {
       if (seenCanon.has(r.smi)) why['aynı yapı'] = (why['aynı yapı'] || 0) + 1;
