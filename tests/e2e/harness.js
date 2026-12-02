@@ -10,15 +10,19 @@ const ROOT = path.join(__dirname, '..', '..');
 const ELECTRON = require(path.join(ROOT, 'node_modules/electron'));
 const IGNORED_CONSOLE = /GL Driver|GPU stall|Autofill|DevTools/;
 
-async function launch({ offline = false, args = [], userData: keep = null } = {}) {
+async function launch({ offline = false, args = [], userData: keep = null, xl = false } = {}) {
   // Her çalıştırma temiz bir kullanıcı veri klasörüyle başlar (son açılanlar, ayarlar, tek örnek kilidi);
   // userData verilirse o klasör kullanılır ve silinmez (yeniden başlatma testleri)
+  // xl=false (varsayılan): genişletilmiş kütüphane (3M) yüklenmez — açılış hızlı, CI'da kaynak dostu.
+  // Yalnızca genişletilmiş kütüphaneyi sınayan paket xl:true geçer.
   const userData = keep || fs.mkdtempSync(path.join(os.tmpdir(), 'molview-userdata-'));
+  const env = { ...process.env, MOLVIEW_TEST: '1', MOLVIEW_USER_DATA: userData };
+  if (!xl) env.MOLVIEW_NO_XL = '1';
   const app = await electron.launch({
     executablePath: ELECTRON,
     args: ['--no-sandbox', ROOT, ...args],
     cwd: ROOT,
-    env: { ...process.env, MOLVIEW_TEST: '1', MOLVIEW_USER_DATA: userData },
+    env,
   });
   if (!keep) app.on('close', () => fs.rmSync(userData, { recursive: true, force: true }));
   if (offline) {

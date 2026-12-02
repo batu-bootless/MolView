@@ -13,7 +13,7 @@ const SMILAGENIN = 'O[C@H]1CC[C@]2(C)[C@H]3CC[C@@]4(C)[C@@H](C[C@@H]5O[C@]6(CC[C
 describe('Genişletilmiş kütüphane', { timeout: 900000 }, () => {
   let ctx;
   before(async () => {
-    ctx = await launch({ offline: true });
+    ctx = await launch({ offline: true, xl: true }); // bu paket genişletilmiş kütüphaneyi (3M) sınar
     await waitForTitle(ctx.win, 'Kafein');
     await idle(ctx.win);
   });

@@ -199,6 +199,9 @@ function loadSettings() {
   } catch {
     settings = { ...SETTINGS_DEFAULTS };
   }
+  // Test: genişletilmiş kütüphaneyi (3M) yalnızca onu sınayan pakette yükle; diğer E2E paketleri
+  // her açılışta 3M yüklemesin (zayıf CI sunucusunda açılış yavaşlamasın). Gerçek uygulama görmez.
+  if (process.env.MOLVIEW_NO_XL) settings.xl = false;
 }
 
 async function saveSettings(patch) {
