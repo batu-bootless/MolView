@@ -51,7 +51,15 @@ const PEROXIDE = '[OX2][OX2]';
 
 /* ---------- Sınıflar (öncelik sırasıyla) ---------- */
 // Sınıflar (bölüm = mevcut kütüphane kategorisi). Grup başlıkları çekirdek kütüphanedeki gibi.
-const ORG = 'Organik Kimya', BIO = 'Biyokimya', NAT = 'Doğal Ürünler', FOOD = 'Gıda Kimyası', AGRO = 'Tarım ve Çevre Kimyası', DRUG = 'İlaçlar';
+const ORG = 'Organik Kimya', BIO = 'Biyokimya', NAT = 'Doğal Ürünler', FOOD = 'Gıda Kimyası', AGRO = 'Tarım ve Çevre Kimyası', DRUG = 'İlaçlar', INORG = 'Anorganik Kimya';
+// Metal ve yarı metal elementler (anorganik sınıflama için)
+const METAL = new Set([
+  'Li', 'Na', 'K', 'Rb', 'Cs', 'Fr', 'Be', 'Mg', 'Ca', 'Sr', 'Ba', 'Ra',
+  'Sc', 'Ti', 'V', 'Cr', 'Mn', 'Fe', 'Co', 'Ni', 'Cu', 'Zn', 'Y', 'Zr', 'Nb', 'Mo', 'Tc', 'Ru', 'Rh', 'Pd', 'Ag', 'Cd',
+  'Hf', 'Ta', 'W', 'Re', 'Os', 'Ir', 'Pt', 'Au', 'Hg', 'Al', 'Ga', 'In', 'Sn', 'Tl', 'Pb', 'Bi', 'Po',
+  'B', 'Si', 'Ge', 'As', 'Sb', 'Te', 'La', 'Ce', 'Pr', 'Nd', 'Pm', 'Sm', 'Eu', 'Gd', 'Tb', 'Dy', 'Ho', 'Er', 'Tm', 'Yb', 'Lu',
+  'Ac', 'Th', 'Pa', 'U', 'Np', 'Pu', 'Am', 'Cm', 'Bk', 'Cf', 'Es',
+]);
 const CLASSES = [
   // İlaçlar (PubChem ilaç adları ya da tedavi edici MeSH etkisi)
   { id: 'd-abx', cat: DRUG, tr: 'Antibiyotikler', en: 'Antibiotics' },
@@ -101,6 +109,9 @@ const CLASSES = [
   { id: 'sulfur', cat: ORG, tr: 'Kükürtlü bileşikler', en: 'Sulfur compounds' },
   { id: 'arom', cat: ORG, tr: 'Aromatik bileşikler', en: 'Aromatic compounds' },
   { id: 'aliph', cat: ORG, tr: 'Alifatik bileşikler', en: 'Aliphatic compounds' },
+  // Anorganik kimya (karbonsuz bileşikler; tuzlar çok bileşenli olabilir)
+  { id: 'i-metal', cat: INORG, tr: 'Metal bileşikleri, tuzlar ve kompleksler', en: 'Metal compounds, salts and complexes' },
+  { id: 'i-nonmetal', cat: INORG, tr: 'Ametal bileşikleri (oksitler, asitler, tuzlar)', en: 'Non-metal compounds (oxides, acids, salts)' },
 ];
 
 // MeSH farmakolojik etkisi → sınıf (ilk eşleşen)
@@ -168,6 +179,22 @@ function sortKey(name) {
 
 function elementsOf(formula) {
   return new Set((formula || '').match(/[A-Z][a-z]?/g) || []);
+}
+
+// RDKit molünden ağır atom sayısı ve element kümesi (toplu dosyalarda formül/HAC gelmez)
+function molStats(m) {
+  const mb = m.get_molblock();
+  const lines = mb.split('\n');
+  const na = parseInt((lines[3] || '').slice(0, 3), 10) || 0;
+  const el = new Set();
+  let hac = 0;
+  for (let i = 0; i < na; i++) {
+    const e = (lines[4 + i] || '').slice(31, 34).trim();
+    if (!e) continue;
+    el.add(e);
+    if (e !== 'H') hac++;
+  }
+  return { hac, el };
 }
 
 async function main() {
@@ -282,12 +309,9 @@ async function main() {
     if (++i % 50000 === 0) console.log(`  ${i} aday · seçilen ${rows.length}`);
     if (haveCid.has(p.CID)) { drop('kütüphanede'); continue; }
     const smi = p.SMILES || '';
-    if (!smi || smi.includes('.')) { drop('çok bileşenli'); continue; }
+    if (!smi) { drop('smiles yok'); continue; }
+    const multi = smi.includes('.');
     if (/\[\d+[A-Z]/.test(smi)) { drop('izotop'); continue; }
-    const hac = p.HeavyAtomCount || 0;
-    if (hac < 2 || hac > 100) { drop('boyut'); continue; }
-    const el = elementsOf(p.MolecularFormula);
-    if (!el.has('C')) { drop('karbonsuz'); continue; }
     let name = (p.Title || '').trim();
     const CAS = /^\d{2,7}-\d{2}-\d$/;
     if (!name || /^CID\s/i.test(name) || name.length > MAX_NAME || CAS.test(name)) name = (p.mesh || '').trim();
@@ -297,6 +321,11 @@ async function main() {
     const m = RD.get_mol(smi);
     if (!m) { drop('okunamadı'); continue; }
     try {
+      const { hac, el } = molStats(m);
+      if (hac < 2 || hac > 100) { drop('boyut'); continue; }
+      const carbonFree = !el.has('C');
+      // Çok bileşenli: karbonsuz tuzlara (anorganik) izin, organik karışımlar atılır
+      if (multi && !carbonFree) { drop('çok bileşenli'); continue; }
       if (Q.block.some(([qm]) => has(m, qm))) { drop('dışlanan yapı'); continue; }
       if (count(m, Q.nitro) >= 3 || count(m, Q.peroxide) >= 2) { drop('patlayıcı benzeri'); continue; }
       const canon = m.get_smiles();
@@ -316,7 +345,9 @@ async function main() {
       const isSteroid = has(m, Q.steroid);
       const isSugar = has(m, Q.sugarRing) || has(m, Q.furanose);
       let cls = null;
-      if (drugCids.has(p.CID)) cls = pharmClass(acts, true) || 'd-other';
+      // Karbonsuz → anorganik (metal varsa metal/tuz/kompleks, yoksa ametal)
+      if (carbonFree) cls = [...el].some((e) => METAL.has(e)) ? 'i-metal' : 'i-nonmetal';
+      if (!cls && drugCids.has(p.CID)) cls = pharmClass(acts, true) || 'd-other';
       if (!cls) {
         const pc = pharmClass(acts, false);
         if (pc && (THERAPEUTIC.has(pc) || pc.startsWith('a-') || pc.startsWith('f-') || pc === 'dye')) cls = pc;
