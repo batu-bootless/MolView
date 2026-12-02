@@ -19,6 +19,8 @@
     "fetch:xl": "node --max-old-space-size=6144 tools/fetch_xl.js",
     "fetch:xtb": "node tools/fetch_xtb.js",
     "build:xl": "node --max-old-space-size=12288 tools/build_xl.js",
+    "fetch:cod": "node tools/fetch_cod.js",
+    "build:cod": "node tools/build_cod.js",
     "fetch:safety": "node tools/fetch_safety.js",
     "build:safety": "node --max-old-space-size=8192 tools/build_safety.js",
     "make:ghs": "node tools/make_ghs.js",
