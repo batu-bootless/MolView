@@ -26,6 +26,16 @@
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
   /* ---------- Okuma ---------- */
+  // Anorganik/koordinasyon: merkez metal + yarıçaplar (2B'de köşeli parantez ve koordinasyon bağları için)
+  const COORD_METAL = new Set([
+    'Li', 'Na', 'K', 'Rb', 'Cs', 'Be', 'Mg', 'Ca', 'Sr', 'Ba',
+    'Sc', 'Ti', 'V', 'Cr', 'Mn', 'Fe', 'Co', 'Ni', 'Cu', 'Zn', 'Y', 'Zr', 'Nb', 'Mo', 'Tc', 'Ru', 'Rh', 'Pd', 'Ag', 'Cd',
+    'Hf', 'Ta', 'W', 'Re', 'Os', 'Ir', 'Pt', 'Au', 'Hg', 'Al', 'Ga', 'In', 'Sn', 'Tl', 'Pb', 'Bi',
+    'La', 'Ce', 'Pr', 'Nd', 'Sm', 'Eu', 'Gd', 'Tb', 'Dy', 'Ho', 'Er', 'Yb', 'Lu', 'U', 'Th',
+  ]);
+  const COV_R = { H: 0.31, B: 0.84, C: 0.76, N: 0.71, O: 0.66, F: 0.57, Na: 1.66, Mg: 1.41, Al: 1.21, Si: 1.11, P: 1.07, S: 1.05, Cl: 1.02, K: 2.03, Ca: 1.76, Ti: 1.60, V: 1.53, Cr: 1.39, Mn: 1.39, Fe: 1.32, Co: 1.26, Ni: 1.24, Cu: 1.32, Zn: 1.22, As: 1.19, Se: 1.20, Br: 1.20, Mo: 1.54, Ru: 1.46, Rh: 1.42, Pd: 1.39, Ag: 1.45, Cd: 1.44, Sn: 1.39, Sb: 1.39, Te: 1.38, I: 1.39, Pt: 1.36, Au: 1.36, Hg: 1.32, Pb: 1.46, Bi: 1.48 };
+  const covR = (el) => COV_R[el] || 1.3;
+
   function parseMolblock(text) {
     if (!text) return null;
     const lines = text.split(/\r?\n/);
@@ -391,6 +401,24 @@
       }
     }
 
+    // Anorganik koordinasyon/iyonik bağlar: metal merkez ile yakın donor/iyon arası (kovalent bağ yoksa)
+    const hasMetal = atoms.some((a) => COORD_METAL.has(a.el) && visible(a));
+    if (hasMetal) {
+      for (const mi of atoms) {
+        if (!COORD_METAL.has(mi.el) || !visible(mi)) continue;
+        for (const aj of atoms) {
+          if (aj === mi || isH(aj) || !visible(aj)) continue;
+          if (mi.nb && mi.nb.includes(aj.i)) continue; // zaten kovalent bağlı
+          const d = Math.hypot(mi.x - aj.x, mi.y - aj.y, (mi.z || 0) - (aj.z || 0));
+          if (d > 0.5 && d < 1.35 * (covR(mi.el) + covR(aj.el))) {
+            const s = clip(P(mi), P(aj), mi.i);
+            const e = clip(P(aj), P(mi), aj.i);
+            parts.push(line(s, e, ' stroke-dasharray="2 3" stroke-width="1.3"'));
+          }
+        }
+      }
+    }
+
     // Etiket metinleri
     const texts = [];
     for (const L of labels.values()) {
@@ -431,6 +459,26 @@
       y1 = Math.max(y1, b.y1);
     }
     if (!isFinite(x0)) return { svg: '', width: 0, height: 0, projected: model.projected };
+
+    // Anorganik kompleks/iyon: yapıyı köşeli parantez içine al, toplam yükü sağ üstte göster
+    let bracket = '';
+    if (hasMetal) {
+      const arm = Math.min(14, (y1 - y0) * 0.12 + 4);
+      const bx0 = x0 - 7, bx1 = x1 + 7, by0 = y0 - 1, by1 = y1 + 1;
+      bracket = `<g stroke="${ink}" stroke-width="1.6" stroke-linecap="round" fill="none">`
+        + line({ x: bx0, y: by0 }, { x: bx0, y: by1 }) + line({ x: bx0, y: by0 }, { x: bx0 + arm, y: by0 }) + line({ x: bx0, y: by1 }, { x: bx0 + arm, y: by1 })
+        + line({ x: bx1, y: by0 }, { x: bx1, y: by1 }) + line({ x: bx1, y: by0 }, { x: bx1 - arm, y: by0 }) + line({ x: bx1, y: by1 }, { x: bx1 - arm, y: by1 })
+        + '</g>';
+      const q = atoms.reduce((s, a) => s + (visible(a) ? (a.charge || 0) : 0), 0);
+      x0 = bx0;
+      x1 = bx1;
+      if (q) {
+        const qt = (Math.abs(q) > 1 ? Math.abs(q) : '') + (q > 0 ? '+' : '−');
+        bracket += `<text x="${(bx1 + 3).toFixed(1)}" y="${(by0 + FS * 0.5).toFixed(1)}" font-family="${FONT}" font-size="${(FS * 0.8).toFixed(1)}" font-weight="600" fill="${ink}" text-anchor="start">${qt}</text>`;
+        x1 = bx1 + FS;
+      }
+    }
+
     const M = 14;
     const w = x1 - x0 + 2 * M;
     const h = y1 - y0 + 2 * M;
@@ -439,6 +487,7 @@
       `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${(x0 - M).toFixed(1)} ${(y0 - M).toFixed(1)} ${w.toFixed(1)} ${h.toFixed(1)}" width="${w.toFixed(0)}" height="${h.toFixed(0)}" role="img">` +
       title +
       `<g stroke="${ink}" stroke-width="1.6" stroke-linecap="round" fill="none">${parts.join('')}</g>` +
+      bracket +
       `<g font-family="${FONT}" font-size="${FS}" font-weight="500">${texts.join('')}</g></svg>`;
     return { svg, width: w, height: h, projected: model.projected };
   }
