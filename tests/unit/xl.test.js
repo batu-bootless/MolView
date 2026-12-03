@@ -100,7 +100,9 @@ describe('Genişletilmiş kütüphane', () => {
   it('arayüz yükleyicisi (js/xl.js): CID → satır, ad → satır, süzgeç, gruplar', async () => {
     require(path.join(ROOT, 'js/xl.js'));
     const normalizeKey = (s) => String(s).toLocaleLowerCase('tr').replace(/ı/g, 'i').normalize('NFD').replace(/[̀-ͯ]/g, '').trim();
-    const X = await globalThis.M3D.XLData.load({ readPack: async (n) => readPak(n), normalizeKey, english: true });
+    // Önceden hesaplanmış ikili dizin (xl-idx.pak) ham baytlarla okunur
+    const readBytes = async (n) => zlib.gunzipSync(fs.readFileSync(path.join(ROOT, 'data/pack', `${n}.pak`)));
+    const X = await globalThis.M3D.XLData.load({ readPack: async (n) => readPak(n), readBytes, normalizeKey, english: true });
     assert.equal(X.total, meta.total);
     // Gezinme (CID/ad/satır) açılıştan hemen sonra çalışır; ada göre arama dizini arka planda kurulur.
     for (const i of [0, 1, 12345, meta.total - 1]) {

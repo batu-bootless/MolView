@@ -1,3 +1,13 @@
+## MolView 0.19.0
+
+**3 milyon moleküllük kütüphanede arama artık anında — önceden hazırlanmış dizin**
+Genişletilmiş kütüphane (3.084.740 molekül) her açılışta yeniden ayrıştırılıp normalleştiriliyordu; bu hem yavaştı hem de belleği çok kullanıyordu. Bu iş artık **derleme zamanında bir kez** yapılıp uygulamayla birlikte **önceden hesaplanmış ikili arama dizini** olarak geliyor:
+
+- **Anında arama:** Kütüphane açıldığında ada göre arama için dizin kurmaya gerek yok; hazır gelir. Ön ek (baştan) eşleşmesi ikili aramayla neredeyse anında bulunur; alt dizge (içinde geçen) araması tüm kütüphanede hızlıdır. Türkçe ve İngilizce adların ikisi de aranır.
+- **Daha hızlı açılış, daha az bellek:** Açılışta artık 3 milyon ad tek tek ayrıştırılıp normalleştirilmiyor; yalnızca hazır dizin okunuyor. Tam aranabilir duruma geçiş belirgin biçimde kısaldı ve bellek kullanımı düştü; açılış sırasında arayüz donmuyor.
+- **Tümüyle çevrimdışı, uygulamayla yüklü:** Tüm moleküller internetten indirilmeden, kurulumun içinde gelir. Bu sürüm veriyi değiştirmez; yalnızca yükleme ve arama hızını artırır. (Dizin, uygulamayla birlikte paketlendiği için kurulum boyutu bir miktar büyür.)
+
+### 0.18.4'teki yenilikler
 ## MolView 0.18.4
 
 **3 milyon moleküllük kütüphane artık açılışta anında hazır**

@@ -240,6 +240,23 @@
     return p;
   }
 
+  // Ham (JSON ayrıştırmadan) açılmış baytlar — büyük ikili paketler için (ör. genişletilmiş kütüphane dizini)
+  async function readPackBytes(name) {
+    const r = await fetch(`${PACK_BASE}${name}.pak`);
+    if (!r.ok) return null;
+    let buf = new Uint8Array(await r.arrayBuffer());
+    // "H4sI…": base64 metne çevrilmiş gzip (yalnızca metin sunan ortamlar)
+    if (buf[0] === 0x48 && buf[1] === 0x34 && buf[2] === 0x73 && buf[3] === 0x49) {
+      const bin = atob(new TextDecoder().decode(buf).trim());
+      buf = Uint8Array.from(bin, (c) => c.charCodeAt(0));
+    }
+    if (buf[0] === 0x1f && buf[1] === 0x8b) {
+      const stream = new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'));
+      return new Uint8Array(await new Response(stream).arrayBuffer());
+    }
+    return buf;
+  }
+
   async function fromPack(key) {
     const idx = await loadPackIndex();
     const ref = idx && idx.entries[key.toLowerCase()];
@@ -743,7 +760,7 @@
 
   M3D.Sources = {
     load2D, ensure3D, localStructure, ChemText, setOnline, isOnline: () => ONLINE,
-    readPack: (name) => loadShard(name, { cache: false }), resetDictionary, xlLookup, libraryLabel,
+    readPack: (name) => loadShard(name, { cache: false }), readPackBytes, resetDictionary, xlLookup, libraryLabel,
     resolve, autocomplete, loadFile, fromText, loadCID, loadName, loadSmiles, loadPDB, loadLigand,
     lookupDict, normalizeKey, looksLikeSmiles, LookupError, isAbort,
   };

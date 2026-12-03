@@ -1577,15 +1577,14 @@
     let X = null;
     const counter = $('#library-count');
     const progress = (done, total) => {
-      counter.textContent = `${num(LIB_INDEX.length, 0)} yapı · +${num(total / 1e6, 2)} milyon yükleniyor %${Math.floor((100 * done) / total)}`;
-    };
-    // Arama dizini arka planda kurulurken kütüphane gezilebilir; sayaç dizin ilerlemesini gösterir.
-    const indexProgress = (done, total) => {
-      const base = num(libCount(), 0);
-      counter.textContent = done >= total ? `${base} yapı` : `${base} yapı · arama dizini %${Math.floor((100 * done) / total)}`;
+      counter.textContent =
+        done >= total
+          ? `${num(LIB_INDEX.length, 0)} yapı · +${num(total / 1e6, 2)} milyon hazırlanıyor`
+          : `${num(LIB_INDEX.length, 0)} yapı · +${num(total / 1e6, 2)} milyon yükleniyor`;
     };
     try {
-      X = await M3D.XLData.load({ readPack: Sources.readPack, normalizeKey: Sources.normalizeKey, english: EN, onProgress: progress, onIndex: indexProgress });
+      // Önceden hesaplanmış ikili dizin okunur; ayrıştırma/normalize yok, kütüphane hemen aranabilir.
+      X = await M3D.XLData.load({ readPack: Sources.readPack, readBytes: Sources.readPackBytes, normalizeKey: Sources.normalizeKey, english: EN, onProgress: progress });
     } catch (e) {
       console.warn('Genişletilmiş kütüphane yüklenemedi:', e);
     }
@@ -1716,11 +1715,13 @@
         else if (i > 0) contains.push(it);
       }
       let total = starts.length + contains.length;
+      let capped = false;
       let shown = starts.slice(0, LIMIT).map((it) => itemHTML(it.tr, it.q, libHint(it)));
       const rest = contains.slice(0, LIMIT).map((it) => itemHTML(it.tr, it.q, libHint(it)));
       if (M3D.XL) {
         const r = M3D.XL.scan(n, LIMIT);
         total += r.nStarts + r.nContains;
+        capped = r.capped;
         shown = shown.concat(r.starts.map((row) => xlItemHTML(row, libHint(xlItem(row)))));
         shown = shown.concat(rest, r.contains.map((row) => xlItemHTML(row, libHint(xlItem(row)))));
       } else shown = shown.concat(rest);
@@ -1728,7 +1729,7 @@
       tree.forEach((c) => (c.hidden = true));
       box.hidden = false;
       box.innerHTML = total
-        ? `<div class="lib-results-count">${num(total, 0)} sonuç${total > shown.length ? ` · ilk ${shown.length} gösteriliyor` : ''}</div>
+        ? `<div class="lib-results-count">${num(total, 0)}${capped ? '+' : ''} sonuç${total > shown.length ? ` · ilk ${shown.length} gösteriliyor` : ''}</div>
            <ul>${shown.join('')}</ul>`
         : '<div class="lib-results-count">Sonuç yok. Üstteki arama kutusuyla çevrimiçi veritabanında arayabilirsiniz.</div>';
       markActiveLibraryItem();
