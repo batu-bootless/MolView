@@ -1,3 +1,16 @@
+## MolView 0.17.1
+
+**Gerçek kristal yapılar: çevrimdışı paket + doğru birim hücre gösterimi**
+Bir önceki sürümle gelen "Gerçek kristal yapısı" özelliği belirgin biçimde güçlendirildi:
+
+- **Çevrimdışı kristal paketi:** En yaygın anorganik tuz, oksit ve minerallerin (kaya tuzu, florit, korundum, kuvars, rutil, pirit, kalsit, galen… ~30 yapı) deneysel kristal yapıları artık uygulamayla birlikte geliyor; bu bileşikler için **internet olmadan** gerçek kristal yapı açılır.
+- **Doğru birim hücre:** Kristal dosyalarında genelde yalnızca asimetrik birim + simetri işlemleri bulunur. Artık simetri işlemleri uygulanıp birim hücre içeriği eksiksiz üretiliyor (yinelenen konumlar ayıklanır, hücre sınırları tamamlanır). Böylece yapı tek tek atomlar yerine **tam birim hücre** ve doğru koordinasyon poliedrleriyle görünüyor.
+- **Daha dayanıklı çevrimiçi erişim:** Birincil veritabanı yanıt vermezse kamu malı aynalar üzerinden deneysel yapı getirilmeye çalışılır.
+- Paketteki yapılar, aynı formülün farklı biçimleri arasından tanınan/ortam fazı yeğlenerek seçildi (ör. TiO₂ için rutil, FeS₂ için ortam-basınç piriti). Patlayıcı/kimyasal silah yapıları paketin dışındadır.
+
+Not: Kristal veritabanı kayıtları kamu malıdır (atıf: Yardım › Lisanslar).
+
+### 0.17.0'daki yenilikler
 ## MolView 0.17.0
 
 **Yeni: Gerçek (deneysel) kristal yapılar**

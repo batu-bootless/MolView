@@ -3124,7 +3124,7 @@
     ['RCSB Protein Data Bank', 'Makromolekül yapıları. PDB verileri CC0 1.0 ile sunulur.', 'https://www.rcsb.org/'],
     ['NCI CACTUS', 'Gerektiğinde SMILES → 3B koordinat dönüşümü (ABD Ulusal Kanser Enstitüsü).', 'https://cactus.nci.nih.gov/'],
     ['Wikidata', 'Kütüphane seçimi ve Türkçe adlar için (ATC kodları, E kodları vb.). CC0 1.0.', 'https://www.wikidata.org/'],
-    ['Crystallography Open Database (COD)', 'Deneysel kristal yapılar (CIF). Kayıtlar kamu malıdır; OPTIMADE arayüzüyle erişilir.', 'https://www.crystallography.net/cod/'],
+    ['Crystallography Open Database (COD)', 'Deneysel kristal yapılar (CIF). Kayıtlar kamu malıdır; OPTIMADE arayüzü ve kamu malı aynalar üzerinden erişilir, yaygın yapıların bir bölümü uygulamayla çevrimdışı gelir.', 'https://www.crystallography.net/cod/'],
     ['HMDB, DrugBank', 'Kütüphanedeki biyokimya ve ilaç seçkisi için başvuru kaynakları (yalnızca kimlik eşleme).', 'https://hmdb.ca/'],
     ['GHS sınıflandırması ve mevzuat verisi', 'Güvenlik ve mevzuat modülündeki GHS etiket öğeleri, SVHC/Ek XVII durumu, UN numarası ve reaktif grup bilgileri kamuya açık kaynaklardan (uyumlaştırılmış CLP sınıflandırması, Avrupa Kimyasallar Ajansı bildirimleri, Tehlikeli Maddeler Veri Bankası, CAMEO) PubChem üzerinden derlenmiştir; bilgi amaçlıdır.', 'https://pubchem.ncbi.nlm.nih.gov/'],
     ['Türkçe zararlılık (H) ve önlem (P) ifadeleri', 'SEA Yönetmeliği (Maddelerin ve Karışımların Sınıflandırılması, Etiketlenmesi ve Ambalajlanması) terminolojisine göre hazırlanmıştır; resmî metinle doğrulanmalıdır.', 'https://www.mevzuat.gov.tr/'],
