@@ -1,3 +1,14 @@
+## MolView 0.18.1
+
+**Karışım için tam 16 bölüm güvenlik bilgi formu (GBF) + yazdırılabilir SEA etiketi**
+Karışım sınıflandırma aracı, KKDİK kapsamında bir karışımı piyasaya sunarken gereken iki belgeyi doğrudan üretecek biçimde tamamlandı:
+
+- **16 bölümlü karışım GBF taslağı:** "Karışım sınıflandırması" penceresine, hesaplanan sınıfı temel alan tam 16 bölümlü bir güvenlik bilgi formu taslağı (PDF / Word .docx) eklendi. 3. bölüm karışımın bileşenlerini ve kütlece yüzdelerini listeler; 2., 11. ve 12. bölümler hesaplanan zararlılık (H) ve önlem (P) ifadeleriyle, piktogram ve sinyal kelimesiyle doldurulur; kalan bölümler KKDİK/SEA düzenine uygun, yetkili kişinin tamamlayacağı taslak metinle hazırlanır.
+- **Yazdırılabilir SEA etiketi (PDF):** Hem tek madde (Güvenlik ve mevzuat kartı › "Etiket") hem de karışım için SEA/CLP uyumlu, yazdırılabilir bir etiket üretilir: ürün adı, GHS piktogramları, sinyal kelimesi, H ve P ifadeleri ve Ayarlar'daki tedarikçi bilgileri tek bir A4 etikette toplanır.
+
+Not: Üretilen GBF ve etiket taslaktır, hesaplama yöntemine dayanır ve bağlayıcı değildir; yetkili kişi tarafından güvenlik bilgi formu ve güncel resmî listelerle doğrulanıp tamamlanmalıdır.
+
+### 0.18.0'daki yenilikler
 ## MolView 0.18.0
 
 **Karışım (formülasyon) tehlike sınıflandırması — SEA/CLP**

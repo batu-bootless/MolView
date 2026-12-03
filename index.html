@@ -255,6 +255,7 @@
         <button type="button" class="btn ghost small" id="safety-sds" title="Güvenlik bilgi formu taslağı (PDF / Word)">GBF taslağı</button>
         <button type="button" class="btn ghost small" id="safety-storage" title="Sahnedeki/listelenen maddelerin birlikte depolanabilirliği">Depolama uyumluluğu</button>
         <button type="button" class="btn ghost small" id="safety-mixture" title="Formülasyon/karışım için SEA/CLP tehlike sınıflandırması">Karışım sınıflandırması</button>
+        <button type="button" class="btn ghost small" id="safety-label" title="Madde için yazdırılabilir SEA etiketi (PDF)">Etiket</button>
       </div>
       <p class="pa-note">Veriler kamuya açık resmî listelerden derlenmiştir ve bilgi amaçlıdır; bağlayıcı sınıflandırma için güncel resmî listelerle ve güvenlik bilgi formuyla doğrulayınız.</p>
     </details>
@@ -577,6 +578,7 @@
 <dialog id="mixture-dialog" class="export-dialog mixture-dialog" aria-labelledby="mix-title">
   <h2 id="mix-title">Karışım sınıflandırması</h2>
   <p class="pa-note">Formülasyon bileşenlerini ve yüzdelerini girin; karışımın SEA/CLP tehlike sınıfı, piktogramları ve H/P ifadeleri hesaplama yöntemiyle (ATE toplanabilirliği + eşik/toplama kuralları) tahmin edilir. Sonuç bilgi amaçlıdır; bağlayıcı sınıflandırma güvenlik bilgi formu ve güncel resmî listelerle doğrulanmalıdır.</p>
+  <input type="text" id="mix-name" class="text-input" placeholder="Karışım / ürün adı (ör. Temizleyici XR-5)" style="width:100%;margin-bottom:4px">
   <div class="mix-add">
     <input type="text" id="mix-input" class="text-input" placeholder="Bileşen adı, bileşik no veya SMILES (ör. aseton, 180)">
     <input type="number" id="mix-pct" class="mix-pct" min="0" max="100" step="0.1" placeholder="%" aria-label="Kütlece yüzde">
@@ -594,6 +596,8 @@
   <table class="mix-table" id="mix-table"></table>
   <div class="mix-result" id="mix-result" aria-live="polite"></div>
   <div class="shot-actions" style="flex-wrap:wrap">
+    <button type="button" id="mix-sds" class="btn primary small" title="Karışım için 16 bölümlü GBF taslağı (PDF / Word)">GBF taslağı</button>
+    <button type="button" id="mix-label" class="btn primary small" title="Karışım için yazdırılabilir SEA etiketi (PDF)">Etiket</button>
     <button type="button" id="mix-clear" class="btn ghost small">Temizle</button>
     <button type="button" class="btn ghost" data-close-dialog>Kapat</button>
   </div>

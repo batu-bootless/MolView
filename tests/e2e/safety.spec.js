@@ -130,6 +130,45 @@ describe('Güvenlik ve mevzuat', { timeout: 600000 }, () => {
     await win.evaluate(() => document.querySelectorAll('dialog[open]').forEach((d) => d.close()));
   });
 
+  it('karışım için tam 16 bölüm GBF (.docx) ve yazdırılabilir SEA etiketi (PDF)', async () => {
+    const { win, app } = ctx;
+    await search(win, 'benzen');
+    await waitForTitle(win, 'Benzen', 30000);
+    await idle(win);
+    await win.waitForSelector('#safety-card:not([hidden])');
+    await win.click('#safety-mixture');
+    await win.waitForSelector('#mixture-dialog[open]');
+    await win.fill('#mix-name', 'Deneme Karışımı');
+    await win.evaluate(() => { const d = document.querySelector('#mixture-dialog .mix-manual'); if (d) d.open = true; });
+    await win.fill('#mix-mname', 'Aşındırıcı madde');
+    await win.fill('#mix-mpct', '6');
+    await win.fill('#mix-mh', 'H314');
+    await win.click('#mix-madd');
+    await win.waitForSelector('#mix-result .ghs-row img', { timeout: 15000 });
+
+    // Karışım GBF taslağı (Word .docx) — 16 bölüm, karışım adıyla
+    const docxFile = path.join(tmp, 'karisim-gbf.docx');
+    await stubSave(app, docxFile);
+    await win.click('#mix-sds');
+    await win.waitForSelector('#sds-dialog[open]');
+    await win.click('#sds-word');
+    const docx = await waitFile(docxFile, 60000);
+    assert.equal(docx.toString('ascii', 0, 2), 'PK');
+    assert.ok(docx.includes(Buffer.from('word/document.xml')), 'document.xml içerir');
+    assert.ok(docx.includes(Buffer.from('Deneme Kar')), 'karışım adı belgede geçer'); // madde değil karışım modeli
+    assert.ok(docx.length > 3000, `docx boyu ${docx.length}`);
+
+    // Yazdırılabilir SEA etiketi (PDF)
+    const pdfFile = path.join(tmp, 'karisim-etiket.pdf');
+    await stubSave(app, pdfFile);
+    await win.click('#mix-label');
+    const pdf = await waitFile(pdfFile, 90000);
+    assert.equal(pdf.toString('ascii', 0, 5), '%PDF-');
+    assert.ok(pdf.length > 5000, `PDF boyu ${pdf.length}`);
+
+    await win.evaluate(() => document.querySelectorAll('dialog[open]').forEach((d) => d.close()));
+  });
+
   it('güvenlik ekranlarında yabancı marka adı yok', async () => {
     const { win } = ctx;
     await win.evaluate(() => document.querySelectorAll('dialog[open]').forEach((d) => d.close()));

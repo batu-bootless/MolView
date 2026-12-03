@@ -2668,8 +2668,20 @@
     if (!safetyRow) return;
     openSdsChoice();
   });
+  $('#safety-label').addEventListener('click', () => {
+    if (!safetyRow || !current) return;
+    const m = current.entry.meta;
+    const name = m.label || m.title || 'Madde';
+    genLabel(
+      { productName: name, identity: m.cid ? 'Bileşik no ' + m.cid : '', pics: safetyRow.pic || [], signal: M3D.Safety.signal(safetyRow.sig), h: safetyRow.h || [], p: safetyRow.p || [] },
+      safeName()
+    );
+  });
   function openSdsChoice() {
-    const model = sdsModel(safetyRow);
+    sdsChoiceFor(sdsModel(safetyRow), safeName());
+  }
+  // GBF (PDF/Word) seçim diyaloğu — hem madde hem karışım modeli için ortak
+  function sdsChoiceFor(model, baseName) {
     const dlg = $('#sds-dialog');
     $('#sds-name').textContent = model.name;
     dlg.returnValue = '';
@@ -2679,7 +2691,7 @@
       runSafetyTask('GBF taslağı (PDF)', async () => {
         const html = modelToHTML(model);
         if (desktop && desktop.exportPDF) {
-          const saved = await desktop.exportPDF(html, `${safeName()}-GBF-taslak.pdf`);
+          const saved = await desktop.exportPDF(html, `${baseName}-GBF-taslak.pdf`);
           return saved ? `GBF taslağı kaydedildi: ${saved}` : '';
         }
         const w = window.open('', '_blank');
@@ -2694,10 +2706,61 @@
       dlg.close();
       runSafetyTask('GBF taslağı (Word)', async () => {
         const bytes = M3D.Docx.build(model);
-        await saveOutput({ name: `${safeName()}-GBF-taslak.docx`, bytes, filterName: 'Word belgesi', ext: 'docx' });
+        await saveOutput({ name: `${baseName}-GBF-taslak.docx`, bytes, filterName: 'Word belgesi', ext: 'docx' });
         return 'GBF taslağı (Word) kaydedildi.';
       });
     };
+  }
+
+  // SEA uyumlu yazdırılabilir etiket (PDF). data: { productName, pics, signal, h, p, content, identity }
+  function labelHTML(data) {
+    const c = company();
+    const pics = (data.pics || []).map((p) => `<img src="assets/ghs/${p}.svg" alt="${esc(GHS_NAMES[p] || p)}">`).join('');
+    const hli = (data.h || []).map((code) => `<li><b>${esc(code)}</b> ${esc(hpH(code) || '')}</li>`).join('');
+    const pli = (data.p || []).map((code) => `<li><b>${esc(code)}</b> ${esc(hpP(code) || '')}</li>`).join('');
+    const sigClass = data.signal === 'Tehlike' ? 'danger' : 'warn';
+    const supplier = [c.name, c.addr, [c.phone && 'Tel: ' + c.phone, c.email].filter(Boolean).join(' · ')].filter(Boolean);
+    return `<!doctype html><html lang="tr"><head><meta charset="utf-8"><title>${esc(data.productName || 'Etiket')} — Etiket</title><style>
+      @page { size:A4; margin:12mm; }
+      body { font:10pt/1.4 'Segoe UI','IBM Plex Sans',Arial,sans-serif; color:#111; margin:0; }
+      .label { border:2.5px solid #111; border-radius:8px; padding:16px 18px; max-width:150mm; margin:0 auto; }
+      .prod { font-size:17pt; font-weight:700; margin:0 0 2px; } .ident { color:#444; font-size:9pt; margin:0 0 10px; }
+      .pics { display:flex; gap:8px; flex-wrap:wrap; margin:10px 0; } .pics img { width:60px; height:60px; }
+      .signal { display:inline-block; font-size:14pt; font-weight:800; letter-spacing:.06em; text-transform:uppercase; padding:4px 16px; border-radius:6px; }
+      .signal.danger { background:#f6dada; color:#b91c1c; } .signal.warn { background:#fdf0d5; color:#a16207; }
+      h3 { font-size:9.5pt; text-transform:uppercase; letter-spacing:.04em; color:#444; margin:14px 0 4px; }
+      ul { margin:4px 0; padding-left:16px; } li { margin:2px 0; font-size:9.5pt; }
+      .supplier { margin-top:14px; border-top:1px solid #bbb; padding-top:8px; font-size:9pt; color:#333; }
+      .content { margin-top:6px; font-size:10pt; }
+      .wm { margin-top:10px; font-size:7.5pt; color:#888; }
+    </style></head><body>
+      <div class="label">
+        <p class="prod">${esc(data.productName || 'Ürün')}</p>
+        ${data.identity ? `<p class="ident">${esc(data.identity)}</p>` : ''}
+        ${pics ? `<div class="pics">${pics}</div>` : ''}
+        ${data.signal ? `<p><span class="signal ${sigClass}">${esc(data.signal)}</span></p>` : ''}
+        ${hli ? `<h3>Zararlılık ifadeleri</h3><ul>${hli}</ul>` : ''}
+        ${pli ? `<h3>Önlem ifadeleri</h3><ul>${pli}</ul>` : ''}
+        ${data.content ? `<p class="content"><b>Net miktar:</b> ${esc(data.content)}</p>` : ''}
+        <div class="supplier"><b>Tedarikçi</b><br>${supplier.map(esc).join('<br>') || 'Şirket bilgileri Ayarlar’dan girilmeli.'}</div>
+        <p class="wm">Bu etiket MolView ile hesaplama yöntemine göre hazırlanmıştır; bağlayıcı değildir, yetkili kişi tarafından SEA/KKDİK’e göre doğrulanmalıdır.</p>
+      </div>
+    </body></html>`;
+  }
+  function genLabel(data, baseName) {
+    runSafetyTask('Etiket', async () => {
+      const html = labelHTML(data);
+      if (desktop && desktop.exportPDF) {
+        const saved = await desktop.exportPDF(html, `${baseName}-etiket.pdf`);
+        return saved ? `Etiket kaydedildi: ${saved}` : '';
+      }
+      const w = window.open('', '_blank');
+      if (!w) throw new Error('Açılır pencere engellendi.');
+      w.document.write(html);
+      w.document.close();
+      w.print();
+      return 'Yazdırma penceresinden “PDF olarak kaydet”i seçin.';
+    });
   }
 
   /* ---------- Depolama uyumluluğu aracı ---------- */
@@ -2931,6 +2994,111 @@
       mixComps = [];
       renderMixTable();
       renderMixResult();
+    });
+  function mixSlug(name) {
+    const map = { ç: 'c', ğ: 'g', ı: 'i', ö: 'o', ş: 's', ü: 'u' };
+    return (
+      String(name || 'karisim')
+        .trim()
+        .toLowerCase()
+        .replace(/[çğıöşü]/g, (x) => map[x] || x)
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-+|-+$/g, '')
+        .slice(0, 50) || 'karisim'
+    );
+  }
+  const mixName = () => ($('#mix-name') && $('#mix-name').value.trim()) || 'Karışım';
+  // Karışım için 16 bölüm GBF modeli (sdsModel ile aynı blok biçimi)
+  function sdsModelMix(name, comps, r) {
+    const c = company();
+    const todo = 'Doldurulacak';
+    const B = [];
+    const h2 = (t) => B.push({ type: 'h2', text: t });
+    const kv = (items) => B.push({ type: 'kv', items: items.map(([k, v]) => [k, v == null || v === '' ? todo : String(v)]) });
+    const par = (t) => B.push({ type: 'p', text: t });
+
+    h2('1. Madde / karışım ve şirket / iş sahibinin tanıtımı');
+    kv([['Ürün adı (karışım)', name], ['Ürün tipi', 'Karışım'], ['Önerilen kullanım', ''], ['Tedarikçi', c.name], ['Adres', c.addr], ['Telefon', c.phone], ['E-posta', c.email], ['Acil durum telefonu', c.emergency]]);
+
+    h2('2. Zararlılık tanımlaması');
+    kv([['Uyarı kelimesi', r.signalText || todo], ['Piktogramlar', r.pictograms.map((p) => GHS_NAMES[p] || p).join(', ')]]);
+    if (r.h.length) { par('Zararlılık ifadeleri:'); r.h.forEach((code) => par('• ' + code + ': ' + (hpH(code) || ''))); } else par('Zararlılık ifadesi: ' + todo);
+    if (r.p.length) { par('Önlem ifadeleri:'); r.p.forEach((code) => par('• ' + code + ': ' + (hpP(code) || ''))); }
+    par('Sınıflandırma, SEA/CLP hesaplama yöntemiyle bileşenlerin tehlike verilerinden türetilmiştir.');
+    if (r.notes && r.notes.length) r.notes.forEach((n) => par('Not: ' + n));
+
+    h2('3. Bileşim / içindekiler hakkında bilgi');
+    par('Karışımın bileşenleri ve kütlece konsantrasyonları:');
+    comps.forEach((comp) => par('• ' + comp.name + ' — %' + (comp.percent || 0) + ' — ' + (comp.h && comp.h.length ? comp.h.join(', ') : 'sınıflandırma verisi girilmedi')));
+    par('CAS/EC numaraları ve varsa özel konsantrasyon sınırları ' + todo.toLowerCase() + '.');
+
+    h2('4. İlk yardım önlemleri');
+    par('Genel: Şüphe duyulması veya belirti görülmesi halinde tıbbi yardım alınız.');
+    par('Soluma: Kişiyi temiz havaya çıkarınız; rahat nefes alabileceği konumda dinlendiriniz.');
+    par('Cilt: Kirlenmiş giysileri çıkarınız, cildi bol su ile yıkayınız.');
+    par('Göz: Birkaç dakika bol su ile dikkatlice durulayınız; kolaysa kontak lensleri çıkarınız.');
+    par('Yutma: Ağzı çalkalayınız, kusturmaya çalışmayınız, derhal Zehir Danışma Merkezini (' + c.emergency + ') arayınız.');
+
+    h2('5. Yangınla mücadele önlemleri');
+    kv([['Uygun söndürücüler', 'Köpük, kuru kimyasal toz, karbondioksit (CO₂)'], ['Özel tehlikeler', r.h.some((h) => /^H22/.test(h)) ? 'Alevlenir bileşen içerebilir' : todo]]);
+
+    h2('6. Kaza sonucu yayılmaya karşı önlemler');
+    par('Ateşleme kaynaklarını uzaklaştırınız, ortamı havalandırınız, kişisel koruyucu ekipman kullanınız.');
+    par('Dökülen madde emici (kum, vermikülit) ile toplanmalı ve mevzuata uygun bertaraf edilmelidir.' + (r.h.some((h) => /^H41/.test(h)) ? ' Karışım sucul ortam için tehlikelidir; çevreye yayılmasını önleyiniz.' : ' Kanalizasyona ve çevreye verilmesini önleyiniz.'));
+
+    h2('7. Elleçleme ve depolama');
+    par('Elleçleme: İyi havalandırılan alanda çalışınız; göz, cilt ve giysi temasından kaçınınız.');
+    par('Depolama: Kabı sıkıca kapalı; serin, kuru, iyi havalandırılan yerde saklayınız.');
+
+    h2('8. Maruz kalma kontrolleri / kişisel korunma');
+    kv([['Mesleki maruz kalma sınır değeri', ''], ['Solunum koruması', 'Yetersiz havalandırmada uygun maske'], ['El koruması', 'Dirençli koruyucu eldiven'], ['Göz koruması', 'Koruyucu gözlük / yüz siperi']]);
+
+    h2('9. Fiziksel ve kimyasal özellikler');
+    kv([['Görünüm', ''], ['Koku', ''], ['pH', ''], ['Parlama noktası', ''], ['Yoğunluk', ''], ['Suda çözünürlük', '']]);
+
+    h2('10. Kararlılık ve tepkime');
+    par('Kararlılık: Önerilen koşullarda kararlıdır.');
+    par('Kaçınılması gereken durumlar/maddeler: ' + todo + '. Bileşenlerin birbiriyle ve diğer maddelerle uyumluluğu denetlenmelidir.');
+
+    h2('11. Toksikolojik bilgiler');
+    const tox = r.h.filter((h) => /^H3/.test(h));
+    if (tox.length) tox.forEach((h) => par('• ' + h + ': ' + (hpH(h) || ''))); else par(todo);
+
+    h2('12. Ekolojik bilgiler');
+    const eco = r.h.filter((h) => /^H4/.test(h));
+    if (eco.length) eco.forEach((h) => par('• ' + h + ': ' + (hpH(h) || ''))); else par('Çevresel zararlılık ifadesi türetilmedi. ' + todo);
+
+    h2('13. Bertaraf etme bilgileri');
+    par('Atıklar ve kaplar, atık yönetimi mevzuatına uygun olarak lisanslı tesislerde bertaraf edilmelidir (P501).');
+
+    h2('14. Taşımacılık bilgileri');
+    kv([['UN numarası', ''], ['Taşıma tehlike sınıfı', ''], ['Uygun sevkiyat adı', ''], ['Ambalaj grubu', '']]);
+    par('Karışımın taşıma sınıflandırması bileşenlerine ve biçimine göre ayrıca belirlenmelidir.');
+
+    h2('15. Mevzuat bilgileri');
+    par('Bileşenlerin REACH/KKDİK kaydı, SVHC ve Ek XVII durumu tek tek denetlenmelidir. ' + todo);
+
+    h2('16. Diğer bilgiler');
+    par('Bu güvenlik bilgi formu taslağı, karışım bileşenlerinin tehlike verilerinden SEA/CLP hesaplama yöntemiyle hazırlanmıştır. Taslaktır ve bağlayıcı değildir; yetkili kişi tarafından tamamlanmalı ve onaylanmalıdır.');
+    if (r.h.length) { par('Kullanılan zararlılık ifadelerinin tam metni:'); r.h.forEach((code) => par(code + ': ' + (hpH(code) || ''))); }
+
+    return { title: `Güvenlik Bilgi Formu (taslak) — ${name}`, name, blocks: B };
+  }
+  const mixSdsBtn = $('#mix-sds');
+  if (mixSdsBtn)
+    mixSdsBtn.addEventListener('click', () => {
+      if (!mixClassifier) return toast('Sınıflandırma kuralları yüklenemedi.', 'error');
+      if (!mixComps.some((x) => x.percent > 0)) return toast('Önce bileşen ve yüzde girin.', 'error');
+      const r = mixClassifier.classify(mixComps);
+      sdsChoiceFor(sdsModelMix(mixName(), mixComps, r), mixSlug(mixName()));
+    });
+  const mixLabelBtn = $('#mix-label');
+  if (mixLabelBtn)
+    mixLabelBtn.addEventListener('click', () => {
+      if (!mixClassifier) return toast('Sınıflandırma kuralları yüklenemedi.', 'error');
+      if (!mixComps.some((x) => x.percent > 0)) return toast('Önce bileşen ve yüzde girin.', 'error');
+      const r = mixClassifier.classify(mixComps);
+      genLabel({ productName: mixName(), pics: r.pictograms, signal: r.signalText, h: r.h, p: r.p }, mixSlug(mixName()));
     });
 
   /* ---------- Toplu analiz tablosu ---------- */
