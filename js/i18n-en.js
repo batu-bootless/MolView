@@ -46,8 +46,8 @@
     'Kısmi yüke göre renklendir': 'Colour by partial charge',
     /* --- Gerçek kristal yapısı (COD) --- */
     'Gerçek kristal yapısı': 'Real crystal structure',
-    'Bu bileşik için deneysel kristal yapıyı (CIF) çevrimiçi getirir ve gösterir':
-      'Fetches and shows the experimental crystal structure (CIF) for this compound online',
+    'Bu bileşik için deneysel kristal yapıyı (CIF) getirir ve gösterir':
+      'Fetches and shows the experimental crystal structure (CIF) for this compound',
     'Getiriliyor…': 'Fetching…',
     'Deneysel kristal yapısı aranıyor…': 'Searching for the experimental crystal structure…',
     'Deneysel kristal yapısı yüklendi.': 'Experimental crystal structure loaded.',
@@ -60,6 +60,7 @@
     'İnternet bağlantısı yok ya da kristal yapı veritabanına ulaşılamadı.':
       'No internet connection, or the crystal structure database is unreachable.',
     'Kristal yapı araması başarısız oldu.': 'The crystal structure search failed.',
+    'Kristal yapı dosyası indirilemedi.': 'The crystal structure file could not be downloaded.',
     /* --- Sahne, görünüm geçişi, araç çubuğu --- */
     '3B molekül görüntüleyici': '3D molecule viewer', 'Görünüm türü': 'View type', '3B': '3D', '2B formül': '2D formula', '3B + 2B': '3D + 2D', Çiz: 'Draw',
     'Molekül çizim tahtası': 'Molecule drawing board',
@@ -265,6 +266,36 @@
     'Lektinler ve karbonhidrat bağlayanlar': 'Lectins and carbohydrate-binding proteins', 'Floresan proteinler': 'Fluorescent proteins', 'Bağışıklık sistemi proteinleri': 'Immune system proteins',
     'Hormonlar ve büyüme faktörleri': 'Hormones and growth factors', Metaloproteinler: 'Metalloproteins', 'Fotosentez proteinleri': 'Photosynthesis proteins', 'İnhibitörlü enzim kompleksleri': 'Enzyme–inhibitor complexes',
     'Bakteri proteinleri': 'Bacterial proteins', 'İnsan enzimleri': 'Human enzymes', 'Diğer ve deneysel ilaçlar': 'Other and experimental drugs',
+    /* --- QA: eksik çeviriler (tam ekran denetimi) --- */
+    "(rapor ve GBF taslaklarında kullanılır)": "(used in report and SDS drafts)",
+    "Değerler tek izotoplu (monoizotopik) kütleye göre hesaplanır; cihaz ve iyonlaşma koşullarına göre değişebilir.": "Values are computed from the monoisotopic mass; they may vary with the instrument and ionization conditions.",
+    "Görünen (süzülmüş) satırlar, hesaplanan sütunlarla birlikte kaydedilir.": "The visible (filtered) rows are saved together with the computed columns.",
+    "Her satıra bir SMILES, molekül adı ya da bileşik numarası yazın.": "Enter one SMILES, molecule name or compound number per line.",
+    "Sahnedeki ve aşağıya yazdığınız maddelerin birlikte depolanabilirliği, GHS sınıfları ve yaygın ayrım kurallarına göre denetlenir. Sonuç bağlayıcı değildir; yerel mevzuat ve GBF esas alınmalıdır.": "The co-storage compatibility of the substances in the scene and those you enter below is checked against GHS classes and common segregation rules. The result is not binding; local regulations and the SDS must be taken as the basis.",
+    "Türkçe": "Turkish",
+    "Veriler kamuya açık resmî listelerden derlenmiştir ve bilgi amaçlıdır; bağlayıcı sınıflandırma için güncel resmî listelerle ve güvenlik bilgi formuyla doğrulayınız.": "The data is compiled from publicly available official lists and is for information only; for a binding classification, verify against the current official lists and the safety data sheet.",
+    "için 16 bölümlü GBF taslağı oluşturulur. Veriden ve önlem ifadelerinden doldurulabilen alanlar yazılır; kalanlar “Doldurulacak” olarak işaretlenir. Taslaktır; yetkili kişi tamamlamalı ve onaylamalıdır.": "— a 16-section SDS draft is created. Fields that can be filled from the data and precautionary statements are written in; the rest are marked “To be completed”. This is a draft; a competent person must complete and approve it.",
+    "114 (Ulusal Zehir Danışma Merkezi)": "114 (National Poison Advisory Center)",
+    "Açık küçük molekülü ligand olarak kullan": "Use the open small molecule as the ligand",
+    "CSV, Excel veya SDF dosyası aç": "Open a CSV, Excel or SDF file",
+    "Görüntüleyicide açık proteini reseptör olarak kullan": "Use the protein open in the viewer as the receptor",
+    "Güvenlik bilgi formu taslağı (PDF / Word)": "Safety data sheet draft (PDF / Word)",
+    "Hazır süzgeç": "Preset filter",
+    "Her satıra bir SMILES ya da ad yapıştır": "Paste one SMILES or name per line",
+    "Hesaplayıcı": "Calculator",
+    "Kenetlenme 3B görünümü": "Docking 3D view",
+    "Kutuyu reseptörün tamamına ortala": "Center the box on the whole receptor",
+    "Molekülün ekran görüntüsü": "Screenshot of the molecule",
+    "PDB dosyası aç": "Open a PDB file",
+    "Sahnedeki/listelenen maddelerin birlikte depolanabilirliği": "Co-storage compatibility of the substances in the scene / listed",
+    "Toplu molekül analizi: CSV/Excel/SDF içe aktar, özellik hesapla, süz": "Batch molecule analysis: import CSV/Excel/SDF, compute properties, filter",
+    "Yüksek titizlik daha iyi sonuç ama daha yavaş": "Higher exhaustiveness gives better results but is slower",
+    "Özellikleri hesapla (ilaç benzerliği, uyarılar, çözünürlük)": "Compute properties (drug-likeness, alerts, solubility)",
+    "Şirket logolu madde uygunluk raporu (PDF)": "Substance compliance report with company logo (PDF)",
+    "CC(=O)Oc1ccccc1C(=O)O ya da ibuprofen": "CC(=O)Oc1ccccc1C(=O)O or ibuprofen",
+    "CSV, Excel, SDF ya da PDF olarak kaydet": "Save as CSV, Excel, SDF or PDF",
+    "SMILES ya da ad gir": "Enter SMILES or name",
+    "Tabloyu temizle": "Clear the table",
   };
 
   // Kalıplar: sırayla uygulanır (yalnızca birebir eşleşme yoksa)

@@ -1,3 +1,12 @@
+## MolView 0.17.2
+
+**Küçük düzeltmeler ve İngilizce arayüzün tamamlanması**
+- **İngilizce arayüz:** İngilizce dil seçiliyken Türkçe kalan metinler çevrildi — araç ipuçları (ör. "Hesaplayıcı", "Molekülün ekran görüntüsü", dosya açma ve kenetlenme düğmeleri), güvenlik/depolama ve kütle spektrumu bilgi notları, toplu analiz ve GBF taslağı açıklamaları, dil seçimindeki "Türkçe" etiketi ve birkaç giriş yer tutucusu. Böylece İngilizce arayüzde Türkçe metin kalmıyor.
+- **Kristal birim hücre:** Deneysel kristal yapılarda hücre içeriği üretilirken, hücre sınırındaki (≈0 / ≈1 kesirsel koordinat) atomların tekilleştirilmesi sağlamlaştırıldı; sınır atomları tutarlı biçimde tamamlanıp çakışan kopyalar önleniyor.
+
+Not: Bu sürüm 0.17.1 ile aynı özellikleri taşır; yalnızca arayüz çevirilerini tamamlar ve kristal gösterimini biraz daha sağlamlaştırır.
+
+### 0.17.1'deki yenilikler
 ## MolView 0.17.1
 
 **Gerçek kristal yapılar: çevrimdışı paket + doğru birim hücre gösterimi**

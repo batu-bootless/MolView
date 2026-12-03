@@ -466,7 +466,7 @@
         </details>` : ''}
         ${M3D.COD && M3D.COD.candidate(info) && !m.crystal && entry.format !== 'cif' ? `
         <div class="info-actions">
-          <button type="button" class="btn ghost small" data-crystal title="Bu bileşik için deneysel kristal yapıyı (CIF) çevrimiçi getirir ve gösterir">Gerçek kristal yapısı</button>
+          <button type="button" class="btn ghost small" data-crystal title="Bu bileşik için deneysel kristal yapıyı (CIF) getirir ve gösterir">Gerçek kristal yapısı</button>
         </div>
         <div id="crystal-result" class="qm-result" hidden></div>` : ''}
         ${m.crystal ? `<div class="qm-result"><div class="qm-head">Deneysel kristal yapısı</div><table class="qm-table">

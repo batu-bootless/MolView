@@ -280,9 +280,8 @@
     const compiled = ops.map((op) => op.split(',').map(parseSymComponent));
     const tol = 2e-3;
     const wrap = (v) => {
-      let w = ((v % 1) + 1) % 1;
-      if (w > 1 - tol) w -= 1;
-      if (w < 0) w += 1;
+      let w = v - Math.floor(v); // [0,1)
+      if (w > 1 - tol || w < tol) w = 0; // hücre kenarı (≈0 veya ≈1) → 0: tekilleştirme tutarlı
       return w;
     };
     const seen = new Set();
