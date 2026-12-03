@@ -60,12 +60,16 @@ const COMPOUNDS = [
 // Güvenlik süzgeci: ada göre patlayıcı/silah anahtar kelimelerini ele (ekstra önlem)
 const BLOCK = /perklorat|perchlor|azid|azide|patlay|explos|fulmin|nitrogliser|sarin|tabun|vx|iperit|mustard|fosgen|phosgen/i;
 
+// Hızlı başarısızlık: sunucu yanıt vermiyorsa bağlantıyı 10 sn'de, isteği 25 sn'de kes ve
+// yalnızca bir kez yinele. Böylece kaynak kısmen yavaş/kapalıyken bile tüm liste CI'nın
+// zaman bütçesi (20 dk) içinde bitip erişilebilen kayıtları paketleyebilir.
+const CURL = ['--connect-timeout', '10', '--retry', '1', '--retry-delay', '2', '--max-time', '25'];
 function curlJSON(url) {
-  const out = execFileSync('curl', ['-sSL', '--retry', '3', '--max-time', '60', url], { encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 });
+  const out = execFileSync('curl', ['-sSL', ...CURL, url], { encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 });
   return JSON.parse(out);
 }
 function curlText(url) {
-  return execFileSync('curl', ['-sSL', '--retry', '3', '--max-time', '60', url], { encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 });
+  return execFileSync('curl', ['-sSL', ...CURL, url], { encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 });
 }
 
 function main() {

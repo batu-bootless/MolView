@@ -38,6 +38,12 @@ function main() {
     records[formula] = { id: meta.id || null, name: meta.name || null, cif };
     n++;
   }
+  if (n === 0) {
+    // Hiç CIF indirilememiş (ör. kaynak kesintisi). Boş/yanıltıcı paket yazma; mevcut
+    // paket varsa dokunma. Özellik çevrimiçi yola düşer.
+    console.log(`Önbellekte kristal yok (${CACHE}); cod.pak yazılmadı.`);
+    return;
+  }
   fs.mkdirSync(path.dirname(OUT), { recursive: true });
   fs.writeFileSync(OUT, JSON.stringify({ built: new Date().toISOString().slice(0, 10), records }));
   const kb = Math.round(fs.statSync(OUT).size / 1024);
