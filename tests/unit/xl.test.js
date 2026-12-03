@@ -102,12 +102,15 @@ describe('Genişletilmiş kütüphane', () => {
     const normalizeKey = (s) => String(s).toLocaleLowerCase('tr').replace(/ı/g, 'i').normalize('NFD').replace(/[̀-ͯ]/g, '').trim();
     const X = await globalThis.M3D.XLData.load({ readPack: async (n) => readPak(n), normalizeKey, english: true });
     assert.equal(X.total, meta.total);
+    // Gezinme (CID/ad/satır) açılıştan hemen sonra çalışır; ada göre arama dizini arka planda kurulur.
     for (const i of [0, 1, 12345, meta.total - 1]) {
       assert.equal(X.rowOf(names[i][0]), i);
       assert.equal(X.cid(i), names[i][0]);
       assert.equal(X.name(i), names[i][1]);
     }
     assert.equal(X.rowOf(1), -1); // çekirdek kütüphanedeki ya da olmayan CID
+    // Arama dizini tamamlanana kadar bekle (ada göre arama/süzgeç için)
+    while (!X.searchReady) await new Promise((r) => setTimeout(r, 20));
     const smil = names.findIndex((r) => r[0] === 91439);
     assert.ok(smil >= 0, 'Smilagenin (CID 91439) genişletilmiş kütüphanede');
     assert.equal(X.findName('smilagenin'), smil);

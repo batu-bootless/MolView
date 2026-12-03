@@ -1,3 +1,14 @@
+## MolView 0.18.4
+
+**3 milyon moleküllük kütüphane artık açılışta anında hazır**
+Genişletilmiş kütüphane (3 milyondan fazla molekül) yüklenirken uygulama uzun süre bekletiyordu. Yükleme yeniden düzenlendi:
+
+- **Anında gezinme:** Kütüphane adları ve yapıları okunur okunmaz liste gezilebilir, molekül açılabilir; ada göre arama için gereken dizin artık açılışı bekletmeden **arka planda** kurulur. Kütüphane sayacı, dizin kurulurken kısa bir "arama dizini %…" bilgisi gösterir ve biter bitmez kaybolur. Dizin dolana kadar yapılan arama o ana kadar hazırlanan kısımda çalışır, dizin tamamlandığında tüm kütüphaneyi kapsar.
+- **Daha hızlı ad normalleştirme:** Adların aranabilir biçime çevrilmesi, yalnızca ASCII karakter içeren adlar (kütüphanenin büyük çoğunluğu) için hızlı bir yola alındı; Türkçe/aksanlı adlarda sonuç birebir aynı kalır. Bu sayede dizin kurulumu belirgin biçimde kısaldı.
+
+Kütüphane tümüyle çevrimdışı çalışmaya devam eder; bu değişiklik yalnızca yükleme/erişim hızını artırır, veriyi değiştirmez.
+
+### 0.18.3'teki yenilikler
 ## MolView 0.18.3
 
 **SEA etiketinde madde yapısı**

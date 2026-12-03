@@ -21,7 +21,7 @@
   const tick = () => new Promise((r) => setTimeout(r, 0));
   const SECTION_MIN = 6; // bu kadar ya da daha çok grubu olan sınıflar tek başlık altında toplanır
 
-  async function load({ readPack, normalizeKey, english = false, onProgress = null }) {
+  async function load({ readPack, normalizeKey, english = false, onProgress = null, onIndex = null }) {
     const meta = await readPack('xl');
     if (!meta || meta.v !== 3 || !Array.isArray(meta.groups) || !Array.isArray(meta.classes)) return null;
     const N = meta.total;
@@ -29,9 +29,7 @@
     if (onProgress) onProgress(0, N);
     const cids = new Int32Array(N);
     const tr = new Array(N);
-    const norm = new Array(N);
     const en = english ? new Array(N) : null;
-    const normEn = english ? new Array(N) : null;
 
     // Parçalar önden birkaç tane birden indirilir (ağ gecikmesi), sırayla işlenir
     const AHEAD = 3;
@@ -47,11 +45,7 @@
         const p = part[j];
         cids[row] = p[0];
         tr[row] = p[1];
-        norm[row] = normalizeKey(p[1]);
-        if (en) {
-          en[row] = p[2] || p[1];
-          normEn[row] = p[2] ? normalizeKey(p[2]) : norm[row];
-        }
+        if (en) en[row] = p[2] || p[1];
         if ((j & 8191) === 8191) await tick();
       }
       if (onProgress) onProgress(row, N);
@@ -88,10 +82,24 @@
       start += g.n;
     }
 
+    // Arama dizini (normalize edilmiş adlar) açılışı bloke etmesin diye arka planda, parça parça kurulur.
+    // Kütüphanenin tamamı (ad/CID/yapı) hemen gezilebilir ve açılabilir; ada göre arama dizin doldukça
+    // kapsamlı hâle gelir (dizin kurulurken yapılan arama, o ana kadar dizinlenmiş kısımda yapılır).
+    const norm = new Array(N);
+    const normEn = english ? new Array(N) : null;
+    let indexed = 0; // dizini kurulmuş satır sayısı
     let names = null; // normalize ad → satır (ilk aramada kurulur)
+    let namesAt = -1; // names Map'inin kurulduğu andaki indexed değeri
+
     const X = {
       total: N,
       groups,
+      get indexed() {
+        return indexed;
+      },
+      get searchReady() {
+        return indexed >= N;
+      },
       cid: (row) => cids[row],
       name: (row) => tr[row],
       display: (row) => (en ? en[row] : tr[row]),
@@ -110,10 +118,11 @@
       },
       has: (cid) => X.rowOf(cid) >= 0,
       findName(n) {
-        if (!names) {
+        if (!names || namesAt !== indexed) {
           names = new Map();
-          for (let i = 0; i < N; i++) if (!names.has(norm[i])) names.set(norm[i], i);
-          if (normEn) for (let i = 0; i < N; i++) if (!names.has(normEn[i])) names.set(normEn[i], i);
+          for (let i = 0; i < indexed; i++) if (!names.has(norm[i])) names.set(norm[i], i);
+          if (normEn) for (let i = 0; i < indexed; i++) if (!names.has(normEn[i])) names.set(normEn[i], i);
+          namesAt = indexed;
         }
         const r = names.get(n);
         return r === undefined ? -1 : r;
@@ -121,13 +130,14 @@
       /**
        * Süzgeç: başı eşleşenler ve içinde geçenler (en çok `limit` satır), toplam sayılarla.
        * count: false → listeler dolunca durur (öneriler için hızlı); contains: false → yalnızca baştan eşleşme.
+       * Dizin henüz kurulmadıysa yalnızca dizinlenmiş satırlarda arar.
        */
       scan(n, limit = 300, { count = true, contains: wantContains = true } = {}) {
         const starts = [];
         const contains = [];
         let nStarts = 0;
         let nContains = 0;
-        for (let i = 0; i < N; i++) {
+        for (let i = 0; i < indexed; i++) {
           if (!count && starts.length >= limit && (!wantContains || contains.length >= limit)) break;
           let k = norm[i].indexOf(n);
           if (normEn && k !== 0) {
@@ -142,7 +152,26 @@
         }
         return { starts, contains, nStarts, nContains };
       },
+      // Arama dizinini arka planda kurar; onIndex(done, total) ile ilerleme bildirir.
+      async buildIndex(onIndex) {
+        for (let i = indexed; i < N; i++) {
+          const nk = normalizeKey(tr[i]);
+          norm[i] = nk;
+          if (normEn) normEn[i] = en[i] === tr[i] ? nk : normalizeKey(en[i]);
+          if ((i & 16383) === 16383) {
+            indexed = i + 1;
+            if (onIndex) onIndex(indexed, N);
+            await tick();
+          }
+        }
+        indexed = N;
+        names = null; // tam dizinle yeniden kurulsun
+        namesAt = -1;
+        if (onIndex) onIndex(N, N);
+      },
     };
+    // Dizini arka planda kurmaya başla (await edilmez: kütüphane hemen döner).
+    X.buildIndex(onIndex);
     return X;
   }
 

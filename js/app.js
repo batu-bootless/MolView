@@ -1579,8 +1579,13 @@
     const progress = (done, total) => {
       counter.textContent = `${num(LIB_INDEX.length, 0)} yapı · +${num(total / 1e6, 2)} milyon yükleniyor %${Math.floor((100 * done) / total)}`;
     };
+    // Arama dizini arka planda kurulurken kütüphane gezilebilir; sayaç dizin ilerlemesini gösterir.
+    const indexProgress = (done, total) => {
+      const base = num(libCount(), 0);
+      counter.textContent = done >= total ? `${base} yapı` : `${base} yapı · arama dizini %${Math.floor((100 * done) / total)}`;
+    };
     try {
-      X = await M3D.XLData.load({ readPack: Sources.readPack, normalizeKey: Sources.normalizeKey, english: EN, onProgress: progress });
+      X = await M3D.XLData.load({ readPack: Sources.readPack, normalizeKey: Sources.normalizeKey, english: EN, onProgress: progress, onIndex: indexProgress });
     } catch (e) {
       console.warn('Genişletilmiş kütüphane yüklenemedi:', e);
     }
