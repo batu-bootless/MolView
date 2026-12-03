@@ -194,6 +194,7 @@ describe('Güvenlik ve mevzuat', { timeout: 600000 }, () => {
     const lbl = await grab('#safety-label');
     assert.ok(lbl.includes('data:image/svg'), 'etiket gömülü piktogram içerir');
     assert.ok(!/assets\/ghs/.test(lbl), 'etikette göreli assets/ghs yolu kalmamalı');
+    assert.ok(lbl.includes('lstruct') && lbl.includes('<svg'), 'madde etiketinde sağ üstte 2B yapı var');
   });
 
   it('güvenlik ekranlarında yabancı marka adı yok', async () => {

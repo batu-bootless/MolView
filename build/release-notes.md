@@ -1,3 +1,9 @@
+## MolView 0.18.3
+
+**SEA etiketinde madde yapısı**
+Tek madde için hazırlanan yazdırılabilir SEA etiketinde, sağ üstteki boş alana maddenin **2 boyutlu (çizgi-bağ) yapısı** yerleştirildi. Ürün adı, piktogramlar ve uyarı kelimesi solda; molekül yapısı sağ üstte çerçeveli bir kutuda görünür. Karışım etiketinde tek bir yapı olmadığından bu alan yer kaplamaz.
+
+### 0.18.2'deki yenilikler
 ## MolView 0.18.2
 
 **Rapor ve etiket şablonlarında görsel düzeltmeleri**

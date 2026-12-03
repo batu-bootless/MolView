@@ -2699,12 +2699,13 @@
     if (!safetyRow) return;
     openSdsChoice();
   });
-  $('#safety-label').addEventListener('click', () => {
+  $('#safety-label').addEventListener('click', async () => {
     if (!safetyRow || !current) return;
     const m = current.entry.meta;
     const name = m.label || m.title || 'Madde';
+    const structure = await moleculeSVG(current.entry, '');
     genLabel(
-      { productName: name, identity: m.cid ? 'Bileşik no ' + m.cid : '', pics: safetyRow.pic || [], signal: M3D.Safety.signal(safetyRow.sig), h: safetyRow.h || [], p: safetyRow.p || [] },
+      { productName: name, identity: m.cid ? 'Bileşik no ' + m.cid : '', pics: safetyRow.pic || [], signal: M3D.Safety.signal(safetyRow.sig), h: safetyRow.h || [], p: safetyRow.p || [], structure },
       safeName()
     );
   });
@@ -2755,6 +2756,9 @@
       @page { size:A4; margin:12mm; }
       body { font:10pt/1.4 'Segoe UI','IBM Plex Sans',Arial,sans-serif; color:#111; margin:0; }
       .label { border:2.5px solid #111; border-radius:8px; padding:16px 18px; max-width:150mm; margin:0 auto; }
+      .lhead { display:flex; justify-content:space-between; align-items:flex-start; gap:14px; }
+      .lmain { flex:1 1 auto; min-width:0; } .lstruct { flex:0 0 42mm; box-sizing:border-box; border:1px solid #d8d8d8; border-radius:6px; padding:6px; text-align:center; }
+      .lstruct svg { display:block; width:100%; height:auto; max-height:38mm; } .scap { font-size:8pt; color:#777; margin-top:2px; }
       .prod { font-size:17pt; font-weight:700; margin:0 0 2px; } .ident { color:#444; font-size:9pt; margin:0 0 10px; }
       .pics { display:flex; gap:8px; flex-wrap:wrap; margin:10px 0; } .pics img { width:60px; height:60px; }
       .signal { display:inline-block; font-size:14pt; font-weight:800; letter-spacing:.06em; text-transform:uppercase; padding:4px 16px; border-radius:6px; }
@@ -2766,10 +2770,15 @@
       .wm { margin-top:10px; font-size:7.5pt; color:#888; }
     </style></head><body>
       <div class="label">
-        <p class="prod">${esc(data.productName || 'Ürün')}</p>
-        ${data.identity ? `<p class="ident">${esc(data.identity)}</p>` : ''}
-        ${pics ? `<div class="pics">${pics}</div>` : ''}
-        ${data.signal ? `<p><span class="signal ${sigClass}">${esc(data.signal)}</span></p>` : ''}
+        <div class="lhead">
+          <div class="lmain">
+            <p class="prod">${esc(data.productName || 'Ürün')}</p>
+            ${data.identity ? `<p class="ident">${esc(data.identity)}</p>` : ''}
+            ${pics ? `<div class="pics">${pics}</div>` : ''}
+            ${data.signal ? `<p><span class="signal ${sigClass}">${esc(data.signal)}</span></p>` : ''}
+          </div>
+          ${data.structure ? `<div class="lstruct">${data.structure}<div class="scap">Çizgi-bağ gösterimi</div></div>` : ''}
+        </div>
         ${hli ? `<h3>Zararlılık ifadeleri</h3><ul>${hli}</ul>` : ''}
         ${pli ? `<h3>Önlem ifadeleri</h3><ul>${pli}</ul>` : ''}
         ${data.content ? `<p class="content"><b>Net miktar:</b> ${esc(data.content)}</p>` : ''}
