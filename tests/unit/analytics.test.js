@@ -32,6 +32,22 @@ describe('Analitik ve hesaplayıcılar', () => {
     assert.ok(b2 && b2.rel > 90, `Br M+2 ${b2 && b2.rel}`);
   });
 
+  it('iyon deseni: seçilen iyonun m/z zarfı ve çok yüklü aralık', () => {
+    // [M+H]⁺ monoizotopik m/z (elektron düzeltmeli)
+    const mh = A.ionPattern('C8H10N4O2', 'M+H');
+    assert.ok(Math.abs(mh[0].mz - 195.0877) < 0.002, `[M+H]+ ${mh[0].mz}`);
+    // [M+2H]²⁺: ardışık izotop aralığı 1/z ≈ 0.5
+    const m2 = A.ionPattern('C8H10N4O2', 'M+2H');
+    assert.ok(m2.length >= 2 && Math.abs(m2[1].mz - m2[0].mz - 0.5) < 0.05, `2+ aralık ${m2[1] && (m2[1].mz - m2[0].mz)}`);
+    // Klor M+2 imzası iyon deseninde de korunur
+    const cl = A.ionPattern('C6H5Cl', 'M');
+    const cm2 = cl.find((d) => Math.abs(d.mz - 113.99) < 0.2);
+    assert.ok(cm2 && cm2.rel > 28 && cm2.rel < 36, `Cl M+2 ${cm2 && cm2.rel}`);
+    // availableIons: H içermeyen formülde [M–H]⁻ elenir, içeren formülde kalır
+    assert.ok(!A.availableIons('CCl4').some((i) => i.key === 'M-H'), '[M–H]⁻ H’siz formülde elenmeli');
+    assert.ok(A.availableIons('C6H6').some((i) => i.key === 'M-H'), '[M–H]⁻ H’li formülde olmalı');
+  });
+
   it('addükt m/z ve ppm', () => {
     const add = A.adducts(194.0804);
     const mh = add.find((a) => a.name.includes('M+H]⁺'));

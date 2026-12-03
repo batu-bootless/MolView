@@ -186,6 +186,8 @@
     'Toplu molekül analizi': 'Batch molecule analysis', 'CSV, Excel (.xlsx) ya da SDF dosyası içe aktarın; molekül listesini işleyip süzün.': 'Import a CSV, Excel (.xlsx) or SDF file; process and filter the molecule list.',
     'Analitik (kütle spektrumu)': 'Analytics (mass spectrum)', 'Monoizotopik kütle': 'Monoisotopic mass', 'Ortalama kütle': 'Average mass',
     'İzotop deseni': 'Isotope pattern', 'Addükt iyonları (m/z)': 'Adduct ions (m/z)', 'Ölçülen m/z': 'Measured m/z',
+    'İzotop deseni (kütle spektrumu)': 'Isotope pattern (mass spectrum)', 'İyon': 'Ion', 'bağıl bolluk': 'relative abundance',
+    'baz pik': 'base peak', 'Moleküler iyon [M]⁺•': 'Molecular ion [M]⁺•', 'Monoizotopik pik': 'Monoisotopic peak', 'İzotop': 'Isotope',
     'Laboratuvar hesaplayıcıları': 'Lab calculators', Molarite: 'Molarity', Seyreltme: 'Dilution', Tampon: 'Buffer', Verim: 'Yield', Saflık: 'Purity',
     /* --- Kenetlenme --- */
     Kenetlenme: 'Docking', 'Moleküler kenetlenme': 'Molecular docking', 'Reseptör (protein)': 'Receptor (protein)', 'Ligand (küçük molekül)': 'Ligand (small molecule)',

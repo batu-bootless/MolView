@@ -24,6 +24,37 @@ describe('Analitik ve hesaplayıcılar', { timeout: 300000 }, () => {
     assert.ok(bars >= 2, 'izotop çubukları');
   });
 
+  it('kütle spektrumu etkileşimli: iyon seçici, pikler ve detay', async () => {
+    const { win } = ctx;
+    await win.waitForSelector('#ms-chart-wrap .ms-peak', { state: 'attached' });
+    const ions = await win.$$eval('#ms-ion option', (o) => o.map((x) => x.value));
+    assert.ok(ions.includes('M') && ions.includes('M+H'), `iyon türleri ${ions}`);
+    // Ana grafik izotop desenidir; birleşik "Tüm addüktler" görünümü yok
+    assert.ok(!ions.includes('ALL'), 'ALL seçeneği kaldırıldı');
+    const peaks = await win.$$eval('#ms-chart-wrap .ms-peak', (l) => l.length);
+    assert.ok(peaks >= 2, `pik ${peaks}`);
+    const detail0 = await win.textContent('#ms-detail');
+    assert.match(detail0, /m\/z/, 'detay m/z');
+    // [M+H]⁺ seçilince zarf kayar: baz pik etiketi 195 olur
+    await win.selectOption('#ms-ion', 'M+H');
+    await win.waitForFunction(
+      () => [...document.querySelectorAll('#ms-chart-wrap .ms-peaklabel')].map((x) => x.textContent).includes('195'),
+      null,
+      { timeout: 3000 }
+    );
+    // Addükt seçilebilir: [M+Na]⁺ → izotop deseni kayar, detay m/z 217
+    await win.selectOption('#ms-ion', 'M+Na');
+    await win.waitForFunction(
+      () => /217/.test(document.querySelector('#ms-detail').textContent),
+      null,
+      { timeout: 3000 }
+    );
+    // bir piki tıkla → detay güncellenir (m/z içerir)
+    await win.click('#ms-chart-wrap .ms-peak-hit');
+    const detail1 = await win.textContent('#ms-detail');
+    assert.match(detail1, /m\/z/, 'tıklamadan sonra detay');
+  });
+
   it('ppm hatası hesaplanır', async () => {
     const { win } = ctx;
     await win.fill('#ppm-measured', '195.0885');

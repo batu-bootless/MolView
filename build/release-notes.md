@@ -1,3 +1,15 @@
+## MolView 0.17.3
+
+**Analitik: profesyonel, etkileşimli kütle spektrumu grafiği**
+Analitik kartındaki izotop deseni grafiği yeniden tasarlandı; artık gerçek bir kütle spektrumu gibi okunuyor:
+
+- **Etiketli eksenler ve izotop zarfı:** Yatayda m/z, dikeyde bağıl bolluk (%0–100) eksenleri çizilir; molekülün doğal izotop bollukları (M, M+1, M+2…) gerçek oranlarıyla çubuklar hâlinde gösterilir. Baz pik ve moleküler iyon ayrıca işaretlenir.
+- **İyon/addükt seçici:** Ana grafik molekülün izotop desenini ([M]⁺•) gösterir; açılır listeden iyon türü seçilerek ([M+H]⁺, [M+Na]⁺, [M+K]⁺, [M+NH₄]⁺, [M+2H]²⁺, [M–H]⁻, [M+Cl]⁻) o addüktün izotop zarfı doğru m/z konumunda görüntülenir. Çok yüklü iyonlarda (ör. [M+2H]²⁺) izotop aralığının daralması doğru biçimde yansır.
+- **Pik seçimi ve detay:** Grafikteki bir pike gelince ya da tıklayınca m/z, bağıl bolluk ve pik ataması (moleküler/monoizotopik pik, M+1…) altta gösterilir. Tüm addükt iyonlarının tam m/z değerleri ayrıca "Addükt iyonları (m/z)" tablosunda listelenir.
+
+Not: Değerler tek izotoplu (monoizotopik) kütleye göre hesaplanır; parçalanma (fragmentasyon) desenleri güvenilir biçimde kestirilemediğinden gösterilmez.
+
+### 0.17.2'deki yenilikler
 ## MolView 0.17.2
 
 **Küçük düzeltmeler ve İngilizce arayüzün tamamlanması**

@@ -116,5 +116,52 @@
   }
   const ppm = (measured, exact) => ((measured - exact) / exact) * 1e6;
 
-  M3D.Analytics = { ISO, parseFormula, monoisotopic, isotopePattern, adducts, ppm, PROTON };
+  // İyon türleri: izotop zarfı, seçilen iyon için hesaplanır. add/rem: formüle eklenen/çıkarılan
+  // atomlar; nM: molekül sayısı; z: yük; mode: '+' katyon (elektron eksilir) / '−' anyon (eklenir).
+  const IONS = [
+    { key: 'M', name: '[M]⁺•', add: {}, rem: {}, nM: 1, z: 1, mode: '+' },
+    { key: 'M+H', name: '[M+H]⁺', add: { H: 1 }, rem: {}, nM: 1, z: 1, mode: '+' },
+    { key: 'M+Na', name: '[M+Na]⁺', add: { Na: 1 }, rem: {}, nM: 1, z: 1, mode: '+' },
+    { key: 'M+K', name: '[M+K]⁺', add: { K: 1 }, rem: {}, nM: 1, z: 1, mode: '+' },
+    { key: 'M+NH4', name: '[M+NH₄]⁺', add: { N: 1, H: 4 }, rem: {}, nM: 1, z: 1, mode: '+' },
+    { key: 'M+2H', name: '[M+2H]²⁺', add: { H: 2 }, rem: {}, nM: 1, z: 2, mode: '+' },
+    { key: 'M-H', name: '[M–H]⁻', add: {}, rem: { H: 1 }, nM: 1, z: 1, mode: '−' },
+    { key: 'M+Cl', name: '[M+Cl]⁻', add: { Cl: 1 }, rem: {}, nM: 1, z: 1, mode: '−' },
+  ];
+  function ionCounts(baseCounts, ion) {
+    const c = {};
+    for (const [el, n] of Object.entries(baseCounts)) c[el] = n * (ion.nM || 1);
+    for (const [el, n] of Object.entries(ion.add || {})) c[el] = (c[el] || 0) + n;
+    for (const [el, n] of Object.entries(ion.rem || {})) c[el] = (c[el] || 0) - n;
+    return c;
+  }
+  /** Seçilen iyonun izotop zarfı: [{ mz, rel }] (en yüksek tepe %100, m/z artan). */
+  function ionPattern(formula, ionKey = 'M', { topN = 24 } = {}) {
+    const ion = IONS.find((i) => i.key === ionKey) || IONS[0];
+    const counts = ionCounts(parseFormula(formula), ion);
+    for (const n of Object.values(counts)) if (n < 0) return [];
+    let dist = [[0, 1]];
+    for (const [el, n] of Object.entries(counts)) {
+      if (!ISO[el] || !n) continue;
+      dist = convolve(dist, elementDist(ISO[el], n));
+    }
+    if (!dist.length) return [];
+    const z = ion.z || 1;
+    const sign = ion.mode === '+' ? -1 : 1; // katyon elektron kaybeder, anyon kazanır
+    const peaks = dist.map(([mass, p]) => [(mass + sign * z * ELECTRON) / z, p]);
+    const max = Math.max(...peaks.map((x) => x[1]));
+    return peaks
+      .map(([mz, p]) => ({ mz, rel: (p / max) * 100 }))
+      .filter((d) => d.rel >= 0.05)
+      .sort((a, b) => b.rel - a.rel)
+      .slice(0, topN)
+      .sort((a, b) => a.mz - b.mz);
+  }
+  /** Hangi iyon türlerinin bu formül için geçerli olduğunu döndürür (ör. [M–H]⁻ için H gerekir). */
+  function availableIons(formula) {
+    const base = parseFormula(formula);
+    return IONS.filter((ion) => Object.values(ionCounts(base, ion)).every((n) => n >= 0));
+  }
+
+  M3D.Analytics = { ISO, parseFormula, monoisotopic, isotopePattern, ionPattern, IONS, availableIons, adducts, ppm, PROTON };
 })(typeof window !== 'undefined' ? window : globalThis);

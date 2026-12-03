@@ -715,6 +715,22 @@ details.card[open] > summary { margin-bottom: 14px; }
 /* Analitik (kütle spektrumu) */
 .analytics-body { display: flex; flex-direction: column; gap: 10px; }
 .ms-chart { width: 100%; height: auto; background: var(--ink-1); border: 1px solid var(--line); border-radius: var(--radius-sm); }
+.ms-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
+.ms-ion-row { display: flex; align-items: center; gap: 5px; font-size: 11px; color: var(--muted); }
+.ms-ion-row select { padding: 3px 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--ink-0); color: var(--text); font-size: 12px; }
+.ms-chart-wrap { margin-top: 4px; }
+.ms-chart .ms-grid { stroke: var(--line); stroke-width: 1; opacity: .55; }
+.ms-chart .ms-axis { stroke: var(--muted); stroke-width: 1; }
+.ms-chart .ms-tick { fill: var(--muted); font-size: 8px; }
+.ms-chart .ms-axislabel { fill: var(--muted); font-size: 9px; }
+.ms-chart .ms-peak { stroke: var(--accent); stroke-width: 1.6; }
+.ms-chart .ms-peak.base { stroke: var(--accent-strong); stroke-width: 2.2; }
+.ms-chart .ms-peak.active { stroke: var(--bad); stroke-width: 2.6; }
+.ms-chart .ms-peaklabel { fill: var(--muted); font-size: 8px; }
+.ms-chart .ms-peaklabel.sm { font-size: 7px; }
+.ms-chart .ms-peaklabel.base { fill: var(--text); font-weight: 600; }
+.ms-chart .ms-peak-hit { fill: transparent; pointer-events: all; cursor: pointer; outline: none; }
+.ms-detail { margin-top: 5px; min-height: 1.25em; font-size: 12px; color: var(--text); font-family: var(--font-mono); }
 .adduct-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
 .adduct-table td { padding: 2px 6px; border-bottom: 1px solid var(--ink-3); }
 .adduct-table td.pos { color: var(--good); } .adduct-table td.neg { color: var(--accent); }

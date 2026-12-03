@@ -511,23 +511,9 @@
     }
     card.hidden = false;
     const avg = p.MolecularWeight !== undefined ? Number(p.MolecularWeight) : info.hasH ? C.molarMass(info.elements) : null;
-    const pattern = A.isotopePattern(formula, { topN: 8 });
     const add = A.adducts(mono);
-    // İzotop deseni SVG çubuk grafiği
-    const W = 300;
-    const H = 90;
-    const mzs = pattern.map((d) => d.mz);
-    const lo = Math.floor(Math.min(...mzs) - 1);
-    const hi = Math.ceil(Math.max(...mzs) + 1);
-    const x = (mz) => 4 + ((mz - lo) / (hi - lo || 1)) * (W - 8);
-    const bars = pattern
-      .map((d) => `<line x1="${x(d.mz).toFixed(1)}" y1="${H - 16}" x2="${x(d.mz).toFixed(1)}" y2="${(H - 16 - (d.rel / 100) * (H - 24)).toFixed(1)}" stroke="var(--accent)" stroke-width="2"/>`)
-      .join('');
-    const labels = pattern
-      .filter((d) => d.rel > 15)
-      .map((d) => `<text x="${x(d.mz).toFixed(1)}" y="${(H - 18 - (d.rel / 100) * (H - 24)).toFixed(1)}" font-size="8" text-anchor="middle" fill="var(--muted)">${d.mz.toFixed(2)}</text>`)
-      .join('');
-    const chart = `<svg viewBox="0 0 ${W} ${H}" class="ms-chart"><line x1="4" y1="${H - 16}" x2="${W - 4}" y2="${H - 16}" stroke="var(--line)"/>${bars}${labels}<text x="4" y="${H - 4}" font-size="8" fill="var(--muted)">${lo}</text><text x="${W - 4}" y="${H - 4}" font-size="8" text-anchor="end" fill="var(--muted)">${hi} m/z</text></svg>`;
+    const ions = A.availableIons ? A.availableIons(formula) : [{ key: 'M', name: '[M]⁺•' }];
+    const T = (s) => (M3D.I18N ? M3D.I18N.t(s) : s);
     const addRows = add
       .map((a) => `<tr><td class="${a.mode === '+' ? 'pos' : 'neg'}">${esc(a.name)}</td><td class="mono">${a.mz.toFixed(4)}</td></tr>`)
       .join('');
@@ -536,13 +522,110 @@
         ${prop('Monoizotopik kütle', num(mono, 4), 'Da')}
         ${prop('Ortalama kütle', avg ? num(avg, 2) : '', avg ? 'g/mol' : '')}
       </dl>
-      <div class="block-label">İzotop deseni</div>${chart}
+      <div class="ms-head">
+        <span class="block-label">İzotop deseni (kütle spektrumu)</span>
+        <label class="ms-ion-row">İyon<select id="ms-ion">${ions.map((i) => `<option value="${esc(i.key)}">${esc(i.name)}</option>`).join('')}</select></label>
+      </div>
+      <div id="ms-chart-wrap" class="ms-chart-wrap"></div>
+      <div id="ms-detail" class="ms-detail" aria-live="polite"></div>
       <details class="hp-block" open><summary><span class="block-label">Addükt iyonları (m/z)</span></summary>
         <table class="adduct-table">${addRows}</table>
         <div class="ppm-row"><label>Ölçülen m/z<input type="number" step="0.0001" id="ppm-measured" placeholder="ör. 195.0881"></label>
-          <select id="ppm-adduct">${add.map((a, i) => `<option value="${a.mz}">${esc(a.name)}</option>`).join('')}</select>
+          <select id="ppm-adduct">${add.map((a) => `<option value="${a.mz}">${esc(a.name)}</option>`).join('')}</select>
           <span id="ppm-out" class="ppm-out"></span></div>
       </details>`;
+
+    // --- Kütle spektrumu çubuk grafiği: etiketli eksenler, tüm izotop pikleri, seçilebilir ---
+    const niceTicks = (lo, hi, n) => {
+      const span = (hi - lo) || 1;
+      const mag = Math.pow(10, Math.floor(Math.log10(span / n)));
+      const norm = span / n / mag;
+      const step = (norm < 1.5 ? 1 : norm < 3 ? 2 : norm < 7 ? 5 : 10) * mag;
+      const out = [];
+      for (let v = Math.ceil(lo / step) * step; v <= hi + 1e-9; v += step) out.push(+v.toFixed(6));
+      return out;
+    };
+    let msState = { clear: () => {} };
+    const drawMS = (ionKey) => {
+      const wrap = $('#ms-chart-wrap');
+      const detail = $('#ms-detail');
+      if (!wrap) return;
+      // Ana grafik: seçilen iyonun izotop deseni (zarfı). İyon seçici ile addükt seçilebilir.
+      const pat = A.ionPattern ? A.ionPattern(formula, ionKey, { topN: 24 }) : A.isotopePattern(formula, { topN: 24 });
+      if (!pat.length) { wrap.innerHTML = ''; if (detail) detail.textContent = ''; return; }
+      const ion = (A.IONS || []).find((i) => i.key === ionKey) || { z: 1 };
+      const z = ion.z || 1;
+      const W = 360, H = 210, ML = 38, MR = 12, MT = 14, MB = 30;
+      const PW = W - ML - MR, PH = H - MT - MB, y0 = MT + PH;
+      const mzs = pat.map((d) => d.mz);
+      let lo = Math.min(...mzs), hi = Math.max(...mzs);
+      const pad = Math.max(hi - lo === 0 ? 2 : (hi - lo) * 0.08, 1 / z);
+      lo -= pad; hi += pad;
+      const X = (mz) => ML + ((mz - lo) / (hi - lo || 1)) * PW;
+      const Y = (rel) => y0 - (rel / 100) * PH;
+      const m0 = pat.reduce((a, b) => (b.mz < a.mz ? b : a), pat[0]);
+      const baseIdx = pat.reduce((bi, d, i, arr) => (d.rel > arr[bi].rel ? i : bi), 0);
+      // ızgara + y ekseni (bağıl bolluk 0–100)
+      let grid = '';
+      for (const r of [0, 20, 40, 60, 80, 100]) {
+        const yy = Y(r).toFixed(1);
+        grid += `<line class="ms-grid" x1="${ML}" y1="${yy}" x2="${W - MR}" y2="${yy}"/>`;
+        grid += `<text class="ms-tick" x="${ML - 4}" y="${(+yy + 3).toFixed(1)}" text-anchor="end">${r}</text>`;
+      }
+      let xaxis = '';
+      for (const t of niceTicks(lo, hi, 5)) {
+        const xx = X(t).toFixed(1);
+        xaxis += `<line class="ms-grid" x1="${xx}" y1="${y0}" x2="${xx}" y2="${y0 + 3}"/>`;
+        xaxis += `<text class="ms-tick" x="${xx}" y="${y0 + 13}" text-anchor="middle">${Math.round(t)}</text>`;
+      }
+      let sticks = '', hits = '', plabels = '';
+      const placed = [];   // tek satır etiket çakışma önleme
+      pat.forEach((d, i) => {
+        const xx = X(d.mz), yt = Y(d.rel);
+        const isBase = i === baseIdx, isM = d === m0;
+        sticks += `<line class="ms-peak${isBase ? ' base' : ''}" data-i="${i}" x1="${xx.toFixed(1)}" y1="${y0}" x2="${xx.toFixed(1)}" y2="${yt.toFixed(1)}"/>`;
+        // Vuruş hedefi: komşu piklerin orta noktaları arası dikdörtgen (boşluksuz, kolay seçim)
+        const xl = i === 0 ? ML : (X(pat[i - 1].mz) + xx) / 2;
+        const xr = i === pat.length - 1 ? W - MR : (X(pat[i + 1].mz) + xx) / 2;
+        hits += `<rect class="ms-peak-hit" data-i="${i}" tabindex="0" x="${xl.toFixed(1)}" y="${MT}" width="${Math.max(0.5, xr - xl).toFixed(1)}" height="${PH}"></rect>`;
+        if (isBase || isM || d.rel >= 8) {
+          if (!placed.some((px) => Math.abs(px - xx) < 15)) {
+            placed.push(xx);
+            plabels += `<text class="ms-peaklabel${isBase ? ' base' : ''}" x="${xx.toFixed(1)}" y="${(yt - 4).toFixed(1)}" text-anchor="middle">${Math.round(d.mz)}</text>`;
+          }
+        }
+      });
+      const axes =
+        `<line class="ms-axis" x1="${ML}" y1="${MT}" x2="${ML}" y2="${y0}"/>` +
+        `<line class="ms-axis" x1="${ML}" y1="${y0}" x2="${W - MR}" y2="${y0}"/>` +
+        `<text class="ms-axislabel" x="${(ML + PW / 2).toFixed(0)}" y="${H - 2}" text-anchor="middle">m/z</text>` +
+        `<text class="ms-axislabel" transform="translate(9 ${(MT + PH / 2).toFixed(0)}) rotate(-90)" text-anchor="middle">${esc(T('bağıl bolluk'))}</text>`;
+      wrap.innerHTML = `<svg viewBox="0 0 ${W} ${H}" class="ms-chart" role="img" aria-label="${esc(T('İzotop deseni (kütle spektrumu)'))}">${grid}${xaxis}${axes}${sticks}${plabels}${hits}</svg>`;
+      const peaks = Array.from(wrap.querySelectorAll('.ms-peak'));
+      const assign = (k) => (k === 0 ? (ionKey === 'M' ? T('Moleküler iyon [M]⁺•') : T('Monoizotopik pik')) : `${T('İzotop')} (M+${k})`);
+      const showDetail = (i) => {
+        const d = pat[i];
+        if (!detail) return;
+        const k = Math.round((d.mz - m0.mz) * z);
+        detail.textContent = `m/z ${num(d.mz, 4)} · ${T('bağıl bolluk')} %${num(d.rel, 1)} · ${assign(k)}${i === baseIdx ? ' · ' + T('baz pik') : ''}`;
+      };
+      const setActive = (i) => { peaks.forEach((el, j) => el.classList.toggle('active', j === i)); showDetail(i); };
+      const clearActive = () => { peaks.forEach((el) => el.classList.remove('active')); showDetail(baseIdx); };
+      wrap.querySelectorAll('.ms-peak-hit').forEach((h) => {
+        const i = +h.dataset.i;
+        h.addEventListener('mouseenter', () => setActive(i));
+        h.addEventListener('focus', () => setActive(i));
+        h.addEventListener('click', () => setActive(i));
+      });
+      msState = { clear: clearActive };
+      showDetail(baseIdx); // açılışta baz piki göster (kırmızı vurgu yok)
+    };
+    const wrapEl = $('#ms-chart-wrap');
+    if (wrapEl) wrapEl.addEventListener('mouseleave', () => msState.clear());
+    drawMS('M');
+    const ionSel = $('#ms-ion');
+    if (ionSel) ionSel.addEventListener('change', () => drawMS(ionSel.value));
+
     const ppmCalc = () => {
       const meas = parseFloat($('#ppm-measured').value);
       const exact = parseFloat($('#ppm-adduct').value);
