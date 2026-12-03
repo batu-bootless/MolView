@@ -764,6 +764,27 @@ details.card[open] > summary { margin-bottom: 14px; }
 .sev-high .sev-tag { background: rgb(197 48 48 / 0.15); color: var(--bad); }
 .sev-medium .sev-tag { background: rgb(161 98 7 / 0.15); color: var(--warn); }
 
+/* Karışım (formülasyon) sınıflandırması */
+.mixture-dialog { max-width: 580px; }
+.mix-add { display: flex; gap: 6px; align-items: center; margin: 6px 0; flex-wrap: wrap; }
+.mix-add .text-input { flex: 1 1 160px; min-width: 0; }
+.mix-pct { width: 64px; flex: none; padding: 7px 8px; border: 1px solid var(--line); border-radius: var(--radius-sm); font: 13px var(--font-body); }
+.mix-manual { margin: 2px 0 8px; }
+.mix-manual summary { font-size: 12px; color: var(--muted); cursor: pointer; }
+.mix-table { width: 100%; border-collapse: collapse; font-size: 13px; margin: 4px 0 10px; }
+.mix-table th { text-align: left; font-size: 11px; font-weight: 600; color: var(--muted); border-bottom: 1px solid var(--line); padding: 3px 6px; }
+.mix-table td { padding: 4px 6px; border-bottom: 1px solid var(--ink-3); vertical-align: middle; }
+.mix-table .mix-row-pct { width: 68px; padding: 4px 6px; border: 1px solid var(--line); border-radius: 5px; font: 13px var(--font-mono); }
+.mix-table .mix-h { display: flex; flex-wrap: wrap; gap: 3px; }
+.mix-table .mix-h .hp-code { min-width: 0; font-size: 11px; }
+.mix-rm { border: none; background: none; color: var(--muted); font-size: 18px; line-height: 1; cursor: pointer; padding: 0 4px; }
+.mix-rm:hover { color: var(--bad); }
+.mix-result { display: flex; flex-direction: column; gap: 10px; margin-top: 4px; }
+.mix-result:empty { display: none; }
+.hp-list.plain li { display: list-item; }
+.hp-list.plain { list-style: none; }
+.mix-notes { list-style: none; margin: 2px 0 0; padding: 8px 10px; background: var(--ink-1); border: 1px solid var(--line); border-radius: var(--radius-sm); display: flex; flex-direction: column; gap: 4px; font-size: 11.5px; color: var(--muted); }
+
 .lipinski { display: grid; gap: 8px; padding: 10px; border-radius: var(--radius-sm); background: var(--ink-1); border: 1px solid var(--line); }
 .lipinski-head { display: flex; justify-content: space-between; align-items: center; font-size: 12.5px; font-weight: 500; }
 .badge { padding: 2px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 600; }

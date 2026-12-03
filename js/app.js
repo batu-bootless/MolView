@@ -2783,6 +2783,156 @@
   });
   const sev = (s) => (s === 'high' ? 3 : s === 'medium' ? 2 : 1);
 
+  /* ---------- Karışım (formülasyon) sınıflandırması ---------- */
+  let mixComps = [];
+  let mixClassifier = null;
+  async function ensureMixRules() {
+    if (mixClassifier || !M3D.Mixture) return mixClassifier;
+    try {
+      const r = await fetch('data/rules/clp-class.json');
+      if (!r.ok) throw new Error('clp-class');
+      mixClassifier = M3D.Mixture.create(await r.json());
+    } catch (e) {
+      console.warn('Karışım sınıflandırma kuralları yüklenemedi:', e);
+    }
+    return mixClassifier;
+  }
+  const GHS_NAMES = { GHS01: 'Patlayıcı', GHS02: 'Alevlenir', GHS03: 'Oksitleyici', GHS04: 'Basınçlı gaz', GHS05: 'Aşındırıcı', GHS06: 'Toksik', GHS07: 'Zararlı/tahriş edici', GHS08: 'Ciddi sağlık tehlikesi', GHS09: 'Çevreye zararlı' };
+  const hpH = (code) => (M3D.Safety ? M3D.Safety.hText(code) : null) || '';
+  const hpP = (code) => (M3D.Safety ? M3D.Safety.pText(code) : null) || '';
+
+  function renderMixTable() {
+    const el = $('#mix-table');
+    if (!el) return;
+    if (!mixComps.length) {
+      el.innerHTML = '<tr><td class="muted" style="padding:6px 2px">Henüz bileşen eklenmedi.</td></tr>';
+      return;
+    }
+    el.innerHTML =
+      '<tr><th>Bileşen</th><th>%</th><th>Zararlılık</th><th aria-label="Kaldır"></th></tr>' +
+      mixComps
+        .map(
+          (c, i) =>
+            `<tr><td>${esc(c.name)}</td>` +
+            `<td><input type="number" class="mix-row-pct" data-i="${i}" min="0" max="100" step="0.1" value="${c.percent || ''}" aria-label="${esc(c.name)} yüzdesi"></td>` +
+            `<td class="mix-h">${c.h && c.h.length ? c.h.map((h) => `<span class="hp-code">${esc(h)}</span>`).join(' ') : '<span class="muted">—</span>'}</td>` +
+            `<td><button type="button" class="mix-rm" data-rm="${i}" aria-label="Kaldır">×</button></td></tr>`
+        )
+        .join('');
+    el.querySelectorAll('.mix-row-pct').forEach((inp) =>
+      inp.addEventListener('input', () => {
+        mixComps[+inp.dataset.i].percent = parseFloat(inp.value) || 0;
+        renderMixResult();
+      })
+    );
+    el.querySelectorAll('.mix-rm').forEach((b) =>
+      b.addEventListener('click', () => {
+        mixComps.splice(+b.dataset.rm, 1);
+        renderMixTable();
+        renderMixResult();
+      })
+    );
+  }
+  function renderMixResult() {
+    const el = $('#mix-result');
+    if (!el) return;
+    if (!mixClassifier) {
+      el.innerHTML = '<p class="note">Sınıflandırma kuralları yüklenemedi.</p>';
+      return;
+    }
+    if (!mixComps.some((c) => c.percent > 0)) {
+      el.innerHTML = '<p class="note">Sınıflandırma için en az bir bileşene yüzde girin.</p>';
+      return;
+    }
+    const r = mixClassifier.classify(mixComps);
+    const chunks = [];
+    if (r.pictograms.length)
+      chunks.push(`<div class="ghs-row">${r.pictograms.map((c) => `<img src="assets/ghs/${c}.svg" width="46" height="46" alt="${esc(GHS_NAMES[c] || c)}" title="${esc(GHS_NAMES[c] || c)}">`).join('')}</div>`);
+    if (r.signal) chunks.push(`<div class="ghs-signal ${r.signal === 'D' ? 'danger' : 'warn'}">${esc(r.signalText)}</div>`);
+    if (r.classes.length) {
+      const EPL = (M3D.Mixture && M3D.Mixture.EP_LABEL) || {};
+      const CATL = (M3D.Mixture && M3D.Mixture.CAT_LABEL) || {};
+      chunks.push(
+        `<div class="hp-block"><div class="block-label">Tehlike sınıfları</div><ul class="hp-list plain">${r.classes
+          .map((c) => `<li><span>${esc(EPL[c.ep] || c.ep)}</span><span class="muted"> · </span><span>${esc(CATL[c.cat] || c.cat)}</span></li>`)
+          .join('')}</ul></div>`
+      );
+    }
+    else chunks.push('<p class="note" style="color:var(--good)">Hesaplama yöntemine göre sağlık/çevre sınıflandırması tetiklenmedi. Fiziksel tehlikeler (alevlenirlik vb.) ayrıca değerlendirilmelidir.</p>');
+    if (r.h.length)
+      chunks.push(`<div class="hp-block"><div class="block-label">Zararlılık ifadeleri</div><ul class="hp-list">${r.h.map((c) => `<li><span class="hp-code">${esc(c)}</span> ${esc(hpH(c) || '—')}</li>`).join('')}</ul></div>`);
+    if (r.p.length)
+      chunks.push(`<details class="hp-block"><summary><span class="block-label">Önlem ifadeleri</span> <span class="muted">(${r.p.length})</span></summary><ul class="hp-list">${r.p.map((c) => `<li><span class="hp-code">${esc(c)}</span> ${esc(hpP(c) || '—')}</li>`).join('')}</ul></details>`);
+    if (r.notes.length) chunks.push(`<ul class="mix-notes">${r.notes.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>`);
+    el.innerHTML = chunks.join('');
+  }
+  function addMixComp(name, percent, h) {
+    mixComps.push({ name: name, percent: percent || 0, h: h || [] });
+    renderMixTable();
+    renderMixResult();
+  }
+  async function mixAddFromQuery(q, pct) {
+    const t = String(q || '').trim();
+    if (!t) return;
+    const r = resolveToCid(t);
+    let name = t;
+    let h = [];
+    if (r) {
+      name = r.label || 'No ' + r.cid;
+      if (M3D.Safety) {
+        const row = await M3D.Safety.get(r.cid).catch(() => null);
+        if (row && row.h) h = row.h.slice();
+      }
+    }
+    addMixComp(name, pct, h);
+  }
+  const mixBtn = $('#safety-mixture');
+  if (mixBtn)
+    mixBtn.addEventListener('click', async () => {
+      await ensureMixRules();
+      if (!mixComps.length && safetyRow && current && current.entry.meta) {
+        addMixComp(current.entry.meta.label || current.entry.meta.title || 'Etkin madde', 0, (safetyRow.h || []).slice());
+      } else {
+        renderMixTable();
+        renderMixResult();
+      }
+      $('#mixture-dialog').showModal();
+    });
+  const mixAddBtn = $('#mix-add-btn');
+  if (mixAddBtn)
+    mixAddBtn.addEventListener('click', async () => {
+      await mixAddFromQuery($('#mix-input').value, parseFloat($('#mix-pct').value) || 0);
+      $('#mix-input').value = '';
+      $('#mix-pct').value = '';
+      $('#mix-input').focus();
+    });
+  const mixInput = $('#mix-input');
+  if (mixInput)
+    mixInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        $('#mix-add-btn').click();
+      }
+    });
+  const mixManualAdd = $('#mix-madd');
+  if (mixManualAdd)
+    mixManualAdd.addEventListener('click', () => {
+      const name = $('#mix-mname').value.trim() || 'Bileşen ' + (mixComps.length + 1);
+      const pct = parseFloat($('#mix-mpct').value) || 0;
+      const h = $('#mix-mh').value.trim().toUpperCase().split(/[\s,;]+/).filter((x) => /^(H|EUH)\d/.test(x));
+      addMixComp(name, pct, h);
+      $('#mix-mname').value = '';
+      $('#mix-mpct').value = '';
+      $('#mix-mh').value = '';
+    });
+  const mixClear = $('#mix-clear');
+  if (mixClear)
+    mixClear.addEventListener('click', () => {
+      mixComps = [];
+      renderMixTable();
+      renderMixResult();
+    });
+
   /* ---------- Toplu analiz tablosu ---------- */
   async function resolveSmiles(text) {
     const t = String(text || '').trim();

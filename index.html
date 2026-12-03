@@ -254,6 +254,7 @@
         <button type="button" class="btn ghost small" id="safety-report" title="Şirket logolu madde uygunluk raporu (PDF)">Uygunluk raporu</button>
         <button type="button" class="btn ghost small" id="safety-sds" title="Güvenlik bilgi formu taslağı (PDF / Word)">GBF taslağı</button>
         <button type="button" class="btn ghost small" id="safety-storage" title="Sahnedeki/listelenen maddelerin birlikte depolanabilirliği">Depolama uyumluluğu</button>
+        <button type="button" class="btn ghost small" id="safety-mixture" title="Formülasyon/karışım için SEA/CLP tehlike sınıflandırması">Karışım sınıflandırması</button>
       </div>
       <p class="pa-note">Veriler kamuya açık resmî listelerden derlenmiştir ve bilgi amaçlıdır; bağlayıcı sınıflandırma için güncel resmî listelerle ve güvenlik bilgi formuyla doğrulayınız.</p>
     </details>
@@ -573,6 +574,31 @@
   </div>
 </dialog>
 
+<dialog id="mixture-dialog" class="export-dialog mixture-dialog" aria-labelledby="mix-title">
+  <h2 id="mix-title">Karışım sınıflandırması</h2>
+  <p class="pa-note">Formülasyon bileşenlerini ve yüzdelerini girin; karışımın SEA/CLP tehlike sınıfı, piktogramları ve H/P ifadeleri hesaplama yöntemiyle (ATE toplanabilirliği + eşik/toplama kuralları) tahmin edilir. Sonuç bilgi amaçlıdır; bağlayıcı sınıflandırma güvenlik bilgi formu ve güncel resmî listelerle doğrulanmalıdır.</p>
+  <div class="mix-add">
+    <input type="text" id="mix-input" class="text-input" placeholder="Bileşen adı, bileşik no veya SMILES (ör. aseton, 180)">
+    <input type="number" id="mix-pct" class="mix-pct" min="0" max="100" step="0.1" placeholder="%" aria-label="Kütlece yüzde">
+    <button type="button" id="mix-add-btn" class="btn primary small">Ekle</button>
+  </div>
+  <details class="mix-manual">
+    <summary>Elle gir (H kodlarıyla)</summary>
+    <div class="mix-add">
+      <input type="text" id="mix-mname" class="text-input" placeholder="Bileşen adı">
+      <input type="number" id="mix-mpct" class="mix-pct" min="0" max="100" step="0.1" placeholder="%" aria-label="Kütlece yüzde">
+      <input type="text" id="mix-mh" class="text-input" placeholder="H kodları (ör. H314 H318 H400)">
+      <button type="button" id="mix-madd" class="btn ghost small">Ekle</button>
+    </div>
+  </details>
+  <table class="mix-table" id="mix-table"></table>
+  <div class="mix-result" id="mix-result" aria-live="polite"></div>
+  <div class="shot-actions" style="flex-wrap:wrap">
+    <button type="button" id="mix-clear" class="btn ghost small">Temizle</button>
+    <button type="button" class="btn ghost" data-close-dialog>Kapat</button>
+  </div>
+</dialog>
+
 <dialog id="licenses-dialog" class="export-dialog licenses-dialog" aria-labelledby="lic-title">
   <h2 id="lic-title">Lisanslar ve kaynaklar</h2>
   <div id="lic-body" class="lic-body"></div>
@@ -625,6 +651,7 @@
 <script src="js/draw.js"></script>
 <script src="js/qm.js"></script>
 <script src="js/cod.js"></script>
+<script src="js/mixture.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>

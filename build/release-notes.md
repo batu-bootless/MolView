@@ -1,3 +1,15 @@
+## MolView 0.18.0
+
+**Karışım (formülasyon) tehlike sınıflandırması — SEA/CLP**
+Tek madde değil, bir karışımın tehlike sınıfını bileşenlerinden hesaplayan profesyonel bir araç eklendi (Güvenlik ve mevzuat kartı › "Karışım sınıflandırması"). KKDİK kapsamında güvenlik bilgi formu ve etiket hazırlayan kullanıcılar için:
+
+- **Bileşen girişi:** Formülasyon bileşenleri kütüphaneden (ad / bileşik no / SMILES) seçilip tehlike verisi otomatik çekilir ya da elle (ad + yüzde + H kodları) girilir. Yüzdeler değiştikçe sonuç anında güncellenir.
+- **SEA/CLP hesaplama yöntemi:** Akut toksisite ATE toplanabilirliği (100/ATEkar = Σ Ci/ATEi); cilt/göz aşınma-tahrişi ağırlıklı toplama; KMÜT, BHOT (tek/tekrarlı), duyarlılaştırıcılar için genel konsantrasyon sınırları; aspirasyon; sucul çevre için M-katsayılı toplama.
+- **Sonuç:** Karışımın GHS piktogramları (önceliklendirilmiş), sinyal kelimesi (Tehlike/Uyarı), tehlike sınıfları, zararlılık (H) ve önerilen önlem (P) ifadeleri; veri eksikliği/varsayım notlarıyla birlikte.
+
+Not: Sonuç hesaplama yöntemine dayalıdır ve bilgi amaçlıdır; bağlayıcı sınıflandırma güvenlik bilgi formu ve güncel resmî listelerle doğrulanmalıdır. Fiziksel tehlikeler (alevlenirlik vb.) ayrıca değerlendirilmelidir.
+
+### 0.17.3'teki yenilikler
 ## MolView 0.17.3
 
 **Analitik: profesyonel, etkileşimli kütle spektrumu grafiği**

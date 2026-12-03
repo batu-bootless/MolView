@@ -107,6 +107,29 @@ describe('Güvenlik ve mevzuat', { timeout: 600000 }, () => {
     await win.evaluate(() => document.querySelectorAll('dialog[open]').forEach((d) => d.close()));
   });
 
+  it('karışım sınıflandırması: bileşenlerden SEA sınıfı, piktogram, H ifadeleri', async () => {
+    const { win } = ctx;
+    await search(win, 'benzen');
+    await waitForTitle(win, 'Benzen', 30000);
+    await idle(win);
+    await win.waitForSelector('#safety-card:not([hidden])');
+    await win.click('#safety-mixture');
+    await win.waitForSelector('#mixture-dialog[open]');
+    // Elle bileşen: %6 Cilt Aşn.1 (H314) → karışım aşındırıcı (H314, GHS05, Tehlike)
+    await win.click('#mixture-dialog .mix-manual summary');
+    await win.fill('#mix-mname', 'Aşındırıcı madde');
+    await win.fill('#mix-mpct', '6');
+    await win.fill('#mix-mh', 'H314');
+    await win.click('#mix-madd');
+    await win.waitForSelector('#mix-result .ghs-row img', { timeout: 15000 });
+    const pics = await win.$$eval('#mix-result .ghs-row img', (im) => im.map((x) => x.getAttribute('src')));
+    assert.ok(pics.some((s) => s.includes('GHS05')), 'GHS05 piktogramı: ' + pics);
+    assert.equal((await win.textContent('#mix-result .ghs-signal')).trim(), 'Tehlike');
+    const hs = await win.$$eval('#mix-result .hp-list li', (ls) => ls.map((l) => l.textContent));
+    assert.ok(hs.some((t) => /H314/.test(t)), 'H314 ifadesi: ' + hs);
+    await win.evaluate(() => document.querySelectorAll('dialog[open]').forEach((d) => d.close()));
+  });
+
   it('güvenlik ekranlarında yabancı marka adı yok', async () => {
     const { win } = ctx;
     await win.evaluate(() => document.querySelectorAll('dialog[open]').forEach((d) => d.close()));
