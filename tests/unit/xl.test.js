@@ -156,4 +156,27 @@ describe('Genişletilmiş kütüphane', () => {
     assert.equal(X.groups.at(-1).end, meta.total);
     assert.ok(X.groups.some((g) => g.sec), 'çok parçalı sınıflar bölüm başlığı altında');
   });
+
+  it('Türkçe arayüzde İngilizce ek ertelenir (v2): çekirdek hemen hazır, ek arka planda yüklenir', async () => {
+    require(path.join(ROOT, 'js/xl.js'));
+    const normalizeKey = (s) => String(s).toLocaleLowerCase('tr').replace(/ı/g, 'i').normalize('NFD').replace(/[̀-ͯ]/g, '').trim();
+    const readBytes = async (n) => zlib.gunzipSync(fs.readFileSync(path.join(ROOT, 'data/pack', `${n}.pak`)));
+    const X = await globalThis.M3D.XLData.load({ readPack: async (n) => readPak(n), readBytes, normalizeKey, english: false });
+    assert.equal(X.total, meta.total);
+    // Türkçe çekirdek açılışta hazır: gezinme, CID → satır, Türkçe görünen ad
+    const row = names.findIndex((r) => r[0] === 91439);
+    assert.ok(row >= 0);
+    assert.equal(X.cid(row), 91439);
+    assert.equal(X.rowOf(91439), row);
+    assert.equal(X.name(row), names[row][1]);
+    assert.equal(X.rowOf(1), -1); // çekirdek kütüphanedeki ya da olmayan CID
+    // normBuf açılışta tam yüklüdür: ad, ek (İngilizce) hazır olmadan da alt dizge/ön ek ile bulunur
+    const sub = X.scan('smilagenin', 50, { count: true, contains: true });
+    assert.ok(sub.starts.includes(row) || sub.contains.includes(row), 'smilagenin açılışta bulunmalı');
+    // İngilizce ek arka planda yüklenir
+    const t0 = Date.now();
+    while (!X.enReady && Date.now() - t0 < 60000) await new Promise((r) => setTimeout(r, 20));
+    assert.equal(X.enReady, true, 'İngilizce ek arka planda hazır olmalı');
+    assert.equal(X.findName('smilagenin'), row); // ek hazır olunca tam ad eşleşmesi de çalışır
+  });
 });

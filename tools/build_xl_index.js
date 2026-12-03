@@ -122,15 +122,20 @@ function main() {
   const M = orderEn.length;
 
   // --- Kap serileştir ---
+  // Türkçe çekirdek bölümler önce (açılışta okunur), İngilizce ek bölümler sonda
+  // (Türkçe arayüzde açılışta ertelenir; arka planda yüklenir). normBuf hem tr hem en
+  // normalize metnini taşıdığından alt dizge araması İngilizce adlarda da açılışta çalışır;
+  // yalnızca İngilizce tam/ön-ek eşleşmesi (orderEn) ve İngilizce görünen ad (enBuf) ertelenir.
   const sections = [
     ['cids', Buffer.from(cids.buffer, cids.byteOffset, cids.byteLength)],
     ['dispOff', Buffer.from(dispOff.buffer, dispOff.byteOffset, dispOff.byteLength)],
     ['dispBuf', dispBuf],
-    ['enOff', Buffer.from(enOff.buffer, enOff.byteOffset, enOff.byteLength)],
-    ['enBuf', enBuf],
     ['normOff', Buffer.from(normOff.buffer, normOff.byteOffset, normOff.byteLength)],
     ['normBuf', normBuf],
     ['order', Buffer.from(order.buffer, order.byteOffset, order.byteLength)],
+    // --- İngilizce ek (sonda; Türkçe arayüzde ertelenir) ---
+    ['enOff', Buffer.from(enOff.buffer, enOff.byteOffset, enOff.byteLength)],
+    ['enBuf', enBuf],
     ['orderEn', Buffer.from(orderEn.buffer, orderEn.byteOffset, orderEn.byteLength)],
   ];
   // Bölümler gövde içinde 8 bayta hizalanır; başlık da 8'e tamamlanır. Böylece kap tek
@@ -148,7 +153,9 @@ function main() {
     parts.push(buf);
     bodyLen += buf.length;
   }
-  let header = Buffer.from(JSON.stringify({ v: 1, n: N, m: M, sep: { field: 1, rec: 0 }, freq, sec }), 'utf8');
+  // v2: İngilizce bölümler sonda; enFrom = İngilizce ek bölümlerin gövde içindeki başlangıç ofseti
+  // (base'e göre). Türkçe arayüz açılışta yalnızca [0, enFrom) aralığını kapsayan parçaları açar.
+  let header = Buffer.from(JSON.stringify({ v: 2, n: N, m: M, sep: { field: 1, rec: 0 }, enFrom: sec.enOff[0], freq, sec }), 'utf8');
   // 8 (sihir+uzunluk) + başlık, 8'in katı olsun ki gövde ve bölüm ofsetleri hizalı kalsın
   const hpad = pad(8 + header.length);
   if (hpad) header = Buffer.concat([header, Buffer.alloc(hpad, 0x20)]); // boşlukla doldur (JSON hâlâ geçerli)

@@ -1584,7 +1584,20 @@
     };
     try {
       // Önceden hesaplanmış ikili dizin okunur; ayrıştırma/normalize yok, kütüphane hemen aranabilir.
-      X = await M3D.XLData.load({ readPack: Sources.readPack, readBytes: Sources.readPackBytes, normalizeKey: Sources.normalizeKey, english: EN, onProgress: progress });
+      X = await M3D.XLData.load({
+        readPack: Sources.readPack,
+        readBytes: Sources.readPackBytes,
+        normalizeKey: Sources.normalizeKey,
+        english: EN,
+        onProgress: progress,
+        // Türkçe arayüzde İngilizce ek arka planda hazır olunca: ada göre arama İngilizceyi de kapsasın
+        onEnReady: () => {
+          try {
+            Sources.resetDictionary();
+            if (els.libFilter && els.libFilter.value.trim().length >= 2) els.libFilter.dispatchEvent(new Event('input'));
+          } catch (_e) {}
+        },
+      });
     } catch (e) {
       console.warn('Genişletilmiş kütüphane yüklenemedi:', e);
     }
@@ -3655,7 +3668,7 @@
     if (!(await loadSettings())) return; // dil değişti, yeniden yükleniyor
     if (M3D.QM) await M3D.QM.init().catch(() => {}); // kuantum hesap ikilisi var mı (masaüstü)
     await loadNamesEN();
-    if (settings.xl) setTimeout(() => loadXL(), 1500); // açılışı yavaşlatmasın
+    if (settings.xl) requestAnimationFrame(() => loadXL()); // ilk çizimden hemen sonra başlat (bloklamaz; eskiden 1,5 sn beklerdi)
     setTimeout(() => loadSafety(), 800); // güvenlik/mevzuat verisi (küçük) arka planda
     const pending = desktop ? await desktop.takePendingFile().catch(() => null) : null;
     if (pending) showText(pending.name, pending.text, pending.path);

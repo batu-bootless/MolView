@@ -9,13 +9,21 @@
  * Tüm bu iş derleme zamanında (tools/build_xl_index.js) bir kez yapılır; burada yalnızca gzip açılır
  * ve tipli-dizi görünümleri kurulur. Kütüphane açılır açılmaz gezilebilir VE aranabilir.
  *
- * İçerik (kap, gzip açıldıktan sonra): [4B 'XLI1'][4B başlık uzunluğu][başlık JSON][gövde]
- *   cids Int32[n] · dispOff/dispBuf (Türkçe ad) · enOff/enBuf (İngilizce ad, farklıysa)
- *   normOff/normBuf (normalize arama metni: trNorm (+0x01 enNorm) +0x00) · order Int32[n] (trNorm'a göre)
- *   orderEn Int32[m] (enNorm farklı satırlar enNorm'a göre) · freq[256] (en nadir çapa baytı için)
+ * v2 — Türkçe çekirdek + İngilizce ek: İngilizce bölümler (enOff/enBuf/orderEn) kabın SONUNDA.
+ * Türkçe arayüzde (english=false) açılışta yalnızca Türkçe çekirdeği kapsayan parçalar açılır
+ * (≈yarı veri); İngilizce ek arka planda, açılışı bloklamadan yüklenir. normBuf hem tr hem en
+ * normalize metnini taşıdığından ALT DİZGE araması İngilizce adlarda da açılışta çalışır; yalnızca
+ * İngilizce tam/ön-ek eşleşmesi (orderEn) ve İngilizce GÖRÜNEN ad (enBuf) ek yüklenene dek ertelenir.
+ * english=true ise (İngilizce arayüz) İngilizce ek de açılışta yüklenir.
  *
- *   const X = await M3D.XLData.load({ readPack, readBytes, normalizeKey, english })
- *   X.total · X.groups[{ cat, title, titleEn, sec, secEn, start, end }]
+ * İçerik (kap, gzip açıldıktan sonra): [4B 'XLI1'][4B başlık uzunluğu][başlık JSON][gövde]
+ *   cids Int32[n] · dispOff/dispBuf (Türkçe ad) · normOff/normBuf (normalize arama metni:
+ *   trNorm (+0x01 enNorm) +0x00) · order Int32[n] (trNorm'a göre) · [İngilizce ek:] enOff/enBuf
+ *   (İngilizce ad, farklıysa) · orderEn Int32[m] (enNorm farklı satırlar enNorm'a göre)
+ *   Başlık: { v, n, m, enFrom (İngilizce ekin gövde ofseti), freq[256], sec }
+ *
+ *   const X = await M3D.XLData.load({ readPack, readBytes, normalizeKey, english, onEnReady })
+ *   X.total · X.groups[{ cat, title, titleEn, sec, secEn, start, end }] · X.enReady
  *   X.rowOf(cid) → satır | -1     X.cid(row)     X.name(row)     X.display(row)
  *   X.findName(normKey) → satır | -1
  *   X.scan(normKey, limit, { count, contains }) → { starts, contains, nStarts, nContains, capped }
@@ -29,7 +37,7 @@
   const SEPF = 0x01; // trNorm | enNorm ayracı
   const SEPR = 0x00; // kayıt ayracı
 
-  async function load({ readPack, readBytes, normalizeKey, english = false, onProgress = null }) {
+  async function load({ readPack, readBytes, normalizeKey, english = false, onProgress = null, onEnReady = null }) {
     const meta = await readPack('xl');
     if (!meta || meta.v !== 3 || !Array.isArray(meta.groups) || !Array.isArray(meta.classes)) return null;
     const N = meta.total;
@@ -40,16 +48,19 @@
     // xl-idx.pak: bildirim (parça sayısı/ham uzunluk). Gövde xl-idx{i}.pak parçalarında (GitHub 100 MB sınırı).
     const man = await readPack('xl-idx');
     if (!man || !man.chunks || !man.rawLen) throw new Error('xl-idx bildirimi okunamadı');
-    let raw = new Uint8Array(man.rawLen);
-    let at = 0;
-    for (let i = 0; i < man.chunks; i++) {
+    const chunkSize = man.chunkSize || Math.ceil(man.rawLen / man.chunks);
+    const raw = new Uint8Array(man.rawLen);
+    const got = new Uint8Array(man.chunks);
+    async function getChunk(i) {
+      if (got[i]) return;
       const piece = await readBytes(`xl-idx${i}`);
       if (!(piece instanceof Uint8Array)) throw new Error(`xl-idx${i} okunamadı`);
-      raw.set(piece, at);
-      at += piece.length;
-      if (onProgress) onProgress(Math.floor((N * (i + 1)) / man.chunks), N);
+      raw.set(piece, i * chunkSize);
+      got[i] = 1;
     }
-    if (at !== man.rawLen) throw new Error(`xl-idx eksik (${at}/${man.rawLen})`);
+
+    // Başlık ilk parçada; önce onu oku ki hangi parçaların Türkçe çekirdeğe yettiğini bilelim.
+    await getChunk(0);
     const ab = raw.buffer;
     const b0 = raw.byteOffset; // 0 (yeni ayrılmış tampon) → tipli-dizi hizalaması hazır
     if (raw[0] !== 0x58 || raw[1] !== 0x4c || raw[2] !== 0x49 || raw[3] !== 0x31) throw new Error('xl-idx sihri hatalı'); // 'XLI1'
@@ -60,18 +71,40 @@
     const sec = hdr.sec;
     const typed = (name, Ctor) => new Ctor(ab, base + sec[name][0], sec[name][1] / Ctor.BYTES_PER_ELEMENT);
     const u8 = (name) => new Uint8Array(ab, base + sec[name][0], sec[name][1]);
+
+    // Türkçe arayüzde İngilizce ek bölümler (sonda) açılışta ertelenir; İngilizce arayüzde hemen yüklenir.
+    const canDefer = hdr.v >= 2 && typeof hdr.enFrom === 'number';
+    const defer = canDefer && !english;
+    const trEnd = canDefer ? base + hdr.enFrom : man.rawLen; // raw içinde Türkçe çekirdeğin bittiği bayt
+    const trChunks = Math.min(man.chunks, Math.max(1, Math.ceil(trEnd / chunkSize)));
+    for (let i = 1; i < trChunks; i++) {
+      await getChunk(i);
+      if (onProgress) onProgress(Math.floor((N * i) / trChunks), N);
+    }
+    if (onProgress) onProgress(N, N);
+
+    // --- Türkçe çekirdek görünümleri ---
     const cids = typed('cids', Int32Array);
     const dispOff = typed('dispOff', Uint32Array);
     const dispBuf = u8('dispBuf');
-    const enOff = typed('enOff', Uint32Array);
-    const enBuf = u8('enBuf');
     const normOff = typed('normOff', Uint32Array);
     const normBuf = u8('normBuf');
     const order = typed('order', Int32Array);
-    const orderEn = typed('orderEn', Int32Array);
-    const M = orderEn.length;
     const FREQ = hdr.freq || new Array(256).fill(1);
-    if (onProgress) onProgress(N, N);
+
+    // --- İngilizce ek görünümleri (ertelenirse arka planda kurulur) ---
+    let enReady = false;
+    let enOff = null;
+    let enBuf = null;
+    let orderEn = null;
+    let M = 0;
+    function buildEn() {
+      enOff = typed('enOff', Uint32Array);
+      enBuf = u8('enBuf');
+      orderEn = typed('orderEn', Int32Array);
+      M = orderEn.length;
+      enReady = true;
+    }
 
     // CID → satır: (CID·2^23 + satır) sıralanır, ikili aramayla bulunur
     const byCid = new Float64Array(N);
@@ -103,7 +136,7 @@
     }
 
     const dec = new TextDecoder();
-    // Bir satırın normalize tr/en biçimi (normBuf dilimini çözer)
+    // Bir satırın normalize tr/en biçimi (normBuf dilimini çözer; normBuf açılışta tam yüklüdür)
     const trNorm = (row) => {
       let s = normOff[row];
       let e = s;
@@ -141,10 +174,13 @@
       get searchReady() {
         return true;
       },
+      get enReady() {
+        return enReady;
+      },
       cid: (row) => cids[row],
       name: (row) => dec.decode(dispBuf.subarray(dispOff[row], dispOff[row + 1])),
       display(row) {
-        return english && enOff[row + 1] > enOff[row]
+        return english && enReady && enOff[row + 1] > enOff[row]
           ? dec.decode(enBuf.subarray(enOff[row], enOff[row + 1]))
           : X.name(row);
       },
@@ -162,19 +198,22 @@
         return -1;
       },
       has: (cid) => X.rowOf(cid) >= 0,
-      // Tam normalize ad eşleşmesi (önce Türkçe, sonra İngilizce)
+      // Tam normalize ad eşleşmesi (önce Türkçe, sonra — hazırsa — İngilizce)
       findName(q) {
         if (!q) return -1;
         let lo = lb(order, trNorm, q);
         if (lo < N && trNorm(order[lo]) === q) return order[lo];
-        lo = lb(orderEn, enNorm, q);
-        if (lo < M && enNorm(orderEn[lo]) === q) return orderEn[lo];
+        if (enReady) {
+          lo = lb(orderEn, enNorm, q);
+          if (lo < M && enNorm(orderEn[lo]) === q) return orderEn[lo];
+        }
         return -1;
       },
       /**
        * Süzgeç: başı eşleşenler (ön ek, ikili aramayla) ve içinde geçenler (alt dizge, normBuf taraması).
        * count:false → listeler dolunca durur (öneriler için hızlı). contains:false → yalnızca ön ek.
        * Geniş alt dizge sorguları CONTAINS_CAP ile sınırlanır (capped=true).
+       * İngilizce ÖN EK yalnızca İngilizce ek hazırsa; İngilizce ALT DİZGE normBuf'tan açılışta da bulunur.
        */
       scan(q, limit = 300, { count = true, contains = true } = {}) {
         q = String(q);
@@ -183,11 +222,9 @@
         const cont = [];
         const seen = new Uint8Array(N);
         const hi = nextKey(q);
-        // Ön ek: order (tr) + orderEn (en) aralıkları; satır kümesi seen ile tekilleştirilir
+        // Ön ek: order (tr) + (hazırsa) orderEn (en) aralıkları; satır kümesi seen ile tekilleştirilir
         const loT = lb(order, trNorm, q);
         const upT = lb(order, trNorm, hi);
-        const loE = lb(orderEn, enNorm, q);
-        const upE = lb(orderEn, enNorm, hi);
         let nStarts = 0;
         for (let i = loT; i < upT && (count || starts.length < limit); i++) {
           const r = order[i];
@@ -197,12 +234,16 @@
             if (starts.length < limit) starts.push(r);
           }
         }
-        for (let i = loE; i < upE && (count || starts.length < limit); i++) {
-          const r = orderEn[i];
-          if (!seen[r]) {
-            seen[r] = 1;
-            nStarts++;
-            if (starts.length < limit) starts.push(r);
+        if (enReady) {
+          const loE = lb(orderEn, enNorm, q);
+          const upE = lb(orderEn, enNorm, hi);
+          for (let i = loE; i < upE && (count || starts.length < limit); i++) {
+            const r = orderEn[i];
+            if (!seen[r]) {
+              seen[r] = 1;
+              nStarts++;
+              if (starts.length < limit) starts.push(r);
+            }
           }
         }
         // İçinde geçen: iğnenin en nadir baytını çapa seç, yerel indexOf ile tara, çevresini doğrula
@@ -241,6 +282,21 @@
         return { starts, contains: cont, nStarts, nContains, capped };
       },
     };
+
+    if (defer) {
+      // İngilizce ek: açılışı bloklamadan arka planda yükle, sonra görünümleri kur.
+      (async () => {
+        try {
+          for (let i = trChunks; i < man.chunks; i++) await getChunk(i);
+          buildEn();
+          if (onEnReady) onEnReady();
+        } catch (_e) {
+          /* İngilizce ek yüklenemedi; Türkçe çekirdek ve alt dizge araması çalışmaya devam eder. */
+        }
+      })();
+    } else {
+      buildEn();
+    }
     return X;
   }
 

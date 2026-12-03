@@ -1,3 +1,15 @@
+## MolView 0.21.0
+
+**Açılış belirgin biçimde hızlandı — genişletilmiş kütüphane çok daha çabuk hazır**
+Her açılışta 3 milyonluk genişletilmiş kütüphanenin "yükleniyor / hazırlanıyor" beklemesi kısaltıldı:
+
+- **Yükleme hemen başlıyor:** Önceki sürümlerde genişletilmiş kütüphanenin yüklenmesi açılıştan 1,5 sn sonra başlıyordu; artık ilk çizimden hemen sonra başlar.
+- **Türkçe arayüzde yalnızca gereken veri açılır:** Dizinin İngilizce ad bölümü (yaklaşık dörtte biri) açılışta ertelenip arka planda, uygulamayı bekletmeden yüklenir. Böylece açılışta okunan/açılan veri ~832 MB'den ~617 MB'ye iner ve kütüphane gözle görülür biçimde daha çabuk hazır olur. (İngilizce arayüzde İngilizce veri yine açılışta yüklenir.)
+- **Arama açılışta çalışır:** Türkçe çekirdek hazır olur olmaz gezinme, molekül açma, Türkçe adla arama ve **içinde-geçen (alt dizge) aramada İngilizce adlar da** çalışır; yalnızca İngilizce adın tam/baştan eşleşmesi ve listede İngilizce görünen ad, ek birkaç saniye içinde arka planda tamamlanır. Hazır olunca arama kendiliğinden İngilizceyi de kapsar.
+
+Kütüphane tümüyle çevrimdışı çalışmaya devam eder ve kurulum boyutu değişmez; bu sürüm yalnızca açılış/erişim hızını artırır.
+
+### 0.20.1'deki yenilikler
 ## MolView 0.20.1
 
 **Otomatik güncellemede düzeltmeler ve indirme ilerlemesi**
