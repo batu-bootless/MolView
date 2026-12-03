@@ -1,3 +1,14 @@
+## MolView 0.18.2
+
+**Rapor ve etiket şablonlarında görsel düzeltmeleri**
+Dışa aktarılan belgelerde görseller düzgün görünmüyordu; şablon düzeni elden geçirildi:
+
+- **GHS piktogramları artık PDF'lerde görünüyor:** Madde uygunluk raporu ve SEA etiketi PDF'leri geçici bir dizinde üretildiğinden, piktogramların göreli dosya yolları çözülemiyor ve boş kutular olarak çıkıyordu. Piktogramlar artık belgeye doğrudan gömülüyor (veri-URI), böylece her ortamda eksiksiz görünüyor.
+- **Molekül yapısı şablona taşmıyor:** Uygunluk raporunda çizgi-bağ yapısı, metnin üstüne taşabilen "kayan" yerleşimden çıkarılıp madde kimliği tablosunun yanında sabit bir kutuya alındı; bölümler artık birbirine girmiyor.
+- **3B görüntü güvenilir biçimde basılıyor:** Bazı ekran kartlarında rapordaki 3B görüntü boş çıkabiliyordu; görüntü tamponu korunarak bu giderildi. 3B görüntü artık çerçeveli, ortalanmış bir kutuda, sayfa taşması olmadan yer alıyor.
+- **Kurumsal başlık:** Molekül raporu da diğer belgeler gibi şirket logosu/adıyla başlıyor (Ayarlar › Şirket bilgileri).
+
+### 0.18.1'deki yenilikler
 ## MolView 0.18.1
 
 **Karışım için tam 16 bölüm güvenlik bilgi formu (GBF) + yazdırılabilir SEA etiketi**

@@ -210,7 +210,9 @@
       this.el = el;
       this.cb = callbacks;
       this.state = { ...DEFAULTS };
-      this.v = $3Dmol.createViewer(el, { backgroundColor: this.state.bg, antialias: true, hoverDuration: 40 });
+      // preserveDrawingBuffer: bazı sürücülerde arka tampon derlemeden sonra temizlenir; PDF
+      // raporundaki 3B görüntü (pngURI) boş çıkmasın diye tamponu koruyoruz.
+      this.v = $3Dmol.createViewer(el, { backgroundColor: this.state.bg, antialias: true, hoverDuration: 40, preserveDrawingBuffer: true });
       this.model = null;
       this.info = null;
       this.fn = {};

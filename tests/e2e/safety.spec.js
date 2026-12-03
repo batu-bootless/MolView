@@ -169,6 +169,33 @@ describe('Güvenlik ve mevzuat', { timeout: 600000 }, () => {
     await win.evaluate(() => document.querySelectorAll('dialog[open]').forEach((d) => d.close()));
   });
 
+  it('dışa aktarılan rapor ve etiket GHS piktogramlarını gömülü (veri-URI) içerir', async () => {
+    const { win, app } = ctx;
+    await search(win, 'benzen');
+    await waitForTitle(win, 'Benzen', 30000);
+    await idle(win);
+    // Gerçek uygulamada PDF geçici dizinde üretilir; göreli assets/ yolu çözülmez. Üretilen HTML'i
+    // yakalayıp piktogramların veri-URI olarak gömüldüğünü, göreli yolun kalmadığını doğrula.
+    await app.evaluate(({ ipcMain }) => {
+      ipcMain.removeHandler('pdf:export');
+      ipcMain.handle('pdf:export', (e, { html }) => { globalThis.__capturedHtml = html; return 'ok'; });
+    });
+    const grab = async (clickSel) => {
+      await app.evaluate(() => { globalThis.__capturedHtml = ''; });
+      await win.click(clickSel);
+      let html = '';
+      const t0 = Date.now();
+      while (Date.now() - t0 < 20000) { html = await app.evaluate(() => globalThis.__capturedHtml || ''); if (html.length > 200) break; await new Promise((r) => setTimeout(r, 200)); }
+      return html;
+    };
+    const comp = await grab('#safety-report');
+    assert.ok(comp.includes('data:image/svg'), 'uygunluk raporu gömülü piktogram içerir');
+    assert.ok(!/assets\/ghs/.test(comp), 'uygunluk raporunda göreli assets/ghs yolu kalmamalı');
+    const lbl = await grab('#safety-label');
+    assert.ok(lbl.includes('data:image/svg'), 'etiket gömülü piktogram içerir');
+    assert.ok(!/assets\/ghs/.test(lbl), 'etikette göreli assets/ghs yolu kalmamalı');
+  });
+
   it('güvenlik ekranlarında yabancı marka adı yok', async () => {
     const { win } = ctx;
     await win.evaluate(() => document.querySelectorAll('dialog[open]').forEach((d) => d.close()));

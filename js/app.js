@@ -2327,6 +2327,7 @@
     const { entry, info } = current;
     const m = entry.meta || {};
     const p = m.props || {};
+    const c = company();
     const shot = viewer.capture({ scale: 2 });
     const title = m.label || (info.isMacro ? sentenceCase(m.title || '') : m.title) || 'Molekül';
     const row = (k, v, unit = '') => (v === undefined || v === null || v === '' ? '' : `<tr><th>${esc(k)}</th><td>${v}${unit ? ` ${unit}` : ''}</td></tr>`);
@@ -2388,11 +2389,12 @@
     return `<!doctype html><html lang="tr"><head><meta charset="utf-8"><title>${esc(title)} — MolView raporu</title><style>
       @page { size: A4; }
       body { font: 10.5pt/1.45 'Segoe UI', 'IBM Plex Sans', Arial, sans-serif; color: #16202f; margin: 0; }
-      header { display: flex; justify-content: space-between; align-items: baseline; border-bottom: 2px solid #16202f; padding-bottom: 6px; margin-bottom: 14px; }
-      header b { font-size: 12pt; letter-spacing: .02em; } header span { color: #5b687d; font-size: 9pt; }
+      .top { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #16202f; padding-bottom: 6px; margin-bottom: 14px; }
+      .top img { max-height: 44px; max-width: 170px; } .top .co { font-size: 9pt; color: #5b687d; text-align: right; } .top .co b { color: #16202f; font-size: 11pt; display: block; }
       h1 { font-size: 20pt; margin: 0 0 2px; } .src { color: #5b687d; font-size: 9pt; margin: 0 0 12px; }
       h2 { font-size: 11pt; text-transform: uppercase; letter-spacing: .06em; color: #5b687d; margin: 18px 0 6px; border-bottom: 1px solid #d8e0ea; padding-bottom: 3px; }
-      .shot { box-sizing: border-box; width: 100%; max-height: 120mm; object-fit: contain; border: 1px solid #d8e0ea; border-radius: 6px; background: #fff; }
+      .shot-wrap { border: 1px solid #d8e0ea; border-radius: 6px; background: #fbfcfe; padding: 6px; text-align: center; page-break-inside: avoid; }
+      .shot { display: block; margin: 0 auto; max-width: 100%; max-height: 105mm; width: auto; object-fit: contain; }
       table { width: 100%; border-collapse: collapse; } th, td { text-align: left; vertical-align: top; padding: 4px 6px; border-bottom: 1px solid #e7edf5; }
       th { width: 34%; font-weight: 500; color: #5b687d; } code { font: 8.5pt Consolas, monospace; word-break: break-all; }
       sub, sup { font-size: .7em; } .f2 { display: flex; gap: 12px; } .f2 figure { flex: 1; margin: 0; text-align: center; border: 1px solid #e7edf5; border-radius: 6px; padding: 6px; }
@@ -2400,10 +2402,11 @@
       .seq { font: 8pt/1.5 Consolas, monospace; word-break: break-all; margin: 4px 0; } .notes { white-space: pre-wrap; }
       footer { margin-top: 18px; font-size: 8pt; color: #5b687d; border-top: 1px solid #d8e0ea; padding-top: 6px; }
     </style></head><body>
-      <header><b>MolView</b><span>${esc(date)}</span></header>
+      <div class="top"><div>${c.logo ? `<img src="${esc(c.logo)}" alt="">` : `<b style="font-size:13pt">${esc(c.name || 'MolView')}</b>`}</div>
+        <div class="co">${c.name && c.logo ? `<b>${esc(c.name)}</b>` : ''}${esc(c.addr)}<br>${esc(date)}</div></div>
       <h1>${esc(title)}</h1>
       <p class="src">${src}</p>
-      <img class="shot" src="${shot.url}" alt="3B görünüm">
+      <div class="shot-wrap"><img class="shot" src="${shot.url}" alt="3B görünüm"></div>
       ${formula2d ? `<h2>2B formül</h2>${formula2d}` : ''}
       <h2>Özellikler</h2><table>${props}</table>
       ${extra}
@@ -2461,6 +2464,30 @@
     };
   }
 
+  // Dışa aktarılan belgeler (PDF/Word) geçici dizinde üretildiğinden göreli "assets/ghs/*.svg"
+  // yolları çözülmez ve piktogramlar görünmez. Bu yüzden SVG'leri bir kez getirip veri-URI olarak
+  // gömüyoruz; ghsSrc() ekranda göreli yola, belgede gömülü veri-URI'ye düşer.
+  const GHS_ALL = ['GHS01', 'GHS02', 'GHS03', 'GHS04', 'GHS05', 'GHS06', 'GHS07', 'GHS08', 'GHS09'];
+  const GHS_URI = {};
+  let ghsUriReady = null;
+  function ensureGhsUris() {
+    if (ghsUriReady) return ghsUriReady;
+    ghsUriReady = Promise.all(
+      GHS_ALL.map(async (code) => {
+        try {
+          const res = await fetch(`assets/ghs/${code}.svg`);
+          if (!res.ok) return;
+          const svg = await res.text();
+          GHS_URI[code] = 'data:image/svg+xml,' + encodeURIComponent(svg);
+        } catch {
+          /* ağ/okuma hatası: göreli yola düşülür */
+        }
+      })
+    );
+    return ghsUriReady;
+  }
+  const ghsSrc = (code) => GHS_URI[code] || `assets/ghs/${code}.svg`;
+
   async function safetyReportHTML(row) {
     const S = M3D.Safety;
     const m = current.entry.meta;
@@ -2468,6 +2495,7 @@
     const c = company();
     const lbl = ghsLabel(row);
     const svg = await moleculeSVG(current.entry, name);
+    await ensureGhsUris();
     const date = new Date().toLocaleString('tr-TR', { dateStyle: 'long', timeStyle: 'short' });
     const cmr = (row.h || []).some((h) => /^H3[456]0/.test(h));
     const regRows = [];
@@ -2494,7 +2522,8 @@
       .ghs { display:flex; gap:6px; margin:6px 0; } .ghs img { width:54px; height:54px; }
       .signal { display:inline-block; font-weight:700; padding:3px 12px; border-radius:6px; background:#f6dada; color:#c53030; }
       ul.hp { margin:4px 0; padding-left:18px; } ul.hp li { margin:2px 0; }
-      .mol { float:right; width:52mm; border:1px solid #e7edf5; border-radius:6px; padding:6px; margin:0 0 8px 10px; } .mol svg { width:100%; height:auto; max-height:50mm; }
+      .idrow { display:flex; gap:12px; align-items:flex-start; } .idrow table { flex:1 1 auto; min-width:0; }
+      .mol { flex:0 0 52mm; box-sizing:border-box; border:1px solid #e7edf5; border-radius:6px; padding:6px; } .mol svg { display:block; width:100%; height:auto; max-height:46mm; }
       .note { color:#5b687d; font-size:8.5pt; } .sign { margin-top:28px; display:flex; gap:40px; } .sign div { flex:1; border-top:1px solid #16202f; padding-top:4px; font-size:9pt; color:#5b687d; }
       footer { margin-top:16px; border-top:1px solid #d8e0ea; padding-top:6px; font-size:8pt; color:#5b687d; }
     </style></head><body>
@@ -2502,17 +2531,19 @@
         <div class="co">${c.name && c.logo ? `<b>${esc(c.name)}</b>` : ''}${esc(c.addr)}${c.phone ? `<br>Tel: ${esc(c.phone)}` : ''}${c.email ? `<br>${esc(c.email)}` : ''}</div></div>
       <h1>Madde Uygunluk Raporu</h1>
       <p class="sub">${esc(date)}</p>
-      ${svg ? `<div class="mol">${svg}<div class="note" style="text-align:center">Çizgi-bağ gösterimi</div></div>` : ''}
       <h2>Madde kimliği</h2>
-      <table>
-        ${row2('Madde adı', esc(name))}
-        ${row2('Bileşik numarası', m.cid ? String(m.cid) : '—')}
-        ${row2('EC numarası', row.reg ? esc(row.reg) : row.svhc && row.svhc.ec ? esc(row.svhc.ec) : '—')}
-        ${row2('Formül', (m.props && m.props.MolecularFormula) ? formulaHTML(m.props.MolecularFormula) : '—')}
-        ${row2('SMILES', m.props && m.props.SMILES ? `<code>${esc(m.props.SMILES)}</code>` : '—')}
-      </table>
+      <div class="idrow">
+        <table>
+          ${row2('Madde adı', esc(name))}
+          ${row2('Bileşik numarası', m.cid ? String(m.cid) : '—')}
+          ${row2('EC numarası', row.reg ? esc(row.reg) : row.svhc && row.svhc.ec ? esc(row.svhc.ec) : '—')}
+          ${row2('Formül', (m.props && m.props.MolecularFormula) ? formulaHTML(m.props.MolecularFormula) : '—')}
+          ${row2('SMILES', m.props && m.props.SMILES ? `<code>${esc(m.props.SMILES)}</code>` : '—')}
+        </table>
+        ${svg ? `<div class="mol">${svg}<div class="note" style="text-align:center">Çizgi-bağ gösterimi</div></div>` : ''}
+      </div>
       <h2>GHS etiket öğeleri</h2>
-      ${lbl.pics.length ? `<div class="ghs">${lbl.pics.map((p) => `<img src="assets/ghs/${p}.svg" alt="">`).join('')}</div>` : ''}
+      ${lbl.pics.length ? `<div class="ghs">${lbl.pics.map((p) => `<img src="${ghsSrc(p)}" alt="${esc(GHS_NAMES[p] || p)}">`).join('')}</div>` : ''}
       ${lbl.signal ? `<p><span class="signal">${esc(lbl.signal)}</span></p>` : ''}
       ${lbl.h.length ? `<p><b>Zararlılık ifadeleri</b></p>${list(lbl.h)}` : '<p class="note">Zararlılık ifadesi kaydı bulunamadı.</p>'}
       ${lbl.p.length ? `<p><b>Önlem ifadeleri</b></p>${list(lbl.p)}` : ''}
@@ -2715,7 +2746,7 @@
   // SEA uyumlu yazdırılabilir etiket (PDF). data: { productName, pics, signal, h, p, content, identity }
   function labelHTML(data) {
     const c = company();
-    const pics = (data.pics || []).map((p) => `<img src="assets/ghs/${p}.svg" alt="${esc(GHS_NAMES[p] || p)}">`).join('');
+    const pics = (data.pics || []).map((p) => `<img src="${ghsSrc(p)}" alt="${esc(GHS_NAMES[p] || p)}">`).join('');
     const hli = (data.h || []).map((code) => `<li><b>${esc(code)}</b> ${esc(hpH(code) || '')}</li>`).join('');
     const pli = (data.p || []).map((code) => `<li><b>${esc(code)}</b> ${esc(hpP(code) || '')}</li>`).join('');
     const sigClass = data.signal === 'Tehlike' ? 'danger' : 'warn';
@@ -2749,6 +2780,7 @@
   }
   function genLabel(data, baseName) {
     runSafetyTask('Etiket', async () => {
+      await ensureGhsUris();
       const html = labelHTML(data);
       if (desktop && desktop.exportPDF) {
         const saved = await desktop.exportPDF(html, `${baseName}-etiket.pdf`);
