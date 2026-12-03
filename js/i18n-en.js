@@ -237,7 +237,7 @@
     'Sunucu şu anda yoğun. Birkaç saniye sonra tekrar deneyin.': 'The server is busy. Try again in a few seconds.',
     'Eklenecek molekülün adını, SMILES gösterimini ya da protein kodunu yazın.': 'Enter the name, SMILES or protein code of the molecule to add.',
     'Genişletilmiş kütüphanede de ara (': 'Also search the extended library (', 'molekül)': 'molecules)',
-    'İlk kullanımda arka planda 1–2 dakikada hazırlanır.': 'Prepared in the background in 1–2 minutes on first use.',
+    'İlk kullanımda önceden hesaplanmış parmak izleriyle hızla hazırlanır.': 'Prepared quickly from precomputed fingerprints on first use.',
     'Bileşik veritabanı': 'Compound database', 'Bileşik veritabanı (3B yerelde)': 'Compound database (3D computed locally)',
     'Protein yapı veritabanı': 'Protein structure database', 'Ligand sözlüğü': 'Ligand dictionary', 'Çevrimiçi yapı dönüştürücü': 'Online structure converter',
     'Protein kodu': 'Protein code', 'Bileşik no': 'Compound no.', 'Çevrimiçi': 'Online', 'Protein kodu (ör. 1HSG)': 'Protein code (e.g. 1HSG)',

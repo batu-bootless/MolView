@@ -70,6 +70,22 @@ async function readPak(rel) {
   return JSON.parse(new TextDecoder().decode(buf));
 }
 
+// Gzip'i açıp ham baytları döndürür (JSON.parse yok) — ikili parmak izi paketleri için
+async function readPakBytes(rel) {
+  const res = await fetch(here(rel));
+  if (!res.ok) throw new Error(`${rel} bulunamadı.`);
+  let buf = new Uint8Array(await res.arrayBuffer());
+  if (buf[0] === 0x48 && buf[1] === 0x34 && buf[2] === 0x73 && buf[3] === 0x49) {
+    const bin = atob(new TextDecoder().decode(buf).trim());
+    buf = Uint8Array.from(bin, (c) => c.charCodeAt(0));
+  }
+  if (buf[0] === 0x1f && buf[1] === 0x8b) {
+    const stream = new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'));
+    return new Uint8Array(await new Response(stream).arrayBuffer());
+  }
+  return buf;
+}
+
 function xlMeta() {
   if (!xlMetaP) {
     xlMetaP = readPak('../data/pack/xl.pak');
@@ -102,9 +118,46 @@ function xlCanon() {
   return xlCanonP;
 }
 
-// Yapı araması dizini: parça parça (100 bin molekül) kurulur; biten parçalarda hemen aranabilir
+// Önceden hesaplanmış yapı arama parmak izleri (xl-fp.pak bildirimi + xl-fp{i}.pak ikili parçalar)
+let xlFpP = null;
+function xlFp() {
+  if (!xlFpP) {
+    xlFpP = (async () => {
+      const man = await readPak('../data/pack/xl-fp.pak');
+      if (!man || !man.chunks || !man.rawLen) throw new Error('xl-fp bildirimi okunamadı');
+      const raw = new Uint8Array(man.rawLen);
+      let at = 0;
+      for (let i = 0; i < man.chunks; i++) {
+        const piece = await readPakBytes(`../data/pack/xl-fp${i}.pak`);
+        raw.set(piece, at);
+        at += piece.length;
+      }
+      if (at !== man.rawLen) throw new Error(`xl-fp eksik (${at}/${man.rawLen})`);
+      if (raw[0] !== 0x58 || raw[1] !== 0x4c || raw[2] !== 0x46 || raw[3] !== 0x31) throw new Error('xl-fp sihri hatalı'); // 'XLF1'
+      const ab = raw.buffer;
+      const hlen = new DataView(ab, 4, 4).getUint32(0, true);
+      const hdr = JSON.parse(new TextDecoder().decode(raw.subarray(8, 8 + hlen)));
+      const base = 8 + hlen; // 8'e hizalı
+      const view = (name, Ctor) => new Ctor(ab, base + hdr.sec[name][0], hdr.sec[name][1] / Ctor.BYTES_PER_ELEMENT);
+      return {
+        N: hdr.n,
+        MB: hdr.mb,
+        cids: view('cids', Int32Array),
+        patOff: view('patOff', Uint32Array),
+        patBuf: new Uint8Array(ab, base + hdr.sec.patBuf[0], hdr.sec.patBuf[1]),
+        morgan: new Uint8Array(ab, base + hdr.sec.morgan[0], hdr.sec.morgan[1]),
+      };
+    })();
+    xlFpP.catch(() => (xlFpP = null));
+  }
+  return xlFpP;
+}
+
+// Yapı arama dizini: önceden hesaplanmış DESEN parmak izlerinden RDKit SubstructLibrary'yi yeniden
+// kurar (add_trusted_smiles_and_pattern_fp ≈45 sn; eski get_mol yolu ≈17 dk idi). Parça parça kurulur:
+// biten kısımda alt yapı araması hemen çalışır. Benzerlik (Morgan) paket yüklenir yüklenmez hazırdır.
 const xlState = { started: false, done: 0, total: 0, ready: false, error: null };
-const xlParts = [];
+let XL = null; // { lib, cids, morgan, N, MB }
 let xlBuild = null;
 function xlIndex() {
   if (!xlBuild) {
@@ -114,13 +167,36 @@ function xlIndex() {
       const RD = await rdkit();
       const meta = await xlMeta();
       xlState.total = meta.total;
-      for (let i = xlParts.length; i < meta.shards; i++) {
-        const items = (await xlShard(i)).map(([cid, smi]) => [`cid:${cid}`, smi]);
+      const fp = await xlFp();
+      if (fp.N !== meta.total) throw new Error(`xl-fp satır sayısı uyuşmuyor (${fp.N} ≠ ${meta.total})`);
+      const lib = new RD.SubstructLibrary();
+      // Benzerlik Morgan parmak izleriyle hemen; alt yapı lib doldukça (büyüyen lib sorgulanabilir)
+      XL = { lib, cids: fp.cids, morgan: fp.morgan, N: fp.N, MB: fp.MB };
+      const CHUNK = 50000;
+      for (let i = 0; i < meta.shards; i++) {
+        const shard = await xlShard(i);
         const base = i * meta.shard;
-        const part = await self.ChemCore.buildIndexChunked(RD, items, (n) => (xlState.done = base + n), 1000, { canon: false });
-        xlParts.push(part);
-        xlState.done = base + items.length;
+        for (let j = 0; j < shard.length; j++) {
+          const row = base + j;
+          const pfp = fp.patBuf.subarray(fp.patOff[row], fp.patOff[row + 1]);
+          try {
+            lib.add_trusted_smiles_and_pattern_fp(shard[j][1], pfp);
+          } catch {
+            try {
+              lib.add_trusted_smiles_and_pattern_fp('C', pfp); // hizayı koru (neredeyse hiç olmaz)
+            } catch {
+              /* yok */
+            }
+          }
+          if ((row + 1) % CHUNK === 0) {
+            xlState.done = row + 1;
+            await new Promise((r) => setTimeout(r, 0)); // iş parçacığı başka iletileri işleyebilsin
+          }
+        }
       }
+      // Desen parmak izleri artık lib içinde; büyük ham tamponu bırak (Morgan/CID'leri kopar)
+      XL.morgan = fp.morgan.slice();
+      XL.cids = fp.cids.slice();
       xlState.done = meta.total;
       xlState.ready = true;
     })();
@@ -162,30 +238,26 @@ const OPS = {
   async substructure({ query, max }) {
     const RD = await rdkit();
     const r = Core.substructure(RD, await libraryIndex(), query, { max });
-    if (xlParts.length) {
-      let total = 0;
-      let more = false;
-      let hits = [];
-      for (const part of xlParts) {
-        const x = Core.substructure(RD, part, query, { max, exact: false });
-        total += x.total;
-        more = more || x.more;
-        if (hits.length < max) hits = hits.concat(x.hits);
-      }
-      r.total += total;
-      r.more = more;
-      r.hits = r.hits.concat(hits).slice(0, max);
-      r.xlTotal = total;
+    if (XL && XL.lib && XL.lib.size()) {
+      const x = Core.xlSubstructure(RD, XL.lib, XL.cids, query, { max });
+      r.total += x.total;
+      r.hits = r.hits.concat(x.hits);
+      r.more = !!r.more || x.more || r.hits.length > max;
+      r.hits = r.hits.slice(0, max);
+      r.xlTotal = x.total;
     }
     return { ...r, xl: { ...xlState } };
   },
   async similar({ input, top, min }) {
     const RD = await rdkit();
     const r = Core.similar(RD, await libraryIndex(), input, { top, min });
-    for (const part of xlParts) {
-      const x = Core.similar(RD, part, input, { top, min });
+    if (XL && XL.morgan) {
+      const x = Core.xlSimilar(RD, { morgan: XL.morgan, MB: XL.MB, N: XL.N, cids: XL.cids }, input, { top, min });
       r.total += x.total;
-      r.hits = r.hits.concat(x.hits).sort((a, b) => b.score - a.score).slice(0, top);
+      r.hits = r.hits
+        .concat(x.hits)
+        .sort((a, b) => b.score - a.score)
+        .slice(0, top);
     }
     return { ...r, xl: { ...xlState } };
   },

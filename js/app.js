@@ -1922,7 +1922,7 @@
       loadQuery(b.dataset.key, 'auto', b.dataset.q);
       document.body.classList.remove('lib-open');
     });
-    // Genişletilmiş kütüphanede arama (isteğe bağlı; dizini ilk seferde ~1–2 dk arka planda kurulur)
+    // Genişletilmiş kütüphanede arama (isteğe bağlı; önceden hesaplanmış parmak izlerinden hızla kurulur)
     const xlBox = $('#ss-xl');
     let xlTimer = 0;
     function xlWanted() {

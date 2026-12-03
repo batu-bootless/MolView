@@ -311,6 +311,68 @@
     return { total: scored.length, hits: scored.slice(0, top).map(([i, s]) => ({ key: index.keys[i], score: round(s, 3) })) };
   }
 
+  /* ---------- Genişletilmiş kütüphane (önceden hesaplanmış parmak izleri) ---------- */
+
+  // Değişken bayt uzunluğu için Tanimoto (katlanmış Morgan parmak izi, MB bayt)
+  function tanimotoBytes(a, aOff, b, bOff, bytes) {
+    let both = 0;
+    let either = 0;
+    for (let k = 0; k < bytes; k++) {
+      const x = a[aOff + k];
+      const y = b[bOff + k];
+      both += POP[x & y];
+      either += POP[x | y];
+    }
+    return either ? both / either : 0;
+  }
+
+  /**
+   * Genişletilmiş kütüphane alt yapı araması: önceden hesaplanmış native desen parmak izlerinden
+   * kurulmuş RDKit SubstructLibrary ile TAM ve EKSİKSİZ arama. İlk `max` eşleşme döner (küme bu
+   * kadarsa tamamı). count_matches çağrılmaz (3M'de yavaş); toplam dönen eşleşme sayısıdır,
+   * `max`'e ulaşıldıysa more=true (arayüz "+" gösterir). Eşleşmeler satır (indeks) → CID eşlenir.
+   */
+  function xlSubstructure(RD, lib, cids, query, { max = 300 } = {}) {
+    const q = queryMol(RD, query);
+    try {
+      const idx = JSON.parse(lib.get_matches(q, false, 1, max));
+      const more = idx.length >= max;
+      // Sorguya en yakın (en küçük) yapılar önce — yalnızca dönen ≤max eşleşme için ucuz
+      const sized = idx.map((i) => {
+        let size = 1e9;
+        const m = lib.get_mol(i);
+        if (m) {
+          try {
+            size = m.get_num_atoms();
+          } catch {
+            /* yok */
+          }
+          m.delete();
+        }
+        return [i, size];
+      });
+      sized.sort((a, b) => a[1] - b[1] || a[0] - b[0]);
+      return { total: sized.length, more, hits: sized.map(([i]) => ({ key: `cid:${cids[i]}` })) };
+    } finally {
+      q.delete();
+    }
+  }
+
+  /**
+   * Genişletilmiş kütüphane benzerlik araması: önceden hesaplanmış Morgan parmak izleri üzerinde
+   * Tanimoto. morgan: Uint8[N·MB]. Satır (indeks) → CID eşlenir.
+   */
+  function xlSimilar(RD, { morgan, MB, N, cids }, input, { top = 20, min = 0.3 } = {}) {
+    const qfp = withMol(RD, input, (m) => new Uint8Array(m.get_morgan_fp_as_uint8array(JSON.stringify({ radius: 2, nBits: MB * 8 }))));
+    const scored = [];
+    for (let i = 0; i < N; i++) {
+      const s = tanimotoBytes(qfp, 0, morgan, i * MB, MB);
+      if (s >= min) scored.push([i, s]);
+    }
+    scored.sort((a, b) => b[1] - a[1]);
+    return { total: scored.length, hits: scored.slice(0, top).map(([i, s]) => ({ key: `cid:${cids[i]}`, score: round(s, 3) })) };
+  }
+
   /** 3B yapıdaki (mol dosyası, hidrojenler korunur) sorgu eşleşmelerinin atom sıraları. */
   function matchAtoms(RD, molblock, query) {
     const q = queryMol(RD, query);
@@ -488,7 +550,7 @@
     }
   }
 
-  const ChemCore = { isMolblock, to3D, rdMol, descriptors, depict2D, queryMol, buildIndex, buildIndexChunked, identify, canonical, tanimoto, substructure, similar, matchAtoms, mcsMap, compileSmarts, profile, qedScore, FP_BYTES };
+  const ChemCore = { isMolblock, to3D, rdMol, descriptors, depict2D, queryMol, buildIndex, buildIndexChunked, identify, canonical, tanimoto, tanimotoBytes, substructure, similar, xlSubstructure, xlSimilar, matchAtoms, mcsMap, compileSmarts, profile, qedScore, FP_BYTES };
   root.ChemCore = ChemCore;
   if (typeof module !== 'undefined' && module.exports) module.exports = ChemCore;
 })(typeof self !== 'undefined' ? self : globalThis);

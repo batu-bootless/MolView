@@ -1,3 +1,14 @@
+## MolView 0.20.0
+
+**Yapı araması (alt yapı + benzerlik) genişletilmiş kütüphanede artık hazır gelir**
+Genişletilmiş kütüphanede (3.084.740 molekül) yapı araması, her açılışta 3 milyon molekülün SMILES'ini sıfırdan RDKit ile ayrıştırıp arama dizini kuruyordu; bu işlem dakikalarca sürüyordu. Bu ağır hesap artık **derleme zamanında bir kez** yapılıp uygulamayla birlikte **önceden hesaplanmış yapı parmak izleri** olarak geliyor:
+
+- **Benzerlik anında:** Molekül benzerliği (Tanimoto) için gereken parmak izleri hazır gelir; genişletilmiş kütüphanede benzer molekül araması, kurulum beklemeden başlar.
+- **Alt yapı araması saniyeler içinde hazır:** Alt yapı/SMARTS araması için RDKit arama dizini, önceden hesaplanmış desen parmak izlerinden **saniyeler içinde** yeniden kurulur (önceki dakikalarca süren sıfırdan kurulum yerine). Kurulurken bile hazır olan kısımda arama yapılabilir; tamamlanınca 3 milyon molekülün tamamını kapsar.
+- **Tam ve hızlı sonuçlar:** Alt yapı sorguları (çizilen yapı ya da SMARTS) RDKit'in kendi arama motoruyla tam ve eksiksiz çalışır; ilk sonuçlar milisaniyeler içinde gelir.
+- **Tümüyle çevrimdışı, uygulamayla yüklü:** Parmak izleri internetten indirilmeden kurulumun içinde gelir; veri değişmez. Parmak izleri (3 milyon molekül için desen + Morgan) uygulamayla paketlendiği için kurulum dosyası yaklaşık 400 MB büyür; "her şey hazır gelsin" tercihinin karşılığıdır.
+
+### 0.19.0'teki yenilikler
 ## MolView 0.19.0
 
 **3 milyon moleküllük kütüphanede arama artık anında — önceden hazırlanmış dizin**

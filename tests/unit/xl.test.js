@@ -97,6 +97,40 @@ describe('Genişletilmiş kütüphane', () => {
     }
   });
 
+  it('yapı arama parmak izi paketi (xl-fp): bütünlük ve hizalama', () => {
+    const man = readPak('xl-fp'); // bildirim (JSON): v, n, mb, chunks, rawLen
+    assert.equal(man.v, 1);
+    assert.equal(man.n, meta.total);
+    assert.equal(man.mb, 64);
+    assert.ok(man.chunks >= 1 && man.rawLen > 0);
+    // İlk parça başlığı içerir; cids ve patOff bölümleri ilk parçaya sığar (hafif kontrol)
+    const c0 = zlib.gunzipSync(fs.readFileSync(path.join(ROOT, 'data/pack', 'xl-fp0.pak')));
+    assert.equal(c0.toString('latin1', 0, 4), 'XLF1');
+    const hlen = c0.readUInt32LE(4);
+    const hdr = JSON.parse(c0.toString('utf8', 8, 8 + hlen));
+    const N = meta.total;
+    assert.equal(hdr.n, N);
+    assert.equal(hdr.mb, 64);
+    const base = 8 + hlen;
+    assert.equal(base % 8, 0, 'başlık 8 bayta hizalı değil');
+    for (const s of ['cids', 'patOff', 'patBuf', 'morgan']) {
+      assert.ok(hdr.sec[s], `bölüm yok: ${s}`);
+      assert.equal(hdr.sec[s][0] % 8, 0, `${s} bölümü 8 bayta hizalı değil`);
+    }
+    assert.equal(hdr.sec.cids[1], N * 4);
+    assert.equal(hdr.sec.patOff[1], (N + 1) * 4);
+    assert.equal(hdr.sec.morgan[1], N * hdr.mb);
+    const dv = new DataView(c0.buffer, c0.byteOffset, c0.byteLength);
+    // CID'ler ad parçalarıyla satır satır aynı
+    const cidAt = (i) => dv.getInt32(base + hdr.sec.cids[0] + i * 4, true);
+    for (const i of [0, 12345, N - 1]) assert.equal(cidAt(i), names[i][0], `cid satır ${i}`);
+    // patOff artan ve son = patBuf uzunluğu (her molekülün native desen parmak izi aralığı)
+    const offAt = (i) => dv.getUint32(base + hdr.sec.patOff[0] + i * 4, true);
+    assert.equal(offAt(0), 0);
+    assert.equal(offAt(N), hdr.sec.patBuf[1]);
+    assert.ok(offAt(1) >= offAt(0) && offAt(1000) >= offAt(999), 'patOff artan olmalı');
+  });
+
   it('arayüz yükleyicisi (js/xl.js): CID → satır, ad → satır, süzgeç, gruplar', async () => {
     require(path.join(ROOT, 'js/xl.js'));
     const normalizeKey = (s) => String(s).toLocaleLowerCase('tr').replace(/ı/g, 'i').normalize('NFD').replace(/[̀-ͯ]/g, '').trim();
