@@ -233,13 +233,14 @@ function issueURL() {
 
 let updater = null;
 function checkForUpdates(manual) {
-  const en = settings.language === 'en';
-  const info = (message, detail = '') => manual && win && dialog.showMessageBox(win, { type: 'info', title: en ? 'Updates' : 'Güncellemeler', message, detail });
-  if (!app.isPackaged || process.env.MOLVIEW_TEST) return info(en ? 'Updates are not checked in the development build.' : 'Geliştirme sürümünde güncelleme denetlenmez.');
+  const isEn = () => settings.language === 'en';
+  const info = (message, detail = '') => win && dialog.showMessageBox(win, { type: 'info', title: isEn() ? 'Updates' : 'Güncellemeler', message, detail });
+  const notify = (payload) => win && win.webContents.send('updater', payload);
+  if (!app.isPackaged || process.env.MOLVIEW_TEST) return manual && info(isEn() ? 'Updates are not checked in the development build.' : 'Geliştirme sürümünde güncelleme denetlenmez.');
   if (process.env.PORTABLE_EXECUTABLE_DIR) {
-    return info(
-      en ? 'The portable version does not update itself.' : 'Taşınabilir sürüm kendini güncellemez.',
-      en ? 'Download the new version from the releases page, or use the installer for automatic updates.' : 'Yeni sürümü sürümler sayfasından indirin ya da otomatik güncelleme için kurulum sürümünü kullanın.',
+    return manual && info(
+      isEn() ? 'The portable version does not update itself.' : 'Taşınabilir sürüm kendini güncellemez.',
+      isEn() ? 'Download the new version from the releases page, or use the installer for automatic updates.' : 'Yeni sürümü sürümler sayfasından indirin ya da otomatik güncelleme için kurulum sürümünü kullanın.',
     );
   }
   if (!updater) {
@@ -247,23 +248,28 @@ function checkForUpdates(manual) {
     updater.logger = log;
     updater.autoDownload = true;
     updater.autoInstallOnAppQuit = true;
-    updater.on('update-available', (i) => win && win.webContents.send('updater', { state: 'downloading', version: i.version }));
+    // Paketlenmiş büyük veri değiştiğinde parçalı (differential) indirme çok sayıda küçük istekle
+    // çok yavaşlayıp takılabiliyor; tek parça tam indirme daha güvenilir.
+    updater.disableDifferentialDownload = true;
+    updater.on('update-available', (i) => notify({ state: 'downloading', version: i.version }));
+    updater.on('download-progress', (p) => notify({ state: 'progress', percent: Math.max(0, Math.min(100, Math.round((p && p.percent) || 0))) }));
     updater.on('update-not-available', () => {
-      if (updater.manual) info(en ? `MolView is up to date (${app.getVersion()}).` : `MolView güncel (${app.getVersion()}).`);
+      if (updater.manual) info(isEn() ? `MolView is up to date (${app.getVersion()}).` : `MolView güncel (${app.getVersion()}).`);
     });
     updater.on('error', (e) => {
       log.warn('Güncelleme denetlenemedi:', e && e.message);
-      if (updater.manual) info(en ? 'Could not check for updates.' : 'Güncelleme denetlenemedi.', String((e && e.message) || e));
+      if (updater.manual) info(isEn() ? 'Could not check for updates.' : 'Güncelleme denetlenemedi.', String((e && e.message) || e));
     });
     updater.on('update-downloaded', async (i) => {
+      notify({ state: 'ready', version: i.version });
       const r = await dialog.showMessageBox(win, {
         type: 'info',
-        buttons: en ? ['Restart and update', 'Later'] : ['Yeniden başlat ve güncelle', 'Sonra'],
+        buttons: isEn() ? ['Restart and update', 'Later'] : ['Yeniden başlat ve güncelle', 'Sonra'],
         defaultId: 0,
         cancelId: 1,
-        title: en ? 'Update ready' : 'Güncelleme hazır',
-        message: en ? `MolView ${i.version} has been downloaded.` : `MolView ${i.version} indirildi.`,
-        detail: en ? 'It will be installed when you restart (or the next time you close MolView).' : 'Yeniden başlattığınızda (ya da MolView’i bir sonraki kapatışınızda) kurulur.',
+        title: isEn() ? 'Update ready' : 'Güncelleme hazır',
+        message: isEn() ? `MolView ${i.version} has been downloaded.` : `MolView ${i.version} indirildi.`,
+        detail: isEn() ? 'It will be installed when you restart (or the next time you close MolView).' : 'Yeniden başlattığınızda (ya da MolView’i bir sonraki kapatışınızda) kurulur.',
       });
       if (r.response === 0) {
         forceClose = true;
@@ -272,6 +278,7 @@ function checkForUpdates(manual) {
     });
   }
   updater.manual = !!manual;
+  if (manual) notify({ state: 'checking' });
   updater.checkForUpdates().catch(() => {});
 }
 

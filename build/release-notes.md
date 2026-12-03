@@ -1,3 +1,15 @@
+## MolView 0.20.1
+
+**Otomatik güncellemede düzeltmeler ve indirme ilerlemesi**
+Güncelleme akışı elden geçirildi; büyük sürümlerde (bu sürümde paketlenen ~400 MB veri gibi) yaşanan takılma ve geri bildirim eksiklikleri giderildi:
+
+- **İndirme ilerlemesi görünüyor:** Güncelleme inerken yüzde olarak ilerleme gösterilir ("Güncelleme indiriliyor: %…"); denetlerken "Güncelleme denetleniyor…", bitince "indirildi; yeniden başlatınca kurulacak" bilgisi verilir. Artık 750 MB'lık bir indirmede ekranda hiçbir şey olmuyormuş gibi görünmez.
+- **"Güncellemeleri denetle…" artık her zaman yanıt veriyor:** Zaten güncel olduğunuzda "MolView güncel", hata olduğunda "güncelleme denetlenemedi" penceresi gösterilir. (Önceki sürümlerde elle denetlemede bu pencereler bazen hiç çıkmıyordu; düğme tıklanınca hiçbir şey olmuyormuş gibi görünüyordu.)
+- **Daha güvenilir indirme:** Büyük veri değiştiğinde çok sayıda küçük istekle yapılan parçalı (differential) indirme çok yavaşlayıp takılabiliyordu; tek parça tam indirmeye geçildi.
+
+Not: Uygulama hâlâ imzasız olduğundan ilk kurulumda Windows SmartScreen uyarısı çıkabilir ("Ek bilgi › Yine de çalıştır"). Bu sürüm 0.20.0 ile aynı kimya/kütüphane özelliklerini taşır; yalnızca güncelleme deneyimini düzeltir.
+
+### 0.20.0'daki yenilikler
 ## MolView 0.20.0
 
 **Yapı araması (alt yapı + benzerlik) genişletilmiş kütüphanede artık hazır gelir**

@@ -3642,7 +3642,11 @@
     desktop.onOpenFile((f) => showText(f.name, f.text, f.path));
     if (desktop.onUpdater) {
       desktop.onUpdater((u) => {
-        if (u && u.state === 'downloading') toast(`Yeni sürüm (MolView ${u.version}) arka planda indiriliyor; hazır olunca haber verilecek.`);
+        if (!u) return;
+        if (u.state === 'checking') toast('Güncelleme denetleniyor…');
+        else if (u.state === 'downloading') toast(`Yeni sürüm (MolView ${u.version}) arka planda indiriliyor; hazır olunca haber verilecek.`);
+        else if (u.state === 'progress') toast(`Güncelleme indiriliyor: %${u.percent}`);
+        else if (u.state === 'ready') toast(`MolView ${u.version} indirildi; yeniden başlatınca kurulacak.`);
       });
     }
   }
