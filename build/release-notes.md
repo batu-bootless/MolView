@@ -1,3 +1,35 @@
+## MolView 0.28.0
+
+**Raporlar artık projenin altında: bir projede birden çok rapor ve şablon sayfaları galerisi**
+- Çalışma Alanı'nda bir projede **Aç** dediğinizde proje açılır ve **Rapor** görünümünde projenin raporları ile **bütün şablonlar sayfa olarak** gösterilir. Şablon sayfaları açık yapının 3B görüntüsü, 2B formülü, özellikleri ve proje bilgileri (belge no, hazırlayan, tarih) ile **doldurulmuş hâlde** önizlenir.
+- İstediğiniz sayfaya tıklayın: yeni rapor olarak açılır, ilk yönerge seçili gelir ve hemen yazmaya başlarsınız. **Kaydet** ile rapor **o projenin altına** kaydedilir.
+- **Düzenle** projenin son raporunu doğrudan düzenleyicide açar. Kartlarda ve listede projenin kaç raporu olduğu (**"2 rapor"**) görünür; Excel doküman listesine rapor adları da yazılır.
+- Galeride her rapor küçük sayfa önizlemesi, durum rozeti, revizyon ve tarihle bir kart olarak durur: **Düzenle · Çoğalt · Sil**.
+
+**Word'e benzer ayrıntılı şerit araç çubuğu**
+- **Dosya:** Kaydet, sürüm notuyla kaydet, kopya olarak kaydet, şablon olarak kaydet; PDF, Word ve web sayfası (.html) olarak dışa aktarma; belge özellikleri, sürüm geçmişi, otomatik kaydetme.
+- **Giriş:** Yapıştır/kes/kopyala, **biçim boyacısı**; **yazı tipi ve boyutu**, yazıyı büyüt/küçült, **büyük/küçük harf** (cümle düzeni, küçük, BÜYÜK, Her Sözcük Büyük), kalın/italik/altı çizili/üstü çizili, alt ve üst simge, **metin vurgu rengi** ve **yazı rengi** (renk paletiyle); madde işaretli ve numaralı listeler, girinti azalt/artır, sola/ortaya/sağa yasla ve iki yana yasla, **satır aralığı**; Normal · Başlık 1–3 · Alıntı stilleri; **Bul ve değiştir**, tümünü seç, geri al/yinele.
+- **Ekle:** Sayfa sonu, başlık bloğu, **içindekiler** (başlıklardan otomatik), **tablo ızgarası** (10 sütun × 8 satıra kadar), resim, yapı görüntüsü, özellik tablosu, proje bilgileri, güvenlik özeti, imza bloğu, tarih, saat, **simgeler** (±, °, µ, Å, ≤, ≥, →, α, β…), yatay çizgi.
+- **Tablo:** Üste/alta satır, sola/sağa sütun ekleme; satır, sütun ya da tabloyu silme; hücre birleştirme ve bölme; başlık satırı; **hücre gölgelendirme**; kenarlıkları göster/gizle.
+- **Düzen:** Dikey/yatay sayfa, dar/normal/geniş kenar boşluğu, sayfa sonu, satır aralığı. **Görünüm:** Yakınlaştırma (%50–200), sayfa genişliği, başlıklarla gezinme bölmesi, sözcük/karakter/sayfa istatistikleri.
+- Resme tıklayınca **Resim** sekmesi açılır: genişlik (%25–100), büyüt/küçült, hizalama, silme.
+- Klavye kısayolları: Ctrl+F bul, Ctrl+H değiştir, Ctrl+Enter sayfa sonu, Ctrl+] / Ctrl+[ yazı boyutu, Ctrl+E/R/J/L hizalama, tabloda Tab ile hücreler arası geçiş.
+
+**Ayrıntılı kaydetme**
+- **Kaydet (Ctrl+S):** Rapor projeyle birlikte çalışma alanına yazılır; proje henüz çalışma alanında değilse proje bilgileri penceresi açılır. Üst çubukta durum her an görünür: *Kaydedildi · 14:32*, *Kaydedilmemiş değişiklikler*, *Projeye kaydedilmedi*.
+- **Sürüm geçmişi:** Her kayıtta değişen rapor için bir sürüm (tarih, kaydeden, revizyon ve isteğe bağlı **sürüm notu**) saklanır; son 15 sürüm önizlenebilir ve **geri yüklenebilir**. Geri yüklemeden önceki hâl de sürüm olarak korunur.
+- **Belge özellikleri:** Rapor adı, durum (Taslak · İncelemede · Onaylandı · Arşiv), revizyon (**Yeni revizyon** ile bir artırma), hazırlayan, konu, anahtar sözcükler ve açıklama. Değişiklikler başlık bloğuna ve Word belgesinin özelliklerine yansır.
+- **Kopya olarak kaydet** aynı projede yeni bir rapor oluşturur; **Şablon olarak kaydet** düzeni "Şablonlarım" altında saklar (yapı görüntüleri, şablondan rapor oluşturulurken açık yapıdan yeniden üretilir).
+- **Otomatik kaydetme:** Kapalı ya da 1, 5, 10 dakikada bir (yazarken beklemez).
+- **Proje klasörüne doğrudan kaydet:** PDF ya da Word belgesini, kaydetme penceresi açılmadan projenin çalışma alanındaki klasörüne yazar (var olan dosyanın üzerine yazmaz).
+
+**Word ve PDF çıktısı**
+- Word belgesine yazı tipi, boyut, renk, vurgu, üstü çizili, girinti, satır aralığı, alıntı, sayfa sonu, hücre rengi, kenarlıksız tablo, iç içe listeler, **yatay sayfa ve kenar boşlukları** ile belge özellikleri (başlık, konu, yazar, anahtar sözcükler, revizyon, durum) aktarılır. Altbilgide belge no ve revizyon yer alır.
+- PDF seçilen sayfa yönü ve kenar boşluklarıyla, aynı altbilgiyle üretilir.
+
+Revizyon/onay kilidi, etkinlik geçmişi, ekler ve dossier paketi (ZIP) sonraki sürümlerde gelecek.
+
+### 0.27.0'daki yenilikler
 ## MolView 0.27.0
 
 **Çalışma Alanı: şirket dosyalama düzenine uygun gerçek klasörler ve belge numarası**
