@@ -75,6 +75,11 @@ test('saf: recordFromProject kimlik, belge no ve rapor bilgisini çıkarır', ()
   assert.equal(r.id, '123e4567-e89b-12d3-a456-426614174000');
   assert.equal(r.docNo, 'MV-1');
   assert.equal(r.hasReport, true);
+  assert.equal(r.reportCount, 1, 'eski tek rapor biçimi (report) de sayılır');
+  const m = recordFromProject(proj({ name: 'Y', reports: [{ name: 'Analiz raporu', html: '<p>a</p>' }, { name: 'KK raporu', html: '<h1>b</h1>' }, { name: 'Boş', html: '<p><br></p>' }] }));
+  assert.equal(m.reportCount, 2, 'boş rapor sayılmaz');
+  assert.deepEqual(m.reportNames, ['Analiz raporu', 'KK raporu']);
+  assert.equal(recordFromProject(proj({ name: 'Z' })).hasReport, false);
   assert.equal(recordFromProject(proj({ id: 'kötü' })).id, null);
 });
 

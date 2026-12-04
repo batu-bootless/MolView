@@ -124,3 +124,52 @@ test('zengin belge: boş blok listesi de geçerli belge üretir; İngilizce altb
   assert.ok(files['word/footer1.xml'].toString('utf8').includes('Page'));
   assert.ok(files['word/styles.xml'].toString('utf8').includes('en-GB'));
 });
+
+test('zengin belge (0.28.0): yatay sayfa, kenar boşluğu, belge özellikleri, yazı tipi/boyut/renk/vurgu, girinti, satır aralığı, alıntı, sayfa sonu, hücre rengi', () => {
+  const blocks = [
+    { type: 'p', runs: [{ text: 'Georgia 14', font: 'Georgia', sz: 28, color: 'C53030', hl: 'FFF59D' }, { text: 'kötü yazı tipi', font: 'X;<b>' }], ind: 720, line: 1.5, align: 'center' },
+    { type: 'quote', runs: [{ text: 'Alıntı metni' }] },
+    { type: 'pagebreak' },
+    { type: 'p', runs: [{ text: 'ikinci sayfa', s: true }] },
+    { type: 'table', borders: false, rows: [{ cells: [{ fill: 'DCE7FD', paras: [{ runs: [{ text: 'renkli' }] }] }, { paras: [{ runs: [{ text: 'düz' }] }] }] }] },
+  ];
+  const files = unzip(buildRich({
+    blocks, footer: 'MV-2026-0002 · Rev. 01',
+    page: { orient: 'landscape', margin: 'narrow' },
+    props: { title: 'Analiz <raporu>', subject: 'Saflık', author: 'Dr. Deniz Kaya', keywords: 'kafein, HPLC', description: 'Açıklama & not', revision: '01', status: 'İncelemede' },
+  }));
+  const doc = files['word/document.xml'].toString('utf8');
+  wellFormed(doc);
+  // Sayfa yapısı: A4 yatay (genişlik > yükseklik), dar kenar boşluğu (12,7 mm ≈ 720 twip)
+  const pg = doc.match(/<w:pgSz w:w="(\d+)" w:h="(\d+)" w:orient="landscape"\/>/);
+  assert.ok(pg, 'yatay sayfa');
+  assert.ok(+pg[1] > +pg[2]);
+  assert.match(doc, /<w:pgMar w:top="720"/);
+  // Koşu biçimleri: rFonts, sz, renk, vurgu (shd); geçersiz yazı tipi adı atlanır
+  assert.match(doc, /<w:rFonts w:ascii="Georgia" w:hAnsi="Georgia"[^>]*\/>/);
+  assert.match(doc, /<w:color w:val="C53030"\/><w:sz w:val="28"\/>/);
+  assert.match(doc, /<w:shd w:val="clear" w:color="auto" w:fill="FFF59D"\/>/);
+  assert.doesNotMatch(doc, /X;/);
+  assert.match(doc, /<w:strike\/>/);
+  // Paragraf: satır aralığı 1,5 (360), girinti 720, ortalı
+  assert.match(doc, /w:line="360" w:lineRule="auto"/);
+  assert.match(doc, /<w:ind w:left="720"\/>/);
+  assert.match(doc, /<w:jc w:val="center"\/>/);
+  // Alıntı stili, sayfa sonu, hücre rengi
+  assert.match(doc, /<w:pStyle w:val="Quote"\/>/);
+  assert.match(doc, /<w:br w:type="page"\/>/);
+  assert.match(doc, /<w:shd w:val="clear" w:color="auto" w:fill="DCE7FD"\/>/);
+  assert.ok(files['word/styles.xml'].toString('utf8').includes('w:styleId="Quote"'));
+  // Belge özellikleri (docProps/core.xml) ve içerik türü
+  const core = files['docProps/core.xml'].toString('utf8');
+  wellFormed(core);
+  assert.match(core, /<dc:title>Analiz &lt;raporu&gt;<\/dc:title>/);
+  assert.match(core, /<dc:subject>Saflık<\/dc:subject>/);
+  assert.match(core, /<dc:creator>Dr\. Deniz Kaya<\/dc:creator>/);
+  assert.match(core, /<cp:keywords>kafein, HPLC<\/cp:keywords>/);
+  assert.match(core, /<dc:description>Açıklama &amp; not<\/dc:description>/);
+  assert.match(core, /<cp:revision>01<\/cp:revision>/);
+  assert.match(core, /<cp:contentStatus>İncelemede<\/cp:contentStatus>/);
+  assert.ok(files['[Content_Types].xml'].toString('utf8').includes('/docProps/core.xml'));
+  assert.ok(files['_rels/.rels'].toString('utf8').includes('docProps/core.xml'));
+});

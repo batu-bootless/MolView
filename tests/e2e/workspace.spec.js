@@ -201,6 +201,10 @@ describe('Çalışma Alanı yöneticisi', { timeout: 600000 }, () => {
     await win.click('.ws-card [data-act="open"]');
     await win.waitForFunction(() => !document.querySelector('#workspace-dialog').open, null, { timeout: 15000 });
     await waitForTitle(win, 'Aspirin');
+    // Aç: Rapor görünümüne geçer ve projenin raporlarını + şablon sayfalarını gösterir
+    await win.waitForFunction(() => document.querySelector('#report-pane').dataset.mode === 'gallery' && getComputedStyle(document.querySelector('#rp-gallery')).display !== 'none', null, { timeout: 15000 });
+    assert.equal(await win.getAttribute('button[data-view="report"]', 'aria-pressed'), 'true');
+    assert.equal(await win.evaluate(() => document.querySelectorAll('#rp-g-tpls [data-tpl]').length), 5);
     const st = await win.evaluate(() => ({ id: window.M3D.project.state.id, docNo: window.M3D.project.state.docNo }));
     assert.equal(st.id, savedId);
     assert.equal(st.docNo, docNo);

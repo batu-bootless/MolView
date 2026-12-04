@@ -106,7 +106,7 @@
   const CONTAINERS = new Set(['DIV', 'SECTION', 'ARTICLE', 'HEADER', 'FOOTER', 'MAIN', 'ASIDE', 'NAV', 'CENTER', 'ADDRESS']);
   const BLOCKS = new Set(['P', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'UL', 'OL', 'TABLE', 'HR', 'FIGURE', 'BLOCKQUOTE', 'PRE', ...CONTAINERS]);
   const CLASSES = new Set(['rp-head', 'rp-sign', 'rp-kv', 'rp-grid', 'rp-figs', 'rp-fig', 'rp-cap', 'rp-muted', 'rp-meta', 'rp-logo', 'rp-ghs', 'rp-note',
-    'rp-pagebreak', 'rp-noborder', 'rp-toc', 'rp-toc-title', 'rp-toc-1', 'rp-toc-2', 'rp-toc-3']);
+    'rp-pagebreak', 'rp-noborder', 'rp-toc', 'rp-toc-title', 'rp-toc-1', 'rp-toc-2', 'rp-toc-3', 'rp-slot']);
   const IMG_SRC = /^data:image\/(png|jpeg|jpg|gif|webp|svg\+xml)(;base64)?,/i;
   const MAX_IMG = 12 * 1024 * 1024; // tek resim (veri URI) üst sınırı
   const ALIGNABLE = /^(P|H1|H2|H3|TD|TH|LI|BLOCKQUOTE|FIGCAPTION)$/;
@@ -610,6 +610,7 @@
     const row = cell.parentElement;
     const table = cell.closest('table');
     const idx = [...row.children].indexOf(cell);
+    let caretTo = null; // değiştirilen hücre imleci taşıyorsa imleç yenisine geçer
     const newRow = () => {
       const r = doc.createElement('tr');
       for (let i = 0; i < row.children.length; i++) {
@@ -668,6 +669,7 @@
           for (const a of c.attributes) n.setAttribute(a.name, a.value);
           n.append(...c.childNodes);
           c.replaceWith(n);
+          if (c === cell) caretTo = n;
         }
         break;
       }
@@ -675,6 +677,7 @@
       default: return;
     }
     savedRange = null;
+    if (caretTo && caretTo.isConnected) { editor.focus({ preventScroll: true }); const r = doc.createRange(); r.selectNodeContents(caretTo); r.collapse(true); const sel = root.getSelection(); sel.removeAllRanges(); sel.addRange(r); rememberRange(); }
     changed();
     syncToolbar();
   }
@@ -999,7 +1002,9 @@
     if (noImages) {
       const tmp = doc.createElement('div');
       tmp.innerHTML = html;
-      tmp.querySelectorAll('table.rp-figs, figure, p.rp-ghs').forEach((n) => n.remove());
+      // Yapı görüntüsü yerine bir yuva kalır: şablondan rapor oluşturulurken açık yapının görüntüleri buraya gelir
+      tmp.querySelectorAll('table.rp-figs').forEach((n) => { const p = doc.createElement('p'); p.className = 'rp-slot'; p.textContent = T('[Yapı görüntüleri — rapor oluşturulurken açık yapıdan eklenir]', '[Structure images — added from the open structure when a report is created]'); n.replaceWith(p); });
+      tmp.querySelectorAll('figure, p.rp-ghs').forEach((n) => n.remove());
       tmp.querySelectorAll('img').forEach((n) => { if (!n.closest('.rp-logo')) n.remove(); });
       html = tmp.innerHTML;
     }
@@ -1125,7 +1130,19 @@
     let name = '';
     let page = null;
     try {
-      if (userTpl) { html = sanitize(userTpl.html); name = userTpl.name; page = userTpl.page; } else {
+      if (userTpl) {
+        html = sanitize(userTpl.html);
+        name = userTpl.name;
+        page = userTpl.page;
+        if (html.includes('rp-slot')) {
+          busy(true, T('Rapor şablonu hazırlanıyor…', 'Preparing report template…'));
+          const fig = await structureBlock(await ctxOf());
+          const tmp = doc.createElement('div');
+          tmp.innerHTML = html;
+          tmp.querySelectorAll('p.rp-slot').forEach((n) => { n.insertAdjacentHTML('beforebegin', fig); n.remove(); });
+          html = sanitize(tmp.innerHTML);
+        }
+      } else {
         const t = TEMPLATES[key];
         if (!t) return null;
         name = t.label();
@@ -1862,6 +1879,7 @@
     applyPage();
     touched();
     syncStatus();
+    syncToolbar();
   }
 
   /* ---------- Komutlar ---------- */
@@ -1976,7 +1994,16 @@
     else if ('cellc' in d) cellColor(d.cellc || null);
     else if (d.case) changeCase(d.case);
     else if (d.line) setLine(parseFloat(d.line));
-    else if (d.r) { const tc = currentCell(); if (tc) { savedRange = null; const tb = tc.closest('table'); const pp = doc.createElement('p'); pp.innerHTML = '<br>'; tb.after(pp); selectNode(pp); } insertHTML(tableHTML(+d.r, +d.c)); }
+    else if (d.r) {
+      const tc = currentCell();
+      if (tc) { savedRange = null; const tb = tc.closest('table'); const pp = doc.createElement('p'); pp.innerHTML = '<br>'; tb.after(pp); selectNode(pp); }
+      const had = new Set(editor.querySelectorAll('table'));
+      insertHTML(tableHTML(+d.r, +d.c));
+      // Word'deki gibi imleç yeni tablonun ilk hücresine gelir
+      const nt = [...editor.querySelectorAll('table')].find((x) => !had.has(x));
+      const first = nt && nt.querySelector('th, td');
+      if (first) { const r = doc.createRange(); r.selectNodeContents(first); r.collapse(true); const sel = root.getSelection(); sel.removeAllRanges(); sel.addRange(r); rememberRange(); syncToolbar(); }
+    }
     else if (d.ch) { restoreRange(); doc.execCommand('insertText', false, d.ch); rememberRange(); changed(); return; } // simge paneli açık kalır
     else return;
     closePop();
@@ -2268,6 +2295,8 @@
     $('#rp-word').addEventListener('click', () => exportWord());
     $('#rp-name').addEventListener('input', (e) => { if (cur) { cur.name = e.target.value.trim().slice(0, 140) || cur.name; changed(); } });
     $('#rp-tabs').addEventListener('click', (e) => { const b = e.target.closest('[data-tab]'); if (b) showTab(b.dataset.tab); });
+    // Sekmeler ve üst çubuk düğmeleri odağı düzenleyiciden almaz (yazmaya kalınan yerden devam edilir)
+    for (const sel of ['#rp-tabs', '#rp-save', '#rp-pdf', '#rp-word']) $(sel).addEventListener('mousedown', (e) => { if (e.target.closest('button')) e.preventDefault(); });
 
     const panel = $('#rp-panel');
     panel.addEventListener('mousedown', (e) => { if (e.target.closest('button')) e.preventDefault(); }); // düzenleyicinin seçimi korunur
@@ -2436,7 +2465,7 @@
     },
     open: (id) => { wire(); openReport(id); },
     create: (key) => { wire(); return createReport(key); },
-    refreshStatus: () => syncStatus(),
+    refreshStatus: () => { syncStatus(); syncToolbar(); },
     insert: runInsert,
     run: (cmd) => run(cmd),
     save: (o) => save(o),

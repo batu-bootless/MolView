@@ -150,7 +150,9 @@ function baseFromJson(json) {
 
 // Projedeki raporlar: yeni biçim reports:[{name, html…}], eski biçim report:{html}
 function reportInfo(json) {
-  const has = (r) => !!(r && typeof r === 'object' && typeof r.html === 'string' && r.html.trim());
+  // Boş rapor (yalnız boş paragraflar) sayılmaz; resim ve tablo içerik sayılır
+  const has = (r) => !!(r && typeof r === 'object' && typeof r.html === 'string'
+    && r.html.replace(/<(img|table|hr)\b/gi, 'x<').replace(/<[^>]*>/g, '').replace(/&nbsp;|\s/g, ''));
   const list = Array.isArray(json.reports) ? json.reports.filter(has) : (has(json.report) ? [json.report] : []);
   const names = list.slice(0, 30).map((r, i) => (typeof r.name === 'string' && r.name.trim() ? r.name.trim().slice(0, 80) : `Rapor ${i + 1}`));
   return { hasReport: list.length > 0, reportCount: list.length, reportNames: names };

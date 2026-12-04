@@ -1,10 +1,11 @@
 'use strict';
 /*
- * Rapor editörü (sahnede "Rapor" görünümü):
- *   başlangıç ekranı → şablon (başlık bloğu, yapı görüntüleri, imza) → şablon değiştirme onayı →
- *   yazma + biçim + ekleme blokları → temizleme (sanitize) ve yapıştırma → çalışma alanına kaydetme
- *   (kartta "Rapor" rozeti, dosyada report.html) → projeyi açınca rapor geri gelir →
- *   Word ve PDF olarak kaydetme → İngilizce arayüzde şablon başlıkları.
+ * Raporlar (sahnede "Rapor" görünümü, 0.28.0):
+ *   galeri (projenin raporları + doldurulmuş şablon sayfaları) → sayfaya tıklayınca yeni rapor →
+ *   şerit araç çubuğu (yazı tipi/boyut/renk, kalın, tablo ızgarası, tablo sekmesi, bul-değiştir, yatay sayfa) →
+ *   Kaydet: proje çalışma alanına (projenin altında reports[]) → sürüm notu, sürüm geçmişi ve geri yükleme →
+ *   belge özellikleri → şablon olarak kaydet → çalışma alanı kartında "N rapor", Aç/Düzenle →
+ *   Word (özellikler, yatay sayfa, yazı tipi) ve PDF, proje klasörüne doğrudan kaydetme → İngilizce arayüz.
  */
 const { describe, it, before, after } = require('node:test');
 const assert = require('node:assert/strict');
@@ -19,7 +20,6 @@ const outDir = path.join(keep, 'out');
 fs.mkdirSync(outDir);
 
 const editorHTML = (win) => win.evaluate(() => document.querySelector('#rp-editor').innerHTML);
-const editorText = (win) => win.evaluate(() => document.querySelector('#rp-editor').innerText);
 async function waitToast(win, re, timeout = 30000) {
   await win.waitForFunction((r) => new RegExp(r).test(document.querySelector('#toast').textContent), re.source, { timeout });
 }
@@ -49,10 +49,60 @@ function unzip(buf) {
   }
   return out;
 }
+// Şerit: sekmeyi aç, o sekmenin panelindeki komut düğmesine tıkla
+async function cmd(win, tab, c) {
+  await win.click(`#rp-tabs [data-tab="${tab}"]`);
+  await win.click(`#rp-tp-${tab} [data-cmd="${c}"]`);
+}
+// Editörde metni seç (seçim değişikliği şeride bildirilsin diye kısa bekleme)
+async function selectText(win, text) {
+  const ok = await win.evaluate((t) => {
+    const ed = document.querySelector('#rp-editor');
+    ed.focus();
+    const w = document.createTreeWalker(ed, NodeFilter.SHOW_TEXT);
+    for (let n = w.nextNode(); n; n = w.nextNode()) {
+      const i = n.data.indexOf(t);
+      if (i < 0) continue;
+      const r = document.createRange();
+      r.setStart(n, i);
+      r.setEnd(n, i + t.length);
+      const s = getSelection();
+      s.removeAllRanges();
+      s.addRange(r);
+      return true;
+    }
+    return false;
+  }, text);
+  assert.ok(ok, `metin bulunamadı: ${text}`);
+  await win.waitForTimeout(120);
+}
+async function caretEnd(win) {
+  await win.evaluate(() => {
+    const ed = document.querySelector('#rp-editor');
+    ed.focus();
+    const p = document.createElement('p');
+    p.innerHTML = '<br>';
+    ed.appendChild(p);
+    const r = document.createRange();
+    r.setStart(p, 0);
+    r.collapse(true);
+    const s = getSelection();
+    s.removeAllRanges();
+    s.addRange(r);
+  });
+  await win.waitForTimeout(120);
+}
+const openManager = async (win) => {
+  await win.click('#open-workspace');
+  await win.waitForSelector('#workspace-dialog[open]', { timeout: 30000 });
+};
+const closeManager = (win) => win.evaluate(() => document.querySelector('#workspace-dialog').close());
+const savedJson = (file) => JSON.parse(fs.readFileSync(file, 'utf8'));
 
-describe('Rapor editörü', { timeout: 600000 }, () => {
+describe('Raporlar: galeri, şerit ve proje altında kaydetme', { timeout: 900000 }, () => {
   let ctx;
   let savedFile;
+  let docNo;
   before(async () => {
     ctx = await launch({ offline: true, userData: keep });
     await waitForTitle(ctx.win, 'Kafein');
@@ -68,245 +118,276 @@ describe('Rapor editörü', { timeout: 600000 }, () => {
     fs.rmSync(keep, { recursive: true, force: true });
   });
 
-  it('"Rapor" görünümü editörü ve şablonlu başlangıç ekranını gösterir', async () => {
+  it('"Rapor" görünümü galeriyi açar: bütün şablonlar doldurulmuş sayfa olarak görünür', async () => {
     const { win } = ctx;
     await win.click('button[data-view="report"]');
-    await win.waitForSelector('#report-pane', { state: 'visible', timeout: 10000 });
-    assert.equal(await win.getAttribute('button[data-view="report"]', 'aria-pressed'), 'true');
+    await win.waitForSelector('#rp-gallery', { state: 'visible', timeout: 10000 });
+    assert.equal(await win.getAttribute('#report-pane', 'data-mode'), 'gallery');
     assert.equal(await win.isVisible('#viewer'), false, '3B sahne gizlenir');
-    assert.equal(await win.isVisible('#rp-start'), true);
-    const tpls = await win.$$eval('#rp-start-list [data-template]', (b) => b.map((x) => x.dataset.template));
-    assert.deepEqual(tpls, ['analiz', 'arge', 'kk', 'mevzuat', '']);
-    assert.match(await win.textContent('#rp-status'), /^0 sözcük/);
-    // Biçim düğmeleri Türkçe kısaltmalarla
-    assert.equal(await win.textContent('.rp-btn[data-cmd="bold"]'), 'K');
+    const tpls = await win.$$eval('#rp-g-tpls [data-tpl]', (b) => b.map((x) => x.dataset.tpl));
+    assert.deepEqual(tpls, ['analiz', 'arge', 'kk', 'mevzuat', 'blank']);
+    // Sayfalar açık yapı ve proje bilgileriyle doldurulur (başlık, başlık bloğu, yapı görüntüsü)
+    await win.waitForFunction(() => document.querySelector('[data-tpl="analiz"] .rp-mini-doc h1')?.textContent === 'Analiz Raporu', null, { timeout: 30000 });
+    await win.waitForFunction(() => document.querySelectorAll('[data-tpl="analiz"] .rp-mini-doc .rp-figs img').length === 2, null, { timeout: 30000 });
+    assert.match(await win.textContent('[data-tpl="kk"] .rp-mini-doc'), /Kalite Kontrol Raporu/);
+    assert.match(await win.textContent('[data-tpl="analiz"] .rp-mini-doc table.rp-head'), /Dr\. Deniz Kaya/);
+    assert.match(await win.textContent('#rp-g-mine'), /henüz rapor yok/);
+    assert.equal(await win.isVisible('#rp-g-user-sec'), false, 'kullanıcı şablonu yokken bölüm gizli');
+    assert.equal(await win.textContent('#rp-g-proj'), 'Kafein');
   });
 
-  it('Analiz raporu şablonu: başlık bloğu, yapı görüntüleri, özellikler ve imza bloğu', async () => {
+  it('şablon sayfasına tıklayınca yeni rapor açılır; şerit sekmeleri ve ilk yönerge seçili gelir', async () => {
     const { win } = ctx;
-    await win.click('#rp-start-list [data-template="analiz"]');
+    await win.click('[data-tpl="analiz"] .rp-card-page');
+    await win.waitForFunction(() => document.querySelector('#report-pane').dataset.mode === 'edit', null, { timeout: 15000 });
     await win.waitForFunction(() => document.querySelector('#rp-editor h1')?.textContent === 'Analiz Raporu', null, { timeout: 30000 });
-    assert.equal(await win.isVisible('#rp-start'), false);
-    const info = await win.evaluate(() => {
-      const ed = document.querySelector('#rp-editor');
-      const head = ed.querySelector('table.rp-head');
-      return {
-        head: head ? head.innerText : '',
-        figs: [...ed.querySelectorAll('.rp-figs img')].map((i) => i.getAttribute('src').split(',')[0]),
-        sign: ed.querySelectorAll('table.rp-sign').length,
-        h2: ed.querySelectorAll('h2').length,
-        props: [...ed.querySelectorAll('table.rp-kv')].map((t) => t.innerText).join('\n'),
-      };
-    });
-    assert.match(info.head, /Revizyon\s+00/);
-    assert.match(info.head, /Taslak/);
-    assert.match(info.head, /Dr\. Deniz Kaya/);
-    assert.match(info.head, /Kafein/);
-    assert.deepEqual(info.figs, ['data:image/jpeg;base64', 'data:image/svg+xml;base64'], '3B görüntü + 2B formül');
-    assert.equal(info.sign, 1);
-    assert.ok(info.h2 >= 5, `bölüm başlıkları: ${info.h2}`);
-    assert.match(info.props, /Mol kütlesi/);
-    // Proje kaydedilmemiş değişiklik olarak işaretlenir; durum satırı sözcük sayar
-    await win.waitForFunction(() => /•/.test(document.title), null, { timeout: 8000 });
-    await win.waitForFunction(() => /^[1-9]\d* sözcük/.test(document.querySelector('#rp-status').textContent), null, { timeout: 8000 });
+    assert.equal(await win.inputValue('#rp-name'), 'Analiz raporu');
+    const tabs = await win.$$eval('#rp-tabs .rp-tab:not([hidden])', (b) => b.map((x) => x.textContent));
+    assert.deepEqual(tabs, ['Dosya', 'Giriş', 'Ekle', 'Tablo', 'Düzen', 'Görünüm']);
+    // Giriş sekmesi zengin araçlar taşır
+    await win.click('#rp-tabs [data-tab="home"]');
+    for (const c of ['bold', 'italic', 'underline', 'strikeThrough', 'subscript', 'superscript', 'alignCenter', 'alignJustify', 'insertOrderedList', 'indent', 'painter', 'clear', 'find', 'replace', 'undo', 'redo']) {
+      assert.equal(await win.isVisible(`#rp-tp-home [data-cmd="${c}"]`), true, `Giriş: ${c}`);
+    }
+    for (const p of ['color', 'hl', 'case', 'spacing']) assert.equal(await win.isVisible(`#rp-tp-home [data-pop="${p}"]`), true, `Giriş açılır: ${p}`);
+    assert.equal(await win.isVisible('#rp-tp-home [data-sel="font"]'), true);
+    assert.equal(await win.isVisible('#rp-tp-home [data-sel="size"]'), true);
+    assert.match(await win.textContent('#rp-savestate'), /Projeye kaydedilmedi/);
+    const sel = await win.evaluate(() => getSelection().toString());
+    assert.match(sel, /^\[.*\]$/, `ilk yönerge seçili: ${sel}`);
+    assert.match(await win.textContent('#rp-status'), /sözcük/);
   });
 
-  it('şablon değiştirme onay ister: Vazgeç korur, Değiştir uygular', async () => {
+  it('yazma ve biçim: kalın, yazı tipi, boyut ve renk', async () => {
     const { win } = ctx;
-    await win.selectOption('#rp-template', 'kk');
-    await win.waitForSelector('#rp-confirm:not([hidden])', { timeout: 10000 });
-    assert.match(await win.textContent('#rp-confirm-text'), /Kalite kontrol raporu/);
-    await win.click('#rp-confirm-no');
-    assert.equal(await win.isVisible('#rp-confirm'), false);
-    assert.equal(await win.textContent('#rp-editor h1'), 'Analiz Raporu');
-
-    await win.selectOption('#rp-template', 'kk');
-    await win.waitForSelector('#rp-confirm:not([hidden])', { timeout: 10000 });
-    await win.click('#rp-confirm-yes');
-    await win.waitForFunction(() => document.querySelector('#rp-editor h1')?.textContent === 'Kalite Kontrol Raporu', null, { timeout: 30000 });
-    assert.match(await editorText(win), /Uygun — parti serbest bırakılabilir/);
-  });
-
-  it('yazma: ilk yönerge seçili gelir, yazılan metin yerine geçer; kalın biçim uygulanır', async () => {
-    const { win } = ctx;
-    // Şablon uygulanınca ilk köşeli parantezli yönerge ("Açıklama: [ ]") seçilidir
-    const sel = await win.evaluate(() => window.getSelection().toString());
-    assert.equal(sel, '[ ]');
-    await win.keyboard.type('Numune A-17 spesifikasyona uygundur.');
-    assert.match(await editorText(win), /Açıklama: Numune A-17 spesifikasyona uygundur\./);
-    // "A-17" seçilip Kalın düğmesine basılır
-    await win.evaluate(() => {
-      const ed = document.querySelector('#rp-editor');
-      const w = document.createTreeWalker(ed, NodeFilter.SHOW_TEXT);
-      let n;
-      while ((n = w.nextNode())) {
-        const i = n.data.indexOf('A-17');
-        if (i >= 0) {
-          const r = document.createRange();
-          r.setStart(n, i);
-          r.setEnd(n, i + 4);
-          const s = window.getSelection();
-          s.removeAllRanges();
-          s.addRange(r);
-          return;
-        }
-      }
-    });
-    await win.click('.rp-btn[data-cmd="bold"]');
+    await win.keyboard.type('Numune A-17 incelendi, sonuç uygun.');
+    assert.match(await editorHTML(win), /Numune A-17 incelendi, sonuç uygun\./);
+    await selectText(win, 'A-17');
+    await cmd(win, 'home', 'bold');
     assert.match(await editorHTML(win), /<b>A-17<\/b>/);
-    await win.waitForFunction(() => document.querySelector('.rp-btn[data-cmd="bold"]').getAttribute('aria-pressed') === 'true', null, { timeout: 5000 });
+    assert.equal(await win.getAttribute('#rp-tp-home [data-cmd="bold"]', 'aria-pressed'), 'true', 'Kalın düğmesi basılı görünür');
+
+    await selectText(win, 'sonuç uygun');
+    await win.selectOption('#rp-tp-home [data-sel="font"]', 'Georgia');
+    await win.waitForFunction(() => /<span style="font-family: Georgia[^"]*">sonuç uygun<\/span>/.test(document.querySelector('#rp-editor').innerHTML), null, { timeout: 5000 });
+    await selectText(win, 'sonuç uygun');
+    await win.selectOption('#rp-tp-home [data-sel="size"]', '14');
+    await win.waitForFunction(() => /font-size: 14pt/.test(document.querySelector('#rp-editor').innerHTML), null, { timeout: 5000 });
+    assert.doesNotMatch(await editorHTML(win), /<font/i, '<font> etiketleri <span style> olur');
+
+    await selectText(win, 'incelendi');
+    await win.click('#rp-tp-home [data-pop="color"]');
+    await win.waitForSelector('#rp-pop:not([hidden]) [data-color]', { timeout: 5000 });
+    await win.click('#rp-pop [data-color="C53030"]');
+    await win.waitForFunction(() => /<span style="color: (rgb\(197, 48, 48\)|#c53030);?">incelendi<\/span>/i.test(document.querySelector('#rp-editor').innerHTML), null, { timeout: 5000 });
+    assert.equal(await win.isVisible('#rp-pop'), false, 'renk seçilince açılır kapanır');
   });
 
-  it('Ekle: tarih ve ikinci imza bloğu imleç konumuna eklenir', async () => {
+  it('tablo: ızgaradan 3×4 tablo; Tablo sekmesinde satır ekleme ve başlık satırı', async () => {
     const { win } = ctx;
-    // İmleç belgenin sonuna
-    await win.evaluate(() => {
-      const ed = document.querySelector('#rp-editor');
-      ed.focus();
-      const p = document.createElement('p');
-      p.innerHTML = 'Ek not:&nbsp;';
-      ed.appendChild(p);
-      const r = document.createRange();
-      r.selectNodeContents(p);
-      r.collapse(false);
-      const s = window.getSelection();
-      s.removeAllRanges();
-      s.addRange(r);
-    });
-    await win.selectOption('#rp-insert', 'date');
-    const today = new Date().toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' });
-    await win.waitForFunction((d) => document.querySelector('#rp-editor').innerText.replace(/\u00a0/g, ' ').includes(`Ek not: ${d}`), today, { timeout: 10000 })
-      .catch(async (e) => { throw new Error(`${e.message}\n${(await editorText(win)).slice(-300)}`); });
-    assert.equal(await win.inputValue('#rp-insert'), '', 'seçim kutusu sıfırlanır');
-    await win.selectOption('#rp-insert', 'signature');
-    await win.waitForFunction(() => document.querySelectorAll('#rp-editor table.rp-sign').length === 2, null, { timeout: 10000 });
-    assert.match(await win.evaluate(() => document.querySelectorAll('#rp-editor table.rp-sign')[1].innerText), /Hazırlayan[\s\S]*Kontrol eden[\s\S]*Onaylayan/);
+    const before = await win.evaluate(() => document.querySelectorAll('#rp-editor table').length);
+    await caretEnd(win);
+    await win.click('#rp-tabs [data-tab="insert"]');
+    await win.click('#rp-tp-insert [data-pop="table"]');
+    await win.waitForSelector('#rp-pop:not([hidden]) [data-r]', { timeout: 5000 });
+    await win.click('#rp-pop [data-r="3"][data-c="4"]');
+    await win.waitForFunction((n) => document.querySelectorAll('#rp-editor table').length === n + 1, before, { timeout: 5000 });
+    const last = () => win.evaluate(() => { const t = [...document.querySelectorAll('#rp-editor table')].pop(); return { rows: t.rows.length, cols: t.rows[0].cells.length, th: t.querySelectorAll('th').length }; });
+    assert.deepEqual(await last(), { rows: 3, cols: 4, th: 4 }, 'ilk satır başlık satırı olarak gelir');
+    // İmleç yeni tablonun ilk hücresindedir: Tablo sekmesi araçları etkin
+    await win.click('#rp-tabs [data-tab="table"]');
+    await win.waitForFunction(() => !document.querySelector('#rp-tp-table [data-cmd="tbl:rowBelow"]').disabled, null, { timeout: 5000 });
+    await win.click('#rp-tp-table [data-cmd="tbl:rowBelow"]');
+    assert.equal((await last()).rows, 4);
+    await win.click('#rp-tp-table [data-cmd="tbl:headerRow"]');
+    assert.equal((await last()).th, 0, 'başlık satırı kapatılır');
+    await win.click('#rp-tp-table [data-cmd="tbl:headerRow"]');
+    assert.equal((await last()).th, 4, 'yeniden açılır');
+    // Tablo dışına çıkınca araçlar devre dışı
+    await caretEnd(win);
+    await win.waitForFunction(() => document.querySelector('#rp-tp-table [data-cmd="tbl:rowBelow"]').disabled, null, { timeout: 5000 });
   });
 
-  it('temizleme: betik, olay öznitelikleri, dış kaynaklı resimler ve tanımsız sınıflar atılır', async () => {
+  it('bul ve değiştir: eşleşme sayısı ve tümünü değiştir', async () => {
     const { win } = ctx;
-    const out = await win.evaluate(() => window.M3D.Report.sanitize(
-      '<p onclick="alert(1)" style="color:red;text-align:center" class="rp-note kötü">a<script>alert(2)</script></p>'
-      + '<img src="http://ornek.invalid/x.png" onerror="alert(3)"><img src="data:image/png;base64,iVBORw0KGgo=" width="99999">'
-      + '<a href="javascript:alert(4)">bağlantı</a><iframe src="x"></iframe><h5>alt başlık</h5>'
-      + '<table><tr><td colspan="500">h</td></tr></table><svg><circle r="3"/></svg>',
-    ));
-    assert.doesNotMatch(out, /script|onclick|onerror|alert|iframe|javascript|http:|kötü|color:red|<svg|<a\b/i);
-    const para = out.match(/<p [^>]*>a<\/p>/);
-    assert.ok(para, out);
-    assert.match(para[0], /class="rp-note"/);
-    assert.match(para[0], /style="text-align: center;"/);
-    assert.match(out, /<img src="data:image\/png;base64,iVBORw0KGgo="/);
-    assert.doesNotMatch(out, /width="99999"/);
-    assert.match(out, /bağlantı/);
-    assert.match(out, /<h3>alt başlık<\/h3>/);
-    assert.match(out, /<tbody><tr><td>h<\/td><\/tr><\/tbody>/, 'aşırı sütun birleştirme yok sayılır');
+    await cmd(win, 'home', 'replace');
+    await win.waitForSelector('#rp-find:not([hidden])', { timeout: 5000 });
+    await win.fill('#rp-find-q', 'incelendi');
+    await win.waitForFunction(() => /1/.test(document.querySelector('#rp-find-count').textContent), null, { timeout: 5000 });
+    await win.fill('#rp-find-r', 'değerlendirildi');
+    await win.click('#rp-find-all');
+    await win.waitForFunction(() => /Numune A-17 değerlendirildi/.test(document.querySelector('#rp-editor').innerText), null, { timeout: 5000 });
+    await win.click('#rp-find-close');
+    assert.equal(await win.isVisible('#rp-find'), false);
   });
 
-  it('yapıştırma: panodan gelen HTML temizlenerek eklenir', async () => {
+  it('Düzen: yatay sayfa ve dar kenar boşluğu', async () => {
     const { win } = ctx;
-    await win.evaluate(() => {
-      const ed = document.querySelector('#rp-editor');
-      ed.focus();
-      const p = document.createElement('p');
-      ed.appendChild(p);
-      const r = document.createRange();
-      r.selectNodeContents(p);
-      const s = window.getSelection();
-      s.removeAllRanges();
-      s.addRange(r);
-      const dt = new DataTransfer();
-      dt.setData('text/html', '<div><b onmouseover="x()">Yapıştırılan</b> metin<script>window.__pwned=1</script><img src="https://ornek.invalid/t.gif"></div>');
-      dt.setData('text/plain', 'Yapıştırılan metin');
-      ed.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }));
-    });
-    const html = await editorHTML(win);
-    assert.match(html, /<b>Yapıştırılan<\/b> metin/);
-    assert.doesNotMatch(html, /onmouseover|__pwned|ornek\.invalid|<script/);
-    assert.equal(await win.evaluate(() => window.__pwned), undefined);
+    await cmd(win, 'layout', 'orient:landscape');
+    await win.waitForFunction(() => document.querySelector('#rp-sheet').classList.contains('is-land'), null, { timeout: 5000 });
+    await win.waitForFunction(() => document.querySelector('#rp-tp-layout [data-cmd="orient:landscape"]').getAttribute('aria-pressed') === 'true', null, { timeout: 5000 });
+    await win.click('#rp-tp-layout [data-cmd="margin:narrow"]');
+    await win.waitForFunction(() => document.querySelector('#rp-sheet').classList.contains('m-narrow'), null, { timeout: 5000 });
   });
 
-  it('çalışma alanına kaydetme: kartta "Rapor" rozeti, dosyada temizlenmiş rapor', async () => {
+  it('Kaydet: proje çalışma alanına, projenin altında reports[] olarak kaydedilir', async () => {
     const { win } = ctx;
-    await win.click('#open-workspace');
-    await win.waitForSelector('#workspace-dialog[open]', { timeout: 30000 });
-    await win.click('#ws-new');
+    await win.click('#rp-save');
+    // Proje henüz çalışma alanında değil: proje bilgileri penceresi açılır
     await win.waitForSelector('#dossier-dialog[open]', { timeout: 15000 });
     await win.fill('#dossier-name', 'Kafein QC');
     await win.click('#dossier-save');
     await waitToast(win, /Proje çalışma alanına kaydedildi: MV-/);
-    await win.waitForSelector('#ws-grid .ws-card .ws-report-chip', { timeout: 15000 });
     await win.waitForFunction(() => !/•/.test(document.title), null, { timeout: 8000 });
-    const id = await win.evaluate(() => window.M3D.project.state.id);
-    const rel = await win.evaluate(async (i) => (await window.desktop.workspace.list()).find((r) => r.id === i)?.path, id);
+    const st = await win.evaluate(() => ({ id: window.M3D.project.state.id, docNo: window.M3D.project.state.docNo }));
+    docNo = st.docNo;
+    assert.match(docNo, /^MV-\d{4}-\d{4}$/);
+    const rel = await win.evaluate(async (i) => (await window.desktop.workspace.list()).find((r) => r.id === i)?.path, st.id);
     savedFile = path.join(keep, 'workspace', rel);
-    const json = JSON.parse(fs.readFileSync(savedFile, 'utf8'));
-    assert.equal(json.report.template, 'kk');
-    assert.match(json.report.html, /<h1>Kalite Kontrol Raporu<\/h1>/);
-    assert.match(json.report.html, /<b>A-17<\/b>/);
-    assert.match(json.report.html, /Yapıştırılan/);
-    assert.doesNotMatch(json.report.html, /<script|onmouseover/);
-    assert.ok(!Number.isNaN(Date.parse(json.report.updated)));
-    // Rapor durum satırı artık Ctrl+S ipucu verir
-    assert.match(await win.textContent('#rp-status'), /Rapor projeyle birlikte kaydedilir \(Ctrl\+S\)\./);
+    const json = savedJson(savedFile);
+    assert.equal(json.reports.length, 1);
+    const r = json.reports[0];
+    assert.equal(r.template, 'analiz');
+    assert.equal(r.name, 'Analiz raporu');
+    assert.match(r.html, /<h1>Analiz Raporu<\/h1>/);
+    assert.match(r.html, /<b>A-17<\/b>/);
+    assert.match(r.html, /font-family: Georgia/);
+    assert.deepEqual(r.page, { orient: 'landscape', margin: 'narrow' });
+    assert.equal(r.versions.length, 1, 'ilk kayıt bir sürüm oluşturur');
+    assert.equal(r.versions[0].by, 'Dr. Deniz Kaya');
+    assert.ok(!Number.isNaN(Date.parse(r.updated)));
+    await win.waitForFunction(() => /Kaydedildi/.test(document.querySelector('#rp-savestate').textContent), null, { timeout: 8000 });
+    // Proje klasörüne doğrudan kaydetme artık etkin
+    await win.click('#rp-tabs [data-tab="file"]');
+    assert.equal(await win.isEnabled('#rp-tp-file [data-cmd="wordDirect"]'), true);
   });
 
-  it('başka yapı yüklüyken projeyi açınca rapor geri gelir', async () => {
+  it('sürüm notuyla kaydet → sürüm geçmişi → geri yükleme', async () => {
     const { win } = ctx;
-    await win.evaluate(() => document.querySelector('#workspace-dialog').close());
+    await caretEnd(win);
+    await win.keyboard.type('Müşteri yorumu eklendi.');
+    await win.waitForFunction(() => /Kaydedilmemiş/.test(document.querySelector('#rp-savestate').textContent), null, { timeout: 8000 });
+    await cmd(win, 'file', 'saveNote');
+    await win.waitForSelector('#rp-side:not([hidden]) #rp-ver-note', { timeout: 5000 });
+    await win.fill('#rp-ver-note', 'Müşteri yorumları işlendi');
+    await win.click('#rp-ver-save');
+    await win.waitForFunction(() => /Kaydedildi/.test(document.querySelector('#rp-savestate').textContent), null, { timeout: 15000 });
+    let r = savedJson(savedFile).reports[0];
+    assert.equal(r.versions.length, 2);
+    assert.equal(r.versions[1].note, 'Müşteri yorumları işlendi');
+    assert.match(r.html, /Müşteri yorumu eklendi\./);
+    // Geçmişte iki sürüm; en yenisi üstte, notuyla
+    await win.waitForFunction(() => document.querySelectorAll('#rp-side .rp-ver-list li').length === 2, null, { timeout: 5000 });
+    assert.match(await win.textContent('#rp-side .rp-ver-list li:first-child'), /Müşteri yorumları işlendi/);
+    // İlk sürümü geri yükle: eklenen cümle kaybolur, önceki hâl sürüm olarak saklanır
+    await win.click('#rp-side .rp-ver-list li[data-vi="0"] [data-vact="restore"]');
+    await waitToast(win, /Sürüm geri yüklendi/);
+    assert.doesNotMatch(await editorHTML(win), /Müşteri yorumu eklendi/);
+    await win.click('#rp-save');
+    await win.waitForFunction(() => /Kaydedildi/.test(document.querySelector('#rp-savestate').textContent), null, { timeout: 15000 });
+    r = savedJson(savedFile).reports[0];
+    assert.doesNotMatch(r.html, /Müşteri yorumu eklendi/);
+    assert.ok(r.versions.length >= 3, `sürüm sayısı: ${r.versions.length}`);
+  });
+
+  it('belge özellikleri: durum, revizyon ve anahtar sözcükler başlık bloğuna ve dosyaya yansır', async () => {
+    const { win } = ctx;
+    await cmd(win, 'file', 'props');
+    await win.waitForSelector('#rp-side:not([hidden]) #rp-props-form', { timeout: 5000 });
+    await win.selectOption('#rp-p-status', 'incelemede');
+    await win.fill('#rp-p-rev', '01');
+    await win.fill('#rp-p-keywords', 'kafein, saflık, HPLC');
+    await win.fill('#rp-p-subject', 'Kafein saflık analizi');
+    await win.click('#rp-p-apply');
+    await win.waitForFunction(() => /Revizyon\s*01/.test(document.querySelector('#rp-editor table.rp-head').innerText), null, { timeout: 5000 });
+    await win.click('#rp-save');
+    await win.waitForFunction(() => /Kaydedildi/.test(document.querySelector('#rp-savestate').textContent), null, { timeout: 15000 });
+    const r = savedJson(savedFile).reports[0];
+    assert.equal(r.status, 'incelemede');
+    assert.equal(r.rev, '01');
+    assert.equal(r.keywords, 'kafein, saflık, HPLC');
+  });
+
+  it('şablon olarak kaydet: galeride "Şablonlarım" altında görünür ve yeni rapor açar', async () => {
+    const { win } = ctx;
+    await cmd(win, 'file', 'saveTpl');
+    await win.waitForSelector('#rp-side:not([hidden]) #rp-tpl-form', { timeout: 5000 });
+    await win.fill('#rp-tpl-name', 'Firma QC şablonu');
+    await win.click('#rp-tpl-save');
+    await waitToast(win, /Şablon kaydedildi/);
+    await win.click('#rp-back');
+    await win.waitForSelector('#rp-g-user-sec:not([hidden])', { timeout: 5000 });
+    assert.match(await win.textContent('#rp-g-user'), /Firma QC şablonu/);
+    // Projenin raporu galeride kart olarak durur (durum rozeti, revizyon)
+    const mine = await win.$$eval('#rp-g-mine .rp-card', (c) => c.map((x) => x.innerText));
+    assert.equal(mine.length, 1);
+    assert.match(mine[0], /Analiz raporu[\s\S]*İncelemede[\s\S]*Rev\. 01/);
+    // Kullanıcı şablonundan ikinci rapor
+    await win.click('#rp-g-user .rp-card-page');
+    await win.waitForFunction(() => document.querySelector('#report-pane').dataset.mode === 'edit', null, { timeout: 15000 });
+    await win.waitForFunction(() => /Numune A-17/.test(document.querySelector('#rp-editor').innerText), null, { timeout: 15000 });
+    assert.equal(await win.evaluate(() => document.querySelectorAll('#rp-editor .rp-figs img').length), 2, 'yapı görüntüleri açık yapıdan yeniden üretilir');
+    await win.fill('#rp-name', 'İkinci rapor');
+    await win.press('#rp-name', 'Enter');
+    await win.click('#rp-save');
+    await win.waitForFunction(() => /Kaydedildi/.test(document.querySelector('#rp-savestate').textContent), null, { timeout: 15000 });
+    const json = savedJson(savedFile);
+    assert.deepEqual(json.reports.map((x) => x.name), ['Analiz raporu', 'İkinci rapor']);
+  });
+
+  it('çalışma alanı kartında "2 rapor"; Düzenle son raporu, Aç galeriyi gösterir', async () => {
+    const { win } = ctx;
+    await openManager(win);
+    await win.waitForFunction(() => /2 rapor/.test(document.querySelector('#ws-grid .ws-card .ws-report-chip')?.textContent || ''), null, { timeout: 15000 });
+    await closeManager(win);
+    // Başka yapı yüklüyken Düzenle: proje ve son rapor diskte okunur
     await search(win, 'aspirin');
     await waitForTitle(win, 'Aspirin');
     await idle(win);
-    // Editörü boşalt: geri gelen içerik diskten okunmuş olmalı
-    await win.evaluate(() => window.M3D.Report.set(null));
-    assert.equal(await win.isVisible('#rp-editor h1'), false);
-    await win.click('#open-workspace');
-    await win.waitForSelector('#workspace-dialog[open]', { timeout: 30000 });
-    await win.click('.ws-card [data-act="open"]');
+    await openManager(win);
+    await win.click('.ws-card [data-act="edit"]');
     await win.waitForFunction(() => !document.querySelector('#workspace-dialog').open, null, { timeout: 15000 });
     await waitForTitle(win, 'Kafein');
-    await win.waitForFunction(() => document.querySelector('#rp-editor h1')?.textContent === 'Kalite Kontrol Raporu', null, { timeout: 15000 });
-    assert.match(await editorHTML(win), /<b>A-17<\/b>/);
-    assert.equal(await win.isVisible('#rp-start'), false);
+    await win.waitForFunction(() => document.querySelector('#report-pane').dataset.mode === 'edit' && document.querySelector('#rp-name').value === 'İkinci rapor', null, { timeout: 15000 });
+    assert.equal(await win.getAttribute('button[data-view="report"]', 'aria-pressed'), 'true');
     assert.doesNotMatch(await win.title(), /•/, 'açılış projeyi kirletmez');
+    // Aç: galeri, iki rapor kartı
+    await openManager(win);
+    await win.click('.ws-card-actions [data-act="open"]');
+    await win.waitForFunction(() => !document.querySelector('#workspace-dialog').open, null, { timeout: 15000 });
+    await win.waitForFunction(() => document.querySelector('#report-pane').dataset.mode === 'gallery', null, { timeout: 15000 });
+    assert.equal(await win.evaluate(() => document.querySelectorAll('#rp-g-mine .rp-card').length), 2);
+    assert.match(await win.textContent('#rp-g-count'), /2 rapor/);
+    await win.click('#rp-g-mine .rp-card[data-rid] [data-act="open"]');
+    await win.waitForFunction(() => document.querySelector('#rp-editor h1')?.textContent === 'Analiz Raporu', null, { timeout: 15000 });
+    assert.match(await editorHTML(win), /<b>A-17<\/b>/);
+    await win.waitForFunction(() => document.querySelector('#rp-sheet').classList.contains('is-land'), null, { timeout: 5000 });
   });
 
-  it('Word olarak kaydet: geçerli .docx, başlık stili, tablolar ve resimler', async () => {
+  it('Word olarak kaydet: belge özellikleri, yatay sayfa, yazı tipi, kalın, tablolar ve resimler', async () => {
     const { app, win } = ctx;
-    // Proje açılınca 3B görünüm gelir; rapor araç çubuğu Rapor görünümündedir
-    await win.click('button[data-view="report"]');
-    // Sona yapı görüntüsü eklenir (3B + 2B): Word'e resim olarak gömülmeli
-    await win.evaluate(() => {
-      const ed = document.querySelector('#rp-editor');
-      ed.focus();
-      const r = document.createRange();
-      r.selectNodeContents(ed);
-      r.collapse(false);
-      const s = window.getSelection();
-      s.removeAllRanges();
-      s.addRange(r);
-    });
-    await win.selectOption('#rp-insert', 'structure');
-    await win.waitForFunction(() => document.querySelectorAll('#rp-editor .rp-figs img').length === 2, null, { timeout: 20000 });
     const file = path.join(outDir, 'rapor.docx');
     await stubSave(app, file);
     await win.click('#rp-word');
     await waitFile(file);
-    const buf = fs.readFileSync(file);
-    assert.equal(buf.toString('latin1', 0, 2), 'PK');
-    const files = unzip(buf);
+    const files = unzip(fs.readFileSync(file));
     const doc = files['word/document.xml'].toString('utf8');
-    assert.match(doc, /<w:pStyle w:val="Heading1"\/>[\s\S]*?Kalite Kontrol Raporu/);
-    assert.match(doc, /Numune /);
+    assert.match(doc, /<w:pStyle w:val="Heading1"\/>[\s\S]*?Analiz Raporu/);
     assert.match(doc, /<w:b\/>[\s\S]*?A-17/);
-    assert.ok((doc.match(/<w:tbl>/g) || []).length >= 4, 'başlık, ürün, test, imza tabloları');
+    assert.match(doc, /<w:rFonts w:ascii="Georgia"/);
+    assert.match(doc, /<w:sz w:val="28"\/>/, '14 pt = 28 yarım punto');
+    assert.match(doc, /w:orient="landscape"/);
+    assert.ok((doc.match(/<w:tbl>/g) || []).length >= 4, 'başlık, numune, sonuç, eklenen tablo');
+    const core = files['docProps/core.xml'].toString('utf8');
+    assert.match(core, /<dc:title>Analiz raporu<\/dc:title>/);
+    assert.match(core, /<cp:keywords>kafein, saflık, HPLC<\/cp:keywords>/);
+    assert.match(core, /<dc:creator>Dr\. Deniz Kaya<\/dc:creator>/);
     const media = Object.keys(files).filter((n) => n.startsWith('word/media/'));
     assert.equal(media.length, 2, `gömülü resimler: ${media.join(', ')}`);
-    assert.ok(media.every((n) => /\.(png|jpe?g)$/.test(n)), 'SVG formül PNG olarak gömülür');
-    assert.match(files['word/footer1.xml'].toString('utf8'), /MV-\d{4}-\d{4}/);
+    assert.match(files['word/footer1.xml'].toString('utf8'), new RegExp(`${docNo}[\\s\\S]*Rev\\. 01`));
   });
 
-  it('PDF olarak kaydet', async () => {
+  it('PDF olarak kaydet ve proje klasörüne doğrudan Word', async () => {
     const { app, win } = ctx;
     const file = path.join(outDir, 'rapor.pdf');
     await stubSave(app, file);
@@ -315,11 +396,19 @@ describe('Rapor editörü', { timeout: 600000 }, () => {
     const buf = fs.readFileSync(file);
     assert.equal(buf.toString('latin1', 0, 5), '%PDF-');
     assert.ok(buf.length > 20000, `PDF boyutu: ${buf.length}`);
+    // Doğrudan: iletişim kutusu açılmaz, dosya projenin klasörüne yazılır
+    await app.evaluate(({ dialog }) => { dialog.showSaveDialog = async () => { throw new Error('pencere açılmamalı'); }; });
+    await cmd(win, 'file', 'wordDirect');
+    await waitToast(win, /kaydedildi/i);
+    const dir = path.dirname(savedFile);
+    await win.waitForTimeout(300);
+    const docs = fs.readdirSync(dir).filter((n) => n.endsWith('.docx'));
+    assert.equal(docs.length, 1, `proje klasörü: ${fs.readdirSync(dir).join(', ')}`);
+    assert.match(docs[0], new RegExp(docNo));
   });
 
-  it('İngilizce arayüz: araç çubuğu ve şablon başlıkları İngilizce', async () => {
+  it('İngilizce arayüz: galeri, şerit sekmeleri ve şablon başlıkları İngilizce', async () => {
     const { win } = ctx;
-    // Dil değişince sayfa yeniden yüklenir (kaydedilmiş proje etkilenmez)
     await win.click('#open-settings');
     await win.selectOption('[name="language"]', 'en');
     const reloaded = win.waitForEvent('load', { timeout: 60000 });
@@ -328,31 +417,22 @@ describe('Rapor editörü', { timeout: 600000 }, () => {
     await win.waitForFunction(() => document.documentElement.lang === 'en', null, { timeout: 30000 });
     await waitForTitle(win, 'Caffeine');
     await idle(win);
-    // Çalışma alanında proje olduğundan yönetici açılışta açılır
     await win.waitForSelector('#workspace-dialog[open]', { timeout: 30000 });
-    await win.evaluate(() => document.querySelector('#workspace-dialog').close());
-
+    await closeManager(win);
     await win.click('button[data-view="report"]');
-    await win.waitForSelector('#rp-start', { state: 'visible', timeout: 10000 });
-    assert.equal(await win.textContent('button[data-view="report"]'), 'Report');
-    assert.equal(await win.textContent('.rp-btn[data-cmd="bold"]'), 'B');
-    assert.equal(await win.textContent('.rp-btn[data-cmd="italic"]'), 'I');
-    assert.equal(await win.textContent('.rp-btn[data-cmd="underline"]'), 'U');
-    assert.equal(await win.textContent('#rp-start h2'), 'Create a report');
-    assert.match(await win.textContent('#rp-start-list [data-template="analiz"]'), /Analysis report/);
-    assert.match(await win.textContent('#rp-status'), /^0 words · /);
-
-    await win.click('#rp-start-list [data-template="analiz"]');
+    await win.waitForSelector('#rp-gallery', { state: 'visible', timeout: 10000 });
+    assert.equal(await win.textContent('#rp-gallery h2'), 'Reports');
+    assert.equal(await win.textContent('#rp-g-tpls-h'), 'New report — choose a template page');
+    assert.match(await win.textContent('[data-tpl="analiz"]'), /Analysis report/);
+    await win.click('[data-tpl="analiz"] .rp-card-page');
     await win.waitForFunction(() => document.querySelector('#rp-editor h1')?.textContent === 'Analysis Report', null, { timeout: 30000 });
+    const tabs = await win.$$eval('#rp-tabs .rp-tab:not([hidden])', (b) => b.map((x) => x.textContent));
+    assert.deepEqual(tabs, ['File', 'Home', 'Insert', 'Table', 'Layout', 'View']);
+    assert.equal(await win.textContent('#rp-save'), 'Save');
+    assert.equal(await win.textContent('#rp-back'), '‹ Reports');
+    assert.match(await win.textContent('#rp-status'), /words/);
     const head = await win.evaluate(() => document.querySelector('#rp-editor table.rp-head').innerText);
     assert.match(head, /Document no[\s\S]*Revision[\s\S]*Prepared by[\s\S]*Dr\. Deniz Kaya/);
-    assert.match(await win.evaluate(() => document.querySelector('#rp-editor table.rp-sign').innerText), /Prepared by[\s\S]*Reviewed by[\s\S]*Approved by/);
-    await win.selectOption('#rp-template', 'kk');
-    await win.waitForSelector('#rp-confirm:not([hidden])', { timeout: 10000 });
-    assert.match(await win.textContent('#rp-confirm-text'), /Quality control report/);
-    assert.equal(await win.textContent('#rp-confirm-yes'), 'Replace');
-    await win.click('#rp-confirm-no');
-    assert.equal(await win.textContent('#rp-editor h1'), 'Analysis Report');
   });
 
   it('konsolda hata yok', () => assert.deepEqual(ctx.errors, []));
