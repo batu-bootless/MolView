@@ -304,7 +304,7 @@ body.lib-collapsed .lib-toggle { background: var(--ink-2); }
 .lib-hint { color: var(--muted); font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 48%; }
 
 /* ---------- Sahne ---------- */
-.stage { position: relative; min-width: 0; min-height: 0; overflow: hidden; background: var(--ink-0); }
+.stage { position: relative; min-width: 0; min-height: 0; overflow: hidden; background: var(--ink-0); container: stage / inline-size; }
 .viewer { position: absolute; inset: 0; }
 .stage.measuring .viewer { cursor: crosshair; }
 .stage:fullscreen { background: var(--ink-0); }
@@ -442,12 +442,18 @@ body.lib-collapsed .lib-toggle { background: var(--ink-2); }
 .drop-overlay .muted { font: 400 13px var(--font-mono); }
 
 /* ---------- 3B / 2B görünüm ---------- */
+/* Görünüm düğmeleri sahnenin üst şeridinde (54px) tek satır durur; altındaki bölmeler
+   bu şeridi boş bırakır. Sahne çok darsa satır kırılıp içeriğin üstüne taşmak yerine
+   yana kayar. */
 .view-switch {
   position: absolute;
   top: 12px;
   left: 12px;
   display: flex;
   gap: 2px;
+  max-width: calc(100% - 24px);
+  overflow-x: auto;
+  scrollbar-width: none;
   padding: 3px;
   background: var(--overlay);
   box-shadow: var(--shadow);
@@ -457,8 +463,10 @@ body.lib-collapsed .lib-toggle { background: var(--ink-2); }
   z-index: 6;
 }
 .view-switch button {
+  flex: none;
   height: 30px;
   padding: 0 12px;
+  white-space: nowrap;
   border: 0;
   border-radius: 7px;
   background: transparent;
@@ -467,6 +475,7 @@ body.lib-collapsed .lib-toggle { background: var(--ink-2); }
 }
 .view-switch button:not(:disabled):not([aria-pressed='true']):hover { background: var(--ink-3); }
 .view-switch button[aria-pressed='true'] { background: var(--accent); color: var(--accent-ink); }
+.view-switch button:focus-visible { outline-offset: -2px; } /* kayan şerit kenardaki odak çerçevesini kırpmasın */
 
 .formula-pane {
   position: absolute;
@@ -478,12 +487,17 @@ body.lib-collapsed .lib-toggle { background: var(--ink-2); }
 }
 .stage[data-view='2d'] .formula-pane,
 .stage[data-view='split'] .formula-pane { display: flex; }
-.stage[data-view='2d'] .formula-pane { padding-top: 54px; }
+.stage:is([data-view='2d'], [data-view='split']) .formula-pane { padding-top: 54px; }
 .stage[data-view='2d'] :is(.viewer, .toolbar, .legend, .measure-hint, .hover-tip) { visibility: hidden; }
 .stage[data-view='split'] .viewer { right: 46%; }
-.stage[data-view='split'] .toolbar { right: calc(46% + 12px); }
+.stage[data-view='split'] .toolbar { top: 58px; right: calc(46% + 12px); } /* görünüm şeridinin altında */
 .stage[data-view='split'] .formula-pane { left: 54%; border-left: 1px solid var(--line); }
 .stage[data-view='split'] .measure-hint { left: 27%; }
+
+/* Dar sahnede 3B araç çubuğu görünüm düğmelerinin yanına sığmaz: ikinci satıra iner */
+@container stage (max-width: 680px) {
+  .toolbar { top: 58px; }
+}
 
 /* Toplu analiz tablosu */
 .table-pane { position: absolute; inset: 0; display: none; flex-direction: column; background: var(--ink-1); z-index: 3; }
@@ -1066,7 +1080,7 @@ kbd {
   .stage[data-view='split'] { height: auto; }
   .stage[data-view='split'] .viewer { position: relative; inset: auto; right: auto; height: 50svh; min-height: 300px; }
   .stage[data-view='split'] .toolbar { right: 12px; }
-  .stage[data-view='split'] .formula-pane { position: relative; left: auto; border-left: 0; border-top: 1px solid var(--line); min-height: 50svh; }
+  .stage[data-view='split'] .formula-pane { position: relative; left: auto; border-left: 0; border-top: 1px solid var(--line); min-height: 50svh; padding-top: 0; }
   .stage[data-view='2d'] { height: auto; min-height: 62svh; }
   .stage[data-view='2d'] .formula-pane { position: relative; min-height: 62svh; }
   .view-switch button { padding: 0 9px; }
