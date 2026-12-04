@@ -1254,6 +1254,8 @@
     if (!viewSwitchEl || !els.stage) return;
     const vs = viewSwitchEl.getBoundingClientRect();
     if (!vs.width) return;
+    // Rapor görünümünde başlık satırı görünüm düğmelerinin sağından başlar
+    els.stage.style.setProperty('--vs-pad', `${Math.ceil(vs.right - els.stage.getBoundingClientRect().left + 4)}px`);
     const beside = (r) => r.width > 0 && r.left < vs.right + 8 && vs.left < r.right + 8 && r.top < vs.bottom + 8;
     const view = els.stage.dataset.view;
     // Araç çubuğu aşağı inmiş olsa da yatay konumu aynıdır: denetim onu üst sırada varsayar (gidip gelme olmaz)
@@ -2265,7 +2267,8 @@
   const packEntry = (e) => ({ kind: e.kind, format: e.format, data: e.data, data2d: e.data2d || null, meta: e.meta || {}, transform: e.transform || null });
 
   function serializeProject() {
-    const rep = reportData();
+    // Kayıt sırasında değişen raporlar için sürüm oluşturulur (rapor sürüm geçmişi)
+    const reps = M3D.Report && M3D.Report.getAll ? M3D.Report.getAll({ commit: true }) : [];
     const state = {};
     for (const k of STATE_KEYS) state[k] = viewer.state[k];
     return {
@@ -2291,7 +2294,7 @@
       },
       measurements: viewer.measurementsForSave(),
       notes: notesEl.value,
-      ...(rep ? { report: rep } : {}),
+      ...(reps.length ? { reports: reps } : {}),
     };
   }
 
@@ -2337,7 +2340,7 @@
     for (const m of p.measurements || []) viewer.restoreMeasurement(m.type, m.idx);
     notesEl.value = typeof p.notes === 'string' ? p.notes : '';
     if (notesEl.value.trim()) $('#notes-card').open = true;
-    if (M3D.Report) M3D.Report.set(p.report && typeof p.report === 'object' ? p.report : null);
+    if (M3D.Report) M3D.Report.setAll(Array.isArray(p.reports) ? p.reports : (p.report && typeof p.report === 'object' ? [p.report] : []));
     const f = view.formula || {};
     if (f.mode && f.mode !== F2.mode) $(`[data-fmode="${f.mode}"]`)?.click();
     if (typeof f.colored === 'boolean' && f.colored !== F2.colored) $('#formula-color').click();
@@ -2357,14 +2360,14 @@
     return true;
   }
 
-  async function saveProject(asNew) {
+  async function saveProject(asNew, opts = {}) {
     if (!current) {
       toast('Kaydedilecek bir yapı yok.', 'error');
       return false;
     }
     // Çalışma alanına bağlı projede Ctrl+S doğrudan çalışma alanına kaydeder
     if (!asNew && project.id && desktop && desktop.workspace && M3D.Workspace && M3D.Workspace.saveCurrent) {
-      return M3D.Workspace.saveCurrent();
+      return M3D.Workspace.saveCurrent(opts);
     }
     const text = JSON.stringify(serializeProject());
     const defaultName = (project.name && /\.molview$/i.test(project.name) ? project.name : `${safeName()}.molview`);
@@ -2386,8 +2389,27 @@
     }
     project.dirty = false;
     syncTitle();
-    toast(`Proje kaydedildi: ${project.name}`);
+    if (!opts.quiet) toast(`Proje kaydedildi: ${project.name}`);
     return true;
+  }
+
+  // Rapor düzenleyicisindeki "Kaydet": rapor her zaman projenin altına kaydedilir. Çalışma alanına bağlı
+  // projede doğrudan, dosyadan açılmış projede o dosyaya; henüz kaydedilmemiş projede çalışma alanına
+  // yeni proje olarak (bilgi formu açılır, 'dialog' döner), çalışma alanı yoksa dosya olarak.
+  async function saveForReport(opts = {}) {
+    if (!current) { toast('Kaydedilecek bir yapı yok.', 'error'); return false; }
+    const wsOk = !!(desktop && desktop.workspace && M3D.Workspace && M3D.Workspace.isAvailable && M3D.Workspace.isAvailable());
+    if (project.id && wsOk) return M3D.Workspace.saveCurrent(opts);
+    if (project.path) return saveProject(false, opts);
+    if (wsOk && M3D.Workspace.saveNew) { M3D.Workspace.saveNew(); return 'dialog'; }
+    return saveProject(false, opts);
+  }
+
+  // Projeyi açtıktan sonra raporlar: 'gallery' (tüm raporlar ve şablonlar) ya da 'latest' (son rapor düzenleyicide)
+  function showReports(mode = 'gallery') {
+    if (!M3D.Report) return;
+    setView('report');
+    if (mode === 'latest') M3D.Report.openLatest(); else M3D.Report.showGallery();
   }
 
   // Küçük önizleme (thumbnail): 3B görüntüde molekülün kapladığı alanı bulup kırpar ve
@@ -2435,7 +2457,6 @@
   }
 
   /* ---------- Rapor editörü (js/report.js) için bağlam ---------- */
-  const reportData = () => (M3D.Report && M3D.Report.get ? M3D.Report.get() : null);
 
   // Rapor görüntüsü: yüksek çözünürlüklü yakalama, moleküle kırpılmış 16:10 JPEG
   async function reportShot() {
@@ -2545,6 +2566,9 @@
     },
     makeThumb,
     markDirty,
+    saveForReport,
+    showReports,
+    userName: () => settings.userName || '',
     reportContext,
     reportShot,
     reportFormula,
@@ -3946,7 +3970,7 @@
         if (await saveProject(false)) desktop.closeWindow();
       },
       'export-dialog': () => openExportDialog(),
-      'export-pdf': () => exportPDF(),
+      'export-pdf': () => (els.stage.dataset.view === 'report' && M3D.Report && M3D.Report.isEditing() ? M3D.Report.exportPDF() : exportPDF()),
     };
     desktop.onMenu((a) => actions[a] && actions[a]());
     desktop.onOpenFile((f) => showText(f.name, f.text, f.path));

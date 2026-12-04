@@ -443,13 +443,44 @@ ipcMain.handle('app:close', () => {
 // PDF altbilgisi: düz metin (en çok 160 karakter), HTML kaçışlı
 const footerText = (t) => String(typeof t === 'string' && t.trim() ? t : 'MolView raporu').slice(0, 160)
   .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-ipcMain.handle('pdf:export', async (_e, { html, defaultName, footer }) => {
-  const r = await dialog.showSaveDialog(win, {
-    title: 'PDF raporu kaydet',
-    defaultPath: path.join(app.getPath('documents'), defaultName || 'molview-rapor.pdf'),
-    filters: [{ name: 'PDF belgesi', extensions: ['pdf'] }],
-  });
-  if (r.canceled || !r.filePath) return null;
+// Rapor çıktıları: varsayılan klasör projenin çalışma alanındaki klasörüdür; "proje klasörüne kaydet"
+// (direct) iletişim kutusu açmadan yalnız o klasöre, yalnız .pdf/.docx/.html olarak ve üzerine yazmadan yazar.
+const DIRECT_EXT = new Set(['.pdf', '.docx', '.html']);
+const cleanName = (n, fallback) => path.basename(String(n || '')).replace(/[<>:"/\\|?*\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 150) || fallback;
+async function projectDir(wsId) {
+  if (typeof wsId !== 'string' || !wsId) return null;
+  try { return path.dirname(await getWorkspace().absPath(wsId)); } catch { return null; }
+}
+async function uniquePath(dir, name) {
+  const ext = path.extname(name);
+  const base = name.slice(0, name.length - ext.length);
+  let p = path.join(dir, name);
+  for (let i = 2; i < 1000; i++) {
+    try { await fs.access(p); } catch { return p; }
+    p = path.join(dir, `${base} (${i})${ext}`);
+  }
+  throw new Error('Uygun dosya adı bulunamadı');
+}
+async function targetPath({ defaultName, fallback, wsId, direct, title, filters }) {
+  const name = cleanName(defaultName, fallback);
+  const pdir = await projectDir(wsId);
+  if (direct) {
+    if (!pdir) throw new Error('Proje klasörü bulunamadı');
+    if (!DIRECT_EXT.has(path.extname(name).toLowerCase())) throw new Error('Bu dosya türü proje klasörüne doğrudan kaydedilemez');
+    return uniquePath(pdir, name);
+  }
+  const r = await dialog.showSaveDialog(win, { title, defaultPath: path.join(pdir || app.getPath('documents'), name), filters });
+  return r.canceled || !r.filePath ? null : r.filePath;
+}
+// Kenar boşlukları (mm): Dar · Normal · Geniş — rapor editöründeki sayfa yapısıyla aynı
+const PDF_MARGINS = { narrow: 12.7, normal: 18, wide: 25.4 };
+
+ipcMain.handle('pdf:export', async (_e, { html, defaultName, footer, page, wsId, direct }) => {
+  const filePath = await targetPath({ defaultName, fallback: 'molview-rapor.pdf', wsId, direct, title: 'PDF raporu kaydet', filters: [{ name: 'PDF belgesi', extensions: ['pdf'] }] });
+  if (!filePath) return null;
+  const pg = page && typeof page === 'object' ? page : {};
+  const mm = PDF_MARGINS[pg.margin] || null;
+  const inch = (v) => Math.round((v / 25.4) * 1000) / 1000;
   const tmp = path.join(os.tmpdir(), `molview-rapor-${process.pid}-${Date.now()}.html`);
   await fs.writeFile(tmp, String(html), 'utf8');
   const pdfWin = new BrowserWindow({
@@ -462,40 +493,40 @@ ipcMain.handle('pdf:export', async (_e, { html, defaultName, footer }) => {
     await pdfWin.loadFile(tmp);
     const pdf = await pdfWin.webContents.printToPDF({
       pageSize: 'A4',
+      landscape: pg.orient === 'landscape',
       printBackground: true,
-      margins: { top: 0.5, bottom: 0.6, left: 0.5, right: 0.5 },
+      margins: mm ? { top: inch(mm), bottom: inch(mm + 4), left: inch(mm), right: inch(mm) } : { top: 0.5, bottom: 0.6, left: 0.5, right: 0.5 },
       displayHeaderFooter: true,
       headerTemplate: '<span></span>',
       footerTemplate:
         '<div style="width:100%;font:8px sans-serif;color:#888;padding:0 12mm;display:flex;justify-content:space-between">' +
         `<span>${footerText(footer)}</span><span><span class="pageNumber"></span> / <span class="totalPages"></span></span></div>`,
     });
-    await fs.writeFile(r.filePath, pdf);
-    return r.filePath;
+    await fs.writeFile(filePath, pdf);
+    return filePath;
   } finally {
     pdfWin.destroy();
     fs.unlink(tmp).catch(() => {});
   }
 });
 
-ipcMain.handle('file:save', async (_e, { defaultName, text, dataUrl, bytes, filters, title }) => {
-  const r = await dialog.showSaveDialog(win, {
-    title: title || 'Kaydet',
-    defaultPath: path.join(app.getPath('documents'), defaultName || 'molekul'),
-    filters: filters || [{ name: 'Tüm dosyalar', extensions: ['*'] }],
-  });
-  if (r.canceled || !r.filePath) return null;
-  writable.add(r.filePath);
+ipcMain.handle('file:save', async (_e, { defaultName, text, dataUrl, bytes, filters, title, wsId, direct }) => {
+  const filePath = await targetPath({ defaultName, fallback: 'molekul', wsId, direct, title: title || 'Kaydet', filters: filters || [{ name: 'Tüm dosyalar', extensions: ['*'] }] });
+  if (!filePath) return null;
+  writable.add(filePath);
   if (bytes) {
-    await fs.writeFile(r.filePath, Buffer.from(bytes));
+    await fs.writeFile(filePath, Buffer.from(bytes));
   } else if (dataUrl) {
     const b64 = String(dataUrl).split(',')[1] || '';
-    await fs.writeFile(r.filePath, Buffer.from(b64, 'base64'));
+    await fs.writeFile(filePath, Buffer.from(b64, 'base64'));
   } else {
-    await fs.writeFile(r.filePath, String(text ?? ''), 'utf8');
+    await fs.writeFile(filePath, String(text ?? ''), 'utf8');
   }
-  return r.filePath;
+  return filePath;
 });
+
+// Rapor editöründeki "Yapıştır" düğmesi: odaktaki alana panodan yapıştırır (arayüz panoyu okuyamaz)
+ipcMain.handle('edit:paste', (e) => { e.sender.paste(); return true; });
 
 ipcMain.handle('file:pending', async () => {
   if (!pendingPath) return null;

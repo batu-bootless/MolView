@@ -144,8 +144,16 @@ function baseFromJson(json) {
     name: (json.name && String(json.name).slice(0, 140)) || 'Adsız proje',
     meta: validMeta(json.meta),
     created: typeof json.saved === 'string' ? json.saved : null,
-    hasReport: !!(json.report && typeof json.report.html === 'string' && json.report.html.trim()),
+    ...reportInfo(json),
   };
+}
+
+// Projedeki raporlar: yeni biçim reports:[{name, html…}], eski biçim report:{html}
+function reportInfo(json) {
+  const has = (r) => !!(r && typeof r === 'object' && typeof r.html === 'string' && r.html.trim());
+  const list = Array.isArray(json.reports) ? json.reports.filter(has) : (has(json.report) ? [json.report] : []);
+  const names = list.slice(0, 30).map((r, i) => (typeof r.name === 'string' && r.name.trim() ? r.name.trim().slice(0, 80) : `Rapor ${i + 1}`));
+  return { hasReport: list.length > 0, reportCount: list.length, reportNames: names };
 }
 
 function recordFromProject(text) {
@@ -385,6 +393,8 @@ class Workspace {
       size: st.size,
       thumb: thumbs ? thumbs.has(id) : false,
       hasReport: !!base.hasReport,
+      reportCount: base.reportCount || 0,
+      reportNames: Array.isArray(base.reportNames) ? base.reportNames : [],
     };
   }
 

@@ -341,6 +341,16 @@
       <button type="button" class="btn primary small ws-danger-btn" data-act="delete-yes">Sil</button>
     </div>`;
 
+  // Projedeki raporlar: "3 rapor" rozeti (adları ipucunda); tıklayınca projeyi raporlarıyla açar
+  const reportCount = (r) => r.reportCount || (r.hasReport ? 1 : 0);
+  function reportChip(r) {
+    const n = reportCount(r);
+    if (!n) return '';
+    const names = Array.isArray(r.reportNames) && r.reportNames.length ? r.reportNames.join(' · ') : '';
+    const label = isEn() ? `${n} ${n === 1 ? 'report' : 'reports'}` : `${n} rapor`;
+    return `<button type="button" class="ws-report-chip" data-act="reports" title="${esc(names || (isEn() ? 'Open the reports' : 'Raporları aç'))}" data-noi18n>${ICON.report}${esc(label)}</button>`;
+  }
+
   function card(r, recursive) {
     const el = document.createElement('div');
     el.className = `ws-card${selected.has(r.id) ? ' is-selected' : ''}`;
@@ -375,14 +385,14 @@
         <div class="ws-meta-row">
           ${m.code ? `<span class="ws-chip-mini" title="Firma iç kodu"><span data-noi18n>${esc(m.code)}</span></span>` : ''}
           ${m.owner ? `<span class="ws-owner" title="Sorumlu"><span data-noi18n>${esc(m.owner)}</span></span>` : ''}
-          ${r.hasReport ? `<span class="ws-report-chip" title="Bu projede rapor var">${ICON.report}Rapor</span>` : ''}
+          ${reportChip(r)}
           ${r.modified ? `<span class="ws-date">${esc(dateStr(r.modified))}</span>` : ''}
         </div>
         ${tags.length ? `<div class="ws-tags">${tags.map((t) => `<span class="ws-tag" data-noi18n>${esc(t)}</span>`).join('')}</div>` : ''}
         <div class="ws-card-actions">
-          <button type="button" class="btn primary small" data-act="open">Aç</button>
-          <button type="button" class="btn ghost small" data-act="dossier">Düzenle</button>
-          <span class="ws-icons">${actionIcons()}</span>
+          <button type="button" class="btn primary small" data-act="open" title="Projeyi açar ve raporlarını (şablon sayfalarıyla) gösterir">Aç</button>
+          <button type="button" class="btn ghost small" data-act="edit" title="Projenin son raporunu düzenleyicide açar">Düzenle</button>
+          <span class="ws-icons">${iconBtn('dossier', 'Proje bilgilerini düzenle', ICON.edit)}${actionIcons()}</span>
         </div>
         ${confirmHtml()}
       </div>`;
@@ -397,14 +407,14 @@
       return `<tr class="ws-row${selected.has(r.id) ? ' is-selected' : ''}" data-id="${esc(r.id)}" draggable="true">
         <td class="ws-c-check"><input type="checkbox" data-act="select" aria-label="Seç: ${esc(r.name)}" ${selected.has(r.id) ? 'checked' : ''}></td>
         <td class="ws-c-doc" data-noi18n>${esc(r.docNo || '')}</td>
-        <td class="ws-c-name"><button type="button" class="ws-link" data-act="open" title="Aç"><span data-noi18n>${esc(r.name)}</span></button>${r.hasReport ? `<span class="ws-report-chip" title="Bu projede rapor var">${ICON.report}Rapor</span>` : ''}</td>
+        <td class="ws-c-name"><button type="button" class="ws-link" data-act="open" title="Aç"><span data-noi18n>${esc(r.name)}</span></button>${reportChip(r)}</td>
         <td class="ws-c-sub" data-noi18n>${esc(m.substance || '')}${m.cas ? `<small>CAS ${esc(m.cas)}</small>` : ''}</td>
         <td><span class="ws-badge ws-badge-${status}">${esc(STATUS_LABEL[status])}</span></td>
         <td class="ws-c-owner" data-noi18n>${esc(m.owner || '')}</td>
         <td class="ws-c-folder" data-noi18n title="${esc(pathLabel(r.folder))}">${esc(r.folder ? r.folder.replace(/\//g, ' › ') : '—')}</td>
         <td class="ws-c-date" data-noi18n>${esc(dateStr(r.modified))}</td>
         <td class="ws-c-act"><div class="ws-row-actions">
-          <span class="ws-icons">${iconBtn('dossier', 'Proje bilgilerini düzenle', ICON.edit)}${actionIcons(true)}</span>
+          <span class="ws-icons">${iconBtn('edit', 'Son raporu düzenle', ICON.report)}${iconBtn('dossier', 'Proje bilgilerini düzenle', ICON.edit)}${actionIcons(true)}</span>
         </div>${confirmHtml()}</td>
       </tr>`;
     }).join('');
@@ -534,7 +544,9 @@
     const rec = findRec(id);
     switch (btn.dataset.act) {
       case 'select': setSelected(id, btn.checked); break;
-      case 'open': openRecord(rec); break;
+      case 'open': openRecord(rec, 'gallery'); break;
+      case 'reports': openRecord(rec, 'gallery'); break;
+      case 'edit': openRecord(rec, 'latest'); break;
       case 'dossier': openDossier('edit', rec); break;
       case 'move': openMoveDialog({ ids: [id] }); break;
       case 'duplicate': duplicate(id); break;
@@ -550,10 +562,11 @@
   function onGridDblClick(e) {
     if (e.target.closest('button, input, label, a')) return;
     const item = e.target.closest('[data-id]');
-    if (item) openRecord(findRec(item.dataset.id));
+    if (item) openRecord(findRec(item.dataset.id), 'gallery');
   }
 
-  async function openRecord(rec) {
+  // Aç: proje + raporlar sayfası (tüm raporlar ve şablon sayfaları); Düzenle: son rapor düzenleyicide
+  async function openRecord(rec, mode = 'gallery') {
     if (!rec || !M3D.project) return;
     let text;
     try { text = await ws.read(rec.id); } catch (e) { toast(`Proje açılamadı: ${errMsg(e)}`, 'error'); return; }
@@ -561,6 +574,7 @@
     if (ok === false) return; // open hatayı kendi gösterdi
     if (M3D.project.setWorkspace) M3D.project.setWorkspace(rec.id, rec.name, rec.meta, rec.docNo);
     dlg.close();
+    if (M3D.project.showReports) M3D.project.showReports(mode);
   }
 
   function unbindIfOpen(id) {
@@ -791,7 +805,7 @@
       return [
         r.docNo || '', r.name || '', r.folder ? r.folder.replace(/\//g, ' › ') : (en ? '(workspace)' : '(çalışma alanı)'),
         m.substance || '', m.cas || '', m.code || '', m.owner || '', statusText(m.status || 'taslak'),
-        (m.tags || []).join(', '), r.hasReport ? (en ? 'Yes' : 'Var') : '', d(r.created), d(r.modified), r.file || '',
+        (m.tags || []).join(', '), reportCount(r) ? `${reportCount(r)}${Array.isArray(r.reportNames) && r.reportNames.length ? ` — ${r.reportNames.join('; ')}` : ''}` : '', d(r.created), d(r.modified), r.file || '',
       ];
     });
     const today = new Date().toISOString().slice(0, 10);
@@ -922,7 +936,7 @@
   }
 
   // Çalışma alanına bağlı projede Ctrl+S: doğrudan üzerine kaydet (app.js'ten çağrılır)
-  async function saveCurrent() {
+  async function saveCurrent(opts = {}) {
     if (!isAvailable()) return false;
     const st = M3D.project && M3D.project.state;
     if (!st || !st.id) return false;
@@ -932,7 +946,7 @@
       const thumbDataUrl = M3D.project.makeThumb ? await M3D.project.makeThumb() : undefined;
       const rec = await ws.save({ id: st.id, name: st.name, text, meta, thumbDataUrl });
       if (M3D.project.setWorkspace) M3D.project.setWorkspace(rec.id, rec.name, rec.meta, rec.docNo);
-      toast(`Proje kaydedildi: ${rec.name}`);
+      if (!opts.quiet) toast(`Proje kaydedildi: ${rec.name}`);
       return true;
     } catch (e) { toast(`Proje kaydedilemedi: ${errMsg(e)}`, 'error'); return false; }
   }
@@ -1005,6 +1019,6 @@
     fillDirPath();
   }
 
-  M3D.Workspace = { isAvailable, open, openOnStart, saveCurrent, refresh, currentFolder: () => (cur === ALL ? '' : cur) };
+  M3D.Workspace = { isAvailable, open, openOnStart, saveCurrent, saveNew: onNew, refresh, currentFolder: () => (cur === ALL ? '' : cur) };
   init();
 })();

@@ -423,6 +423,17 @@
     'Rapor metni': 'Report text', 'Rapor oluşturun': 'Create a report', Değiştir: 'Replace',
     'Bir şablonla başlayın: başlık bloğu, açık yapı ve özellikleri otomatik doldurulur. Rapor proje dosyasında saklanır; PDF ya da Word olarak kaydedebilirsiniz.':
       'Start from a template: the header block, the open structure and its properties are filled in automatically. The report is stored in the project file; you can save it as PDF or Word.',
+    /* --- Raporlar: galeri, şerit, kaydetme (0.28.0) --- */
+    Raporlar: 'Reports', 'Bu projenin raporları': "This project's reports", 'Yeni rapor — bir şablon sayfası seçin': 'New report — choose a template page',
+    'Sayfalar açık yapı, özellikler ve proje bilgileriyle doldurulmuş olarak gösterilir. Tıkladığınız sayfa yeni rapor olarak açılır; Kaydet ile bu projenin altına kaydedilir.':
+      'Pages are shown filled with the open structure, its properties and the project details. The page you click opens as a new report; Save stores it under this project.',
+    Şablonlarım: 'My templates', 'Projenin raporlarına ve şablonlara dön': "Back to the project's reports and templates", '‹ Raporlar': '‹ Reports',
+    'Rapor adı': 'Report name', 'Raporu proje altında kaydet (Ctrl+S)': 'Save the report under the project (Ctrl+S)', 'Rapor araçları': 'Report tools',
+    'Değiştir satırını aç/kapat': 'Show / hide the replace row', 'Bul…': 'Find…', 'Aranacak metin': 'Text to find', 'Önceki (Shift+Enter)': 'Previous (Shift+Enter)',
+    Önceki: 'Previous', 'Sonraki (Enter)': 'Next (Enter)', Sonraki: 'Next', 'Büyük/küçük harf duyarlı': 'Match case', 'Yeni metin…': 'Replace with…',
+    'Yerine konacak metin': 'Replacement text', 'Tümünü değiştir': 'Replace all', 'Kapat (Esc)': 'Close (Esc)',
+    'Projeyi açar ve raporlarını (şablon sayfalarıyla) gösterir': 'Opens the project and shows its reports (with the template pages)',
+    'Projenin son raporunu düzenleyicide açar': "Opens the project's latest report in the editor", 'Son raporu düzenle': 'Edit the latest report',
     /* Çalışma alanı çekirdeğinden gelen hata iletileri */
     'Klasör adı boş olamaz.': 'The folder name cannot be empty.', 'Klasör adı en çok 80 karakter olabilir.': 'The folder name can be at most 80 characters.',
     'Klasör adında şu karakterler kullanılamaz: < > : " / \\ | ? *': 'Folder names cannot contain these characters: < > : " / \\ | ? *',
