@@ -493,7 +493,10 @@
         <button type="button" class="btn ghost small" id="ws-dir-open">Klasörü aç</button>
       </div>
       <label class="check"><input type="checkbox" name="workspaceOnStart"> Açılışta çalışma alanını göster</label>
+      <label class="pa-field">Belge numarası deseni<input name="docPattern" type="text" spellcheck="false" placeholder="MV-{YYYY}-{NNNN}"></label>
+      <span class="pa-note">{YYYY} yıl, {YY} kısa yıl, {NNNN} sıra numarası (N sayısı kadar hane). Yeni projelere otomatik verilir.</span>
     </div>
+    <label class="pa-field">Adınız soyadınız <span class="muted">(raporlarda "Hazırlayan")</span><input name="userName" type="text" spellcheck="false" autocomplete="name"></label>
     <details class="settings-company">
       <summary>Şirket bilgileri <span class="muted">(rapor ve GBF taslaklarında kullanılır)</span></summary>
       <label class="pa-field">Şirket adı<input name="compName" type="text" spellcheck="false"></label>
@@ -659,45 +662,121 @@
     <h2 id="ws-title">Çalışma Alanı</h2>
     <button type="button" id="ws-close" class="btn ghost small ws-x" aria-label="Kapat">✕</button>
   </div>
-  <div class="ws-toolbar">
-    <div class="ws-search">
-      <input type="search" id="ws-search" placeholder="Ara: ad, madde, CAS, iç kod, etiket…" spellcheck="false" aria-label="Çalışma alanında ara">
-    </div>
-    <label class="ws-sel">Sırala
-      <select id="ws-sort">
-        <option value="modified">Değişiklik (yeni→eski)</option>
-        <option value="name">Ad (A→Z)</option>
-        <option value="status">Durum</option>
-      </select>
-    </label>
-    <label class="ws-sel">Süz
-      <select id="ws-filter">
-        <option value="">Tüm durumlar</option>
-        <option value="taslak">Taslak</option>
-        <option value="incelemede">İncelemede</option>
-        <option value="onaylandı">Onaylandı</option>
-        <option value="arşiv">Arşiv</option>
-      </select>
-    </label>
-    <div class="ws-tools-right">
-      <button type="button" id="ws-new" class="btn ghost small">Yeni proje</button>
-      <button type="button" id="ws-import" class="btn ghost small">İçe aktar…</button>
-      <button type="button" id="ws-folder" class="btn ghost small">Klasörü aç</button>
-    </div>
+  <div class="ws-layout">
+    <aside class="ws-side" aria-label="Klasörler">
+      <div class="ws-side-head">
+        <span class="ws-side-title">Klasörler</span>
+        <button type="button" id="ws-new-folder" class="ws-icon" title="Yeni klasör" aria-label="Yeni klasör"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 7.5a2 2 0 0 1 2-2h3.6l2 2h7.4a2 2 0 0 1 2 2v7.5a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2Z"/><path d="M12 10.5v5M9.5 13h5"/></svg></button>
+        <button type="button" id="ws-template" class="ws-icon" title="Şablondan klasör yapısı" aria-label="Şablondan klasör yapısı"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><path d="M16.5 13.5v6M13.5 16.5h6"/></svg></button>
+      </div>
+      <div id="ws-tree" class="ws-tree" role="tree" aria-label="Klasör ağacı"></div>
+    </aside>
+    <section class="ws-main" aria-label="Projeler">
+      <div class="ws-toolbar">
+        <div class="ws-search">
+          <input type="search" id="ws-search" placeholder="Ara: belge no, ad, madde, CAS, iç kod, etiket…" spellcheck="false" aria-label="Çalışma alanında ara">
+        </div>
+        <label class="ws-sel">Sırala
+          <select id="ws-sort">
+            <option value="modified">Değişiklik (yeni→eski)</option>
+            <option value="docNo">Belge no</option>
+            <option value="name">Ad (A→Z)</option>
+            <option value="status">Durum</option>
+          </select>
+        </label>
+        <label class="ws-sel">Süz
+          <select id="ws-filter">
+            <option value="">Tüm durumlar</option>
+            <option value="taslak">Taslak</option>
+            <option value="incelemede">İncelemede</option>
+            <option value="onaylandı">Onaylandı</option>
+            <option value="arşiv">Arşiv</option>
+          </select>
+        </label>
+        <div class="ws-viewtoggle" role="group" aria-label="Görünüm">
+          <button type="button" data-wsview="cards" aria-pressed="true" title="Kart görünümü">Kartlar</button>
+          <button type="button" data-wsview="list" aria-pressed="false" title="Liste (tablo) görünümü">Liste</button>
+        </div>
+        <div class="ws-tools-right">
+          <button type="button" id="ws-new" class="btn primary small">Yeni proje</button>
+          <button type="button" id="ws-import" class="btn ghost small">İçe aktar…</button>
+          <button type="button" id="ws-register" class="btn ghost small" title="Görünen projelerin doküman ana listesini Excel olarak kaydet">Doküman listesi (Excel)</button>
+        </div>
+      </div>
+      <div class="ws-crumbs-row">
+        <nav id="ws-crumbs" class="ws-crumbs" aria-label="Konum"></nav>
+        <div class="ws-folder-actions" id="ws-folder-actions">
+          <button type="button" class="btn ghost small" data-fact="rename">Yeniden adlandır</button>
+          <button type="button" class="btn ghost small" data-fact="delete">Klasörü sil</button>
+          <button type="button" class="btn ghost small" data-fact="open">Gezginde aç</button>
+          <span class="ws-fconfirm" hidden>
+            <span>Bu klasör silinsin mi?</span>
+            <button type="button" class="btn ghost small" data-fact="delete-no">Vazgeç</button>
+            <button type="button" class="btn primary small ws-danger-btn" data-fact="delete-yes">Sil</button>
+          </span>
+        </div>
+      </div>
+      <div id="ws-bulk" class="ws-bulk" hidden>
+        <strong id="ws-bulk-count">0 proje seçili</strong>
+        <button type="button" class="btn ghost small" data-bulk="move">Taşı…</button>
+        <label class="ws-sel">Durum
+          <select id="ws-bulk-status" aria-label="Seçili projelerin durumunu değiştir">
+            <option value="">Değiştir…</option>
+            <option value="taslak">Taslak</option>
+            <option value="incelemede">İncelemede</option>
+            <option value="onaylandı">Onaylandı</option>
+            <option value="arşiv">Arşiv</option>
+          </select>
+        </label>
+        <button type="button" class="btn ghost small ws-danger-text" data-bulk="delete">Sil</button>
+        <button type="button" class="btn ghost small" data-bulk="clear">Seçimi kaldır</button>
+        <span class="ws-bconfirm" hidden>
+          <span>Seçili projeler silinsin mi?</span>
+          <button type="button" class="btn ghost small" data-bulk="delete-no">Vazgeç</button>
+          <button type="button" class="btn primary small ws-danger-btn" data-bulk="delete-yes">Sil</button>
+        </span>
+      </div>
+      <div class="ws-body">
+        <div id="ws-subfolders" class="ws-subfolders" role="list" aria-label="Alt klasörler"></div>
+        <div id="ws-grid" class="ws-grid" role="list"></div>
+        <div id="ws-empty" class="ws-empty" hidden>
+          <p>Çalışma alanınız boş.</p>
+          <p class="muted">Bir molekül yükleyip “Yeni proje” ile kaydedin ya da bir “.molview” dosyasını “İçe aktar” ile ekleyin. Klasörleri soldan oluşturabilir, şirketinizin dosyalama düzenine uygun hazır şablonları kullanabilirsiniz.</p>
+        </div>
+      </div>
+    </section>
   </div>
-  <div class="ws-body">
-    <div id="ws-grid" class="ws-grid" role="list"></div>
-    <div id="ws-empty" class="ws-empty" hidden>
-      <p>Çalışma alanınız boş.</p>
-      <p class="muted">Bir molekül yükleyip “Yeni proje” ile kaydedin ya da bir “.molview” dosyasını “İçe aktar” ile ekleyin.</p>
-    </div>
+  <p class="pa-note ws-dir-note" id="ws-dir-note" data-noi18n></p>
+</dialog>
+
+<dialog id="ws-folder-dialog" class="export-dialog ws-small-dialog" aria-labelledby="wsf-title">
+  <h2 id="wsf-title">Yeni klasör</h2>
+  <form id="wsf-form" class="settings-form" autocomplete="off">
+    <p class="pa-note" id="wsf-where"></p>
+    <div id="wsf-templates" class="wsf-templates" role="radiogroup" aria-label="Klasör şablonu" hidden></div>
+    <label class="pa-field" id="wsf-name-field"><span id="wsf-name-label">Klasör adı</span><input id="wsf-name" type="text" spellcheck="false" maxlength="80"></label>
+    <p class="ws-form-error" id="wsf-error" role="alert" hidden></p>
+  </form>
+  <div class="shot-actions">
+    <button type="button" id="wsf-cancel" class="btn ghost">Vazgeç</button>
+    <button type="button" id="wsf-ok" class="btn primary">Oluştur</button>
   </div>
-  <p class="pa-note ws-dir-note" id="ws-dir-note"></p>
+</dialog>
+
+<dialog id="ws-move-dialog" class="export-dialog ws-small-dialog" aria-labelledby="wsm-title">
+  <h2 id="wsm-title">Taşı</h2>
+  <p class="pa-note" id="wsm-note"></p>
+  <div id="wsm-tree" class="wsm-tree" role="listbox" aria-label="Hedef klasör"></div>
+  <div class="shot-actions">
+    <button type="button" id="wsm-cancel" class="btn ghost">Vazgeç</button>
+    <button type="button" id="wsm-ok" class="btn primary">Buraya taşı</button>
+  </div>
 </dialog>
 
 <dialog id="dossier-dialog" class="export-dialog dossier-dialog" aria-labelledby="dossier-title">
   <h2 id="dossier-title">Proje bilgileri</h2>
   <form id="dossier-form" class="settings-form" autocomplete="off">
+    <p class="pa-note dossier-where" id="dossier-where" data-noi18n hidden></p>
     <label class="pa-field">Proje adı<input id="dossier-name" type="text" spellcheck="false" maxlength="200"></label>
     <div class="field-row">
       <label class="pa-field">Madde adı<input id="dossier-substance" type="text" spellcheck="false" maxlength="140"></label>

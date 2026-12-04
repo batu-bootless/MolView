@@ -13,7 +13,7 @@ const path = require('node:path');
 const fs = require('node:fs/promises');
 const { pathToFileURL } = require('node:url');
 const log = require('electron-log/main');
-const { Workspace, isValidId: validWsId } = require('./workspace');
+const { Workspace, isValidId: validWsId, templateList: wsTemplates, DATA_DIR: WS_DATA_DIR } = require('./workspace');
 
 const APP_ROOT = path.join(__dirname, '..');
 const SCHEME = 'molview';
@@ -195,6 +195,8 @@ const SETTINGS_DEFAULTS = {
   compLogo: '', // data URL (şirket logosu)
   workspaceDir: '', // boş: userData/workspace (çalışma alanı proje kütüphanesi)
   workspaceOnStart: true, // açılışta çalışma alanı boş değilse yöneticiyi göster
+  docPattern: 'MV-{YYYY}-{NNNN}', // belge numarası deseni ({YYYY} yıl, {YY} kısa yıl, {NNNN} sıra)
+  userName: '', // raporlarda "Hazırlayan"
 };
 const SETTINGS_FILE = () => path.join(app.getPath('userData'), 'settings.json');
 let settings = { ...SETTINGS_DEFAULTS };
@@ -511,7 +513,7 @@ ipcMain.handle('app:info', () => ({
   platform: process.platform,
 }));
 
-/* ---------- Çalışma alanı (proje kütüphanesi) ---------- */
+/* ---------- Çalışma alanı (proje kütüphanesi; diskte gerçek klasörler) ---------- */
 let workspace = null;
 let workspaceDirCache = null;
 function resolveWorkspaceDir() {
@@ -520,33 +522,51 @@ function resolveWorkspaceDir() {
 function getWorkspace() {
   const dir = resolveWorkspaceDir();
   if (!workspace || workspaceDirCache !== dir) {
-    workspace = new Workspace(dir);
+    // Silinen proje/klasör çöp kutusuna gider (geri alınabilir); testlerde kalıcı silinir
+    const trash = process.env.MOLVIEW_TEST ? null : (p) => shell.trashItem(p);
+    workspace = new Workspace(dir, { docPattern: settings.docPattern, trash });
     workspaceDirCache = dir;
   }
+  workspace.setDocPattern(settings.docPattern);
   return workspace;
 }
+const wsCall = (fn) => async (_e, ...args) => fn(getWorkspace(), ...args);
 
-ipcMain.handle('workspace:info', () => getWorkspace().info());
-ipcMain.handle('workspace:list', () => getWorkspace().list());
-ipcMain.handle('workspace:read', (_e, id) => getWorkspace().read(id));
+ipcMain.handle('workspace:info', wsCall((ws) => ws.info()));
+ipcMain.handle('workspace:list', wsCall((ws) => ws.list()));
+ipcMain.handle('workspace:tree', wsCall((ws) => ws.tree()));
+ipcMain.handle('workspace:templates', (_e, lang) => wsTemplates(lang === 'en' ? 'en' : 'tr'));
+ipcMain.handle('workspace:read', wsCall((ws, id) => ws.read(id)));
 ipcMain.handle('workspace:thumb', async (_e, id) => {
   if (!validWsId(id)) return null;
   try {
-    const buf = await fs.readFile(path.join(getWorkspace().projectsDir, `${id}.png`));
+    const buf = await fs.readFile(getWorkspace().thumbPath(id));
     return `data:image/png;base64,${buf.toString('base64')}`;
   } catch { return null; }
 });
-ipcMain.handle('workspace:save', (_e, opts) => getWorkspace().save(opts || {}));
-ipcMain.handle('workspace:rename', (_e, opts) => getWorkspace().rename(opts || {}));
-ipcMain.handle('workspace:updateMeta', (_e, opts) => getWorkspace().updateMeta(opts || {}));
-ipcMain.handle('workspace:duplicate', (_e, id) => getWorkspace().duplicate(id));
-ipcMain.handle('workspace:delete', (_e, id) => getWorkspace().delete(id));
-ipcMain.handle('workspace:reveal', (_e, id) => {
+ipcMain.handle('workspace:save', wsCall((ws, opts) => ws.save(opts || {})));
+ipcMain.handle('workspace:rename', wsCall((ws, opts) => ws.rename(opts || {})));
+ipcMain.handle('workspace:updateMeta', wsCall((ws, opts) => ws.updateMeta(opts || {})));
+ipcMain.handle('workspace:duplicate', wsCall((ws, id) => ws.duplicate(id)));
+ipcMain.handle('workspace:delete', wsCall((ws, id) => ws.delete(id)));
+ipcMain.handle('workspace:moveProjects', wsCall((ws, opts) => ws.moveProjects(opts && opts.ids, opts && opts.target)));
+ipcMain.handle('workspace:createFolder', wsCall((ws, opts) => ws.createFolder(opts && opts.parent, opts && opts.name)));
+ipcMain.handle('workspace:renameFolder', wsCall((ws, opts) => ws.renameFolder(opts && opts.folder, opts && opts.name)));
+ipcMain.handle('workspace:moveFolder', wsCall((ws, opts) => ws.moveFolder(opts && opts.folder, opts && opts.target)));
+ipcMain.handle('workspace:deleteFolder', wsCall((ws, folder) => ws.deleteFolder(folder)));
+ipcMain.handle('workspace:applyTemplate', wsCall((ws, opts) => ws.applyTemplate(opts && opts.parent, opts && opts.key, opts && opts.name, opts && opts.lang === 'en' ? 'en' : 'tr')));
+ipcMain.handle('workspace:reveal', async (_e, id) => {
   if (!validWsId(id)) return false;
-  shell.showItemInFolder(path.join(getWorkspace().projectsDir, `${id}.molview`));
-  return true;
+  try { shell.showItemInFolder(await getWorkspace().absPath(id)); return true; } catch { return false; }
+});
+ipcMain.handle('workspace:openFolder', async (_e, folder) => {
+  const abs = await getWorkspace().absFolder(folder || '');
+  return shell.openPath(abs);
 });
 ipcMain.handle('workspace:openDir', () => shell.openPath(getWorkspace().dir));
+
+// Klasör seçimi: boş değil ve çalışma alanı değilse (ör. "Belgeler"), içinde alt klasör önerilir;
+// aksi halde seçilen klasörün tüm alt klasörleri çalışma alanında görünürdü.
 ipcMain.handle('workspace:setDir', async () => {
   const r = await dialog.showOpenDialog(win, {
     title: 'Çalışma klasörü seç',
@@ -554,10 +574,36 @@ ipcMain.handle('workspace:setDir', async () => {
     properties: ['openDirectory', 'createDirectory'],
   });
   if (r.canceled || !r.filePaths[0]) return null;
-  await saveSettings({ workspaceDir: r.filePaths[0] });
+  let dir = r.filePaths[0];
+  let entries = [];
+  try { entries = (await fs.readdir(dir)).filter((n) => !n.startsWith('.')); } catch { entries = []; }
+  const isWorkspace = await fs.stat(path.join(dir, WS_DATA_DIR)).then(() => true, () => false);
+  if (entries.length && !isWorkspace) {
+    const en = isEn();
+    const sub = en ? 'MolView Workspace' : 'MolView Çalışma Alanı';
+    const c = await dialog.showMessageBox(win, {
+      type: 'question',
+      buttons: en ? ['Create subfolder', 'Use this folder', 'Cancel'] : ['Alt klasör oluştur', 'Bu klasörü kullan', 'Vazgeç'],
+      defaultId: 0,
+      cancelId: 2,
+      title: en ? 'Workspace folder' : 'Çalışma klasörü',
+      message: en ? 'This folder already contains other files.' : 'Bu klasörde başka dosyalar var.',
+      detail: en
+        ? `Every subfolder of the workspace folder appears as a project folder. Create the workspace in a "${sub}" subfolder?`
+        : `Çalışma klasörünün tüm alt klasörleri proje klasörü olarak görünür. Çalışma alanı "${sub}" adlı bir alt klasörde oluşturulsun mu?`,
+    });
+    if (c.response === 2) return null;
+    if (c.response === 0) {
+      dir = path.join(dir, sub);
+      await fs.mkdir(dir, { recursive: true });
+    }
+  }
+  await saveSettings({ workspaceDir: dir });
   return getWorkspace().info();
 });
-ipcMain.handle('workspace:import', async () => {
+
+// Dış .molview dosyalarını çalışma alanına (seçili klasöre) al
+ipcMain.handle('workspace:import', async (_e, folder) => {
   const r = await dialog.showOpenDialog(win, {
     title: 'Çalışma alanına proje al',
     properties: ['openFile', 'multiSelections'],
@@ -571,7 +617,7 @@ ipcMain.handle('workspace:import', async () => {
       const stat = await fs.stat(fp);
       if (stat.size > MAX_FILE_BYTES) continue;
       const text = await fs.readFile(fp, 'utf8');
-      await ws.importText(text, path.basename(fp).replace(/\.molview$/i, ''));
+      await ws.importText(text, path.basename(fp).replace(/\.molview$/i, ''), folder || '');
       count++;
     } catch { /* bir dosya atlanır */ }
   }

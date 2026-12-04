@@ -2212,7 +2212,7 @@
     const mm = current && current.entry && current.entry.meta;
     return (mm && (mm.label || mm.title || mm.pdbId)) || 'Adsız proje';
   };
-  const project = { path: null, name: null, id: null, meta: null, dirty: false };
+  const project = { path: null, name: null, id: null, docNo: null, meta: null, dirty: false };
   let measureCount = 0;
   const notesEl = $('#notes');
 
@@ -2245,6 +2245,8 @@
       app: 'MolView',
       saved: new Date().toISOString(),
       name: (project.name || defaultProjectName()).replace(/\.molview$/i, ''),
+      ...(project.id ? { id: project.id } : {}),
+      ...(project.docNo ? { docNo: project.docNo } : {}),
       meta: cloneMeta(project.meta),
       primary: { entry: packEntry(current.entry), key: current.key || null },
       overlays: viewer.overlays.map((o) => ({
@@ -2315,6 +2317,7 @@
     project.path = filePath || null;
     project.name = (name || (filePath ? filePath.split(/[\\/]/).pop() : null) || p.name || 'Proje');
     project.id = null; // işletim sisteminden açıldı; çalışma alanı bağı yok (gerekirse sonradan bağlanır)
+    project.docNo = typeof p.docNo === 'string' && p.docNo ? p.docNo.slice(0, 60) : null;
     project.meta = cloneMeta(p.meta);
     project.dirty = false;
     measureCount = viewer.measure.items.length;
@@ -2410,12 +2413,13 @@
     defaultName: defaultProjectName,
     getMeta: () => cloneMeta(project.meta),
     setMeta: (m) => { project.meta = cloneMeta(m); markDirty(); },
-    setWorkspace: (id, name, meta) => {
+    setWorkspace: (id, name, meta, docNo, opts = {}) => {
       project.id = id || null;
       if (name) project.name = name;
       if (meta) project.meta = cloneMeta(meta);
+      if (docNo !== undefined) project.docNo = docNo || null;
       project.path = null;
-      project.dirty = false;
+      if (!opts.keepDirty) project.dirty = false;
       syncTitle();
     },
     makeThumb,
@@ -3644,7 +3648,7 @@
 
   /* ---------- Ayarlar ---------- */
   const SETTINGS_KEY = 'molview.settings';
-  const SETTINGS_DEFAULTS = { language: 'tr', smallRep: 'ballstick', macroRep: 'cartoon', background: '#ffffff', showH: true, startup: 'Kafein', online: true, checkUpdates: true, xl: true, compName: '', compAddr: '', compPhone: '', compEmail: '', compEmergency: '114', compLogo: '', workspaceDir: '', workspaceOnStart: true };
+  const SETTINGS_DEFAULTS = { language: 'tr', smallRep: 'ballstick', macroRep: 'cartoon', background: '#ffffff', showH: true, startup: 'Kafein', online: true, checkUpdates: true, xl: true, compName: '', compAddr: '', compPhone: '', compEmail: '', compEmergency: '114', compLogo: '', workspaceDir: '', workspaceOnStart: true, docPattern: 'MV-{YYYY}-{NNNN}', userName: '' };
   let settings = { ...SETTINGS_DEFAULTS };
   const settingsDialog = $('#settings-dialog');
   const settingsForm = $('#settings-form');

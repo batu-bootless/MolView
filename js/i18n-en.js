@@ -382,6 +382,41 @@
     'Proje çalışma alanına kaydedildi.': 'Project saved to the workspace.', 'Proje bilgileri güncellendi.': 'Project details updated.',
     'Çalışma klasörü değiştirildi.': 'Workspace folder changed.', 'İçe aktarılan proje yok.': 'No projects were imported.',
     'Önce bir molekül yükleyin.': 'Load a molecule first.', 'Önce bir molekül yükleyin, sonra çalışma alanına kaydedin.': 'Load a molecule first, then save it to the workspace.',
+    /* --- Çalışma Alanı: klasörler, liste, toplu işlem (0.27.0) --- */
+    Klasörler: 'Folders', 'Klasör ağacı': 'Folder tree', Projeler: 'Projects', 'Yeni klasör': 'New folder', 'Şablondan klasör yapısı': 'Folder structure from template',
+    'Ara: belge no, ad, madde, CAS, iç kod, etiket…': 'Search: document no, name, substance, CAS, internal code, tag…',
+    'Belge no': 'Document no', 'Kart görünümü': 'Card view', 'Liste (tablo) görünümü': 'List (table) view', Kartlar: 'Cards', Liste: 'List',
+    'Doküman listesi (Excel)': 'Document register (Excel)',
+    'Görünen projelerin doküman ana listesini Excel olarak kaydet': 'Save the document register of the visible projects as Excel',
+    Konum: 'Location', 'Yeniden adlandır': 'Rename', 'Klasörü sil': 'Delete folder', 'Gezginde aç': 'Open in Explorer', 'Bu klasör silinsin mi?': 'Delete this folder?',
+    'Taşı…': 'Move…', 'Seçili projelerin durumunu değiştir': 'Change the status of the selected projects', 'Seçimi kaldır': 'Clear selection',
+    'Seçili projeler silinsin mi?': 'Delete the selected projects?', 'Alt klasörler': 'Subfolders',
+    'Bir molekül yükleyip “Yeni proje” ile kaydedin ya da bir “.molview” dosyasını “İçe aktar” ile ekleyin. Klasörleri soldan oluşturabilir, şirketinizin dosyalama düzenine uygun hazır şablonları kullanabilirsiniz.':
+      'Load a molecule and save it with “New project”, or add a “.molview” file with “Import”. You can create folders on the left and use ready-made templates that match your company’s filing structure.',
+    'Klasör şablonu': 'Folder template', 'Klasör adı': 'Folder name', Oluştur: 'Create', 'Hedef klasör': 'Target folder', 'Buraya taşı': 'Move here',
+    Taşı: 'Move', 'Klasörü taşı': 'Move folder', 'Klasörü yeniden adlandır': 'Rename folder', Çoğalt: 'Duplicate', Seç: 'Select', 'Tümünü seç': 'Select all',
+    'Bu proje silinsin mi? (Geri dönüşüm kutusuna gider)': 'Delete this project? (It goes to the Recycle Bin)',
+    'Bu projede rapor var': 'This project has a report', 'Madde / CAS': 'Substance / CAS', Klasör: 'Folder', Değişiklik: 'Modified', Eylemler: 'Actions',
+    'Tüm projeler': 'All projects', 'Çalışma alanı': 'Workspace',
+    'Proje bilgilerini düzenle': 'Edit project details', 'Listelenecek proje yok.': 'No projects to list.',
+    'Bu klasörün kendisinde proje yok; alt klasörlere bakın.': 'This folder has no projects of its own; see the subfolders.',
+    'Bu klasörde henüz proje yok. “Yeni proje” açık yapıyı bu klasöre kaydeder.': 'No projects in this folder yet. “New project” saves the open structure into this folder.',
+    'Seçili proje hangi klasöre taşınsın?': 'Which folder should the selected project be moved to?',
+    'Klasör silindi.': 'Folder deleted.', 'Klasör yeniden adlandırıldı.': 'Folder renamed.', 'Klasör yapısı oluşturuldu.': 'Folder structure created.',
+    'Projeyi dışa aktar': 'Export project', 'MolView projesi': 'MolView project',
+    'Belge numarası deseni': 'Document number pattern',
+    '{YYYY} yıl, {YY} kısa yıl, {NNNN} sıra numarası (N sayısı kadar hane). Yeni projelere otomatik verilir.':
+      '{YYYY} year, {YY} short year, {NNNN} sequence number (as many digits as Ns). Assigned automatically to new projects.',
+    'Adınız soyadınız': 'Your full name', '(raporlarda "Hazırlayan")': '(“Prepared by” in reports)',
+    /* Çalışma alanı çekirdeğinden gelen hata iletileri */
+    'Klasör adı boş olamaz.': 'The folder name cannot be empty.', 'Klasör adı en çok 80 karakter olabilir.': 'The folder name can be at most 80 characters.',
+    'Klasör adında şu karakterler kullanılamaz: < > : " / \\ | ? *': 'Folder names cannot contain these characters: < > : " / \\ | ? *',
+    'Klasör adı nokta ile başlayamaz.': 'The folder name cannot start with a dot.', 'Klasör adı nokta ile bitemez.': 'The folder name cannot end with a dot.',
+    'Bu ad işletim sistemince ayrılmıştır; başka bir ad seçin.': 'This name is reserved by the operating system; choose another name.',
+    'Bu adda bir klasör zaten var.': 'A folder with this name already exists.', 'Hedefte aynı adda bir klasör var.': 'The target already has a folder with the same name.',
+    'Klasör kendi içine taşınamaz.': 'A folder cannot be moved into itself.', 'Klasör bulunamadı.': 'Folder not found.', 'Hedef klasör bulunamadı.': 'Target folder not found.',
+    'Üst klasör bulunamadı.': 'Parent folder not found.',
+    'Klasör boş değil; önce içindeki projeleri taşıyın ya da silin.': 'The folder is not empty; move or delete the projects in it first.',
   };
 
   // Kalıplar: sırayla uygulanır (yalnızca birebir eşleşme yoksa)
@@ -445,6 +480,19 @@
     [/^Dışa aktarılamadı: /, 'Could not export: '], [/^Silinemedi: /, 'Could not delete: '],
     [/^Çalışma alanı okunamadı: /, 'Could not read the workspace: '], [/^İçe aktarılamadı: /, 'Could not import: '],
     [/^Klasör değiştirilemedi: /, 'Could not change the folder: '],
+    [/^(\d+) proje seçili$/, '$1 selected'], [/^Seç: /, 'Select: '],
+    [/^(\d+) proje hangi klasöre taşınsın\?$/, 'Which folder should the $1 projects be moved to?'],
+    [/^Proje çalışma alanına kaydedildi: /, 'Project saved to the workspace: '],
+    [/^(\d+) proje taşındı: /, '$1 project(s) moved: '], [/^Klasör oluşturuldu: /, 'Folder created: '], [/^Klasör taşındı: /, 'Folder moved: '],
+    [/^(\d+) proje silindi\.$/, '$1 project(s) deleted.'], [/^(\d+) projenin durumu güncellendi\.$/, 'Status updated for $1 project(s).'],
+    [/^Doküman listesi kaydedildi \((\d+) proje\)\.$/, 'Document register saved ($1 projects).'],
+    [/^Klasör silinemedi: /, 'Could not delete the folder: '], [/^Taşınamadı: /, 'Could not move: '], [/^Klasör taşınamadı: /, 'Could not move the folder: '],
+    [/^Güncellenemedi: /, 'Could not update: '], [/^Klasör oluşturulamadı: /, 'Could not create the folder: '],
+    /* çekirdek hata iletileri bir önekin ardında geldiğinde */
+    [/Klasör boş değil; önce içindeki projeleri taşıyın ya da silin\./, 'The folder is not empty; move or delete the projects in it first.'],
+    [/Bu adda bir klasör zaten var\./, 'A folder with this name already exists.'], [/Hedefte aynı adda bir klasör var\./, 'The target already has a folder with the same name.'],
+    [/Klasör kendi içine taşınamaz\./, 'A folder cannot be moved into itself.'], [/Hedef klasör bulunamadı\./, 'Target folder not found.'],
+    [/Proje bulunamadı \(taşınmış ya da silinmiş olabilir\)\./, 'Project not found (it may have been moved or deleted).'],
   ];
 
   M3D.I18N_EN = { exact, subs };
