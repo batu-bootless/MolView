@@ -21,6 +21,9 @@
   const RCSB_ENTRY = 'https://data.rcsb.org/rest/v1/core/entry';
   const RCSB_CHEMCOMP = 'https://data.rcsb.org/rest/v1/core/chemcomp';
   const CACTUS = 'https://cactus.nci.nih.gov/chemical/structure';
+  // ChEMBL kaynaklı bileşikler PubChem CID taşımaz; kütüphanede CID = CHEMBL_OFFSET + sayısal kimlik
+  // (PubChem CID'leriyle çakışmaz). Bu aralık PubChem'e sorulmaz; yapı yerelde SMILES'ten üretilir.
+  const CHEMBL_OFFSET = 200000000;
 
   const PROPS = [
     'Title', 'IUPACName', 'MolecularFormula', 'MolecularWeight', 'ExactMass', 'SMILES',
@@ -468,7 +471,9 @@
       const xl = await xlLookup(smiles);
       if (xl) {
         const ent = await localStructure(xl.smiles, { label: label || xl.name, signal });
-        Object.assign(ent.meta, { cid: xl.cid, source: 'Bileşik veritabanı (3B yerelde)', url: `https://pubchem.ncbi.nlm.nih.gov/compound/${xl.cid}` });
+        Object.assign(ent.meta, xl.cid >= CHEMBL_OFFSET
+          ? { cid: xl.cid, source: 'Biyoaktivite kütüphanesi (3B yerelde)' }
+          : { cid: xl.cid, source: 'Bileşik veritabanı (3B yerelde)', url: `https://pubchem.ncbi.nlm.nih.gov/compound/${xl.cid}` });
         return ent;
       }
     }
@@ -659,16 +664,26 @@
     switch (mode) {
       case 'pdb': return tryLive(loadPDB);
       case 'ligand': return tryLive(loadLigand);
-      case 'cid':
+      case 'cid': {
+        const cidN = Number(q);
+        // ChEMBL ad alanı (biyoaktivite kütüphanesi): PubChem'e gidilmez, yapı yerelde SMILES'ten üretilir
+        if (cidN >= CHEMBL_OFFSET) {
+          const smi = await xlSmiles(cidN);
+          if (!smi || !engine()) throw notFoundError(input);
+          const ent = await localStructure(smi, { label: label || libraryLabel(`cid:${q}`), signal });
+          Object.assign(ent.meta, { cid: cidN, source: 'Biyoaktivite kütüphanesi (3B yerelde)' });
+          return ent;
+        }
         try {
           return await tryLive(loadCID);
         } catch (e) {
-          const smi = e.network ? await xlSmiles(Number(q)) : null;
+          const smi = e.network ? await xlSmiles(cidN) : null;
           if (!smi || !engine()) throw e;
           const ent = await localStructure(smi, { label: label || libraryLabel(`cid:${q}`), signal });
-          Object.assign(ent.meta, { cid: Number(q), source: 'Bileşik veritabanı (3B yerelde)', url: `https://pubchem.ncbi.nlm.nih.gov/compound/${q}` });
+          Object.assign(ent.meta, { cid: cidN, source: 'Bileşik veritabanı (3B yerelde)', url: `https://pubchem.ncbi.nlm.nih.gov/compound/${q}` });
           return ent;
         }
+      }
       case 'smiles': return tryLive(loadSmiles);
       case 'name':
         try {
@@ -725,7 +740,7 @@
     const m = entry.meta || {};
     const p = m.props || {};
     const tries = [];
-    if (m.cid) tries.push(`${PUG}/compound/cid/${m.cid}/record/SDF?record_type=2d`);
+    if (m.cid && m.cid < CHEMBL_OFFSET) tries.push(`${PUG}/compound/cid/${m.cid}/record/SDF?record_type=2d`); // ChEMBL aralığı PubChem'de yok
     if (p.InChIKey) tries.push(`${PUG}/compound/inchikey/${encodeURIComponent(p.InChIKey)}/record/SDF?record_type=2d`);
     const fetch2D = async (url) => {
       try {
@@ -762,7 +777,7 @@
     load2D, ensure3D, localStructure, ChemText, setOnline, isOnline: () => ONLINE,
     readPack: (name) => loadShard(name, { cache: false }), readPackBytes, resetDictionary, xlLookup, libraryLabel,
     resolve, autocomplete, loadFile, fromText, loadCID, loadName, loadSmiles, loadPDB, loadLigand,
-    lookupDict, normalizeKey, looksLikeSmiles, LookupError, isAbort,
+    lookupDict, normalizeKey, looksLikeSmiles, LookupError, isAbort, CHEMBL_OFFSET,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = M3D.Sources;
 })(typeof window !== 'undefined' ? window : globalThis);

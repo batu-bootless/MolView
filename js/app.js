@@ -30,6 +30,12 @@
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const num = (x, d = 2) => Number(x).toLocaleString((window.M3D && window.M3D.I18N ? window.M3D.I18N.locale : 'tr-TR'), { maximumFractionDigits: d });
 
+  // ChEMBL kaynaklı bileşikler (biyoaktivite kütüphanesi) PubChem CID taşımaz; CID = CHEMBL_OFFSET + kimlik.
+  // Markasız ev kuralı: bu aralık arayüzde "No <numara>" ile gösterilmez, yalnızca kaynak etiketiyle görünür.
+  const CHEMBL_OFFSET = (Sources && Sources.CHEMBL_OFFSET) || 200000000;
+  const hasPubCid = (cid) => !!cid && Number(cid) < CHEMBL_OFFSET; // gerçek PubChem CID mi (No ile gösterilir)
+  const cidLabel = (cid) => (hasPubCid(cid) ? 'No ' + cid : 'Biyoaktif bileşik');
+
   const els = {
     form: $('#search-form'),
     input: $('#search-input'),
@@ -425,7 +431,7 @@
       const formula = p.MolecularFormula || computedFormula;
       const mass = p.MolecularWeight !== undefined ? Number(p.MolecularWeight) : computedMass;
       const src = `<span>${esc(srcLabel(m.source))}</span>`;
-      const eyebrow = m.cid
+      const eyebrow = hasPubCid(m.cid)
         ? `${src} · No <span class="mono">${m.cid}</span>`
         : m.ligandId
           ? `${src} · <span class="mono">${esc(m.ligandId)}</span>`
@@ -1440,7 +1446,7 @@
 
   function renderSuggestions(local, remote) {
     suggItems = [
-      ...local.map((l) => ({ value: l.label || l.query, label: l.label || l.query, hint: l.query.replace(/^(pdb|ligand|cid):/i, (m, k) => ({ pdb: 'Protein ', ligand: 'Ligand ', cid: 'No ' })[k.toLowerCase()]), tr: true })),
+      ...local.map((l) => ({ value: l.label || l.query, label: l.label || l.query, hint: l.query.replace(/^(pdb|ligand|cid):(.+)$/i, (m, k, v) => (k.toLowerCase() === 'cid' ? (hasPubCid(Number(v)) ? `No ${v}` : 'Biyoaktif bileşik') : `${({ pdb: 'Protein ', ligand: 'Ligand ' })[k.toLowerCase()]}${v}`)), tr: true })),
       ...remote.map((r) => ({ value: r, label: r, hint: 'Çevrimiçi', tr: false })),
     ];
     suggIndex = -1;
@@ -2475,7 +2481,7 @@
     }
     const notes = notesEl.value.trim();
     if (notes) extra += `<h2>Notlar</h2><div class="notes">${esc(notes)}</div>`;
-    const src = m.source ? `${esc(srcLabel(m.source))}${m.cid ? ` · No ${m.cid}` : ''}${m.pdbId ? ` · ${esc(m.pdbId)}` : ''}` : '';
+    const src = m.source ? `${esc(srcLabel(m.source))}${hasPubCid(m.cid) ? ` · No ${m.cid}` : ''}${m.pdbId ? ` · ${esc(m.pdbId)}` : ''}` : '';
     const date = new Date().toLocaleString((window.M3D && window.M3D.I18N ? window.M3D.I18N.locale : 'tr-TR'), { dateStyle: 'long', timeStyle: 'short' });
     return `<!doctype html><html lang="tr"><head><meta charset="utf-8"><title>${esc(title)} — MolView raporu</title><style>
       @page { size: A4; }
@@ -2947,7 +2953,7 @@
     for (const it of items) {
       const row = await S.get(it.cid).catch(() => null);
       it.classes = row ? S.classesOf(row) : [];
-      it.label = it.label || (row ? `No ${it.cid}` : `No ${it.cid}`);
+      it.label = it.label || cidLabel(it.cid);
     }
     // İkili uyumsuzluklar
     const pairs = [];
@@ -3073,7 +3079,7 @@
     let name = t;
     let h = [];
     if (r) {
-      name = r.label || 'No ' + r.cid;
+      name = r.label || cidLabel(r.cid);
       if (M3D.Safety) {
         const row = await M3D.Safety.get(r.cid).catch(() => null);
         if (row && row.h) h = row.h.slice();
@@ -3659,6 +3665,7 @@
     ['Wikidata', 'Kütüphane seçimi ve Türkçe adlar için (ATC kodları, E kodları vb.). CC0 1.0.', 'https://www.wikidata.org/'],
     ['Crystallography Open Database (COD)', 'Deneysel kristal yapılar (CIF). Kayıtlar kamu malıdır; OPTIMADE arayüzü ve kamu malı aynalar üzerinden erişilir, yaygın yapıların bir bölümü uygulamayla çevrimdışı gelir.', 'https://www.crystallography.net/cod/'],
     ['HMDB, DrugBank', 'Kütüphanedeki biyokimya ve ilaç seçkisi için başvuru kaynakları (yalnızca kimlik eşleme).', 'https://hmdb.ca/'],
+    ['ChEMBL (EMBL-EBI) — sürüm 37', 'İlaçlar bölümündeki “Klinik ve onaylı ilaçlar” ve “Biyoaktif araştırma bileşikleri” alt bölümlerinin ad, yapı ve klinik geliştirme fazı bilgisi ChEMBL sürüm 37’den derlenmiştir. Lisans: CC-BY 3.0; ChEMBL kimlikleri korunmaktadır. Atıf: Mendez D ve ark., “ChEMBL: towards direct deposition of bioassay data”, Nucleic Acids Res. 2019;47(D1):D930–D940.', 'https://www.ebi.ac.uk/chembl/'],
     ['GHS sınıflandırması ve mevzuat verisi', 'Güvenlik ve mevzuat modülündeki GHS etiket öğeleri, SVHC/Ek XVII durumu, UN numarası ve reaktif grup bilgileri kamuya açık kaynaklardan (uyumlaştırılmış CLP sınıflandırması, Avrupa Kimyasallar Ajansı bildirimleri, Tehlikeli Maddeler Veri Bankası, CAMEO) PubChem üzerinden derlenmiştir; bilgi amaçlıdır.', 'https://pubchem.ncbi.nlm.nih.gov/'],
     ['Türkçe zararlılık (H) ve önlem (P) ifadeleri', 'SEA Yönetmeliği (Maddelerin ve Karışımların Sınıflandırılması, Etiketlenmesi ve Ambalajlanması) terminolojisine göre hazırlanmıştır; resmî metinle doğrulanmalıdır.', 'https://www.mevzuat.gov.tr/'],
     ['Sucul toksisite tahmini yöntemi (ECOSAR)', 'Tahmini zararlılık modülündeki sucul akut toksisite, EPA ECOSAR nötr-organik temel narkoz yaklaşımına dayanır; yöntem kamuya açıktır. Çıktılar in silico tahmindir ve bağlayıcı değildir.', 'https://www.epa.gov/tsca-screening-tools/ecological-structure-activity-relationships-ecosar-predictive-model'],

@@ -88,7 +88,10 @@ describe('Genişletilmiş kütüphane', () => {
       // Anorganik (karbonsuz) tuz/organometalikler uygulamada OpenChemLib ile 3B'ye çevrilir;
       // RDKit MinimalLib bu yapılarda tutarsız (geçerlilik/kanoniklik), bu yüzden katı RDKit
       // kontrolü yalnızca karbonlu (organik) yapılara uygulanır — asıl kalite garantisi oradadır.
-      if (!/C(?![a-z])|c/.test(smi)) continue; // gerçek karbon: C+küçük harf (Cl, Ca, Cr…) elenir
+      // Karbon tespiti: önce iki harfli element simgeleri (Cl, Ca, Cr, Sc, Tc, Ac…) çıkarılır,
+      // sonra C/c aranır. Böylece teknesyum/skandiyum/aktinyum gibi karbonsuz yapılardaki küçük
+      // 'c' harfi (ör. [Tc]) yanlışlıkla aromatik karbon sayılmaz.
+      if (!/[Cc]/.test(smi.replace(/[A-Z][a-z]/g, ''))) continue;
       assert.ok(!smi.includes('.'), smi);
       const m = RD.get_mol(smi);
       assert.ok(m && m.is_valid(), smi);

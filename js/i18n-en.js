@@ -280,6 +280,7 @@
     'Genişletilmiş kütüphanede de ara (': 'Also search the extended library (', 'molekül)': 'molecules)',
     'İlk kullanımda önceden hesaplanmış parmak izleriyle hızla hazırlanır.': 'Prepared quickly from precomputed fingerprints on first use.',
     'Bileşik veritabanı': 'Compound database', 'Bileşik veritabanı (3B yerelde)': 'Compound database (3D computed locally)',
+    'Biyoaktivite kütüphanesi (3B yerelde)': 'Bioactivity library (3D computed locally)', 'Biyoaktif bileşik': 'Bioactive compound',
     'Protein yapı veritabanı': 'Protein structure database', 'Ligand sözlüğü': 'Ligand dictionary', 'Çevrimiçi yapı dönüştürücü': 'Online structure converter',
     'Protein kodu': 'Protein code', 'Bileşik no': 'Compound no.', 'Çevrimiçi': 'Online', 'Protein kodu (ör. 1HSG)': 'Protein code (e.g. 1HSG)',
     'Bileşik numarası (ör. 2244)': 'Compound number (e.g. 2244)', 'Geçersiz bileşik numarası.': 'Invalid compound number.',

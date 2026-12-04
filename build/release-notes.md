@@ -1,3 +1,16 @@
+## MolView 0.24.0
+
+**İlaç ve medikal kütüphane genişledi — klinik/onaylı ilaçlar ve biyoaktif bileşikler eklendi**
+İlaçlar bölümüne, açık biyoaktivite verisinden derlenen ve kütüphanede daha önce bulunmayan **8.130 yeni bileşik** katıldı:
+
+- **Klinik ve onaylı ilaçlar:** Klinik geliştirme aşamasındaki veya onaylanmış **3.515** ilaç.
+- **Biyoaktif araştırma bileşikleri:** İlaç hedeflerine karşı ölçülmüş etkinliği olan **4.615** adlandırılmış bileşik.
+- Tümü **adlarıyla aranabilir, 3B görüntülenebilir** ve tahmini zararlılık/ADMET ile çözümlenebilir; **yapı araması** (benzerlik ve alt yapı) bu bileşikleri de kapsar.
+- Yalnızca kütüphanede **olmayan** bileşikler eklendi (zaten mevcut ~31 bin yapı tekrar katılmadı), bu yüzden kurulum boyutu neredeyse değişmedi.
+
+Kaynak ve atıf bilgisi Ayarlar › Lisanslar ekranındadır. Kütüphane tümüyle çevrimdışı çalışmaya devam eder.
+
+### 0.23.0'teki yenilikler
 ## MolView 0.23.0
 
 **Arayüz tasarımı: kütüphane, 3B sahne ve bilgi panelleri artık ayrı, yuvarlak köşeli yüzen kutular**
