@@ -39,6 +39,8 @@ protocol.registerSchemesAsPrivileged([
 ]);
 
 let win = null;
+let splash = null; // açılış ekranı (ana pencere hazır olana dek görünür)
+let splashShownAt = 0;
 let pendingPath = fileFromArgv(process.argv);
 let dirty = false; // arayüz bildirir: kaydedilmemiş proje değişikliği var mı
 let forceClose = false;
@@ -282,6 +284,56 @@ function checkForUpdates(manual) {
   updater.checkForUpdates().catch(() => {});
 }
 
+/* ---------- Açılış ekranı (splash) ---------- */
+const SPLASH_MIN_MS = 900; // en az bu kadar görünür kalsın ki bir anlık yanıp sönmesin
+
+function createSplash() {
+  if (process.env.MOLVIEW_TEST) return; // E2E paketlerinde ekstra pencere açılmasın
+  try {
+    splash = new BrowserWindow({
+      width: 540,
+      height: 360,
+      transparent: true,
+      frame: false,
+      resizable: false,
+      movable: false,
+      minimizable: false,
+      maximizable: false,
+      fullscreenable: false,
+      focusable: false,
+      skipTaskbar: true,
+      alwaysOnTop: true,
+      hasShadow: false,
+      center: true,
+      backgroundColor: '#00000000',
+      title: 'MolView',
+      webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, javascript: false },
+    });
+    splash.once('ready-to-show', () => {
+      if (!splash || splash.isDestroyed()) return;
+      splashShownAt = Date.now();
+      splash.show();
+    });
+    splash.loadFile(path.join(__dirname, 'splash.html'));
+    // Güvenlik ağı: ana pencere hazır sinyali gelmezse açılış ekranı ekranda takılı kalmasın
+    setTimeout(closeSplash, 20000);
+  } catch (e) {
+    log.warn('Açılış ekranı açılamadı:', e && e.message);
+    splash = null;
+  }
+}
+
+function closeSplash() {
+  if (!splash) return;
+  const done = () => {
+    if (splash && !splash.isDestroyed()) splash.close();
+    splash = null;
+  };
+  const elapsed = Date.now() - splashShownAt;
+  if (splashShownAt && elapsed < SPLASH_MIN_MS) setTimeout(done, SPLASH_MIN_MS - elapsed);
+  else done();
+}
+
 function createWindow() {
   win = new BrowserWindow({
     width: 1440,
@@ -303,6 +355,7 @@ function createWindow() {
   win.once('ready-to-show', () => {
     win.maximize();
     win.show();
+    closeSplash();
   });
   win.on('closed', () => (win = null));
   win.on('close', (e) => {
@@ -495,6 +548,7 @@ if (!app.requestSingleInstanceLock()) {
       headers.set('Cross-Origin-Resource-Policy', 'same-origin');
       return new Response(resp.body, { status: resp.status, statusText: resp.statusText, headers });
     });
+    createSplash();
     createWindow();
     // Açılıştan biraz sonra sessizce güncelleme denetimi (yalnızca kurulum sürümü)
     if (settings.checkUpdates) setTimeout(() => checkForUpdates(false), 8000);
