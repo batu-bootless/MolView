@@ -201,7 +201,18 @@ button:disabled { cursor: not-allowed; opacity: 0.38; }
 }
 
 /* Sol panel üst satırı: sekmeler + kütüphaneyi gizle düğmesi (kutunun kendi içinde) */
-.panel-top { display: flex; align-items: center; gap: 6px; margin-bottom: 14px; }
+/* Sekmeler + gizle düğmesi kutunun üstüne yapışık: liste kaydırılsa da kutu tek tıkla gizlenir */
+.panel-top {
+  position: sticky;
+  top: -14px; /* kutunun üst iç boşluğunu da örter */
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: -14px 0 4px;
+  padding: 14px 0 10px;
+  background: var(--ink-1);
+}
 .panel-top .panel-tabs { flex: 1 1 auto; min-width: 0; margin-bottom: 0; }
 .lib-hide, .lib-reopen {
   display: inline-flex;
@@ -1014,10 +1025,26 @@ details.card[open] > summary { margin-bottom: 14px; }
 .gl-error h2 { margin: 0; font: 600 20px/1.3 var(--font-display); }
 .gl-error p { margin: 0 auto; max-width: 52ch; color: var(--muted); }
 
-/* Kütüphane paneli gizlenebilir (Ctrl+L) */
-body.lib-collapsed .app { grid-template-columns: 0 minmax(0, 1fr) var(--right-w); }
-body.lib-collapsed .panel-left { display: none; }
-body.lib-collapsed .stage { margin-left: var(--gap); } /* kütüphane kapalıyken sahne tam kenar boşluğuyla başlar */
+/* Kütüphane paneli gizlenebilir (Ctrl+L). Kutu kaldırılmaz, sola kayarak gizlenir ve aynı yoldan geri
+   gelir: içi (kaydırma konumu, açık bölümler, sekme, arama) olduğu gibi korunur. Geniş ekrana özgü;
+   dar ekranda kutu zaten kayan çekmecedir. */
+@media (min-width: 1181px) {
+  .app { transition: grid-template-columns 0.24s ease; }
+  .panel-left {
+    width: calc(var(--left-w) - var(--gap) * 1.5); /* kolon daralırken içerik sıkışmaz */
+    transition: transform 0.24s ease, opacity 0.2s ease, visibility 0s;
+  }
+  .stage { transition: margin-left 0.24s ease; }
+  .view-switch { transition: left 0.24s ease; }
+  body.lib-collapsed .app { grid-template-columns: 0 minmax(0, 1fr) var(--right-w); }
+  body.lib-collapsed .panel-left {
+    transform: translateX(calc(-100% - var(--gap)));
+    opacity: 0;
+    visibility: hidden; /* kayma bitince odak/ekran okuyucu dışı */
+    transition: transform 0.24s ease, opacity 0.2s ease, visibility 0s linear 0.24s;
+  }
+  body.lib-collapsed .stage { margin-left: var(--gap); } /* kütüphane kapalıyken sahne tam kenar boşluğuyla başlar */
+}
 
 /* Kısayollar penceresi */
 .help-dialog {

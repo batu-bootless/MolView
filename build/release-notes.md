@@ -1,3 +1,12 @@
+## MolView 0.26.1
+
+**Kütüphane kutusu gizlenip açıldığında eski hâliyle geri gelir**
+- Kütüphane gizlenip yeniden açıldığında kutu **bıraktığınız gibi** döner: liste aynı kaydırma konumunda, açtığınız bölümler açık, seçili sekme ve arama aynen yerinde. (Önceden yeniden açınca liste en başa dönüyordu.)
+- Kutu, kapanırken ve açılırken **aynı şekilde** sola doğru yumuşakça kayar; 3B sahne de bu sırada kesintisiz genişler ve daralır. Hareket azaltma tercihi açıksa geçiş anında olur.
+- Sekmeler ve **gizle** düğmesi kutunun üstüne sabitlendi: liste aşağı kaydırılmışken de kutu tek tıkla gizlenebilir.
+- Geniş ekranda gizlenip pencere daraltıldığında kütüphane çekmecesi sorunsuz açılır.
+
+### 0.26.0'daki yenilikler
 ## MolView 0.26.0
 
 **Yeni: Çalışma Alanı — projeleriniz için profesyonel dosya ve dossier yönetimi**
