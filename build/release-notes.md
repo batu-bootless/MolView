@@ -1,3 +1,15 @@
+## MolView 0.25.0
+
+**Yeni: açılış ekranı**
+Uygulama açılırken, ana pencere hazırlanana dek sade bir açılış ekranı görünür:
+
+- Ortada, yan yana ve küçük biçimde **logo ve MolView yazısı**; renksiz (nötr) ve profesyonel bir görünüm.
+- Yüzen, yuvarlak köşeli kart; arka planda çok hafif bir doku. Alt yazı yoktur.
+- Ana pencere hazır olduğunda kendiliğinden kapanır.
+
+Yalnızca görünüm değişikliğidir; kimya, kütüphane ve veriler aynıdır.
+
+### 0.24.0'teki yenilikler
 ## MolView 0.24.0
 
 **İlaç ve medikal kütüphane genişledi — klinik/onaylı ilaçlar ve biyoaktif bileşikler eklendi**
