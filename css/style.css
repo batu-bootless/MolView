@@ -29,6 +29,8 @@
   --radius-sm: 7px;
   --left-w: 272px;
   --right-w: 348px;
+  --gap: 12px;            /* kutular arası ve kenar boşluğu (ayrı, yüzen kutu görünümü) */
+  --app-bg: #e9edf3;      /* kutuların üzerinde durduğu sakin zemin */
   color-scheme: light;
 }
 
@@ -53,6 +55,7 @@ button:disabled { cursor: not-allowed; opacity: 0.38; }
 .app {
   display: grid;
   height: 100%;
+  background: var(--app-bg);
   grid-template-columns: var(--left-w) minmax(0, 1fr) var(--right-w);
   grid-template-rows: auto minmax(0, 1fr);
   grid-template-areas:
@@ -155,14 +158,31 @@ button:disabled { cursor: not-allowed; opacity: 0.38; }
 body.lib-collapsed .lib-toggle { background: var(--ink-2); }
 
 /* ---------- Paneller ---------- */
-.panel { background: var(--ink-1); overflow-y: auto; min-height: 0; scrollbar-width: thin; scrollbar-color: var(--ink-3) transparent; }
-.panel-left { border-right: 1px solid var(--line); padding: 14px 12px 24px; overflow-x: hidden; }
+/* Sol kütüphane ve orta sahne, köşeleri yuvarlak, kenarları çevresinden ayrık yüzen kutulardır;
+   sağ panel şeffaf bir kaptır, içindeki bilgi kartları ayrı yuvarlak kutular olarak görünür. */
+.panel { overflow-y: auto; min-height: 0; scrollbar-width: thin; scrollbar-color: var(--ink-3) transparent; }
+.panel-left {
+  background: var(--ink-1);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: 0 1px 3px rgb(22 32 47 / 0.06);
+  margin: var(--gap) calc(var(--gap) / 2) var(--gap) var(--gap);
+  padding: 14px 12px 24px;
+  overflow-x: hidden;
+}
 .panel-right {
-  border-left: 1px solid var(--line);
-  padding: 14px 14px 24px;
+  background: transparent;
+  margin: var(--gap) var(--gap) var(--gap) calc(var(--gap) / 2);
+  padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: var(--gap);
+}
+.stage {
+  margin: var(--gap) calc(var(--gap) / 2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: 0 1px 3px rgb(22 32 47 / 0.06);
 }
 .panel-head { display: grid; gap: 10px; margin-bottom: 12px; }
 .panel-title {
@@ -625,7 +645,7 @@ body.lib-collapsed .lib-toggle { background: var(--ink-2); }
   border: 1px solid var(--line);
   border-radius: var(--radius);
   padding: 14px;
-  box-shadow: 0 1px 2px rgb(22 32 47 / 0.05);
+  box-shadow: 0 1px 3px rgb(22 32 47 / 0.06);
 }
 details.card > summary {
   list-style: none;
@@ -966,6 +986,7 @@ details.card[open] > summary { margin-bottom: 14px; }
 /* Kütüphane paneli gizlenebilir (Ctrl+L) */
 body.lib-collapsed .app { grid-template-columns: 0 minmax(0, 1fr) var(--right-w); }
 body.lib-collapsed .panel-left { display: none; }
+body.lib-collapsed .stage { margin-left: var(--gap); } /* kütüphane kapalıyken sahne tam kenar boşluğuyla başlar */
 
 /* Kısayollar penceresi */
 .help-dialog {
@@ -1002,6 +1023,7 @@ kbd {
     grid-template-areas: 'top top' 'stage right';
   }
   .lib-toggle { display: inline-flex; }
+  .stage { margin-left: var(--gap); } /* kütüphane çekmecede; sahne soldan tam boşlukla */
   .panel-left {
     position: fixed;
     top: 0;
@@ -1009,6 +1031,9 @@ kbd {
     left: 0;
     width: min(320px, 86vw);
     z-index: 40;
+    margin: 0;                                  /* çekmece kenara yaslı */
+    border-radius: 0 var(--radius) var(--radius) 0;
+    border-left: 0;
     transform: translateX(-102%);
     transition: transform 0.22s ease;
     padding-top: max(14px, env(safe-area-inset-top, 0px));
@@ -1033,8 +1058,8 @@ kbd {
   .search select { max-width: 96px; }
   .top-actions { margin-left: auto; }
   .top-actions .btn span { display: none; }
-  .stage { height: 62svh; min-height: 340px; }
-  .panel-right { border-left: 0; border-top: 1px solid var(--line); overflow: visible; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+  .stage { height: 62svh; min-height: 340px; margin: var(--gap) max(var(--gap), env(safe-area-inset-right, 0px)) 0 max(var(--gap), env(safe-area-inset-left, 0px)); }
+  .panel-right { margin: var(--gap) max(var(--gap), env(safe-area-inset-right, 0px)) var(--gap) max(var(--gap), env(safe-area-inset-left, 0px)); overflow: visible; }
   .legend { font-size: 11px; }
   .lg-grad { min-width: 160px; }
   .measure-hint { white-space: normal; text-align: center; width: max-content; max-width: calc(100% - 24px); top: 58px; }

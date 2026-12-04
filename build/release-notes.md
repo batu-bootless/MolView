@@ -1,3 +1,15 @@
+## MolView 0.23.0
+
+**Arayüz tasarımı: kütüphane, 3B sahne ve bilgi panelleri artık ayrı, yuvarlak köşeli yüzen kutular**
+Pencerenin üç ana bölümü birbirine yapışık görünmek yerine, sakin bir zemin üzerinde köşeleri yuvarlatılmış, aralarında eşit boşluk bırakılan ayrı kutular olarak yeniden düzenlendi:
+
+- **Ayrı, yuvarlak kutular:** Soldaki **kütüphane** ve ortadaki **3B sahne** birer yüzen kutu; sağdaki bilgi/özellik/analiz kartları da birbirinden ayrı yuvarlak kutular olarak görünür. Aralarındaki boşluk ve köşe yarıçapı tüm bölümlerde tutarlıdır.
+- **Her boyutta düzgün yerleşim:** Geniş ekran, dar ekran (kütüphane kenar çekmecesine dönüşür) ve telefon (tek sütun, alt alta) düzenlerinde kutuların yerleşimi gözden geçirildi; **çakışma yok**, kenar boşlukları (telefonun güvenli alan/çentik boşlukları dâhil) her yerde korunur.
+- **Kütüphane gizliyken (Ctrl+L)** ve kenar çekmecesi açıkken sahne, soldan tam kenar boşluğuyla hizalanır.
+
+Yalnızca görünüm/yerleşim değişikliğidir; kimya, kütüphane ve veri aynıdır, kurulum boyutu değişmez.
+
+### 0.22.0'deki yenilikler
 ## MolView 0.22.0
 
 **Yeni: Tahmini zararlılık ve ADMET (in silico) — deneysel veri olmadan da ön değerlendirme**
