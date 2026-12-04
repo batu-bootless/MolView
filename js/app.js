@@ -1237,6 +1237,7 @@
     if (v === '2d' || v === 'split') renderFormula();
     if (v === 'draw') openDraw().catch(() => {}); // hata iletisi tahtanın yerinde gösterilir
     if (v === 'dock') dockCtl.activate();
+    if (v === 'report' && M3D.Report) M3D.Report.activate();
     requestAnimationFrame(() => {
       viewer.v.resize();
       viewer.v.render();
@@ -2216,7 +2217,7 @@
   let measureCount = 0;
   const notesEl = $('#notes');
 
-  const worthSaving = () => !!(project.path || notesEl.value.trim() || viewer.measure.items.length || viewer.overlays.length);
+  const worthSaving = () => !!(project.path || notesEl.value.trim() || viewer.measure.items.length || viewer.overlays.length || (M3D.Report && M3D.Report.hasContent()));
 
   function markDirty() {
     if (project.dirty) return syncTitle();
@@ -2230,6 +2231,7 @@
     if (desktop && desktop.setDirty) desktop.setDirty(project.dirty && worthSaving()).catch(() => {});
     const n = notesEl.value.trim().length;
     $('#notes-count').textContent = n ? `${num(n, 0)} karakter` : '';
+    if (M3D.Report && M3D.Report.refreshStatus) M3D.Report.refreshStatus();
   }
 
   notesEl.addEventListener('input', markDirty);
@@ -2237,6 +2239,7 @@
   const packEntry = (e) => ({ kind: e.kind, format: e.format, data: e.data, data2d: e.data2d || null, meta: e.meta || {}, transform: e.transform || null });
 
   function serializeProject() {
+    const rep = reportData();
     const state = {};
     for (const k of STATE_KEYS) state[k] = viewer.state[k];
     return {
@@ -2258,10 +2261,11 @@
       view: {
         state,
         camera: viewer.v.getView(),
-        formula: { view: F2.view === 'draw' ? '3d' : F2.view, mode: F2.mode, colored: F2.colored },
+        formula: { view: F2.view === 'draw' || F2.view === 'report' ? '3d' : F2.view, mode: F2.mode, colored: F2.colored },
       },
       measurements: viewer.measurementsForSave(),
       notes: notesEl.value,
+      ...(rep ? { report: rep } : {}),
     };
   }
 
@@ -2307,6 +2311,7 @@
     for (const m of p.measurements || []) viewer.restoreMeasurement(m.type, m.idx);
     notesEl.value = typeof p.notes === 'string' ? p.notes : '';
     if (notesEl.value.trim()) $('#notes-card').open = true;
+    if (M3D.Report) M3D.Report.set(p.report && typeof p.report === 'object' ? p.report : null);
     const f = view.formula || {};
     if (f.mode && f.mode !== F2.mode) $(`[data-fmode="${f.mode}"]`)?.click();
     if (typeof f.colored === 'boolean' && f.colored !== F2.colored) $('#formula-color').click();
@@ -2361,9 +2366,9 @@
 
   // Küçük önizleme (thumbnail): 3B görüntüde molekülün kapladığı alanı bulup kırpar ve
   // sahne arka planıyla doldurulmuş 16:9 bir tuvale ortalar (kartlarda boşluksuz, net görünür)
-  async function makeThumb() {
+  async function makeThumb({ W = 480, H = 270, maxK = 2.5, src: given = null, type = 'image/png' } = {}) {
     try {
-      const src = viewer.screenshot && viewer.screenshot();
+      const src = given || (viewer.screenshot && viewer.screenshot());
       if (!src) return undefined;
       const img = new Image();
       await new Promise((res, rej) => { img.onload = res; img.onerror = rej; img.src = src; });
@@ -2391,17 +2396,107 @@
       x1 = Math.min(w - 1, x1 + pad); y1 = Math.min(h - 1, y1 + pad);
       // 2) Asıl çözünürlükten kırp, 16:9 tuvale arka plan rengiyle ortala
       const sx = x0 / s, sy = y0 / s, sw = (x1 - x0 + 1) / s, sh = (y1 - y0 + 1) / s;
-      const W = 480, H = 270;
       const c = document.createElement('canvas'); c.width = W; c.height = H;
       const g = c.getContext('2d');
       g.fillStyle = `rgb(${r0},${g0},${b0})`;
       g.fillRect(0, 0, W, H);
-      const k = Math.min(W / sw, H / sh, 2.5); // aşırı büyütme bulanıklaştırır
+      const k = Math.min(W / sw, H / sh, maxK); // aşırı büyütme bulanıklaştırır
       const dw = sw * k, dh = sh * k;
       g.imageSmoothingQuality = 'high';
       g.drawImage(img, sx, sy, sw, sh, (W - dw) / 2, (H - dh) / 2, dw, dh);
-      return c.toDataURL('image/png');
+      return type === 'image/jpeg' ? c.toDataURL('image/jpeg', 0.92) : c.toDataURL('image/png');
     } catch { return undefined; }
+  }
+
+  /* ---------- Rapor editörü (js/report.js) için bağlam ---------- */
+  const reportData = () => (M3D.Report && M3D.Report.get ? M3D.Report.get() : null);
+
+  // Rapor görüntüsü: yüksek çözünürlüklü yakalama, moleküle kırpılmış 16:10 JPEG
+  async function reportShot() {
+    if (!current) return '';
+    const shot = viewer.capture({ scale: 2 });
+    return (await makeThumb({ W: 1600, H: 1000, maxK: 3, src: shot && shot.url, type: 'image/jpeg' })) || '';
+  }
+  // 2B çizgi-bağ formülü (SVG veri URI); makromolekülde yok
+  async function reportFormula() {
+    if (!current || current.info.isMacro) return '';
+    const svg = await moleculeSVG(current.entry, '');
+    if (!svg) return '';
+    return `data:image/svg+xml;base64,${btoa(unescape(encodeURIComponent(svg)))}`;
+  }
+  async function ghsImages(codes) {
+    await ensureGhsUris().catch(() => {});
+    return (codes || []).map((c) => GHS_URI[c] || '');
+  }
+
+  async function reportContext() {
+    const en = !!(M3D.I18N && M3D.I18N.lang === 'en');
+    const L = (tr, enT) => (en ? enT : tr);
+    const tr = (t) => (en && M3D.I18N && M3D.I18N.t ? M3D.I18N.t(t) : t);
+    const ctx = {
+      en,
+      company: company(),
+      userName: settings.userName || '',
+      docNo: project.docNo || '',
+      projectName: (project.name || defaultProjectName()).replace(/\.molview$/i, ''),
+      meta: cloneMeta(project.meta),
+      hasMol: !!current,
+      title: '',
+      props: [],
+      safety: null,
+    };
+    if (!current) return ctx;
+    const { entry, info } = current;
+    const m = entry.meta || {};
+    const p = m.props || {};
+    ctx.title = m.label || (info.isMacro ? sentenceCase(m.title || '') : m.title) || L('Molekül', 'Molecule');
+    const add = (k, v, unit = '') => { if (v === undefined || v === null || v === '') return; ctx.props.push([k, `${v}${unit ? ` ${unit}` : ''}`]); };
+    if (info.isMacro) {
+      add(L('Protein kodu', 'Protein code'), esc(m.pdbId || ''));
+      add(L('Başlık', 'Title'), esc(sentenceCase(m.title || '')));
+      add(L('Yöntem', 'Method'), esc(tr(C.METHODS[m.method] || m.method || '')));
+      add(L('Çözünürlük', 'Resolution'), m.resolution ? num(m.resolution, 2) : '', m.resolution ? 'Å' : '');
+      add(L('Zincir / kalıntı / atom', 'Chains / residues / atoms'), `${info.chains.length} / ${num(info.residueCount, 0)} / ${num(info.atomCount, 0)}`);
+      add(L('Ligandlar', 'Ligands'), esc(info.ligands.map((l) => `${l.resn}${l.count > 1 ? ` ×${l.count}` : ''}`).join(', ')));
+    } else {
+      const formula = p.MolecularFormula || (info.hasH ? C.hillFormula(info.elements) : '');
+      add(L('Formül', 'Formula'), formula ? formulaHTML(formula) : '');
+      add(L('Mol kütlesi', 'Molar mass'), p.MolecularWeight !== undefined ? num(p.MolecularWeight, 2) : info.hasH ? num(C.molarMass(info.elements), 2) : '', 'g/mol');
+      add(L('CAS numarası', 'CAS number'), esc(ctx.meta.cas || m.cas || ''));
+      add(L('IUPAC adı', 'IUPAC name'), esc(p.IUPACName || ''));
+      add('SMILES', p.SMILES ? `<code>${esc(p.SMILES)}</code>` : '');
+      add('InChIKey', p.InChIKey ? `<code>${esc(p.InChIKey)}</code>` : '');
+      add('XLogP', p.XLogP !== undefined ? num(p.XLogP, 1) : '');
+      add('TPSA', p.TPSA !== undefined ? num(p.TPSA, 1) : '', 'Å²');
+      add(L('H-bağı verici / alıcı', 'H-bond donors / acceptors'), p.HBondDonorCount !== undefined ? `${p.HBondDonorCount} / ${p.HBondAcceptorCount}` : '');
+      add(L('Dönebilen bağ', 'Rotatable bonds'), p.RotatableBondCount);
+    }
+    const row = safetyRow;
+    const S = M3D.Safety;
+    if (row && S) {
+      const regs = [];
+      const cmr = (row.h || []).some((h) => /^H3[456]0/.test(h));
+      if (row.reg) regs.push(`${L('KKDİK/REACH kayıtlı', 'REACH registered')} (${row.reg})`);
+      if (row.svhc) regs.push(`SVHC${row.svhc.date ? ` · ${row.svhc.date}` : ''}${row.svhc.reason ? ` — ${row.svhc.reason}` : ''}`);
+      if (row.rest) regs.push(L('REACH Ek XVII kısıtlı', 'REACH Annex XVII restricted'));
+      if (cmr) regs.push(L('KMÜT (CMR)', 'CMR'));
+      const transport = [row.un ? `UN ${row.un}` : '', row.dot ? `${L('Sınıf', 'Class')} ${row.dot}` : '', row.flash !== undefined ? `${L('Parlama noktası', 'Flash point')} ${num(row.flash, 0)} °C` : ''].filter(Boolean).join(' · ');
+      const sig = row.sig === 'D' ? L('Tehlike', 'Danger') : row.sig === 'W' ? L('Uyarı', 'Warning') : '';
+      ctx.safety = {
+        pics: row.pic || [],
+        signal: sig,
+        h: (row.h || []).map((c) => [c, tr(S.hText(c) || '')]),
+        p: (row.p || []).map((c) => [c, tr(S.pText(c) || '')]),
+        regs,
+        transport,
+        classes: S.classesOf(row).map((id) => tr(S.className(id))),
+        reg: row.reg || '',
+        svhc: row.svhc || null,
+        rest: !!row.rest,
+        cmr,
+      };
+    }
+    return ctx;
   }
 
   // Test, geliştirici konsolu ve çalışma alanı yöneticisi (js/workspace.js) için
@@ -2423,6 +2518,11 @@
       syncTitle();
     },
     makeThumb,
+    markDirty,
+    reportContext,
+    reportShot,
+    reportFormula,
+    ghsImages,
   };
   // Çalışma alanı yöneticisi (js/workspace.js) arayüz yardımcılarını kullanır
   M3D.ui = { toast, setBusy };
@@ -3603,7 +3703,7 @@
 
   /* ---------- Klavye kısayolları ---------- */
   document.addEventListener('keydown', (e) => {
-    const typing = /^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement?.tagName || '');
+    const typing = /^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement?.tagName || '') || !!document.activeElement?.isContentEditable;
     if (e.key === 'Escape') {
       if (viewer.measure.mode) viewer.setMeasureMode(null);
       document.body.classList.remove('lib-open');

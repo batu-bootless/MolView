@@ -440,7 +440,10 @@ ipcMain.handle('app:close', () => {
 });
 
 // PDF rapor: HTML geçici dosyaya yazılır, görünmez pencerede açılır ve A4 PDF'e basılır
-ipcMain.handle('pdf:export', async (_e, { html, defaultName }) => {
+// PDF altbilgisi: düz metin (en çok 160 karakter), HTML kaçışlı
+const footerText = (t) => String(typeof t === 'string' && t.trim() ? t : 'MolView raporu').slice(0, 160)
+  .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+ipcMain.handle('pdf:export', async (_e, { html, defaultName, footer }) => {
   const r = await dialog.showSaveDialog(win, {
     title: 'PDF raporu kaydet',
     defaultPath: path.join(app.getPath('documents'), defaultName || 'molview-rapor.pdf'),
@@ -465,7 +468,7 @@ ipcMain.handle('pdf:export', async (_e, { html, defaultName }) => {
       headerTemplate: '<span></span>',
       footerTemplate:
         '<div style="width:100%;font:8px sans-serif;color:#888;padding:0 12mm;display:flex;justify-content:space-between">' +
-        '<span>MolView raporu</span><span><span class="pageNumber"></span> / <span class="totalPages"></span></span></div>',
+        `<span>${footerText(footer)}</span><span><span class="pageNumber"></span> / <span class="totalPages"></span></span></div>`,
     });
     await fs.writeFile(r.filePath, pdf);
     return r.filePath;

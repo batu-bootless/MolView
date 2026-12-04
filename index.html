@@ -114,7 +114,72 @@
       <button type="button" data-view="draw" aria-pressed="false" title="Molekül çizim tahtası">Çiz</button>
       <button type="button" data-view="table" aria-pressed="false" title="Toplu molekül analizi: CSV/Excel/SDF içe aktar, özellik hesapla, süz">Tablo</button>
       <button type="button" data-view="dock" aria-pressed="false" title="Moleküler kenetlenme: ligandı protein cebine yerleştir, bağlanma enerjisini kestir">Kenetlenme</button>
+      <button type="button" data-view="report" aria-pressed="false" title="Proje raporu ve çalışma notu: yaz, düzenle, PDF ya da Word olarak kaydet">Rapor</button>
     </div>
+
+    <section id="report-pane" class="report-pane" aria-label="Rapor editörü">
+      <div class="report-bar">
+        <div class="rp-tools" role="toolbar" aria-label="Biçimlendirme">
+          <select id="rp-block" class="rp-select" title="Paragraf biçimi" aria-label="Paragraf biçimi">
+            <option value="p">Normal metin</option>
+            <option value="h1">Başlık 1</option>
+            <option value="h2">Başlık 2</option>
+            <option value="h3">Başlık 3</option>
+          </select>
+          <span class="rp-sep" aria-hidden="true"></span>
+          <button type="button" class="rp-btn" data-cmd="bold" aria-pressed="false" title="Kalın (Ctrl+B)" aria-label="Kalın"><b data-noi18n data-en="B">K</b></button>
+          <button type="button" class="rp-btn" data-cmd="italic" aria-pressed="false" title="İtalik (Ctrl+I)" aria-label="İtalik"><i data-noi18n data-en="I">İ</i></button>
+          <button type="button" class="rp-btn" data-cmd="underline" aria-pressed="false" title="Altı çizili (Ctrl+U)" aria-label="Altı çizili"><u data-noi18n data-en="U">A</u></button>
+          <span class="rp-sep" aria-hidden="true"></span>
+          <button type="button" class="rp-btn" data-cmd="insertUnorderedList" aria-pressed="false" title="Madde işaretli liste" aria-label="Madde işaretli liste"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="7" r="1.3"/><circle cx="5" cy="12" r="1.3"/><circle cx="5" cy="17" r="1.3"/><path d="M9.5 7h10M9.5 12h10M9.5 17h10"/></svg></button>
+          <button type="button" class="rp-btn" data-cmd="insertOrderedList" aria-pressed="false" title="Numaralı liste" aria-label="Numaralı liste"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5h1.5v4M4 9.5h3M4 14.5c.4-.6 1-1 1.7-1 .8 0 1.3.5 1.3 1.1 0 1-3 1.8-3 3.4h3M10 7h10M10 12h10M10 17h10"/></svg></button>
+          <button type="button" class="rp-btn" data-cmd="hr" title="Yatay çizgi" aria-label="Yatay çizgi"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16"/></svg></button>
+          <select id="rp-table" class="rp-select" title="Tablo" aria-label="Tablo">
+            <option value="">Tablo…</option>
+            <option value="insert">Tablo ekle</option>
+            <option value="row">Alta satır ekle</option>
+            <option value="col">Sağa sütun ekle</option>
+            <option value="delrow">Satırı sil</option>
+            <option value="delcol">Sütunu sil</option>
+          </select>
+          <span class="rp-sep" aria-hidden="true"></span>
+          <button type="button" class="rp-btn" data-cmd="undo" title="Geri al (Ctrl+Z)" aria-label="Geri al"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4.5 9.5 9 5"/><path d="M4.5 9.5H14a5.5 5.5 0 0 1 0 11h-3"/></svg></button>
+          <button type="button" class="rp-btn" data-cmd="redo" title="Yinele (Ctrl+Y)" aria-label="Yinele"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 14 4.5-4.5L15 5"/><path d="M19.5 9.5H10a5.5 5.5 0 0 0 0 11h3"/></svg></button>
+          <button type="button" class="rp-btn" data-cmd="removeFormat" title="Biçimi temizle" aria-label="Biçimi temizle"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5.5h12M12 5.5 9 18.5M14.5 14.5l5 5M19.5 14.5l-5 5"/></svg></button>
+        </div>
+        <div class="rp-actions">
+          <select id="rp-insert" class="rp-select" title="Rapora ekle" aria-label="Rapora ekle">
+            <option value="">Ekle…</option>
+            <option value="header">Başlık bloğu (belge no, tarih, hazırlayan)</option>
+            <option value="structure">Yapı görüntüsü (3B + 2B)</option>
+            <option value="props">Özellik tablosu</option>
+            <option value="safety">Güvenlik özeti (GHS)</option>
+            <option value="dossier">Proje / dossier bilgileri</option>
+            <option value="signature">İmza bloğu</option>
+            <option value="date">Bugünün tarihi</option>
+          </select>
+          <select id="rp-template" class="rp-select" title="Şablon uygula" aria-label="Şablon uygula"></select>
+          <button type="button" id="rp-pdf" class="btn primary small" title="Raporu PDF olarak kaydet">PDF</button>
+          <button type="button" id="rp-word" class="btn ghost small" title="Raporu Word (.docx) olarak kaydet">Word</button>
+        </div>
+      </div>
+      <div class="rp-confirm" id="rp-confirm" role="alert" hidden>
+        <span id="rp-confirm-text" data-noi18n></span>
+        <button type="button" class="btn ghost small" id="rp-confirm-no">Vazgeç</button>
+        <button type="button" class="btn primary small" id="rp-confirm-yes">Değiştir</button>
+      </div>
+      <div class="rp-scroll" id="rp-scroll">
+        <div class="rp-sheet">
+          <div id="rp-editor" class="rp-editor" contenteditable="true" spellcheck="true" role="textbox" aria-multiline="true" aria-label="Rapor metni" data-noi18n></div>
+          <div class="rp-start" id="rp-start">
+            <h2>Rapor oluşturun</h2>
+            <p class="muted">Bir şablonla başlayın: başlık bloğu, açık yapı ve özellikleri otomatik doldurulur. Rapor proje dosyasında saklanır; PDF ya da Word olarak kaydedebilirsiniz.</p>
+            <div class="rp-start-list" id="rp-start-list" data-noi18n></div>
+          </div>
+        </div>
+      </div>
+      <p class="rp-status" id="rp-status" role="status" aria-live="polite" data-noi18n></p>
+    </section>
 
     <section id="draw-pane" class="draw-pane" aria-label="Molekül çizim tahtası">
       <div class="draw-bar">
@@ -831,6 +896,7 @@
 <script src="js/cod.js"></script>
 <script src="js/mixture.js"></script>
 <script src="js/workspace.js"></script>
+<script src="js/report.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>

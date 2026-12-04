@@ -1,3 +1,30 @@
+## MolView 0.27.0
+
+**Çalışma Alanı: şirket dosyalama düzenine uygun gerçek klasörler ve belge numarası**
+- Projeler artık diskte **gerçek klasörlerde**, okunur adlarla durur: `Müşteri A/Aspirin/MV-2026-0001 Aspirin.molview`. Klasörler Windows Gezgini'nde aynen görünür; yedekleme, paylaşılan sürücü ve şirket arşivi düzeniyle uyumludur.
+- **Belge numarası:** Her projeye otomatik ve benzersiz bir belge numarası verilir (varsayılan `MV-{YYYY}-{NNNN}`, sayaç her yıl baştan başlar). Desen **Ayarlar** bölümünden şirketinizin kodlamasına göre değiştirilebilir. Numara kartlarda, listede ve raporlarda görünür.
+- **Klasör ağacı:** Sol tarafta iç içe klasörler; üstte yol çubuğu; seçili klasörün alt klasörleri kutucuk olarak. Yeni klasör, yeniden adlandırma, boş klasörü silme, Gezginde açma; projeleri ve klasörleri **sürükle-bırak** ya da **Taşı…** penceresiyle taşıma.
+- **Hazır klasör şablonları:** Departmanlar (Ar-Ge, Kalite Kontrol, Mevzuat ve Uygunluk, Üretim, Arşiv) · Madde dossier'ı (KKDİK/REACH bölümleri) · Ar-Ge projesi · Müşteri · Kalite kontrol yılı (12 ay). Klasör adları arayüz diline göre Türkçe ya da İngilizce oluşturulur.
+- **Kart ve Liste görünümü:** Liste görünümünde belge no, ad, madde/CAS, durum, sorumlu, klasör ve değişiklik tarihi sütunları; tercih hatırlanır.
+- **Toplu işlemler:** Birden çok projeyi seçip tek seferde taşıyın, durumunu değiştirin ya da silin. Silinen projeler geri dönüşüm kutusuna gider.
+- **Doküman ana listesi (Excel):** Çalışma alanındaki (ya da seçili klasördeki) tüm projelerin belge no, ad, madde, CAS, iç kod, durum, sorumlu, etiket, rapor ve tarih bilgileriyle tek tıkla Excel listesi.
+- Gezginde yapılan taşıma, kopyalama ve yeniden adlandırmalar çalışma alanı açılınca otomatik uzlaştırılır; 0.26 düzenindeki projeler ilk açılışta okunur adlarla yeni düzene taşınır.
+
+**Yeni: Rapor editörü — proje raporu ve çalışma notu**
+3B sahnenin üstündeki görünüm düğmelerine **Rapor** eklendi. A4 sayfa üzerinde doğrudan yazıp düzenleyebileceğiniz bir rapor alanı açılır:
+- **Hazır şablonlar:** Analiz raporu · Ar-Ge çalışma notu · Kalite kontrol raporu · Mevzuat değerlendirmesi — ya da boş sayfa. Başlık bloğu (şirket adı ve logosu, belge no, revizyon, tarih, durum, hazırlayan, proje), açık yapının **3B görüntüsü ve 2B formülü**, özellik tablosu ve imza bloğu kendiliğinden doldurulur.
+- **Biçimlendirme:** Normal metin ve Başlık 1–3, kalın/italik/altı çizili, madde işaretli ve numaralı listeler, tablo (satır/sütun ekle-sil, hücreler arasında Tab ile gezinme), yatay çizgi, geri al/yinele, biçimi temizle.
+- **Ekle:** Başlık bloğu, yapı görüntüsü, özellik tablosu, güvenlik özeti (GHS piktogramları, uyarı kelimesi, H/P ifadeleri, mevzuat durumu), dossier bilgileri, imza bloğu (Hazırlayan · Kontrol eden · Onaylayan) ve tarih.
+- **PDF ve Word olarak kaydet:** PDF A4 düzeninde, altbilgide belge no ve revizyonla; Word (.docx) çıktısı başlık stilleri, tablolar, resimler, numaralı listeler ve "Sayfa X / Y" altbilgisiyle düzenlenebilir biçimde.
+- Rapor **proje dosyasının içinde** saklanır (Ctrl+S ile birlikte kaydedilir); raporu olan projeler çalışma alanında **Rapor** rozetiyle görünür. Başka yerden yapıştırılan içerik güvenlik için temizlenir.
+- **Ayarlar** bölümüne eklenen **Adınız soyadınız** alanı raporlarda "Hazırlayan" olarak kullanılır.
+
+**Düzeltme**
+- Kapalı Çalışma Alanı penceresinin sayfanın altında görünmez biçimde yer kaplayıp ana pencereyi kaydırılabilir hâle getirmesi düzeltildi.
+
+Revizyon/onay kilidi, etkinlik geçmişi, ekler ve dossier paketi (ZIP) bir sonraki sürümde gelecek.
+
+### 0.26.1'deki yenilikler
 ## MolView 0.26.1
 
 **Kütüphane kutusu gizlenip açıldığında eski hâliyle geri gelir**

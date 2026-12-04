@@ -16,7 +16,7 @@ contextBridge.exposeInMainWorld('desktop', {
   openFile: () => ipcRenderer.invoke('file:open'),
   saveFile: (opts) => ipcRenderer.invoke('file:save', opts),
   writeFile: (filePath, text) => ipcRenderer.invoke('file:write', { filePath, text }),
-  exportPDF: (html, defaultName) => ipcRenderer.invoke('pdf:export', { html, defaultName }),
+  exportPDF: (html, defaultName, footer) => ipcRenderer.invoke('pdf:export', { html, defaultName, footer }),
   setDirty: (value) => ipcRenderer.invoke('app:set-dirty', !!value),
   getSettings: () => ipcRenderer.invoke('settings:get'),
   setSettings: (patch) => ipcRenderer.invoke('settings:set', patch),

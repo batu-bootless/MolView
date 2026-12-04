@@ -408,6 +408,21 @@
     '{YYYY} yıl, {YY} kısa yıl, {NNNN} sıra numarası (N sayısı kadar hane). Yeni projelere otomatik verilir.':
       '{YYYY} year, {YY} short year, {NNNN} sequence number (as many digits as Ns). Assigned automatically to new projects.',
     'Adınız soyadınız': 'Your full name', '(raporlarda "Hazırlayan")': '(“Prepared by” in reports)',
+    /* --- Rapor editörü (0.27.0) --- */
+    'Proje raporu ve çalışma notu: yaz, düzenle, PDF ya da Word olarak kaydet': 'Project report and lab note: write, edit, save as PDF or Word',
+    'Rapor editörü': 'Report editor', Biçimlendirme: 'Formatting', 'Paragraf biçimi': 'Paragraph style', 'Normal metin': 'Normal text',
+    'Başlık 1': 'Heading 1', 'Başlık 2': 'Heading 2', 'Başlık 3': 'Heading 3',
+    'Kalın (Ctrl+B)': 'Bold (Ctrl+B)', Kalın: 'Bold', 'İtalik (Ctrl+I)': 'Italic (Ctrl+I)', İtalik: 'Italic', 'Altı çizili (Ctrl+U)': 'Underline (Ctrl+U)', 'Altı çizili': 'Underline',
+    'Madde işaretli liste': 'Bulleted list', 'Numaralı liste': 'Numbered list', 'Yatay çizgi': 'Horizontal line',
+    'Tablo…': 'Table…', 'Tablo ekle': 'Insert table', 'Alta satır ekle': 'Add row below', 'Sağa sütun ekle': 'Add column to the right', 'Satırı sil': 'Delete row', 'Sütunu sil': 'Delete column',
+    'Geri al (Ctrl+Z)': 'Undo (Ctrl+Z)', 'Geri al': 'Undo', 'Yinele (Ctrl+Y)': 'Redo (Ctrl+Y)', Yinele: 'Redo', 'Biçimi temizle': 'Clear formatting',
+    'Rapora ekle': 'Insert into report', 'Ekle…': 'Insert…', 'Başlık bloğu (belge no, tarih, hazırlayan)': 'Header block (document no, date, prepared by)',
+    'Yapı görüntüsü (3B + 2B)': 'Structure image (3D + 2D)', 'Özellik tablosu': 'Property table', 'Güvenlik özeti (GHS)': 'Safety summary (GHS)',
+    'Proje / dossier bilgileri': 'Project / dossier details', 'İmza bloğu': 'Signature block', 'Bugünün tarihi': "Today's date",
+    'Şablon uygula': 'Apply template', 'Raporu PDF olarak kaydet': 'Save the report as PDF', 'Raporu Word (.docx) olarak kaydet': 'Save the report as Word (.docx)',
+    'Rapor metni': 'Report text', 'Rapor oluşturun': 'Create a report', Değiştir: 'Replace',
+    'Bir şablonla başlayın: başlık bloğu, açık yapı ve özellikleri otomatik doldurulur. Rapor proje dosyasında saklanır; PDF ya da Word olarak kaydedebilirsiniz.':
+      'Start from a template: the header block, the open structure and its properties are filled in automatically. The report is stored in the project file; you can save it as PDF or Word.',
     /* Çalışma alanı çekirdeğinden gelen hata iletileri */
     'Klasör adı boş olamaz.': 'The folder name cannot be empty.', 'Klasör adı en çok 80 karakter olabilir.': 'The folder name can be at most 80 characters.',
     'Klasör adında şu karakterler kullanılamaz: < > : " / \\ | ? *': 'Folder names cannot contain these characters: < > : " / \\ | ? *',
