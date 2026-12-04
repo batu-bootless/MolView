@@ -398,11 +398,15 @@ describe('Raporlar: galeri, şerit ve proje altında kaydetme', { timeout: 90000
     assert.ok(buf.length > 20000, `PDF boyutu: ${buf.length}`);
     // Doğrudan: iletişim kutusu açılmaz, dosya projenin klasörüne yazılır
     await app.evaluate(({ dialog }) => { dialog.showSaveDialog = async () => { throw new Error('pencere açılmamalı'); }; });
-    await cmd(win, 'file', 'wordDirect');
-    await waitToast(win, /kaydedildi/i);
     const dir = path.dirname(savedFile);
-    await win.waitForTimeout(300);
-    const docs = fs.readdirSync(dir).filter((n) => n.endsWith('.docx'));
+    const listDocx = () => fs.readdirSync(dir).filter((n) => n.endsWith('.docx'));
+    assert.equal(listDocx().length, 0);
+    await cmd(win, 'file', 'wordDirect');
+    // Önceki PDF bildirimi hâlâ görünebilir: bildirime değil, dosyanın klasörde belirmesine bakılır
+    const t0 = Date.now();
+    while (!listDocx().length && Date.now() - t0 < 30000) await new Promise((r) => setTimeout(r, 200));
+    await waitFile(path.join(dir, listDocx()[0] || 'yok.docx'));
+    const docs = listDocx();
     assert.equal(docs.length, 1, `proje klasörü: ${fs.readdirSync(dir).join(', ')}`);
     assert.match(docs[0], new RegExp(docNo));
   });
