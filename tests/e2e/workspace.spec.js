@@ -57,6 +57,21 @@ describe('Çalışma Alanı yöneticisi', { timeout: 600000 }, () => {
     assert.equal(await win.isVisible('#ws-empty'), true);
     assert.equal(await cardCount(win), 0);
     assert.equal(await win.isVisible('#ws-tree .ws-node.is-current'), true); // kök seçili
+    // Pencere uygulama penceresine sığar (her kenardan 12 px içeride); sayfa kaydırılamaz
+    const r = await win.evaluate(() => {
+      const b = document.querySelector('#workspace-dialog').getBoundingClientRect();
+      return { l: b.left, t: b.top, r: innerWidth - b.right, b: innerHeight - b.bottom };
+    });
+    for (const [k, v] of Object.entries(r)) assert.ok(Math.abs(v - 12) <= 1, `kenar boşluğu ${k}: ${v}`);
+  });
+
+  it('kapalı yönetici sayfayı kaydırılabilir yapmaz', async () => {
+    const { win } = ctx;
+    await closeManager(win);
+    const s = await win.evaluate(() => ({ sh: document.scrollingElement.scrollHeight, ch: document.scrollingElement.clientHeight, vis: document.querySelector('#workspace-dialog').getBoundingClientRect().height }));
+    assert.equal(s.vis, 0, 'kapalı pencere yer kaplamaz');
+    assert.ok(s.sh <= s.ch, `sayfa yüksekliği ${s.sh} > ${s.ch}`);
+    await openManager(win);
   });
 
   it('yeni klasör: ağaçta ve diskte görünür; geçersiz ad hata verir', async () => {

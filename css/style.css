@@ -526,6 +526,10 @@ body.lib-collapsed .view-switch { left: 56px; }
 .stage[data-view='split'] .toolbar { right: calc(46% + 12px); }
 .stage[data-view='split'] .formula-pane { left: 54%; border-left: 1px solid var(--line); }
 .stage[data-view='split'] .measure-hint { left: 27%; }
+/* Görünüm düğmeleri grubu yer kaplıyorsa (app.js fitViewSwitch) araç çubuğu ve 3B + 2B formül çubuğu bir sıra aşağıda */
+.stage.vs-tools-low .toolbar { top: 58px; }
+.stage.vs-tools-low .measure-hint { top: 104px; }
+.stage.vs-pane-low[data-view='split'] .formula-pane { padding-top: 54px; }
 
 /* Toplu analiz tablosu */
 .table-pane { position: absolute; inset: 0; display: none; flex-direction: column; background: var(--ink-1); z-index: 3; }
@@ -1247,7 +1251,8 @@ kbd {
 .ws-folder-row { display: flex; gap: 8px; align-items: center; }
 .ws-folder-row input { flex: 1; min-width: 0; height: 30px; padding: 0 10px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--ink-1); font: 12px var(--font-mono); color: var(--muted); }
 
-.workspace-dialog { width: min(1240px, calc(100vw - 28px)); height: min(860px, calc(100vh - 36px)); max-height: calc(100vh - 36px); display: flex; flex-direction: column; padding: 16px 18px 12px; }
+/* Çalışma alanı uygulama penceresine sığar: her kenardan kutular arası boşluk kadar içeride, pencereyle büyür */
+.workspace-dialog { width: calc(100vw - 2 * var(--gap)); height: calc(100vh - 2 * var(--gap)); max-width: none; max-height: none; margin: auto; display: flex; flex-direction: column; padding: 16px 18px 12px; }
 .workspace-dialog:not([open]) { display: none; } /* display:flex kapalı pencereyi görünür bırakmasın */
 .ws-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
 .ws-head h2 { margin: 0; }

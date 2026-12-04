@@ -19,8 +19,12 @@
 - Rapor **proje dosyasının içinde** saklanır (Ctrl+S ile birlikte kaydedilir); raporu olan projeler çalışma alanında **Rapor** rozetiyle görünür. Başka yerden yapıştırılan içerik güvenlik için temizlenir.
 - **Ayarlar** bölümüne eklenen **Adınız soyadınız** alanı raporlarda "Hazırlayan" olarak kullanılır.
 
-**Düzeltme**
-- Kapalı Çalışma Alanı penceresinin sayfanın altında görünmez biçimde yer kaplayıp ana pencereyi kaydırılabilir hâle getirmesi düzeltildi.
+**Çalışma Alanı penceresi uygulama penceresine sığar**
+- Çalışma Alanı artık ortada sabit boyutlu küçük bir kutu olarak değil, uygulama penceresini her kenardan küçük bir boşlukla dolduran geniş bir pencere olarak açılır; pencere büyütülüp küçültüldükçe onunla birlikte genişler. Geniş ekranlarda daha çok kart ve liste sütunu aynı anda görünür.
+
+**Düzeltmeler**
+- Ana pencere aşağı kaydırılınca sayfanın altında küçük bir Çalışma Alanı penceresi görünmesi düzeltildi: kapalı pencere artık yer kaplamaz ve ana pencere kaydırılamaz.
+- Dar pencerelerde üstteki görünüm düğmeleri (3B · 2B formül · 3B + 2B · …) 3B araç çubuğunun ve 3B + 2B görünümündeki formül düğmelerinin (Açık formül, Tam açık…) üstüne biniyor, bunlara tıklanamıyordu. Yer yetmediğinde bu çubuklar artık kendiliğinden bir sıra aşağı iner; hiçbir düğme örtülmez.
 
 Revizyon/onay kilidi, etkinlik geçmişi, ekler ve dossier paketi (ZIP) bir sonraki sürümde gelecek.
 

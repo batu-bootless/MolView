@@ -1233,16 +1233,42 @@
     }
     F2.view = v;
     els.stage.dataset.view = v;
-    $$('[data-view]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.view === v)));
+    $$('.view-switch [data-view]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.view === v)));
     if (v === '2d' || v === 'split') renderFormula();
     if (v === 'draw') openDraw().catch(() => {}); // hata iletisi tahtanın yerinde gösterilir
     if (v === 'dock') dockCtl.activate();
     if (v === 'report' && M3D.Report) M3D.Report.activate();
     requestAnimationFrame(() => {
+      fitViewSwitch();
       viewer.v.resize();
       viewer.v.render();
     });
   }
+
+  // Görünüm düğmeleri grubu dar sahnede 3B araç çubuğuna ya da 3B + 2B görünümünde formül çubuğuna
+  // yatayda binerse o öğeler bir sıra aşağı iner: düğme grubu hiçbir düğmeyi örtmez (dil ve genişlikten bağımsız)
+  const viewSwitchEl = $('.view-switch');
+  const viewerToolbarEl = $('.toolbar');
+  const formulaPaneEl = $('.formula-pane');
+  function fitViewSwitch() {
+    if (!viewSwitchEl || !els.stage) return;
+    const vs = viewSwitchEl.getBoundingClientRect();
+    if (!vs.width) return;
+    const beside = (r) => r.width > 0 && r.left < vs.right + 8 && vs.left < r.right + 8 && r.top < vs.bottom + 8;
+    const view = els.stage.dataset.view;
+    // Araç çubuğu aşağı inmiş olsa da yatay konumu aynıdır: denetim onu üst sırada varsayar (gidip gelme olmaz)
+    const tb = viewerToolbarEl ? viewerToolbarEl.getBoundingClientRect() : null;
+    const tbTop = tb && { left: tb.left, right: tb.right, width: tb.width, top: vs.top };
+    els.stage.classList.toggle('vs-tools-low', !!tbTop && (view === '3d' || view === 'split') && beside(tbTop));
+    const fp = formulaPaneEl ? formulaPaneEl.getBoundingClientRect() : null;
+    els.stage.classList.toggle('vs-pane-low', !!fp && view === 'split' && beside(fp));
+  }
+  if (typeof ResizeObserver === 'function' && viewSwitchEl) {
+    const ro = new ResizeObserver(() => fitViewSwitch());
+    ro.observe(els.stage);
+    ro.observe(viewSwitchEl);
+  }
+  if (viewSwitchEl) viewSwitchEl.addEventListener('transitionend', fitViewSwitch); // kütüphane gizlenince sola kayar
 
   async function loadMol(entry) {
     let text = null;

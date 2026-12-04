@@ -23,6 +23,30 @@ describe('2B formül görünümü', { timeout: 240000 }, () => {
     });
   }
 
+  it('görünüm düğmeleri grubu hiçbir görünümde sahnedeki düğmeleri örtmez (dar ve geniş pencere)', async () => {
+    const { win, app } = ctx;
+    const covered = () => win.evaluate(() => {
+      const vs = document.querySelector('.view-switch').getBoundingClientRect();
+      const out = [];
+      for (const el of document.querySelectorAll('#stage button, #stage select, #stage input')) {
+        if (el.closest('.view-switch')) continue;
+        const b = el.getBoundingClientRect();
+        if (!b.width || getComputedStyle(el).visibility === 'hidden') continue;
+        if (b.left < vs.right && b.right > vs.left && b.top < vs.bottom && b.bottom > vs.top) out.push(el.id || el.dataset.fmode || el.className);
+      }
+      return out;
+    });
+    for (const [w, h] of [[1100, 760], [1280, 860], [1440, 900]]) {
+      await app.evaluate(({ BrowserWindow }, [w, h]) => { const b = BrowserWindow.getAllWindows()[0]; b.unmaximize(); b.setContentSize(w, h); }, [w, h]);
+      for (const view of ['3d', 'split', '2d', 'table', 'report']) {
+        await win.click(`.view-switch [data-view="${view}"]`);
+        await win.waitForTimeout(250);
+        assert.deepEqual(await covered(), [], `${w}×${h} ${view}`);
+      }
+    }
+    await win.click('.view-switch [data-view="split"]');
+  });
+
   it('açık formül etiketleri: kafeinde CH₃ grupları', async () => {
     const { win } = ctx;
     await win.click('[data-fmode="condensed"]');
