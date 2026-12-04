@@ -288,8 +288,13 @@
   }
 
   function toggleLibrary() {
-    if (window.matchMedia('(max-width: 1180px)').matches) document.body.classList.toggle('lib-open');
+    const drawer = window.matchMedia('(max-width: 1180px)').matches;
+    if (drawer) document.body.classList.toggle('lib-open');
     else document.body.classList.toggle('lib-collapsed');
+    // Düğmeyle gizlenip açılınca odak, görünür kalan karşı düğmeye geçer (klavye kısayolunda odak yerinde kalır)
+    const shown = drawer ? document.body.classList.contains('lib-open') : !document.body.classList.contains('lib-collapsed');
+    const active = document.activeElement && document.activeElement.id;
+    if (active === 'toggle-library' || active === 'lib-reopen') $(shown ? '#toggle-library' : '#lib-reopen').focus();
     requestAnimationFrame(() => viewer.v.resize());
   }
 
@@ -322,7 +327,7 @@
     }
     applyPendingHighlight();
     renderScene();
-    if (project.path) markDirty();
+    if (project.path || project.id) markDirty(); // bağlı projede yeni yapı yüklemek değişikliktir
     else syncTitle();
   }
 
@@ -1031,7 +1036,7 @@
   }
 
   function update(patch) {
-    if (project.path) markDirty();
+    if (project.path || project.id) markDirty(); // dosyaya ya da çalışma alanına bağlıysa değişiklik izlenir
     viewer.set(patch);
     syncControls();
     renderLegend();
@@ -2199,9 +2204,15 @@
    * Proje: yapıların verisi (internetsiz açılır), sahne ve çakıştırma, kamera, görünüm ayarları,
    * ölçümler, 2B görünüm ve notlar. JSON; sürüm alanı ileride biçim değişirse diye. */
   const PROJECT_FORMAT = 'molview-project';
-  const PROJECT_VERSION = 1;
+  const PROJECT_VERSION = 2; // 2: dossier üst verisi (meta) ve görünen ad (name) eklendi
   const STATE_KEYS = ['rep', 'color', 'uniformColor', 'showH', 'showWater', 'ligands', 'pocket', 'surface', 'surfaceOpacity', 'labels', 'bg'];
-  const project = { path: null, name: null, dirty: false };
+  const DEFAULT_META = { substance: '', cas: '', code: '', owner: '', status: 'taslak', tags: [], description: '' };
+  const cloneMeta = (m) => ({ ...DEFAULT_META, ...(m && typeof m === 'object' ? m : {}), tags: Array.isArray(m && m.tags) ? m.tags.slice() : [] });
+  const defaultProjectName = () => {
+    const mm = current && current.entry && current.entry.meta;
+    return (mm && (mm.label || mm.title || mm.pdbId)) || 'Adsız proje';
+  };
+  const project = { path: null, name: null, id: null, meta: null, dirty: false };
   let measureCount = 0;
   const notesEl = $('#notes');
 
@@ -2233,6 +2244,8 @@
       version: PROJECT_VERSION,
       app: 'MolView',
       saved: new Date().toISOString(),
+      name: (project.name || defaultProjectName()).replace(/\.molview$/i, ''),
+      meta: cloneMeta(project.meta),
       primary: { entry: packEntry(current.entry), key: current.key || null },
       overlays: viewer.overlays.map((o) => ({
         entry: packEntry(o.entry),
@@ -2300,7 +2313,9 @@
     viewer.v.render();
     renderScene();
     project.path = filePath || null;
-    project.name = name || (filePath ? filePath.split(/[\\/]/).pop() : 'Proje');
+    project.name = (name || (filePath ? filePath.split(/[\\/]/).pop() : null) || p.name || 'Proje');
+    project.id = null; // işletim sisteminden açıldı; çalışma alanı bağı yok (gerekirse sonradan bağlanır)
+    project.meta = cloneMeta(p.meta);
     project.dirty = false;
     measureCount = viewer.measure.items.length;
     syncTitle();
@@ -2312,6 +2327,10 @@
     if (!current) {
       toast('Kaydedilecek bir yapı yok.', 'error');
       return false;
+    }
+    // Çalışma alanına bağlı projede Ctrl+S doğrudan çalışma alanına kaydeder
+    if (!asNew && project.id && desktop && desktop.workspace && M3D.Workspace && M3D.Workspace.saveCurrent) {
+      return M3D.Workspace.saveCurrent();
     }
     const text = JSON.stringify(serializeProject());
     const defaultName = (project.name && /\.molview$/i.test(project.name) ? project.name : `${safeName()}.molview`);
@@ -2337,8 +2356,72 @@
     return true;
   }
 
-  // Test ve geliştirici konsolu için
-  M3D.project = { serialize: () => serializeProject(), open: openProject, state: project };
+  // Küçük önizleme (thumbnail): 3B görüntüde molekülün kapladığı alanı bulup kırpar ve
+  // sahne arka planıyla doldurulmuş 16:9 bir tuvale ortalar (kartlarda boşluksuz, net görünür)
+  async function makeThumb() {
+    try {
+      const src = viewer.screenshot && viewer.screenshot();
+      if (!src) return undefined;
+      const img = new Image();
+      await new Promise((res, rej) => { img.onload = res; img.onerror = rej; img.src = src; });
+      // 1) Küçük kopyada molekülün sınır kutusu (arka plan = köşe pikseli)
+      const s = Math.min(1, 400 / Math.max(img.width, img.height));
+      const w = Math.max(1, Math.round(img.width * s));
+      const h = Math.max(1, Math.round(img.height * s));
+      const t = document.createElement('canvas'); t.width = w; t.height = h;
+      const tg = t.getContext('2d', { willReadFrequently: true });
+      tg.drawImage(img, 0, 0, w, h);
+      const d = tg.getImageData(0, 0, w, h).data;
+      const [r0, g0, b0] = [d[0], d[1], d[2]];
+      let x0 = w, y0 = h, x1 = -1, y1 = -1;
+      for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+          const i = (y * w + x) * 4;
+          if (Math.abs(d[i] - r0) + Math.abs(d[i + 1] - g0) + Math.abs(d[i + 2] - b0) > 30) {
+            if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+          }
+        }
+      }
+      if (x1 < 0) { x0 = 0; y0 = 0; x1 = w - 1; y1 = h - 1; } // boş sahne: tümü
+      const pad = Math.round(Math.max(x1 - x0, y1 - y0) * 0.14) + 4;
+      x0 = Math.max(0, x0 - pad); y0 = Math.max(0, y0 - pad);
+      x1 = Math.min(w - 1, x1 + pad); y1 = Math.min(h - 1, y1 + pad);
+      // 2) Asıl çözünürlükten kırp, 16:9 tuvale arka plan rengiyle ortala
+      const sx = x0 / s, sy = y0 / s, sw = (x1 - x0 + 1) / s, sh = (y1 - y0 + 1) / s;
+      const W = 480, H = 270;
+      const c = document.createElement('canvas'); c.width = W; c.height = H;
+      const g = c.getContext('2d');
+      g.fillStyle = `rgb(${r0},${g0},${b0})`;
+      g.fillRect(0, 0, W, H);
+      const k = Math.min(W / sw, H / sh, 2.5); // aşırı büyütme bulanıklaştırır
+      const dw = sw * k, dh = sh * k;
+      g.imageSmoothingQuality = 'high';
+      g.drawImage(img, sx, sy, sw, sh, (W - dw) / 2, (H - dh) / 2, dw, dh);
+      return c.toDataURL('image/png');
+    } catch { return undefined; }
+  }
+
+  // Test, geliştirici konsolu ve çalışma alanı yöneticisi (js/workspace.js) için
+  M3D.project = {
+    serialize: () => serializeProject(),
+    open: openProject,
+    state: project,
+    hasCurrent: () => !!current,
+    defaultName: defaultProjectName,
+    getMeta: () => cloneMeta(project.meta),
+    setMeta: (m) => { project.meta = cloneMeta(m); markDirty(); },
+    setWorkspace: (id, name, meta) => {
+      project.id = id || null;
+      if (name) project.name = name;
+      if (meta) project.meta = cloneMeta(meta);
+      project.path = null;
+      project.dirty = false;
+      syncTitle();
+    },
+    makeThumb,
+  };
+  // Çalışma alanı yöneticisi (js/workspace.js) arayüz yardımcılarını kullanır
+  M3D.ui = { toast, setBusy };
 
   /* ---------- Dışa aktar: PNG, STL, GLB, PDF ---------- */
   const exDialog = $('#export-dialog');
@@ -3511,6 +3594,7 @@
 
   /* ---------- Mobil kütüphane çekmecesi ---------- */
   $('#toggle-library').addEventListener('click', toggleLibrary);
+  $('#lib-reopen').addEventListener('click', toggleLibrary);
   $('#lib-scrim').addEventListener('click', () => document.body.classList.remove('lib-open'));
 
   /* ---------- Klavye kısayolları ---------- */
@@ -3560,7 +3644,7 @@
 
   /* ---------- Ayarlar ---------- */
   const SETTINGS_KEY = 'molview.settings';
-  const SETTINGS_DEFAULTS = { language: 'tr', smallRep: 'ballstick', macroRep: 'cartoon', background: '#ffffff', showH: true, startup: 'Kafein', online: true, checkUpdates: true, xl: true, compName: '', compAddr: '', compPhone: '', compEmail: '', compEmergency: '114', compLogo: '' };
+  const SETTINGS_DEFAULTS = { language: 'tr', smallRep: 'ballstick', macroRep: 'cartoon', background: '#ffffff', showH: true, startup: 'Kafein', online: true, checkUpdates: true, xl: true, compName: '', compAddr: '', compPhone: '', compEmail: '', compEmergency: '114', compLogo: '', workspaceDir: '', workspaceOnStart: true };
   let settings = { ...SETTINGS_DEFAULTS };
   const settingsDialog = $('#settings-dialog');
   const settingsForm = $('#settings-form');
@@ -3725,6 +3809,7 @@
       'view-2d': () => setView('2d'),
       'view-split': () => setView('split'),
       'view-draw': () => setView('draw'),
+      workspace: () => M3D.Workspace && M3D.Workspace.open && M3D.Workspace.open(),
       'save-project': () => saveProject(false),
       'save-project-as': () => saveProject(true),
       'save-and-close': async () => {
@@ -3759,5 +3844,7 @@
       els.info.innerHTML = `<div class="info-head"><div class="eyebrow">MolView</div><h2>Bir molekül seçin</h2>
         <p class="subtitle">Üstteki kutuya bir ad, SMILES ya da protein kodu yazın; soldaki kütüphaneden seçin ya da bir yapı dosyası açın.</p></div>`;
     }
+    // Açılışta çalışma alanı: bekleyen dosya yoksa ve kütüphane boş değilse yöneticiyi göster
+    if (!pending && M3D.Workspace && M3D.Workspace.openOnStart) M3D.Workspace.openOnStart(settings);
   })();
 })();

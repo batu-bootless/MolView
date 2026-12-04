@@ -362,6 +362,26 @@
     "CSV, Excel, SDF ya da PDF olarak kaydet": "Save as CSV, Excel, SDF or PDF",
     "SMILES ya da ad gir": "Enter SMILES or name",
     "Tabloyu temizle": "Clear the table",
+    /* --- Çalışma Alanı yöneticisi --- */
+    'Kütüphaneyi gizle (Ctrl+L)': 'Hide library (Ctrl+L)', 'Kütüphaneyi göster (Ctrl+L)': 'Show library (Ctrl+L)',
+    'Kütüphaneyi gizle': 'Hide library', 'Kütüphaneyi göster': 'Show library',
+    'Çalışma Alanı': 'Workspace','Çalışma alanı (proje yöneticisi)': 'Workspace (project manager)','Çalışma alanı: projelerinizi yönetin (Ctrl+Shift+O)': 'Workspace: manage your projects (Ctrl+Shift+O)',
+    'Çalışma klasörü': 'Workspace folder', 'Değiştir…': 'Change…', 'Klasörü aç': 'Open folder', 'Açılışta çalışma alanını göster': 'Show the workspace on startup',
+    'Ara: ad, madde, CAS, iç kod, etiket…': 'Search: name, substance, CAS, internal code, tag…', 'Çalışma alanında ara': 'Search the workspace',
+    Sırala: 'Sort', Süz: 'Filter', 'Değişiklik (yeni→eski)': 'Modified (newest first)', 'Ad (A→Z)': 'Name (A→Z)', Durum: 'Status', 'Tüm durumlar': 'All statuses',
+    Taslak: 'Draft', İncelemede: 'In review', Onaylandı: 'Approved', Arşiv: 'Archived',
+    'Yeni proje': 'New project', Aç: 'Open', Düzenle: 'Edit', 'Klasörde göster': 'Show in folder', Sil: 'Delete',
+    'Bu proje kalıcı olarak silinsin mi?': 'Delete this project permanently?',
+    'Çalışma alanınız boş.': 'Your workspace is empty.',
+    'Bir molekül yükleyip “Yeni proje” ile kaydedin ya da bir “.molview” dosyasını “İçe aktar” ile ekleyin.': 'Load a molecule and save it with “New project”, or add a “.molview” file with “Import”.',
+    'Aramanıza ya da süzgece uyan proje yok.': 'No projects match your search or filter.',
+    'Firma iç kodu': 'Internal code', Sorumlu: 'Responsible',
+    'Proje bilgileri': 'Project details', 'Proje adı': 'Project name', 'Madde adı': 'Substance name', 'CAS numarası': 'CAS number', 'Sorumlu kişi': 'Responsible person',
+    '(virgülle ayırın)': '(comma-separated)', 'örn. 50-78-2': 'e.g. 50-78-2', 'örn. kanserojen, formülasyon, QC': 'e.g. carcinogen, formulation, QC',
+    'Proje kopyalandı.': 'Project duplicated.', 'Proje silindi.': 'Project deleted.', 'Proje dışa aktarıldı.': 'Project exported.',
+    'Proje çalışma alanına kaydedildi.': 'Project saved to the workspace.', 'Proje bilgileri güncellendi.': 'Project details updated.',
+    'Çalışma klasörü değiştirildi.': 'Workspace folder changed.', 'İçe aktarılan proje yok.': 'No projects were imported.',
+    'Önce bir molekül yükleyin.': 'Load a molecule first.', 'Önce bir molekül yükleyin, sonra çalışma alanına kaydedin.': 'Load a molecule first, then save it to the workspace.',
   };
 
   // Kalıplar: sırayla uygulanır (yalnızca birebir eşleşme yoksa)
@@ -419,6 +439,12 @@
     [/^Kristal yapı veritabanı yanıt vermedi \((\d+)\)\.$/, 'The crystal structure database did not respond ($1).'],
     [/^3B geometri iyileştirildi\. Sonuçlar tahminidir; kritik çalışmalarda üst düzey yöntemlerle doğrulayın\.( \(([\d.,]+) sn\))?$/,
       (m, _p, s) => `The 3D geometry was optimized. Results are approximate; verify with higher-level methods for critical work.${s ? ` (${s} s)` : ''}`],
+    /* Çalışma Alanı (sayı/ad içeren iletiler) */
+    [/^(\d+) proje içe aktarıldı\.$/, '$1 projects imported.'],
+    [/^Proje açılamadı: /, 'Could not open project: '], [/^Kopyalanamadı: /, 'Could not duplicate: '],
+    [/^Dışa aktarılamadı: /, 'Could not export: '], [/^Silinemedi: /, 'Could not delete: '],
+    [/^Çalışma alanı okunamadı: /, 'Could not read the workspace: '], [/^İçe aktarılamadı: /, 'Could not import: '],
+    [/^Klasör değiştirilemedi: /, 'Could not change the folder: '],
   ];
 
   M3D.I18N_EN = { exact, subs };

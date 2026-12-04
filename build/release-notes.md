@@ -1,3 +1,24 @@
+## MolView 0.26.0
+
+**Yeni: Çalışma Alanı — projeleriniz için profesyonel dosya ve dossier yönetimi**
+Projeler artık tek tek dosya olarak dağılmak yerine, uygulamanın yönettiği aranabilir bir **çalışma alanında** toplanır. Üst çubuktaki **Çalışma Alanı** düğmesi ya da **Dosya › Çalışma alanı… (Ctrl+Shift+O)** ile açılır:
+
+- **Proje kartları:** Her proje; molekülün küçük 3B önizlemesi, proje adı, madde adı ve CAS numarası, firma iç kodu, sorumlu kişi, son değişiklik tarihi ve etiketleriyle bir kart olarak görünür.
+- **Dossier bilgileri:** Her projeye **madde adı, CAS numarası, firma iç kodu, sorumlu kişi, durum, etiketler ve açıklama** girilebilir. Bilgiler proje dosyasının içinde saklanır; proje başka bir bilgisayara taşınsa da kaybolmaz.
+- **Durum takibi:** Taslak · İncelemede · Onaylandı · Arşiv — kartlarda renkli rozetle gösterilir.
+- **Arama, sıralama, süzme:** Ad, madde, CAS, iç kod, sorumlu ve etiketlerde anında arama; değişiklik tarihine, ada veya duruma göre sıralama; duruma göre süzme.
+- **Kart eylemleri:** Aç · Düzenle · Kopyala · Dışa aktar (.molview) · Klasörde göster · Sil (kart içinde onaylı).
+- **Yeni proje ve içe aktarma:** Açık yapıyı tek tıkla çalışma alanına kaydedin ya da mevcut `.molview` dosyalarını toplu olarak içe aktarın.
+- **Ctrl+S akıllı kaydeder:** Çalışma alanından açılan bir proje Ctrl+S ile doğrudan yerine kaydedilir (dosya penceresi açılmaz), önizlemesi de güncellenir. "Farklı kaydet" her zamanki gibi istediğiniz konuma kaydeder.
+- **Çalışma klasörü:** Varsayılan olarak uygulama verisinde tutulur; **Ayarlar** bölümünden konumu değiştirilebilir (ör. yedeklenen ya da paylaşılan bir klasör) ve klasör doğrudan açılabilir. Projeler klasörde sıradan `.molview` dosyalarıdır; klasöre dışarıdan eklenen ya da silinen dosyalar otomatik olarak uzlaştırılır.
+- **Açılışta:** Çalışma alanında proje varsa uygulama açılırken yönetici gösterilir (Ayarlar'dan kapatılabilir).
+
+Çalışma alanı masaüstü uygulamasına özeldir ve tümüyle çevrimdışı çalışır. Eski proje dosyaları sorunsuz açılmaya devam eder.
+
+**Arayüz: kütüphane gizleme düğmesi kütüphane kutusunda**
+Kütüphaneyi gizleme düğmesi üst çubuktan kaldırılıp kütüphane kutusunun içine, sekmelerin yanına taşındı. Kütüphane gizliyken 3B sahnenin sol üstünde küçük bir **Kütüphaneyi göster** düğmesi belirir (dar ekranlarda kütüphane çekmecesi de bu düğmeyle açılır). **Ctrl+L** kısayolu aynen çalışır.
+
+### 0.25.0'teki yenilikler
 ## MolView 0.25.0
 
 **Yeni: açılış ekranı**

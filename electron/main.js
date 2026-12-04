@@ -13,6 +13,7 @@ const path = require('node:path');
 const fs = require('node:fs/promises');
 const { pathToFileURL } = require('node:url');
 const log = require('electron-log/main');
+const { Workspace, isValidId: validWsId } = require('./workspace');
 
 const APP_ROOT = path.join(__dirname, '..');
 const SCHEME = 'molview';
@@ -74,7 +75,7 @@ function menuAction(action) {
 
 // Menü etiketleri: arayüz dili İngilizceyse çevrilir (arayüzün geri kalanı js/i18n.js ile)
 const MENU_EN = {
-  Dosya: 'File', 'Aç (yapı dosyası ya da proje)…': 'Open (structure file or project)…', 'Molekül ara': 'Search molecule',
+  Dosya: 'File', 'Çalışma alanı…': 'Workspace…', 'Aç (yapı dosyası ya da proje)…': 'Open (structure file or project)…', 'Molekül ara': 'Search molecule',
   'Projeyi kaydet': 'Save project', 'Projeyi farklı kaydet…': 'Save project as…', 'Dışa aktar (PNG, STL, GLB, PDF)…': 'Export (PNG, STL, GLB, PDF)…',
   'PDF raporu…': 'PDF report…', 'Görüntüyü PNG olarak kaydet…': 'Save image as PNG…', 'Yapıyı dışa aktar…': 'Export structure…',
   Kapat: 'Close', Çıkış: 'Exit', Düzen: 'Edit', 'Geri al': 'Undo', Yinele: 'Redo', Kes: 'Cut', Kopyala: 'Copy', Yapıştır: 'Paste',
@@ -95,6 +96,8 @@ function buildMenu() {
     {
       label: L('Dosya'),
       submenu: [
+        { label: L('Çalışma alanı…'), accelerator: 'CmdOrCtrl+Shift+O', click: menuAction('workspace') },
+        { type: 'separator' },
         { label: L('Aç (yapı dosyası ya da proje)…'), accelerator: 'CmdOrCtrl+O', click: menuAction('open') },
         { label: L('Molekül ara'), accelerator: 'CmdOrCtrl+F', click: menuAction('focus-search') },
         { type: 'separator' },
@@ -190,6 +193,8 @@ const SETTINGS_DEFAULTS = {
   compEmail: '',
   compEmergency: '114',
   compLogo: '', // data URL (şirket logosu)
+  workspaceDir: '', // boş: userData/workspace (çalışma alanı proje kütüphanesi)
+  workspaceOnStart: true, // açılışta çalışma alanı boş değilse yöneticiyi göster
 };
 const SETTINGS_FILE = () => path.join(app.getPath('userData'), 'settings.json');
 let settings = { ...SETTINGS_DEFAULTS };
@@ -505,6 +510,73 @@ ipcMain.handle('app:info', () => ({
   chrome: process.versions.chrome,
   platform: process.platform,
 }));
+
+/* ---------- Çalışma alanı (proje kütüphanesi) ---------- */
+let workspace = null;
+let workspaceDirCache = null;
+function resolveWorkspaceDir() {
+  return settings.workspaceDir || path.join(app.getPath('userData'), 'workspace');
+}
+function getWorkspace() {
+  const dir = resolveWorkspaceDir();
+  if (!workspace || workspaceDirCache !== dir) {
+    workspace = new Workspace(dir);
+    workspaceDirCache = dir;
+  }
+  return workspace;
+}
+
+ipcMain.handle('workspace:info', () => getWorkspace().info());
+ipcMain.handle('workspace:list', () => getWorkspace().list());
+ipcMain.handle('workspace:read', (_e, id) => getWorkspace().read(id));
+ipcMain.handle('workspace:thumb', async (_e, id) => {
+  if (!validWsId(id)) return null;
+  try {
+    const buf = await fs.readFile(path.join(getWorkspace().projectsDir, `${id}.png`));
+    return `data:image/png;base64,${buf.toString('base64')}`;
+  } catch { return null; }
+});
+ipcMain.handle('workspace:save', (_e, opts) => getWorkspace().save(opts || {}));
+ipcMain.handle('workspace:rename', (_e, opts) => getWorkspace().rename(opts || {}));
+ipcMain.handle('workspace:updateMeta', (_e, opts) => getWorkspace().updateMeta(opts || {}));
+ipcMain.handle('workspace:duplicate', (_e, id) => getWorkspace().duplicate(id));
+ipcMain.handle('workspace:delete', (_e, id) => getWorkspace().delete(id));
+ipcMain.handle('workspace:reveal', (_e, id) => {
+  if (!validWsId(id)) return false;
+  shell.showItemInFolder(path.join(getWorkspace().projectsDir, `${id}.molview`));
+  return true;
+});
+ipcMain.handle('workspace:openDir', () => shell.openPath(getWorkspace().dir));
+ipcMain.handle('workspace:setDir', async () => {
+  const r = await dialog.showOpenDialog(win, {
+    title: 'Çalışma klasörü seç',
+    defaultPath: getWorkspace().dir,
+    properties: ['openDirectory', 'createDirectory'],
+  });
+  if (r.canceled || !r.filePaths[0]) return null;
+  await saveSettings({ workspaceDir: r.filePaths[0] });
+  return getWorkspace().info();
+});
+ipcMain.handle('workspace:import', async () => {
+  const r = await dialog.showOpenDialog(win, {
+    title: 'Çalışma alanına proje al',
+    properties: ['openFile', 'multiSelections'],
+    filters: [{ name: 'MolView projesi', extensions: ['molview'] }],
+  });
+  if (r.canceled || !r.filePaths.length) return { count: 0 };
+  const ws = getWorkspace();
+  let count = 0;
+  for (const fp of r.filePaths) {
+    try {
+      const stat = await fs.stat(fp);
+      if (stat.size > MAX_FILE_BYTES) continue;
+      const text = await fs.readFile(fp, 'utf8');
+      await ws.importText(text, path.basename(fp).replace(/\.molview$/i, ''));
+      count++;
+    } catch { /* bir dosya atlanır */ }
+  }
+  return { count };
+});
 
 // Yarı-ampirik kuantum hesap (xtb) köprüsü
 require('./xtb').register(ipcMain, app);

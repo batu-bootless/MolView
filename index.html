@@ -37,6 +37,10 @@
     </form>
 
     <div class="top-actions">
+      <button type="button" id="open-workspace" class="btn ghost" title="Çalışma alanı: projelerinizi yönetin (Ctrl+Shift+O)" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>
+        <span>Çalışma Alanı</span>
+      </button>
       <label class="btn ghost" for="file-input" id="open-file-btn" title="PDB, SDF, MOL, MOL2, XYZ veya CIF dosyası aç (Ctrl+O)">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19h16M12 4v11m0 0-4-4m4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" transform="rotate(180 12 11.5)"/></svg>
         <span>Dosya aç</span>
@@ -45,17 +49,18 @@
       <button type="button" id="open-settings" class="btn ghost icon-only" title="Ayarlar (Ctrl+,)" aria-label="Ayarlar">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15.2a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4Z" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M19.4 13.5a7.6 7.6 0 0 0 0-3l2-1.6-2-3.4-2.4 1a7.4 7.4 0 0 0-2.6-1.5L14 2.5h-4l-.4 2.5A7.4 7.4 0 0 0 7 6.5l-2.4-1-2 3.4 2 1.6a7.6 7.6 0 0 0 0 3l-2 1.6 2 3.4 2.4-1a7.4 7.4 0 0 0 2.6 1.5l.4 2.5h4l.4-2.5a7.4 7.4 0 0 0 2.6-1.5l2.4 1 2-3.4Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>
       </button>
-      <button type="button" id="toggle-library" class="btn ghost lib-toggle" title="Kütüphane panelini gizle/göster" aria-label="Kütüphane panelini gizle/göster">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M9 4v16" fill="none" stroke="currentColor" stroke-width="1.7"/></svg>
-        <span>Kütüphane</span>
-      </button>
     </div>
   </header>
 
   <aside class="panel panel-left" id="library-panel" aria-label="Kütüphane ve yapı araması">
-    <div class="panel-tabs" role="tablist" aria-label="Sol panel">
-      <button type="button" role="tab" id="tab-library" data-tab="library" aria-selected="true" aria-controls="pane-library">Kütüphane</button>
-      <button type="button" role="tab" id="tab-search" data-tab="search" aria-selected="false" aria-controls="pane-search">Yapı ara</button>
+    <div class="panel-top">
+      <div class="panel-tabs" role="tablist" aria-label="Sol panel">
+        <button type="button" role="tab" id="tab-library" data-tab="library" aria-selected="true" aria-controls="pane-library">Kütüphane</button>
+        <button type="button" role="tab" id="tab-search" data-tab="search" aria-selected="false" aria-controls="pane-search">Yapı ara</button>
+      </div>
+      <button type="button" id="toggle-library" class="lib-hide" title="Kütüphaneyi gizle (Ctrl+L)" aria-label="Kütüphaneyi gizle" aria-controls="library-panel">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M9.5 4.5v15M16 9.5 13.5 12l2.5 2.5"/></svg>
+      </button>
     </div>
 
     <div id="pane-library" role="tabpanel" aria-labelledby="tab-library">
@@ -97,6 +102,10 @@
 
   <main class="stage" id="stage" data-view="3d">
     <div id="viewer" class="viewer" aria-label="3B molekül görüntüleyici"></div>
+
+    <button type="button" id="lib-reopen" class="lib-reopen" title="Kütüphaneyi göster (Ctrl+L)" aria-label="Kütüphaneyi göster" aria-controls="library-panel">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M9.5 4.5v15M13.5 9.5 16 12l-2.5 2.5"/></svg>
+    </button>
 
     <div class="view-switch" role="group" aria-label="Görünüm türü">
       <button type="button" data-view="3d" aria-pressed="true">3B</button>
@@ -476,6 +485,15 @@
     <label class="check"><input type="checkbox" name="online"> Çevrimiçi kaynakları kullan (yapı veritabanları)</label>
     <label class="check"><input type="checkbox" name="xl"> Genişletilmiş kütüphaneyi yükle (1,16 milyon molekül; yaklaşık 300 MB bellek)</label>
     <label class="check"><input type="checkbox" name="checkUpdates"> Açılışta güncellemeleri denetle</label>
+    <div class="pa-field ws-settings-row" id="ws-settings-row" hidden>
+      <span>Çalışma klasörü</span>
+      <div class="ws-folder-row">
+        <input id="ws-dir-path" type="text" readonly spellcheck="false" aria-label="Çalışma klasörü yolu">
+        <button type="button" class="btn ghost small" id="ws-dir-change">Değiştir…</button>
+        <button type="button" class="btn ghost small" id="ws-dir-open">Klasörü aç</button>
+      </div>
+      <label class="check"><input type="checkbox" name="workspaceOnStart"> Açılışta çalışma alanını göster</label>
+    </div>
     <details class="settings-company">
       <summary>Şirket bilgileri <span class="muted">(rapor ve GBF taslaklarında kullanılır)</span></summary>
       <label class="pa-field">Şirket adı<input name="compName" type="text" spellcheck="false"></label>
@@ -619,6 +637,7 @@
   <h2 id="help-title">Klavye kısayolları</h2>
   <dl class="keys">
     <div><dt><kbd>Ctrl</kbd> <kbd>O</kbd></dt><dd>Yapı dosyası ya da proje aç</dd></div>
+    <div><dt><kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>O</kbd></dt><dd>Çalışma alanı (proje yöneticisi)</dd></div>
     <div><dt><kbd>Ctrl</kbd> <kbd>S</kbd></dt><dd>Projeyi kaydet (<kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>S</kbd>: farklı kaydet)</dd></div>
     <div><dt><kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>E</kbd></dt><dd>Dışa aktar: PNG, STL, GLB, PDF</dd></div>
     <div><dt><kbd>Ctrl</kbd> <kbd>P</kbd></dt><dd>PDF raporu</dd></div>
@@ -633,6 +652,76 @@
     <div><dt><kbd>F11</kbd></dt><dd>Tam ekran</dd></div>
   </dl>
   <div class="shot-actions"><button type="button" id="help-close" class="btn ghost">Kapat</button></div>
+</dialog>
+
+<dialog id="workspace-dialog" class="export-dialog workspace-dialog" aria-labelledby="ws-title">
+  <div class="ws-head">
+    <h2 id="ws-title">Çalışma Alanı</h2>
+    <button type="button" id="ws-close" class="btn ghost small ws-x" aria-label="Kapat">✕</button>
+  </div>
+  <div class="ws-toolbar">
+    <div class="ws-search">
+      <input type="search" id="ws-search" placeholder="Ara: ad, madde, CAS, iç kod, etiket…" spellcheck="false" aria-label="Çalışma alanında ara">
+    </div>
+    <label class="ws-sel">Sırala
+      <select id="ws-sort">
+        <option value="modified">Değişiklik (yeni→eski)</option>
+        <option value="name">Ad (A→Z)</option>
+        <option value="status">Durum</option>
+      </select>
+    </label>
+    <label class="ws-sel">Süz
+      <select id="ws-filter">
+        <option value="">Tüm durumlar</option>
+        <option value="taslak">Taslak</option>
+        <option value="incelemede">İncelemede</option>
+        <option value="onaylandı">Onaylandı</option>
+        <option value="arşiv">Arşiv</option>
+      </select>
+    </label>
+    <div class="ws-tools-right">
+      <button type="button" id="ws-new" class="btn ghost small">Yeni proje</button>
+      <button type="button" id="ws-import" class="btn ghost small">İçe aktar…</button>
+      <button type="button" id="ws-folder" class="btn ghost small">Klasörü aç</button>
+    </div>
+  </div>
+  <div class="ws-body">
+    <div id="ws-grid" class="ws-grid" role="list"></div>
+    <div id="ws-empty" class="ws-empty" hidden>
+      <p>Çalışma alanınız boş.</p>
+      <p class="muted">Bir molekül yükleyip “Yeni proje” ile kaydedin ya da bir “.molview” dosyasını “İçe aktar” ile ekleyin.</p>
+    </div>
+  </div>
+  <p class="pa-note ws-dir-note" id="ws-dir-note"></p>
+</dialog>
+
+<dialog id="dossier-dialog" class="export-dialog dossier-dialog" aria-labelledby="dossier-title">
+  <h2 id="dossier-title">Proje bilgileri</h2>
+  <form id="dossier-form" class="settings-form" autocomplete="off">
+    <label class="pa-field">Proje adı<input id="dossier-name" type="text" spellcheck="false" maxlength="200"></label>
+    <div class="field-row">
+      <label class="pa-field">Madde adı<input id="dossier-substance" type="text" spellcheck="false" maxlength="140"></label>
+      <label class="pa-field">CAS numarası<input id="dossier-cas" type="text" spellcheck="false" maxlength="20" placeholder="örn. 50-78-2"></label>
+    </div>
+    <div class="field-row">
+      <label class="pa-field">Firma iç kodu<input id="dossier-code" type="text" spellcheck="false" maxlength="60"></label>
+      <label class="pa-field">Sorumlu kişi<input id="dossier-owner" type="text" spellcheck="false" maxlength="80"></label>
+    </div>
+    <label class="pa-field">Durum
+      <select id="dossier-status">
+        <option value="taslak">Taslak</option>
+        <option value="incelemede">İncelemede</option>
+        <option value="onaylandı">Onaylandı</option>
+        <option value="arşiv">Arşiv</option>
+      </select>
+    </label>
+    <label class="pa-field"><span>Etiketler <span class="muted">(virgülle ayırın)</span></span><input id="dossier-tags" type="text" spellcheck="false" placeholder="örn. kanserojen, formülasyon, QC"></label>
+    <label class="pa-field">Açıklama<textarea id="dossier-description" rows="3" spellcheck="false" maxlength="2000"></textarea></label>
+  </form>
+  <div class="shot-actions">
+    <button type="button" id="dossier-cancel" class="btn ghost">Vazgeç</button>
+    <button type="button" id="dossier-save" class="btn primary">Kaydet</button>
+  </div>
 </dialog>
 
 <script src="js/i18n-en.js"></script>
@@ -662,6 +751,7 @@
 <script src="js/qm.js"></script>
 <script src="js/cod.js"></script>
 <script src="js/mixture.js"></script>
+<script src="js/workspace.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>

@@ -154,8 +154,6 @@ button:disabled { cursor: not-allowed; opacity: 0.38; }
 .btn.ghost { background: transparent; border-color: var(--line); color: var(--text); }
 .btn.ghost:hover { background: var(--ink-2); }
 /* Kütüphane panelini gizle/göster düğmesi: her ekran genişliğinde görünür */
-.lib-toggle { display: inline-flex; align-items: center; gap: 6px; }
-body.lib-collapsed .lib-toggle { background: var(--ink-2); }
 
 /* ---------- Paneller ---------- */
 /* Sol kütüphane ve orta sahne, köşeleri yuvarlak, kenarları çevresinden ayrık yüzen kutulardır;
@@ -201,6 +199,39 @@ body.lib-collapsed .lib-toggle { background: var(--ink-2); }
   border: 1px solid var(--line);
   border-radius: var(--radius-sm);
 }
+
+/* Sol panel üst satırı: sekmeler + kütüphaneyi gizle düğmesi (kutunun kendi içinde) */
+.panel-top { display: flex; align-items: center; gap: 6px; margin-bottom: 14px; }
+.panel-top .panel-tabs { flex: 1 1 auto; min-width: 0; margin-bottom: 0; }
+.lib-hide, .lib-reopen {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  padding: 0;
+  color: var(--muted);
+}
+.lib-hide { width: 36px; height: 36px; border: 0; border-radius: var(--radius-sm); background: transparent; }
+.lib-hide svg, .lib-reopen svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.lib-hide:hover { background: var(--ink-3); color: var(--text); }
+/* Kütüphane gizliyken (ve dar ekranda çekmece kapalıyken) sahnenin sol üstünde yeniden açma düğmesi */
+.lib-reopen {
+  display: none;
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  width: 38px;
+  height: 38px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--overlay);
+  box-shadow: var(--shadow);
+  backdrop-filter: blur(8px);
+  z-index: 6;
+}
+.lib-reopen:hover { background: var(--ink-3); color: var(--text); }
+body.lib-collapsed .lib-reopen { display: inline-flex; }
+body.lib-collapsed .view-switch { left: 56px; }
 
 /* Sol panel sekmeleri: Kütüphane | Yapı ara */
 .panel-tabs {
@@ -1022,7 +1053,8 @@ kbd {
     grid-template-columns: minmax(0, 1fr) var(--right-w);
     grid-template-areas: 'top top' 'stage right';
   }
-  .lib-toggle { display: inline-flex; }
+  .lib-reopen { display: inline-flex; } /* çekmeceyi açan düğme sahnede */
+  .view-switch { left: 56px; }
   .stage { margin-left: var(--gap); } /* kütüphane çekmecede; sahne soldan tam boşlukla */
   .panel-left {
     position: fixed;
@@ -1113,6 +1145,73 @@ kbd {
 .settings-dialog { width: min(520px, calc(100vw - 32px)); }
 .settings-form { display: grid; gap: 12px; }
 .settings-form select, .settings-form input[type='text'] { height: 34px; padding: 0 10px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--ink-0); font-size: 13px; color: var(--text); }
+.settings-form textarea { padding: 7px 10px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--ink-0); font: 13px/1.45 var(--font-body); color: var(--text); resize: vertical; min-height: 56px; }
+
+/* ---------- Çalışma Alanı yöneticisi ---------- */
+.ws-settings-row { gap: 6px; }
+.ws-folder-row { display: flex; gap: 8px; align-items: center; }
+.ws-folder-row input { flex: 1; min-width: 0; height: 30px; padding: 0 10px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--ink-1); font: 12px var(--font-mono); color: var(--muted); }
+
+.workspace-dialog { width: min(1000px, calc(100vw - 28px)); max-height: calc(100vh - 36px); display: flex; flex-direction: column; padding: 16px 18px 12px; }
+.ws-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.ws-head h2 { margin: 0; }
+.ws-x { width: 30px; padding: 0; font-size: 14px; line-height: 1; color: var(--muted); }
+.ws-toolbar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; margin-bottom: 12px; }
+.ws-search { flex: 1 1 240px; min-width: 180px; }
+.ws-search input { width: 100%; height: 34px; padding: 0 12px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--ink-0); font-size: 13px; color: var(--text); }
+.ws-search input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgb(37 99 235 / 0.15); }
+.ws-sel { display: grid; gap: 4px; font-size: 11px; color: var(--muted); }
+.ws-sel select { height: 34px; padding: 0 8px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--ink-0); font-size: 12.5px; color: var(--text); }
+.ws-tools-right { display: flex; flex-wrap: wrap; gap: 8px; margin-left: auto; align-self: flex-end; }
+
+.ws-body { flex: 1 1 auto; overflow-y: auto; min-height: 220px; scrollbar-width: thin; margin: 0 -4px; padding: 2px 4px; }
+.ws-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+.ws-none { grid-column: 1 / -1; padding: 24px 4px; text-align: center; }
+.ws-empty { text-align: center; padding: 40px 12px; color: var(--muted); }
+.ws-empty p { margin: 0 0 6px; }
+
+.ws-card { border: 1px solid var(--line); border-radius: var(--radius); background: var(--ink-2); overflow: hidden; display: flex; flex-direction: column; transition: box-shadow .12s, border-color .12s; }
+.ws-card:hover { box-shadow: var(--shadow); border-color: #c4d1e3; }
+.ws-thumb { display: block; width: 100%; aspect-ratio: 16 / 9; padding: 0; border: 0; border-bottom: 1px solid var(--line); background: var(--ink-1); position: relative; overflow: hidden; }
+.ws-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.ws-thumb:hover img { filter: brightness(0.97); }
+.ws-thumb-ph { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
+.ws-thumb-ph svg { width: 42px; height: 42px; fill: none; stroke: #c0ccdc; stroke-width: 1.4; }
+.ws-thumb-ph circle { fill: #d4deea; stroke: none; }
+.ws-card-body { padding: 10px 12px 10px; display: flex; flex-direction: column; gap: 7px; flex: 1 1 auto; }
+.ws-card-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.ws-name { margin: 0; font: 600 14px var(--font-display); line-height: 1.25; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.ws-sub { margin: 0; font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ws-badge { flex-shrink: 0; font-size: 10.5px; font-weight: 600; padding: 2px 8px; border-radius: 999px; white-space: nowrap; border: 1px solid transparent; }
+.ws-badge-taslak { background: #eef1f6; color: #51607a; border-color: #dde3ec; }
+.ws-badge-incelemede { background: #fef6e7; color: #8a6400; border-color: #f3e2b8; }
+.ws-badge-onaylandı { background: #e7f5ec; color: #166534; border-color: #c3e7cf; }
+.ws-badge-arşiv { background: #eef1f6; color: #7a8698; border-color: #dde3ec; }
+.ws-meta-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-size: 11.5px; color: var(--muted); min-height: 2px; }
+.ws-chip-mini { font: 500 11px var(--font-mono); color: var(--accent-strong); background: #eef3fd; padding: 1px 6px; border-radius: 5px; }
+.ws-owner { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 55%; }
+.ws-date { margin-left: auto; white-space: nowrap; }
+.ws-tags { display: flex; flex-wrap: wrap; gap: 5px; }
+.ws-tag { font-size: 11px; color: var(--muted); background: var(--ink-1); border: 1px solid var(--line); padding: 1px 7px; border-radius: 999px; }
+.ws-card-actions { display: flex; align-items: center; gap: 6px; margin-top: auto; border-top: 1px solid var(--line); padding-top: 9px; }
+.ws-card-actions .btn.small { height: 28px; padding: 0 12px; font-size: 12px; }
+.ws-icons { display: flex; gap: 1px; margin-left: auto; }
+.ws-icon { width: 28px; height: 28px; display: inline-flex; align-items: center; justify-content: center; padding: 0; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--muted); }
+.ws-icon svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.ws-icon:hover { background: var(--ink-3); color: var(--text); }
+.ws-icon.ws-danger:hover { background: #fcebea; color: var(--bad); }
+.ws-danger-btn { background: var(--bad); border-color: var(--bad); }
+.ws-danger-btn:hover { background: #a82424; border-color: #a82424; }
+.ws-confirm { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: auto; border-top: 1px solid var(--line); padding-top: 9px; font-size: 12px; color: var(--bad); }
+.ws-confirm span { flex: 1 1 100%; }
+.ws-dir-note { margin-top: 10px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dossier-dialog { width: min(560px, calc(100vw - 28px)); }
+.dossier-dialog .settings-form { gap: 10px; }
+
+@media (max-width: 560px) {
+  .ws-tools-right { margin-left: 0; width: 100%; }
+  .ws-grid { grid-template-columns: 1fr; }
+}
 .licenses-dialog { width: min(760px, calc(100vw - 32px)); }
 .lic-body { max-height: min(62vh, 640px); overflow-y: auto; display: grid; gap: 14px; font-size: 13px; scrollbar-width: thin; }
 .lic-body h3 { margin: 4px 0 0; font: 600 11px/1 var(--font-body); letter-spacing: 0.09em; text-transform: uppercase; color: var(--muted); }
