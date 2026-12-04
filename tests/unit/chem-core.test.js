@@ -175,4 +175,68 @@ describe('Kimya motoru çekirdeği', { timeout: 180000 }, () => {
     const atoms = parseMolblock(mb);
     assert.ok(r.atoms.every((i) => atoms[i].el === 'C'));
   });
+
+  /* ---------- Çevrimdışı tahmin (QSAR zararlılık & ADMET, in silico) ---------- */
+  it('tahmin: tüm genotoksisite uyarıları (SMARTS) geçerli derlenir', () => {
+    const g = Core.compileSmarts(RD, Core.GENOTOX_ALERTS);
+    assert.equal(g.length, Core.GENOTOX_ALERTS.length, 'her SMARTS derlenmeli');
+    for (const c of g) assert.ok(c.q && c.q.is_valid(), c.name);
+    g.forEach((c) => c.q.delete());
+  });
+
+  it('tahmin: genotoksisite yapısal uyarıları doğru moleküllerde çıkar, temizlerde çıkmaz', () => {
+    const genotoxQ = Core.compileSmarts(RD, Core.GENOTOX_ALERTS);
+    const aromQ = RD.get_qmol('[a]');
+    const names = (smi) => Core.predictHazard(RD, smi, { genotoxQ, aromQ }).genotox.map((h) => h.n);
+    assert.ok(names('Nc1ccccc1').includes('Aromatik amin'), 'anilin → aromatik amin');
+    assert.ok(names('O=[N+]([O-])c1ccccc1').includes('Aromatik nitro'), 'nitrobenzen → aromatik nitro');
+    assert.ok(names('CN(C)N=O').includes('N-nitroso'), 'NDMA → N-nitroso');
+    assert.ok(names('C=CC=O').includes('α,β-doymamış karbonil (Michael alıcısı)'), 'akrolein → Michael');
+    assert.equal(names('Cn1cnc2c1c(=O)n(C)c(=O)n2C').length, 0, 'kafein temiz');
+    assert.equal(names('CCO').length, 0, 'etanol temiz');
+    assert.equal(names('CC(=O)Oc1ccccc1C(=O)O').length, 0, 'aspirin temiz');
+    genotoxQ.forEach((c) => c.q.delete());
+    aromQ.delete();
+  });
+
+  it('tahmin: sucul akut (ECOSAR narkoz) ve biyobirikim uygulanabilirlik alanıyla', () => {
+    const aromQ = RD.get_qmol('[a]');
+    const benz = Core.predictHazard(RD, 'c1ccccc1', { aromQ });
+    assert.equal(benz.aquatic.inDomain, true);
+    // Elle: 10^(-0.85·logKow + 1.58)·MW
+    const d = JSON.parse(RD.get_mol('c1ccccc1').get_descriptors());
+    const expect = Math.pow(10, -0.85 * d.CrippenClogP + 1.58) * d.amw;
+    assert.ok(Math.abs(benz.aquatic.lc50mgL - expect) < 0.01, `${benz.aquatic.lc50mgL} ≈ ${expect}`);
+    assert.equal(benz.bioaccum.flag, false, 'benzen biyobirikimli değil');
+    // Uzun alkan: yüksek logKow → uygulanabilirlik alanı dışı + biyobirikim bayrağı
+    const ddt = Core.predictHazard(RD, 'ClC(Cl)(Cl)C(c1ccc(Cl)cc1)c1ccc(Cl)cc1', { aromQ });
+    assert.equal(ddt.aquatic.inDomain, false, 'logKow > 5 → alan dışı');
+    assert.equal(ddt.aquatic.ghsAcute, null);
+    assert.equal(ddt.bioaccum.flag, true, 'logKow ≥ 4,5 → biyobirikim');
+    // Alan içinde ve düşük çözünürlüklü: akut kategori atanır
+    const dod = Core.predictHazard(RD, 'CCCCCCCCCCCC', { aromQ });
+    assert.ok([1, 2, 3].includes(dod.aquatic.ghsAcute), `akut kategori: ${dod.aquatic.ghsAcute}`);
+    aromQ.delete();
+  });
+
+  it('tahmin: ADMET kuralları (kafein emilir, çok büyük/polar molekül emilmez)', () => {
+    const caf = Core.predictHazard(RD, 'Cn1cnc2c1c(=O)n(C)c(=O)n2C').admet;
+    assert.equal(caf.lipinskiViol, 0);
+    assert.equal(caf.giHigh, true, 'kafein yüksek emilim');
+    // Sükroz: büyük ve çok polar → düşük emilim
+    const suc = Core.predictHazard(RD, 'OCC1OC(O)(COC2OC(CO)C(O)C(O)C2O)C(O)C1O').admet;
+    assert.equal(suc.giHigh, false, 'sükroz düşük emilim');
+  });
+
+  it('profile: tahmin sütunları (aqAcute/bioaccum/genotox) doğru tipte döner', () => {
+    const genotoxQ = Core.compileSmarts(RD, Core.GENOTOX_ALERTS);
+    const aromQ = RD.get_qmol('[a]');
+    const p = Core.profile(RD, 'Nc1ccccc1', { genotoxQ, aromQ });
+    assert.equal(typeof p.aqAcute, 'string');
+    assert.equal(typeof p.bioaccum, 'boolean');
+    assert.equal(typeof p.genotox, 'number');
+    assert.ok(p.genotox >= 1, 'anilin en az bir genotoks uyarısı');
+    genotoxQ.forEach((c) => c.q.delete());
+    aromQ.delete();
+  });
 });

@@ -232,6 +232,11 @@ const OPS = {
   async descriptors({ input }) {
     return Core.descriptors(await rdkit(), input);
   },
+  async predict({ input }) {
+    const RD = await rdkit();
+    const q = await alertQueries();
+    return Core.predictHazard(RD, input, { genotoxQ: q.genotoxQ, aromQ: q.aromQ });
+  },
   async depict2D({ input }) {
     return Core.depict2D(await rdkit(), input);
   },
@@ -322,6 +327,7 @@ async function alertQueries() {
     alertQ = {
       painsQ: Core.compileSmarts(RD, rules.pains),
       alertQ: Core.compileSmarts(RD, rules.qedAlerts),
+      genotoxQ: Core.compileSmarts(RD, Core.GENOTOX_ALERTS),
       aromQ: RD.get_qmol('[a]'),
     };
   }

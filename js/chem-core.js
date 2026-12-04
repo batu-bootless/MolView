@@ -460,6 +460,34 @@
     return Math.exp(acc / wSum);
   }
 
+  /**
+   * Genotoksisite/kanserojenlik yapısal uyarıları (Benigni-Bossa / ISS yöntemi, yayınlanmış SMARTS
+   * setinin doğrulanmış bir alt kümesi). Her uyarı mekanizma temellidir; VARLIK/YOKLUK düzeyinde
+   * okunur (olasılık skoru değil) ve deneysel doğrulama gerektirir. Kütüphane kanonik SMILES'leri
+   * nitro/N-oksit gibi grupları yüklü biçimde yazdığından, iki gösterimi de kapsayan özyinelemeli
+   * SMARTS kullanılır.
+   */
+  const GENOTOX_ALERTS = [
+    { s: 'c-[$([NX3](=O)=O),$([NX3+]([O-])=O)]', n: 'Aromatik nitro', mech: 'nitrorediksiyon → nitrenyum/eklenti' },
+    { s: '[cX3]-[NX3;H1,H2;!$(NC=[O,S,N]);!$(N[SX4]);!$(N=*);!$(N[a;!c]);!$(NO)]', n: 'Aromatik amin', mech: 'N-hidroksilasyon → nitrenyum iyonu' },
+    { s: 'c-[NX3;H1]-[OX2H1]', n: 'Aromatik hidroksilamin', mech: 'nitrenyum öncüsü' },
+    { s: 'c-[NX2]=O', n: 'Aromatik nitroso', mech: 'amin/hidroksilamin ara ürünü' },
+    { s: '[NX3;!$(N=*)]-[NX2]=O', n: 'N-nitroso', mech: 'α-hidroksilasyon → alkilleyici diazonyum' },
+    { s: '[c,C]-[NX2]=[NX2]-[c,C]', n: 'Azo', mech: 'indirgenme → aromatik amin' },
+    { s: '[#8;r3]1[#6;r3][#6;r3]1', n: 'Epoksit', mech: 'doğrudan DNA alkilleme' },
+    { s: '[#7;r3]1[#6;r3][#6;r3]1', n: 'Aziridin', mech: 'doğrudan DNA alkilleme' },
+    { s: '[CX3;H1](=O)[#6X4]', n: 'Alifatik aldehit', mech: 'protein/DNA çapraz bağı' },
+    { s: '[#6]=[#6]-[CX3]=[OX1]', n: 'α,β-doymamış karbonil (Michael alıcısı)', mech: 'nükleofil (DNA) ile kovalent katılma' },
+    { s: '[CX4;H2,H3]-[Cl,Br,I]', n: 'Alkil halojenür', mech: 'doğrudan alkilleme' },
+    { s: 'c-[CX4;H1,H2]-[Cl,Br,I]', n: 'Benzilik halojenür', mech: 'kararlı karbokatyon → alkilleme' },
+    { s: '[CX3](=[OX1])[F,Cl,Br,I]', n: 'Açil halojenür', mech: 'güçlü açilleyici' },
+    { s: '[CX4]-[OX2]-[SX4](=[OX1])(=[OX1])', n: 'Alkil sülfonat/sülfat esteri', mech: 'alkilleme' },
+    { s: '[NX3,SX2]-[CH2]-[CH2]-[Cl,Br,I]', n: 'N/S hardalı', mech: 'çift alkilleyici → çapraz bağ' },
+    { s: '[NX3;!$(N=*);!$(N[#6]=[O,S,N]);!$(N~[!#1!#6!#7])]-[NX3;!$(N=*)]', n: 'Hidrazin/hidrazit', mech: 'radikal/diazonyum' },
+    { s: '[NX2]=[CX2]=[OX1,SX1]', n: 'İzosiyanat/izotiyosiyanat', mech: 'protein karbamilleme' },
+    { s: '[c,C]-[NX1+]#[NX1]', n: 'Diazonyum', mech: 'alkilleyici/aril katyonu' },
+  ];
+
   // Yapısal uyarı/PAINS sorgu derlemesi (bir kez kurulur, yeniden kullanılır)
   function compileSmarts(RD, list) {
     const out = [];
@@ -475,7 +503,7 @@
       } catch {
         q = null;
       }
-      if (q) out.push({ q, name: typeof item === 'string' ? '' : item.n });
+      if (q) out.push({ q, name: typeof item === 'string' ? '' : item.n, mech: typeof item === 'string' ? '' : item.mech || '' });
     }
     return out;
   }
@@ -494,12 +522,21 @@
     }
     return n;
   }
+  // Eşleşen tüm uyarıları ad + mekanizmayla döndürür (tahmini genotoksisite için)
+  function allHits(mol, compiled) {
+    const out = [];
+    for (const c of compiled) {
+      const r = mol.get_substruct_match(c.q);
+      if (r && r !== '{}') out.push({ n: c.name || '', mech: c.mech || '' });
+    }
+    return out;
+  }
 
   /**
    * Bir molekül için toplu analiz özellikleri. painsQ/alertQ: compileSmarts çıktıları (bir kez kurulup
    * tüm moleküllerde yeniden kullanılır). aromQ: '[a]' derlenmiş sorgusu (aromatik atom sayımı).
    */
-  function profile(RD, input, { painsQ = [], alertQ = [], aromQ = null } = {}) {
+  function profile(RD, input, { painsQ = [], alertQ = [], aromQ = null, genotoxQ = [] } = {}) {
     const m = rdMol(RD, input);
     if (!m) return null;
     try {
@@ -527,6 +564,9 @@
       // Lipinski / Veber
       const lipinskiViol = (mw > 500 ? 1 : 0) + (clogP > 5 ? 1 : 0) + (hbd > 5 ? 1 : 0) + (hba > 10 ? 1 : 0);
       const veberOk = rotb <= 10 && tpsa <= 140;
+      // Tahmini çevresel/toksikolojik (in silico): sucul akut, biyobirikim, genotoksisite uyarıları
+      const aq = aquaticAcute(clogP, mw);
+      const genotox = countHits(m, genotoxQ);
       return {
         smiles: m.get_smiles(),
         mw: round(mw, 2),
@@ -544,13 +584,80 @@
         veberOk,
         pains: pains || null,
         alerts,
+        aqAcute: aq.ghsAcute ? `Akut ${aq.ghsAcute}` : '',
+        bioaccum: Number.isFinite(clogP) && clogP >= 4.5,
+        genotox,
       };
     } finally {
       m.delete();
     }
   }
 
-  const ChemCore = { isMolblock, to3D, rdMol, descriptors, depict2D, queryMol, buildIndex, buildIndexChunked, identify, canonical, tanimoto, tanimotoBytes, substructure, similar, xlSubstructure, xlSimilar, matchAtoms, mcsMap, compileSmarts, profile, qedScore, FP_BYTES };
+  /* ---------- Çevrimdışı tahmin (QSAR zararlılık & ADMET, in silico) ----------
+   * Yayınlanmış, şeffaf yöntemler; kara kutu ML yok. Girdiler RDKit tanımlayıcılarıdır.
+   * Tüm çıktılar TAVSİYE niteliğindedir; uygulanabilirlik alanı sınırlıdır ve yetkili kişi
+   * deneysel veriyle doğrulamalıdır. */
+
+  // EPA ECOSAR nötr-organik temel narkoz denklemi (balık 96-s LC50):
+  //   log LC50(mmol/L) = -0.85·logKow + 1.58   → LC50(mg/L) = 10^logLC50 · MW
+  // GHS/SEA sucul akut: ≤1 → Akut 1, ≤10 → Akut 2, ≤100 → Akut 3, >100 → sınıflandırılmaz (0).
+  // Uygulanabilirlik alanı: logKow ≤ 5 (balık narkozu); dışındaysa kategori verilmez (null).
+  // Bu TEMEL (minimum) toksisitedir; reaktif/özgül mekanizmalar daha toksik olabilir.
+  function aquaticAcute(logKow, mw) {
+    const inDomain = Number.isFinite(logKow) && logKow <= 5;
+    const logLC50mmol = -0.85 * logKow + 1.58;
+    const lc50mgL = Math.pow(10, logLC50mmol) * mw;
+    let ghsAcute = null; // null = uygulanabilirlik alanı dışı; 0 = sınıflandırılmaz; 1/2/3 = akut kategori
+    if (inDomain && Number.isFinite(lc50mgL)) ghsAcute = lc50mgL <= 1 ? 1 : lc50mgL <= 10 ? 2 : lc50mgL <= 100 ? 3 : 0;
+    return { logLC50mmol: round(logLC50mmol, 2), lc50mgL: round(lc50mgL, 3), ghsAcute, inDomain };
+  }
+
+  /**
+   * Bir madde için in silico zararlılık ve ADMET tahmini. genotoxQ: compileSmarts(GENOTOX_ALERTS)
+   * çıktısı; aromQ: '[a]' derlenmiş sorgusu (ESOL aromatik oranı için). Okunamazsa null.
+   */
+  function predictHazard(RD, input, { genotoxQ = [], aromQ = null } = {}) {
+    const m = rdMol(RD, input);
+    if (!m) return null;
+    try {
+      const d = JSON.parse(m.get_descriptors());
+      const mw = d.amw;
+      const logKow = d.CrippenClogP;
+      const tpsa = d.tpsa;
+      const hbd = d.NumHBD;
+      const hba = d.NumHBA;
+      const rotb = d.NumRotatableBonds;
+      const heavy = d.NumHeavyAtoms;
+      // ESOL (Delaney) çözünürlük
+      let aromAtoms = 0;
+      if (aromQ) {
+        const raw = m.get_substruct_matches(aromQ);
+        const list = raw && raw !== '{}' ? JSON.parse(raw) : [];
+        aromAtoms = Array.isArray(list) ? list.length : 0;
+      }
+      const ap = heavy ? aromAtoms / heavy : 0;
+      const logS = 0.16 - 0.63 * logKow - 0.0062 * mw + 0.066 * rotb - 0.74 * ap;
+      // ADMET (kural tabanlı, yorumlanabilir)
+      const lipinskiViol = (mw > 500 ? 1 : 0) + (logKow > 5 ? 1 : 0) + (hbd > 5 ? 1 : 0) + (hba > 10 ? 1 : 0);
+      const veberOk = rotb <= 10 && tpsa <= 140;
+      const giHigh = tpsa <= 131.6 && logKow <= 5.88; // Egan emilim elipsi (yaklaşık)
+      const bbb = tpsa < 90 && mw < 450; // basit kan-beyin bariyeri sezgiseli
+      return {
+        smiles: m.get_smiles(),
+        mw: round(mw, 2),
+        logKow: round(logKow, 2),
+        logS: round(logS, 2),
+        aquatic: aquaticAcute(logKow, mw),
+        bioaccum: { logKow: round(logKow, 2), flag: Number.isFinite(logKow) && logKow >= 4.5 },
+        genotox: allHits(m, genotoxQ),
+        admet: { lipinskiViol, veberOk, giHigh, bbb },
+      };
+    } finally {
+      m.delete();
+    }
+  }
+
+  const ChemCore = { isMolblock, to3D, rdMol, descriptors, depict2D, queryMol, buildIndex, buildIndexChunked, identify, canonical, tanimoto, tanimotoBytes, substructure, similar, xlSubstructure, xlSimilar, matchAtoms, mcsMap, compileSmarts, profile, qedScore, aquaticAcute, predictHazard, GENOTOX_ALERTS, FP_BYTES };
   root.ChemCore = ChemCore;
   if (typeof module !== 'undefined' && module.exports) module.exports = ChemCore;
 })(typeof self !== 'undefined' ? self : globalThis);

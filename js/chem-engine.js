@@ -4,6 +4,7 @@
  *   ChemEngine.to3D(smiles|molblock, title)   → { molblock, energy, conformers, ms }
  *   ChemEngine.depict2D(smiles|molblock)       → 2B mol dosyası
  *   ChemEngine.descriptors(smiles|molblock)    → { mw, logP, tpsa, hbd, hba, ... }
+ *   ChemEngine.predict(smiles|molblock)        → { aquatic, bioaccum, genotox, admet, logS } (in silico tahmin)
  *   ChemEngine.substructure(query, max)        → { total, hits: [{ key }] }
  *   ChemEngine.similar(smiles|molblock, opts)  → { total, hits: [{ key, score }] }
  *   ChemEngine.matchAtoms(molblock, query)     → { matches, atoms: [atom sırası] }
@@ -81,6 +82,7 @@
     to3D: (input, title) => call('to3D', { input, title }),
     depict2D: (input) => call('depict2D', { input }),
     descriptors: (input) => call('descriptors', { input }),
+    predict: (input) => call('predict', { input }),
     substructure: (query, max = 300) => call('substructure', { query, max }),
     similar: (input, { top = 20, min = 0.3 } = {}) => call('similar', { input, top, min }),
     matchAtoms: (molblock, query) => call('matchAtoms', { molblock, query }),

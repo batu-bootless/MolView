@@ -1,3 +1,17 @@
+## MolView 0.22.0
+
+**Yeni: Tahmini zararlılık ve ADMET (in silico) — deneysel veri olmadan da ön değerlendirme**
+Bir madde için resmî listelerde kayıt bulunmasa bile, açık yapıdan **cihazda, çevrimdışı** çalışan, yayınlanmış ve şeffaf yöntemlerle bir ön zararlılık/ADMET tahmini üretilir. Veri cihazdan çıkmaz. Güvenlik kartının altında yeni **"Tahmini zararlılık ve ADMET (in silico)"** bölümü, küçük bir molekül açıldığında (SMILES'i varsa) görünür:
+
+- **Sucul toksisite (tahmini):** Nötr-organik temel narkoz denklemiyle (EPA ECOSAR yaklaşımı) balık 96 saatlik LC50 kestirimi ve buna karşılık gelen GHS/SEA **sucul akut 1/2/3** kategorisi. Uygulanabilirlik alanı dışındaki yapılarda (logKow > 5) sayı verilmez. Bu **temel (minimum) toksisitedir**; reaktif maddeler daha toksik olabilir.
+- **Biyobirikim (PBT ön-eleme):** logKow ≥ 4,5 için "olası biyobirikimli" bayrağı.
+- **Genotoksisite yapısal uyarıları:** Benigni-Bossa / ISS yöntemine dayanan doğrulanmış yapısal uyarı seti (aromatik nitro/amin, epoksit, Michael alıcısı, N-nitroso, hardal, açil/alkil halojenür, hidrazin, izosiyanat…), her biri kısa mekanizma açıklamasıyla.
+- **ADMET / fizikokimyasal:** Bağırsak emilimi (Egan), kan-beyin bariyeri sezgiseli, Lipinski/Veber uygunluğu ve sudaki çözünürlük (logS, ESOL).
+- **Toplu analiz tablosu:** Üç yeni sütun — sucul akut (tahmini), biyobirikim (tahmini), genotoks uyarı sayısı (tahmini) — ile yüzlerce molekül birlikte taranabilir.
+
+Tüm çıktılar **in silico tahmindir, tavsiye niteliğindedir**; uygulanabilirlik alanı sınırlıdır ve yetkili kişi deneysel veri ve güncel resmî listelerle doğrulamalıdır. Mevzuat beyanı için tek başına kullanılamaz. Yeni veri paketi yoktur; kurulum boyutu değişmez.
+
+### 0.21.0'deki yenilikler
 ## MolView 0.21.0
 
 **Açılış belirgin biçimde hızlandı — genişletilmiş kütüphane çok daha çabuk hazır**

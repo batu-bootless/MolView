@@ -20,7 +20,8 @@
   const CALC = [
     ['mw', 'MK', 1, 2], ['clogP', 'clogP', 1, 2], ['tpsa', 'TPSA', 1, 1], ['hbd', 'HBD', 1, 0], ['hba', 'HBA', 1, 0],
     ['rotb', 'DönB', 1, 0], ['arom', 'Ar.halka', 1, 0], ['fsp3', 'Fsp³', 1, 2], ['qed', 'QED', 1, 3], ['logS', 'logS', 1, 2],
-    ['lipinskiViol', 'Lipinski ihlal', 1, 0], ['alerts', 'Yapısal uyarı', 1, 0], ['pains', 'PAINS', 0, 0], ['ghs', 'Tehlike', 0, 0],
+    ['lipinskiViol', 'Lipinski ihlal', 1, 0], ['alerts', 'Yapısal uyarı', 1, 0], ['pains', 'PAINS', 0, 0],
+    ['aqAcute', 'Sucul akut (tahmini)', 0, 0], ['bioaccum', 'Biyobirikim (tahmini)', 0, 0], ['genotox', 'Genotoks uyarı (tahmini)', 1, 0], ['ghs', 'Tehlike', 0, 0],
   ];
 
   /* ---------- Ayrıştırıcılar ---------- */
@@ -263,6 +264,8 @@
       if (key.startsWith('src:')) return r.src[key.slice(4)] || '';
       if (key === 'ghs') return r.ghs || '';
       if (key === 'pains') return r.props ? (r.props.pains ? 'var' : '') : '';
+      if (key === 'bioaccum') return r.props ? (r.props.bioaccum ? 'var' : '') : '';
+      if (key === 'aqAcute') return r.props ? r.props.aqAcute || '' : '';
       return r.props ? r.props[key] : null;
     }
     const PRESETS = {
@@ -330,7 +333,15 @@
           let disp = v;
           if (dec && dec[2] && v != null && v !== '') disp = num(Number(v), dec[3]);
           const cls = key === 'smiles' ? ' mono small' : dec && dec[2] ? ' numeric' : '';
-          const warn = (key === 'pains' && v === 'var') || (key === 'alerts' && Number(v) > 0) || (key === 'lipinskiViol' && Number(v) > 1) ? ' warn' : '';
+          const warn =
+            (key === 'pains' && v === 'var') ||
+            (key === 'alerts' && Number(v) > 0) ||
+            (key === 'lipinskiViol' && Number(v) > 1) ||
+            (key === 'genotox' && Number(v) > 0) ||
+            (key === 'bioaccum' && v === 'var') ||
+            (key === 'aqAcute' && v)
+              ? ' warn'
+              : '';
           html += `<div class="tcell${cls}${warn}" title="${esc(disp)}">${esc(disp)}</div>`;
         }
         html += '</div>';

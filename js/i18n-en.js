@@ -201,6 +201,47 @@
     'Şirket bilgileri': 'Company details', 'Şirket adı': 'Company name', Adres: 'Address', Telefon: 'Phone', 'E-posta': 'E-mail',
     'Acil durum telefonu': 'Emergency phone', Logo: 'Logo', 'Logo seç…': 'Choose logo…', Kaldır: 'Remove',
     'Bu madde için sınıflandırma bilgisi bulunamadı.': 'No classification data was found for this substance.',
+    /* --- Tahmini zararlılık ve ADMET (in silico) --- */
+    'Tahmini zararlılık ve ADMET': 'Predicted hazard and ADMET',
+    'Sucul toksisite (tahmini)': 'Aquatic toxicity (predicted)',
+    'Biyobirikim (PBT ön-eleme)': 'Bioaccumulation (PBT screening)',
+    'Genotoksisite yapısal uyarıları': 'Genotoxicity structural alerts',
+    'ADMET / fizikokimyasal': 'ADMET / physicochemical',
+    'Olası biyobirikimli': 'Potentially bioaccumulative', 'Biyobirikim beklenmiyor': 'Bioaccumulation not expected',
+    'Eşik altı: sucul akut sınıflandırma öngörülmedi (>100 mg/L).': 'Below threshold: no aquatic acute classification predicted (>100 mg/L).',
+    'Uygulanabilirlik alanı dışı (logKow > 5); sucul tahmin verilmedi.': 'Outside applicability domain (logKow > 5); no aquatic prediction given.',
+    'Tahmini LC50 (balık, 96 s)': 'Predicted LC50 (fish, 96 h)', 'log Kow (hesaplanan)': 'log Kow (calculated)',
+    'Bağırsak emilimi (GI)': 'Intestinal absorption (GI)', 'Kan-beyin bariyeri': 'Blood–brain barrier',
+    'Lipinski ihlali': 'Lipinski violations', 'Veber (oral)': 'Veber (oral)', 'Sudaki çözünürlük (logS, ESOL)': 'Aqueous solubility (logS, ESOL)',
+    'Yüksek olasılık': 'High probability', 'Düşük olasılık': 'Low probability',
+    'Geçiş olası': 'Penetration likely', 'Geçiş düşük olasılık': 'Penetration unlikely',
+    'Kurallara uygun': 'Rule-compliant', 'Kurallara uygun değil': 'Not rule-compliant',
+    'Temel (minimum) narkoz tahminidir; reaktif/özgül etki mekanizması olan maddeler daha toksik olabilir.':
+      'A baseline (minimum) narcosis estimate; substances with reactive/specific modes of action may be more toxic.',
+    'Olası genotoksisite/kanserojenlik uyarısı; varlık/yokluk düzeyindedir, deneysel doğrulama (ör. Ames) gerektirir.':
+      'A possible genotoxicity/carcinogenicity alert; presence/absence level only, requires experimental confirmation (e.g. Ames).',
+    'Bilinen yapısal uyarı bulunamadı (uyarı yokluğu güvenli olduğu anlamına gelmez).':
+      'No known structural alert found (absence of an alert does not mean the substance is safe).',
+    'Bu değerler açık yapıdan, yayınlanmış ve şeffaf yöntemlerle bu bilgisayarda hesaplanmış in silico tahminlerdir; tavsiye niteliğindedir ve uygulanabilirlik alanı sınırlıdır. Yetkili kişi deneysel veri ve güncel resmî listelerle doğrulamalıdır; mevzuat beyanı için tek başına kullanılamaz.':
+      'These values are in silico predictions computed on this computer from the open structure using published, transparent methods; they are advisory and the applicability domain is limited. A competent person must confirm them against experimental data and current official lists; they cannot be used alone for a regulatory declaration.',
+    /* Genotoks uyarı adları */
+    'Aromatik nitro': 'Aromatic nitro', 'Aromatik amin': 'Aromatic amine', 'Aromatik hidroksilamin': 'Aromatic hydroxylamine',
+    'Aromatik nitroso': 'Aromatic nitroso', 'N-nitroso': 'N-nitroso', 'Azo': 'Azo', 'Epoksit': 'Epoxide', 'Aziridin': 'Aziridine',
+    'Alifatik aldehit': 'Aliphatic aldehyde', 'α,β-doymamış karbonil (Michael alıcısı)': 'α,β-unsaturated carbonyl (Michael acceptor)',
+    'Alkil halojenür': 'Alkyl halide', 'Benzilik halojenür': 'Benzylic halide', 'Açil halojenür': 'Acyl halide',
+    'Alkil sülfonat/sülfat esteri': 'Alkyl sulfonate/sulfate ester', 'N/S hardalı': 'N/S mustard', 'Hidrazin/hidrazit': 'Hydrazine/hydrazide',
+    'İzosiyanat/izotiyosiyanat': 'Isocyanate/isothiocyanate', 'Diazonyum': 'Diazonium',
+    /* Genotoks mekanizmalar */
+    'nitrorediksiyon → nitrenyum/eklenti': 'nitroreduction → nitrenium/adduct', 'N-hidroksilasyon → nitrenyum iyonu': 'N-hydroxylation → nitrenium ion',
+    'nitrenyum öncüsü': 'nitrenium precursor', 'amin/hidroksilamin ara ürünü': 'amine/hydroxylamine intermediate',
+    'α-hidroksilasyon → alkilleyici diazonyum': 'α-hydroxylation → alkylating diazonium', 'indirgenme → aromatik amin': 'reduction → aromatic amine',
+    'doğrudan DNA alkilleme': 'direct DNA alkylation', 'protein/DNA çapraz bağı': 'protein/DNA cross-link',
+    'nükleofil (DNA) ile kovalent katılma': 'covalent addition with a nucleophile (DNA)', 'doğrudan alkilleme': 'direct alkylation',
+    'kararlı karbokatyon → alkilleme': 'stable carbocation → alkylation', 'güçlü açilleyici': 'strong acylating agent', 'alkilleme': 'alkylation',
+    'çift alkilleyici → çapraz bağ': 'bis-alkylating → cross-link', 'radikal/diazonyum': 'radical/diazonium',
+    'protein karbamilleme': 'protein carbamoylation', 'alkilleyici/aril katyonu': 'alkylating/aryl cation',
+    /* Toplu tablo sütunları */
+    'Sucul akut (tahmini)': 'Aquatic acute (predicted)', 'Biyobirikim (tahmini)': 'Bioaccumulation (predicted)', 'Genotoks uyarı (tahmini)': 'Genotox alert (predicted)',
     Tablo: 'Table', 'İçe aktar…': 'Import…', 'Metinden ekle…': 'Add from text…', 'Özellikleri hesapla': 'Compute properties',
     'Süzgeç yok': 'No filter', 'Lipinski uyumlu (≤1 ihlal)': 'Lipinski compliant (≤1 violation)', 'Öncü benzeri (QED ≥ 0,5)': 'Lead-like (QED ≥ 0.5)',
     'PAINS uyarısı yok': 'No PAINS alert', 'Yapısal uyarı yok': 'No structural alert', 'Dışa aktar…': 'Export…', Temizle: 'Clear',
@@ -324,6 +365,8 @@
 
   // Kalıplar: sırayla uygulanır (yalnızca birebir eşleşme yoksa)
   const subs = [
+    [/^Sucul akut (\d)$/, 'Aquatic acute $1'],
+    [/^Akut (\d)$/, 'Acute $1'],
     [/^(.+) \((genişletilmiş)\)( \(([^)]+)\))?$/, (m, base, _g, rng) => `${exact[base] || base} (extended)${rng || ''}`],
     [/^Diğer ve deneysel ilaçlar · (.+)$/, (m, rest) => `Other and experimental drugs · ${exact[rest] || rest}`],
     [/^([\d.,]+) yapı$/, '$1 structures'],

@@ -484,6 +484,7 @@
     els.info.innerHTML = html;
     fillDescriptors();
     renderSafety();
+    renderPredict();
     renderAnalytics();
   }
 
@@ -698,6 +699,77 @@
         .join('')}</div></div>`);
     }
     body.innerHTML = chunks.join('') || '<p class="note">Bu madde için sınıflandırma bilgisi bulunamadı.</p>';
+  }
+
+  /* ---------- Tahmini zararlılık ve ADMET (in silico) ----------
+   * Açık küçük molekülün yapısından (SMILES/SDF) yayınlanmış, şeffaf QSAR/kural yöntemleriyle
+   * tahmin üretir; deneysel güvenlik kaydı olmasa da gösterilir. Tüm çıktılar tavsiye niteliğindedir. */
+  async function renderPredict() {
+    const card = $('#predict-card');
+    if (!card) return;
+    const input = chemInput();
+    if (!Engine || !input || !current || current.info.isMacro) {
+      card.hidden = true;
+      return;
+    }
+    const entry = current.entry;
+    let r;
+    try {
+      r = await Engine.predict(input);
+    } catch {
+      if (current && current.entry === entry) card.hidden = true;
+      return;
+    }
+    if (!current || current.entry !== entry) return; // başka molekül açıldı
+    if (!r) {
+      card.hidden = true;
+      return;
+    }
+    card.hidden = false;
+    const chunks = [];
+
+    // 1) Sucul toksisite (tahmini) — EPA ECOSAR temel narkoz + GHS/SEA sucul akut
+    const aq = r.aquatic;
+    const aqBadge = aq.ghsAcute
+      ? `<span class="reg-badge ${aq.ghsAcute === 1 ? 'cmr' : 'rest'}" title="GHS/SEA sucul akut tehlike kategorisi">Sucul akut ${aq.ghsAcute}</span>`
+      : aq.inDomain
+        ? '<span class="muted">Eşik altı: sucul akut sınıflandırma öngörülmedi (>100 mg/L).</span>'
+        : '<span class="muted">Uygulanabilirlik alanı dışı (logKow > 5); sucul tahmin verilmedi.</span>';
+    const aqFacts = aq.inDomain ? `<dl class="props">${prop('Tahmini LC50 (balık, 96 s)', `~${num(aq.lc50mgL, aq.lc50mgL < 10 ? 2 : 0)} mg/L`)}</dl>` : '';
+    chunks.push(
+      `<div class="hp-block"><div class="block-label">Sucul toksisite (tahmini)</div><div class="reg-badges">${aqBadge}</div>${aqFacts}<p class="note">Temel (minimum) narkoz tahminidir; reaktif/özgül etki mekanizması olan maddeler daha toksik olabilir.</p></div>`,
+    );
+
+    // 2) Biyobirikim (PBT ön-eleme)
+    const b = r.bioaccum;
+    const bBadge = b.flag
+      ? '<span class="reg-badge cmr" title="PBT ön-eleme: logKow ≥ 4,5">Olası biyobirikimli</span>'
+      : '<span class="reg-badge reg">Biyobirikim beklenmiyor</span>';
+    chunks.push(`<div class="hp-block"><div class="block-label">Biyobirikim (PBT ön-eleme)</div><div class="reg-badges">${bBadge}</div><dl class="props">${prop('log Kow (hesaplanan)', num(b.logKow, 2))}</dl></div>`);
+
+    // 3) Genotoksisite yapısal uyarıları (Benigni-Bossa / ISS)
+    if (r.genotox.length) {
+      chunks.push(
+        `<div class="hp-block"><div class="block-label">Genotoksisite yapısal uyarıları <span class="muted">(${r.genotox.length})</span></div><ul class="hp-list">${r.genotox
+          .map((g) => `<li><span class="hp-code">${esc(g.n)}</span> ${esc(g.mech)}</li>`)
+          .join('')}</ul><p class="note">Olası genotoksisite/kanserojenlik uyarısı; varlık/yokluk düzeyindedir, deneysel doğrulama (ör. Ames) gerektirir.</p></div>`,
+      );
+    } else {
+      chunks.push('<div class="hp-block"><div class="block-label">Genotoksisite yapısal uyarıları</div><p class="note">Bilinen yapısal uyarı bulunamadı (uyarı yokluğu güvenli olduğu anlamına gelmez).</p></div>');
+    }
+
+    // 4) ADMET / fizikokimyasal (kural tabanlı)
+    const a = r.admet;
+    const admetFacts = [
+      ['Bağırsak emilimi (GI)', a.giHigh ? 'Yüksek olasılık' : 'Düşük olasılık'],
+      ['Kan-beyin bariyeri', a.bbb ? 'Geçiş olası' : 'Geçiş düşük olasılık'],
+      ['Lipinski ihlali', `${a.lipinskiViol} / 4`],
+      ['Veber (oral)', a.veberOk ? 'Kurallara uygun' : 'Kurallara uygun değil'],
+      ['Sudaki çözünürlük (logS, ESOL)', num(r.logS, 2)],
+    ];
+    chunks.push(`<div class="hp-block"><div class="block-label">ADMET / fizikokimyasal</div><dl class="props">${admetFacts.map(([k, v]) => prop(k, v)).join('')}</dl></div>`);
+
+    $('#predict-body').innerHTML = chunks.join('');
   }
 
   async function loadSafety() {
@@ -3589,6 +3661,9 @@
     ['HMDB, DrugBank', 'Kütüphanedeki biyokimya ve ilaç seçkisi için başvuru kaynakları (yalnızca kimlik eşleme).', 'https://hmdb.ca/'],
     ['GHS sınıflandırması ve mevzuat verisi', 'Güvenlik ve mevzuat modülündeki GHS etiket öğeleri, SVHC/Ek XVII durumu, UN numarası ve reaktif grup bilgileri kamuya açık kaynaklardan (uyumlaştırılmış CLP sınıflandırması, Avrupa Kimyasallar Ajansı bildirimleri, Tehlikeli Maddeler Veri Bankası, CAMEO) PubChem üzerinden derlenmiştir; bilgi amaçlıdır.', 'https://pubchem.ncbi.nlm.nih.gov/'],
     ['Türkçe zararlılık (H) ve önlem (P) ifadeleri', 'SEA Yönetmeliği (Maddelerin ve Karışımların Sınıflandırılması, Etiketlenmesi ve Ambalajlanması) terminolojisine göre hazırlanmıştır; resmî metinle doğrulanmalıdır.', 'https://www.mevzuat.gov.tr/'],
+    ['Sucul toksisite tahmini yöntemi (ECOSAR)', 'Tahmini zararlılık modülündeki sucul akut toksisite, EPA ECOSAR nötr-organik temel narkoz yaklaşımına dayanır; yöntem kamuya açıktır. Çıktılar in silico tahmindir ve bağlayıcı değildir.', 'https://www.epa.gov/tsca-screening-tools/ecological-structure-activity-relationships-ecosar-predictive-model'],
+    ['Sucul akut tehlike eşikleri (GHS/SEA)', 'LC50/EC50 → sucul akut 1/2/3 kategori eşikleri BM GHS ve SEA Yönetmeliği uyumlaştırılmış ölçütlerine göredir.', 'https://unece.org/about-ghs'],
+    ['Genotoksisite yapısal uyarıları (Benigni-Bossa / ISS)', 'Genotoksisite/kanserojenlik yapısal uyarı setinin (SMARTS) temeli Benigni-Bossa / ISS yöntemidir; yayınlanmış ve kamuya açıktır. Yalnızca varlık/yokluk düzeyinde uyarıdır, deneysel doğrulama gerektirir.', 'https://doi.org/10.1021/cr200169a'],
   ];
   let licensesCache = null;
   async function openLicenses() {
