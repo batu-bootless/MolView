@@ -14,6 +14,7 @@
 ;    eski sürümün kaldırıcısı da kurulum programını kapatıp yarım kurulum bırakıyordu.
 ; 4) Eski sürümün kaldırıcısı, kurulum başka sürücüdeyse dosyaları C:'deki geçici klasöre taşımak yerine
 ;    kurulum sürücüsündeki bir geçici klasör kullanır (C: doluyken kaldırma yarıda kalmasın).
+; 5) Uygulama içinden güncellemede kurulum bitince "Son" sayfası beklenmez: MolView kendiliğinden açılır.
 
 !ifndef BUILD_UNINSTALLER
   Var molOrigPluginsDir
@@ -271,4 +272,29 @@
       Pop $0
     ${endIf}
   ${endIf}
+!macroend
+
+; Bitiş sayfası: elle kurulumda "MolView'u çalıştır" seçeneğiyle her zamanki gibi; uygulama içinden
+; güncellemede (--updated) sayfa atlanır ve MolView hemen yeniden açılır.
+!macro customFinishPage
+  Function StartApp
+    ${if} ${isUpdated}
+      StrCpy $1 "--updated"
+    ${else}
+      StrCpy $1 ""
+    ${endif}
+    ${StdUtils.ExecShellAsUser} $0 "$launchLink" "open" "$1"
+  FunctionEnd
+
+  Function molFinishPre
+    ${if} ${isUpdated}
+      Call StartApp
+      Abort
+    ${endif}
+  FunctionEnd
+
+  !define MUI_FINISHPAGE_RUN
+  !define MUI_FINISHPAGE_RUN_FUNCTION "StartApp"
+  !define MUI_PAGE_CUSTOMFUNCTION_PRE molFinishPre
+  !insertmacro MUI_PAGE_FINISH
 !macroend

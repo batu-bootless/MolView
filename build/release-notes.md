@@ -1,3 +1,10 @@
+## MolView 0.32.3
+
+**Uygulama içinden güncelleme baştan sona kendiliğinden**
+- "Yeniden başlat ve güncelle" dendiğinde MolView kapanıyor, kurulum penceresinde ilerleme görünüyor ve kurulum bitince MolView **kendiliğinden yeniden açılıyor**. Artık "Son" düğmesine basmak gerekmiyor.
+- Güncelleme onay iletisi ne olacağını açıkça yazıyor: kapanış, kurulum, yeniden açılış (1–2 dakika). Projeler ve ayarlar korunuyor.
+- 0.32.1 ve sonrasından yapılan güncellemelerde kurulum programı kendisini kapatmıyor ve eski sürüm sorunsuz kaldırılıyor (0.32.1'deki düzeltme).
+
 ## MolView 0.32.2
 
 **İnternetli kipte yanıtlar çok daha hızlı**

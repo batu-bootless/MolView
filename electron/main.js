@@ -360,7 +360,9 @@ function checkForUpdates(manual) {
         cancelId: 1,
         title: isEn() ? 'Update ready' : 'Güncelleme hazır',
         message: isEn() ? `MolView ${i.version} has been downloaded.` : `MolView ${i.version} indirildi.`,
-        detail: isEn() ? 'It will be installed when you restart (or the next time you close MolView).' : 'Yeniden başlattığınızda (ya da MolView’i bir sonraki kapatışınızda) kurulur.',
+        detail: isEn()
+          ? 'MolView will close, the update will be installed and MolView will open again by itself (this can take 1–2 minutes). Your projects and settings are kept. If you choose Later, it is installed the next time you close MolView.'
+          : 'MolView kapanır, güncelleme kurulur ve MolView kendiliğinden yeniden açılır (1–2 dakika sürebilir). Projeleriniz ve ayarlarınız korunur. "Sonra" derseniz MolView’i bir sonraki kapatışınızda kurulur.',
       });
       if (r.response === 0) {
         forceClose = true;
