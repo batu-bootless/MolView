@@ -503,6 +503,7 @@
     [/^Etkin model: (.+)\.$/, (m, n) => `Active model: ${exact[n] || n}.`],
     [/^(\d+) proje, (\d+) metin parçası dizinlendi(?: \((\d+) parça anlamsal aramaya hazır\))?\.$/, (m, a, b, c) => `${a} projects, ${b} text chunks indexed${c ? ` (${c} ready for semantic search)` : ''}.`],
     [/^İndirme başarısız: (.+)$/, 'Download failed: $1'],
+    [/^Bağlantı koptu, kaldığı yerden yeniden deneniyor \((\d+)\/(\d+)\)…$/, 'Connection lost, resuming from where it stopped ($1/$2)…'],
     [/^Mol başlatılamadı: (.+)$/, 'Could not start Mol: $1'],
     [/^Asistan başlatılamadı: (.+)$/, 'Could not start the assistant: $1'],
     [/^Dizinlenemedi: (.+)$/, 'Could not index: $1'],

@@ -10,11 +10,35 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 
 const PROGRESS_MS = 250;
+const STALL_MS = 45000; // bu süre veri gelmezse bağlantı takılmış sayılır
+const BACKOFF_S = [2, 5, 10, 20, 30, 30, 60, 60]; // yeniden deneme bekleme süreleri (kaldığı yerden sürer)
 
 function abortError() {
   const e = new Error('İndirme durduruldu');
   e.name = 'AbortError';
   return e;
+}
+
+// Yeniden denenmeyecek hatalar (doğrulama, boyut, istemci hatası)
+function fatal(msg) {
+  const e = new Error(msg);
+  e.fatal = true;
+  return e;
+}
+
+// promise'i süre sınırı ve iptal ile yarıştır (takılan bağlantıda sonsuza dek beklenmesin)
+function guard(promise, { ms, signal, onTimeout }) {
+  return new Promise((resolve, reject) => {
+    let t = null;
+    const cleanup = () => { if (t) clearTimeout(t); if (signal) signal.removeEventListener('abort', onAbort); };
+    const onAbort = () => { cleanup(); reject(abortError()); };
+    if (signal) {
+      if (signal.aborted) { reject(abortError()); return; }
+      signal.addEventListener('abort', onAbort, { once: true });
+    }
+    if (ms) t = setTimeout(() => { cleanup(); if (onTimeout) onTimeout(); reject(new Error('Bağlantı yanıt vermiyor (veri gelmedi)')); }, ms);
+    promise.then((v) => { cleanup(); resolve(v); }, (e) => { cleanup(); reject(e); });
+  });
 }
 
 // Var olan dosyanın (yarım indirme) özetini akışla hesapla; hash nesnesini döndür
@@ -41,7 +65,7 @@ async function hashExisting(file, hash, { signal, onProgress, total } = {}) {
  * url → dest. { size, sha256, fetch, signal, onProgress({phase:'download'|'verify', done, total, speed}) }
  * Dönüş: dest. Hata: boyut/özet uyuşmazlığı, ağ hatası, AbortError.
  */
-async function download(url, dest, { size, sha256, fetch: fetchImpl = globalThis.fetch, signal, onProgress } = {}) {
+async function download(url, dest, { size, sha256, fetch: fetchImpl = globalThis.fetch, signal, onProgress, stallMs = STALL_MS } = {}) {
   if (typeof fetchImpl !== 'function') throw new Error('İndirme için ağ işlevi yok');
   await fsp.mkdir(path.dirname(dest), { recursive: true });
   const part = `${dest}.part`;
@@ -56,14 +80,31 @@ async function download(url, dest, { size, sha256, fetch: fetchImpl = globalThis
 
   if (!size || have < size) {
     const headers = have > 0 ? { Range: `bytes=${have}-` } : {};
-    const res = await fetchImpl(url, { headers, signal, redirect: 'follow' });
+    // İç iptal: dış iptal ya da takılma bekçisi isteği keser
+    const inner = new AbortController();
+    const onOuter = () => inner.abort();
+    if (signal) { if (signal.aborted) throw abortError(); signal.addEventListener('abort', onOuter, { once: true }); }
+    const res = await guard(fetchImpl(url, { headers, signal: inner.signal, redirect: 'follow' }), { ms: stallMs, signal, onTimeout: () => inner.abort() })
+      .catch((e) => { if (signal) signal.removeEventListener('abort', onOuter); throw e; });
     if (have > 0 && res.status === 200) {
       // Sunucu kaldığı yerden vermedi: baştan başla
+      if (signal) signal.removeEventListener('abort', onOuter);
+      inner.abort();
       await fsp.rm(part, { force: true });
-      return download(url, dest, { size, sha256, fetch: fetchImpl, signal, onProgress });
+      return download(url, dest, { size, sha256, fetch: fetchImpl, signal, onProgress, stallMs });
     }
-    if (!(res.status === 200 || res.status === 206)) throw new Error(`Sunucu yanıtı: ${res.status}`);
-    if (!res.body) throw new Error('Boş yanıt');
+    if (res.status === 416 && have > 0) {
+      // Yarım dosya sunucudakinden farklı/büyük: baştan
+      if (signal) signal.removeEventListener('abort', onOuter);
+      await fsp.rm(part, { force: true });
+      throw new Error('Yarım dosya geçersizdi; baştan indirilecek');
+    }
+    if (!(res.status === 200 || res.status === 206)) {
+      if (signal) signal.removeEventListener('abort', onOuter);
+      const msg = `Sunucu yanıtı: ${res.status}`;
+      throw res.status >= 400 && res.status < 500 && res.status !== 408 && res.status !== 429 ? fatal(msg) : new Error(msg);
+    }
+    if (!res.body) { if (signal) signal.removeEventListener('abort', onOuter); throw new Error('Boş yanıt'); }
     const out = fs.createWriteStream(part, { flags: have > 0 ? 'a' : 'w' });
     const outDone = new Promise((resolve, reject) => { out.on('finish', resolve); out.on('error', reject); });
     let done = have;
@@ -75,12 +116,12 @@ async function download(url, dest, { size, sha256, fetch: fetchImpl = globalThis
     try {
       for (;;) {
         if (signal && signal.aborted) throw abortError();
-        const { value, done: end } = await reader.read();
+        const { value, done: end } = await guard(reader.read(), { ms: stallMs, signal, onTimeout: () => inner.abort() });
         if (end) break;
         const buf = Buffer.from(value.buffer, value.byteOffset, value.byteLength);
         hash.update(buf);
         done += buf.length;
-        if (size && done > size) throw new Error('Dosya beklenenden büyük');
+        if (size && done > size) throw fatal('Dosya beklenenden büyük');
         if (!out.write(buf)) await new Promise((r) => out.once('drain', r));
         const now = Date.now();
         if (now - last > PROGRESS_MS) {
@@ -91,25 +132,57 @@ async function download(url, dest, { size, sha256, fetch: fetchImpl = globalThis
         }
       }
     } catch (e) {
-      try { reader.cancel(); } catch { /* yoksay */ }
+      try { reader.cancel().catch(() => {}); } catch { /* yoksay */ }
+      inner.abort();
       out.end();
       await outDone.catch(() => {});
       if (signal && signal.aborted) throw abortError();
       throw e;
+    } finally {
+      if (signal) signal.removeEventListener('abort', onOuter);
     }
     out.end();
     await outDone;
+    void res; // yanıt nesnesi akış bitene dek canlı kalsın (çöp toplayıcı ağ akışını erken kapatmasın)
     have = done;
   }
-  if (size && have !== size) throw new Error(`Dosya boyutu uyuşmuyor (${have} / ${size} bayt)`);
+  if (size && have !== size) throw new Error(`Dosya eksik indi (${have} / ${size} bayt)`);
   const hex = hash.digest('hex');
   if (sha256 && hex !== sha256) {
     await fsp.rm(part, { force: true });
-    throw new Error('Dosya doğrulanamadı (SHA-256 uyuşmuyor); bozuk indirme silindi, yeniden deneyin.');
+    throw fatal('Dosya doğrulanamadı (SHA-256 uyuşmuyor); bozuk indirme silindi, yeniden deneyin.');
   }
   await fsp.rename(part, dest);
   if (onProgress) onProgress({ phase: 'done', done: have, total: size || have });
   return dest;
+}
+
+// İptal edilebilir bekleme
+function sleep(ms, signal) {
+  return new Promise((resolve, reject) => {
+    if (signal && signal.aborted) { reject(abortError()); return; }
+    const t = setTimeout(() => { if (signal) signal.removeEventListener('abort', onAbort); resolve(); }, ms);
+    const onAbort = () => { clearTimeout(t); reject(abortError()); };
+    if (signal) signal.addEventListener('abort', onAbort, { once: true });
+  });
+}
+
+/**
+ * download() + bağlantı koparsa / takılırsa kaldığı yerden otomatik yeniden deneme.
+ * onProgress ayrıca {phase:'retry', attempt, max, wait, message} alır.
+ */
+async function downloadWithRetry(url, dest, opts = {}) {
+  const backoff = opts.backoff || BACKOFF_S;
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await download(url, dest, opts);
+    } catch (e) {
+      if (e.name === 'AbortError' || e.fatal || attempt >= backoff.length) throw e;
+      const wait = backoff[attempt];
+      if (opts.onProgress) opts.onProgress({ phase: 'retry', attempt: attempt + 1, max: backoff.length, wait, message: String(e.message || e) });
+      await sleep(wait * 1000, opts.signal);
+    }
+  }
 }
 
 // GGUF dosyası mı? (ilk 4 bayt "GGUF")
@@ -169,4 +242,4 @@ async function importFile(src, dir, { match, signal, onProgress } = {}) {
   }
 }
 
-module.exports = { download, importFile, isGguf };
+module.exports = { download, downloadWithRetry, importFile, isGguf };

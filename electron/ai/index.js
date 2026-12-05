@@ -10,7 +10,7 @@ const fsp = require('node:fs/promises');
 const os = require('node:os');
 const { fork } = require('node:child_process');
 const catalog = require('./catalog');
-const { download, importFile } = require('./download');
+const { downloadWithRetry, importFile } = require('./download');
 const { DocIndex } = require('./docindex');
 const { SYSTEM, TOOLS, MAIN_TOOLS, userMessage } = require('./prompt');
 
@@ -224,7 +224,7 @@ function register({ ipcMain, app, utilityProcess, net, dialog, getWin, getSettin
   }
 
   /* ---------- IPC ---------- */
-  const downloads = new Map(); // id → AbortController
+  const downloads = new Map(); // id → { ac: AbortController, promise } (arka plandaki indirme)
 
   ipcMain.handle('ai:info', () => {
     const e = entries();
@@ -256,29 +256,39 @@ function register({ ipcMain, app, utilityProcess, net, dialog, getWin, getSettin
     return hw;
   });
 
-  ipcMain.handle('ai:download', async (_e, id) => {
+  // İndirme arka planda yürür (dakikalar–saatler sürebilir): çağrı hemen döner, ilerleme ve sonuç
+  // 'ai:progress' olaylarıyla gelir ({phase:'end', ok|cancelled|error}). Uzun süre açık kalan bir IPC
+  // çağrısı, bağlantı takılıp nesneler çöp toplanınca "reply was never sent" hatasıyla bitiyordu.
+  ipcMain.handle('ai:download', (_e, id) => {
     const e = entryById(id);
     if (!e) throw new Error('Bilinmeyen model');
     if (downloads.has(id)) return { busy: true };
     if (installed(e)) return { ok: true, already: true };
     const ac = new AbortController();
-    downloads.set(id, ac);
-    try {
-      await download(e.url, fileOf(e), {
-        size: e.size, sha256: e.sha256, signal: ac.signal,
-        fetch: (u, o) => net.fetch(u, o),
-        onProgress: (p) => send('ai:progress', { id, ...p }),
-      });
-      return { ok: true };
-    } catch (err) {
-      if (err.name === 'AbortError') return { cancelled: true };
-      throw err;
-    } finally {
-      downloads.delete(id);
-    }
+    const job = { ac, promise: null };
+    downloads.set(id, job);
+    job.promise = (async () => {
+      try {
+        await downloadWithRetry(e.url, fileOf(e), {
+          size: e.size, sha256: e.sha256, signal: ac.signal,
+          fetch: (u, o) => net.fetch(u, o),
+          onProgress: (p) => send('ai:progress', { id, ...p }),
+        });
+        send('ai:progress', { id, phase: 'end', ok: true });
+      } catch (err) {
+        if (err.name === 'AbortError') send('ai:progress', { id, phase: 'end', cancelled: true });
+        else {
+          log.warn(`[asistan] indirme başarısız (${id}): ${err.message}`);
+          send('ai:progress', { id, phase: 'end', error: String(err.message || err) });
+        }
+      } finally {
+        downloads.delete(id);
+      }
+    })();
+    return { started: true };
   });
 
-  ipcMain.handle('ai:cancel', (_e, id) => { const ac = downloads.get(id); if (ac) ac.abort(); return true; });
+  ipcMain.handle('ai:cancel', (_e, id) => { const j = downloads.get(id); if (j) j.ac.abort(); return true; });
 
   ipcMain.handle('ai:import', async () => {
     const w = getWin();
@@ -353,7 +363,7 @@ function register({ ipcMain, app, utilityProcess, net, dialog, getWin, getSettin
     return r;
   });
 
-  app.on('before-quit', () => { if (proc) { try { proc.kill(); } catch { /* yoksay */ } proc = null; } });
+  app.on('before-quit', () => { for (const j of downloads.values()) j.ac.abort(); if (proc) { try { proc.kill(); } catch { /* yoksay */ } proc = null; } });
 }
 
 module.exports = { register };

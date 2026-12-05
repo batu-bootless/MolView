@@ -1,3 +1,13 @@
+## MolView 0.29.1
+
+**Mol: model indirme hatası düzeltildi**
+- İndirme sırasında görülen "İndirme başarısız: … reply was never sent" hatası giderildi. Sorun, bağlantı yarıda takıldığında (veri gelmeyi kesip açık kaldığında) indirmenin sonsuza dek beklemesiydi.
+- **Takılma bekçisi:** 45 saniye boyunca veri gelmezse bağlantı kesilir.
+- **Otomatik yeniden deneme:** Bağlantı koparsa ya da takılırsa indirme kendiliğinden ve **kaldığı yerden** sürer. En fazla 8 kez denenir, aralar giderek uzar. Bu sırada "Bağlantı koptu, kaldığı yerden yeniden deneniyor (1/8)…" yazısı görünür.
+- **Durdur** düğmesi bağlantı takılıyken de hemen çalışır. Yarım dosya saklanır; yeniden **İndir** dendiğinde kaldığı yerden devam eder.
+- İndirme artık arka planda yürür. Mol penceresini kapatıp açsanız da ilerleme kaybolmaz.
+
+### 0.29.0'daki yenilikler
 ## MolView 0.29.0
 
 **Mol: bilgisayarınızda, internetsiz çalışan yapay zekâ**

@@ -176,6 +176,8 @@
     if (b) b.dataset.empty = String(!$('#as-input', panel).value.trim());
   }
 
+  const cleanErr = (err) => String((err && err.message) || err).replace(/^Error invoking remote method '[^']+': (Error: )?/, '');
+
   const hasModel = () => !!(info && info.tiers.some((t) => t.installed));
 
   function show(v) {
@@ -207,7 +209,12 @@
   }
   function progressHTML(id) {
     const p = progress[id];
-    if (!p || !p.total) return '';
+    if (!p) return '';
+    if (p.phase === 'retry') {
+      return `<div class="as-prog"><span style="width:${p.total ? Math.min(100, Math.floor((p.done / p.total) * 100)) : 0}%"></span></div>
+      <div class="as-prog-text as-prog-retry">Bağlantı koptu, kaldığı yerden yeniden deneniyor (${p.attempt}/${p.max})…</div>`;
+    }
+    if (!p.total) return '';
     const pct = Math.min(100, Math.floor((p.done / p.total) * 100));
     const phase = p.phase === 'verify' ? 'Doğrulanıyor' : p.phase === 'import' ? 'İçe aktarılıyor' : 'İndiriliyor';
     const sp = p.speed ? ` · ${fmtMB(p.speed)}/sn` : '';
@@ -268,16 +275,16 @@
     const id = b.dataset.id;
     switch (b.dataset.act) {
       case 'download': {
+        // İndirme arka planda yürür; sonuç onProgress'e {phase:'end'} olarak gelir
         b.disabled = true;
         progress[id] = { done: 0, total: 1, phase: 'download' };
-        refresh().then(renderSetup);
         try {
           const r = await ai.download(id);
-          if (r && r.ok) toast('Model indirildi ve doğrulandı.');
+          if (r && r.already) delete progress[id];
         } catch (err) {
-          toast(`İndirme başarısız: ${err.message || err}`, 'error');
+          delete progress[id];
+          toast(`İndirme başarısız: ${cleanErr(err)}`, 'error');
         }
-        delete progress[id];
         await refresh();
         if (view === 'setup') renderSetup();
         break;
@@ -295,7 +302,7 @@
           const r = await ai.importModel();
           if (r && r.id) toast('Model içe aktarıldı ve doğrulandı.');
         } catch (err) {
-          toast(String(err.message || err).replace(/^Error invoking remote method '[^']+': (Error: )?/, ''), 'error');
+          toast(cleanErr(err), 'error');
         }
         delete progress.import;
         await refresh();
@@ -592,9 +599,20 @@
     }
   }
 
+  async function onDownloadEnd(p) {
+    delete progress[p.id];
+    if (p.ok) toast('Model indirildi ve doğrulandı.');
+    else if (p.error) toast(`İndirme başarısız: ${p.error}`, 'error');
+    await refresh();
+    if (view === 'setup' && panel) renderSetup();
+  }
+
   function onProgress(p) {
     if (!p) return;
-    if (p.phase === 'done') delete progress[p.id]; else progress[p.id] = p;
+    if (p.phase === 'end') { onDownloadEnd(p); return; }
+    if (p.phase === 'done') delete progress[p.id];
+    else if (p.phase === 'retry') progress[p.id] = { ...(progress[p.id] || {}), ...p };
+    else progress[p.id] = p;
     if (view !== 'setup' || !panel) return;
     const card = p.id === 'import' ? $('.as-import', panel) : $(`[data-tier="${p.id}"]`, panel) || (p.id === (info && info.embed.id) ? $('.as-embed', panel) : null);
     if (!card) { renderSetup(); return; }

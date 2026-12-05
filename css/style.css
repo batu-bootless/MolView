@@ -1796,6 +1796,7 @@ button.ws-report-chip:hover { background: #e9e1fa; border-color: #cdbcf0; }
 .as-prog { height: 6px; border-radius: 3px; background: var(--ink-3); overflow: hidden; margin-top: 8px; }
 .as-prog span { display: block; height: 100%; background: var(--accent); transition: width 0.25s; }
 .as-prog-text { font: 11px var(--font-mono); color: var(--muted); margin-top: 4px; }
+.as-prog-text.as-prog-retry { color: var(--warn); font-family: var(--font-body); }
 .as-import { border-top: 1px dashed var(--line); padding-top: 12px; font-size: 12.5px; }
 .as-import p { margin: 0 0 8px; line-height: 1.5; }
 .as-setup-go { margin-top: 14px; display: flex; justify-content: flex-end; }

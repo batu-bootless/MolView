@@ -12,7 +12,7 @@ const http = require('http');
 const crypto = require('crypto');
 
 const catalog = require('../../electron/ai/catalog');
-const { download, importFile, isGguf } = require('../../electron/ai/download');
+const { download, downloadWithRetry, importFile, isGguf } = require('../../electron/ai/download');
 const { DocIndex, tokenize, fold, htmlSections, splitText, projectChunks, cosine } = require('../../electron/ai/docindex');
 const { TOOLS, MAIN_TOOLS, userMessage, SYSTEM } = require('../../electron/ai/prompt');
 
@@ -56,6 +56,7 @@ describe('indirme ve içe aktarma', () => {
   let server;
   let base;
   let ignoreRange = false;
+  let stallFirst = 0; // >0: bu kadar bağlantı yarıda takılır (veri kesilir, bağlantı açık kalır)
   const files = path.join(tmp, 'srv');
   const blob = Buffer.concat([Buffer.from('GGUF'), crypto.randomBytes(600 * 1024)]);
   const sha = crypto.createHash('sha256').update(blob).digest('hex');
@@ -68,6 +69,14 @@ describe('indirme ve içe aktarma', () => {
         if (!fs.existsSync(f)) { res.writeHead(404); res.end(); return; }
         const buf = fs.readFileSync(f);
         const m = /bytes=(\d+)-/.exec(req.headers.range || '');
+        if (stallFirst > 0) {
+          stallFirst--;
+          const s = m ? Number(m[1]) : 0;
+          res.writeHead(m ? 206 : 200, { 'Content-Length': buf.length - s, ...(m ? { 'Content-Range': `bytes ${s}-${buf.length - 1}/${buf.length}` } : {}) });
+          res.write(buf.subarray(s, s + 150 * 1024)); // biraz veri, sonra sessizlik
+          req.socket.setTimeout(0);
+          return;
+        }
         if (m && !ignoreRange) {
           const s = Number(m[1]);
           res.writeHead(206, { 'Content-Length': buf.length - s, 'Content-Range': `bytes ${s}-${buf.length - 1}/${buf.length}` });
@@ -132,6 +141,45 @@ describe('indirme ve içe aktarma', () => {
     ac.abort();
     await assert.rejects(download(`${base}/m.gguf`, dest, { size: blob.length, sha256: sha, signal: ac.signal }), (e) => e.name === 'AbortError');
     assert.ok(!fs.existsSync(dest));
+  });
+
+  it('bağlantı takılırsa bekçi keser; kaldığı yerden yeniden denenip tamamlanır', async () => {
+    const dest = path.join(tmp, 'd7', 'm.gguf');
+    stallFirst = 2;
+    const retries = [];
+    const ranges = [];
+    const spy = (url, opt) => { ranges.push(opt.headers.Range || 'yok'); return fetch(url, opt); };
+    await downloadWithRetry(`${base}/m.gguf`, dest, {
+      size: blob.length, sha256: sha, fetch: spy, stallMs: 400, backoff: [0.05, 0.05, 0.05],
+      onProgress: (p) => { if (p.phase === 'retry') retries.push(p.attempt); },
+    });
+    assert.deepEqual(retries, [1, 2]);
+    assert.equal(ranges[0], 'yok');
+    assert.match(ranges[1], /^bytes=\d+-$/, 'ikinci deneme kaldığı yerden');
+    assert.ok(Number(ranges[2].match(/\d+/)[0]) > Number(ranges[1].match(/\d+/)[0]), 'her denemede ilerler');
+    assert.ok(fs.readFileSync(dest).equals(blob));
+  });
+
+  it('takılı bağlantıda Durdur hemen etki eder', async () => {
+    const dest = path.join(tmp, 'd8', 'm.gguf');
+    stallFirst = 1;
+    const ac = new AbortController();
+    setTimeout(() => ac.abort(), 300);
+    const t0 = Date.now();
+    await assert.rejects(downloadWithRetry(`${base}/m.gguf`, dest, { size: blob.length, sha256: sha, signal: ac.signal, stallMs: 60000 }), (e) => e.name === 'AbortError');
+    assert.ok(Date.now() - t0 < 5000, 'beklemeden durur');
+    assert.ok(fs.existsSync(`${dest}.part`), 'yarım dosya sonraki sürdürme için kalır');
+    stallFirst = 0;
+  });
+
+  it('doğrulama hatası yeniden denenmez', async () => {
+    const dest = path.join(tmp, 'd9', 'm.gguf');
+    let calls = 0;
+    const spy = (url, opt) => { calls++; return fetch(url, opt); };
+    await assert.rejects(downloadWithRetry(`${base}/m.gguf`, dest, { size: blob.length, sha256: 'e'.repeat(64), fetch: spy, backoff: [0.01, 0.01] }), /doğrulanamadı/);
+    assert.equal(calls, 1);
+    await assert.rejects(downloadWithRetry(`${base}/yok.gguf`, dest, { size: blob.length, sha256: sha, fetch: spy, backoff: [0.01, 0.01] }), /404/);
+    assert.equal(calls, 2, '404 yeniden denenmez');
   });
 
   it('içe aktarma: GGUF olmayan ve katalogda olmayan dosya reddedilir, eşleşen kabul edilir', async () => {
