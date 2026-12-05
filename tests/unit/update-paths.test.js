@@ -67,7 +67,7 @@ test('modeller: D:\'ye kurulumda kurulum sürücüsünde, C:\'de inmiş model va
   assert.equal(modelsDirFor({ ...base, execPath: 'D:\\MolView\\MolView.exe', exists: () => true }), `${UD}\\models`, 'C:\'deki tam model yerinde kalır');
   assert.equal(modelsDirFor({ ...base, execPath: 'C:\\Users\\kullanici\\AppData\\Local\\Programs\\MolView\\MolView.exe' }), `${UD}\\models`);
   assert.equal(modelsDirFor({ ...base, execPath: 'D:\\MolView\\MolView.exe', writable: () => false }), `${UD}\\models`);
-  assert.equal(modelsDirFor({ ...base, platform: 'linux', execPath: '/opt/MolView/molview', userData: '/home/k/.config/MolView', path }), '/home/k/.config/MolView/models');
+  assert.equal(modelsDirFor({ ...base, platform: 'linux', execPath: '/opt/MolView/molview', userData: '/home/k/.config/MolView', path: path.posix }), '/home/k/.config/MolView/models');
 });
 
 test('bekleyen indirmeler listesi: ekle, tekrarsız, çıkar, boşalınca dosya silinir', () => {
