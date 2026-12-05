@@ -10,8 +10,18 @@
 
 const HF = 'https://huggingface.co';
 
-// Sohbet modelleri: üç seviye
+// Sohbet modelleri: dört seviye
 const TIERS = {
+  cokhizli: {
+    id: 'cokhizli',
+    file: 'Qwen3.5-2B-Q4_K_M.gguf',
+    url: `${HF}/unsloth/Qwen3.5-2B-GGUF/resolve/main/Qwen3.5-2B-Q4_K_M.gguf`,
+    size: 1280835840,
+    sha256: 'aaf42c8b7c3cab2bf3d69c355048d4a0ee9973d48f16c731c0520ee914699223',
+    params: '2B',
+    minRamGB: 6,
+    ctx: 8192,
+  },
   hafif: {
     id: 'hafif',
     file: 'Qwen3.5-4B-Q4_K_M.gguf',
@@ -43,7 +53,7 @@ const TIERS = {
     ctx: 16384,
   },
 };
-const TIER_ORDER = ['hafif', 'dengeli', 'guclu'];
+const TIER_ORDER = ['cokhizli', 'hafif', 'dengeli', 'guclu'];
 
 // Çalışma alanında anlamca arama için küçük, çok dilli metin gömme modeli
 const EMBED = {
@@ -63,12 +73,14 @@ const GB = 1024 ** 3;
  * totalRam: bayt; vram: ekran kartı belleği (bayt, yoksa 0); gpu: 'cuda'|'vulkan'|'metal'|false
  * Windows'ta 16 GB bellek ≈15,7 GB görünür; eşikler buna göre biraz aşağıda tutulur.
  */
+// Öncelik yanıt hızıdır: ekran kartı yoksa işlemcide saniyeler içinde yanıt veren küçük model önerilir.
 function recommend({ totalRam = 0, vram = 0, gpu = false } = {}) {
   const ram = totalRam / GB;
   const v = gpu ? vram / GB : 0;
-  if (ram >= 46 || (ram >= 30 && v >= 12) || v >= 23) return 'guclu';
-  if (ram >= 14.5 || v >= 7.5) return 'dengeli';
-  return 'hafif';
+  if (v >= 23 || (ram >= 30 && v >= 12)) return 'guclu';
+  if (v >= 7.5) return 'dengeli';
+  if (v >= 3.5) return 'hafif';
+  return 'cokhizli';
 }
 
 // Seçilen seviye bu bilgisayarda yavaş / sığmayabilir mi? (uyarı metni için)

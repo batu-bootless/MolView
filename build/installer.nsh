@@ -97,7 +97,7 @@
   ${endif}
   ${ifNot} ${isUpdated}
     ${ifNot} ${Silent}
-      MessageBox MB_YESNO|MB_ICONQUESTION "Mol yapay zekâ için Hafif model ve Belge araması da şimdi indirilsin mi?$\r$\n$\r$\nYaklaşık 3,2 GB indirilir; modeller MolView'in kurulu olduğu sürücüye ($INSTDIR yanındaki MolView-modeller klasörü) iner. İndirme bitince kurulum tamamlanır ve Mol hemen kullanılabilir.$\r$\n$\r$\nHayır derseniz Mol penceresinden daha sonra indirebilirsiniz." /SD IDNO IDNO mol_skip
+      MessageBox MB_YESNO|MB_ICONQUESTION "Mol yapay zekâ için Çok hızlı model ve Belge araması da şimdi indirilsin mi?$\r$\n$\r$\nYaklaşık 1,9 GB indirilir; modeller MolView'in kurulu olduğu sürücüye ($INSTDIR yanındaki MolView-modeller klasörü) iner. İndirme bitince kurulum tamamlanır ve Mol hemen kullanılabilir.$\r$\n$\r$\nHayır derseniz Mol penceresinden daha sonra indirebilirsiniz." /SD IDNO IDNO mol_skip
         DetailPrint "Mol yapay zekâ modelleri indiriliyor…"
         ExecWait '"$INSTDIR\${APP_EXECUTABLE_FILENAME}" --mol-kurulum'
       mol_skip:

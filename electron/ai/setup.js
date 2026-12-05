@@ -9,7 +9,7 @@
 const path = require('node:path');
 const pending = require('./pending');
 
-const NAMES = { arama: 'Belge araması', hafif: 'Hafif model' };
+const NAMES = { arama: 'Belge araması', cokhizli: 'Çok hızlı model', hafif: 'Hafif model' };
 
 function runSetup({ app, BrowserWindow, ai, log, icon }) {
   // Aynı anda normal MolView açılırsa aynı dosyaya iki süreç yazmasın

@@ -1,3 +1,37 @@
+## MolView 0.31.0
+
+**Mol artık saniyeler içinde yanıt veriyor**
+- **Hızlı kipte düşünme kapalı:** Önceden Mol her soruda yazmaya başlamadan önce uzun süre "düşünüyordu". Hızlı kipte bu adım kaldırıldı; yanıt hemen yazılmaya başlar. Ayrıntılı akıl yürütme isterseniz **Derin** kipi seçin.
+- **İlk soru beklemesi bitti:** Mol'ün kuralları ve araç tanımları artık model yüklenir yüklenmez, siz soru yazmadan önce hazırlanıyor. Bu sırada durum satırında kısa bir süre **"Hazırlanıyor…"** görünür.
+- **Zayıf ekran kartında işlemci:** Ana karta gömülü ya da belleği az olan ekran kartları modeli işlemciden daha yavaş çalıştırıyordu. Böyle bir kart algılanırsa Mol kendiliğinden işlemciyi kullanır.
+- **Daha kısa, öz yanıtlar:** Mol artık en fazla 120 kelimelik ya da kısa bir tabloyla yanıtlıyor; ayrıntıyı yalnızca isterseniz veriyor.
+- **Uydurma yok:** Güvenlik, GHS, mevzuat, kütle ve formül sorularında Mol yazmaya başlamadan önce kayıtlara bakıyor. Kayıtta olmayan değeri yazmıyor.
+
+**Yeni seviye: Çok hızlı model (1,3 GB)**
+- Ekran kartı olmayan bilgisayarlar için. Hafif modelden yaklaşık 2 kat daha hızlı.
+- 6 GB bellek yeterli. Otomatik seçimde ekran kartı yoksa ya da zayıfsa bu seviye önerilir.
+- Kurulum programı artık **Çok hızlı model** ve **Belge araması**nı öneriyor (yaklaşık 1,9 GB).
+- Var olan kurulumda: Mol → **Modelleri yönet** → **Çok hızlı** → **İndir**. Sonra Mol ayarlarında **Seviye**yi **Çok hızlı** ya da **Otomatik** yapın.
+
+Ölçüm (4 çekirdekli, ekran kartsız test bilgisayarı):
+
+| | Önce | Şimdi |
+|---|---|---|
+| Hafif model, tek soru | 65–84 sn | ilk harf 1–5 sn, tamamı 18–45 sn |
+| Çok hızlı model, tek soru | — | ilk harf 0,4–2 sn, tamamı 8–14 sn |
+
+**Sohbet geçmişi**
+- Her sohbet bu bilgisayarda kendiliğinden kaydedilir. Başlıktaki **geçmiş** düğmesiyle eski sohbetler listelenir.
+- Sohbetlerde **arama** yapılabilir: başlıkta ve iletilerin içinde arar.
+- Eski bir sohbeti açıp **kaldığınız yerden sürdürebilirsiniz**: Mol önceki konuşmayı hatırlar.
+- Sohbet **dışa aktarılabilir** (.md ya da .txt), tek tek **silinebilir** ya da tümü temizlenebilir.
+- **Yeni sohbet** düğmesiyle temiz bir sayfa açılır.
+
+**Sohbet penceresinde yeni özellikler**
+- **Yeniden yanıtla:** Son yanıtı beğenmezseniz Mol'e aynı soruyu yeniden yanıtlatın.
+- **Son soruyu düzenle:** Son sorunuzu düzeltip yeniden gönderin.
+- **Yanıt süresi:** Her yanıtın altında kaç saniyede yazıldığı görünür.
+
 ## MolView 0.30.1
 
 **D:'ye kurulumda artık hiçbir şey C:'ye yazılmıyor**

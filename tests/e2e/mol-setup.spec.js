@@ -58,6 +58,7 @@ describe('Kurulumda Mol modellerini indirme', { timeout: 300000 }, () => {
     await serve();
     const catalog = path.join(keep, 'catalog.json');
     fs.writeFileSync(catalog, JSON.stringify({
+      cokhizli: { url: `${base}/hafif.gguf`, size: MODEL.size, sha256: MODEL.sha256 },
       hafif: { url: `${base}/hafif.gguf`, size: MODEL.size, sha256: MODEL.sha256 },
       arama: { url: `${base}/arama.gguf`, size: EMBED.size, sha256: EMBED.sha256 },
     }));
@@ -72,12 +73,12 @@ describe('Kurulumda Mol modellerini indirme', { timeout: 300000 }, () => {
     const done = exited(app);
     const win = await app.firstWindow();
     await win.waitForFunction(() => document.querySelectorAll('.row').length === 2);
-    assert.match(await win.textContent('#rows'), /Belge araması[\s\S]*Hafif model/);
+    assert.match(await win.textContent('#rows'), /Belge araması[\s\S]*Çok hızlı model/);
     await win.waitForFunction(() => document.getElementById('title').textContent === 'Mol hazır', null, { timeout: 60000 });
     assert.equal(await win.locator('.row.ok').count(), 2);
     if (process.env.MOLVIEW_SHOTS) await win.screenshot({ path: path.join(process.env.MOLVIEW_SHOTS, 'mol-kurulum.png') });
     await done; // kurulum programı bunu bekler
-    assert.ok(fs.readFileSync(path.join(models, 'Qwen3.5-4B-Q4_K_M.gguf')).length === MODEL.size || fs.readdirSync(models).length >= 2);
+    assert.equal(fs.readFileSync(path.join(models, 'Qwen3.5-2B-Q4_K_M.gguf')).length, MODEL.size);
     for (const f of fs.readdirSync(models)) assert.ok(!/\.part/.test(f), `yarım dosya kalmadı: ${f}`);
     assert.ok(!fs.existsSync(path.join(userData, 'mol-bekleyen.json')));
   });
@@ -94,7 +95,7 @@ describe('Kurulumda Mol modellerini indirme', { timeout: 300000 }, () => {
     await win.click('#later', { noWaitAfter: true }).catch((err) => { if (!/closed/i.test(err.message)) throw err; });
     await done;
     const pend = JSON.parse(fs.readFileSync(path.join(userData, 'mol-bekleyen.json'), 'utf8'));
-    assert.deepEqual(pend.ids.sort(), ['arama', 'hafif']);
+    assert.deepEqual(pend.ids.sort(), ['arama', 'cokhizli']);
     assert.ok(fs.readdirSync(models).some((f) => f.endsWith('.part')), 'yarım dosya sonraki sürdürme için kalır');
 
     hold = false;
@@ -115,7 +116,7 @@ describe('Kurulumda Mol modellerini indirme', { timeout: 300000 }, () => {
       assert.equal(left.filter((f) => f.endsWith('.gguf')).length, 2, left.join(', '));
       assert.ok(!left.some((f) => /\.part/.test(f)));
       const info = await ctx.win.evaluate(() => window.desktop.ai.info());
-      assert.ok(info.tiers.find((t) => t.id === 'hafif').installed && info.embed.installed, 'Mol modelleri kurulu görünür');
+      assert.ok(info.tiers.find((t) => t.id === 'cokhizli').installed && info.embed.installed, 'Mol modelleri kurulu görünür');
     } finally {
       if (ctx) await ctx.app.close();
       for (const k of ['MOLVIEW_AI_FAKE', 'MOLVIEW_AI_CATALOG', 'MOLVIEW_AI_MODELS_DIR', 'MOLVIEW_AI_RESUME_MS']) delete process.env[k];

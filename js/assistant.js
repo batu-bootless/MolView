@@ -19,7 +19,8 @@
   const fmtMB = (b) => (b >= GB ? fmtGB(b) : `${Math.round(b / 1048576)} MB`);
 
   const TIER_INFO = {
-    hafif: { name: 'Hafif', desc: 'Çoğu bilgisayarda çalışır; hızlı, kısa yanıtlar.', need: '8 GB bellek' },
+    cokhizli: { name: 'Çok hızlı', desc: 'En hızlı: ekran kartı olmadan da yanıtlar birkaç saniyede başlar ve biter.', need: '6 GB bellek' },
+    hafif: { name: 'Hafif', desc: 'Daha isabetli yanıtlar; ekran kartıyla hızlıdır, yalnız işlemcide daha yavaştır.', need: '8 GB bellek' },
     dengeli: { name: 'Dengeli', desc: 'Daha isabetli yanıtlar ve araç kullanımı.', need: '16 GB bellek' },
     guclu: { name: 'Güçlü', desc: 'En iyi yanıt kalitesi; güçlü bilgisayarlar için.', need: '32 GB bellek ya da ekran kartı' },
   };
@@ -49,6 +50,11 @@
     stop: '<svg class="as-ic-stop" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="2" fill="currentColor"/></svg>',
     deep: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.6 10.8c.6.5 1.1 1.3 1.1 2.2h5c0-.9.5-1.7 1.1-2.2A6 6 0 0 0 12 3z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>',
     copy: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M5 15V6a2 2 0 0 1 2-2h8" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>',
+    history: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.4-5.7M4 4v3.5h3.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M12 8v4.2l2.8 1.8" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    regen: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.4-5.7M20 4v3.5h-3.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    edit: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4l10.5-10.5a2.1 2.1 0 0 0-4-4L4 16z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>',
+    trash: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    save: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>',
     report: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M14 3v5h5M12 11v6M9 14h6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   };
   const botSvg = () => ($('#agent-fab svg') || {}).outerHTML || '';
@@ -60,6 +66,10 @@
   const turns = new Map(); // id → tur
   let progress = {}; // model id → {done,total,speed,phase}
   let wired = false;
+  // Etkin sohbet (geçmişe kaydedilir): {id, created, messages:[{role:'user'|'bot', text, tools, ms, error, stop}]}
+  const newConv = () => ({ id: `s${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`, created: Date.now(), messages: [] });
+  let conv = newConv();
+  let histQuery = '';
 
   /* ---------- Güvenli, küçük markdown ---------- */
   function inline(s) {
@@ -136,6 +146,7 @@
       <div class="as-head">
         <div class="as-title">${bot}<h2>Mol</h2><span class="as-status" id="as-status" data-state="off">Kapalı</span></div>
         <div class="as-head-actions">
+          <button type="button" class="icon-btn" id="as-history-btn" title="Sohbet geçmişi" aria-label="Sohbet geçmişi">${IC.history}</button>
           <button type="button" class="icon-btn" id="as-new" title="Yeni sohbet" aria-label="Yeni sohbet"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
           <button type="button" class="icon-btn" id="as-settings" title="Mol ayarları" aria-label="Mol ayarları"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="16" cy="7" r="2" fill="none" stroke="currentColor" stroke-width="1.7"/><circle cx="10" cy="17" r="2" fill="none" stroke="currentColor" stroke-width="1.7"/></svg></button>
           <button type="button" class="icon-btn" id="as-close" title="Kapat (Ctrl+J)" aria-label="Mol penceresini kapat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
@@ -143,6 +154,7 @@
       </div>
       <div class="as-view" id="as-setup" hidden></div>
       <div class="as-view" id="as-settings-view" hidden></div>
+      <div class="as-view as-history" id="as-history" hidden></div>
       <div class="as-view as-chat" id="as-chat" hidden>
         <div class="as-msgs" id="as-msgs" aria-live="polite"></div>
         <form class="as-compose" id="as-form">
@@ -159,6 +171,9 @@
     $('#as-close', panel).addEventListener('click', close);
     panel.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); close(); } });
     $('#as-new', panel).addEventListener('click', newChat);
+    $('#as-history-btn', panel).addEventListener('click', () => show(view === 'history' ? (hasModel() ? 'chat' : 'setup') : 'history'));
+    $('#as-history', panel).addEventListener('click', onHistoryClick);
+    $('#as-history', panel).addEventListener('input', (e) => { if (e.target.id === 'as-hist-q') { histQuery = e.target.value; renderHistoryList(); } });
     $('#as-settings', panel).addEventListener('click', () => show(view === 'settings' ? (hasModel() ? 'chat' : 'setup') : 'settings'));
     $('#as-form', panel).addEventListener('submit', (e) => { e.preventDefault(); if (busy) stop(); else send(); });
     const ta = $('#as-input', panel);
@@ -185,7 +200,10 @@
     $('#as-setup', panel).hidden = v !== 'setup';
     $('#as-settings-view', panel).hidden = v !== 'settings';
     $('#as-chat', panel).hidden = v !== 'chat';
+    $('#as-history', panel).hidden = v !== 'history';
     $('#as-settings', panel).setAttribute('aria-pressed', String(v === 'settings'));
+    $('#as-history-btn', panel).setAttribute('aria-pressed', String(v === 'history'));
+    if (v === 'history') renderHistory();
     if (v === 'setup') renderSetup();
     if (v === 'settings') renderSettings();
     if (v === 'chat') { renderEmpty(); setTimeout(() => $('#as-input', panel).focus(), 0); }
@@ -194,7 +212,7 @@
   function setStatus(state, message = '') {
     const el = $('#as-status', panel);
     if (!el) return;
-    const label = { off: 'Kapalı', loading: 'Model yükleniyor…', ready: 'Hazır', error: 'Hata', busy: 'Yanıtlıyor…' }[state] || state;
+    const label = { off: 'Kapalı', loading: 'Model yükleniyor…', warming: 'Hazırlanıyor…', ready: 'Hazır', error: 'Hata', busy: 'Yanıtlıyor…' }[state] || state;
     el.dataset.state = state;
     el.textContent = label;
     el.title = message || label;
@@ -345,7 +363,7 @@
     el.innerHTML = `
       <h3>Mol ayarları</h3>
       <label class="as-field">Seviye
-        <select id="as-tier">${opt('', 'Otomatik (bilgisayara göre)')}${opt('hafif', 'Hafif')}${opt('dengeli', 'Dengeli')}${opt('guclu', 'Güçlü')}</select></label>
+        <select id="as-tier">${opt('', 'Otomatik (bilgisayara göre)')}${opt('cokhizli', 'Çok hızlı')}${opt('hafif', 'Hafif')}${opt('dengeli', 'Dengeli')}${opt('guclu', 'Güçlü')}</select></label>
       <label class="as-check"><input type="checkbox" id="as-gpu"${s.aiGpu ? ' checked' : ''}> Ekran kartı varsa hızlandırma için kullan</label>
       <label class="as-check"><input type="checkbox" id="as-deep-default"${s.aiMode === 'derin' ? ' checked' : ''}> Derin düşünmeyi varsayılan yap</label>
       <p class="as-note">${info && info.active ? `Etkin model: <b>${TIER_INFO[info.active].name}</b>.` : 'Kurulu model yok.'} Modeller bu bilgisayarda saklanır.</p>
@@ -391,9 +409,187 @@
   function newChat() {
     if (busy) stop();
     turns.clear();
+    conv = newConv();
     $('#as-msgs', panel).innerHTML = '';
     if (ai) ai.reset();
     if (view !== 'chat' && hasModel()) show('chat'); else renderEmpty();
+  }
+
+  /* ---------- Sohbet geçmişi ---------- */
+  const fmtWhen = (t) => {
+    const d = new Date(t);
+    const now = new Date();
+    const pad = (n) => String(n).padStart(2, '0');
+    const hm = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    if (d.toDateString() === now.toDateString()) return L(`Bugün ${hm}`, `Today ${hm}`);
+    const y = new Date(now); y.setDate(now.getDate() - 1);
+    if (d.toDateString() === y.toDateString()) return L(`Dün ${hm}`, `Yesterday ${hm}`);
+    return `${pad(d.getDate())}.${pad(d.getMonth() + 1)}.${d.getFullYear()} ${hm}`;
+  };
+  function renderHistory() {
+    const el = $('#as-history', panel);
+    el.innerHTML = `
+      <div class="as-hist-top">
+        <h3>Sohbet geçmişi</h3>
+        <button type="button" class="btn primary small" data-hist="new">Yeni sohbet</button>
+      </div>
+      <input type="search" class="as-hist-q" id="as-hist-q" placeholder="Sohbetlerde ara" aria-label="Sohbetlerde ara" value="${esc(histQuery)}">
+      <div class="as-hist-list" id="as-hist-list"><p class="as-note">Yükleniyor…</p></div>
+      <div class="as-hist-foot"><span class="as-note">Sohbetler yalnızca bu bilgisayarda saklanır.</span><button type="button" class="btn ghost small" data-hist="clear">Tümünü sil</button></div>`;
+    renderHistoryList();
+  }
+  let histSeq = 0;
+  async function renderHistoryList() {
+    const box = $('#as-hist-list', panel);
+    if (!box) return;
+    const seq = ++histSeq;
+    let list = [];
+    try { list = await ai.historyList(histQuery); } catch { list = []; }
+    if (seq !== histSeq) return;
+    box.innerHTML = list.length ? list.map((c) => `
+      <div class="as-hist-item${c.id === conv.id ? ' current' : ''}" data-id="${esc(c.id)}">
+        <button type="button" class="as-hist-open" data-hist="open" title="Sohbeti aç">
+          <span class="as-hist-title" data-noi18n>${esc(c.title)}</span>
+          <span class="as-hist-meta">${fmtWhen(c.updated)} · ${c.count} ${L('soru', c.count === 1 ? 'question' : 'questions')}</span>
+        </button>
+        <button type="button" class="icon-btn small" data-hist="export" title="Dışa aktar (metin)" aria-label="Dışa aktar">${IC.save}</button>
+        <button type="button" class="icon-btn small" data-hist="delete" title="Sil" aria-label="Sil">${IC.trash}</button>
+      </div>`).join('')
+      : `<p class="as-note">${histQuery ? 'Eşleşen sohbet yok.' : 'Henüz kayıtlı sohbet yok.'}</p>`;
+  }
+  async function onHistoryClick(e) {
+    const b = e.target.closest('[data-hist]');
+    if (!b) return;
+    const item = b.closest('.as-hist-item');
+    const id = item && item.dataset.id;
+    switch (b.dataset.hist) {
+      case 'new': newChat(); break;
+      case 'open': await openConv(id); break;
+      case 'export':
+        try { const r = await ai.historyExport(id); if (r && r.path) toast(`Sohbet kaydedildi: ${r.path}`); } catch (err) { toast(cleanErr(err), 'error'); }
+        break;
+      case 'delete':
+        if (!b.dataset.confirm) { b.dataset.confirm = '1'; b.classList.add('danger'); b.title = 'Silmek için yeniden tıklayın'; return; }
+        await ai.historyDelete(id);
+        if (id === conv.id) newChat();
+        renderHistoryList();
+        break;
+      case 'clear':
+        if (!b.dataset.confirm) { b.dataset.confirm = '1'; b.textContent = 'Emin misiniz? Tümünü sil'; b.classList.add('danger'); return; }
+        await ai.historyClear();
+        newChat();
+        show('history');
+        break;
+      default: break;
+    }
+  }
+  async function openConv(id) {
+    let c = null;
+    try { c = await ai.historyGet(id); } catch { c = null; }
+    if (!c) { toast('Sohbet açılamadı.', 'error'); renderHistoryList(); return; }
+    if (busy) stop();
+    turns.clear();
+    conv = { id: c.id, created: c.created, messages: c.messages };
+    const box = $('#as-msgs', panel);
+    box.innerHTML = '';
+    for (const m of c.messages) {
+      if (m.role === 'user') { appendUser(m.text); continue; }
+      const turn = appendBot();
+      turn.text = m.text || '';
+      turn.done = true;
+      for (const name of m.tools || []) { const chip = addChip(turn, `h${Math.random()}`, name); chip.classList.replace('run', 'ok'); }
+      const t = $('.as-text', turn.el);
+      t.innerHTML = turn.text ? md(turn.text) : '';
+      if (m.error) t.insertAdjacentHTML('beforeend', `<p class="as-error">${esc(m.error)}</p>`);
+      else if (m.stop === 'abort') t.insertAdjacentHTML('beforeend', '<p class="as-note">Yanıt durduruldu.</p>');
+      addActions(turn, m.ms);
+    }
+    markLast();
+    show('chat');
+    scrollDown(true);
+  }
+  // Son soru düzenlenebilir, son yanıt yeniden üretilebilir
+  function markLast() {
+    const box = $('#as-msgs', panel);
+    box.querySelectorAll('.as-edit, .as-regen').forEach((n) => { n.hidden = true; });
+    const users = box.querySelectorAll('.as-msg.user');
+    const bots = box.querySelectorAll('.as-msg.bot');
+    const lu = users[users.length - 1];
+    const lb = bots[bots.length - 1];
+    if (lu && $('.as-edit', lu)) $('.as-edit', lu).hidden = false;
+    if (lb && $('.as-regen', lb)) $('.as-regen', lb).hidden = false;
+  }
+  // Son soru/yanıt çiftini sohbetten çıkarır; sorunun metnini döndürür
+  function popLastPair() {
+    const msgs = conv.messages;
+    let i = msgs.length - 1;
+    if (i >= 0 && msgs[i].role === 'bot') i--;
+    if (i < 0 || msgs[i].role !== 'user') return null;
+    const text = msgs[i].text;
+    msgs.splice(i);
+    const box = $('#as-msgs', panel);
+    const users = box.querySelectorAll('.as-msg.user');
+    const lu = users[users.length - 1];
+    if (lu) { let n = lu.nextElementSibling; lu.remove(); while (n) { const nx = n.nextElementSibling; if (n.classList.contains('as-msg')) { turns.delete(n.id.replace(/^as-/, '')); n.remove(); } n = nx; } }
+    return text;
+  }
+  function regenerate() {
+    if (busy) return;
+    const text = popLastPair();
+    if (text) send(text);
+  }
+  function editLast() {
+    if (busy) return;
+    const text = popLastPair();
+    if (text == null) return;
+    saveConv();
+    const ta = $('#as-input', panel);
+    ta.value = text;
+    ta.dispatchEvent(new Event('input'));
+    ta.focus();
+    if (!$('#as-msgs', panel).children.length) renderEmpty();
+  }
+  async function saveConv() {
+    if (!conv.messages.length) { try { await ai.historyDelete(conv.id); } catch { /* yoksay */ } return; }
+    conv.updated = Date.now();
+    try { await ai.historySave(conv); } catch { /* geçmiş kaydedilemezse sohbet sürer */ }
+  }
+  // Modelin göreceği önceki turlar: yanıtı olan soru/yanıt çiftleri
+  function pastPairs() {
+    const out = [];
+    const m = conv.messages;
+    for (let i = 0; i + 1 < m.length; i++) {
+      if (m[i].role === 'user' && m[i + 1].role === 'bot') {
+        if (m[i + 1].text && !m[i + 1].error) out.push({ role: 'user', text: m[i].text }, { role: 'bot', text: m[i + 1].text });
+        i++;
+      }
+    }
+    return out;
+  }
+  function appendUser(text) {
+    const box = $('#as-msgs', panel);
+    box.insertAdjacentHTML('beforeend', `<div class="as-msg user"><div class="as-user-text" data-noi18n>${esc(text).replace(/\n/g, '<br>')}</div><button type="button" class="as-edit" data-edit="1" title="Düzenle ve yeniden sor" aria-label="Düzenle ve yeniden sor" hidden>${IC.edit}</button></div>`);
+  }
+  function appendBot() {
+    const box = $('#as-msgs', panel);
+    const id = `t${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+    box.insertAdjacentHTML('beforeend', `<div class="as-msg bot" id="as-${id}">
+        <div class="as-avatar" aria-hidden="true">${botSvg()}</div>
+        <div class="as-body">
+          <details class="as-think" hidden><summary>Düşünce süreci</summary><div class="as-think-text" data-noi18n></div></details>
+          <div class="as-tools"></div>
+          <div class="as-text" data-noi18n><span class="as-typing" aria-label="Yanıt bekleniyor"><i></i><i></i><i></i></span></div>
+          <div class="as-sources" hidden></div>
+          <div class="as-drafts"></div>
+        </div>
+      </div>`);
+    const turn = { id, el: $(`#as-${id}`, box), text: '', thought: '', tools: new Map(), toolNames: [], sources: [], raf: 0, done: false, t0: Date.now() };
+    turns.set(id, turn);
+    return turn;
+  }
+  function addActions(turn, ms) {
+    const time = Number.isFinite(ms) ? `<span class="as-time" title="Yanıt süresi">${(ms / 1000).toFixed(1).replace('.', ',')} sn</span>` : '';
+    $('.as-body', turn.el).insertAdjacentHTML('beforeend', `<div class="as-msg-actions">${turn.text.trim() ? `<button type="button" class="as-act" data-copy="1" title="Kopyala" aria-label="Kopyala">${IC.copy}</button><button type="button" class="as-act" data-toreport="1" title="Rapora ekle" aria-label="Rapora ekle">${IC.report}</button>` : ''}<button type="button" class="as-act as-regen" data-regen="1" title="Yeniden yanıtla" aria-label="Yeniden yanıtla" hidden>${IC.regen}</button>${time}</div>`);
   }
 
   function scrollDown(force = false) {
@@ -406,34 +602,26 @@
     const text = String(textArg ?? ta.value).trim();
     if (!text || busy) return;
     if (!hasModel()) { show('setup'); return; }
+    if (view !== 'chat') show('chat');
     ta.value = '';
     ta.style.height = 'auto';
     syncSend();
     const box = $('#as-msgs', panel);
     const empty = $('.as-empty', box);
     if (empty) empty.remove();
-    const id = `t${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
-    box.insertAdjacentHTML('beforeend', `<div class="as-msg user" data-noi18n>${esc(text).replace(/\n/g, '<br>')}</div>
-      <div class="as-msg bot" id="as-${id}">
-        <div class="as-avatar" aria-hidden="true">${botSvg()}</div>
-        <div class="as-body">
-          <details class="as-think" hidden><summary>Düşünce süreci</summary><div class="as-think-text" data-noi18n></div></details>
-          <div class="as-tools"></div>
-          <div class="as-text" data-noi18n><span class="as-typing" aria-label="Yanıt bekleniyor"><i></i><i></i><i></i></span></div>
-          <div class="as-sources" hidden></div>
-          <div class="as-drafts"></div>
-        </div>
-      </div>`);
-    const el = $(`#as-${id}`, box);
-    const turn = { id, el, text: '', thought: '', tools: new Map(), sources: [], raf: 0, done: false };
-    turns.set(id, turn);
+    const past = pastPairs();
+    conv.messages.push({ role: 'user', text });
+    appendUser(text);
+    const turn = appendBot();
+    const { id } = turn;
+    markLast();
     busy = turn;
     setBusyUI(true);
     scrollDown(true);
     const tools = M3D.assistTools;
     const context = tools && tools.contextLine ? tools.contextLine() : '';
     try {
-      await ai.chat({ id, text, context, mode: $('#as-deep', panel).checked ? 'derin' : 'hizli' });
+      await ai.chat({ id, text, context, mode: $('#as-deep', panel).checked ? 'derin' : 'hizli', conv: conv.id, past });
     } catch (err) {
       finish(turn, { error: String(err.message || err).replace(/^Error invoking remote method '[^']+': (Error: )?/, '') });
     }
@@ -475,9 +663,11 @@
     else if (stopReason === 'maxTokens') t.insertAdjacentHTML('beforeend', '<p class="as-note">Yanıt uzunluk sınırına ulaştı.</p>');
     if (error) t.insertAdjacentHTML('beforeend', `<p class="as-error">${esc(error)}</p>`);
     if (!txt && !error && stopReason !== 'abort' && !turn.tools.size) t.innerHTML = '<p class="as-note">Yanıt üretilemedi.</p>';
-    if (txt) {
-      $('.as-body', turn.el).insertAdjacentHTML('beforeend', `<div class="as-msg-actions"><button type="button" class="as-act" data-copy="1" title="Kopyala" aria-label="Kopyala">${IC.copy}</button><button type="button" class="as-act" data-toreport="1" title="Rapora ekle" aria-label="Rapora ekle">${IC.report}</button></div>`);
-    }
+    const ms = Date.now() - turn.t0;
+    addActions(turn, ms);
+    conv.messages.push({ role: 'bot', text: txt, tools: turn.toolNames, ms, ...(error ? { error } : {}), ...(stopReason === 'abort' || stopReason === 'maxTokens' ? { stop: stopReason } : {}) });
+    markLast();
+    saveConv();
     for (const chip of turn.tools.values()) if (chip.classList.contains('run')) chip.classList.replace('run', 'ok');
     if (busy === turn) { busy = null; setBusyUI(false); }
     scrollDown();
@@ -490,6 +680,7 @@
     c.textContent = TOOL_LABEL[name] || name;
     wrap.appendChild(c);
     turn.tools.set(callId, c);
+    if (turn.toolNames && !turn.toolNames.includes(name)) turn.toolNames.push(name);
     return c;
   }
 
@@ -577,6 +768,8 @@
       else card.remove();
       return;
     }
+    if (e.target.closest('[data-edit]')) { editLast(); return; }
+    if (e.target.closest('[data-regen]')) { regenerate(); return; }
     const msg = e.target.closest('.as-msg.bot');
     if (!msg) return;
     const turn = turns.get(msg.id.replace(/^as-/, ''));

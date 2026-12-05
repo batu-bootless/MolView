@@ -40,7 +40,12 @@ function callTool(id, name, params) {
   });
 }
 
+let convId = '';
 async function chat(m) {
+  if (Array.isArray(m.past)) {
+    const pairs = Math.floor(m.past.filter((x, i, a) => x.role === 'user' && a[i + 1] && a[i + 1].role === 'bot').length);
+    if (m.conv !== convId || pairs !== turns) { convId = m.conv || ''; turns = pairs; }
+  }
   turns++;
   const raw = String(m.text || '').trim();
   const t = raw.replace(/^\[Bağlam:[^\n]*\]\n/, '').trim(); // komutlar bağlam satırı olmadan eşlenir
@@ -75,6 +80,7 @@ port.on('message', (ev) => {
     case 'init':
       send({ type: 'status', state: 'loading' });
       setTimeout(() => send({ type: 'status', state: 'ready', gpu: false, contextSize: m.contextSize || 8192 }), 50);
+      setTimeout(() => send({ type: 'preloaded', ms: 1, tokens: 1 }), 80);
       break;
     case 'chat': queue = queue.then(() => chat(m)); break;
     case 'tool-result': {
@@ -86,7 +92,7 @@ port.on('message', (ev) => {
       aborted.add(m.id);
       for (const [k, r] of pending) { r({ hata: 'iptal' }); pending.delete(k); }
       break;
-    case 'reset': turns = 0; break;
+    case 'reset': turns = 0; convId = ''; break;
     case 'embed': {
       // Basit, belirlenimci "gömme": harf sıklıkları (anlamsal aramayı sınamak için yeterli)
       const vectors = (m.texts || []).map((s) => {

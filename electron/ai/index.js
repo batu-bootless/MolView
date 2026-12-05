@@ -12,6 +12,7 @@ const { fork } = require('node:child_process');
 const catalog = require('./catalog');
 const { downloadParallel, importFile } = require('./download');
 const pending = require('./pending');
+const history = require('./history');
 const { modelsDirFor, freeBytes, writableDir } = require('../update-paths');
 const { DocIndex } = require('./docindex');
 const { SYSTEM, TOOLS, MAIN_TOOLS, userMessage } = require('./prompt');
@@ -148,7 +149,12 @@ function register({ ipcMain, app, utilityProcess, net, dialog, getWin, getSettin
           const w = waiters.get('init');
           if (w) { waiters.delete('init'); if (m.state === 'ready') w.resolve(m); else w.reject(new Error(m.message || 'Model yüklenemedi')); }
         }
-        setState(m.state, m.message || '');
+        // Model yüklendi; yönerge ve araç tanımları işlenene dek "hazırlanıyor"
+        setState(m.state === 'ready' ? 'warming' : m.state, m.message || '');
+        break;
+      case 'preloaded':
+        if (state === 'warming') setState('ready');
+        log.info(`[asistan] yönerge önceden işlendi: ${m.tokens} belirteç, ${m.ms} ms`);
         break;
       case 'tool-call': onToolCall(m); break;
       case 'chunk': case 'thought': emit(m); break;
@@ -199,6 +205,7 @@ function register({ ipcMain, app, utilityProcess, net, dialog, getWin, getSettin
       gpu: s.aiGpu ? 'auto' : false,
       contextSize: tier.ctx,
       system: SYSTEM,
+      tools: TOOLS,
     }, 10 * 60 * 1000).catch((e) => { procReady = null; loadedKey = ''; throw e; });
     return procReady;
   }
@@ -487,19 +494,45 @@ function register({ ipcMain, app, utilityProcess, net, dialog, getWin, getSettin
 
   ipcMain.handle('ai:unload', () => { kill(); return true; });
 
-  ipcMain.handle('ai:chat', async (_e, { id, text, context, mode }) => {
+  // conv + past: sohbet kimliği ve önceki turlar ({role,text}); motor kendi geçmişi farklıysa (eski sohbet
+  // açıldı, yanıt yeniden üretildi, motor boşta kapanıp yeniden açıldı) bunlarla eşitler
+  ipcMain.handle('ai:chat', async (_e, { id, text, context, mode, conv, past }) => {
     await ensureLoaded();
     activeChats.add(id);
     const s = getSettings();
+    const m = mode || s.aiMode || 'hizli';
     proc.postMessage({
       type: 'chat', id,
       text: userMessage(String(text || '').slice(0, 20000), context),
       system: SYSTEM,
       tools: TOOLS,
-      mode: mode || s.aiMode || 'hizli',
-      maxTokens: mode === 'derin' ? 4000 : 2000,
+      mode: m,
+      maxTokens: m === 'derin' ? 3000 : 1200,
+      conv: typeof conv === 'string' ? conv : '',
+      past: Array.isArray(past) ? past.slice(-60).map((x) => ({ role: x && x.role === 'bot' ? 'bot' : 'user', text: String((x && x.text) || '').slice(0, 8000) })) : null,
     });
     return { ok: true };
+  });
+
+  /* ---------- Sohbet geçmişi (userData/mol-sohbetler) ---------- */
+  const ud = () => app.getPath('userData');
+  ipcMain.handle('ai:history-list', (_e, query) => history.list(ud(), query));
+  ipcMain.handle('ai:history-get', (_e, id) => history.get(ud(), id));
+  ipcMain.handle('ai:history-save', (_e, conv) => history.save(ud(), conv));
+  ipcMain.handle('ai:history-delete', (_e, id) => history.remove(ud(), id));
+  ipcMain.handle('ai:history-clear', () => history.clear(ud()));
+  ipcMain.handle('ai:history-export', async (_e, id) => {
+    const c = history.get(ud(), id);
+    if (!c) throw new Error('Sohbet bulunamadı');
+    const safe = c.title.replace(/[\\/:*?"<>|\x00-\x1f]+/g, ' ').replace(/[. ]+$/, '').trim().slice(0, 60) || 'Mol sohbeti';
+    const r = await dialog.showSaveDialog(getWin(), {
+      title: 'Sohbeti dışa aktar',
+      defaultPath: path.join(app.getPath('documents'), `${safe}.md`),
+      filters: [{ name: 'Metin (Markdown)', extensions: ['md'] }, { name: 'Düz metin', extensions: ['txt'] }],
+    });
+    if (r.canceled || !r.filePath) return null;
+    await fsp.writeFile(r.filePath, history.toMarkdown(c), 'utf8');
+    return { path: r.filePath };
   });
 
   ipcMain.handle('ai:abort', (_e, id) => { if (proc) proc.postMessage({ type: 'abort', id }); return true; });

@@ -7,7 +7,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const FILE = 'mol-bekleyen.json';
-const SETUP_IDS = ['arama', 'hafif']; // Belge araması (küçük) önce, sonra Hafif model
+const SETUP_IDS = ['arama', 'cokhizli']; // Belge araması (küçük) önce, sonra Çok hızlı model
 
 function read(userData) {
   try {

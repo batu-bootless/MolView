@@ -197,7 +197,7 @@ const SETTINGS_DEFAULTS = {
   workspaceOnStart: true, // açılışta çalışma alanı boş değilse yöneticiyi göster
   docPattern: 'MV-{YYYY}-{NNNN}', // belge numarası deseni ({YYYY} yıl, {YY} kısa yıl, {NNNN} sıra)
   userName: '', // raporlarda "Hazırlayan"
-  aiTier: '', // yerel asistan seviyesi: '' (otomatik) | 'hafif' | 'dengeli' | 'guclu'
+  aiTier: '', // yerel asistan seviyesi: '' (otomatik) | 'cokhizli' | 'hafif' | 'dengeli' | 'guclu'
   aiGpu: true, // ekran kartı varsa kullan
   aiMode: 'hizli', // 'hizli' | 'derin' (derin düşünme)
   aiModelsDir: '', // boş: kurulum sürücüsü (C: dışına kurulumda) ya da userData/models
@@ -221,7 +221,7 @@ async function saveSettings(patch) {
   const next = { ...settings };
   for (const [k, v] of Object.entries(patch || {})) if (k in SETTINGS_DEFAULTS && typeof v === typeof SETTINGS_DEFAULTS[k]) next[k] = v;
   if (!['tr', 'en'].includes(next.language)) next.language = 'tr';
-  if (!['', 'hafif', 'dengeli', 'guclu'].includes(next.aiTier)) next.aiTier = '';
+  if (!['', 'cokhizli', 'hafif', 'dengeli', 'guclu'].includes(next.aiTier)) next.aiTier = '';
   if (!['hizli', 'derin'].includes(next.aiMode)) next.aiMode = 'hizli';
   const langChanged = next.language !== settings.language;
   settings = next;

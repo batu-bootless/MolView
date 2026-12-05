@@ -119,7 +119,7 @@ describe('Yerel asistan', { timeout: 600000 }, () => {
     assert.equal(g.infoShown, false, 'açıkken diğer kartlar gizlenir');
     assert.equal(g.radius, g.cardRadius, 'kartlarla aynı köşe');
     const tiers = await win.locator('#as-setup .as-tier[data-tier]').count();
-    assert.equal(tiers, 3);
+    assert.equal(tiers, 4);
     assert.equal(await win.locator('#as-setup .as-badge:text-is("Önerilen")').count(), 1);
     await shot(win, 'kurulum');
   });
@@ -218,6 +218,81 @@ describe('Yerel asistan', { timeout: 600000 }, () => {
     await shot(win, 'karsilama');
     const t = await ask(win, '/tur');
     assert.match(t, /Tur: 1/);
+  });
+
+  it('sohbet geçmişi: kaydedilir, aranır, açılıp sürdürülür; yeniden yanıtla, düzenle, dışa aktar, sil', async () => {
+    const { win, app } = ctx;
+    const idleNow = () => win.waitForFunction(() => document.querySelector('#as-send').dataset.state === 'idle'
+      && [...document.querySelectorAll('#as-msgs .as-msg.bot')].pop().querySelector('.as-msg-actions'), null, { timeout: 30000 });
+    const lastBot = () => win.evaluate(() => [...document.querySelectorAll('#as-msgs .as-msg.bot')].pop().querySelector('.as-text').textContent);
+    // Önceki testin sohbeti ("/tur" → Tur: 1) sürüyor: ikinci tur
+    assert.match(await ask(win, '/tur'), /Tur: 2/);
+    assert.match(await win.textContent('#as-msgs .as-msg.bot:last-child .as-time'), /\d+,\d sn/);
+
+    await win.click('#as-history-btn');
+    await win.waitForSelector('#as-history:not([hidden]) .as-hist-item');
+    const titles = await win.$$eval('.as-hist-item .as-hist-title', (n) => n.map((x) => x.textContent));
+    assert.ok(titles.length >= 2, titles.join(' | '));
+    assert.equal(titles[0], '/tur', 'en yeni sohbet üstte');
+    assert.ok(await win.isVisible('.as-hist-item.current'), 'etkin sohbet işaretli');
+    await shot(win, 'gecmis');
+
+    // Arama
+    await win.fill('#as-hist-q', 'merhaba asistan');
+    await win.waitForFunction(() => document.querySelectorAll('.as-hist-item').length === 1);
+    assert.match(await win.textContent('.as-hist-item .as-hist-title'), /merhaba asistan/);
+
+    // Eski sohbeti aç: iletiler geri gelir
+    await win.click('.as-hist-item [data-hist="open"]');
+    await win.waitForSelector('#as-chat:not([hidden])');
+    assert.match(await win.textContent('#as-msgs .as-msg.user'), /merhaba asistan/);
+    assert.ok(await win.locator('#as-msgs .as-msg.bot').count() >= 2);
+
+    // "/tur" sohbetine dön ve sürdür: motor geçmişi arayüzden eşitlenir (2 tur + 1)
+    await win.click('#as-history-btn');
+    await win.fill('#as-hist-q', '');
+    await win.waitForFunction(() => document.querySelectorAll('.as-hist-item').length >= 2);
+    await win.click('.as-hist-item:first-child [data-hist="open"]');
+    await win.waitForSelector('#as-chat:not([hidden])');
+    assert.equal(await win.locator('#as-msgs .as-msg.bot').count(), 2);
+    assert.match(await ask(win, '/tur'), /Tur: 3/);
+
+    // Yeniden yanıtla: son yanıt yenilenir, ileti sayısı değişmez
+    const n = await win.locator('#as-msgs .as-msg').count();
+    await win.hover('#as-msgs .as-msg.bot:last-child');
+    await win.click('#as-msgs .as-msg.bot:last-child .as-regen');
+    await idleNow();
+    assert.equal(await win.locator('#as-msgs .as-msg').count(), n);
+    assert.match(await lastBot(), /Tur: 3/);
+    assert.equal(await win.locator('.as-regen:not([hidden])').count(), 1, 'yalnız son yanıtta');
+
+    // Düzenle: son soru giriş kutusuna gelir, çift sohbetten çıkar
+    await win.hover('#as-msgs .as-msg.user >> nth=-1');
+    await win.click('#as-msgs .as-msg.user >> nth=-1 >> .as-edit');
+    assert.equal(await win.inputValue('#as-input'), '/tur');
+    assert.equal(await win.locator('#as-msgs .as-msg').count(), n - 2);
+    await win.fill('#as-input', '');
+
+    // Dışa aktar
+    const out = path.join(keep, 'sohbet.md');
+    await app.evaluate(({ dialog }, fp) => { dialog.showSaveDialog = async () => ({ canceled: false, filePath: fp }); }, out);
+    await win.click('#as-history-btn');
+    await win.waitForSelector('#as-history:not([hidden]) .as-hist-item');
+    await win.click('.as-hist-item:first-child [data-hist="export"]');
+    await waitToast(win, /Sohbet kaydedildi/);
+    const md = fs.readFileSync(out, 'utf8');
+    assert.match(md, /^# \/tur/);
+    assert.match(md, /\*\*Siz:\*\* \/tur/);
+    assert.match(md, /\*\*Mol:\*\* Tur: 2/);
+
+    // Sil (iki tıkla)
+    const before = await win.locator('.as-hist-item').count();
+    await win.click('.as-hist-item:last-child [data-hist="delete"]');
+    await win.click('.as-hist-item:last-child [data-hist="delete"]');
+    await win.waitForFunction((b) => document.querySelectorAll('.as-hist-item').length === b - 1, before);
+    assert.equal(fs.readdirSync(path.join(userData, 'mol-sohbetler')).filter((f) => f.endsWith('.json')).length, before - 1);
+    await win.click('#as-history-btn');
+    await win.waitForSelector('#as-chat:not([hidden])');
   });
 
   it('ayarlar: seviye seçimi kaydedilir; Ctrl+J pencereyi kapatır, düğme geri gelir', async () => {

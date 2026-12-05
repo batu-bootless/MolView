@@ -34,18 +34,22 @@ describe('model kataloğu', () => {
     assert.equal(catalog.bySha('0'.repeat(64)), null);
   });
 
-  it('donanıma göre seviye önerir', () => {
-    assert.equal(catalog.recommend({ totalRam: 8 * GB }), 'hafif');
-    assert.equal(catalog.recommend({ totalRam: 15.7 * GB }), 'dengeli', 'Windows 16 GB ≈ 15,7 GB görünür');
+  it('donanıma göre seviye önerir (öncelik hız: ekran kartı yoksa Çok hızlı)', () => {
+    assert.equal(catalog.TIER_ORDER[0], 'cokhizli');
+    assert.equal(catalog.recommend({ totalRam: 8 * GB }), 'cokhizli');
+    assert.equal(catalog.recommend({ totalRam: 15.7 * GB }), 'cokhizli', 'yalnız işlemci: en hızlı model');
+    assert.equal(catalog.recommend({ totalRam: 64 * GB }), 'cokhizli');
+    assert.equal(catalog.recommend({ totalRam: 8 * GB, gpu: 'vulkan', vram: 4 * GB }), 'hafif');
     assert.equal(catalog.recommend({ totalRam: 8 * GB, gpu: 'vulkan', vram: 8 * GB }), 'dengeli');
-    assert.equal(catalog.recommend({ totalRam: 8 * GB, gpu: false, vram: 24 * GB }), 'hafif', 'hızlandırma yoksa ekran belleği sayılmaz');
+    assert.equal(catalog.recommend({ totalRam: 8 * GB, gpu: false, vram: 24 * GB }), 'cokhizli', 'hızlandırma yoksa ekran belleği sayılmaz');
     assert.equal(catalog.recommend({ totalRam: 32 * GB, gpu: 'cuda', vram: 12 * GB }), 'guclu');
-    assert.equal(catalog.recommend({ totalRam: 64 * GB }), 'guclu');
-    assert.equal(catalog.recommend({}), 'hafif');
+    assert.equal(catalog.recommend({ totalRam: 16 * GB, gpu: 'cuda', vram: 24 * GB }), 'guclu');
+    assert.equal(catalog.recommend({}), 'cokhizli');
   });
 
   it('sığma denetimi', () => {
     assert.equal(catalog.fits('hafif', { totalRam: 8 * GB }), true);
+    assert.equal(catalog.fits('cokhizli', { totalRam: 6 * GB }), true);
     assert.equal(catalog.fits('guclu', { totalRam: 16 * GB }), false);
     assert.equal(catalog.fits('guclu', { totalRam: 32 * GB }), true);
     assert.equal(catalog.fits('yok', { totalRam: 64 * GB }), false);
