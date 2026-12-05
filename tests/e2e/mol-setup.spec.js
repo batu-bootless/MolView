@@ -90,7 +90,8 @@ describe('Kurulumda Mol modellerini indirme', { timeout: 300000 }, () => {
     const done = exited(app);
     const win = await app.firstWindow();
     await win.waitForFunction(() => /%\d+/.test(document.getElementById('rows').textContent), null, { timeout: 30000 });
-    await win.click('#later');
+    // Düğme pencereyi kapatır: tıklama bitmeden sayfa kapanabilir (yarış), bu beklenen durum
+    await win.click('#later', { noWaitAfter: true }).catch((err) => { if (!/closed/i.test(err.message)) throw err; });
     await done;
     const pend = JSON.parse(fs.readFileSync(path.join(userData, 'mol-bekleyen.json'), 'utf8'));
     assert.deepEqual(pend.ids.sort(), ['arama', 'hafif']);
