@@ -161,6 +161,49 @@ describe('internetli kip: sohbet akışı (sahte hizmet)', () => {
     assert.ok(text.length < 200);
   });
 
+  it('hızlı kipte düşünme kapatılır, derin kipte açık kalır', async () => {
+    await chat('merhaba');
+    assert.deepEqual(srv.state.requests[0].body.chat_template_kwargs, { enable_thinking: false, thinking: false });
+    srv.state.requests.length = 0;
+    await chat('merhaba', { mode: 'derin' });
+    assert.deepEqual(srv.state.requests[0].body.chat_template_kwargs, { enable_thinking: true, thinking: true });
+  });
+
+  it('düşünme ayarını reddeden modele ayarsız yeniden gönderilir ve bu hatırlanır', async () => {
+    srv.state.noKwargs.add(online.MODELS.hizli[0]);
+    try {
+      const r = await chat('merhaba');
+      assert.equal(r.model, online.MODELS.hizli[0], 'model değiştirilmez');
+      assert.equal(r.text, 'Merhaba, ben Mol.');
+      assert.ok(srv.state.requests[0].body.chat_template_kwargs);
+      assert.equal(srv.state.requests[1].body.chat_template_kwargs, undefined);
+      srv.state.requests.length = 0;
+      await chat('merhaba');
+      assert.equal(srv.state.requests.length, 1);
+      assert.equal(srv.state.requests[0].body.chat_template_kwargs, undefined);
+    } finally { srv.state.noKwargs.clear(); }
+  });
+
+  it('hız ölçümü: en hızlı yanıt veren model öne alınır', async () => {
+    const [a, b, c] = online.MODELS.hizli;
+    srv.state.delays = { [a]: 400, [b]: 150 };
+    try {
+      const order = await online.probe({ fetch, baseURL: srv.url, apiKey: KEY, mode: 'hizli' });
+      assert.equal(order[order.length - 1], a, 'en yavaş sonda');
+      assert.notEqual(order[0], a);
+      assert.ok(order.indexOf(c) < order.indexOf(b), 'gecikmesiz model gecikmeliden önce');
+      srv.state.requests.length = 0;
+      const r = await chat('merhaba');
+      assert.equal(r.model, order[0]);
+    } finally { srv.state.delays = {}; }
+  });
+
+  it('hız ölçümünde yanıt vermeyen model sona düşer', async () => {
+    srv.state.missing.add(online.MODELS.hizli[0]);
+    const order = await online.probe({ fetch, baseURL: srv.url, apiKey: KEY, mode: 'hizli' });
+    assert.equal(order[order.length - 1], online.MODELS.hizli[0]);
+  });
+
   it('bağlantı yoksa anlaşılır hata', async () => {
     await assert.rejects(online.runChat({ fetch, baseURL: 'http://127.0.0.1:9/v1', apiKey: KEY, system: 's', tools: TOOLS_ON, past: [], text: 'x', mode: 'hizli', onText: () => {}, runTool: async () => ({}) }),
       (e) => /bağlanılamadı/.test(online.friendlyError(e)));

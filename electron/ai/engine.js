@@ -20,6 +20,8 @@ if (!process.parentPort) process.on('disconnect', () => process.exit(0)); // ana
 // Windows arka plandaki pencere-siz süreçleri yavaş çekirdeklere itebilir: önceliği bir kademe yükselt
 try { const os = require('node:os'); os.setPriority(0, os.constants.priority.PRIORITY_ABOVE_NORMAL); } catch { /* izin yoksa normal */ }
 const send = (m) => { try { port.postMessage(m); } catch { /* ana süreç kapandı */ } };
+const fs = require('node:fs');
+const path = require('node:path');
 
 let lib = null; // node-llama-cpp (ESM; dinamik import)
 let llama = null;
@@ -171,19 +173,80 @@ async function chooseBackend(modelPath) {
   writeGpuChoice(llama.gpu || false);
 }
 
+/*
+ * Çökme koruması: yükleme ve ilk işleme (ekran kartı ölçümü, model yükleme, yönerge işleme) süresince
+ * diskte bir bayrak durur. Süreç bu sırada çökerse (sürücü hatası, ekran kartı belleği) bayrak kalır;
+ * sonraki başlatmada güvenli kipe geçilir: işlemci kullanılır, kayıtlı işlenmiş durum silinir ve karar
+ * hatırlanır. Böylece bir çökme her açılışta yinelenmez.
+ */
+const CRASH_FLAG = () => (cfg.cacheDir ? path.join(cfg.cacheDir, 'baslatma.bayrak') : null);
+function setCrashFlag(on) {
+  const f = CRASH_FLAG();
+  if (!f) return;
+  try {
+    if (on) { fs.mkdirSync(cfg.cacheDir, { recursive: true }); fs.writeFileSync(f, String(Date.now())); } else fs.rmSync(f, { force: true });
+  } catch { /* yoksay */ }
+}
+function crashedBefore() {
+  const f = CRASH_FLAG();
+  try { return !!f && fs.existsSync(f); } catch { return false; }
+}
+
+async function cpuLlama() {
+  const { getLlama, LlamaLogLevel } = await loadLib();
+  const base = { build: 'never', progressLogs: false, logLevel: LlamaLogLevel.error, gpu: false };
+  if (cfg.threads) base.maxThreads = cfg.threads;
+  return getLlama(base);
+}
+
+async function loadOn(l, m) {
+  const md = await l.loadModel({ modelPath: m.modelPath, defaultContextFlashAttention: 'auto' });
+  try {
+    const ctx = await md.createContext({ contextSize: { max: m.contextSize || 8192 }, sequences: 1 });
+    return { md, ctx };
+  } catch (e) {
+    try { await md.dispose(); } catch { /* yoksay */ }
+    throw e;
+  }
+}
+
 async function init(m) {
   cfg = m;
   send({ type: 'status', state: 'loading' });
+  if (crashedBefore()) {
+    // Önceki başlatma çöktü: işlemciyle güvenli başlat
+    send({ type: 'safe-mode' });
+    writeGpuChoice(false);
+    if (cfg.modelPath) pruneStates(null);
+    if (llama && llama.gpu) { const old = llama; llama = null; llamaP = null; try { await old.dispose(); } catch { /* yoksay */ } }
+    cfg = { ...cfg, gpu: false };
+  }
+  setCrashFlag(true);
   try {
     await getLlamaOnce();
     await chooseBackend(m.modelPath);
     if (model) { await model.dispose(); model = null; context = null; sequence = null; session = null; }
-    model = await llama.loadModel({ modelPath: m.modelPath, defaultContextFlashAttention: 'auto' });
-    context = await model.createContext({ contextSize: { max: m.contextSize || 8192 }, sequences: 1 });
+    let r;
+    try {
+      r = await loadOn(llama, m);
+    } catch (e) {
+      if (!llama.gpu) throw e;
+      // Ekran kartında yüklenemedi (bellek, sürücü): işlemciyle yeniden dene ve kararı hatırla
+      send({ type: 'gpu-fallback', gpu: llama.gpu, message: String((e && e.message) || e) });
+      const old = llama;
+      llama = await cpuLlama();
+      llamaP = Promise.resolve(llama);
+      try { await old.dispose(); } catch { /* yoksay */ }
+      writeGpuChoice(false);
+      r = await loadOn(llama, m);
+    }
+    model = r.md;
+    context = r.ctx;
     systemText = m.system || '';
     newSession();
     send({ type: 'status', state: 'ready', gpu: llama.gpu || false, contextSize: context.contextSize });
   } catch (e) {
+    setCrashFlag(false);
     send({ type: 'status', state: 'error', message: String((e && e.message) || e) });
   }
 }
@@ -193,8 +256,6 @@ async function init(m) {
  * İşlenmiş durum diske kaydedilir (cfg.cacheDir); sonraki açılışlarda saniyenin altında geri yüklenir.
  * Anahtar: kitaplık sürümü + model dosyası (yol, boyut, tarih) + yönerge + araçlar + bağlam + arka uç.
  */
-const fs = require('node:fs');
-const path = require('node:path');
 const crypto = require('node:crypto');
 
 function libVersion() {
@@ -308,6 +369,15 @@ function syncHistory(m) {
   convTurns = pairs.length;
 }
 
+// Kitaplığın İngilizce hata iletileri → anlaşılır Türkçe ileti
+function friendly(e) {
+  const msg = String((e && e.message) || e);
+  if (/context size|context is too small|too long|exceeds? the context|InsufficientMemory|out of memory|failed to allocate/i.test(msg)) {
+    return 'Bellek bu soru için yetmedi. Sohbeti yenileyin ya da Mol ayarlarından daha hafif bir seviye seçin.';
+  }
+  return msg;
+}
+
 async function chat(m) {
   if (!session) { send({ type: 'error', id: m.id, message: 'Model yüklenmedi' }); return; }
   try { await ensureSystem(m.system); syncHistory(m); } catch { /* yoksay */ }
@@ -346,7 +416,7 @@ async function chat(m) {
     send({ type: 'done', id: m.id, text: res.responseText || text, stopReason: res.stopReason, tps, backend: llama.gpu || false });
   } catch (e) {
     if (ac.signal.aborted) { convTurns++; send({ type: 'done', id: m.id, text, stopReason: 'abort' }); }
-    else send({ type: 'error', id: m.id, message: String((e && e.message) || e) });
+    else send({ type: 'error', id: m.id, message: friendly(e) });
   } finally {
     running.delete(m.id);
     for (const [k, r] of pendingTools) { r({ hata: 'iptal' }); pendingTools.delete(k); }
@@ -391,7 +461,7 @@ async function probe() {
 port.on('message', (ev) => {
   const m = ev.data || {};
   switch (m.type) {
-    case 'init': queue = queue.then(() => init(m)).then(preload); break;
+    case 'init': queue = queue.then(() => init(m)).then(preload).finally(() => setCrashFlag(false)); break;
     case 'chat': queue = queue.then(() => chat(m)); break;
     case 'tool-result': {
       const r = pendingTools.get(m.callId);

@@ -11,6 +11,20 @@ const { app, BrowserWindow, Menu, dialog, ipcMain, shell, protocol, net, nativeT
 const os = require('node:os');
 const path = require('node:path');
 const fs = require('node:fs/promises');
+
+// Geçici klasör yoksa (0.32.1 kurulumunun bitişinde açılan uygulama silinmiş bir klasörü gösteriyordu)
+// kullanıcının olağan geçici klasörüne dönülür
+if (process.platform === 'win32') {
+  try {
+    const fsSync = require('node:fs');
+    if (!fsSync.existsSync(os.tmpdir())) {
+      const d = path.join(process.env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local'), 'Temp');
+      fsSync.mkdirSync(d, { recursive: true });
+      process.env.TEMP = d;
+      process.env.TMP = d;
+    }
+  } catch { /* yoksay */ }
+}
 const { pathToFileURL } = require('node:url');
 const log = require('electron-log/main');
 const { Workspace, isValidId: validWsId, templateList: wsTemplates, DATA_DIR: WS_DATA_DIR } = require('./workspace');

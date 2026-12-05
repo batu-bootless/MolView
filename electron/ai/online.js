@@ -20,6 +20,20 @@ const IDLE_MS = 120000; // bu süre hiç veri gelmezse istek kesilir
 
 const working = new Map(); // kip → çalışan model (oturum boyunca)
 let listed = null; // { at, ids:Set } katalog listesi önbelleği
+// Hızlı kipte modelin yanıttan önceki "düşünme" bölümü kapatılır (çoğu model bu şablon ayarını tanır;
+// tanımayan yok sayar). Derin kipte açıktır. Ayarı reddeden modele bir daha gönderilmez.
+const THINK = { hizli: { enable_thinking: false, thinking: false }, derin: { enable_thinking: true, thinking: true } };
+const noKwargs = new Set();
+// Ölçülen ilk yanıt süresi (kip|model → { ms, at }): en hızlı yanıt veren model öne alınır
+const speed = new Map();
+const SPEED_TTL = 30 * 60 * 1000;
+function noteSpeed(mode, model, ms) {
+  const key = `${mode}|${model}`;
+  const old = speed.get(key);
+  const v = old && Number.isFinite(old.ms) && Number.isFinite(ms) && Date.now() - old.at < SPEED_TTL ? Math.round(old.ms * 0.5 + ms * 0.5) : ms;
+  speed.set(key, { ms: v, at: Date.now() });
+}
+const speedOf = (mode, model) => { const s = speed.get(`${mode}|${model}`); return s && Date.now() - s.at < SPEED_TTL ? s.ms : null; };
 
 class OnlineError extends Error {
   constructor(message, { status = 0, code = '', retryAfter = 0 } = {}) {
@@ -191,6 +205,11 @@ async function readSSE(res, onData, signal) {
 }
 
 function httpError(status, body, retryAfter = 0) {
+  const e = classify(status, body, retryAfter);
+  e.body = String(body || '').slice(0, 600);
+  return e;
+}
+function classify(status, body, retryAfter) {
   const b = String(body || '').slice(0, 600);
   if (status === 401) return new OnlineError('Erişim anahtarı geçersiz. Mol ayarlarından anahtarı denetleyin.', { status, code: 'auth' });
   if (status === 429) return new OnlineError('Ücretsiz kullanım sınırına ulaşıldı. Bir dakika kadar bekleyip yeniden deneyin.', { status, code: 'rate', retryAfter });
@@ -227,8 +246,58 @@ async function candidates({ fetch, baseURL, mode }) {
   let list = listed && listed.ids.size ? all.filter((m) => listed.ids.has(m)) : all.slice();
   if (!list.length) list = all.slice();
   const w = working.get(mode);
-  if (w && list.includes(w)) list = [w, ...list.filter((m) => m !== w)];
+  if (list.some((m) => speedOf(mode, m) !== null)) {
+    // Ölçülmüş olanlar hızına göre; ölçülmemişler (ve yanıt vermeyenler) sonra, listedeki sırayla
+    const rank = (m, i) => { const v = speedOf(mode, m); return v === null || !Number.isFinite(v) ? 1e9 + i : v; };
+    list = list.map((m, i) => [m, rank(m, i)]).sort((a, b) => a[1] - b[1]).map((x) => x[0]);
+  } else if (w && list.includes(w)) list = [w, ...list.filter((m) => m !== w)];
   return list;
+}
+
+const thinkArgs = (model, mode) => (noKwargs.has(model) ? {} : { chat_template_kwargs: THINK[mode] });
+// Ayarı tanımayan hizmet 400/422 döner: bu modele ayarsız yeniden gönderilir
+const rejectsKwargs = (e) => (e.status === 400 || e.status === 422) && /chat_template_kwargs|extra (?:fields|inputs)|unexpected|unrecognized|not permitted|additional propert/i.test(e.body || '');
+
+/*
+ * Adayların ilk yanıt süresini ölç (kısa, ücretsiz istekler; koşut). Düşünmeyi kapatmayan ya da kuyruğu
+ * uzun olan model yavaş ölçülür ve geriye düşer. Dönüş: hızlıdan yavaşa model listesi.
+ */
+async function probe({ fetch, baseURL = BASE_URL, apiKey, mode = 'hizli', timeoutMs = 20000 }) {
+  const k = mode === 'derin' ? 'derin' : 'hizli';
+  const list = await candidates({ fetch, baseURL, mode: k });
+  await Promise.all(list.map(async (model) => {
+    const ac = new AbortController();
+    const timer = setTimeout(() => ac.abort(), timeoutMs);
+    const t0 = Date.now();
+    let first = 0;
+    const once = async () => {
+      const res = await fetch(`${baseURL}/chat/completions`, {
+        method: 'POST',
+        headers: { authorization: `Bearer ${apiKey}`, 'content-type': 'application/json', accept: 'text/event-stream' },
+        body: JSON.stringify({ model, messages: [{ role: 'user', content: 'Merhaba' }], max_tokens: 8, stream: true, temperature: 0, ...thinkArgs(model, k) }),
+        signal: ac.signal,
+      });
+      if (!res.ok) { let t = ''; try { t = await res.text(); } catch { /* yoksay */ } throw httpError(res.status, t); }
+      const hit = () => { if (!first) { first = Date.now(); ac.abort(); } };
+      const f = tagFilter({ onText: (t) => { if (t.trim()) hit(); }, onThought: () => {} });
+      await readSSE(res, (j) => {
+        const d = j.choices && j.choices[0] && j.choices[0].delta;
+        if (!d) return;
+        if (typeof d.content === 'string' && d.content) f.push(d.content);
+        if (d.tool_calls) hit();
+      }, ac.signal);
+    };
+    try {
+      try { await once(); } catch (e) {
+        if (first || !(e instanceof OnlineError) || !rejectsKwargs(e) || noKwargs.has(model)) throw e;
+        noKwargs.add(model);
+        await once();
+      }
+    } catch { /* aşağıda değerlendirilir */ }
+    clearTimeout(timer);
+    noteSpeed(k, model, first ? first - t0 : Infinity);
+  }));
+  return candidates({ fetch, baseURL, mode: k });
 }
 
 // Tek istek (tek model): akan metni ve araç çağrılarını toplar
@@ -249,8 +318,9 @@ async function streamOnce({ fetch, baseURL, apiKey, body, signal, onText, onThou
   let finish = '';
   let usage = null;
   let firstAt = 0;
+  let outAt = 0; // ilk yanıt metni ya da araç çağrısı (düşünme hariç)
   const filter = tagFilter({
-    onText: (t) => { content += t; onText(t); },
+    onText: (t) => { if (!outAt && t.trim()) outAt = Date.now(); content += t; onText(t); },
     onThought,
   });
   await readSSE(res, (j) => {
@@ -259,6 +329,7 @@ async function streamOnce({ fetch, baseURL, apiKey, body, signal, onText, onThou
     if (!ch) return;
     const d = ch.delta || {};
     if (!firstAt && (d.content || d.reasoning_content || d.reasoning || d.tool_calls)) firstAt = Date.now();
+    if (!outAt && d.tool_calls) outAt = Date.now();
     const think = d.reasoning_content || d.reasoning;
     if (typeof think === 'string' && think) onThought(think);
     if (typeof d.content === 'string' && d.content) filter.push(d.content);
@@ -282,7 +353,7 @@ async function streamOnce({ fetch, baseURL, apiKey, body, signal, onText, onThou
     } catch { /* çözülemeyen çağrı yok sayılır */ }
   }
   const calls = toolCalls.filter(Boolean).map((c, n) => ({ ...c, id: c.id || `call_${Date.now().toString(36)}_${n}` }));
-  return { content, calls, finish, usage, firstAt };
+  return { content, calls, finish, usage, firstAt, outAt };
 }
 
 /*
@@ -314,9 +385,10 @@ async function runChat({ fetch, baseURL = BASE_URL, apiKey, system, tools, past,
         r = await streamOnce({
           fetch, baseURL, apiKey, signal, onThought,
           onText: (t) => { full += t; onText(t); },
-          body: { model, messages, tools, tool_choice: 'auto', stream: true, stream_options: { include_usage: true }, max_tokens: deep ? 8192 : 2048, temperature: deep ? 0.6 : 0.3 },
+          body: { model, messages, tools, tool_choice: 'auto', stream: true, stream_options: { include_usage: true }, max_tokens: deep ? 8192 : 2048, temperature: deep ? 0.6 : 0.3, ...thinkArgs(model, k) },
         });
         genMs += Date.now() - (r.firstAt || t0);
+        noteSpeed(k, model, (r.outAt || Date.now()) - t0);
         if (signal && signal.aborted) return { text: full, stopReason: 'abort', model };
         working.set(k, model);
       } catch (e) {
@@ -325,6 +397,7 @@ async function runChat({ fetch, baseURL = BASE_URL, apiKey, system, tools, past,
         if (lastErr.code === 'auth') throw lastErr;
         if (full.length !== before) throw lastErr; // metin akmaya başladıysa yinelenmesin
         log(`${model}: ${lastErr.status || lastErr.code} ${lastErr.message}`);
+        if (rejectsKwargs(lastErr) && !noKwargs.has(model)) { noKwargs.add(model); continue; }
         if (lastErr.code === 'model') { list = list.slice(1); if (working.get(k) === model) working.delete(k); continue; }
         if ((lastErr.code === 'rate' || lastErr.code === 'server' || lastErr.code === 'network' || lastErr.code === 'timeout') && tries < 2) {
           tries++;
@@ -387,6 +460,6 @@ async function verifyKey({ fetch, baseURL = BASE_URL, apiKey }) {
   throw last || new OnlineError('Doğrulanamadı');
 }
 
-const _reset = () => { working.clear(); listed = null; };
+const _reset = () => { working.clear(); listed = null; noKwargs.clear(); speed.clear(); };
 
-module.exports = { BASE_URL, MODELS, OnlineError, toTools, validate, coerce, normalizePast, tagFilter, friendlyError, runChat, verifyKey, _reset };
+module.exports = { BASE_URL, MODELS, OnlineError, toTools, validate, coerce, normalizePast, tagFilter, friendlyError, runChat, verifyKey, probe, _reset };

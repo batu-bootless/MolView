@@ -1,3 +1,17 @@
+## MolView 0.32.2
+
+**İnternetli kipte yanıtlar çok daha hızlı**
+- "Hızlı" kipte modelin yanıttan önceki uzun "düşünme" adımı kapatıldı. Yanıt doğrudan başlıyor; araç kullanan sorularda her tur saniyeler kısalıyor. "Derin düşünme" açıkken düşünme adımı yine kullanılıyor.
+- Mol paneli açılınca modellerin ne kadar sürede yanıt verdiği arka planda ölçülüyor. O an en hızlı yanıt veren model seçiliyor; her yanıtta ölçüm güncelleniyor. Yoğun ya da yanıt vermeyen model kendiliğinden geriye düşüyor.
+
+**İnternetsiz kip: çökmeye karşı koruma**
+- Model yüklenirken ekran kartı sürücüsü ya da ekran kartı belleği yüzünden motor çökerse Mol kendiliğinden işlemciyle yeniden başlıyor ve bu kararı hatırlıyor. Önceden aynı çökme her açılışta yineleniyordu.
+- Model ekran kartına sığmazsa işlemciye geçiliyor.
+- Bellek yetmediğinde İngilizce hata yerine ne yapılacağını söyleyen Türkçe bir ileti çıkıyor.
+
+**Kurulum**
+- 0.32.1 kurulumunun bitişinde "MolView'u çalıştır" ile açılan uygulama, silinmiş bir geçici klasörü kullanmaya çalışabiliyordu. Bu düzeltildi.
+
 ## MolView 0.32.1
 
 **Uygulama içinden güncellemede kapanma sorunu giderildi**

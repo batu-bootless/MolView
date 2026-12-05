@@ -7,7 +7,8 @@
  *   "metin-araç" → araç çağrısı metin olarak (<tool_call>{…}</tool_call>)
  *   "yavaş"      → uzun, yavaş akan yanıt (durdurma testi)
  *   diğer        → "Merhaba, ben Mol." parçalar hâlinde
- * Anahtar "gecersiz" → 401. opts.missing içindeki modeller → 404.
+ * Anahtar "gecersiz" → 401. opts.missing içindeki modeller → 404. opts.noKwargs içindeki modeller
+ * chat_template_kwargs alanını 400 ile reddeder. opts.delays { model: ms } ilk parçadan önce bekletir.
  */
 const http = require('node:http');
 
@@ -16,6 +17,8 @@ function start(opts = {}) {
     requests: [],
     models: opts.models || ['z-ai/glm-5.3-flash', 'minimaxai/minimax-m3.1-flash', 'nvidia/nemotron-3.5-lightning-30b-a3b', 'moonshotai/kimi-k3.1-pro', 'nvidia/nemotron-3-ultra-550b-a55b', 'mistralai/mistral-large-4-1t-a52b'],
     missing: new Set(opts.missing || []),
+    noKwargs: new Set(opts.noKwargs || []),
+    delays: opts.delays || {},
   };
   const server = http.createServer((req, res) => {
     let raw = '';
@@ -42,6 +45,11 @@ function start(opts = {}) {
         res.end(JSON.stringify({ status: 404, detail: `Function for model '${body.model}' not found` }));
         return;
       }
+      if (body.chat_template_kwargs && state.noKwargs.has(body.model)) {
+        res.writeHead(400, { 'content-type': 'application/json' });
+        res.end(JSON.stringify({ status: 400, detail: 'Unrecognized field: chat_template_kwargs' }));
+        return;
+      }
       if (!body.stream) {
         res.writeHead(200, { 'content-type': 'application/json' });
         res.end(JSON.stringify({ choices: [{ index: 0, message: { role: 'assistant', content: 'M' }, finish_reason: 'length' }] }));
@@ -54,6 +62,7 @@ function start(opts = {}) {
       const last = msgs[msgs.length - 1] || {};
       // Bağlam satırı ("[Bağlam: Açık yapı: …]") davranış seçimine karışmasın
       const userText = String([...msgs].reverse().find((m) => m.role === 'user')?.content || '').replace(/^\[Bağlam:[^\n]*\]\n/, '');
+      if (state.delays[body.model]) await wait(state.delays[body.model]);
       send({ role: 'assistant', content: '' });
       if (last.role === 'tool') {
         let summary = '';

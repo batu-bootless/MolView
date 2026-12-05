@@ -19,6 +19,8 @@
   Var molOrigPluginsDir
   Var molTempDir
   Var molUninstTemp
+  Var molOldTemp
+  Var molOldTmp
 !endif
 
 ; --- Çalışan uygulama denetimi (kurulum ve kaldırma) ---
@@ -132,6 +134,8 @@
         FileClose $2
         Delete "$1\yazma-denemesi.tmp"
         StrCpy $molUninstTemp $1
+        ReadEnvStr $molOldTemp TEMP
+        ReadEnvStr $molOldTmp TMP
         System::Call 'kernel32::SetEnvironmentVariable(t "TEMP", t "$1")'
         System::Call 'kernel32::SetEnvironmentVariable(t "TMP", t "$1")'
         DetailPrint "Eski sürüm kaldırılırken geçici klasör: $1"
@@ -226,6 +230,17 @@
     ClearErrors
   ${endif}
   ${if} $molUninstTemp != ""
+    ; Ortam değişkenleri eski hâline: kurulumdan sonra açılan MolView silinen klasörü geçici klasör sanmasın
+    ${if} $molOldTemp != ""
+      System::Call 'kernel32::SetEnvironmentVariable(t "TEMP", t "$molOldTemp")'
+    ${else}
+      System::Call 'kernel32::SetEnvironmentVariable(t "TEMP", t "$TEMP")'
+    ${endif}
+    ${if} $molOldTmp != ""
+      System::Call 'kernel32::SetEnvironmentVariable(t "TMP", t "$molOldTmp")'
+    ${else}
+      System::Call 'kernel32::SetEnvironmentVariable(t "TMP", t "$TEMP")'
+    ${endif}
     RMDir /r $molUninstTemp
     ClearErrors
   ${endif}

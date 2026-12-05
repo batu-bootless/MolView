@@ -181,8 +181,17 @@ function register({ ipcMain, app, utilityProcess, net, dialog, shell, safeStorag
     return p;
   }
 
+  // Motorun çökme bayrağı (engine.js): kasıtlı kapatmada (boşta bellek bırakma, seviye değişimi, çıkış)
+  // kaldırılır; yalnızca gerçek bir çökmeden sonra kalır ve sonraki başlatma işlemciyle güvenli kipte olur.
+  const crashFlag = () => path.join(app.getPath('userData'), 'mol-onbellek', 'baslatma.bayrak');
+  const clearCrashFlag = () => { try { fs.rmSync(crashFlag(), { force: true }); } catch { /* yoksay */ } };
+  function stopProc(p) {
+    try { p.kill(); } catch { /* yoksay */ }
+    clearCrashFlag();
+  }
+
   function kill() {
-    if (proc) { const p = proc; proc = null; procReady = null; loadedKey = ''; try { p.kill(); } catch { /* yoksay */ } }
+    if (proc) { const p = proc; proc = null; procReady = null; loadedKey = ''; stopProc(p); }
     setState('off');
   }
 
@@ -208,6 +217,12 @@ function register({ ipcMain, app, utilityProcess, net, dialog, shell, safeStorag
         activeChats.delete(m.id);
         if (m.type === 'done' && m.tps) log.info(`[asistan] yanıt hızı: ${m.tps} belirteç/sn (${m.backend || 'işlemci'})`);
         emit(m);
+        break;
+      case 'safe-mode':
+        log.warn('[asistan] önceki başlatma çökmüştü: işlemciyle güvenli kipte başlatılıyor, işlenmiş durum silindi');
+        break;
+      case 'gpu-fallback':
+        log.warn(`[asistan] ekran kartında (${m.gpu}) yüklenemedi, işlemciye geçildi: ${m.message}`);
         break;
       case 'backend':
         log.info(`[asistan] hız ölçümü: ekran kartı (${m.gpu}) ${m.gpuTps} belirteç/sn, işlemci ${m.cpuTps} belirteç/sn → ${m.chosen || 'işlemci'}`);
@@ -248,10 +263,10 @@ function register({ ipcMain, app, utilityProcess, net, dialog, shell, safeStorag
     const s = getSettings();
     const key = `${tier.id}|${s.aiGpu}`;
     if (procReady && loadedKey === key) return procReady;
-    if (proc && loadedKey && loadedKey !== key) { const p = proc; proc = null; procReady = null; try { p.kill(); } catch { /* yoksay */ } }
+    if (proc && loadedKey && loadedKey !== key) { const p = proc; proc = null; procReady = null; stopProc(p); }
     loadedKey = key;
     const emb = entries().embed;
-    procReady = request('init', {
+    const initMsg = {
       type: 'init',
       modelPath: fileOf(tier),
       embedPath: installed(emb) ? fileOf(emb) : '',
@@ -260,8 +275,19 @@ function register({ ipcMain, app, utilityProcess, net, dialog, shell, safeStorag
       system: SYSTEM,
       tools: TOOLS,
       cacheDir: path.join(app.getPath('userData'), 'mol-onbellek'),
-    }, 10 * 60 * 1000).catch((e) => { procReady = null; loadedKey = ''; throw e; });
-    return procReady;
+    };
+    // Motor yüklenirken çöktüyse bir kez daha başlatılır: çökme bayrağı sayesinde işlemciyle güvenli kipte açılır
+    const chain = request('init', initMsg, 10 * 60 * 1000)
+      .catch((e) => {
+        if (!/motoru durdu/.test(String(e && e.message))) throw e;
+        log.warn('[asistan] motor yüklenirken durdu; işlemciyle güvenli kipte yeniden deneniyor');
+        loadedKey = key;
+        procReady = chain;
+        return request('init', initMsg, 10 * 60 * 1000);
+      })
+      .catch((e) => { if (procReady === chain) { procReady = null; loadedKey = ''; } throw e; });
+    procReady = chain;
+    return chain;
   }
 
   /* ---------- Belge dizini ---------- */
@@ -383,6 +409,23 @@ function register({ ipcMain, app, utilityProcess, net, dialog, shell, safeStorag
     }
   }
 
+  // Adayların ilk yanıt süresi ölçülür (en çok 15 dakikada bir, arka planda): en hızlı model öne alınır
+  let lastProbe = 0;
+  function probeOnline(force = false) {
+    if (!onlineOn() || (process.env.MOLVIEW_TEST && !process.env.MOLVIEW_AI_PROBE)) return;
+    if (!force && Date.now() - lastProbe < 15 * 60 * 1000) return;
+    lastProbe = Date.now();
+    const modes = getSettings().aiMode === 'derin' ? ['hizli', 'derin'] : ['hizli'];
+    (async () => {
+      for (const mode of modes) {
+        try {
+          const order = await online.probe({ fetch: netFetch, baseURL: onlineURL(), apiKey: onlineKey(), mode });
+          log.info(`[asistan] internetli kip hız sırası (${mode}): ${order.join(', ')}`);
+        } catch (e) { log.warn(`[asistan] internetli kip hız ölçümü: ${online.friendlyError(e)}`); }
+      }
+    })();
+  }
+
   ipcMain.handle('ai:key-status', () => ({ hasKey: !!onlineKey(), secure: keys.available() }));
   ipcMain.handle('ai:key-set', async (_e, key) => {
     const k = String(key || '').trim();
@@ -398,6 +441,7 @@ function register({ ipcMain, app, utilityProcess, net, dialog, shell, safeStorag
     }
     try { keys.set(k); } catch (e) { return { error: e.message }; }
     log.info(`[asistan] internetli kip anahtarı kaydedildi${verified ? ' (doğrulandı)' : ''}`);
+    probeOnline(true);
     return { ok: true, verified, warning };
   });
   ipcMain.handle('ai:key-clear', () => { keys.clear(); log.info('[asistan] internetli kip anahtarı silindi'); return true; });
@@ -435,7 +479,7 @@ function register({ ipcMain, app, utilityProcess, net, dialog, shell, safeStorag
       hw.probed = true;
       log.warn(`Asistan donanım yoklaması: ${e.message}`);
     }
-    if (state === 'off' && proc && !loadedKey) { const p = proc; proc = null; try { p.kill(); } catch { /* yoksay */ } }
+    if (state === 'off' && proc && !loadedKey) { const p = proc; proc = null; stopProc(p); }
     return hw;
   });
 
@@ -652,7 +696,7 @@ function register({ ipcMain, app, utilityProcess, net, dialog, shell, safeStorag
   };
   ipcMain.handle('ai:warm', async () => {
     panelOpen = true;
-    if (onlineOn()) return { ok: true, online: true };
+    if (onlineOn()) { probeOnline(); return { ok: true, online: true }; }
     try { await ensureLoaded(); return { ok: true }; } catch (e) { return { error: e.message }; }
   });
 
@@ -667,7 +711,7 @@ function register({ ipcMain, app, utilityProcess, net, dialog, shell, safeStorag
   function warmInBackground() {
     if (fake && !process.env.MOLVIEW_AI_WARM) return;
     if (process.env.MOLVIEW_TEST && !process.env.MOLVIEW_AI_WARM) return;
-    if (onlineOn()) return; // internetli kipte yerel model belleğe alınmaz
+    if (onlineOn()) { probeOnline(); return; } // internetli kipte yerel model belleğe alınmaz; modellerin hızı ölçülür
     const t = chosenTier();
     if (!t || procReady) return;
     const GB = 1024 ** 3;
@@ -757,7 +801,7 @@ function register({ ipcMain, app, utilityProcess, net, dialog, shell, safeStorag
     return r;
   });
 
-  app.on('before-quit', () => { for (const ac of onlineChats.values()) ac.abort(); for (const j of downloads.values()) j.ac.abort(); if (proc) { try { proc.kill(); } catch { /* yoksay */ } proc = null; } });
+  app.on('before-quit', () => { for (const ac of onlineChats.values()) ac.abort(); for (const j of downloads.values()) j.ac.abort(); if (proc) { stopProc(proc); proc = null; } });
 
   return {
     startDownload, resumePending, setupNeeded, warmInBackground, migrateModels, checkSpace, entryById, installed, modelsDir,
