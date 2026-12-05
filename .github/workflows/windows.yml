@@ -62,9 +62,9 @@ jobs:
 
       # package.json sürümü için tam bir GitHub sürümü (latest.yml dahil) yoksa oluşturulur ya da
       # eksik dosyaları tamamlanır. latest.yml uygulama içi otomatik güncellemenin okuduğu dosyadır.
-      # Hazır anahtar (MOL_ONLINE_KEY) eklenmemişse yayınlanmaz: gizli değişken eklenince iş yeniden çalıştırılır.
+      # Hazır anahtar (MOL_ONLINE_KEY) tanımlıysa uygulamaya gömülür; tanımlı değilse sürüm hazır anahtarsız yayınlanır.
       - name: Sürümü yayınla (gerekiyorsa)
-        if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.key.outputs.ok == 'true' }}
+        if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
