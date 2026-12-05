@@ -193,7 +193,15 @@
 
   const cleanErr = (err) => String((err && err.message) || err).replace(/^Error invoking remote method '[^']+': (Error: )?/, '');
 
-  const hasModel = () => !!(info && info.tiers.some((t) => t.installed));
+  const onlineOn = () => !!(info && info.online && info.online.on);
+  // Sohbet edilebilir mi: internetli kip (anahtar kayıtlı) ya da kurulu bir yerel model
+  const hasModel = () => onlineOn() || !!(info && info.tiers.some((t) => t.installed));
+  const FOOT_LOCAL = 'Mol bu bilgisayarda çalışır ve hata yapabilir; kritik bilgileri kaynağından doğrulayın.';
+  const FOOT_ONLINE = 'Mol internetli kipte: sorular hizmetin sunucularında yanıtlanır. Hata yapabilir; kritik bilgileri kaynağından doğrulayın.';
+  function syncFoot() {
+    const f = $('.as-foot', panel);
+    if (f) f.textContent = onlineOn() ? FOOT_ONLINE : FOOT_LOCAL;
+  }
 
   function show(v) {
     view = v;
@@ -212,7 +220,8 @@
   function setStatus(state, message = '') {
     const el = $('#as-status', panel);
     if (!el) return;
-    const label = { off: 'Kapalı', loading: 'Model yükleniyor…', warming: 'Hazırlanıyor…', ready: 'Hazır', error: 'Hata', busy: 'Yanıtlıyor…' }[state] || state;
+    if (state !== 'busy' && onlineOn()) { state = 'online'; message = ''; }
+    const label = { off: 'Kapalı', loading: 'Model yükleniyor…', warming: 'Hazırlanıyor…', ready: 'Hazır', online: 'Hazır · internetli', error: 'Hata', busy: 'Yanıtlıyor…' }[state] || state;
     el.dataset.state = state;
     el.textContent = label;
     el.title = message || label;
@@ -265,6 +274,7 @@
         <p data-noi18n>${L('Mol tamamen bu bilgisayarda, <b>internetsiz</b> çalışır; sorularınız ve belgeleriniz dışarı gönderilmez. Yalnızca bir kez bir model dosyası gerekir.',
           'Mol runs entirely on this computer, <b>offline</b>; your questions and documents are never sent anywhere. A model file is needed only once.')}</p>
         <p class="as-hw" data-noi18n>${hwLine()}</p>
+        <p class="as-online-hint">Model indirmeden hemen kullanmak için: <button type="button" class="linklike" data-act="online">İnternetli kipe geç</button> (ücretsiz anahtar gerekir).</p>
       </div>
       <div class="as-tiers">${info.tiers.map(tierCard).join('')}</div>
       <div class="as-tier as-embed">
@@ -347,6 +357,7 @@
         break;
       }
       case 'go': show('chat'); warm(); break;
+      case 'online': show('settings'); break;
       default: break;
     }
   }
@@ -354,7 +365,9 @@
   /* ---------- Ayarlar ---------- */
   function renderSettings() {
     const el = $('#as-settings-view', panel);
-    const s = info ? info.settings : { aiTier: '', aiGpu: true, aiMode: 'hizli' };
+    const s = info ? info.settings : { aiTier: '', aiGpu: true, aiMode: 'hizli', aiBackend: 'yerel' };
+    const on = info && info.online ? info.online : { hasKey: false, secure: true };
+    const net = s.aiBackend === 'internet';
     const opt = (id, label) => {
       const t = info && info.tiers.find((x) => x.id === id);
       const dis = id && !(t && t.installed);
@@ -362,6 +375,21 @@
     };
     el.innerHTML = `
       <h3>Mol ayarları</h3>
+      <div class="as-backend" role="radiogroup" aria-label="Çalışma biçimi">
+        <label class="as-radio"><input type="radio" name="as-backend" value="yerel"${net ? '' : ' checked'}><span><b>İnternetsiz (gizli)</b><small>Bu bilgisayarda çalışır; hiçbir şey dışarı gönderilmez. Hız bilgisayara bağlıdır.</small></span></label>
+        <label class="as-radio"><input type="radio" name="as-backend" value="internet"${net ? ' checked' : ''}><span><b>İnternetli (hızlı)</b><small>Ücretsiz bulut modelleri; bilgisayar yavaş olsa da hızlı yanıtlar.</small></span></label>
+      </div>
+      <div class="as-online" id="as-online"${net ? '' : ' hidden'}>
+        <label class="as-field">Erişim anahtarı
+          <input type="password" id="as-key" autocomplete="off" spellcheck="false" placeholder="${on.hasKey ? 'Kayıtlı (değiştirmek için yenisini yapıştırın)' : 'Anahtarı buraya yapıştırın'}"></label>
+        <div class="as-settings-actions">
+          <button type="button" class="btn primary" id="as-key-save">Kaydet</button>
+          ${on.hasKey ? '<button type="button" class="btn ghost" id="as-key-del">Anahtarı sil</button>' : ''}
+          <button type="button" class="btn ghost" id="as-key-get" title="Ücretsiz anahtar alma sayfasını tarayıcıda açar">Ücretsiz anahtar al…</button>
+        </div>
+        <p class="as-note" id="as-key-note">${on.hasKey ? 'Anahtar kayıtlı; bu bilgisayarda şifreli saklanır.' : 'Anahtar yok. Ücretsiz hesapla alınan anahtarı yapıştırıp Kaydet\'e basın.'}</p>
+        <p class="as-note as-warn">İnternetli kipte sorularınız, açık yapı ve proje bilgisi ile araç sonuçları yanıt üretmek için hizmetin sunucularına gönderilir. Gizli işlerde İnternetsiz kipe geçin.</p>
+      </div>
       <label class="as-field">Seviye
         <select id="as-tier">${opt('', 'Otomatik (bilgisayara göre)')}${opt('cokhizli', 'Çok hızlı')}${opt('hafif', 'Hafif')}${opt('dengeli', 'Dengeli')}${opt('guclu', 'Güçlü')}</select></label>
       <label class="as-check"><input type="checkbox" id="as-gpu"${s.aiGpu ? ' checked' : ''}> Ekran kartı varsa hızlandırma için kullan</label>
@@ -378,6 +406,42 @@
       await desktop.setSettings(patch);
       await refresh();
     };
+    el.querySelectorAll('input[name="as-backend"]').forEach((r) => r.addEventListener('change', async (e) => {
+      await save({ aiBackend: e.target.value });
+      renderSettings();
+      syncFoot();
+      setStatus((info && info.state) || 'off', info && info.message);
+      if (e.target.value === 'internet' && !(info && info.online && info.online.hasKey)) $('#as-key', el).focus();
+    }));
+    const keyNote = (t, cls = '') => { const n = $('#as-key-note', el); if (n) { n.textContent = t; n.className = `as-note ${cls}`; } };
+    if ($('#as-key-save', el)) $('#as-key-save', el).addEventListener('click', async () => {
+      const inp = $('#as-key', el);
+      const k = inp.value.trim();
+      if (!k) { keyNote('Önce anahtarı yapıştırın.', 'as-warn'); inp.focus(); return; }
+      const b = $('#as-key-save', el);
+      b.disabled = true;
+      keyNote('Anahtar denetleniyor…');
+      let r;
+      try { r = await ai.setKey(k); } catch (err) { r = { error: cleanErr(err) }; }
+      b.disabled = false;
+      if (r && r.error) { keyNote(r.error, 'as-warn'); return; }
+      inp.value = '';
+      await refresh();
+      renderSettings();
+      syncFoot();
+      setStatus('online');
+      keyNote(r.verified ? 'Anahtar doğrulandı ve kaydedildi. Mol internetli kipte hazır.' : `Anahtar kaydedildi ancak doğrulanamadı: ${r.warning || ''}`, r.verified ? 'as-ok' : 'as-warn');
+    });
+    if ($('#as-key-del', el)) $('#as-key-del', el).addEventListener('click', async () => {
+      await ai.clearKey();
+      await refresh();
+      renderSettings();
+      syncFoot();
+      setStatus((info && info.state) || 'off');
+      keyNote('Anahtar silindi.');
+    });
+    if ($('#as-key-get', el)) $('#as-key-get', el).addEventListener('click', () => ai.openKeyPage());
+    $('#as-key', el).addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); $('#as-key-save', el).click(); } });
     $('#as-tier', el).addEventListener('change', (e) => save({ aiTier: e.target.value }));
     $('#as-gpu', el).addEventListener('change', (e) => save({ aiGpu: e.target.checked }));
     $('#as-deep-default', el).addEventListener('change', (e) => { save({ aiMode: e.target.checked ? 'derin' : 'hizli' }); $('#as-deep', panel).checked = e.target.checked; });
@@ -588,7 +652,8 @@
     return turn;
   }
   function addActions(turn, ms, speed) {
-    const sp = speed && speed.tps ? ` · ${String(speed.tps).replace('.', ',')} belirteç/sn · ${speed.backend ? 'ekran kartı' : 'işlemci'}` : '';
+    const where = speed && speed.backend === 'internet' ? 'internetli' : speed && speed.backend ? 'ekran kartı' : 'işlemci';
+    const sp = speed && speed.tps ? ` · ${String(speed.tps).replace('.', ',')} belirteç/sn · ${where}` : '';
     const time = Number.isFinite(ms) ? `<span class="as-time" title="Yanıt süresi ve üretim hızı">${(ms / 1000).toFixed(1).replace('.', ',')} sn${sp}</span>` : '';
     $('.as-body', turn.el).insertAdjacentHTML('beforeend', `<div class="as-msg-actions">${turn.text.trim() ? `<button type="button" class="as-act" data-copy="1" title="Kopyala" aria-label="Kopyala">${IC.copy}</button><button type="button" class="as-act" data-toreport="1" title="Rapora ekle" aria-label="Rapora ekle">${IC.report}</button>` : ''}<button type="button" class="as-act as-regen" data-regen="1" title="Yeniden yanıtla" aria-label="Yeniden yanıtla" hidden>${IC.regen}</button>${time}</div>`);
   }
@@ -849,10 +914,12 @@
   let open = false;
   async function refresh() {
     try { info = await ai.info(); } catch { info = null; }
+    if (panel) syncFoot();
     return info;
   }
   async function warm() {
     if (!hasModel()) return;
+    if (onlineOn()) { setStatus('online'); return; } // internetli kipte yerel model yüklenmez
     // Açılışta arka planda ısınmış olabilir: durum zaten hazırsa "yükleniyor" gösterilmez
     if (!info || info.state === 'off' || info.state === 'error') setStatus('loading');
     const r = await ai.warm().catch((e) => ({ error: e.message }));

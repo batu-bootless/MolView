@@ -7,7 +7,7 @@
  *  - Güvenlik: contextIsolation + sandbox, dış bağlantılar varsayılan tarayıcıda açılır
  */
 'use strict';
-const { app, BrowserWindow, Menu, dialog, ipcMain, shell, protocol, net, nativeTheme, utilityProcess } = require('electron');
+const { app, BrowserWindow, Menu, dialog, ipcMain, shell, protocol, net, nativeTheme, utilityProcess, safeStorage } = require('electron');
 const os = require('node:os');
 const path = require('node:path');
 const fs = require('node:fs/promises');
@@ -200,6 +200,7 @@ const SETTINGS_DEFAULTS = {
   aiTier: '', // yerel asistan seviyesi: '' (otomatik) | 'cokhizli' | 'hafif' | 'dengeli' | 'guclu'
   aiGpu: true, // ekran kartı varsa kullan
   aiMode: 'hizli', // 'hizli' | 'derin' (derin düşünme)
+  aiBackend: 'yerel', // 'yerel' (internetsiz, bu bilgisayarda) | 'internet' (ücretsiz bulut model kataloğu, kullanıcının anahtarıyla)
   aiModelsDir: '', // boş: kurulum sürücüsü (C: dışına kurulumda) ya da userData/models
 };
 const SETTINGS_FILE = () => path.join(app.getPath('userData'), 'settings.json');
@@ -223,6 +224,7 @@ async function saveSettings(patch) {
   if (!['tr', 'en'].includes(next.language)) next.language = 'tr';
   if (!['', 'cokhizli', 'hafif', 'dengeli', 'guclu'].includes(next.aiTier)) next.aiTier = '';
   if (!['hizli', 'derin'].includes(next.aiMode)) next.aiMode = 'hizli';
+  if (!['yerel', 'internet'].includes(next.aiBackend)) next.aiBackend = 'yerel';
   const langChanged = next.language !== settings.language;
   settings = next;
   await fs.mkdir(path.dirname(SETTINGS_FILE()), { recursive: true });
@@ -726,9 +728,9 @@ ipcMain.handle('workspace:import', async (_e, folder) => {
 // Yarı-ampirik kuantum hesap (xtb) köprüsü
 require('./xtb').register(ipcMain, app);
 
-// Yerel yapay zekâ asistanı (internetsiz; model bir kez indirilir ya da içe aktarılır)
+// Yapay zekâ asistanı Mol: internetsiz (model bir kez indirilir ya da içe aktarılır) ya da internetli (kullanıcının anahtarıyla)
 const ai = require('./ai').register({
-  ipcMain, app, utilityProcess, net, dialog, log,
+  ipcMain, app, utilityProcess, net, dialog, shell, safeStorage, log,
   getWin: () => win,
   getSettings: () => settings,
   setSettings: (patch) => saveSettings(patch),

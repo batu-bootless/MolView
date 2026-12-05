@@ -16,6 +16,12 @@ const history = require('./history');
 const { modelsDirFor, modelsDirCandidates, freeBytes, writableDir } = require('../update-paths');
 const { DocIndex } = require('./docindex');
 const { SYSTEM, TOOLS, MAIN_TOOLS, userMessage } = require('./prompt');
+const online = require('./online');
+const keystore = require('./keystore');
+
+// İnternetli kipte yönerge: "internetsiz çalışırsın" ifadesi çıkar, kurallar aynı
+const SYSTEM_ONLINE = SYSTEM.replace(/; bu bilgisayarda internetsiz çalışırsın/, '');
+const ONLINE_TOOLS = online.toTools(TOOLS);
 
 // Motor ayrı, düz bir Node sürecinde çalışır: Electron süreçlerinin bellek ayırıcısı tek seferde ~2 GB'tan
 // büyük blok veremez, llama.cpp ise 4B ve üstü modellerde ağırlıkları tek büyük blokta yeniden düzenler.
@@ -33,7 +39,7 @@ const unpacked = (p) => p.replace(/app\.asar([\\/])/, 'app.asar.unpacked$1');
 
 const IDLE_MS = 30 * 60 * 1000; // panel kapandıktan (ya da açılışta ısınıp kullanılmadıktan) sonra bellek bırakılır
 
-function register({ ipcMain, app, utilityProcess, net, dialog, getWin, getSettings, setSettings, getWorkspace, wsDataDir, log }) {
+function register({ ipcMain, app, utilityProcess, net, dialog, shell, safeStorage, getWin, getSettings, setSettings, getWorkspace, wsDataDir, log }) {
   // Modeller GB'larca yer kaplar: seçilen klasör, yoksa uygulama başka bir sürücüye kuruluysa o sürücü
   // (update-paths.js). Eski yerlerdeki (C:) tam modeller kullanılmaya devam eder ve arka planda taşınır.
   let modelsDirCache = null;
@@ -285,29 +291,118 @@ function register({ ipcMain, app, utilityProcess, net, dialog, getWin, getSettin
   }
 
   /* ---------- Araç çağrıları ---------- */
+  // Ana süreçte çalışan araç (belge araması); sonuç nesnesi döner
+  async function runMainTool(m) {
+    let result;
+    try {
+      const idx = await getIndex();
+      const { results, semantic } = await idx.search(String((m.params && m.params.sorgu) || ''), { limit: 6 });
+      idx.save().catch(() => {});
+      embedInBackground();
+      emit({ type: 'sources', id: m.id, callId: m.callId, results: results.map((r, i) => ({ n: i + 1, id: r.id, name: r.name, docNo: r.docNo, folder: r.folder, section: r.section, report: r.report, text: r.text.slice(0, 300) })) });
+      result = results.length
+        ? { kaynaklar: results.map((r, i) => ({ no: i + 1, proje: r.name, belge_no: r.docNo || undefined, bolum: r.section, metin: r.text })), anlamsal: semantic }
+        : { sonuc: 'Çalışma alanında eşleşen belge bulunamadı.' };
+    } catch (e) {
+      result = { hata: String((e && e.message) || e) };
+    }
+    emit({ type: 'tool-done', id: m.id, callId: m.callId, name: m.name, ok: !result.hata });
+    return result;
+  }
+
   async function onToolCall(m) {
     emit({ type: 'tool', id: m.id, callId: m.callId, name: m.name, params: m.params });
     if (MAIN_TOOLS.has(m.name)) {
-      let result;
-      try {
-        const idx = await getIndex();
-        const { results, semantic } = await idx.search(String(m.params.sorgu || ''), { limit: 6 });
-        idx.save().catch(() => {});
-        embedInBackground();
-        emit({ type: 'sources', id: m.id, callId: m.callId, results: results.map((r, i) => ({ n: i + 1, id: r.id, name: r.name, docNo: r.docNo, folder: r.folder, section: r.section, report: r.report, text: r.text.slice(0, 300) })) });
-        result = results.length
-          ? { kaynaklar: results.map((r, i) => ({ no: i + 1, proje: r.name, belge_no: r.docNo || undefined, bolum: r.section, metin: r.text })), anlamsal: semantic }
-          : { sonuc: 'Çalışma alanında eşleşen belge bulunamadı.' };
-      } catch (e) {
-        result = { hata: String((e && e.message) || e) };
-      }
-      emit({ type: 'tool-done', id: m.id, callId: m.callId, name: m.name, ok: !result.hata });
+      const result = await runMainTool(m);
       if (proc) proc.postMessage({ type: 'tool-result', callId: m.callId, result });
       return;
     }
     // Arayüzde çalışan araçlar
     emit({ type: 'tool-call', id: m.id, callId: m.callId, name: m.name, params: m.params });
   }
+
+  /* ---------- İnternetli kip ---------- */
+  // Yalnızca testte: sanal ekranlı Linux'ta işletim sistemi anahtarlığı yoksa geri döndürülebilir karıştırma
+  const testStorage = {
+    isEncryptionAvailable: () => true,
+    encryptString: (t) => Buffer.from(Buffer.from(t).toString('base64')).reverse(),
+    decryptString: (b) => Buffer.from(Buffer.from(b).reverse().toString(), 'base64').toString(),
+  };
+  const storage = !process.env.MOLVIEW_TEST ? safeStorage : {
+    isEncryptionAvailable: () => true,
+    encryptString: (t) => (safeStorage.isEncryptionAvailable() ? safeStorage : testStorage).encryptString(t),
+    decryptString: (b) => (safeStorage.isEncryptionAvailable() ? safeStorage : testStorage).decryptString(b),
+  };
+  const keys = keystore.create({ safeStorage: storage, file: path.join(app.getPath('userData'), 'mol-anahtar.bin') });
+  const onlineKey = () => (process.env.MOLVIEW_TEST && process.env.MOLVIEW_AI_ONLINE_KEY) || keys.get();
+  // Sınama için sahte hizmet adresi (yalnızca geliştirme / test)
+  const onlineURL = () => ((process.env.MOLVIEW_TEST || !app.isPackaged) && process.env.MOLVIEW_AI_ONLINE_URL) || online.BASE_URL;
+  // Electron'un ağ katmanı: sistem vekil sunucu ayarlarına uyar (kurumsal ağlar)
+  const netFetch = (url, opts) => (net && net.fetch ? net.fetch(url, opts) : fetch(url, opts));
+  const onlineOn = () => getSettings().aiBackend === 'internet' && !!onlineKey();
+  const onlineChats = new Map(); // id → AbortController
+  const toolWaiters = new Map(); // callId → resolve (arayüzde çalışan araçların sonucu)
+
+  async function chatOnline({ id, text, mode }, past) {
+    const ac = new AbortController();
+    onlineChats.set(id, ac);
+    const waitUI = (name, input, callId) => new Promise((resolve) => {
+      const onAbort = () => { toolWaiters.delete(callId); resolve({ hata: 'Durduruldu' }); };
+      ac.signal.addEventListener('abort', onAbort, { once: true });
+      toolWaiters.set(callId, (r) => { ac.signal.removeEventListener('abort', onAbort); resolve(r); });
+      emit({ type: 'tool-call', id, callId, name, params: input });
+    });
+    try {
+      const r = await online.runChat({
+        fetch: netFetch,
+        baseURL: onlineURL(),
+        apiKey: onlineKey(),
+        system: SYSTEM_ONLINE,
+        tools: ONLINE_TOOLS,
+        past,
+        text,
+        mode,
+        signal: ac.signal,
+        log: (t) => log.info(`[asistan] internetli kip: ${t}`),
+        onText: (t) => emit({ type: 'chunk', id, text: t }),
+        onThought: (t) => emit({ type: 'thought', id, text: t }),
+        onTool: (name, input, callId) => emit({ type: 'tool', id, callId, name, params: input }),
+        runTool: (name, input, callId) => (MAIN_TOOLS.has(name) ? runMainTool({ id, callId, name, params: input }) : waitUI(name, input, callId)),
+      });
+      log.info(`[asistan] internetli yanıt: ${r.model || '?'}${r.tps ? `, ${r.tps} belirteç/sn` : ''}`);
+      emit({ type: 'done', id, text: r.text, stopReason: r.stopReason, tps: r.tps, backend: 'internet' });
+    } catch (e) {
+      if (ac.signal.aborted) emit({ type: 'done', id, text: '', stopReason: 'abort' });
+      else {
+        const msg = online.friendlyError(e);
+        log.warn(`[asistan] internetli kip: ${(e && (e.status || e.code)) || ''} ${msg}`);
+        emit({ type: 'error', id, message: msg });
+      }
+    } finally {
+      onlineChats.delete(id);
+    }
+  }
+
+  ipcMain.handle('ai:key-status', () => ({ hasKey: !!onlineKey(), secure: keys.available() }));
+  ipcMain.handle('ai:key-set', async (_e, key) => {
+    const k = String(key || '').trim();
+    // Kaydetmeden önce ücretsiz bir istekle denetle; internet yoksa yine de kaydedilir
+    let verified = false;
+    let warning = '';
+    if (!k) return { error: 'Anahtar boş.' };
+    try {
+      if (!(await online.verifyKey({ fetch: netFetch, baseURL: onlineURL(), apiKey: k }))) return { error: 'Erişim anahtarı geçersiz.' };
+      verified = true;
+    } catch (e) {
+      warning = online.friendlyError(e);
+    }
+    try { keys.set(k); } catch (e) { return { error: e.message }; }
+    log.info(`[asistan] internetli kip anahtarı kaydedildi${verified ? ' (doğrulandı)' : ''}`);
+    return { ok: true, verified, warning };
+  });
+  ipcMain.handle('ai:key-clear', () => { keys.clear(); log.info('[asistan] internetli kip anahtarı silindi'); return true; });
+  // Anahtar alma sayfası (adres arayüzde gösterilmez)
+  ipcMain.handle('ai:key-page', () => { if (shell) shell.openExternal('https://build.nvidia.com/settings/api-keys'); return true; });
 
   /* ---------- IPC ---------- */
   const downloads = new Map(); // id → { ac: AbortController, promise } (arka plandaki indirme)
@@ -323,7 +418,8 @@ function register({ ipcMain, app, utilityProcess, net, dialog, getWin, getSettin
       hw,
       state, message: stateMsg,
       active: t ? t.id : null,
-      settings: { aiTier: s.aiTier, aiGpu: s.aiGpu, aiMode: s.aiMode },
+      settings: { aiTier: s.aiTier, aiGpu: s.aiGpu, aiMode: s.aiMode, aiBackend: s.aiBackend || 'yerel' },
+      online: { on: onlineOn(), hasKey: !!onlineKey(), secure: keys.available() },
       modelsDir: modelsDir(),
       moving,
       fake,
@@ -556,6 +652,7 @@ function register({ ipcMain, app, utilityProcess, net, dialog, getWin, getSettin
   };
   ipcMain.handle('ai:warm', async () => {
     panelOpen = true;
+    if (onlineOn()) return { ok: true, online: true };
     try { await ensureLoaded(); return { ok: true }; } catch (e) { return { error: e.message }; }
   });
 
@@ -570,6 +667,7 @@ function register({ ipcMain, app, utilityProcess, net, dialog, getWin, getSettin
   function warmInBackground() {
     if (fake && !process.env.MOLVIEW_AI_WARM) return;
     if (process.env.MOLVIEW_TEST && !process.env.MOLVIEW_AI_WARM) return;
+    if (onlineOn()) return; // internetli kipte yerel model belleğe alınmaz
     const t = chosenTier();
     if (!t || procReady) return;
     const GB = 1024 ** 3;
@@ -587,6 +685,12 @@ function register({ ipcMain, app, utilityProcess, net, dialog, getWin, getSettin
   // conv + past: sohbet kimliği ve önceki turlar ({role,text}); motor kendi geçmişi farklıysa (eski sohbet
   // açıldı, yanıt yeniden üretildi, motor boşta kapanıp yeniden açıldı) bunlarla eşitler
   ipcMain.handle('ai:chat', async (_e, { id, text, context, mode, conv, past }) => {
+    const pastList = Array.isArray(past) ? past.slice(-60).map((x) => ({ role: x && x.role === 'bot' ? 'bot' : 'user', text: String((x && x.text) || '').slice(0, 8000) })) : null;
+    if (onlineOn()) {
+      const s = getSettings();
+      chatOnline({ id, text: userMessage(String(text || '').slice(0, 20000), context), mode: mode || s.aiMode || 'hizli' }, pastList || []);
+      return { ok: true, online: true };
+    }
     await ensureLoaded();
     activeChats.add(id);
     const s = getSettings();
@@ -599,7 +703,7 @@ function register({ ipcMain, app, utilityProcess, net, dialog, getWin, getSettin
       mode: m,
       maxTokens: m === 'derin' ? 3000 : 1200,
       conv: typeof conv === 'string' ? conv : '',
-      past: Array.isArray(past) ? past.slice(-60).map((x) => ({ role: x && x.role === 'bot' ? 'bot' : 'user', text: String((x && x.text) || '').slice(0, 8000) })) : null,
+      past: pastList,
     });
     return { ok: true };
   });
@@ -625,9 +729,16 @@ function register({ ipcMain, app, utilityProcess, net, dialog, getWin, getSettin
     return { path: r.filePath };
   });
 
-  ipcMain.handle('ai:abort', (_e, id) => { if (proc) proc.postMessage({ type: 'abort', id }); return true; });
+  ipcMain.handle('ai:abort', (_e, id) => {
+    const ac = onlineChats.get(id);
+    if (ac) ac.abort();
+    else if (proc) proc.postMessage({ type: 'abort', id });
+    return true;
+  });
   ipcMain.handle('ai:reset', () => { if (proc) proc.postMessage({ type: 'reset' }); return true; });
   ipcMain.handle('ai:tool-result', (_e, { callId, result }) => {
+    const w = toolWaiters.get(callId);
+    if (w) { toolWaiters.delete(callId); w(result === undefined ? null : result); return true; }
     if (proc) proc.postMessage({ type: 'tool-result', callId, result: result === undefined ? null : result });
     return true;
   });
@@ -646,7 +757,7 @@ function register({ ipcMain, app, utilityProcess, net, dialog, getWin, getSettin
     return r;
   });
 
-  app.on('before-quit', () => { for (const j of downloads.values()) j.ac.abort(); if (proc) { try { proc.kill(); } catch { /* yoksay */ } proc = null; } });
+  app.on('before-quit', () => { for (const ac of onlineChats.values()) ac.abort(); for (const j of downloads.values()) j.ac.abort(); if (proc) { try { proc.kill(); } catch { /* yoksay */ } proc = null; } });
 
   return {
     startDownload, resumePending, setupNeeded, warmInBackground, migrateModels, checkSpace, entryById, installed, modelsDir,

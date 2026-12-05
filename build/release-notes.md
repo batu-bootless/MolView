@@ -1,3 +1,16 @@
+## MolView 0.32.0
+
+**Mol artık internetli de çalışabiliyor: ücretsiz ve hızlı**
+- Mol ayarlarında iki çalışma biçimi var: **İnternetsiz (gizli)** ve **İnternetli (hızlı)**.
+- İnternetli kip **ücretsiz** bulut modellerini kullanıyor. Yanıtlar bilgisayarın gücünden bağımsız olarak hızlı geliyor; model indirmek de gerekmiyor.
+- Kullanmak için bir kez **ücretsiz erişim anahtarı** gerekiyor: Mol ayarları → İnternetli (hızlı) → "Ücretsiz anahtar al…". Anahtarı yapıştırıp Kaydet'e basın. Anahtar denetlenip bu bilgisayarda, Windows'un şifrelemesiyle saklanıyor; ayar dosyasına yazılmıyor.
+- Model kurulu değilse Mol'ün kurulum ekranında "İnternetli kipe geç" bağlantısı çıkıyor.
+- Molekül arama, güvenlik bilgisi, hesaplar, belge araması gibi araçlar yine **bu bilgisayarda** çalışıyor. Hizmete yalnızca sonuçları gidiyor.
+- Bir model hizmette bulunamazsa ya da yanıt vermezse Mol kendiliğinden sıradaki modele geçiyor. Çalışan modeli hatırlıyor.
+- "Derin düşünme" açıkken daha güçlü, akıl yürüten modeller kullanılıyor.
+- **Gizlilik:** İnternetli kipte sorularınız, açık yapı ve proje bilgisi ile araç sonuçları hizmetin sunucularına gönderiliyor. Gizli işler için İnternetsiz kipe geçmeniz yeterli. Varsayılan kip İnternetsiz.
+- Hizmet ve modellerin kullanım koşulları Lisanslar ve kaynaklar penceresinde yer alıyor.
+
 ## MolView 0.31.2
 
 **Mol'ün açılışta hazırlanması saniyelere indi**

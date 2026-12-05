@@ -160,6 +160,15 @@ function main() {
     add({ name, version: 'model ağırlıkları', license: 'Apache-2.0', url }, 'app');
   }
 
+  // İnternetli kip: uygulamayla gelmez; kullanıcının kendi ücretsiz anahtarıyla bağlanılan bulut model kataloğu
+  add({
+    name: 'NVIDIA API Kataloğu (Mol internetli kip · bulut hizmeti)',
+    version: 'çevrim içi hizmet',
+    license: 'Hizmet koşulları',
+    url: 'https://build.nvidia.com',
+    text: 'Mol\'ün internetli kipi, kullanıcının kendi ücretsiz anahtarıyla NVIDIA API Kataloğu (build.nvidia.com) üzerindeki bulut modellerine bağlanır. Kullanılan modeller (sırayla denenir): z-ai/glm-5.3-flash, minimaxai/minimax-m3.1-flash, nvidia/nemotron-3.5-lightning-30b-a3b, moonshotai/kimi-k3.1-pro; derin düşünmede moonshotai/kimi-k3.1-pro, nvidia/nemotron-3-ultra-550b-a55b, mistralai/mistral-large-4-1t-a52b. Her modelin kullanım koşulları ve lisansı kendi sağlayıcısınındır; hizmetin kullanımı NVIDIA API Kataloğu koşullarına tabidir. İnternetli kipte sorular, açık yapı ve proje bilgisi ile araç sonuçları hizmetin sunucularına gönderilir. Erişim anahtarı yalnızca bu bilgisayarda, işletim sisteminin şifrelemesiyle saklanır.',
+  }, 'app');
+
   // Çizim tahtası (derlenmişse)
   const editor = path.join(ROOT, 'editor');
   if (fs.existsSync(path.join(editor, 'node_modules'))) {
