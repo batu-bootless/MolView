@@ -249,7 +249,7 @@ function issueURL() {
 }
 
 /* ---------- Güncelleme dosyalarının yeri (bkz. update-paths.js) ---------- */
-const { updateBaseDir, writableDir, freeBytes, requiredBytes, isNoSpace } = require('./update-paths');
+const { updateBaseDir, oldUpdateDirs, writableDir, freeBytes, requiredBytes, isNoSpace } = require('./update-paths');
 const driveOf = (p) => path.parse(path.resolve(p)).root;
 const localAppData = () => process.env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local');
 const gb = (n) => (n / 1024 ** 3).toFixed(1).replace('.', ',');
@@ -297,6 +297,8 @@ function checkForUpdates(manual) {
       log.info('Güncelleme klasörü:', updateBase);
       // Daha önce C:'ye yarım kalmış indirme varsa yer açmak için silinir.
       fs.rm(path.join(localAppData(), `${require('../package.json').name}-updater`), { recursive: true, force: true }).catch(() => {});
+      // Önceki sürümlerin güncelleme klasörü (adı kurulum klasörüyle başlıyordu, kurulum programı kendini kapatıyordu)
+      for (const d of oldUpdateDirs()) if (path.resolve(d) !== path.resolve(updateBase)) fs.rm(d, { recursive: true, force: true }).catch(() => {});
       app.on('will-quit', useUpdateTemp);
     }
     const workDir = () => updateBase || localAppData();
@@ -348,6 +350,8 @@ function checkForUpdates(manual) {
       });
       if (r.response === 0) {
         forceClose = true;
+        // Yapay zekâ motoru (kurulum klasöründeki node.exe) dosyaları kilitlemesin: kurulumdan önce kapanır
+        await ai.shutdown().catch(() => {});
         useUpdateTemp();
         updater.quitAndInstall();
       }

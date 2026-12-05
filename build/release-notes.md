@@ -1,3 +1,13 @@
+## MolView 0.32.1
+
+**Uygulama içinden güncellemede kapanma sorunu giderildi**
+- MolView C: dışındaki bir sürücüye (örneğin D:) kuruluysa, uygulama içinden güncelleme sırasında kurulum programı kendini kapatabiliyordu. Bu durumda eski sürüm silinmiş, yenisi kurulmamış oluyordu. Neden: güncelleme klasörünün adı kurulum klasörünün adıyla başlıyordu ve kurulum programı "açık MolView" ararken kendisini de kapatıyordu.
+- Kurulum programı artık yalnızca gerçekten kurulum klasörünün **içinde** çalışan MolView'u kapatıyor, kendisine dokunmuyor.
+- Güncelleme klasörünün adı değişti (`Guncelleme-MolView`). Eski klasör ilk açılışta kendiliğinden temizleniyor.
+- Eski sürüm kaldırılırken geçici dosyalar kurulumun yapıldığı sürücüde tutuluyor; bu, kaldırma adımını hızlandırıyor ve yarıda kalmasını önlüyor.
+- Güncellemeye geçmeden önce Mol'ün yerel motoru düzgünce kapatılıyor; dosyalar kilitli kalmıyor.
+- **Güncelleme yarıda kaldıysa:** Bu sürümün kurulum dosyasını **İndirilenler** klasörüne indirip çalıştırın ve aynı klasöre kurun. Projeleriniz, ayarlarınız ve indirdiğiniz modeller korunur.
+
 ## MolView 0.32.0
 
 **Mol artık internetli de çalışabiliyor: ücretsiz ve hızlı**

@@ -8,7 +8,11 @@
 const fs = require('node:fs');
 const nodePath = require('node:path');
 
-const UPDATE_DIR_NAME = 'MolView-guncelleme';
+// Ad, kurulum klasörünün adıyla BAŞLAMAMALI: kurulum programı "çalışan uygulama" denetiminde yolu kurulum
+// klasörüyle başlayan her işlemi kapatır (eski ad D:\MolView-guncelleme, D:\MolView kurulumunda kurulum
+// programının kendisini de kapatıyordu).
+const UPDATE_DIR_NAME = 'Guncelleme-MolView';
+const OLD_UPDATE_DIR_NAMES = ['MolView-guncelleme'];
 
 function writableDir(dir) {
   try {
@@ -32,7 +36,18 @@ function updateBaseDir({ platform = process.platform, execPath = process.execPat
   const installDir = path.dirname(execPath);
   if (drive(installDir).toLowerCase() === drive(localAppData).toLowerCase()) return null;
   const candidates = [path.join(path.dirname(installDir), UPDATE_DIR_NAME), path.join(drive(installDir), UPDATE_DIR_NAME)];
-  return candidates.find((d) => writable(d)) || null;
+  const inside = (d) => path.resolve(d).toLowerCase().startsWith(path.resolve(installDir).toLowerCase());
+  return candidates.find((d) => !inside(d) && writable(d)) || null;
+}
+
+/** Önceki sürümlerin güncelleme klasörleri (yüzlerce MB yer tutar; açılışta silinir). */
+function oldUpdateDirs({ platform = process.platform, execPath = process.execPath, path = nodePath } = {}) {
+  if (platform !== 'win32') return [];
+  const installDir = path.dirname(execPath);
+  const root = path.parse(path.resolve(installDir)).root;
+  const out = [];
+  for (const n of OLD_UPDATE_DIR_NAMES) out.push(path.join(path.dirname(installDir), n), path.join(root, n));
+  return [...new Set(out)];
 }
 
 const MODELS_DIR_NAME = 'MolView-modeller';
@@ -95,4 +110,4 @@ function requiredBytes(files) {
 /** Hata iletisi disk dolu anlamına mı geliyor? */
 const isNoSpace = (msg) => /ENOSPC|no space|not enough space|disk (is )?full/i.test(String(msg || ''));
 
-module.exports = { UPDATE_DIR_NAME, MODELS_DIR_NAME, updateBaseDir, modelsDirFor, modelsDirCandidates, hasModels, writableDir, freeBytes, requiredBytes, isNoSpace };
+module.exports = { UPDATE_DIR_NAME, MODELS_DIR_NAME, updateBaseDir, oldUpdateDirs, modelsDirFor, modelsDirCandidates, hasModels, writableDir, freeBytes, requiredBytes, isNoSpace };

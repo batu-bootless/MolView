@@ -8,11 +8,141 @@
 ; 2) Yeni kurulumda (güncelleme değil, sessiz kurulum değil) eksik Mol yapay zekâ modellerini indirmeyi
 ;    önerir (MolView.exe --mol-denetle sorar; modeller zaten varsa hiçbir şey sorulmaz). İndirmeyi uygulamanın kendisi yapar: MolView.exe --mol-kurulum küçük bir ilerleme
 ;    penceresi açar (çok bağlantılı, kaldığı yerden sürer); modeller kurulum sürücüsüne iner.
+; 3) "Çalışan uygulama" denetimi yalnızca kurulum klasörünün İÇİNDEKİ işlemlere bakar ve kendi işlemini
+;    hariç tutar. electron-builder'ın denetimi yolu kurulum klasörünün adıyla BAŞLAYAN her işlemi kapatıyordu:
+;    D:\MolView kurulumunda D:\MolView-guncelleme\… içinden çalışan kurulum programı kendini kapatıyor,
+;    eski sürümün kaldırıcısı da kurulum programını kapatıp yarım kurulum bırakıyordu.
+; 4) Eski sürümün kaldırıcısı, kurulum başka sürücüdeyse dosyaları C:'deki geçici klasöre taşımak yerine
+;    kurulum sürücüsündeki bir geçici klasör kullanır (C: doluyken kaldırma yarıda kalmasın).
 
 !ifndef BUILD_UNINSTALLER
   Var molOrigPluginsDir
   Var molTempDir
+  Var molUninstTemp
 !endif
+
+; --- Çalışan uygulama denetimi (kurulum ve kaldırma) ---
+; $2 = kendi işlem kimliğimiz. Dönüş: 0 → kurulum klasöründe çalışan işlem var.
+!macro molFindApp _RET
+  ${if} $IsPowerShellAvailable == 0
+    nsExec::Exec `"$PowerShellPath" -NoProfile -NonInteractive -C "if (@(Get-CimInstance -ClassName Win32_Process | ? {$$_.ProcessId -ne $2 -and $$_.Path -and $$_.Path.StartsWith('$INSTDIR\', 'OrdinalIgnoreCase')}).Count -gt 0) { exit 0 } else { exit 1 }"`
+    Pop ${_RET}
+  ${else}
+    nsExec::Exec `"$CmdPath" /C tasklist /FI "USERNAME eq %USERNAME%" /FI "IMAGENAME eq ${APP_EXECUTABLE_FILENAME}" /FO CSV /NH | "$SYSDIR\findstr.exe" /B /I /C:"\"${APP_EXECUTABLE_FILENAME}\""`
+    Pop ${_RET}
+  ${endIf}
+!macroend
+
+!macro molKillApp
+  ${if} $IsPowerShellAvailable == 0
+    nsExec::Exec `"$PowerShellPath" -NoProfile -NonInteractive -C "Get-CimInstance -ClassName Win32_Process | ? {$$_.ProcessId -ne $2 -and $$_.Path -and $$_.Path.StartsWith('$INSTDIR\', 'OrdinalIgnoreCase')} | % { Stop-Process -Id $$_.ProcessId -Force -ErrorAction SilentlyContinue }"`
+  ${else}
+    nsExec::Exec `"$CmdPath" /C taskkill /F /IM "${APP_EXECUTABLE_FILENAME}" /FI "PID ne $2" /FI "USERNAME eq %USERNAME%"`
+  ${endIf}
+  Pop $0
+!macroend
+
+!macro customCheckAppRunning
+  !insertmacro IS_POWERSHELL_AVAILABLE
+  Push $0
+  Push $1
+  Push $2
+  System::Call 'kernel32::GetCurrentProcessId() i .r2'
+  ${if} ${isUpdated}
+    Sleep 300
+  ${endIf}
+  !insertmacro molFindApp $0
+  ${if} $0 == 0
+    ${ifNot} ${isUpdated}
+      MessageBox MB_OKCANCEL|MB_ICONEXCLAMATION "$(appRunning)" /SD IDOK IDOK mol_app_stop
+      Quit
+    ${endIf}
+    ; güncellemede uygulamaya kendiliğinden kapanması için süre
+    Sleep 1000
+    mol_app_stop:
+    DetailPrint "$(appClosing)"
+    !insertmacro molKillApp
+    Sleep 300
+    StrCpy $1 0
+    mol_app_loop:
+      IntOp $1 $1 + 1
+      !insertmacro molFindApp $0
+      ${if} $0 == 0
+        Sleep 1000
+        !insertmacro molKillApp
+        Sleep 500
+        !insertmacro molFindApp $0
+        ${if} $0 == 0
+          DetailPrint `"${PRODUCT_NAME}" kapanması bekleniyor.`
+          ${if} $1 > 2
+            MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "$(appCannotBeClosed)" /SD IDCANCEL IDRETRY mol_app_loop
+            Quit
+          ${endIf}
+          Sleep 2000
+          Goto mol_app_loop
+        ${endIf}
+      ${endIf}
+  ${endIf}
+  Pop $2
+  Pop $1
+  Pop $0
+  !ifndef BUILD_UNINSTALLER
+    !insertmacro molPrepareOldUninstall
+  !endif
+!macroend
+
+; Eski sürümün kaldırıcısı çalışmadan hemen önce (yalnızca kurulum programı)
+!macro molPrepareOldUninstall
+  Push $0
+  Push $1
+  Push $2
+  StrCpy $molUninstTemp ""
+  ; a) Bu program ya da geçici klasörü yolu kurulum klasörünün adıyla başlayan bir yerdeyse (0.31–0.32.0
+  ;    D:\MolView-guncelleme'ye indiriyordu) eski kaldırıcının denetimi bu programı kapatır: eski kaldırıcı
+  ;    çalıştırılmaz, yeni dosyalar eskilerinin üzerine yazılır.
+  StrLen $0 $INSTDIR
+  StrCpy $1 $EXEPATH $0
+  StrCpy $2 $PLUGINSDIR $0
+  ${if} $1 == $INSTDIR
+  ${orIf} $2 == $INSTDIR
+    DetailPrint "Eski sürümün dosyaları yerinde güncelleniyor."
+    DeleteRegValue SHELL_CONTEXT "${UNINSTALL_REGISTRY_KEY}" UninstallString
+    !ifdef UNINSTALL_REGISTRY_KEY_2
+      DeleteRegValue SHELL_CONTEXT "${UNINSTALL_REGISTRY_KEY_2}" UninstallString
+    !endif
+  ${else}
+    ; b) Kurulum başka sürücüdeyse eski kaldırıcının geçici klasörü de o sürücüde olsun (ortam değişkeni
+    ;    alt sürece geçer). Ad kurulum klasörünün adıyla başlamaz.
+    StrCpy $0 $INSTDIR 2
+    StrCpy $1 $TEMP 2
+    StrCpy $2 $0 1 1
+    ${if} $2 == ":"
+    ${andIf} $0 != $1
+      GetFullPathName $1 "$INSTDIR\.."
+      StrCpy $2 $1 1 -1
+      ${if} $2 == "\"
+        StrCpy $1 $1 -1
+      ${endif}
+      StrCpy $1 "$1\Gecici-MolView-kurulum"
+      ClearErrors
+      CreateDirectory $1
+      ClearErrors
+      FileOpen $2 "$1\yazma-denemesi.tmp" w
+      ${ifNot} ${Errors}
+        FileClose $2
+        Delete "$1\yazma-denemesi.tmp"
+        StrCpy $molUninstTemp $1
+        System::Call 'kernel32::SetEnvironmentVariable(t "TEMP", t "$1")'
+        System::Call 'kernel32::SetEnvironmentVariable(t "TMP", t "$1")'
+        DetailPrint "Eski sürüm kaldırılırken geçici klasör: $1"
+      ${endIf}
+      ClearErrors
+    ${endIf}
+  ${endIf}
+  Pop $2
+  Pop $1
+  Pop $0
+!macroend
 
 ; electron-builder bu makro tanımlıyken kendi denetimlerini atlar: aynılarını önce burada yapıyoruz.
 ; Eski sürüm kaldırıldıktan sonra, uygulama dosyaları açılmadan hemen önce çalışır.
@@ -93,6 +223,10 @@
   ${if} $molOrigPluginsDir != ""
     UnsafeStrCpy $PLUGINSDIR $molOrigPluginsDir
     RMDir /r $molTempDir
+    ClearErrors
+  ${endif}
+  ${if} $molUninstTemp != ""
+    RMDir /r $molUninstTemp
     ClearErrors
   ${endif}
   ${ifNot} ${isUpdated}

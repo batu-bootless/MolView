@@ -762,6 +762,16 @@ function register({ ipcMain, app, utilityProcess, net, dialog, shell, safeStorag
   return {
     startDownload, resumePending, setupNeeded, warmInBackground, migrateModels, checkSpace, entryById, installed, modelsDir,
     cancel: (id) => { const j = downloads.get(id); if (j) j.ac.abort(); },
+    // Güncelleme kurulmadan önce: motor süreci kapanana dek (en çok 4 sn) bekler, indirmeler durur
+    shutdown: () => new Promise((resolve) => {
+      for (const ac of onlineChats.values()) ac.abort();
+      for (const j of downloads.values()) j.ac.abort();
+      const p = proc;
+      if (!p) { resolve(); return; }
+      const t = setTimeout(resolve, 4000);
+      try { p.once('exit', () => { clearTimeout(t); resolve(); }); } catch { /* yoksay */ }
+      kill();
+    }),
     waitAll: () => Promise.all([...downloads.values()].map((j) => j.promise)),
   };
 }

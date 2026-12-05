@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const path = require('node:path');
 const os = require('node:os');
 const fs = require('node:fs');
-const { updateBaseDir, requiredBytes, isNoSpace, freeBytes, writableDir, UPDATE_DIR_NAME } = require('../../electron/update-paths');
+const { updateBaseDir, oldUpdateDirs, requiredBytes, isNoSpace, freeBytes, writableDir, UPDATE_DIR_NAME } = require('../../electron/update-paths');
 
 const win = path.win32;
 const LOCAL = 'C:\\Users\\kullanici\\AppData\\Local';
@@ -22,7 +22,7 @@ test('kurulum klasörünün yanına yazılamazsa sürücü kökü denenir', () =
   assert.equal(dir, `D:\\${UPDATE_DIR_NAME}`);
 });
 
-test('sürücü kökündeki kurulum (D:\\MolView) → D:\\MolView-guncelleme', () => {
+test('sürücü kökündeki kurulum (D:\\MolView) → D:\\Guncelleme-MolView', () => {
   const dir = updateBaseDir({ platform: 'win32', execPath: 'd:\\MolView\\MolView.exe', localAppData: LOCAL, path: win, writable: () => true });
   assert.equal(dir.toLowerCase(), `d:\\${UPDATE_DIR_NAME}`.toLowerCase());
 });
@@ -97,4 +97,20 @@ test('modelsDirCandidates: kurulum klasörünün yanı, sürücü kökü ve eski
   const list = modelsDirCandidates({ platform: 'win32', execPath: 'D:\\Program Files\\MolView\\MolView.exe', userData: 'C:\\Users\\a\\AppData\\Roaming\\MolView', path: w });
   assert.deepEqual(list, ['C:\\Users\\a\\AppData\\Roaming\\MolView\\models', 'D:\\Program Files\\MolView-modeller', 'D:\\MolView-modeller']);
   assert.deepEqual(modelsDirCandidates({ platform: 'linux', execPath: '/opt/m/m', userData: '/home/a/.config/MolView', path: path.posix }), ['/home/a/.config/MolView/models']);
+});
+
+test('güncelleme klasörü kurulum klasörünün adıyla başlamaz (kurulum programı kendini kapatmasın)', () => {
+  for (const exe of ['D:\\MolView\\MolView.exe', 'D:\\Programlar\\MolView\\MolView.exe', 'E:\\Guncelleme\\MolView.exe', 'E:\\G\\MolView.exe']) {
+    const dir = updateBaseDir({ platform: 'win32', execPath: exe, localAppData: LOCAL, path: win, writable: () => true });
+    const inst = win.dirname(exe).toLowerCase();
+    assert.ok(!dir || !dir.toLowerCase().startsWith(inst), `${exe} → ${dir}`);
+  }
+  // Kurulum klasörü E:\G ise E:\Guncelleme-MolView yolu "E:\G" ile başlar: o aday kullanılmaz
+  assert.equal(updateBaseDir({ platform: 'win32', execPath: 'E:\\G\\MolView.exe', localAppData: LOCAL, path: win, writable: () => true }), null);
+});
+
+test('eski güncelleme klasörleri (silinmek üzere)', () => {
+  assert.deepEqual(oldUpdateDirs({ platform: 'win32', execPath: 'D:\\Programlar\\MolView\\MolView.exe', path: win }), ['D:\\Programlar\\MolView-guncelleme', 'D:\\MolView-guncelleme']);
+  assert.deepEqual(oldUpdateDirs({ platform: 'win32', execPath: 'D:\\MolView\\MolView.exe', path: win }), ['D:\\MolView-guncelleme']);
+  assert.deepEqual(oldUpdateDirs({ platform: 'linux', execPath: '/opt/MolView/molview' }), []);
 });
