@@ -167,4 +167,30 @@ describe('Kurulumda Mol modellerini indirme', { timeout: 300000 }, () => {
       for (const k of ['MOLVIEW_AI_FAKE', 'MOLVIEW_AI_CATALOG', 'MOLVIEW_AI_RESUME_MS']) delete process.env[k];
     }
   });
+
+  it('kurulum denetimi: model zaten varsa (ör. Hafif) yeniden model indirilmez, yalnızca eksik olan sorulur', async () => {
+    const { spawnSync } = require('child_process');
+    const userData = path.join(keep, 'u5');
+    const models = path.join(keep, 'm5');
+    fs.mkdirSync(models, { recursive: true });
+    const e4 = { ...env, MOLVIEW_USER_DATA: userData, MOLVIEW_AI_MODELS_DIR: models };
+    const check = () => spawnSync(ELECTRON, ['--no-sandbox', ROOT, '--mol-denetle'], { cwd: ROOT, env: e4, timeout: 90000 }).status;
+    assert.equal(check(), 3, 'hiçbiri yok: Çok hızlı model + Belge araması');
+    fs.copyFileSync(path.join(files, 'hafif.gguf'), path.join(models, 'Qwen3.5-4B-Q4_K_M.gguf'));
+    assert.equal(check(), 1, 'Hafif var: yalnızca Belge araması');
+    // indirme penceresi de yalnızca eksik olanı indirir
+    const app = await startSetup(e4);
+    const done = exited(app);
+    const win = await app.firstWindow();
+    await win.waitForFunction(() => document.getElementById('title').textContent === 'Mol hazır', null, { timeout: 60000 });
+    assert.equal(await win.locator('.row').count(), 1);
+    assert.match(await win.textContent('#rows'), /Belge araması/);
+    await done;
+    assert.ok(!fs.existsSync(path.join(models, 'Qwen3.5-2B-Q4_K_M.gguf')), 'Çok hızlı model indirilmedi');
+    assert.equal(check(), 0, 'hepsi var: hiçbir şey sorulmaz');
+    // hepsi varken indirme penceresi açılmadan çıkar
+    const r = spawnSync(ELECTRON, ['--no-sandbox', ROOT, '--mol-kurulum'], { cwd: ROOT, env: e4, timeout: 90000 });
+    assert.equal(r.status, 0);
+    assert.ok(!fs.existsSync(path.join(userData, 'mol-bekleyen.json')), 'bekleyen indirme kalmadı');
+  });
 });

@@ -61,6 +61,21 @@ function modelsDirFor({ platform = process.platform, execPath = process.execPath
   return candidates.find((d) => writable(d)) || legacy;
 }
 
+/**
+ * Modelin bulunabileceği bütün varsayılan yerler (yazılabilir olsun olmasın): kurulum klasörünün
+ * yanındaki ve sürücü kökündeki MolView-modeller, eski <userData>\models. Önceki sürümler ya da
+ * yönetici yetkisiyle çalışan kurulum, modeli bunlardan birine indirmiş olabilir.
+ */
+function modelsDirCandidates({ platform = process.platform, execPath = process.execPath, userData, path = nodePath } = {}) {
+  const list = [path.join(userData, 'models')];
+  if (platform === 'win32') {
+    const installDir = path.dirname(execPath);
+    const root = path.parse(path.resolve(installDir)).root;
+    list.push(path.join(path.dirname(installDir), MODELS_DIR_NAME), path.join(root, MODELS_DIR_NAME));
+  }
+  return list;
+}
+
 /** Sürücüdeki boş alan (bayt); okunamazsa null. */
 function freeBytes(dir) {
   try {
@@ -80,4 +95,4 @@ function requiredBytes(files) {
 /** Hata iletisi disk dolu anlamına mı geliyor? */
 const isNoSpace = (msg) => /ENOSPC|no space|not enough space|disk (is )?full/i.test(String(msg || ''));
 
-module.exports = { UPDATE_DIR_NAME, MODELS_DIR_NAME, updateBaseDir, modelsDirFor, hasModels, writableDir, freeBytes, requiredBytes, isNoSpace };
+module.exports = { UPDATE_DIR_NAME, MODELS_DIR_NAME, updateBaseDir, modelsDirFor, modelsDirCandidates, hasModels, writableDir, freeBytes, requiredBytes, isNoSpace };

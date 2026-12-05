@@ -90,3 +90,11 @@ test('bekleyen indirmeler listesi: ekle, tekrarsız, çıkar, boşalınca dosya 
     fs.rmSync(ud, { recursive: true, force: true });
   }
 });
+
+test('modelsDirCandidates: kurulum klasörünün yanı, sürücü kökü ve eski klasör (yazılabilirlikten bağımsız)', () => {
+  const { modelsDirCandidates } = require('../../electron/update-paths');
+  const w = path.win32;
+  const list = modelsDirCandidates({ platform: 'win32', execPath: 'D:\\Program Files\\MolView\\MolView.exe', userData: 'C:\\Users\\a\\AppData\\Roaming\\MolView', path: w });
+  assert.deepEqual(list, ['C:\\Users\\a\\AppData\\Roaming\\MolView\\models', 'D:\\Program Files\\MolView-modeller', 'D:\\MolView-modeller']);
+  assert.deepEqual(modelsDirCandidates({ platform: 'linux', execPath: '/opt/m/m', userData: '/home/a/.config/MolView', path: path.posix }), ['/home/a/.config/MolView/models']);
+});

@@ -1,3 +1,19 @@
+## MolView 0.31.1
+
+**Bilgisayarda olan model yeniden indirilmiyor**
+- **Kurulum programı:** Yeni sürümü elle kurduğunuzda kurulum, modelleri yeniden indirmeyi öneriyordu. Artık önce bilgisayarda hangi modellerin olduğuna bakıyor:
+  - **Hafif** (ya da başka bir sohbet modeli) zaten varsa yeni model indirilmez.
+  - Yalnızca eksik olan sorulur (ör. sadece Belge araması).
+  - Hepsi varsa hiçbir şey sorulmaz.
+- **Uygulama açılışı:** Kurulumda "Sonra indir" denmiş bir model, bilgisayarda zaten bir sohbet modeli varsa arka planda indirilmez.
+- **Model daha çok yerde aranıyor:**
+  - kurulum klasörünün yanındaki ve sürücü kökündeki **MolView-modeller** klasörleri,
+  - eski model klasörü,
+  - **İndirilenler** klasörü.
+  - Adı değişmiş model dosyası da (ör. "… (1).gguf") boyutundan tanınır.
+  - Bulunan model model klasörüne taşınır. Aynı sürücüdeyse bu anında olur, kopyalanmaz.
+- Model yine de görünmezse: Mol → **Modelleri yönet** → **İçe aktar** ile dosyayı seçin.
+
 ## MolView 0.31.0
 
 **Mol artık saniyeler içinde yanıt veriyor**

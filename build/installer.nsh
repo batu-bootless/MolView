@@ -5,8 +5,8 @@
 ;    birkaç GB boş alan isterdi. Paket açılmadan hemen önce geçici klasör kurulum sürücüsüne
 ;    (<kurulum klasörünün üstü>\MolView-kurulum-gecici, olmazsa <sürücü>\MolView-kurulum-gecici)
 ;    taşınır; dosyalar yerleşince eski yerine döner ve bu klasör silinir.
-; 2) Yeni kurulumda (güncelleme değil, sessiz kurulum değil) Mol yapay zekâ modellerini de indirmeyi
-;    önerir. İndirmeyi uygulamanın kendisi yapar: MolView.exe --mol-kurulum küçük bir ilerleme
+; 2) Yeni kurulumda (güncelleme değil, sessiz kurulum değil) eksik Mol yapay zekâ modellerini indirmeyi
+;    önerir (MolView.exe --mol-denetle sorar; modeller zaten varsa hiçbir şey sorulmaz). İndirmeyi uygulamanın kendisi yapar: MolView.exe --mol-kurulum küçük bir ilerleme
 ;    penceresi açar (çok bağlantılı, kaldığı yerden sürer); modeller kurulum sürücüsüne iner.
 
 !ifndef BUILD_UNINSTALLER
@@ -97,10 +97,29 @@
   ${endif}
   ${ifNot} ${isUpdated}
     ${ifNot} ${Silent}
-      MessageBox MB_YESNO|MB_ICONQUESTION "Mol yapay zekâ için Çok hızlı model ve Belge araması da şimdi indirilsin mi?$\r$\n$\r$\nYaklaşık 1,9 GB indirilir; modeller MolView'in kurulu olduğu sürücüye ($INSTDIR yanındaki MolView-modeller klasörü) iner. İndirme bitince kurulum tamamlanır ve Mol hemen kullanılabilir.$\r$\n$\r$\nHayır derseniz Mol penceresinden daha sonra indirebilirsiniz." /SD IDNO IDNO mol_skip
+      ; Önce uygulamaya sor: eksik model var mı? (Hafif ya da başka bir model zaten varsa yeniden indirilmez)
+      ; Çıkış kodu: 0 eksik yok, 1 Belge araması, 2 Çok hızlı model, 3 ikisi.
+      Push $0
+      Push $1
+      ClearErrors
+      ExecWait '"$INSTDIR\${APP_EXECUTABLE_FILENAME}" --mol-denetle' $0
+      IfErrors mol_skip
+      StrCpy $1 ""
+      ${if} $0 == 1
+        StrCpy $1 "Belge araması (yaklaşık 0,6 GB)"
+      ${elseIf} $0 == 2
+        StrCpy $1 "Çok hızlı model (yaklaşık 1,3 GB)"
+      ${elseIf} $0 == 3
+        StrCpy $1 "Çok hızlı model ve Belge araması (yaklaşık 1,9 GB)"
+      ${endIf}
+      StrCmp $1 "" mol_skip
+      MessageBox MB_YESNO|MB_ICONQUESTION "Mol yapay zekâ için $1 şimdi indirilsin mi?$\r$\n$\r$\nModeller MolView'in kurulu olduğu sürücüye ($INSTDIR yanındaki MolView-modeller klasörü) iner. İndirme bitince kurulum tamamlanır ve Mol hemen kullanılabilir.$\r$\n$\r$\nHayır derseniz Mol penceresinden daha sonra indirebilirsiniz." /SD IDNO IDNO mol_skip
         DetailPrint "Mol yapay zekâ modelleri indiriliyor…"
         ExecWait '"$INSTDIR\${APP_EXECUTABLE_FILENAME}" --mol-kurulum'
       mol_skip:
+      ClearErrors
+      Pop $1
+      Pop $0
     ${endIf}
   ${endIf}
 !macroend

@@ -13,7 +13,7 @@ const catalog = require('./catalog');
 const { downloadParallel, importFile } = require('./download');
 const pending = require('./pending');
 const history = require('./history');
-const { modelsDirFor, freeBytes, writableDir } = require('../update-paths');
+const { modelsDirFor, modelsDirCandidates, freeBytes, writableDir } = require('../update-paths');
 const { DocIndex } = require('./docindex');
 const { SYSTEM, TOOLS, MAIN_TOOLS, userMessage } = require('./prompt');
 
@@ -50,11 +50,33 @@ function register({ ipcMain, app, utilityProcess, net, dialog, getWin, getSettin
     return modelsDirCache;
   };
   const oldDirs = new Set(); // bu oturumda bırakılan klasörler (taşıma bitene dek oradan okunur)
+  // Modelin aranacağı diğer yerler: eski ve varsayılan model klasörleri (yazılabilir olmasa da),
+  // bu oturumda bırakılan klasörler ve İndirilenler (elle indirilmiş model dosyası).
   const altDirs = () => {
     const main = path.resolve(modelsDir());
     const list = [legacyDir(), ...oldDirs];
-    if (app.isPackaged) list.push(modelsDirFor({ userData: app.getPath('userData') }));
+    if (customDir()) list.push(customDir());
+    if (app.isPackaged) {
+      const userData = app.getPath('userData');
+      list.push(modelsDirFor({ userData }), ...modelsDirCandidates({ userData }));
+    }
+    try { list.push(app.getPath('downloads')); } catch { /* yok */ }
     return [...new Set(list.map((d) => path.resolve(d)))].filter((d) => d.toLowerCase() !== main.toLowerCase());
+  };
+  // Klasördeki .gguf dosyaları (kısa süre önbellekli: bilgi isteği her model için arar)
+  const ggufCache = new Map();
+  const ggufIn = (dir) => {
+    const c = ggufCache.get(dir);
+    if (c && Date.now() - c.t < 3000) return c.list;
+    let list = [];
+    try {
+      list = fs.readdirSync(dir).filter((f) => /\.gguf$/i.test(f)).map((f) => {
+        const full = path.join(dir, f);
+        try { return { name: f, full, size: fs.statSync(full).size }; } catch { return null; }
+      }).filter(Boolean);
+    } catch { /* klasör yok */ }
+    ggufCache.set(dir, { t: Date.now(), list });
+    return list;
   };
   const fake = !!process.env.MOLVIEW_AI_FAKE;
 
@@ -74,12 +96,30 @@ function register({ ipcMain, app, utilityProcess, net, dialog, getWin, getSettin
   const entryById = (id) => entries().all.find((e) => e.id === id) || null;
   const destOf = (e) => path.join(modelsDir(), e.file); // indirme / içe aktarma hedefi
   const complete = (f, e) => { try { return fs.statSync(f).size === e.size; } catch { return false; } };
-  // Kullanılacak dosya: model klasöründe, yoksa eski bir klasörde tam hali (yeniden indirmeden)
+  // Kullanılacak dosya: model klasöründe, yoksa başka bir yerde tam hali (yeniden indirmeden).
+  // Ad değişmiş olsa da (ör. "… (1).gguf") boyutu birebir tutan model dosyası kabul edilir.
+  const findElsewhere = (e) => {
+    const main = path.resolve(modelsDir());
+    const dirs = [main, ...altDirs()];
+    for (const d of dirs) {
+      if (d === main) continue;
+      const f = path.join(d, e.file);
+      if (complete(f, e)) return f;
+    }
+    // Ada göre değil boyuta göre: yalnızca boyut katalogda tekse ve dosya başka bir modelin adını taşımıyorsa
+    const all = entries().all;
+    if (all.filter((x) => x.size === e.size).length !== 1) return null;
+    const known = new Set(all.map((x) => x.file.toLowerCase()));
+    for (const d of dirs) {
+      const hit = ggufIn(d).find((x) => x.size === e.size && !known.has(x.name.toLowerCase()));
+      if (hit) return hit.full;
+    }
+    return null;
+  };
   const fileOf = (e) => {
     const main = destOf(e);
     if (complete(main, e) || process.env.MOLVIEW_AI_MODELS_DIR) return main;
-    for (const d of altDirs()) { const f = path.join(d, e.file); if (complete(f, e)) return f; }
-    return main;
+    return findElsewhere(e) || main;
   };
   const installed = (e) => complete(fileOf(e), e);
 
@@ -381,30 +421,37 @@ function register({ ipcMain, app, utilityProcess, net, dialog, getWin, getSettin
       let moved = false;
       for (const e of entries().all) {
         const target = destOf(e);
-        for (const d of alts) {
-          const src = path.join(d, e.file);
-          if (!complete(src, e) || downloads.has(e.id)) continue;
+        const srcs = new Set(alts.map((d) => path.join(d, e.file)).filter((f) => complete(f, e)));
+        if (!complete(target, e)) { const f = findElsewhere(e); if (f) srcs.add(f); }
+        for (const src of srcs) {
+          if (downloads.has(e.id) || path.resolve(src) === path.resolve(target)) continue;
           if (!moved) { moved = true; moving = true; emit({ type: 'models-dir', moving: true }); }
           try {
             if (!complete(target, e)) {
               await fsp.mkdir(dest, { recursive: true });
               const free = freeBytes(dest);
               if (free != null && free < e.size + 200 * 1024 * 1024) { log.warn(`[asistan] ${dest} içinde taşıma için yer yok`); continue; }
-              const tmp = `${target}.tasiniyor`;
-              await fsp.copyFile(src, tmp);
-              if (!complete(tmp, e)) { await fsp.rm(tmp, { force: true }); continue; }
-              await fsp.rename(tmp, target);
+              let renamed = false;
+              try { await fsp.rename(src, target); renamed = complete(target, e); } catch { /* başka sürücü: kopyala */ }
+              if (!renamed) {
+                const tmp = `${target}.tasiniyor`;
+                await fsp.copyFile(src, tmp);
+                if (!complete(tmp, e)) { await fsp.rm(tmp, { force: true }); continue; }
+                await fsp.rename(tmp, target);
+              }
               log.info(`[asistan] model taşındı: ${src} → ${target}`);
             }
-            await fsp.rm(src, { force: true });
+            if (path.resolve(src) !== path.resolve(target)) await fsp.rm(src, { force: true });
           } catch (err) {
             log.warn(`[asistan] model taşınamadı (${src}): ${err.message}`);
           }
         }
       }
+      // Eski yerlerdeki yarım indirmeler (yalnızca bizim model dosyalarımız; İndirilenler'deki başka dosyalara dokunulmaz)
+      const ours = new Set(entries().all.flatMap((e) => [`${e.file}.part`, `${e.file}.part.json`, `${e.file}.tasiniyor`]));
       for (const d of alts) {
         try {
-          for (const f of fs.readdirSync(d)) if (/\.(part|part\.json|tasiniyor)$/.test(f)) fs.rmSync(path.join(d, f), { force: true });
+          for (const f of fs.readdirSync(d)) if (ours.has(f)) fs.rmSync(path.join(d, f), { force: true });
         } catch { /* klasör yok */ }
       }
     })().catch((err) => log.warn(`[asistan] model taşıma: ${err.message}`)).finally(() => {
@@ -435,13 +482,25 @@ function register({ ipcMain, app, utilityProcess, net, dialog, getWin, getSettin
     return { dir: modelsDir() };
   });
 
+  // Kurulumda indirilecekler: eksikse Belge araması; hiç sohbet modeli yoksa Çok hızlı model.
+  // Herhangi bir model (Hafif, Dengeli…) zaten varsa yeniden model indirilmez.
+  const isTier = (id) => catalog.TIER_ORDER.includes(id);
+  const anyTierInstalled = () => entries().tiers.some(installed);
+  function setupNeeded() {
+    return pending.SETUP_IDS.filter((id) => {
+      const e = entryById(id);
+      if (!e || installed(e)) return false;
+      return !(isTier(id) && anyTierInstalled());
+    });
+  }
+
   // Kurulumda seçilip inmemiş modeller: açılışta arka planda kaldığı yerden sürer
   function resumePending() {
     migrateModels();
     const userData = app.getPath('userData');
     for (const id of pending.read(userData)) {
       const e = entryById(id);
-      if (!e || installed(e)) { pending.remove(userData, id); continue; }
+      if (!e || installed(e) || (isTier(id) && anyTierInstalled())) { pending.remove(userData, id); continue; }
       try {
         const r = startDownload(id, {
           onEnd: (x) => { if (x.ok || x.fatal) pending.remove(userData, id); },
@@ -559,7 +618,7 @@ function register({ ipcMain, app, utilityProcess, net, dialog, getWin, getSettin
   app.on('before-quit', () => { for (const j of downloads.values()) j.ac.abort(); if (proc) { try { proc.kill(); } catch { /* yoksay */ } proc = null; } });
 
   return {
-    startDownload, resumePending, migrateModels, checkSpace, entryById, installed, modelsDir,
+    startDownload, resumePending, setupNeeded, migrateModels, checkSpace, entryById, installed, modelsDir,
     cancel: (id) => { const j = downloads.get(id); if (j) j.ac.abort(); },
     waitAll: () => Promise.all([...downloads.values()].map((j) => j.promise)),
   };

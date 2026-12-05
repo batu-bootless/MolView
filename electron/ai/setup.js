@@ -19,7 +19,9 @@ function runSetup({ app, BrowserWindow, ai, log, icon }) {
 
   app.whenReady().then(async () => {
     const userData = app.getPath('userData');
-    const ids = pending.SETUP_IDS.filter((id) => ai.entryById(id));
+    // Yalnızca eksik olanlar: bir sohbet modeli (ör. Hafif) zaten varsa yeniden model indirilmez
+    const ids = ai.setupNeeded();
+    if (!ids.length) { log.info('[asistan] kurulum: modeller zaten var, indirme gerekmiyor'); app.quit(); return; }
     const rows = ids.map((id) => {
       const e = ai.entryById(id);
       const ok = ai.installed(e);

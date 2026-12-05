@@ -737,7 +737,21 @@ const ai = require('./ai').register({
 });
 
 /* ---------- Yaşam döngüsü ---------- */
-if (process.argv.includes('--mol-kurulum')) {
+if (process.argv.includes('--mol-denetle')) {
+  // Kurulum programı: indirilecek Mol modeli var mı? Çıkış kodu: 0 yok, 1 Belge araması, 2 model, 3 ikisi
+  app.whenReady().then(() => {
+    loadSettings();
+    let code = 0;
+    try {
+      const need = ai.setupNeeded();
+      code = (need.includes('arama') ? 1 : 0) | (need.some((id) => id !== 'arama') ? 2 : 0);
+      log.info(`[asistan] kurulum denetimi: ${need.join(', ') || 'eksik yok'}`);
+    } catch (e) {
+      log.warn(`[asistan] kurulum denetimi: ${e.message}`);
+    }
+    app.exit(code);
+  });
+} else if (process.argv.includes('--mol-kurulum')) {
   // Kurulum programı: Mol modellerini indirme penceresi (bkz. build/installer.nsh)
   loadSettings(); // seçilen model klasörü
   require('./ai/setup').runSetup({ app, BrowserWindow, ai, log, icon: path.join(APP_ROOT, 'build', 'icon.png') });
