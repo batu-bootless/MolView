@@ -134,6 +134,31 @@ function main() {
     text: XTB_LGPL_NOTICE,
   }, 'app');
 
+  // Yerel yapay zekâ asistanı: çıkarım motoru (node-llama-cpp ile gelir) ve indirilen açık ağırlıklı modeller.
+  // Modeller kurulumla gelmez; kullanıcı bir kez indirir ya da içe aktarır (electron/ai/catalog.js).
+  add({
+    name: 'llama.cpp (yerel çıkarım motoru)',
+    version: 'node-llama-cpp ile',
+    license: 'MIT',
+    url: 'https://github.com/ggml-org/llama.cpp',
+    text: 'MIT License\n\nCopyright (c) 2023-2026 The ggml authors\n\nPermission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.',
+  }, 'app');
+  add({
+    name: 'Node.js (yapay zekâ motoru çalışma ortamı)',
+    version: '24.22.3',
+    license: 'MIT',
+    url: 'https://github.com/nodejs/node/blob/main/LICENSE',
+    text: 'Node.js is licensed for use as follows:\n\nCopyright Node.js contributors. All rights reserved.\n\nPermission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.\n\nNode.js also bundles third-party components under their own licenses; see the LICENSE file linked above.',
+  }, 'app');
+  for (const [name, url] of [
+    ['Qwen3.5-4B (asistan · Hafif seviye, GGUF Q4_K_M)', 'https://huggingface.co/Qwen/Qwen3.5-4B'],
+    ['Qwen3.5-9B (asistan · Dengeli seviye, GGUF Q4_K_M)', 'https://huggingface.co/Qwen/Qwen3.5-9B'],
+    ['Qwen3.6-35B-A3B (asistan · Güçlü seviye, GGUF Q4_K_M)', 'https://huggingface.co/Qwen/Qwen3.6-35B-A3B'],
+    ['Qwen3-Embedding-0.6B (asistan · belge araması, GGUF Q8_0)', 'https://huggingface.co/Qwen/Qwen3-Embedding-0.6B'],
+  ]) {
+    add({ name, version: 'model ağırlıkları', license: 'Apache-2.0', url }, 'app');
+  }
+
   // Çizim tahtası (derlenmişse)
   const editor = path.join(ROOT, 'editor');
   if (fs.existsSync(path.join(editor, 'node_modules'))) {

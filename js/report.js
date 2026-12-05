@@ -2474,6 +2474,35 @@
     exportHTML: (o) => exportHTML(o),
     toBlocks: () => toBlocks(editor),
     templates: () => TEMPLATE_KEYS.slice(),
+    // Asistan taslağı: düzenlenen rapora imleç konumuna; rapor açık değilse en son rapora (yoksa yeni
+    // boş rapora) sona eklenir. Çağıran Rapor görünümünü açmış olmalıdır.
+    async insertDraft(html) {
+      wire();
+      const clean = sanitize(html);
+      if (!clean) return false;
+      if (!editing()) {
+        flush();
+        const latest = reports.slice().sort((a, b) => String(b.updated || '').localeCompare(String(a.updated || '')))[0];
+        if (latest) openReport(latest.id);
+        else if (!(await createReport('blank'))) return false;
+        savedRange = null; // sona ekle
+      }
+      insertHTML(clean);
+      return true;
+    },
+    // Açık (ya da en son) raporun düz metni — asistanın rapor_oku aracı için
+    text(limit = 8000) {
+      flush();
+      const r = cur || reports.slice().sort((a, b) => String(b.updated || '').localeCompare(String(a.updated || '')))[0];
+      if (!r) return null;
+      const tmp = doc.createElement('div');
+      tmp.innerHTML = sanitize(r.html);
+      tmp.querySelectorAll('h1,h2,h3').forEach((h) => { h.textContent = `\n## ${h.textContent.trim()}\n`; });
+      tmp.querySelectorAll('p,li,tr,div').forEach((n) => n.append('\n'));
+      tmp.querySelectorAll('td,th').forEach((n) => n.append(' | '));
+      const text = tmp.textContent.replace(/[ \t]+/g, ' ').replace(/\n\s*\n+/g, '\n').trim();
+      return { name: r.name, status: r.status || '', rev: r.rev || '', text: text.slice(0, limit), truncated: text.length > limit };
+    },
     current: () => (cur ? { id: cur.id, name: cur.name, page: { ...cur.page }, status: cur.status, rev: cur.rev, versions: cur.versions.length } : null),
   };
 

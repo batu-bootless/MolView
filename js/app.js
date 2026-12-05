@@ -2577,6 +2577,233 @@
   // Çalışma alanı yöneticisi (js/workspace.js) arayüz yardımcılarını kullanır
   M3D.ui = { toast, setBusy };
 
+  /* ---------- Yerel asistanın araçları (js/assistant.js) ----------
+   * Uygulama durumuna denetimli erişim: yalnız okuma + kullanıcının istediği molekülü açma.
+   * Sorgu boş metinse açık yapı kullanılır. Sonuçlar kısa, Türkçe anahtarlı nesnelerdir. */
+  const AT = (() => {
+    const isSmiles = (t) => !!(M3D.TableView && M3D.TableView.looksLikeSmiles && M3D.TableView.looksLikeSmiles(t));
+    const curName = () => (current ? current.entry.meta.label || current.entry.meta.title || '' : '');
+    // Sorgu → kimya motoru girdisi {input, name, cid}
+    async function target(q) {
+      const t = String(q || '').trim();
+      if (!t) {
+        if (!current) throw new Error('Açık bir yapı yok.');
+        if (current.info.isMacro) throw new Error('Açık yapı bir protein; bu araç küçük moleküller içindir.');
+        const m = current.entry.meta || {};
+        const p = m.props || {};
+        const input = p.SMILES || (/^(sdf|mol)$/i.test(current.entry.format || '') ? current.entry.data : null);
+        if (!input) throw new Error('Açık yapının kimyasal gösterimi alınamadı.');
+        return { input, name: curName(), cid: m.cid || null };
+      }
+      if (isSmiles(t)) return { input: t, name: t, cid: null };
+      const r = await resolveSmiles(t);
+      if (r && r.smiles) return { input: r.smiles, name: r.name || t, cid: r.cid || null };
+      throw new Error(`"${t}" yerel kütüphanede bulunamadı.`);
+    }
+    const cidOf = async (q) => {
+      const t = String(q || '').trim();
+      if (!t) return current && !current.info.isMacro ? { cid: current.entry.meta.cid || null, name: curName() } : null;
+      const r = resolveToCid(t);
+      return r ? { cid: r.cid, name: r.label || t } : null;
+    };
+    const safetyOf = async (cid) => (M3D.Safety && cid ? M3D.Safety.get(cid).catch(() => null) : null);
+    const hp = (codes, fn) => (codes || []).map((c) => `${c}: ${(M3D.Safety && M3D.Safety[fn](c)) || ''}`.trim());
+    const PIC = { GHS01: 'Patlayıcı', GHS02: 'Alevlenir', GHS03: 'Oksitleyici', GHS04: 'Basınçlı gaz', GHS05: 'Aşındırıcı', GHS06: 'Toksik', GHS07: 'Zararlı/tahriş edici', GHS08: 'Ciddi sağlık tehlikesi', GHS09: 'Çevreye zararlı' };
+    const needEngine = () => { if (!Engine) throw new Error('Kimya motoru bu bilgisayarda kullanılamıyor.'); return Engine; };
+    async function mwOf(q) {
+      const t = await target(q);
+      const d = await needEngine().descriptors(t.input);
+      if (!d || !d.mw) throw new Error('Molekül kütlesi hesaplanamadı.');
+      return { ...t, mw: d.mw };
+    }
+    const round = (x, n = 4) => Number(Number(x).toPrecision(n));
+
+    return {
+      async acik_yapi() {
+        const meta = cloneMeta(project.meta);
+        const out = {
+          proje: {
+            ad: (project.name || defaultProjectName()).replace(/\.molview$/i, ''),
+            belge_no: project.docNo || '',
+            durum: meta.status || '', madde: meta.substance || '', cas: meta.cas || '', kod: meta.code || '',
+            sorumlu: meta.owner || '', aciklama: meta.description || '', etiketler: meta.tags || [],
+            rapor_sayisi: M3D.Report ? M3D.Report.count() : 0,
+          },
+          molekul: null,
+          sahnedeki_diger: viewer.overlays.map((o) => o.label || (o.entry && o.entry.meta && (o.entry.meta.label || o.entry.meta.title)) || '').filter(Boolean),
+        };
+        if (current) {
+          const { entry, info } = current;
+          const m = entry.meta || {};
+          const p = m.props || {};
+          out.molekul = info.isMacro
+            ? { tur: 'protein', ad: curName(), kod: m.pdbId || '', baslik: m.title || '', yontem: m.method || '', cozunurluk_A: m.resolution || null, zincir: info.chains.length, kalinti: info.residueCount, ligandlar: info.ligands.map((l) => l.resn) }
+            : {
+              tur: 'küçük molekül', ad: curName(),
+              formul: p.MolecularFormula || (info.hasH ? C.hillFormula(info.elements) : ''),
+              mol_kutlesi: p.MolecularWeight !== undefined ? Number(p.MolecularWeight) : (info.hasH ? round(C.molarMass(info.elements), 6) : null),
+              smiles: p.SMILES || '', iupac: p.IUPACName || '', inchikey: p.InChIKey || '', cas: meta.cas || m.cas || '',
+              xlogp: p.XLogP ?? null, tpsa: p.TPSA ?? null, atom_sayisi: info.atomCount,
+            };
+        }
+        return out;
+      },
+
+      async molekul_ara({ sorgu } = {}) {
+        const n = Sources.normalizeKey(String(sorgu || ''));
+        if (n.length < 2) return { hata: 'En az iki karakterlik bir sorgu yazın.' };
+        const out = [];
+        const seen = new Set();
+        const push = (ad, q) => { if (out.length < 10 && !seen.has(q)) { seen.add(q); out.push({ ad, anahtar: q }); } };
+        const exact = resolveToCid(sorgu);
+        if (exact) push(exact.label || cidLabel(exact.cid), `cid:${exact.cid}`);
+        for (const it of LIB_INDEX) if (it.norm.startsWith(n)) push(it.tr, it.q);
+        if (M3D.XL) {
+          const r = M3D.XL.scan(n, 10, { count: false });
+          for (const row of r.starts.concat(r.contains)) push(M3D.XL.name(row), `cid:${M3D.XL.cid(row)}`);
+        }
+        for (const it of LIB_INDEX) if (it.norm.includes(n)) push(it.tr, it.q);
+        return out.length ? { sonuclar: out } : { sonuc: 'Yerel kütüphanede eşleşme yok.' };
+      },
+
+      async molekul_ac({ sorgu } = {}) {
+        const t = String(sorgu || '').trim();
+        if (!t) return { hata: 'Açılacak molekülü belirtin.' };
+        setView('3d');
+        const r = resolveToCid(t);
+        if (r) await loadQuery(`cid:${r.cid}`, 'auto', r.label);
+        else if (isSmiles(t)) await loadQuery(`smiles:${t}`, 'smiles');
+        else await loadQuery(t, 'auto');
+        return current ? { acildi: curName() } : { hata: `"${t}" açılamadı.` };
+      },
+
+      async ozellik_hesapla({ sorgu } = {}) {
+        const t = await target(sorgu);
+        const d = await needEngine().descriptors(t.input);
+        if (!d) return { hata: 'Yapı okunamadı.' };
+        const lip = (d.mw > 500 ? 1 : 0) + (d.logP > 5 ? 1 : 0) + (d.hbd > 5 ? 1 : 0) + (d.hba > 10 ? 1 : 0);
+        let prof = null;
+        try { prof = Engine.profileBatch ? (await Engine.profileBatch([{ input: t.input }]))[0] : null; } catch { prof = null; }
+        return {
+          madde: t.name, smiles: d.smiles, inchikey: d.inchikey, mol_kutlesi: d.mw, kesin_kutle: d.exactMass,
+          logP: d.logP, tpsa_A2: d.tpsa, h_bagi_verici: d.hbd, h_bagi_alici: d.hba, donebilen_bag: d.rotatable,
+          agir_atom: d.heavyAtoms, halka: d.rings, aromatik_halka: d.aromaticRings, fsp3: d.fsp3, stereomerkez: d.stereocenters,
+          lipinski_ihlal: `${lip}/4`,
+          ...(prof && typeof prof === 'object' ? { profil: Object.fromEntries(Object.entries(prof).filter(([, v]) => v !== null && typeof v !== 'object').slice(0, 16)) } : {}),
+        };
+      },
+
+      async admet_tahmin({ sorgu } = {}) {
+        const t = await target(sorgu);
+        const r = await needEngine().predict(t.input);
+        if (!r) return { hata: 'Yapı okunamadı.' };
+        return {
+          madde: t.name, not: 'Hesaplamalı (kural/QSAR) tahmin; deneysel veri değildir.',
+          bagirsak_emilimi: r.admet.giHigh ? 'yüksek olasılık' : 'düşük olasılık',
+          kan_beyin_bariyeri: r.admet.bbb ? 'geçiş olası' : 'geçiş düşük olasılık',
+          lipinski_ihlal: `${r.admet.lipinskiViol}/4`, veber_oral: r.admet.veberOk ? 'uygun' : 'uygun değil',
+          logS_ESOL: r.logS, logKow: r.logKow,
+          biyobirikim: r.bioaccum && r.bioaccum.flag ? 'olası (logKow ≥ 4,5)' : 'düşük',
+          sucul_akut: r.aquatic || null,
+          genotoksisite_uyarilari: (r.genotox || []).map((g) => (typeof g === 'string' ? g : g.name || g.label || g.id)).filter(Boolean),
+        };
+      },
+
+      async guvenlik_bilgisi({ sorgu } = {}) {
+        if (!M3D.Safety) return { hata: 'Güvenlik verisi henüz yüklenmedi; birkaç saniye sonra yeniden deneyin.' };
+        const c = await cidOf(sorgu);
+        if (!c || !c.cid) return { sonuc: `"${sorgu || curName()}" için güvenlik kaydı bulunamadı.` };
+        const row = await safetyOf(c.cid);
+        if (!row) return { madde: c.name, sonuc: 'Bu madde için kayıtlı GHS/CLP sınıflandırması yok (kayıtlarda bulunamadı).' };
+        const S = M3D.Safety;
+        return {
+          madde: c.name,
+          uyari_kelimesi: S.signal(row.sig) || 'yok',
+          isaretler: (row.pic || []).map((p) => `${p} (${PIC[p] || p})`),
+          zararlilik_siniflari: S.classesOf(row).map((id) => S.className(id)),
+          h_ifadeleri: hp(row.h, 'hText'),
+          p_ifadeleri: hp(row.p, 'pText'),
+          kkdik_reach_kayit: row.reg || 'kayıtlı değil / bilinmiyor',
+          svhc: row.svhc ? `Evet${row.svhc.date ? ` (${row.svhc.date})` : ''}${row.svhc.reason ? ` — ${row.svhc.reason}` : ''}` : 'Hayır',
+          ek_xvii_kisitlama: row.rest ? 'Evet' : 'Hayır',
+          kmut_cmr: (row.h || []).some((h) => /^H3[456]0/.test(h)) ? 'Evet' : 'Hayır',
+          tasimacilik: [row.un ? `UN ${row.un}` : '', row.dot ? `Sınıf ${row.dot}` : ''].filter(Boolean).join(' · ') || 'kayıt yok',
+          parlama_noktasi_C: row.flash ?? null,
+        };
+      },
+
+      async karisim_siniflandir({ bilesenler } = {}) {
+        const cls = await ensureMixRules();
+        if (!cls) return { hata: 'Sınıflandırma kuralları yüklenemedi.' };
+        const list = Array.isArray(bilesenler) ? bilesenler.slice(0, 40) : [];
+        if (!list.length) return { hata: 'Bileşen listesi boş.' };
+        const comps = [];
+        const missing = [];
+        for (const b of list) {
+          const name = String((b && b.madde) || '').trim();
+          const pct = Math.max(0, Math.min(100, Number(b && b.yuzde) || 0));
+          const c = name ? await cidOf(name) : null;
+          const row = c && c.cid ? await safetyOf(c.cid) : null;
+          if (!row) missing.push(name);
+          comps.push({ name: (c && c.name) || name, percent: pct, h: row && row.h ? row.h.slice() : [] });
+        }
+        const r = cls.classify(comps);
+        return {
+          bilesenler: comps.map((c) => ({ madde: c.name, yuzde: c.percent, h: c.h })),
+          toplam_yuzde: r.totalPercent,
+          uyari_kelimesi: r.signalText || 'yok',
+          isaretler: (r.pictograms || []).map((p) => `${p} (${PIC[p] || p})`),
+          siniflar: (r.classes || []).map((x) => x.label || `${x.ep} ${x.cat}`),
+          h_ifadeleri: hp(r.h, 'hText'),
+          p_ifadeleri: hp(r.p, 'pText'),
+          notlar: r.notes || [],
+          ...(missing.length ? { kaydi_olmayan: missing } : {}),
+        };
+      },
+
+      async cozelti_hazirla({ madde, derisim_M, hacim_mL } = {}) {
+        const M = Number(derisim_M); const V = Number(hacim_mL);
+        if (!(M > 0) || !(V > 0)) return { hata: 'Derişim ve hacim pozitif sayı olmalı.' };
+        const t = await mwOf(madde);
+        const g = M * (V / 1000) * t.mw;
+        return { madde: t.name, mol_kutlesi_g_mol: t.mw, derisim_M: M, hacim_mL: V, mol: round(M * V / 1000), gereken_kutle_g: round(g), gereken_kutle_mg: round(g * 1000), formul: 'm = C × V × M' };
+      },
+
+      async seyreltme({ stok_derisim, hedef_derisim, hedef_hacim_mL } = {}) {
+        const c1 = Number(stok_derisim); const c2 = Number(hedef_derisim); const v2 = Number(hedef_hacim_mL);
+        if (!(c1 > 0) || !(c2 > 0) || !(v2 > 0)) return { hata: 'Değerler pozitif sayı olmalı.' };
+        if (c2 > c1) return { hata: 'Hedef derişim stok derişiminden büyük olamaz.' };
+        const v1 = (c2 * v2) / c1;
+        return { stok_hacmi_mL: round(v1), cozucu_hacmi_mL: round(v2 - v1), formul: 'C1·V1 = C2·V2' };
+      },
+
+      async rapor_oku() {
+        const r = M3D.Report && M3D.Report.text ? M3D.Report.text() : null;
+        return r ? { rapor: r.name, durum: r.status, revizyon: r.rev, metin: r.text, kisaltildi: r.truncated } : { sonuc: 'Projede rapor yok.' };
+      },
+
+      // Onaylanan taslağı rapora ekle (asistan panelindeki "Rapora ekle" düğmesi)
+      async insertDraft(html) {
+        if (!M3D.Report) return false;
+        showReports('latest');
+        await new Promise((r) => requestAnimationFrame(() => r()));
+        return M3D.Report.insertDraft(html);
+      },
+      // Kullanıcı iletisine eklenen kısa bağlam (her turda)
+      contextLine() {
+        const bits = [];
+        const pn = (project.name || '').replace(/\.molview$/i, '');
+        if (pn) bits.push(`proje "${pn}"${project.docNo ? ` (${project.docNo})` : ''}`);
+        if (current) bits.push(`açık yapı: ${curName() || 'adsız'}${current.info.isMacro ? ' (protein)' : ''}`);
+        else bits.push('açık yapı yok');
+        if (F2 && F2.view === 'report') bits.push('rapor görünümü açık');
+        return bits.join('; ');
+      },
+      openProject: (id) => (M3D.Workspace && M3D.Workspace.openById ? M3D.Workspace.openById(id) : null),
+    };
+  })();
+  M3D.assistTools = AT;
+
   /* ---------- Dışa aktar: PNG, STL, GLB, PDF ---------- */
   const exDialog = $('#export-dialog');
   const exStatus = $('#ex-status');

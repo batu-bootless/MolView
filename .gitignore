@@ -8,5 +8,6 @@ vendor/rdkit/
 vendor/openchemlib/
 vendor/ketcher/
 vendor/xtb/
+vendor/node/
 editor/node_modules/
 vendor/licenses.json

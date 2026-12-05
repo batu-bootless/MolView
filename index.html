@@ -330,6 +330,7 @@
   </main>
 
   <aside class="panel panel-right" aria-label="Yapı bilgisi ve görünüm ayarları">
+    <section id="assistant" class="assistant" hidden aria-label="Mol"></section>
     <section class="card info-card" id="info" aria-live="polite"></section>
 
     <details class="card safety-card" id="safety-card" open hidden>
@@ -879,6 +880,12 @@
   </div>
 </dialog>
 
+<!-- Mol: bu bilgisayarda çalışan yapay zekâ (js/assistant.js). Sağ alttaki düğme, sağdaki kutunun yerinde sohbet penceresini açar. -->
+<button type="button" id="agent-fab" class="agent-fab" title="Mol: bu bilgisayarda çalışan yapay zekâ (Ctrl+J)" aria-expanded="false" aria-controls="assistant" hidden>
+  <svg class="mol-logo" viewBox="6 2 88 96" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="7.88" stroke-linecap="round" stroke-linejoin="round"><path d="M50 10 L84.6 30 L84.6 70 L50 90 L15.4 70 L15.4 30 Z"/><path d="M50 27.1 L69.8 38.6 L69.8 61.4 L50 72.9"/></svg>
+  <span>Mol</span>
+</button>
+
 <script src="js/i18n-en.js"></script>
 <script src="js/i18n.js"></script>
 <script src="vendor/3Dmol-min.js"></script>
@@ -909,5 +916,6 @@
 <script src="js/workspace.js"></script>
 <script src="js/report.js"></script>
 <script src="js/app.js"></script>
+<script src="js/assistant.js"></script>
 </body>
 </html>

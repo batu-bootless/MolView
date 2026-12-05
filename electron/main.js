@@ -7,7 +7,7 @@
  *  - Güvenlik: contextIsolation + sandbox, dış bağlantılar varsayılan tarayıcıda açılır
  */
 'use strict';
-const { app, BrowserWindow, Menu, dialog, ipcMain, shell, protocol, net, nativeTheme } = require('electron');
+const { app, BrowserWindow, Menu, dialog, ipcMain, shell, protocol, net, nativeTheme, utilityProcess } = require('electron');
 const os = require('node:os');
 const path = require('node:path');
 const fs = require('node:fs/promises');
@@ -197,6 +197,9 @@ const SETTINGS_DEFAULTS = {
   workspaceOnStart: true, // açılışta çalışma alanı boş değilse yöneticiyi göster
   docPattern: 'MV-{YYYY}-{NNNN}', // belge numarası deseni ({YYYY} yıl, {YY} kısa yıl, {NNNN} sıra)
   userName: '', // raporlarda "Hazırlayan"
+  aiTier: '', // yerel asistan seviyesi: '' (otomatik) | 'hafif' | 'dengeli' | 'guclu'
+  aiGpu: true, // ekran kartı varsa kullan
+  aiMode: 'hizli', // 'hizli' | 'derin' (derin düşünme)
 };
 const SETTINGS_FILE = () => path.join(app.getPath('userData'), 'settings.json');
 let settings = { ...SETTINGS_DEFAULTS };
@@ -217,6 +220,8 @@ async function saveSettings(patch) {
   const next = { ...settings };
   for (const [k, v] of Object.entries(patch || {})) if (k in SETTINGS_DEFAULTS && typeof v === typeof SETTINGS_DEFAULTS[k]) next[k] = v;
   if (!['tr', 'en'].includes(next.language)) next.language = 'tr';
+  if (!['', 'hafif', 'dengeli', 'guclu'].includes(next.aiTier)) next.aiTier = '';
+  if (!['hizli', 'derin'].includes(next.aiMode)) next.aiMode = 'hizli';
   const langChanged = next.language !== settings.language;
   settings = next;
   await fs.mkdir(path.dirname(SETTINGS_FILE()), { recursive: true });
@@ -660,6 +665,15 @@ ipcMain.handle('workspace:import', async (_e, folder) => {
 
 // Yarı-ampirik kuantum hesap (xtb) köprüsü
 require('./xtb').register(ipcMain, app);
+
+// Yerel yapay zekâ asistanı (internetsiz; model bir kez indirilir ya da içe aktarılır)
+require('./ai').register({
+  ipcMain, app, utilityProcess, net, dialog, log,
+  getWin: () => win,
+  getSettings: () => settings,
+  getWorkspace,
+  wsDataDir: WS_DATA_DIR,
+});
 
 /* ---------- Yaşam döngüsü ---------- */
 if (!app.requestSingleInstanceLock()) {

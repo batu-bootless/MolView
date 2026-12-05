@@ -1,3 +1,35 @@
+## MolView 0.29.0
+
+**Mol: bilgisayarınızda, internetsiz çalışan yapay zekâ**
+- Sağ alttaki logolu **Mol** düğmesine (ya da **Ctrl+J**) basın: sohbet penceresi sağdaki kutunun yerinde, kartlarla aynı boyut ve tarzda açılır. Kapattığınızda yapı bilgisi ve güvenlik kartları geri gelir.
+- **Tamamen yerel:** Model bu bilgisayarda çalışır; sorularınız, raporlarınız ve belgeleriniz hiçbir yere gönderilmez. Ücretsizdir, hesap ya da abonelik gerekmez. Modeller açık lisanslıdır (Apache-2.0).
+- **Üç seviye, otomatik öneri:** Mol bilgisayarınızın belleğine ve ekran kartına bakar ve uygun seviyeyi önerir.
+  - **Hafif**: 2,6 GB, 8 GB bellekle çalışır.
+  - **Dengeli**: 5,3 GB, 16 GB bellek önerilir.
+  - **Güçlü**: 20,6 GB, 32 GB bellek ya da güçlü bir ekran kartı ister.
+  - Ekran kartı varsa hızlandırma için kullanılır.
+- **Bir kez indirin ya da dosyadan içe aktarın:** Model uygulama içinden indirilir. İndirme yarıda kalırsa kaldığı yerden sürer ve dosya doğrulanır. İnternet erişimi olmayan bilgisayarlarda model dosyası bilgi işlemden alınıp **Dosyadan içe aktar** ile kurulur; yalnızca desteklenen ve doğrulanan modeller kabul edilir.
+- **Uygulama verisiyle yanıt verir:** Mol yanıtlarını uygulamanın kendi verisine dayandırır. Kullandığı her adım yanıtın üstünde küçük bir etiketle görünür. Erişebildiği veriler:
+  - açık yapı (ad, formül, kütle, CAS)
+  - kütüphanede molekül arama ve açma
+  - özellik hesabı ve ADMET tahmini
+  - **güvenlik ve mevzuat verisi** (H/P ifadeleri, işaretler)
+  - karışım sınıflandırması
+  - çözelti ve seyreltme hesapları
+  - açık rapor
+- **Rapor taslağı, onayınızla:** "Rapor için kısa bir güvenlik değerlendirmesi yaz" dediğinizde Mol bir **taslak kartı** gösterir. Taslak, siz **Rapora ekle** demeden rapora girmez. Her yanıtın altında **Kopyala** ve **Rapora ekle** düğmeleri vardır.
+- **Çalışma alanında belge araması, kaynaklarıyla:** Mol projelerinizdeki rapor ve notlarda arar. Yanıtta kullandığı belgeleri numaralı **kaynaklar** olarak listeler; kaynağa tıklayınca proje açılır. İsteğe bağlı **belge araması** modeli (0,6 GB) kurulursa eş anlamlı ve farklı ifadeleri de bulur; kurulmazsa anahtar sözcük araması kullanılır.
+- Sohbet penceresinde:
+  - ortada karşılama ve öneri kartları
+  - **Derin düşünme** seçeneği: karmaşık sorularda daha isabetli, ama daha yavaş
+  - düşünce sürecini açıp okuyabilme
+  - yanıtı **Durdur** ve **Yeni sohbet**
+  - ayarlar: seviye, ekran kartı kullanımı, belleği boşaltma, belge dizinini yenileme
+- Mol kapatıldıktan 10 dakika sonra model bellekten çıkar; bilgisayar yorulmaz. Model ayrı bir süreçte çalışır; belleği yetmezse ya da kapanırsa uygulama etkilenmez.
+
+Mol hata yapabilir; kritik bilgileri kaynağından doğrulayın. Tehlike ve mevzuat sorularında yanıtı her zaman uygulamanın kayıtlarından verir ve bulamadığında bunu söyler.
+
+### 0.28.0'daki yenilikler
 ## MolView 0.28.0
 
 **Raporlar artık projenin altında: bir projede birden çok rapor ve şablon sayfaları galerisi**

@@ -39,6 +39,9 @@ jobs:
       - name: Kuantum motoru (xtb) ikilisini indir
         run: npm run fetch:xtb -- --platform win
 
+      - name: Yapay zekâ motoru çalışma ortamını (Node) indir
+        run: npm run fetch:node -- --platform win
+
       - name: Kurulum (.exe) ve taşınabilir sürümü derle
         run: npm run dist:win
         env:

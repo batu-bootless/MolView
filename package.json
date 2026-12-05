@@ -1,7 +1,7 @@
 {
   "name": "molview",
   "productName": "MolView",
-  "version": "0.28.0",
+  "version": "0.29.0",
   "description": "Organik kimya ve biyokimya için 3B molekül görüntüleyici",
   "main": "electron/main.js",
   "private": true,
@@ -34,7 +34,8 @@
     "dist:linux": "electron-builder --linux AppImage --publish never",
     "postinstall": "node tools/vendor.js",
     "build:smiles": "node tools/build_smiles.js",
-    "build:licenses": "node tools/build_licenses.js"
+    "build:licenses": "node tools/build_licenses.js",
+    "fetch:node": "node tools/fetch_node.js"
   },
   "devDependencies": {
     "@fontsource/ibm-plex-mono": "5.3.0",
@@ -67,6 +68,13 @@
       "data/rules/**",
       "electron/**",
       "build/icon.png",
+      "!node_modules/@node-llama-cpp/*-cuda{,/**}",
+      "!node_modules/@node-llama-cpp/*-cuda-ext{,/**}",
+      "!node_modules/@node-llama-cpp/*-arm64{,/**}",
+      "!node_modules/@node-llama-cpp/*-armv7l{,/**}",
+      "!node_modules/@node-llama-cpp/*-riscv64{,/**}",
+      "!node_modules/node-llama-cpp/llama/gitRelease.bundle",
+      "!node_modules/node-llama-cpp/templates{,/**}",
       "package.json"
     ],
     "fileAssociations": [
@@ -127,6 +135,13 @@
         {
           "from": "vendor/xtb/win",
           "to": "xtb"
+        },
+        {
+          "from": "vendor/node/win",
+          "to": "node",
+          "filter": [
+            "node.exe"
+          ]
         }
       ]
     },
@@ -149,7 +164,16 @@
     "linux": {
       "target": "AppImage",
       "category": "Science",
-      "artifactName": "MolView-${version}.${ext}"
+      "artifactName": "MolView-${version}.${ext}",
+      "extraResources": [
+        {
+          "from": "vendor/node/linux",
+          "to": "node",
+          "filter": [
+            "node"
+          ]
+        }
+      ]
     },
     "publish": [
       {
@@ -158,10 +182,16 @@
         "repo": "MolView",
         "releaseType": "release"
       }
+    ],
+    "asarUnpack": [
+      "electron/ai/engine.js",
+      "electron/ai/fake-engine.js",
+      "node_modules/**"
     ]
   },
   "dependencies": {
     "electron-log": "5.4.4",
-    "electron-updater": "6.8.12"
+    "electron-updater": "6.8.12",
+    "node-llama-cpp": "3.22.4"
   }
 }

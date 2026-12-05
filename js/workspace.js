@@ -1019,6 +1019,15 @@
     fillDirPath();
   }
 
-  M3D.Workspace = { isAvailable, open, openOnStart, saveCurrent, saveNew: onNew, refresh, currentFolder: () => (cur === ALL ? '' : cur) };
+  // Asistanın kaynak bağlantıları: kimlikle projeyi aç (raporu göster)
+  async function openById(id, mode = 'latest') {
+    if (!isAvailable()) return false;
+    let rec = null;
+    try { rec = (await ws.list()).find((r) => r.id === id) || null; } catch { rec = null; }
+    if (!rec) { toast('Proje çalışma alanında bulunamadı.', 'error'); return false; }
+    await openRecord(rec, mode);
+    return true;
+  }
+  M3D.Workspace = { isAvailable, open, openOnStart, saveCurrent, saveNew: onNew, refresh, openById, currentFolder: () => (cur === ALL ? '' : cur) };
   init();
 })();
