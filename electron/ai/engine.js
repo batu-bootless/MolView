@@ -17,6 +17,8 @@ const port = process.parentPort || {
   on: (ev, fn) => process.on(ev, (m) => fn({ data: m })),
 };
 if (!process.parentPort) process.on('disconnect', () => process.exit(0)); // ana süreç kapandı
+// Windows arka plandaki pencere-siz süreçleri yavaş çekirdeklere itebilir: önceliği bir kademe yükselt
+try { const os = require('node:os'); os.setPriority(0, os.constants.priority.PRIORITY_ABOVE_NORMAL); } catch { /* izin yoksa normal */ }
 const send = (m) => { try { port.postMessage(m); } catch { /* ana süreç kapandı */ } };
 
 let lib = null; // node-llama-cpp (ESM; dinamik import)
@@ -59,6 +61,11 @@ function getLlamaOnce() {
       const { getLlama, LlamaLogLevel } = await loadLib();
       const base = { build: 'never', progressLogs: false, logLevel: LlamaLogLevel.error };
       if (cfg.threads) base.maxThreads = cfg.threads;
+      // Otomatik kipte önceki açılışın kararı kullanılır (ekran kartı denemeleri her açılışta tekrarlanmaz)
+      const known = cfg.gpu === false ? undefined : readGpuChoice();
+      if (known !== undefined) {
+        try { llama = await getLlama({ ...base, gpu: known }); return llama; } catch { /* yeniden karar ver */ }
+      }
       try {
         llama = await getLlama({ ...base, gpu: cfg.gpu === false ? false : 'auto' });
       } catch (e) {
@@ -71,11 +78,30 @@ function getLlamaOnce() {
         llama = await getLlama({ ...base, gpu: false });
         try { await old.dispose(); } catch { /* yoksay */ }
       }
+      if (cfg.gpu !== false && !llama.gpu) writeGpuChoice(false); // ekran kartı yoksa karar kesin
       return llama;
     })();
     llamaP.catch(() => { llamaP = null; });
   }
   return llamaP;
+}
+
+const GPU_FILE = () => (cfg.cacheDir ? require('node:path').join(cfg.cacheDir, 'ekran-karti.json') : null);
+function readGpuChoice() {
+  try {
+    const j = JSON.parse(require('node:fs').readFileSync(GPU_FILE(), 'utf8'));
+    if (j.v !== libVersion()) return undefined;
+    return j.gpu === false || ['vulkan', 'cuda', 'metal'].includes(j.gpu) ? j.gpu : undefined;
+  } catch {
+    return undefined;
+  }
+}
+function writeGpuChoice(gpu) {
+  try {
+    const fs = require('node:fs');
+    fs.mkdirSync(cfg.cacheDir, { recursive: true });
+    fs.writeFileSync(GPU_FILE(), JSON.stringify({ v: libVersion(), gpu }));
+  } catch { /* yoksay */ }
 }
 
 async function weakGpu(l) {
@@ -100,11 +126,57 @@ function newSession() {
   });
 }
 
+// Kısa hız ölçümü: 16 belirteç üretim hızı (belirteç/sn)
+async function speedOf(l, modelPath) {
+  const m = await l.loadModel({ modelPath });
+  let ctx = null;
+  try {
+    ctx = await m.createContext({ contextSize: 512, sequences: 1 });
+    const seq = ctx.getSequence();
+    const toks = m.tokenize('Kimya, maddenin yapısını, özelliklerini ve dönüşümlerini inceleyen bilim dalıdır. Bir molekülün kütlesi');
+    let n = 0;
+    let t0 = 0;
+    for await (const tok of seq.evaluate(toks, { temperature: 0 })) { // eslint-disable-line no-unused-vars
+      if (n === 0) t0 = Date.now();
+      if (++n > 16) break;
+    }
+    return 16 / Math.max(0.001, (Date.now() - t0) / 1000);
+  } finally {
+    try { if (ctx) await ctx.dispose(); } catch { /* yoksay */ }
+    try { await m.dispose(); } catch { /* yoksay */ }
+  }
+}
+
+// Otomatik kipte ekran kartı bulunduysa ve daha önce karar verilmediyse: ekran kartı ile işlemciyi ölç,
+// hızlı olanı seç ve hatırla (tümleşik ya da zayıf kartlar çoğu zaman işlemciden yavaştır).
+async function chooseBackend(modelPath) {
+  if (cfg.gpu === false || !llama || !llama.gpu || readGpuChoice() !== undefined) return;
+  const { getLlama, LlamaLogLevel } = await loadLib();
+  const base = { build: 'never', progressLogs: false, logLevel: LlamaLogLevel.error };
+  if (cfg.threads) base.maxThreads = cfg.threads;
+  let gpuTps = 0;
+  let cpuTps = 0;
+  let cpu = null;
+  try { gpuTps = await speedOf(llama, modelPath); } catch { gpuTps = 0; }
+  try { cpu = await getLlama({ ...base, gpu: false }); cpuTps = await speedOf(cpu, modelPath); } catch { cpuTps = 0; }
+  const useCpu = cpu && cpuTps > 0 && cpuTps >= gpuTps * 0.9;
+  send({ type: 'backend', gpu: llama.gpu, gpuTps: Math.round(gpuTps * 10) / 10, cpuTps: Math.round(cpuTps * 10) / 10, chosen: useCpu ? false : llama.gpu });
+  if (useCpu) {
+    const old = llama;
+    llama = cpu;
+    try { await old.dispose(); } catch { /* yoksay */ }
+  } else if (cpu) {
+    try { await cpu.dispose(); } catch { /* yoksay */ }
+  }
+  writeGpuChoice(llama.gpu || false);
+}
+
 async function init(m) {
   cfg = m;
   send({ type: 'status', state: 'loading' });
   try {
     await getLlamaOnce();
+    await chooseBackend(m.modelPath);
     if (model) { await model.dispose(); model = null; context = null; sequence = null; session = null; }
     model = await llama.loadModel({ modelPath: m.modelPath, defaultContextFlashAttention: 'auto' });
     context = await model.createContext({ contextSize: { max: m.contextSize || 8192 }, sequences: 1 });
@@ -116,14 +188,81 @@ async function init(m) {
   }
 }
 
-// Yönerge ve araç tanımlarını önceden işle: ilk soruda binlerce belirteç beklenmez
+/*
+ * Yönerge ve araç tanımlarını önceden işle: ilk soruda binlerce belirteç beklenmez.
+ * İşlenmiş durum diske kaydedilir (cfg.cacheDir); sonraki açılışlarda saniyenin altında geri yüklenir.
+ * Anahtar: kitaplık sürümü + model dosyası (yol, boyut, tarih) + yönerge + araçlar + bağlam + arka uç.
+ */
+const fs = require('node:fs');
+const path = require('node:path');
+const crypto = require('node:crypto');
+
+function libVersion() {
+  try { return require('node-llama-cpp/package.json').version; } catch { return '?'; }
+}
+
+function stateFile() {
+  if (!cfg.cacheDir || !cfg.modelPath) return null;
+  try {
+    const st = fs.statSync(cfg.modelPath);
+    const key = crypto.createHash('sha256').update(JSON.stringify([
+      2, libVersion(), path.resolve(cfg.modelPath), st.size, Math.round(st.mtimeMs), systemText, cfg.tools || [],
+      context ? context.contextSize : 0, (llama && llama.gpu) || false,
+    ])).digest('hex').slice(0, 24);
+    return path.join(cfg.cacheDir, `${path.basename(cfg.modelPath, '.gguf')}-${key}.durum`);
+  } catch {
+    return null;
+  }
+}
+
+// Aynı modelin eski durum dosyaları (yönerge/araç değişti) silinir
+function pruneStates(keep) {
+  try {
+    const prefix = `${path.basename(cfg.modelPath, '.gguf')}-`;
+    for (const f of fs.readdirSync(cfg.cacheDir)) {
+      if (f.startsWith(prefix) && path.join(cfg.cacheDir, f) !== keep) fs.rmSync(path.join(cfg.cacheDir, f), { force: true });
+    }
+  } catch { /* yoksay */ }
+}
+
 async function preload() {
   if (!session || !cfg.tools) return;
   const t = Date.now();
-  try {
-    await session.preloadPrompt('', { functions: makeFunctions('preload', cfg.tools) });
-  } catch { /* yoksay: ilk soruda işlenir */ }
-  send({ type: 'preloaded', ms: Date.now() - t, tokens: sequence ? sequence.nextTokenIndex : 0 });
+  const file = stateFile();
+  const flag = cfg.cacheDir ? path.join(cfg.cacheDir, 'yukleniyor.bayrak') : null;
+  let fromCache = false;
+  // Önceki yükleme süreci çökerttiyse (bayrak kaldıysa) önbellek kullanılmaz
+  if (flag && fs.existsSync(flag)) {
+    try { fs.rmSync(flag, { force: true }); if (file) fs.rmSync(file, { force: true }); } catch { /* yoksay */ }
+  } else if (file && fs.existsSync(file)) {
+    try {
+      fs.writeFileSync(flag, '');
+      await sequence.loadStateFromFile(file, { acceptRisk: true });
+      if (sequence.needsCheckpoints) await sequence.takeCheckpoint();
+      fromCache = sequence.nextTokenIndex > 0;
+    } catch {
+      try { fs.rmSync(file, { force: true }); } catch { /* yoksay */ }
+      try { await sequence.clearHistory(); } catch { /* yoksay */ }
+    } finally {
+      try { fs.rmSync(flag, { force: true }); } catch { /* yoksay */ }
+    }
+  }
+  // Önbellekten gelen durum hazır: yeniden önceden işleme yapılmaz (son belirteci silip baştan işlerdi)
+  if (!fromCache) {
+    try {
+      await session.preloadPrompt('', { functions: makeFunctions('preload', cfg.tools) });
+    } catch { /* yoksay: ilk soruda işlenir */ }
+  }
+  if (file && !fromCache && sequence && sequence.nextTokenIndex > 0) {
+    try {
+      fs.mkdirSync(cfg.cacheDir, { recursive: true });
+      const tmp = `${file}.yaziliyor`;
+      await sequence.saveStateToFile(tmp);
+      fs.renameSync(tmp, file);
+      pruneStates(file);
+    } catch { /* önbelleksiz sürer */ }
+  }
+  send({ type: 'preloaded', ms: Date.now() - t, tokens: sequence ? sequence.nextTokenIndex : 0, fromCache });
 }
 
 async function ensureSystem(text) {
@@ -135,7 +274,7 @@ async function ensureSystem(text) {
   session.setChatHistory(hist);
 }
 
-function makeFunctions(id, tools) {
+function makeFunctions(id, tools, onCall) {
   const { defineChatSessionFunction } = lib;
   const fns = {};
   for (const t of tools || []) {
@@ -143,6 +282,7 @@ function makeFunctions(id, tools) {
       description: t.description,
       params: t.params && Object.keys(t.params.properties || {}).length ? t.params : undefined,
       handler: (params) => new Promise((resolve) => {
+        if (onCall) onCall();
         const callId = `c${++callSeq}`;
         pendingTools.set(callId, resolve);
         send({ type: 'tool-call', id, callId, name: t.name, params: params || {} });
@@ -174,11 +314,14 @@ async function chat(m) {
   const ac = new AbortController();
   running.set(m.id, ac);
   let text = '';
+  let firstAt = 0; // hız ölçümü: son araç çağrısından sonraki ilk parça
+  let spoken = '';
+  const onTool = () => { firstAt = 0; spoken = ''; };
   try {
     await ensureSystem(m.system);
     const res = await session.promptWithMeta(m.text, {
       ...SAMPLING,
-      functions: makeFunctions(m.id, m.tools),
+      functions: makeFunctions(m.id, m.tools, onTool),
       maxTokens: m.maxTokens || 1500,
       budgets: { thoughtTokens: THOUGHT_BUDGET[m.mode] || THOUGHT_BUDGET.hizli },
       signal: ac.signal,
@@ -186,11 +329,21 @@ async function chat(m) {
       onResponseChunk(c) {
         if (!c.text) return;
         if (c.type === 'segment' && c.segmentType === 'thought') send({ type: 'thought', id: m.id, text: c.text });
-        else if (c.type !== 'segment') { text += c.text; send({ type: 'chunk', id: m.id, text: c.text }); }
+        else if (c.type !== 'segment') {
+          if (!firstAt) firstAt = Date.now();
+          text += c.text;
+          spoken += c.text;
+          send({ type: 'chunk', id: m.id, text: c.text });
+        }
       },
     });
     convTurns++;
-    send({ type: 'done', id: m.id, text: res.responseText || text, stopReason: res.stopReason });
+    let tps = 0;
+    try {
+      const n = model.tokenize(spoken).length;
+      if (firstAt && n > 1) tps = Math.round(((n - 1) / Math.max(0.001, (Date.now() - firstAt) / 1000)) * 10) / 10;
+    } catch { /* yoksay */ }
+    send({ type: 'done', id: m.id, text: res.responseText || text, stopReason: res.stopReason, tps, backend: llama.gpu || false });
   } catch (e) {
     if (ac.signal.aborted) { convTurns++; send({ type: 'done', id: m.id, text, stopReason: 'abort' }); }
     else send({ type: 'error', id: m.id, message: String((e && e.message) || e) });

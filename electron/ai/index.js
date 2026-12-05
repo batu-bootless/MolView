@@ -31,7 +31,7 @@ function nodeRuntime() {
 // Düz Node asar arşivini okuyamaz: motor betiği ve node_modules açılmış kopyadan (app.asar.unpacked) çalışır
 const unpacked = (p) => p.replace(/app\.asar([\\/])/, 'app.asar.unpacked$1');
 
-const IDLE_MS = 10 * 60 * 1000; // panel kapandıktan sonra bellek bırakılır
+const IDLE_MS = 30 * 60 * 1000; // panel kapandıktan (ya da açılışta ısınıp kullanılmadıktan) sonra bellek bırakılır
 
 function register({ ipcMain, app, utilityProcess, net, dialog, getWin, getSettings, setSettings, getWorkspace, wsDataDir, log }) {
   // Modeller GB'larca yer kaplar: seçilen klasör, yoksa uygulama başka bir sürücüye kuruluysa o sürücü
@@ -198,7 +198,14 @@ function register({ ipcMain, app, utilityProcess, net, dialog, getWin, getSettin
         break;
       case 'tool-call': onToolCall(m); break;
       case 'chunk': case 'thought': emit(m); break;
-      case 'done': case 'error': activeChats.delete(m.id); emit(m); break;
+      case 'done': case 'error':
+        activeChats.delete(m.id);
+        if (m.type === 'done' && m.tps) log.info(`[asistan] yanıt hızı: ${m.tps} belirteç/sn (${m.backend || 'işlemci'})`);
+        emit(m);
+        break;
+      case 'backend':
+        log.info(`[asistan] hız ölçümü: ekran kartı (${m.gpu}) ${m.gpuTps} belirteç/sn, işlemci ${m.cpuTps} belirteç/sn → ${m.chosen || 'işlemci'}`);
+        break;
       case 'embed-result': case 'probe-result': {
         const key = m.type === 'probe-result' ? 'probe' : m.id;
         const w = waiters.get(key);
@@ -246,6 +253,7 @@ function register({ ipcMain, app, utilityProcess, net, dialog, getWin, getSettin
       contextSize: tier.ctx,
       system: SYSTEM,
       tools: TOOLS,
+      cacheDir: path.join(app.getPath('userData'), 'mol-onbellek'),
     }, 10 * 60 * 1000).catch((e) => { procReady = null; loadedKey = ''; throw e; });
     return procReady;
   }
@@ -541,15 +549,38 @@ function register({ ipcMain, app, utilityProcess, net, dialog, getWin, getSettin
     return true;
   });
 
+  let panelOpen = false;
+  const scheduleIdle = () => {
+    if (idleTimer) clearTimeout(idleTimer);
+    idleTimer = setTimeout(() => { if (!activeChats.size && !panelOpen) kill(); }, Number(process.env.MOLVIEW_AI_IDLE_MS) || IDLE_MS);
+  };
   ipcMain.handle('ai:warm', async () => {
+    panelOpen = true;
     try { await ensureLoaded(); return { ok: true }; } catch (e) { return { error: e.message }; }
   });
 
   ipcMain.handle('ai:idle', () => {
-    if (idleTimer) clearTimeout(idleTimer);
-    idleTimer = setTimeout(() => { if (!activeChats.size) kill(); }, Number(process.env.MOLVIEW_AI_IDLE_MS) || IDLE_MS);
+    panelOpen = false;
+    scheduleIdle();
     return true;
   });
+
+  // Açılışta arka planda ısınma: Mol penceresi açıldığında model hazırdır. Bellek yetmiyorsa yapılmaz;
+  // kullanılmazsa IDLE_MS sonra bellekten çıkar.
+  function warmInBackground() {
+    if (fake && !process.env.MOLVIEW_AI_WARM) return;
+    if (process.env.MOLVIEW_TEST && !process.env.MOLVIEW_AI_WARM) return;
+    const t = chosenTier();
+    if (!t || procReady) return;
+    const GB = 1024 ** 3;
+    if (os.totalmem() < 7.5 * GB || os.freemem() < t.size + 1.5 * GB) {
+      log.info('[asistan] açılışta ısınma atlandı: boş bellek az');
+      return;
+    }
+    log.info(`[asistan] açılışta arka planda ısınıyor: ${t.id}`);
+    // Model taşınıyorsa önce bitsin (açık dosya Windows'ta silinemez)
+    Promise.resolve(migrating).then(() => ensureLoaded()).then(() => { if (!panelOpen) scheduleIdle(); }).catch((e) => log.warn(`[asistan] ısınma: ${e.message}`));
+  }
 
   ipcMain.handle('ai:unload', () => { kill(); return true; });
 
@@ -618,7 +649,7 @@ function register({ ipcMain, app, utilityProcess, net, dialog, getWin, getSettin
   app.on('before-quit', () => { for (const j of downloads.values()) j.ac.abort(); if (proc) { try { proc.kill(); } catch { /* yoksay */ } proc = null; } });
 
   return {
-    startDownload, resumePending, setupNeeded, migrateModels, checkSpace, entryById, installed, modelsDir,
+    startDownload, resumePending, setupNeeded, warmInBackground, migrateModels, checkSpace, entryById, installed, modelsDir,
     cancel: (id) => { const j = downloads.get(id); if (j) j.ac.abort(); },
     waitAll: () => Promise.all([...downloads.values()].map((j) => j.promise)),
   };

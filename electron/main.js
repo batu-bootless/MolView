@@ -798,7 +798,11 @@ if (process.argv.includes('--mol-denetle')) {
     // Açılıştan biraz sonra sessizce güncelleme denetimi (yalnızca kurulum sürümü)
     if (settings.checkUpdates) setTimeout(() => checkForUpdates(false), 8000);
     // Kurulumda seçilip inmemiş Mol modelleri arka planda kaldığı yerden sürer
-    setTimeout(() => ai.resumePending(), Number(process.env.MOLVIEW_AI_RESUME_MS) || 6000);
+    setTimeout(() => {
+      ai.resumePending();
+      // Mol modelini arka planda yükle (taşıma/indirme başlamadıysa): pencere açılınca hazır olur
+      setTimeout(() => ai.warmInBackground(), 2000);
+    }, Number(process.env.MOLVIEW_AI_RESUME_MS) || 6000);
     app.on('activate', () => {
       if (BrowserWindow.getAllWindows().length === 0) createWindow();
     });

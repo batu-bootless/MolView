@@ -517,6 +517,7 @@
     [/^Bugün (\d\d:\d\d)$/, 'Today $1'],
     [/^Dün (\d\d:\d\d)$/, 'Yesterday $1'],
     [/^(\d+(?:,\d)?) sn$/, '$1 s'],
+    [/^(\d+(?:,\d)?) sn · ([\d,]+) belirteç\/sn · (ekran kartı|işlemci)$/, (m, a, b, c) => `${a} s · ${b} tokens/s · ${c === 'işlemci' ? 'CPU' : 'GPU'}`],
     [/^Kaydedileceği yer: (.+)$/, 'Saved to: $1'],
     [/^Bağlantı koptu, kaldığı yerden yeniden deneniyor \((\d+)\/(\d+)\)…$/, 'Connection lost, resuming from where it stopped ($1/$2)…'],
     [/^Bağlantı yavaş ya da koptu, yeniden bağlanılıyor…$/, 'Connection is slow or lost, reconnecting…'],

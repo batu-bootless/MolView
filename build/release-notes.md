@@ -1,3 +1,16 @@
+## MolView 0.31.2
+
+**Mol'ün açılışta hazırlanması saniyelere indi**
+- Mol, kurallarını ve araç tanımlarını ilk kez işledikten sonra bu sonucu bilgisayara kaydediyor. Sonraki açılışlarda bu adım yaklaşık 0 saniye sürüyor; önceden her açılışta baştan işleniyordu.
+- Model, MolView açılır açılmaz **arka planda** yükleniyor. Mol penceresini açtığınızda genellikle hazır oluyor. Boş bellek azsa bu yapılmıyor; kullanılmazsa 30 dakika sonra bellekten çıkıyor.
+
+**Ekran kartı mı işlemci mi? Artık ölçülüyor**
+- Ana karttaki ya da zayıf ekran kartları modeli işlemciden **daha yavaş** çalıştırabiliyor. Mol ilk açılışta ikisinde kısa bir hız ölçümü yapıyor, hızlı olanı seçip hatırlıyor.
+- Mol'ün işlem önceliği bir kademe yükseltildi. Windows'un pencere arkasındaki işlemleri yavaş çekirdeklere itmesi azalıyor.
+
+**Yanıt hızı görünüyor**
+- Her yanıtın altında süre, **üretim hızı (belirteç/sn)** ve çalıştığı yer (**işlemci** ya da **ekran kartı**) yazıyor. Hâlâ yavaşsa bu satırı bize iletmeniz yeterli.
+
 ## MolView 0.31.1
 
 **Bilgisayarda olan model yeniden indirilmiyor**

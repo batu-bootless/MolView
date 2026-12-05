@@ -587,8 +587,9 @@
     turns.set(id, turn);
     return turn;
   }
-  function addActions(turn, ms) {
-    const time = Number.isFinite(ms) ? `<span class="as-time" title="Yanıt süresi">${(ms / 1000).toFixed(1).replace('.', ',')} sn</span>` : '';
+  function addActions(turn, ms, speed) {
+    const sp = speed && speed.tps ? ` · ${String(speed.tps).replace('.', ',')} belirteç/sn · ${speed.backend ? 'ekran kartı' : 'işlemci'}` : '';
+    const time = Number.isFinite(ms) ? `<span class="as-time" title="Yanıt süresi ve üretim hızı">${(ms / 1000).toFixed(1).replace('.', ',')} sn${sp}</span>` : '';
     $('.as-body', turn.el).insertAdjacentHTML('beforeend', `<div class="as-msg-actions">${turn.text.trim() ? `<button type="button" class="as-act" data-copy="1" title="Kopyala" aria-label="Kopyala">${IC.copy}</button><button type="button" class="as-act" data-toreport="1" title="Rapora ekle" aria-label="Rapora ekle">${IC.report}</button>` : ''}<button type="button" class="as-act as-regen" data-regen="1" title="Yeniden yanıtla" aria-label="Yeniden yanıtla" hidden>${IC.regen}</button>${time}</div>`);
   }
 
@@ -652,7 +653,7 @@
     });
   }
 
-  function finish(turn, { error, stopReason } = {}) {
+  function finish(turn, { error, stopReason, tps, backend } = {}) {
     if (turn.done) return;
     turn.done = true;
     if (turn.raf) { cancelAnimationFrame(turn.raf); turn.raf = 0; }
@@ -664,7 +665,7 @@
     if (error) t.insertAdjacentHTML('beforeend', `<p class="as-error">${esc(error)}</p>`);
     if (!txt && !error && stopReason !== 'abort' && !turn.tools.size) t.innerHTML = '<p class="as-note">Yanıt üretilemedi.</p>';
     const ms = Date.now() - turn.t0;
-    addActions(turn, ms);
+    addActions(turn, ms, { tps, backend });
     conv.messages.push({ role: 'bot', text: txt, tools: turn.toolNames, ms, ...(error ? { error } : {}), ...(stopReason === 'abort' || stopReason === 'maxTokens' ? { stop: stopReason } : {}) });
     markLast();
     saveConv();
@@ -809,7 +810,7 @@
       }
       case 'tool-call': runTool(turn, m); break;
       case 'sources': renderSources(turn, m.results || []); break;
-      case 'done': finish(turn, { stopReason: m.stopReason }); break;
+      case 'done': finish(turn, { stopReason: m.stopReason, tps: m.tps, backend: m.backend }); break;
       case 'error': finish(turn, { error: m.message }); break;
       default: break;
     }
@@ -852,9 +853,12 @@
   }
   async function warm() {
     if (!hasModel()) return;
-    setStatus('loading');
+    // Açılışta arka planda ısınmış olabilir: durum zaten hazırsa "yükleniyor" gösterilmez
+    if (!info || info.state === 'off' || info.state === 'error') setStatus('loading');
     const r = await ai.warm().catch((e) => ({ error: e.message }));
-    if (r && r.error) { setStatus('error', r.error); toast(`Mol başlatılamadı: ${r.error}`, 'error'); }
+    if (r && r.error) { setStatus('error', r.error); toast(`Mol başlatılamadı: ${r.error}`, 'error'); return; }
+    await refresh();
+    if (info && info.state && info.state !== 'off') setStatus(info.state, info.message);
   }
 
   // Pencere açılınca: kurulum ya da sohbet görünümü, model ısınır
