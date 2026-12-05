@@ -51,6 +51,15 @@
     proje_kaydet: 'Proje kaydediliyor',
     proje_ac: 'Proje açılıyor',
     proje_bilgisi_guncelle: 'Proje bilgileri güncelleniyor',
+    molekul_karsilastir: 'Moleküller karşılaştırılıyor',
+    derisim_cevir: 'Derişim çevriliyor',
+    kuantum_hesap: 'Kuantum hesap yapılıyor',
+    kristal_yapi: 'Kristal yapısı getiriliyor',
+    protein_analiz: 'Protein inceleniyor',
+    tabloya_ekle: 'Tabloya ekleniyor',
+    karisim_gbf: 'Karışım GBF taslağı hazırlanıyor',
+    not_ekle: 'Not ekleniyor',
+    rapor_olustur: 'Rapor oluşturuluyor',
   };
   const SUGGEST = [
     'Açık yapının tehlike ifadelerini ve işaretlerini özetle',

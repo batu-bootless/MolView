@@ -102,6 +102,44 @@ describe('Mol araçları', { timeout: 600000 }, () => {
     assert.equal((await ctx.win.evaluate(() => window.M3D.project.getMeta())).cas, '58-08-2');
   });
 
+  it('molekul_karsilastir ve derisim_cevir', async () => {
+    const r = await call('molekul_karsilastir', { maddeler: ['kafein', 'teofilin', 'yokboylebirmadde'] });
+    assert.equal(r.tablo.length, 2, JSON.stringify(r));
+    assert.ok(r.tablo[0].mol_kutlesi > 190 && r.tablo[0].mol_kutlesi < 200);
+    assert.deepEqual(r.bulunamayan, ['yokboylebirmadde']);
+    assert.ok((await call('molekul_karsilastir', { maddeler: ['kafein'] })).hata);
+    const a = await call('derisim_cevir', { deger: 0.1, kaynak_birim: 'M', hedef_birim: 'mg/mL', madde: 'kafein', yogunluk_g_mL: 0 });
+    assert.match(a.sonuc, /^0\.1 M = 19\.4\d* mg\/mL$/, JSON.stringify(a));
+    const b = await call('derisim_cevir', { deger: 5, kaynak_birim: '%w/v', hedef_birim: 'g/L', madde: '', yogunluk_g_mL: 0 });
+    assert.equal(b.sonuc, '5 % (a/h) = 50 g/L');
+    const c = await call('derisim_cevir', { deger: 10, kaynak_birim: 'ppm', hedef_birim: 'mg/L', madde: '', yogunluk_g_mL: 1.2 });
+    assert.equal(c.sonuc, '10 ppm (mg/kg) = 12 mg/L');
+    assert.ok((await call('derisim_cevir', { deger: 1, kaynak_birim: 'M', hedef_birim: 'g/L', madde: '', yogunluk_g_mL: 0 })).hata);
+    assert.ok((await call('derisim_cevir', { deger: 1, kaynak_birim: 'furlong', hedef_birim: 'g/L', madde: '', yogunluk_g_mL: 0 })).hata);
+  });
+
+  it('not_ekle ve rapor_olustur', async () => {
+    const n = await call('not_ekle', { metin: 'Numune 3 tekrar ölçülecek.' });
+    assert.ok(n.durum, JSON.stringify(n));
+    assert.match(await ctx.win.$eval('#notes', (e) => e.value), /Numune 3 tekrar ölçülecek\.$/);
+    const r = await call('rapor_olustur', { sablon: 'kalite kontrol' });
+    assert.ok(r.olusturuldu, JSON.stringify(r));
+    assert.equal(await ctx.win.$eval('#stage', (e) => e.dataset.view), 'report');
+    assert.ok((await call('rapor_olustur', { sablon: 'şiir' })).hata);
+    await call('ekran_degistir', { ekran: '3b' });
+  });
+
+  it('tabloya_ekle: toplu hesap yapılır', async () => {
+    const r = await call('tabloya_ekle', { maddeler: ['CCO', 'c1ccccc1O'] });
+    assert.equal(r.eklenen, 2, JSON.stringify(r));
+    assert.ok(r.tablodaki_satir >= 2, JSON.stringify(r));
+    await call('ekran_degistir', { ekran: '3b' });
+  });
+
+  it('protein araçları: küçük molekülde hata verir', async () => {
+    assert.ok((await call('protein_analiz', { ligand: '' })).hata);
+  });
+
   it('gbf_olustur: biçim seçimi açılır; disa_aktar geçersiz biçimi reddeder', async () => {
     await ctx.win.waitForFunction(() => !!window.M3D.Safety, null, { timeout: 60000 });
     const r = await call('gbf_olustur');
@@ -109,5 +147,44 @@ describe('Mol araçları', { timeout: 600000 }, () => {
     assert.equal(await ctx.win.$eval('#sds-dialog', (d) => d.open), true);
     await ctx.win.evaluate(() => document.querySelector('#sds-dialog').close());
     assert.ok((await call('disa_aktar', { bicim: 'xyz' })).hata);
+  });
+
+  it('güvenlik belgeleri (etiket, GBF) Raporlar\'a eklenir ve proje çalışma alanına kaydedilir', async () => {
+    const { app, win } = ctx;
+    await app.evaluate(({ ipcMain }) => {
+      ipcMain.removeHandler('pdf:export');
+      ipcMain.handle('pdf:export', () => '/tmp/molview-test.pdf');
+    });
+    assert.equal(await win.evaluate(() => window.M3D.project.state.id), null);
+    const r = await call('etiket_olustur');
+    assert.ok(r.durum, JSON.stringify(r));
+    await win.waitForFunction(() => window.M3D.Report.list().some((x) => x.name === 'Etiket — Kafein'), null, { timeout: 30000 });
+    await win.waitForFunction(() => !!window.M3D.project.state.id, null, { timeout: 30000 });
+    // GBF (PDF) de eklenir; aynı belge yeniden üretilince yinelenmez, güncellenir
+    for (let i = 0; i < 2; i++) {
+      await call('gbf_olustur');
+      await win.waitForSelector('#sds-dialog[open]');
+      await win.click('#sds-pdf');
+      await win.waitForFunction(() => window.M3D.Report.list().some((x) => x.name === 'GBF taslağı — Kafein'), null, { timeout: 30000 });
+    }
+    const names = await win.evaluate(() => window.M3D.Report.list().map((x) => x.name));
+    assert.equal(names.filter((n) => n === 'GBF taslağı — Kafein').length, 1, names.join(' | '));
+    // Çalışma alanındaki kayıtta raporlar var
+    const id = await win.evaluate(() => window.M3D.project.state.id);
+    await win.waitForFunction(async (pid) => {
+      const t = await window.desktop.workspace.read(pid);
+      const j = JSON.parse(typeof t === 'string' ? t : t.text);
+      return (j.reports || []).some((x) => x.name === 'GBF taslağı — Kafein');
+    }, id, { timeout: 30000 });
+  });
+
+  it('protein_analiz: miyoglobin, HEM cebi', async () => {
+    await call('molekul_ac', { sorgu: 'pdb:1MBN' });
+    await ctx.win.waitForFunction(() => document.title.includes('1MBN') || /miyoglobin/i.test(document.title), null, { timeout: 60000 }).catch(() => {});
+    await idle(ctx.win);
+    const r = await call('protein_analiz', { ligand: 'HEM' });
+    assert.ok(r.kalinti_sayisi > 100, JSON.stringify(r).slice(0, 400));
+    assert.ok(r.cep && /^HEM/.test(r.cep.ligand) && r.cep.kalintilar.length > 5, JSON.stringify(r.cep));
+    assert.ok(r.ramachandran, 'Ramachandran özeti');
   });
 });

@@ -1,3 +1,23 @@
+## MolView 0.35.0
+
+**Güvenlik ve mevzuat belgeleri projeye kaydediliyor**
+- Güvenlik ve mevzuat kartında hazırlanan **uygunluk raporu, GBF taslağı (PDF ya da Word) ve etiket**, dosya olarak kaydedilirken projenin **Raporlar** bölümüne de ekleniyor. Bu belgeler orada açılıp düzenlenebiliyor, sürüm geçmişi tutuluyor ve PDF/Word olarak yeniden alınabiliyor.
+- Proje aynı anda **çalışma alanına da kaydediliyor**. Proje henüz çalışma alanında değilse seçili klasöre belge numarasıyla ekleniyor; araya pencere açılmıyor.
+- Aynı belge yeniden üretilince Raporlar'da yinelenmiyor, taslak rapor güncelleniyor. İncelemedeki ya da onaylanmış bir rapor değiştirilmiyor; yeni rapor açılıyor.
+- Karışım GBF'si de açık bir proje varsa aynı şekilde kaydediliyor.
+
+**Mol'e 9 yeni araç daha**
+- **Molekül karşılaştırma:** "Aspirin, parasetamol ve ibuprofeni karşılaştır" denince kütle, logP, TPSA, H-bağı ve Lipinski değerleri yan yana tablo hâlinde veriliyor.
+- **Derişim çevirme:** M, mM, µM, g/L, mg/mL, mg/L, µg/mL, ppm, ppb, %w/v ve %w/w arasında çeviri yapıyor. Molar birimlerde mol kütlesi, kütle/kütle birimlerinde çözelti yoğunluğu hesaba katılıyor.
+- **Kuantum hesap:** açık molekülde enerji, HOMO, LUMO, HOMO–LUMO aralığı ve dipol momenti hesaplanıyor.
+- **Kristal yapı:** açık molekülün deneysel kristal yapısı getirilip açılıyor.
+- **Protein analizi:** açık proteinin zincirleri, ligandları ve Ramachandran özeti veriliyor; ligand bağlanma cebindeki kalıntılar mesafe ve etkileşim türüyle listeleniyor.
+- **Tabloya ekleme:** verilen maddeler Tablo ekranına ekleniyor ve toplu hesap yapılıyor.
+- **Karışım GBF'si:** bileşenler ve yüzdelerle karışım önce sınıflandırılıyor, sonra GBF taslağı hazırlanıyor.
+- **Proje notu:** tarihli not ekleniyor.
+- **Rapor oluşturma:** analiz, Ar-Ge, kalite kontrol ya da mevzuat şablonundan yeni rapor açılıyor.
+- Hafif model seviyelerinde (8K bağlam) Mol, yanıt kalitesi ve hızı düşmesin diye en sık kullanılan 20 araçla çalışıyor. Daha güçlü seviyelerde ve internetli kipte bütün araçlar kullanılabiliyor.
+
 ## MolView 0.34.0
 
 **Mol uygulamada çok daha fazlasını yapabiliyor (14 yeni araç)**

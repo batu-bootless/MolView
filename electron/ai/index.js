@@ -15,7 +15,7 @@ const pending = require('./pending');
 const history = require('./history');
 const { modelsDirFor, modelsDirCandidates, freeBytes, writableDir } = require('../update-paths');
 const { DocIndex } = require('./docindex');
-const { SYSTEM, TOOLS, MAIN_TOOLS, userMessage } = require('./prompt');
+const { SYSTEM, TOOLS, MAIN_TOOLS, toolsFor, userMessage } = require('./prompt');
 const online = require('./online');
 const keystore = require('./keystore');
 
@@ -273,7 +273,7 @@ function register({ ipcMain, app, utilityProcess, net, dialog, shell, safeStorag
       gpu: s.aiGpu ? 'auto' : false,
       contextSize: tier.ctx,
       system: SYSTEM,
-      tools: TOOLS,
+      tools: toolsFor(tier.ctx),
       cacheDir: path.join(app.getPath('userData'), 'mol-onbellek'),
     };
     // Motor yüklenirken çöktüyse bir kez daha başlatılır: çökme bayrağı sayesinde işlemciyle güvenli kipte açılır
@@ -757,7 +757,7 @@ function register({ ipcMain, app, utilityProcess, net, dialog, shell, safeStorag
       type: 'chat', id,
       text: userMessage(String(text || '').slice(0, 20000), context),
       system: SYSTEM,
-      tools: TOOLS,
+      tools: toolsFor((chosenTier() || {}).ctx),
       mode: m,
       maxTokens: m === 'derin' ? 3000 : 1200,
       conv: typeof conv === 'string' ? conv : '',

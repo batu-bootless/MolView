@@ -14,7 +14,7 @@ const crypto = require('crypto');
 const catalog = require('../../electron/ai/catalog');
 const { download, downloadWithRetry, importFile, isGguf } = require('../../electron/ai/download');
 const { DocIndex, tokenize, fold, htmlSections, splitText, projectChunks, cosine } = require('../../electron/ai/docindex');
-const { TOOLS, MAIN_TOOLS, userMessage, SYSTEM } = require('../../electron/ai/prompt');
+const { TOOLS, MAIN_TOOLS, LITE, toolsFor, userMessage, SYSTEM } = require('../../electron/ai/prompt');
 
 const GB = catalog.GB;
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'molview-ai-unit-'));
@@ -308,6 +308,18 @@ describe('araç tanımları ve yönerge', () => {
       assert.match(app, new RegExp(`\\b${t.name}\\s*[:(]`), `${t.name} app.js'te yok`);
     }
     assert.ok(MAIN_TOOLS.has('calisma_alani_ara'));
+  });
+
+  it('küçük bağlamlı modeller temel araç alt kümesini, büyükler hepsini görür', () => {
+    const names = new Set(TOOLS.map((t) => t.name));
+    for (const n of LITE) assert.ok(names.has(n), `${n} TOOLS'ta yok`);
+    const small = toolsFor(8192);
+    assert.equal(small.length, LITE.size);
+    assert.ok(small.length < TOOLS.length);
+    assert.equal(toolsFor(16384), TOOLS);
+    // Küçük sette araç tanımları bağlamın üçte birini geçmesin (kabaca 3 karakter/belirteç)
+    const chars = JSON.stringify(small.map((t) => ({ name: t.name, description: t.description, parameters: t.params }))).length;
+    assert.ok(chars / 3 < 8192 / 3, `araç tanımları ${chars} karakter`);
   });
 
   it('bağlam satırı iletinin başına eklenir; yönerge sabittir', () => {

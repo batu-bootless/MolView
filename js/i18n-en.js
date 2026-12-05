@@ -39,6 +39,9 @@
     'Sahneye ekleniyor': 'Adding to scene', 'Çakıştırılıyor': 'Aligning', 'GBF taslağı hazırlanıyor': 'Preparing SDS draft', 'Etiket hazırlanıyor': 'Preparing label',
     'Dışa aktarılıyor': 'Exporting', 'Proje kaydediliyor': 'Saving project', 'Proje açılıyor': 'Opening project', 'Proje bilgileri güncelleniyor': 'Updating project details',
     'Bu moleküle benzeyen maddeleri bul': 'Find substances similar to this molecule',
+    'Moleküller karşılaştırılıyor': 'Comparing molecules', 'Derişim çevriliyor': 'Converting concentration', 'Kuantum hesap yapılıyor': 'Running quantum calculation',
+    'Kristal yapısı getiriliyor': 'Fetching crystal structure', 'Protein inceleniyor': 'Analysing protein', 'Tabloya ekleniyor': 'Adding to table',
+    'Karışım GBF taslağı hazırlanıyor': 'Preparing mixture SDS draft', 'Not ekleniyor': 'Adding note', 'Rapor oluşturuluyor': 'Creating report',
     'Rapor okunuyor': 'Reading report', 'Rapor taslağı hazırlanıyor': 'Preparing report draft', 'Çalışma alanında aranıyor': 'Searching the workspace',
     'Yerel asistanı kurun': 'Set up the local assistant',
     'Asistan tamamen bu bilgisayarda, internetsiz çalışır; sorularınız ve belgeleriniz dışarı gönderilmez. Yalnızca bir kez bir model dosyası gerekir.':

@@ -136,12 +136,12 @@ const TOOLS = [
   },
   {
     name: 'gbf_olustur',
-    description: 'Açık yapı için GBF (güvenlik bilgi formu) taslağı oluşturur.',
+    description: 'Açık yapı için GBF (güvenlik bilgi formu) taslağı oluşturur; Raporlar\'a da eklenir.',
     params: { type: 'object', properties: {} },
   },
   {
     name: 'etiket_olustur',
-    description: 'Açık yapı için GHS/CLP ambalaj etiketi (PDF) oluşturur.',
+    description: 'Açık yapı için GHS/CLP ambalaj etiketi (PDF) oluşturur; Raporlar\'a da eklenir.',
     params: { type: 'object', properties: {} },
   },
   {
@@ -171,6 +171,67 @@ const TOOLS = [
     },
   },
   {
+    name: 'molekul_karsilastir',
+    description: 'Birden çok molekülün özelliklerini (kütle, logP, TPSA, H-bağı, Lipinski) yan yana karşılaştırır.',
+    params: { type: 'object', properties: { maddeler: { type: 'array', description: 'Madde adları, CAS ya da SMILES (2–8)', items: S('Madde') } } },
+  },
+  {
+    name: 'derisim_cevir',
+    description: 'Derişim birimi çevirir: M, mM, µM, g/L, mg/mL, mg/L, µg/mL, ppm, ppb, %w/v, %w/w.',
+    params: {
+      type: 'object',
+      properties: {
+        deger: N('Sayısal değer'), kaynak_birim: S('Kaynak birim'), hedef_birim: S('Hedef birim'),
+        madde: S('Molar birimlerde madde adı; değilse boş'), yogunluk_g_mL: N('Çözelti yoğunluğu g/mL; bilinmiyorsa 0'),
+      },
+    },
+  },
+  {
+    name: 'kuantum_hesap',
+    description: 'Açık molekülde yarı-ampirik kuantum hesap: enerji, HOMO, LUMO, aralık, dipol.',
+    params: { type: 'object', properties: {} },
+  },
+  {
+    name: 'kristal_yapi',
+    description: 'Açık molekülün deneysel kristal yapısını getirip açar.',
+    params: { type: 'object', properties: {} },
+  },
+  {
+    name: 'protein_analiz',
+    description: 'Açık proteinde zincirler, ligandlar, Ramachandran özeti ve ligand bağlanma cebi kalıntıları.',
+    params: { type: 'object', properties: { ligand: S('Ligand kodu (ör. HEM); ilk ligand için boş') } },
+  },
+  {
+    name: 'tabloya_ekle',
+    description: 'Maddeleri Tablo ekranına ekler ve toplu özellik/güvenlik hesabı yapar.',
+    params: { type: 'object', properties: { maddeler: { type: 'array', description: 'Madde adları, CAS ya da SMILES', items: S('Madde') } } },
+  },
+  {
+    name: 'karisim_gbf',
+    description: 'Karışım için GBF taslağı oluşturur (önce sınıflandırır).',
+    params: {
+      type: 'object',
+      properties: {
+        ad: S('Karışımın ürün adı'),
+        bilesenler: {
+          type: 'array',
+          description: 'Karışım bileşenleri',
+          items: { type: 'object', properties: { madde: S('Madde adı ya da CAS'), yuzde: N('Kütlece yüzde (0–100)') } },
+        },
+      },
+    },
+  },
+  {
+    name: 'not_ekle',
+    description: 'Proje notlarına tarihli bir not ekler.',
+    params: { type: 'object', properties: { metin: S('Not metni') } },
+  },
+  {
+    name: 'rapor_olustur',
+    description: 'Şablondan yeni rapor açar: analiz, ar-ge, kalite-kontrol, mevzuat ya da boş.',
+    params: { type: 'object', properties: { sablon: S('analiz, ar-ge, kalite-kontrol, mevzuat ya da boş') } },
+  },
+  {
     name: 'calisma_alani_ara',
     description: 'Çalışma alanı raporları ve notlarında kaynaklı arama.',
     params: { type: 'object', properties: { sorgu: S('Aranacak konu ya da anahtar sözcükler') } },
@@ -179,10 +240,19 @@ const TOOLS = [
 
 const MAIN_TOOLS = new Set(['calisma_alani_ara']);
 
+// Küçük bağlamlı (8K) yerel modellerde araç tanımları bağlamın yarısını doldurmasın: temel alt küme.
+// Büyük yerel seviyeler ve internetli kip bütün araçları görür.
+const LITE = new Set([
+  'acik_yapi', 'molekul_ara', 'molekul_ac', 'ozellik_hesapla', 'admet_tahmin', 'guvenlik_bilgisi', 'karisim_siniflandir',
+  'cozelti_hazirla', 'seyreltme', 'rapor_oku', 'rapor_yaz', 'calisma_alani_ara', 'benzer_ara', 'kutle_spektrumu',
+  'depolama_uyumlulugu', 'gorunum_ayarla', 'sahneye_ekle', 'gbf_olustur', 'proje_kaydet', 'derisim_cevir',
+]);
+const toolsFor = (contextSize) => (Number(contextSize) >= 12288 ? TOOLS : TOOLS.filter((t) => LITE.has(t.name)));
+
 // Kullanıcı iletisinin başına eklenen kısa bağlam (sistem yönergesi sabit kalır → önbellek bozulmaz)
 function userMessage(text, context) {
   const c = String(context || '').trim();
   return c ? `[Bağlam: ${c}]\n${text}` : String(text);
 }
 
-module.exports = { SYSTEM, TOOLS, MAIN_TOOLS, userMessage };
+module.exports = { SYSTEM, TOOLS, MAIN_TOOLS, LITE, toolsFor, userMessage };

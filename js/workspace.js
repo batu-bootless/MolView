@@ -936,6 +936,24 @@
   }
 
   // Çalışma alanına bağlı projede Ctrl+S: doğrudan üzerine kaydet (app.js'ten çağrılır)
+  // Pencere açmadan kaydet: çalışma alanına bağlı proje güncellenir; bağlı değilse seçili klasöre yeni proje
+  // olarak eklenir (ad: proje/molekül adı, bilgiler: projenin mevcut bilgileri). Kayıt ya da null döner.
+  async function saveAuto() {
+    if (!isAvailable() || !M3D.project || !M3D.project.hasCurrent()) return null;
+    const st = M3D.project.state || {};
+    if (st.id) return (await saveCurrent({ quiet: true })) ? { id: st.id, name: st.name, docNo: st.docNo } : null;
+    try {
+      const name = String(st.name || '').replace(/\.molview$/i, '').trim() || (M3D.project.defaultName && M3D.project.defaultName()) || 'Yeni proje';
+      const meta = M3D.project.getMeta ? M3D.project.getMeta() : DEFAULT_META;
+      const text = JSON.stringify(M3D.project.serialize());
+      const thumbDataUrl = M3D.project.makeThumb ? await M3D.project.makeThumb() : undefined;
+      const rec = await ws.save({ name, text, meta, thumbDataUrl, folder: cur === ALL ? '' : cur });
+      if (M3D.project.setWorkspace) M3D.project.setWorkspace(rec.id, rec.name, rec.meta, rec.docNo);
+      if (dlg && dlg.open) refresh().catch(() => {});
+      return rec;
+    } catch (e) { toast(`Proje çalışma alanına kaydedilemedi: ${errMsg(e)}`, 'error'); return null; }
+  }
+
   async function saveCurrent(opts = {}) {
     if (!isAvailable()) return false;
     const st = M3D.project && M3D.project.state;
@@ -1028,6 +1046,6 @@
     await openRecord(rec, mode);
     return true;
   }
-  M3D.Workspace = { isAvailable, open, openOnStart, saveCurrent, saveNew: onNew, refresh, openById, currentFolder: () => (cur === ALL ? '' : cur) };
+  M3D.Workspace = { isAvailable, open, openOnStart, saveCurrent, saveAuto, saveNew: onNew, refresh, openById, currentFolder: () => (cur === ALL ? '' : cur) };
   init();
 })();

@@ -2465,6 +2465,28 @@
     },
     open: (id) => { wire(); openReport(id); },
     create: (key) => { wire(); return createReport(key); },
+    // Uygulamanın ürettiği belgeyi (GBF, etiket, uygunluk raporu…) projenin raporlarına kaydet. Aynı adlı taslak
+    // rapor varsa güncellenir (sürüm geçmişi kayıtta oluşur); taslak değilse (incelemede/onaylı) yeni rapor açılır.
+    upsert({ name, html, template = '' } = {}) {
+      wire();
+      flush();
+      const clean = sanitize(html);
+      if (!htmlHasContent(clean)) return null;
+      const nm = str(name, 140).trim() || T('Rapor', 'Report');
+      const tpl = str(template, 40);
+      let r = reports.find((x) => x.name === nm && x.template === tpl && x.status === 'taslak');
+      if (r) {
+        r.html = clean;
+        r.updated = new Date().toISOString();
+        if (cur && cur.id === r.id && editor) editor.innerHTML = clean;
+      } else {
+        r = newReport({ name: uniqueName(nm), template: tpl, html: clean });
+        reports.push(r);
+      }
+      touched();
+      if (pane && pane.dataset.mode === 'gallery' && pane.closest('.stage') && pane.closest('.stage').dataset.view === 'report') renderGallery();
+      return { id: r.id, name: r.name };
+    },
     refreshStatus: () => { syncStatus(); syncToolbar(); },
     insert: runInsert,
     run: (cmd) => run(cmd),
