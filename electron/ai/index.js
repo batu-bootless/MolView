@@ -10,7 +10,9 @@ const fsp = require('node:fs/promises');
 const os = require('node:os');
 const { fork } = require('node:child_process');
 const catalog = require('./catalog');
-const { downloadWithRetry, importFile } = require('./download');
+const { downloadParallel, importFile } = require('./download');
+const pending = require('./pending');
+const { modelsDirFor, freeBytes } = require('../update-paths');
 const { DocIndex } = require('./docindex');
 const { SYSTEM, TOOLS, MAIN_TOOLS, userMessage } = require('./prompt');
 
@@ -31,7 +33,24 @@ const unpacked = (p) => p.replace(/app\.asar([\\/])/, 'app.asar.unpacked$1');
 const IDLE_MS = 10 * 60 * 1000; // panel kapandıktan sonra bellek bırakılır
 
 function register({ ipcMain, app, utilityProcess, net, dialog, getWin, getSettings, getWorkspace, wsDataDir, log }) {
-  const modelsDir = () => process.env.MOLVIEW_AI_MODELS_DIR || path.join(app.getPath('userData'), 'models');
+  // Modeller GB'larca yer kaplar: uygulama başka bir sürücüye kuruluysa o sürücüde tutulur (update-paths.js)
+  let modelsDirCache = null;
+  const modelsDir = () => {
+    if (process.env.MOLVIEW_AI_MODELS_DIR) return process.env.MOLVIEW_AI_MODELS_DIR;
+    if (!modelsDirCache) {
+      const userData = app.getPath('userData');
+      const legacy = path.join(userData, 'models');
+      modelsDirCache = app.isPackaged ? modelsDirFor({ userData }) : legacy;
+      if (modelsDirCache !== legacy) {
+        // Eski yerdeki (C:) yarım indirmeler yer kaplamasın
+        try {
+          for (const f of fs.readdirSync(legacy)) if (/\.part(\.json)?$/.test(f)) fs.rmSync(path.join(legacy, f), { force: true });
+        } catch { /* klasör yok */ }
+      }
+      log.info(`[asistan] model klasörü: ${modelsDirCache}`);
+    }
+    return modelsDirCache;
+  };
   const fake = !!process.env.MOLVIEW_AI_FAKE;
 
   // Test: katalog adres/boyut/özet geçersiz kılma (yerel sunucudan sahte model indirme)
@@ -256,37 +275,96 @@ function register({ ipcMain, app, utilityProcess, net, dialog, getWin, getSettin
     return hw;
   });
 
+  // Asıl adresin yönlendirdiği indirme adresi (tek HEAD isteği; net.fetch son adresi vermez)
+  const resolveUrl = (u) => new Promise((resolve) => {
+    let settled = false;
+    let req = null;
+    const finish = (v) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      try { if (req) req.abort(); } catch { /* yoksay */ }
+      resolve(v);
+    };
+    const timer = setTimeout(() => finish(null), 15000);
+    try {
+      req = net.request({ url: u, method: 'HEAD', redirect: 'manual' });
+      req.on('redirect', (_status, _method, to) => finish(to || null));
+      req.on('response', (res) => { res.on('data', () => {}); res.on('error', () => {}); finish(null); });
+      req.on('error', () => finish(null));
+      req.end();
+    } catch { finish(null); }
+  });
+
+  // Yer denetimi: kalan indirme + 200 MB pay. Yetmiyorsa sürücü ve miktarlar açıkça yazılır.
+  const gbTxt = (n) => (n / 1024 ** 3).toFixed(1).replace('.', ',');
+  function checkSpace(e) {
+    const dir = modelsDir();
+    fs.mkdirSync(dir, { recursive: true });
+    let have = 0;
+    try { have = fs.statSync(`${fileOf(e)}.part`).size; } catch { /* yok */ }
+    const need = Math.max(0, e.size - have) + 200 * 1024 * 1024;
+    const free = freeBytes(dir);
+    if (free != null && free < need) {
+      const drive = path.parse(path.resolve(dir)).root.replace(/[\\/]$/, '') || dir;
+      throw new Error(`${drive} sürücüsünde yeterli alan yok: model için ${gbTxt(need)} GB gerekiyor, ${gbTxt(free)} GB boş. Yer açıp yeniden deneyin.`);
+    }
+  }
+
   // İndirme arka planda yürür (dakikalar–saatler sürebilir): çağrı hemen döner, ilerleme ve sonuç
   // 'ai:progress' olaylarıyla gelir ({phase:'end', ok|cancelled|error}). Uzun süre açık kalan bir IPC
   // çağrısı, bağlantı takılıp nesneler çöp toplanınca "reply was never sent" hatasıyla bitiyordu.
-  ipcMain.handle('ai:download', (_e, id) => {
+  // onProgress/onEnd: kurulumdaki indirme penceresi ve bekleyen indirmeler için ek dinleyiciler.
+  function startDownload(id, { onProgress, onEnd } = {}) {
     const e = entryById(id);
     if (!e) throw new Error('Bilinmeyen model');
     if (downloads.has(id)) return { busy: true };
     if (installed(e)) return { ok: true, already: true };
+    checkSpace(e);
     const ac = new AbortController();
     const job = { ac, promise: null };
     downloads.set(id, job);
+    const end = (r) => { send('ai:progress', { id, phase: 'end', ...r }); if (onEnd) onEnd(r); };
     job.promise = (async () => {
       try {
-        await downloadWithRetry(e.url, fileOf(e), {
+        await downloadParallel(e.url, fileOf(e), {
           size: e.size, sha256: e.sha256, signal: ac.signal,
           fetch: (u, o) => net.fetch(u, o),
-          onProgress: (p) => send('ai:progress', { id, ...p }),
+          resolveUrl,
+          onProgress: (p) => { send('ai:progress', { id, ...p }); if (onProgress) onProgress(p); },
         });
-        send('ai:progress', { id, phase: 'end', ok: true });
+        end({ ok: true });
       } catch (err) {
-        if (err.name === 'AbortError') send('ai:progress', { id, phase: 'end', cancelled: true });
+        if (err.name === 'AbortError') end({ cancelled: true });
         else {
           log.warn(`[asistan] indirme başarısız (${id}): ${err.message}`);
-          send('ai:progress', { id, phase: 'end', error: String(err.message || err) });
+          end({ error: String(err.message || err), fatal: !!err.fatal });
         }
       } finally {
         downloads.delete(id);
       }
     })();
     return { started: true };
-  });
+  }
+
+  ipcMain.handle('ai:download', (_e, id) => startDownload(id));
+
+  // Kurulumda seçilip inmemiş modeller: açılışta arka planda kaldığı yerden sürer
+  function resumePending() {
+    const userData = app.getPath('userData');
+    for (const id of pending.read(userData)) {
+      const e = entryById(id);
+      if (!e || installed(e)) { pending.remove(userData, id); continue; }
+      try {
+        const r = startDownload(id, {
+          onEnd: (x) => { if (x.ok || x.fatal) pending.remove(userData, id); },
+        });
+        if (r.started) log.info(`[asistan] bekleyen indirme sürüyor: ${id}`);
+      } catch (err) {
+        log.warn(`[asistan] bekleyen indirme başlatılamadı (${id}): ${err.message}`);
+      }
+    }
+  }
 
   ipcMain.handle('ai:cancel', (_e, id) => { const j = downloads.get(id); if (j) j.ac.abort(); return true; });
 
@@ -312,6 +390,7 @@ function register({ ipcMain, app, utilityProcess, net, dialog, getWin, getSettin
     if (t && t.id === id) kill();
     await fsp.rm(fileOf(e), { force: true });
     await fsp.rm(`${fileOf(e)}.part`, { force: true });
+    await fsp.rm(`${fileOf(e)}.part.json`, { force: true });
     return true;
   });
 
@@ -364,6 +443,12 @@ function register({ ipcMain, app, utilityProcess, net, dialog, getWin, getSettin
   });
 
   app.on('before-quit', () => { for (const j of downloads.values()) j.ac.abort(); if (proc) { try { proc.kill(); } catch { /* yoksay */ } proc = null; } });
+
+  return {
+    startDownload, resumePending, checkSpace, entryById, installed, modelsDir,
+    cancel: (id) => { const j = downloads.get(id); if (j) j.ac.abort(); },
+    waitAll: () => Promise.all([...downloads.values()].map((j) => j.promise)),
+  };
 }
 
 module.exports = { register };

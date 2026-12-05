@@ -153,7 +153,7 @@ describe('indirme ve içe aktarma', () => {
       size: blob.length, sha256: sha, fetch: spy, stallMs: 400, backoff: [0.05, 0.05, 0.05],
       onProgress: (p) => { if (p.phase === 'retry') retries.push(p.attempt); },
     });
-    assert.deepEqual(retries, [1, 2]);
+    assert.deepEqual(retries, [1, 1], 'her denemede ilerleme olduğu için sayaç baştan başlar (8 kopuşta pes etmez)');
     assert.equal(ranges[0], 'yok');
     assert.match(ranges[1], /^bytes=\d+-$/, 'ikinci deneme kaldığı yerden');
     assert.ok(Number(ranges[2].match(/\d+/)[0]) > Number(ranges[1].match(/\d+/)[0]), 'her denemede ilerler');

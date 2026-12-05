@@ -55,3 +55,35 @@ test('yazılabilirlik ve boş alan gerçek diskte okunur', () => {
     fs.rmSync(tmp, { recursive: true, force: true });
   }
 });
+
+const { modelsDirFor, MODELS_DIR_NAME } = require('../../electron/update-paths');
+const pending = require('../../electron/ai/pending');
+const UD = 'C:\\Users\\kullanici\\AppData\\Roaming\\MolView';
+
+test('modeller: D:\'ye kurulumda kurulum sürücüsünde, C:\'de inmiş model varsa yerinde', () => {
+  const base = { platform: 'win32', userData: UD, path: win, writable: () => true, exists: () => false };
+  assert.equal(modelsDirFor({ ...base, execPath: 'D:\\Programlar\\MolView\\MolView.exe' }), `D:\\Programlar\\${MODELS_DIR_NAME}`);
+  assert.equal(modelsDirFor({ ...base, execPath: 'D:\\Programlar\\MolView\\MolView.exe', writable: (d) => d === `D:\\${MODELS_DIR_NAME}` }), `D:\\${MODELS_DIR_NAME}`);
+  assert.equal(modelsDirFor({ ...base, execPath: 'D:\\MolView\\MolView.exe', exists: () => true }), `${UD}\\models`, 'C:\'deki tam model yerinde kalır');
+  assert.equal(modelsDirFor({ ...base, execPath: 'C:\\Users\\kullanici\\AppData\\Local\\Programs\\MolView\\MolView.exe' }), `${UD}\\models`);
+  assert.equal(modelsDirFor({ ...base, execPath: 'D:\\MolView\\MolView.exe', writable: () => false }), `${UD}\\models`);
+  assert.equal(modelsDirFor({ ...base, platform: 'linux', execPath: '/opt/MolView/molview', userData: '/home/k/.config/MolView', path }), '/home/k/.config/MolView/models');
+});
+
+test('bekleyen indirmeler listesi: ekle, tekrarsız, çıkar, boşalınca dosya silinir', () => {
+  const ud = fs.mkdtempSync(path.join(os.tmpdir(), 'mv-pend-'));
+  try {
+    assert.deepEqual(pending.read(ud), []);
+    pending.add(ud, ['arama', 'hafif']);
+    pending.add(ud, ['hafif']);
+    assert.deepEqual(pending.read(ud), ['arama', 'hafif']);
+    pending.remove(ud, 'arama');
+    assert.deepEqual(pending.read(ud), ['hafif']);
+    pending.remove(ud, 'hafif');
+    assert.ok(!fs.existsSync(path.join(ud, pending.FILE)));
+    fs.writeFileSync(path.join(ud, pending.FILE), '{bozuk');
+    assert.deepEqual(pending.read(ud), []);
+  } finally {
+    fs.rmSync(ud, { recursive: true, force: true });
+  }
+});

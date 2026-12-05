@@ -1,3 +1,25 @@
+## MolView 0.30.0
+
+**Mol modelleri kurulumla birlikte iniyor**
+- Yeni kurulumda kurulum programı, **Hafif model** ve **Belge araması** modellerinin de indirilmesini önerir (yaklaşık 3,2 GB).
+  - Evet derseniz küçük bir **"Mol yapay zekâ hazırlanıyor"** penceresi açılır; iki modelin ilerlemesi ve hızı görünür.
+  - İndirme bitince kurulum tamamlanır ve Mol hemen kullanılabilir. Ayrıca bir şey indirmeniz gerekmez.
+  - **Sonra indir** derseniz ya da bağlantı koparsa, MolView açıldığında indirme **arka planda, kaldığı yerden** kendiliğinden sürer.
+- Güncellemelerde bu soru sorulmaz.
+
+**İndirme artık donmuyor ve çok daha hızlı**
+- Model dosyaları artık **4 bağlantıyla, parça parça** iniyor. Denemelerde hız yaklaşık 3 kat arttı.
+- Bir bağlantı takılırsa yalnızca o parça yeniden istenir; diğerleri durmadan sürer.
+- Kopuşlarda yarım dosya baştan doğrulanmaz; "Doğrulanıyor" aşamasında uzun beklemeler bitti.
+- Bağlantı kaç kez koparsa kopsun indirme pes etmez. Yalnızca 5 dakika boyunca hiç veri gelmezse durur; yeniden **İndir** dendiğinde kaldığı yerden devam eder.
+- Uygulama kapansa bile ilerleme saklanır; önceki sürümlerde yarım kalan indirmeler de kaldığı yerden sürer.
+- **Disk dolarsa** indirme artık sonsuza dek takılı kalmaz. Hangi sürücüde ne kadar yer gerektiği yazılır. İndirme başlamadan önce de boş alan denetlenir.
+
+**Modeller kurulu olduğu sürücüde**
+- MolView D: gibi başka bir sürücüye kuruluysa modeller artık C:'ye değil, kurulum klasörünün yanındaki **MolView-modeller** klasörüne iner, örneğin `D:\MolView-modeller`.
+- C:'de yarım kalmış model indirmeleri silinir ve yer geri kazanılır. C:'ye daha önce tamamen inmiş bir model varsa yerinde kalır.
+
+### 0.29.2'deki yenilikler
 ## MolView 0.29.2
 
 **Güncelleme: "yeterli alan yok" hatası düzeltildi**

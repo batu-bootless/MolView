@@ -726,7 +726,7 @@ ipcMain.handle('workspace:import', async (_e, folder) => {
 require('./xtb').register(ipcMain, app);
 
 // Yerel yapay zekâ asistanı (internetsiz; model bir kez indirilir ya da içe aktarılır)
-require('./ai').register({
+const ai = require('./ai').register({
   ipcMain, app, utilityProcess, net, dialog, log,
   getWin: () => win,
   getSettings: () => settings,
@@ -735,7 +735,10 @@ require('./ai').register({
 });
 
 /* ---------- Yaşam döngüsü ---------- */
-if (!app.requestSingleInstanceLock()) {
+if (process.argv.includes('--mol-kurulum')) {
+  // Kurulum programı: Mol modellerini indirme penceresi (bkz. build/installer.nsh)
+  require('./ai/setup').runSetup({ app, BrowserWindow, ai, log, icon: path.join(APP_ROOT, 'build', 'icon.png') });
+} else if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
   app.on('second-instance', (_e, argv) => {
@@ -777,6 +780,8 @@ if (!app.requestSingleInstanceLock()) {
     createWindow();
     // Açılıştan biraz sonra sessizce güncelleme denetimi (yalnızca kurulum sürümü)
     if (settings.checkUpdates) setTimeout(() => checkForUpdates(false), 8000);
+    // Kurulumda seçilip inmemiş Mol modelleri arka planda kaldığı yerden sürer
+    setTimeout(() => ai.resumePending(), Number(process.env.MOLVIEW_AI_RESUME_MS) || 6000);
     app.on('activate', () => {
       if (BrowserWindow.getAllWindows().length === 0) createWindow();
     });

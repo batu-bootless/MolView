@@ -212,7 +212,7 @@
     if (!p) return '';
     if (p.phase === 'retry') {
       return `<div class="as-prog"><span style="width:${p.total ? Math.min(100, Math.floor((p.done / p.total) * 100)) : 0}%"></span></div>
-      <div class="as-prog-text as-prog-retry">Bağlantı koptu, kaldığı yerden yeniden deneniyor (${p.attempt}/${p.max})…</div>`;
+      <div class="as-prog-text as-prog-retry">${p.max ? `Bağlantı koptu, kaldığı yerden yeniden deneniyor (${p.attempt}/${p.max})…` : 'Bağlantı yavaş ya da koptu, yeniden bağlanılıyor…'}</div>`;
     }
     if (!p.total) return '';
     const pct = Math.min(100, Math.floor((p.done / p.total) * 100));
@@ -650,7 +650,6 @@
     if (!wired) {
       wired = true;
       ai.onEvent(onEvent);
-      ai.onProgress(onProgress);
     }
     await refresh();
     if (info && info.settings) $('#as-deep', panel).checked = info.settings.aiMode === 'derin';
@@ -702,6 +701,8 @@
     if (!ai) { f.hidden = true; return; }
     f.hidden = false;
     f.addEventListener('click', openPanel);
+    // İndirme ilerlemesi pencere kapalıyken de izlenir (kurulumda seçilen modeller açılışta arka planda sürer)
+    ai.onProgress(onProgress);
     document.addEventListener('keydown', (e) => {
       if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && (e.key === 'j' || e.key === 'J')) { e.preventDefault(); toggle(); }
     });

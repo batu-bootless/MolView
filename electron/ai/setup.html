@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:">
+<title>Mol hazırlanıyor</title>
+<style>
+  :root {
+    --bg: #f5f7fa; --card: #ffffff; --line: #d8e0ea; --text: #16202f; --muted: #5b687d;
+    --accent: #2563eb; --ok: #15803d; --warn: #a16207; --bad: #c53030;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    font: 14px/1.45 'Segoe UI', system-ui, sans-serif; color: var(--text); background: var(--bg);
+    display: flex; flex-direction: column; padding: 22px 24px 18px; user-select: none;
+  }
+  h1 { font-size: 17px; margin: 0 0 4px; font-weight: 600; }
+  .lead { margin: 0 0 16px; color: var(--muted); }
+  .row { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; margin-bottom: 10px; }
+  .head { display: flex; justify-content: space-between; gap: 12px; }
+  .name { font-weight: 600; }
+  .size { color: var(--muted); font-variant-numeric: tabular-nums; }
+  .bar { height: 7px; border-radius: 4px; background: #e7edf5; overflow: hidden; margin: 9px 0 6px; }
+  .bar span { display: block; height: 100%; width: 0; background: var(--accent); border-radius: 4px; transition: width .25s; }
+  .row.ok .bar span { background: var(--ok); }
+  .row.err .bar span { background: var(--bad); }
+  .st { font-size: 12.5px; color: var(--muted); font-variant-numeric: tabular-nums; min-height: 1.45em; }
+  .row.ok .st { color: var(--ok); }
+  .row.err .st { color: var(--bad); }
+  .row.retry .st { color: var(--warn); }
+  .foot { margin-top: auto; display: flex; align-items: center; gap: 12px; }
+  .note { flex: 1; font-size: 12.5px; color: var(--muted); margin: 0; }
+  button {
+    font: inherit; padding: 7px 16px; border-radius: 7px; border: 1px solid var(--line); background: var(--card);
+    color: var(--text); cursor: pointer;
+  }
+  button:hover { background: #e7edf5; }
+  button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+</style>
+</head>
+<body>
+  <h1 id="title">Mol yapay zekâ hazırlanıyor</h1>
+  <p class="lead" id="lead">Mol bu bilgisayarda internetsiz çalışır; bunun için model dosyaları bir kez indiriliyor.</p>
+  <div id="rows"></div>
+  <div class="foot">
+    <p class="note" id="note">İndirme bitince kurulum tamamlanır. “Sonra indir” derseniz MolView açıldığında arka planda kaldığı yerden sürer.</p>
+    <button type="button" id="later">Sonra indir</button>
+  </div>
+<script>
+  const $ = (id) => document.getElementById(id);
+  const fmt = (n, unit) => (unit === 'GB' ? (n / 1024 ** 3).toFixed(2) : (n / 1024 ** 2).toFixed(0)).replace('.', ',') + ' ' + unit;
+  const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const size = (n) => (n >= 1024 ** 3 ? fmt(n, 'GB') : fmt(n, 'MB'));
+  $('later').addEventListener('click', () => window.close());
+  window.update = (v) => {
+    $('rows').innerHTML = v.rows.map((r) => {
+      const pct = r.total ? Math.min(100, Math.floor((r.done / r.total) * 100)) : 0;
+      let st = 'Sırada';
+      let cls = '';
+      if (r.state === 'ok') { st = 'İndirildi ve doğrulandı'; cls = 'ok'; }
+      else if (r.state === 'error') { st = esc(r.error || 'İndirilemedi'); cls = 'err'; }
+      else if (r.phase === 'retry') { st = `Bağlantı yavaş ya da koptu, yeniden bağlanılıyor… (%${pct})`; cls = 'retry'; }
+      else if (r.phase === 'verify') st = `Doğrulanıyor: %${pct}`;
+      else if (r.phase === 'download') st = `%${pct} · ${size(r.done)} / ${size(r.total)}${r.speed ? ` · ${fmt(r.speed, 'MB')}/sn` : ''}`;
+      const w = r.state === 'ok' ? 100 : pct;
+      return `<div class="row ${cls}"><div class="head"><span class="name">${esc(r.name)}</span><span class="size">${size(r.size)}</span></div>
+        <div class="bar"><span style="width:${w}%"></span></div><div class="st">${st}</div></div>`;
+    }).join('');
+    if (v.done) {
+      $('title').textContent = v.ok ? 'Mol hazır' : 'Mol modelleri şimdi tamamlanamadı';
+      $('note').textContent = v.ok ? 'Kurulum tamamlanıyor…' : 'MolView açıldığında kaldığı yerden kendiliğinden sürdürülür. Ayrıca Mol penceresinden de indirebilirsiniz.';
+      $('later').textContent = 'Kapat';
+    }
+  };
+</script>
+</body>
+</html>

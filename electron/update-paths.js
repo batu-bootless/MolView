@@ -35,6 +35,28 @@ function updateBaseDir({ platform = process.platform, execPath = process.execPat
   return candidates.find((d) => writable(d)) || null;
 }
 
+const MODELS_DIR_NAME = 'MolView-modeller';
+
+/** Klasörde tamamlanmış model dosyası (.gguf) var mı? */
+function hasModels(dir) {
+  try { return fs.readdirSync(dir).some((f) => /\.gguf$/i.test(f)); } catch { return false; }
+}
+
+/**
+ * Yapay zekâ modellerinin klasörü. Varsayılan <userData>\models (C:). Uygulama başka bir sürücüye kuruluysa
+ * modeller (GB'larca) o sürücüde, kurulum klasörünün yanındaki MolView-modeller klasöründe tutulur.
+ * Önceden C:'ye inmiş tam bir model varsa yerinde kalır. Kurulum programındaki indirme betiği de bunu kullanır.
+ */
+function modelsDirFor({ platform = process.platform, execPath = process.execPath, userData, writable = writableDir, exists = hasModels, path = nodePath } = {}) {
+  const legacy = path.join(userData, 'models');
+  if (platform !== 'win32') return legacy;
+  const drive = (p) => path.parse(path.resolve(p)).root;
+  const installDir = path.dirname(execPath);
+  if (drive(installDir).toLowerCase() === drive(userData).toLowerCase() || exists(legacy)) return legacy;
+  const candidates = [path.join(path.dirname(installDir), MODELS_DIR_NAME), path.join(drive(installDir), MODELS_DIR_NAME)];
+  return candidates.find((d) => writable(d)) || legacy;
+}
+
 /** Sürücüdeki boş alan (bayt); okunamazsa null. */
 function freeBytes(dir) {
   try {
@@ -54,4 +76,4 @@ function requiredBytes(files) {
 /** Hata iletisi disk dolu anlamına mı geliyor? */
 const isNoSpace = (msg) => /ENOSPC|no space|not enough space|disk (is )?full/i.test(String(msg || ''));
 
-module.exports = { UPDATE_DIR_NAME, updateBaseDir, writableDir, freeBytes, requiredBytes, isNoSpace };
+module.exports = { UPDATE_DIR_NAME, MODELS_DIR_NAME, updateBaseDir, modelsDirFor, hasModels, writableDir, freeBytes, requiredBytes, isNoSpace };

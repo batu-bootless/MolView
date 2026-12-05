@@ -1,0 +1,123 @@
+'use strict';
+/*
+ * Kurulum sırasında Mol modellerini indirme penceresi (MolView --mol-kurulum):
+ *  - Belge araması + Hafif model iner, doğrulanır, pencere kendiliğinden kapanır (kurulum sürer).
+ *  - "Sonra indir": indirme durur, bekleyen liste kalır; MolView açılınca arka planda kaldığı yerden sürer.
+ */
+const { describe, it, before, after } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const http = require('http');
+const crypto = require('crypto');
+const { _electron: electron } = require('playwright-core');
+const { launch, waitForTitle } = require('./harness');
+
+const ROOT = path.join(__dirname, '..', '..');
+const ELECTRON = require(path.join(ROOT, 'node_modules/electron'));
+const keep = fs.mkdtempSync(path.join(os.tmpdir(), 'molview-setup-e2e-'));
+const files = path.join(keep, 'srv');
+fs.mkdirSync(files, { recursive: true });
+function fakeGguf(name, size) {
+  const b = Buffer.concat([Buffer.from('GGUF'), crypto.randomBytes(size - 4)]);
+  fs.writeFileSync(path.join(files, name), b);
+  return { size: b.length, sha256: crypto.createHash('sha256').update(b).digest('hex') };
+}
+const MODEL = fakeGguf('hafif.gguf', 3 * 1024 * 1024 + 17);
+const EMBED = fakeGguf('arama.gguf', 512 * 1024);
+
+let server;
+let base;
+let hold = false; // true: yanıtın bir kısmı gönderilip bağlantı sessiz kalır (yavaş bağlantı)
+function serve() {
+  return new Promise((resolve) => {
+    server = http.createServer((req, res) => {
+      const f = path.join(files, path.basename(decodeURIComponent(req.url)));
+      if (!fs.existsSync(f)) { res.writeHead(404); res.end(); return; }
+      const buf = fs.readFileSync(f);
+      const m = /bytes=(\d+)-(\d*)/.exec(req.headers.range || '');
+      const s = m ? Number(m[1]) : 0;
+      const e = m && m[2] ? Number(m[2]) : buf.length - 1;
+      res.writeHead(m ? 206 : 200, { 'Content-Length': e - s + 1, ...(m ? { 'Content-Range': `bytes ${s}-${e}/${buf.length}` } : {}) });
+      if (hold) { res.write(buf.subarray(s, Math.min(e + 1, s + 64 * 1024))); return; }
+      res.end(buf.subarray(s, e + 1));
+    });
+    server.listen(0, '127.0.0.1', () => { base = `http://127.0.0.1:${server.address().port}`; resolve(); });
+  });
+}
+
+function startSetup(env) {
+  return electron.launch({ executablePath: ELECTRON, args: ['--no-sandbox', ROOT, '--mol-kurulum'], cwd: ROOT, env, timeout: 120000 });
+}
+const exited = (app) => new Promise((resolve) => { if (app.process().exitCode !== null) resolve(); else app.process().once('exit', resolve); });
+
+describe('Kurulumda Mol modellerini indirme', { timeout: 300000 }, () => {
+  let env;
+  before(async () => {
+    await serve();
+    const catalog = path.join(keep, 'catalog.json');
+    fs.writeFileSync(catalog, JSON.stringify({
+      hafif: { url: `${base}/hafif.gguf`, size: MODEL.size, sha256: MODEL.sha256 },
+      arama: { url: `${base}/arama.gguf`, size: EMBED.size, sha256: EMBED.sha256 },
+    }));
+    env = { ...process.env, MOLVIEW_TEST: '1', MOLVIEW_NO_XL: '1', MOLVIEW_AI_FAKE: '1', MOLVIEW_AI_CATALOG: catalog };
+  });
+  after(() => { if (server) server.close(); fs.rmSync(keep, { recursive: true, force: true }); });
+
+  it('iki model iner, doğrulanır; pencere kendiliğinden kapanır ve bekleyen liste kalmaz', async () => {
+    const userData = path.join(keep, 'u1');
+    const models = path.join(keep, 'm1');
+    const app = await startSetup({ ...env, MOLVIEW_USER_DATA: userData, MOLVIEW_AI_MODELS_DIR: models });
+    const done = exited(app);
+    const win = await app.firstWindow();
+    await win.waitForFunction(() => document.querySelectorAll('.row').length === 2);
+    assert.match(await win.textContent('#rows'), /Belge araması[\s\S]*Hafif model/);
+    await win.waitForFunction(() => document.getElementById('title').textContent === 'Mol hazır', null, { timeout: 60000 });
+    assert.equal(await win.locator('.row.ok').count(), 2);
+    if (process.env.MOLVIEW_SHOTS) await win.screenshot({ path: path.join(process.env.MOLVIEW_SHOTS, 'mol-kurulum.png') });
+    await done; // kurulum programı bunu bekler
+    assert.ok(fs.readFileSync(path.join(models, 'Qwen3.5-4B-Q4_K_M.gguf')).length === MODEL.size || fs.readdirSync(models).length >= 2);
+    for (const f of fs.readdirSync(models)) assert.ok(!/\.part/.test(f), `yarım dosya kalmadı: ${f}`);
+    assert.ok(!fs.existsSync(path.join(userData, 'mol-bekleyen.json')));
+  });
+
+  it('"Sonra indir" durdurur; MolView açılınca arka planda kaldığı yerden tamamlanır', async () => {
+    const userData = path.join(keep, 'u2');
+    const models = path.join(keep, 'm2');
+    hold = true;
+    const app = await startSetup({ ...env, MOLVIEW_USER_DATA: userData, MOLVIEW_AI_MODELS_DIR: models });
+    const done = exited(app);
+    const win = await app.firstWindow();
+    await win.waitForFunction(() => /%\d+/.test(document.getElementById('rows').textContent), null, { timeout: 30000 });
+    await win.click('#later');
+    await done;
+    const pend = JSON.parse(fs.readFileSync(path.join(userData, 'mol-bekleyen.json'), 'utf8'));
+    assert.deepEqual(pend.ids.sort(), ['arama', 'hafif']);
+    assert.ok(fs.readdirSync(models).some((f) => f.endsWith('.part')), 'yarım dosya sonraki sürdürme için kalır');
+
+    hold = false;
+    process.env.MOLVIEW_AI_FAKE = '1';
+    process.env.MOLVIEW_AI_CATALOG = env.MOLVIEW_AI_CATALOG;
+    process.env.MOLVIEW_AI_MODELS_DIR = models;
+    process.env.MOLVIEW_AI_RESUME_MS = '300';
+    let ctx;
+    try {
+      ctx = await launch({ userData });
+      await waitForTitle(ctx.win, 'Kafein');
+      const t0 = Date.now();
+      while (fs.existsSync(path.join(userData, 'mol-bekleyen.json'))) {
+        assert.ok(Date.now() - t0 < 60000, 'bekleyen indirmeler tamamlanmadı');
+        await new Promise((r) => setTimeout(r, 250));
+      }
+      const left = fs.readdirSync(models);
+      assert.equal(left.filter((f) => f.endsWith('.gguf')).length, 2, left.join(', '));
+      assert.ok(!left.some((f) => /\.part/.test(f)));
+      const info = await ctx.win.evaluate(() => window.desktop.ai.info());
+      assert.ok(info.tiers.find((t) => t.id === 'hafif').installed && info.embed.installed, 'Mol modelleri kurulu görünür');
+    } finally {
+      if (ctx) await ctx.app.close();
+      for (const k of ['MOLVIEW_AI_FAKE', 'MOLVIEW_AI_CATALOG', 'MOLVIEW_AI_MODELS_DIR', 'MOLVIEW_AI_RESUME_MS']) delete process.env[k];
+    }
+  });
+});
