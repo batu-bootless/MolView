@@ -259,6 +259,13 @@
           : e.downloading ? `<button type="button" class="btn ghost small" data-act="cancel" data-id="${e.id}">Durdur</button>`
             : `<button type="button" class="btn ghost small" data-act="download" data-id="${e.id}">İndir (${fmtMB(e.size)})</button>`}</div>
       </div>
+      <div class="as-dir">
+        <p data-noi18n>${L('<b>Model klasörü</b> (modeller GB\'larca yer kaplar):', '<b>Model folder</b> (models take several GB):')}
+          <span class="as-path" title="${esc(info.modelsDir || '')}">${esc(info.modelsDir || '')}</span>
+          ${info.moving ? `<span class="as-note">${L('Eski modeller bu klasöre taşınıyor…', 'Moving existing models to this folder…')}</span>` : ''}</p>
+        <button type="button" class="btn ghost small" data-act="choose-dir">Değiştir…</button>
+        <button type="button" class="btn ghost small" data-act="reset-dir" title="Uygulamanın kurulu olduğu sürücüdeki varsayılan klasör">Varsayılan</button>
+      </div>
       <div class="as-import">
         <p data-noi18n>${L('<b>İnternet erişimi olmayan bilgisayarlar için:</b> model dosyasını (.gguf) bilgi işlem biriminizden alıp içe aktarın. Dosya doğrulanır; yalnızca desteklenen modeller kabul edilir.',
           '<b>For computers without internet access:</b> get the model file (.gguf) from your IT department and import it. The file is verified; only supported models are accepted.')}</p>
@@ -305,6 +312,18 @@
           toast(cleanErr(err), 'error');
         }
         delete progress.import;
+        await refresh();
+        renderSetup();
+        break;
+      }
+      case 'choose-dir':
+      case 'reset-dir': {
+        try {
+          const r = await ai.chooseModelsDir(b.dataset.act === 'reset-dir' ? { reset: true } : {});
+          if (r && r.dir) toast(`Model klasörü: ${r.dir}`);
+        } catch (err) {
+          toast(cleanErr(err), 'error');
+        }
         await refresh();
         renderSetup();
         break;
@@ -568,6 +587,10 @@
 
   function onEvent(m) {
     if (!m || !panel) return;
+    if (m.type === 'models-dir') {
+      refresh().then(() => { if (view === 'setup') renderSetup(); });
+      return;
+    }
     if (m.type === 'status') {
       if (info) { info.state = m.state; info.message = m.message; }
       if (!busy) setStatus(m.state, m.message);

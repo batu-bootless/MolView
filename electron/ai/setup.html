@@ -16,7 +16,9 @@
     display: flex; flex-direction: column; padding: 22px 24px 18px; user-select: none;
   }
   h1 { font-size: 17px; margin: 0 0 4px; font-weight: 600; }
-  .lead { margin: 0 0 16px; color: var(--muted); }
+  .lead { margin: 0 0 6px; color: var(--muted); }
+  .dir { margin: 0 0 14px; font-size: 12.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .dir b { color: var(--text); font-weight: 600; }
   .row { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; margin-bottom: 10px; }
   .head { display: flex; justify-content: space-between; gap: 12px; }
   .name { font-weight: 600; }
@@ -42,6 +44,7 @@
 <body>
   <h1 id="title">Mol yapay zekâ hazırlanıyor</h1>
   <p class="lead" id="lead">Mol bu bilgisayarda internetsiz çalışır; bunun için model dosyaları bir kez indiriliyor.</p>
+  <p class="dir" id="dir"></p>
   <div id="rows"></div>
   <div class="foot">
     <p class="note" id="note">İndirme bitince kurulum tamamlanır. “Sonra indir” derseniz MolView açıldığında arka planda kaldığı yerden sürer.</p>
@@ -54,6 +57,7 @@
   const size = (n) => (n >= 1024 ** 3 ? fmt(n, 'GB') : fmt(n, 'MB'));
   $('later').addEventListener('click', () => window.close());
   window.update = (v) => {
+    if (v.dir) { $('dir').innerHTML = `Kaydedileceği yer: <b>${esc(v.dir)}</b>`; $('dir').title = v.dir; }
     $('rows').innerHTML = v.rows.map((r) => {
       const pct = r.total ? Math.min(100, Math.floor((r.done / r.total) * 100)) : 0;
       let st = 'Sırada';

@@ -1798,6 +1798,10 @@ button.ws-report-chip:hover { background: #e9e1fa; border-color: #cdbcf0; }
 .as-prog-text { font: 11px var(--font-mono); color: var(--muted); margin-top: 4px; }
 .as-prog-text.as-prog-retry { color: var(--warn); font-family: var(--font-body); }
 .as-import { border-top: 1px dashed var(--line); padding-top: 12px; font-size: 12.5px; }
+.as-dir { border-top: 1px dashed var(--line); padding: 12px 0; font-size: 12.5px; }
+.as-dir p { margin: 0 0 8px; line-height: 1.5; }
+.as-dir .as-path { display: block; font-family: ui-monospace, Consolas, monospace; font-size: 12px; word-break: break-all; color: var(--text); }
+.as-dir .btn { border-radius: 999px; }
 .as-import p { margin: 0 0 8px; line-height: 1.5; }
 .as-setup-go { margin-top: 14px; display: flex; justify-content: flex-end; }
 .as-field { display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; color: var(--muted); margin: 10px 0; }

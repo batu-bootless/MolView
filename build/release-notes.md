@@ -1,3 +1,19 @@
+## MolView 0.30.1
+
+**D:'ye kurulumda artık hiçbir şey C:'ye yazılmıyor**
+- **Kurulum programı:** Önceden uygulama paketi önce Windows'un geçici klasörüne (C:) açılıp sonra D:'ye kopyalanıyordu. D:'ye kurulsa bile C:'de birkaç GB boş yer gerekiyordu. Artık paket doğrudan kurulum sürücüsünde açılıyor; geçici klasör (`MolView-kurulum-gecici`) kurulum bitince siliniyor.
+- **Mol modelleri:** Modeller artık **her zaman** kurulum sürücüsündeki **MolView-modeller** klasörüne iniyor. C:'de daha önce inmiş bir model olsa bile yeni indirmeler C:'ye gitmiyor.
+  - C:'deki eski modeller yeniden indirilmez: kullanılmaya devam eder ve arka planda yeni klasöre **taşınır**, C:'de yer açılır.
+  - C:'deki yarım indirmeler silinir.
+
+**Model klasörünü siz seçin**
+- Mol penceresinde **Modelleri yönet** altında **Model klasörü** görünür. **Değiştir…** ile istediğiniz klasörü (başka bir sürücüyü de) seçebilirsiniz. **Varsayılan** ile kurulum sürücüsündeki klasöre dönebilirsiniz.
+- Klasör değişince inmiş modeller yeni klasöre kendiliğinden taşınır.
+- Kurulumdaki indirme penceresi, modellerin **nereye kaydedileceğini** gösterir.
+- Yer yetmezse ileti, model klasörünü başka bir sürücüye alabileceğinizi de söyler.
+
+Not: Tarayıcınız kurulum dosyasını (`MolView-Setup-….exe`) indirirken genellikle C:'deki **İndirilenler** klasörüne kaydeder. Bunu tarayıcının indirme ayarından değiştirebilirsiniz.
+
 ## MolView 0.30.0
 
 **Mol modelleri kurulumla birlikte iniyor**

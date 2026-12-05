@@ -43,16 +43,20 @@ function hasModels(dir) {
 }
 
 /**
- * Yapay zekâ modellerinin klasörü. Varsayılan <userData>\models (C:). Uygulama başka bir sürücüye kuruluysa
- * modeller (GB'larca) o sürücüde, kurulum klasörünün yanındaki MolView-modeller klasöründe tutulur.
- * Önceden C:'ye inmiş tam bir model varsa yerinde kalır. Kurulum programındaki indirme betiği de bunu kullanır.
+ * Yapay zekâ modellerinin klasörü (GB'larca yer kaplar):
+ *  1) Kullanıcının seçtiği klasör (Mol ayarları → Model klasörü), yazılabiliyorsa.
+ *  2) Uygulama başka bir sürücüye kuruluysa her zaman o sürücü: kurulum klasörünün yanındaki
+ *     MolView-modeller (yazılamazsa sürücü kökündeki MolView-modeller). C:'de önceden inmiş model
+ *     olsa bile yeni indirmeler C:'ye gitmez; eski dosyalar arka planda buraya taşınır.
+ *  3) Aksi halde <userData>\models.
  */
-function modelsDirFor({ platform = process.platform, execPath = process.execPath, userData, writable = writableDir, exists = hasModels, path = nodePath } = {}) {
+function modelsDirFor({ platform = process.platform, execPath = process.execPath, userData, custom = '', writable = writableDir, path = nodePath } = {}) {
+  if (custom && writable(custom)) return path.resolve(custom);
   const legacy = path.join(userData, 'models');
   if (platform !== 'win32') return legacy;
   const drive = (p) => path.parse(path.resolve(p)).root;
   const installDir = path.dirname(execPath);
-  if (drive(installDir).toLowerCase() === drive(userData).toLowerCase() || exists(legacy)) return legacy;
+  if (drive(installDir).toLowerCase() === drive(userData).toLowerCase()) return legacy;
   const candidates = [path.join(path.dirname(installDir), MODELS_DIR_NAME), path.join(drive(installDir), MODELS_DIR_NAME)];
   return candidates.find((d) => writable(d)) || legacy;
 }

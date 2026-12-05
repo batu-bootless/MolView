@@ -60,11 +60,14 @@ const { modelsDirFor, MODELS_DIR_NAME } = require('../../electron/update-paths')
 const pending = require('../../electron/ai/pending');
 const UD = 'C:\\Users\\kullanici\\AppData\\Roaming\\MolView';
 
-test('modeller: D:\'ye kurulumda kurulum sürücüsünde, C:\'de inmiş model varsa yerinde', () => {
-  const base = { platform: 'win32', userData: UD, path: win, writable: () => true, exists: () => false };
+test('modeller: D:\'ye kurulumda her zaman kurulum sürücüsünde; seçilen klasör önce gelir', () => {
+  const base = { platform: 'win32', userData: UD, path: win, writable: () => true };
   assert.equal(modelsDirFor({ ...base, execPath: 'D:\\Programlar\\MolView\\MolView.exe' }), `D:\\Programlar\\${MODELS_DIR_NAME}`);
   assert.equal(modelsDirFor({ ...base, execPath: 'D:\\Programlar\\MolView\\MolView.exe', writable: (d) => d === `D:\\${MODELS_DIR_NAME}` }), `D:\\${MODELS_DIR_NAME}`);
-  assert.equal(modelsDirFor({ ...base, execPath: 'D:\\MolView\\MolView.exe', exists: () => true }), `${UD}\\models`, 'C:\'deki tam model yerinde kalır');
+  assert.equal(modelsDirFor({ ...base, execPath: 'D:\\MolView\\MolView.exe' }), `D:\\${MODELS_DIR_NAME}`, 'C:\'de eski model olsa da D:');
+  assert.equal(modelsDirFor({ ...base, execPath: 'D:\\MolView\\MolView.exe', custom: 'E:\\Modeller' }), 'E:\\Modeller', 'seçilen klasör');
+  assert.equal(modelsDirFor({ ...base, execPath: 'C:\\Program\\MolView\\MolView.exe', custom: 'E:\\Modeller' }), 'E:\\Modeller', 'C:\'ye kurulumda da seçilen klasör');
+  assert.equal(modelsDirFor({ ...base, execPath: 'D:\\MolView\\MolView.exe', custom: 'E:\\Yok', writable: (d) => !d.startsWith('E:') }), `D:\\${MODELS_DIR_NAME}`, 'seçilen klasöre yazılamazsa varsayılan');
   assert.equal(modelsDirFor({ ...base, execPath: 'C:\\Users\\kullanici\\AppData\\Local\\Programs\\MolView\\MolView.exe' }), `${UD}\\models`);
   assert.equal(modelsDirFor({ ...base, execPath: 'D:\\MolView\\MolView.exe', writable: () => false }), `${UD}\\models`);
   assert.equal(modelsDirFor({ ...base, platform: 'linux', execPath: '/opt/MolView/molview', userData: '/home/k/.config/MolView', path: path.posix }), '/home/k/.config/MolView/models');

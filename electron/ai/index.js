@@ -12,7 +12,7 @@ const { fork } = require('node:child_process');
 const catalog = require('./catalog');
 const { downloadParallel, importFile } = require('./download');
 const pending = require('./pending');
-const { modelsDirFor, freeBytes } = require('../update-paths');
+const { modelsDirFor, freeBytes, writableDir } = require('../update-paths');
 const { DocIndex } = require('./docindex');
 const { SYSTEM, TOOLS, MAIN_TOOLS, userMessage } = require('./prompt');
 
@@ -32,24 +32,28 @@ const unpacked = (p) => p.replace(/app\.asar([\\/])/, 'app.asar.unpacked$1');
 
 const IDLE_MS = 10 * 60 * 1000; // panel kapandıktan sonra bellek bırakılır
 
-function register({ ipcMain, app, utilityProcess, net, dialog, getWin, getSettings, getWorkspace, wsDataDir, log }) {
-  // Modeller GB'larca yer kaplar: uygulama başka bir sürücüye kuruluysa o sürücüde tutulur (update-paths.js)
+function register({ ipcMain, app, utilityProcess, net, dialog, getWin, getSettings, setSettings, getWorkspace, wsDataDir, log }) {
+  // Modeller GB'larca yer kaplar: seçilen klasör, yoksa uygulama başka bir sürücüye kuruluysa o sürücü
+  // (update-paths.js). Eski yerlerdeki (C:) tam modeller kullanılmaya devam eder ve arka planda taşınır.
   let modelsDirCache = null;
+  const legacyDir = () => path.join(app.getPath('userData'), 'models');
+  const customDir = () => String((getSettings && getSettings().aiModelsDir) || '');
   const modelsDir = () => {
     if (process.env.MOLVIEW_AI_MODELS_DIR) return process.env.MOLVIEW_AI_MODELS_DIR;
     if (!modelsDirCache) {
       const userData = app.getPath('userData');
-      const legacy = path.join(userData, 'models');
-      modelsDirCache = app.isPackaged ? modelsDirFor({ userData }) : legacy;
-      if (modelsDirCache !== legacy) {
-        // Eski yerdeki (C:) yarım indirmeler yer kaplamasın
-        try {
-          for (const f of fs.readdirSync(legacy)) if (/\.part(\.json)?$/.test(f)) fs.rmSync(path.join(legacy, f), { force: true });
-        } catch { /* klasör yok */ }
-      }
+      modelsDirCache = app.isPackaged ? modelsDirFor({ userData, custom: customDir() })
+        : (customDir() && writableDir(customDir()) ? path.resolve(customDir()) : legacyDir());
       log.info(`[asistan] model klasörü: ${modelsDirCache}`);
     }
     return modelsDirCache;
+  };
+  const oldDirs = new Set(); // bu oturumda bırakılan klasörler (taşıma bitene dek oradan okunur)
+  const altDirs = () => {
+    const main = path.resolve(modelsDir());
+    const list = [legacyDir(), ...oldDirs];
+    if (app.isPackaged) list.push(modelsDirFor({ userData: app.getPath('userData') }));
+    return [...new Set(list.map((d) => path.resolve(d)))].filter((d) => d.toLowerCase() !== main.toLowerCase());
   };
   const fake = !!process.env.MOLVIEW_AI_FAKE;
 
@@ -67,8 +71,16 @@ function register({ ipcMain, app, utilityProcess, net, dialog, getWin, getSettin
     };
   };
   const entryById = (id) => entries().all.find((e) => e.id === id) || null;
-  const fileOf = (e) => path.join(modelsDir(), e.file);
-  const installed = (e) => { try { return fs.statSync(fileOf(e)).size === e.size; } catch { return false; } };
+  const destOf = (e) => path.join(modelsDir(), e.file); // indirme / içe aktarma hedefi
+  const complete = (f, e) => { try { return fs.statSync(f).size === e.size; } catch { return false; } };
+  // Kullanılacak dosya: model klasöründe, yoksa eski bir klasörde tam hali (yeniden indirmeden)
+  const fileOf = (e) => {
+    const main = destOf(e);
+    if (complete(main, e) || process.env.MOLVIEW_AI_MODELS_DIR) return main;
+    for (const d of altDirs()) { const f = path.join(d, e.file); if (complete(f, e)) return f; }
+    return main;
+  };
+  const installed = (e) => complete(fileOf(e), e);
 
   const send = (ch, payload) => { const w = getWin(); if (w && !w.isDestroyed()) w.webContents.send(ch, payload); };
   const emit = (ev) => send('ai:event', ev);
@@ -258,6 +270,7 @@ function register({ ipcMain, app, utilityProcess, net, dialog, getWin, getSettin
       active: t ? t.id : null,
       settings: { aiTier: s.aiTier, aiGpu: s.aiGpu, aiMode: s.aiMode },
       modelsDir: modelsDir(),
+      moving,
       fake,
     };
   });
@@ -302,12 +315,12 @@ function register({ ipcMain, app, utilityProcess, net, dialog, getWin, getSettin
     const dir = modelsDir();
     fs.mkdirSync(dir, { recursive: true });
     let have = 0;
-    try { have = fs.statSync(`${fileOf(e)}.part`).size; } catch { /* yok */ }
+    try { have = fs.statSync(`${destOf(e)}.part`).size; } catch { /* yok */ }
     const need = Math.max(0, e.size - have) + 200 * 1024 * 1024;
     const free = freeBytes(dir);
     if (free != null && free < need) {
       const drive = path.parse(path.resolve(dir)).root.replace(/[\\/]$/, '') || dir;
-      throw new Error(`${drive} sürücüsünde yeterli alan yok: model için ${gbTxt(need)} GB gerekiyor, ${gbTxt(free)} GB boş. Yer açıp yeniden deneyin.`);
+      throw new Error(`${drive} sürücüsünde yeterli alan yok: model için ${gbTxt(need)} GB gerekiyor, ${gbTxt(free)} GB boş. Yer açın ya da Mol ayarlarından model klasörünü başka bir sürücüye alın.`);
     }
   }
 
@@ -327,7 +340,7 @@ function register({ ipcMain, app, utilityProcess, net, dialog, getWin, getSettin
     const end = (r) => { send('ai:progress', { id, phase: 'end', ...r }); if (onEnd) onEnd(r); };
     job.promise = (async () => {
       try {
-        await downloadParallel(e.url, fileOf(e), {
+        await downloadParallel(e.url, destOf(e), {
           size: e.size, sha256: e.sha256, signal: ac.signal,
           fetch: (u, o) => net.fetch(u, o),
           resolveUrl,
@@ -349,8 +362,75 @@ function register({ ipcMain, app, utilityProcess, net, dialog, getWin, getSettin
 
   ipcMain.handle('ai:download', (_e, id) => startDownload(id));
 
+  // Eski klasörlerdeki (ör. C:\…\models) tam modelleri model klasörüne taşır: kopyala → doğrula →
+  // adlandır → eskisini sil. Taşınana dek eski dosya kullanılır; yarım indirmeler silinir.
+  let migrating = null;
+  let moving = false;
+  function migrateModels() {
+    if (migrating) return migrating;
+    migrating = (async () => {
+      const dest = modelsDir();
+      const alts = altDirs();
+      let moved = false;
+      for (const e of entries().all) {
+        const target = destOf(e);
+        for (const d of alts) {
+          const src = path.join(d, e.file);
+          if (!complete(src, e) || downloads.has(e.id)) continue;
+          if (!moved) { moved = true; moving = true; emit({ type: 'models-dir', moving: true }); }
+          try {
+            if (!complete(target, e)) {
+              await fsp.mkdir(dest, { recursive: true });
+              const free = freeBytes(dest);
+              if (free != null && free < e.size + 200 * 1024 * 1024) { log.warn(`[asistan] ${dest} içinde taşıma için yer yok`); continue; }
+              const tmp = `${target}.tasiniyor`;
+              await fsp.copyFile(src, tmp);
+              if (!complete(tmp, e)) { await fsp.rm(tmp, { force: true }); continue; }
+              await fsp.rename(tmp, target);
+              log.info(`[asistan] model taşındı: ${src} → ${target}`);
+            }
+            await fsp.rm(src, { force: true });
+          } catch (err) {
+            log.warn(`[asistan] model taşınamadı (${src}): ${err.message}`);
+          }
+        }
+      }
+      for (const d of alts) {
+        try {
+          for (const f of fs.readdirSync(d)) if (/\.(part|part\.json|tasiniyor)$/.test(f)) fs.rmSync(path.join(d, f), { force: true });
+        } catch { /* klasör yok */ }
+      }
+    })().catch((err) => log.warn(`[asistan] model taşıma: ${err.message}`)).finally(() => {
+      migrating = null;
+      if (moving) { moving = false; emit({ type: 'models-dir', moving: false }); }
+    });
+    return migrating;
+  }
+
+  // Model klasörünü seç (ya da varsayılana dön); eski klasördeki modeller arka planda taşınır
+  ipcMain.handle('ai:models-dir', async (_e, opts = {}) => {
+    if (downloads.size) throw new Error('İndirme sürerken model klasörü değiştirilemez; önce indirmeyi durdurun.');
+    let dir = '';
+    if (!opts.reset) {
+      const r = await dialog.showOpenDialog(getWin(), { title: 'Model klasörünü seçin', defaultPath: modelsDir(), properties: ['openDirectory', 'createDirectory'] });
+      if (r.canceled || !r.filePaths[0]) return null;
+      dir = r.filePaths[0];
+      if (!writableDir(dir)) throw new Error('Bu klasöre yazılamıyor; başka bir klasör seçin.');
+    }
+    const before = path.resolve(modelsDir());
+    await setSettings({ aiModelsDir: dir });
+    modelsDirCache = null;
+    if (before.toLowerCase() !== path.resolve(modelsDir()).toLowerCase()) {
+      oldDirs.add(before);
+      kill(); // motor eski dosyayı açık tutmasın (Windows'ta açık dosya silinemez)
+      migrateModels();
+    }
+    return { dir: modelsDir() };
+  });
+
   // Kurulumda seçilip inmemiş modeller: açılışta arka planda kaldığı yerden sürer
   function resumePending() {
+    migrateModels();
     const userData = app.getPath('userData');
     for (const id of pending.read(userData)) {
       const e = entryById(id);
@@ -389,8 +469,9 @@ function register({ ipcMain, app, utilityProcess, net, dialog, getWin, getSettin
     const t = chosenTier();
     if (t && t.id === id) kill();
     await fsp.rm(fileOf(e), { force: true });
-    await fsp.rm(`${fileOf(e)}.part`, { force: true });
-    await fsp.rm(`${fileOf(e)}.part.json`, { force: true });
+    await fsp.rm(destOf(e), { force: true });
+    await fsp.rm(`${destOf(e)}.part`, { force: true });
+    await fsp.rm(`${destOf(e)}.part.json`, { force: true });
     return true;
   });
 
@@ -445,7 +526,7 @@ function register({ ipcMain, app, utilityProcess, net, dialog, getWin, getSettin
   app.on('before-quit', () => { for (const j of downloads.values()) j.ac.abort(); if (proc) { try { proc.kill(); } catch { /* yoksay */ } proc = null; } });
 
   return {
-    startDownload, resumePending, checkSpace, entryById, installed, modelsDir,
+    startDownload, resumePending, migrateModels, checkSpace, entryById, installed, modelsDir,
     cancel: (id) => { const j = downloads.get(id); if (j) j.ac.abort(); },
     waitAll: () => Promise.all([...downloads.values()].map((j) => j.promise)),
   };

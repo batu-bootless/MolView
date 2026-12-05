@@ -61,6 +61,7 @@ contextBridge.exposeInMainWorld('desktop', {
     download: (id) => ipcRenderer.invoke('ai:download', id),
     cancel: (id) => ipcRenderer.invoke('ai:cancel', id),
     importModel: () => ipcRenderer.invoke('ai:import'),
+    chooseModelsDir: (opts) => ipcRenderer.invoke('ai:models-dir', opts || {}),
     remove: (id) => ipcRenderer.invoke('ai:delete', id),
     warm: () => ipcRenderer.invoke('ai:warm'),
     idle: () => ipcRenderer.invoke('ai:idle'),

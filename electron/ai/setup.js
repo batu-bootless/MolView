@@ -28,7 +28,7 @@ function runSetup({ app, BrowserWindow, ai, log, icon }) {
     pending.add(userData, rows.filter((r) => r.state !== 'ok').map((r) => r.id));
 
     win = new BrowserWindow({
-      width: 560, height: 380, resizable: false, maximizable: false, fullscreenable: false,
+      width: 560, height: 410, resizable: false, maximizable: false, fullscreenable: false,
       title: 'MolView: Mol hazırlanıyor', icon, show: false, autoHideMenuBar: true,
       backgroundColor: '#f5f7fa',
       webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false },
@@ -50,7 +50,7 @@ function runSetup({ app, BrowserWindow, ai, log, icon }) {
     await win.loadFile(path.join(__dirname, 'setup.html'));
 
     let timer = null;
-    const view = (extra = {}) => ({ rows: rows.map(({ id, ...r }) => r), ...extra });
+    const view = (extra = {}) => ({ rows: rows.map(({ id, ...r }) => r), dir: ai.modelsDir(), ...extra });
     const push = (extra) => {
       if (!win || win.isDestroyed()) return;
       win.webContents.executeJavaScript(`window.update(${JSON.stringify(view(extra))})`).catch(() => {});

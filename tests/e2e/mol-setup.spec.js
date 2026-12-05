@@ -120,4 +120,49 @@ describe('Kurulumda Mol modellerini indirme', { timeout: 300000 }, () => {
       for (const k of ['MOLVIEW_AI_FAKE', 'MOLVIEW_AI_CATALOG', 'MOLVIEW_AI_MODELS_DIR', 'MOLVIEW_AI_RESUME_MS']) delete process.env[k];
     }
   });
+
+  it('eski (C:) modeller seçilen klasöre taşınır; "Değiştir…" ile yeni klasöre geçilir', async () => {
+    const catalog = require(path.join(ROOT, 'electron/ai/catalog'));
+    const file = catalog.TIERS.hafif.file;
+    const userData = path.join(keep, 'u3');
+    const legacy = path.join(userData, 'models');
+    const m3 = path.join(keep, 'm3');
+    const m4 = path.join(keep, 'm4');
+    fs.mkdirSync(legacy, { recursive: true });
+    fs.copyFileSync(path.join(files, 'hafif.gguf'), path.join(legacy, file));
+    fs.writeFileSync(path.join(legacy, `${catalog.EMBED.file}.part`), 'yarım');
+    fs.writeFileSync(path.join(userData, 'settings.json'), JSON.stringify({ aiModelsDir: m3 }));
+    process.env.MOLVIEW_AI_FAKE = '1';
+    process.env.MOLVIEW_AI_CATALOG = env.MOLVIEW_AI_CATALOG;
+    process.env.MOLVIEW_AI_RESUME_MS = '300';
+    const waitFor = async (fn, msg) => {
+      const t0 = Date.now();
+      while (!fn()) {
+        assert.ok(Date.now() - t0 < 60000, msg);
+        await new Promise((r) => setTimeout(r, 200));
+      }
+    };
+    let ctx;
+    try {
+      ctx = await launch({ userData });
+      await waitForTitle(ctx.win, 'Kafein');
+      await waitFor(() => fs.existsSync(path.join(m3, file)) && !fs.existsSync(path.join(legacy, file)), 'eski model seçilen klasöre taşınmadı');
+      assert.equal(fs.statSync(path.join(m3, file)).size, MODEL.size);
+      assert.ok(!fs.existsSync(path.join(legacy, `${catalog.EMBED.file}.part`)), 'eski yerdeki yarım indirme silinir');
+      let info = await ctx.win.evaluate(() => window.desktop.ai.info());
+      assert.equal(path.resolve(info.modelsDir), path.resolve(m3));
+      assert.ok(info.tiers.find((t) => t.id === 'hafif').installed);
+
+      await ctx.app.evaluate(({ dialog }, fp) => { dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [fp] }); }, m4);
+      const r = await ctx.win.evaluate(() => window.desktop.ai.chooseModelsDir());
+      assert.equal(path.resolve(r.dir), path.resolve(m4));
+      await waitFor(() => fs.existsSync(path.join(m4, file)) && !fs.existsSync(path.join(m3, file)), 'model yeni klasöre taşınmadı');
+      info = await ctx.win.evaluate(() => window.desktop.ai.info());
+      assert.ok(info.tiers.find((t) => t.id === 'hafif').installed, 'taşındıktan sonra da kurulu');
+      assert.equal(JSON.parse(fs.readFileSync(path.join(userData, 'settings.json'), 'utf8')).aiModelsDir, m4);
+    } finally {
+      if (ctx) await ctx.app.close();
+      for (const k of ['MOLVIEW_AI_FAKE', 'MOLVIEW_AI_CATALOG', 'MOLVIEW_AI_RESUME_MS']) delete process.env[k];
+    }
+  });
 });

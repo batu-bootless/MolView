@@ -200,6 +200,7 @@ const SETTINGS_DEFAULTS = {
   aiTier: '', // yerel asistan seviyesi: '' (otomatik) | 'hafif' | 'dengeli' | 'guclu'
   aiGpu: true, // ekran kartı varsa kullan
   aiMode: 'hizli', // 'hizli' | 'derin' (derin düşünme)
+  aiModelsDir: '', // boş: kurulum sürücüsü (C: dışına kurulumda) ya da userData/models
 };
 const SETTINGS_FILE = () => path.join(app.getPath('userData'), 'settings.json');
 let settings = { ...SETTINGS_DEFAULTS };
@@ -730,6 +731,7 @@ const ai = require('./ai').register({
   ipcMain, app, utilityProcess, net, dialog, log,
   getWin: () => win,
   getSettings: () => settings,
+  setSettings: (patch) => saveSettings(patch),
   getWorkspace,
   wsDataDir: WS_DATA_DIR,
 });
@@ -737,6 +739,7 @@ const ai = require('./ai').register({
 /* ---------- Yaşam döngüsü ---------- */
 if (process.argv.includes('--mol-kurulum')) {
   // Kurulum programı: Mol modellerini indirme penceresi (bkz. build/installer.nsh)
+  loadSettings(); // seçilen model klasörü
   require('./ai/setup').runSetup({ app, BrowserWindow, ai, log, icon: path.join(APP_ROOT, 'build', 'icon.png') });
 } else if (!app.requestSingleInstanceLock()) {
   app.quit();
