@@ -245,11 +245,31 @@ function issueURL() {
   return `https://github.com/batu-bootless/MolView/issues/new?body=${encodeURIComponent(body)}`;
 }
 
+/* ---------- Güncelleme dosyalarının yeri (bkz. update-paths.js) ---------- */
+const { updateBaseDir, writableDir, freeBytes, requiredBytes, isNoSpace } = require('./update-paths');
+const driveOf = (p) => path.parse(path.resolve(p)).root;
+const localAppData = () => process.env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local');
+const gb = (n) => (n / 1024 ** 3).toFixed(1).replace('.', ',');
+
 let updater = null;
+let updateBase = null; // güncellemenin indirildiği/açıldığı klasörün kökü (null: varsayılan yerler)
+let updateTemp = null; // kurulum programının geçici klasörü
+function useUpdateTemp() {
+  if (!updateTemp || !writableDir(updateTemp)) return;
+  // Kurulum programı ana süreçten başlatılır ve ortam değişkenlerini devralır; NSIS geçici klasörü
+  // (paketin açıldığı yer) TMP/TEMP'ten gelir.
+  process.env.TMP = updateTemp;
+  process.env.TEMP = updateTemp;
+}
 function checkForUpdates(manual) {
   const isEn = () => settings.language === 'en';
   const info = (message, detail = '') => win && dialog.showMessageBox(win, { type: 'info', title: isEn() ? 'Updates' : 'Güncellemeler', message, detail });
   const notify = (payload) => win && win.webContents.send('updater', payload);
+  const spaceDetail = (dir, need, free) => {
+    const drive = driveOf(dir).replace(/\\$/, '');
+    if (isEn()) return `Drive ${drive} has ${gb(free)} GB free${need ? `; about ${gb(need)} GB is needed to download and install the update` : ''}.\nFree up some space on ${drive} and check for updates again (Help menu).`;
+    return `${drive} sürücüsünde ${gb(free)} GB boş alan var${need ? `; güncellemeyi indirip kurmak için yaklaşık ${gb(need)} GB gerekiyor` : ''}.\n${drive} sürücüsünde biraz yer açıp güncellemeleri yeniden denetleyin (Yardım menüsü).`;
+  };
   if (!app.isPackaged || process.env.MOLVIEW_TEST) return manual && info(isEn() ? 'Updates are not checked in the development build.' : 'Geliştirme sürümünde güncelleme denetlenmez.');
   if (process.env.PORTABLE_EXECUTABLE_DIR) {
     return manual && info(
@@ -260,19 +280,57 @@ function checkForUpdates(manual) {
   if (!updater) {
     updater = require('electron-updater').autoUpdater;
     updater.logger = log;
-    updater.autoDownload = true;
+    // İndirme, boş alan denetlendikten sonra elle başlatılır (update-available).
+    updater.autoDownload = false;
     updater.autoInstallOnAppQuit = true;
     // Paketlenmiş büyük veri değiştiğinde parçalı (differential) indirme çok sayıda küçük istekle
     // çok yavaşlayıp takılabiliyor; tek parça tam indirme daha güvenilir.
     updater.disableDifferentialDownload = true;
-    updater.on('update-available', (i) => notify({ state: 'downloading', version: i.version }));
+    updateBase = updateBaseDir({ localAppData: localAppData() });
+    if (updateBase) {
+      // İndirme önbelleği: <updateBase>\molview-updater (varsayılanı %LOCALAPPDATA%).
+      Object.defineProperty(updater.app, 'baseCachePath', { configurable: true, get: () => updateBase });
+      updateTemp = path.join(updateBase, 'gecici');
+      log.info('Güncelleme klasörü:', updateBase);
+      // Daha önce C:'ye yarım kalmış indirme varsa yer açmak için silinir.
+      fs.rm(path.join(localAppData(), `${require('../package.json').name}-updater`), { recursive: true, force: true }).catch(() => {});
+      app.on('will-quit', useUpdateTemp);
+    }
+    const workDir = () => updateBase || localAppData();
+    updater.on('update-available', async (i) => {
+      const need = requiredBytes(i && i.files);
+      const free = need ? freeBytes(workDir()) : null;
+      if (free != null && free < need) {
+        log.warn(`Güncelleme için yer yetersiz: ${workDir()} boş ${free}, gerekli ${need}`);
+        const r = await dialog.showMessageBox(win, {
+          type: 'warning',
+          buttons: isEn() ? ['Try anyway', 'Cancel'] : ['Yine de dene', 'Vazgeç'],
+          defaultId: 1,
+          cancelId: 1,
+          title: isEn() ? 'Not enough space' : 'Yeterli alan yok',
+          message: isEn() ? `Not enough free space for MolView ${i.version}.` : `MolView ${i.version} için yeterli boş alan yok.`,
+          detail: spaceDetail(workDir(), need, free),
+        });
+        if (r.response !== 0) return notify({ state: 'idle' });
+      }
+      notify({ state: 'downloading', version: i.version });
+      updater.downloadUpdate().catch(() => {}); // hatalar 'error' olayıyla gelir
+    });
     updater.on('download-progress', (p) => notify({ state: 'progress', percent: Math.max(0, Math.min(100, Math.round((p && p.percent) || 0))) }));
     updater.on('update-not-available', () => {
       if (updater.manual) info(isEn() ? `MolView is up to date (${app.getVersion()}).` : `MolView güncel (${app.getVersion()}).`);
     });
     updater.on('error', (e) => {
-      log.warn('Güncelleme denetlenemedi:', e && e.message);
-      if (updater.manual) info(isEn() ? 'Could not check for updates.' : 'Güncelleme denetlenemedi.', String((e && e.message) || e));
+      const msg = String((e && e.message) || e);
+      log.warn('Güncelleme denetlenemedi:', msg);
+      if (isNoSpace(msg)) {
+        const free = freeBytes(workDir());
+        return info(
+          isEn() ? 'The update could not be downloaded: not enough disk space.' : 'Güncelleme indirilemedi: diskte yeterli alan yok.',
+          free != null ? spaceDetail(workDir(), 0, free) : '',
+        );
+      }
+      if (updater.manual) info(isEn() ? 'Could not check for updates.' : 'Güncelleme denetlenemedi.', msg);
     });
     updater.on('update-downloaded', async (i) => {
       notify({ state: 'ready', version: i.version });
@@ -287,6 +345,7 @@ function checkForUpdates(manual) {
       });
       if (r.response === 0) {
         forceClose = true;
+        useUpdateTemp();
         updater.quitAndInstall();
       }
     });

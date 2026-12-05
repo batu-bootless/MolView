@@ -1,3 +1,14 @@
+## MolView 0.29.2
+
+**Güncelleme: "yeterli alan yok" hatası düzeltildi**
+- MolView D: gibi başka bir sürücüye kurulu olsa da güncelleme C:'yi kullanıyordu. İndirilen kurulum dosyası ve kurulum sırasında açılan geçici dosyalar C:'ye yazılıyordu. Bu yüzden C: doluysa, D:'de yer olsa bile "yeterli alan yok" hatası çıkıyordu.
+- Artık güncelleme dosyaları **uygulamanın kurulu olduğu sürücüde** tutulur. Kurulum klasörünün yanında **MolView-guncelleme** klasörü açılır, örneğin `D:\MolView-guncelleme`. İndirme ve kurulumun geçici dosyaları buraya yazılır.
+- C:'de daha önce yarım kalmış güncelleme indirmesi varsa silinir ve o yer geri kazanılır.
+- **Boş alan denetimi:** İndirmeden önce sürücüdeki boş alan denetlenir. Yer yetmiyorsa hangi sürücüde ne kadar yer gerektiği açıkça yazılır. Dilerseniz yine de denenebilir.
+- İndirme sırasında disk dolarsa artık sessizce durmaz; nedenini anlatan bir uyarı çıkar.
+- **Not:** Bu düzeltme 0.29.2 kurulduktan sonraki güncellemelerde geçerlidir. 0.29.1'den 0.29.2'ye geçiş eski yöntemle C:'yi kullanır. C:'de yer yoksa 0.29.2 kurulum dosyasını sürümler sayfasından indirip çalıştırın. Kurulumda D:'deki mevcut klasörü seçin; projeleriniz ve ayarlarınız korunur.
+
+### 0.29.1'deki yenilikler
 ## MolView 0.29.1
 
 **Mol: model indirme hatası düzeltildi**
