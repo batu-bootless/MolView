@@ -35,7 +35,7 @@ function start(opts = {}) {
       let body = {};
       try { body = JSON.parse(raw); } catch { /* yoksay */ }
       state.requests.push({ auth, body });
-      if (auth !== 'Bearer ' + (opts.key || 'nvapi-deneme')) {
+      if (![].concat(opts.key || 'nvapi-deneme').some((k) => auth === `Bearer ${k}`)) {
         res.writeHead(401, { 'content-type': 'application/json' });
         res.end(JSON.stringify({ status: 401, title: 'Unauthorized', detail: 'Authentication failed' }));
         return;

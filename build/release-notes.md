@@ -1,3 +1,12 @@
+## MolView 0.33.0
+
+**İnternetli kip hazır anahtarla geliyor**
+- MolView artık internetli kip için **hazır bir erişim anahtarıyla** geliyor. Anahtar almak ya da girmek gerekmiyor.
+- Model kurulu değilse Mol'ün kurulum ekranındaki "İnternetli kipe geç" bağlantısı tek tıkla sohbeti açıyor.
+- İsteyen Mol ayarları → İnternetli (hızlı) bölümünden **kendi ücretsiz anahtarını** girebiliyor; o andan sonra kendi anahtarı kullanılıyor. "Hazır anahtara dön" ile yeniden hazır anahtara geçilebiliyor.
+- Hazır anahtar tüm kullanıcılar arasında paylaşıldığı için yoğun saatlerde kullanım sınırına takılabilir. Böyle bir durumda kendi ücretsiz anahtarınızı girmeniz önerilir.
+- Varsayılan kip yine İnternetsiz (gizli). İnternetli kipte soruların hizmetin sunucularına gönderildiğini unutmayın.
+
 ## MolView 0.32.3
 
 **Uygulama içinden güncelleme baştan sona kendiliğinden**

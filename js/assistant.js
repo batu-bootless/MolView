@@ -274,7 +274,7 @@
         <p data-noi18n>${L('Mol tamamen bu bilgisayarda, <b>internetsiz</b> çalışır; sorularınız ve belgeleriniz dışarı gönderilmez. Yalnızca bir kez bir model dosyası gerekir.',
           'Mol runs entirely on this computer, <b>offline</b>; your questions and documents are never sent anywhere. A model file is needed only once.')}</p>
         <p class="as-hw" data-noi18n>${hwLine()}</p>
-        <p class="as-online-hint">Model indirmeden hemen kullanmak için: <button type="button" class="linklike" data-act="online">İnternetli kipe geç</button> (ücretsiz anahtar gerekir).</p>
+        <p class="as-online-hint">Model indirmeden hemen kullanmak için: <button type="button" class="linklike" data-act="online">İnternetli kipe geç</button>${info.online && info.online.builtin ? ' (hazır, ek ayar gerekmez).' : ' (ücretsiz anahtar gerekir).'}</p>
       </div>
       <div class="as-tiers">${info.tiers.map(tierCard).join('')}</div>
       <div class="as-tier as-embed">
@@ -357,7 +357,16 @@
         break;
       }
       case 'go': show('chat'); warm(); break;
-      case 'online': show('settings'); break;
+      case 'online':
+        // Hazır anahtar varsa tek tıkla internetli kipe geçilir; yoksa anahtar için ayarlar açılır
+        if (info && info.online && info.online.builtin) {
+          await desktop.setSettings({ aiBackend: 'internet' });
+          await refresh();
+          syncFoot();
+          show('chat');
+          warm();
+        } else show('settings');
+        break;
       default: break;
     }
   }
@@ -366,7 +375,12 @@
   function renderSettings() {
     const el = $('#as-settings-view', panel);
     const s = info ? info.settings : { aiTier: '', aiGpu: true, aiMode: 'hizli', aiBackend: 'yerel' };
-    const on = info && info.online ? info.online : { hasKey: false, secure: true };
+    const on = info && info.online ? info.online : { hasKey: false, source: 'none', builtin: false, secure: true };
+    const keyPh = on.source === 'user' ? 'Kendi anahtarınız kayıtlı (değiştirmek için yenisini yapıştırın)'
+      : on.source === 'default' ? 'Hazır anahtar kullanılıyor (isterseniz kendi anahtarınızı yapıştırın)' : 'Anahtarı buraya yapıştırın';
+    const keyMsg = on.source === 'user' ? 'Kendi anahtarınız kullanılıyor; bu bilgisayarda şifreli saklanır.'
+      : on.source === 'default' ? 'MolView ile gelen hazır anahtar kullanılıyor; ek bir şey yapmanız gerekmez. İsterseniz kendi ücretsiz anahtarınızı girebilirsiniz.'
+        : 'Anahtar yok. Ücretsiz hesapla alınan anahtarı yapıştırıp Kaydet\'e basın.';
     const net = s.aiBackend === 'internet';
     const opt = (id, label) => {
       const t = info && info.tiers.find((x) => x.id === id);
@@ -381,13 +395,13 @@
       </div>
       <div class="as-online" id="as-online"${net ? '' : ' hidden'}>
         <label class="as-field">Erişim anahtarı
-          <input type="password" id="as-key" autocomplete="off" spellcheck="false" placeholder="${on.hasKey ? 'Kayıtlı (değiştirmek için yenisini yapıştırın)' : 'Anahtarı buraya yapıştırın'}"></label>
+          <input type="password" id="as-key" autocomplete="off" spellcheck="false" placeholder="${keyPh}"></label>
         <div class="as-settings-actions">
           <button type="button" class="btn primary" id="as-key-save">Kaydet</button>
-          ${on.hasKey ? '<button type="button" class="btn ghost" id="as-key-del">Anahtarı sil</button>' : ''}
+          ${on.source === 'user' ? `<button type="button" class="btn ghost" id="as-key-del">${on.builtin ? 'Hazır anahtara dön' : 'Anahtarı sil'}</button>` : ''}
           <button type="button" class="btn ghost" id="as-key-get" title="Ücretsiz anahtar alma sayfasını tarayıcıda açar">Ücretsiz anahtar al…</button>
         </div>
-        <p class="as-note" id="as-key-note">${on.hasKey ? 'Anahtar kayıtlı; bu bilgisayarda şifreli saklanır.' : 'Anahtar yok. Ücretsiz hesapla alınan anahtarı yapıştırıp Kaydet\'e basın.'}</p>
+        <p class="as-note" id="as-key-note">${keyMsg}</p>
         <p class="as-note as-warn">İnternetli kipte sorularınız, açık yapı ve proje bilgisi ile araç sonuçları yanıt üretmek için hizmetin sunucularına gönderilir. Gizli işlerde İnternetsiz kipe geçin.</p>
       </div>
       <label class="as-field">Seviye
@@ -438,7 +452,7 @@
       renderSettings();
       syncFoot();
       setStatus((info && info.state) || 'off');
-      keyNote('Anahtar silindi.');
+      keyNote(info && info.online && info.online.builtin ? 'Kendi anahtarınız silindi; hazır anahtar kullanılıyor.' : 'Anahtar silindi.');
     });
     if ($('#as-key-get', el)) $('#as-key-get', el).addEventListener('click', () => ai.openKeyPage());
     $('#as-key', el).addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); $('#as-key-save', el).click(); } });

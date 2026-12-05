@@ -42,6 +42,12 @@ jobs:
       - name: Yapay zekâ motoru çalışma ortamını (Node) indir
         run: npm run fetch:node -- --platform win
 
+      - name: Hazır internetli kip anahtarını yerleştir
+        id: key
+        run: node tools/write_default_key.js
+        env:
+          MOL_ONLINE_KEY: ${{ secrets.MOL_ONLINE_KEY }}
+
       - name: Kurulum (.exe) ve taşınabilir sürümü derle
         run: npm run dist:win
         env:
@@ -56,8 +62,9 @@ jobs:
 
       # package.json sürümü için tam bir GitHub sürümü (latest.yml dahil) yoksa oluşturulur ya da
       # eksik dosyaları tamamlanır. latest.yml uygulama içi otomatik güncellemenin okuduğu dosyadır.
+      # Hazır anahtar (MOL_ONLINE_KEY) eklenmemişse yayınlanmaz: gizli değişken eklenince iş yeniden çalıştırılır.
       - name: Sürümü yayınla (gerekiyorsa)
-        if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+        if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.key.outputs.ok == 'true' }}
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

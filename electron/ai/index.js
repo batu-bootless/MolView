@@ -360,7 +360,20 @@ function register({ ipcMain, app, utilityProcess, net, dialog, shell, safeStorag
     decryptString: (b) => (safeStorage.isEncryptionAvailable() ? safeStorage : testStorage).decryptString(b),
   };
   const keys = keystore.create({ safeStorage: storage, file: path.join(app.getPath('userData'), 'mol-anahtar.bin') });
-  const onlineKey = () => (process.env.MOLVIEW_TEST && process.env.MOLVIEW_AI_ONLINE_KEY) || keys.get();
+  // Uygulamayla gelen hazır anahtar: derlemede gizli değişkenden eklenir (tools/write_default_key.js),
+  // depoda yoktur. Kullanıcının kendi anahtarı varsa o kullanılır.
+  const BUILTIN_KEY = (() => {
+    if (process.env.MOLVIEW_TEST) return process.env.MOLVIEW_AI_DEFAULT_KEY || '';
+    try {
+      const j = require('./default-key.json');
+      const m = Buffer.from(j.m, 'base64');
+      const d = Buffer.from(j.d, 'base64');
+      return Buffer.from(d.map((b, i) => b ^ m[i % m.length])).toString('utf8').trim();
+    } catch { return ''; }
+  })();
+  const onlineKey = () => (process.env.MOLVIEW_TEST && process.env.MOLVIEW_AI_ONLINE_KEY) || keys.get() || BUILTIN_KEY;
+  const keySource = () => (keys.has() ? 'user' : onlineKey() ? 'default' : 'none');
+  const keyInfo = () => ({ hasKey: !!onlineKey(), source: keySource(), builtin: !!BUILTIN_KEY, secure: keys.available() });
   // Sınama için sahte hizmet adresi (yalnızca geliştirme / test)
   const onlineURL = () => ((process.env.MOLVIEW_TEST || !app.isPackaged) && process.env.MOLVIEW_AI_ONLINE_URL) || online.BASE_URL;
   // Electron'un ağ katmanı: sistem vekil sunucu ayarlarına uyar (kurumsal ağlar)
@@ -413,7 +426,8 @@ function register({ ipcMain, app, utilityProcess, net, dialog, shell, safeStorag
   let lastProbe = 0;
   function probeOnline(force = false) {
     if (!onlineOn() || (process.env.MOLVIEW_TEST && !process.env.MOLVIEW_AI_PROBE)) return;
-    if (!force && Date.now() - lastProbe < 15 * 60 * 1000) return;
+    // Hazır anahtarı herkes paylaşır: ölçüm daha seyrek
+    if (!force && Date.now() - lastProbe < (keySource() === 'default' ? 60 : 15) * 60 * 1000) return;
     lastProbe = Date.now();
     const modes = getSettings().aiMode === 'derin' ? ['hizli', 'derin'] : ['hizli'];
     (async () => {
@@ -426,7 +440,7 @@ function register({ ipcMain, app, utilityProcess, net, dialog, shell, safeStorag
     })();
   }
 
-  ipcMain.handle('ai:key-status', () => ({ hasKey: !!onlineKey(), secure: keys.available() }));
+  ipcMain.handle('ai:key-status', () => keyInfo());
   ipcMain.handle('ai:key-set', async (_e, key) => {
     const k = String(key || '').trim();
     // Kaydetmeden önce ücretsiz bir istekle denetle; internet yoksa yine de kaydedilir
@@ -444,7 +458,7 @@ function register({ ipcMain, app, utilityProcess, net, dialog, shell, safeStorag
     probeOnline(true);
     return { ok: true, verified, warning };
   });
-  ipcMain.handle('ai:key-clear', () => { keys.clear(); log.info('[asistan] internetli kip anahtarı silindi'); return true; });
+  ipcMain.handle('ai:key-clear', () => { keys.clear(); log.info(`[asistan] internetli kip anahtarı silindi${BUILTIN_KEY ? '; hazır anahtar kullanılıyor' : ''}`); return true; });
   // Anahtar alma sayfası (adres arayüzde gösterilmez)
   ipcMain.handle('ai:key-page', () => { if (shell) shell.openExternal('https://build.nvidia.com/settings/api-keys'); return true; });
 
@@ -463,7 +477,7 @@ function register({ ipcMain, app, utilityProcess, net, dialog, shell, safeStorag
       state, message: stateMsg,
       active: t ? t.id : null,
       settings: { aiTier: s.aiTier, aiGpu: s.aiGpu, aiMode: s.aiMode, aiBackend: s.aiBackend || 'yerel' },
-      online: { on: onlineOn(), hasKey: !!onlineKey(), secure: keys.available() },
+      online: { on: onlineOn(), ...keyInfo() },
       modelsDir: modelsDir(),
       moving,
       fake,
