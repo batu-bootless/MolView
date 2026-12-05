@@ -37,12 +37,27 @@
     rapor_oku: 'Rapor okunuyor',
     rapor_yaz: 'Rapor taslağı hazırlanıyor',
     calisma_alani_ara: 'Çalışma alanında aranıyor',
+    benzer_ara: 'Benzer moleküller aranıyor',
+    alt_yapi_ara: 'Alt yapı aranıyor',
+    kutle_spektrumu: 'Kütle spektrumu hesaplanıyor',
+    depolama_uyumlulugu: 'Depolama uyumluluğu denetleniyor',
+    gorunum_ayarla: 'Görünüm ayarlanıyor',
+    ekran_degistir: 'Ekran değiştiriliyor',
+    sahneye_ekle: 'Sahneye ekleniyor',
+    cakistir: 'Çakıştırılıyor',
+    gbf_olustur: 'GBF taslağı hazırlanıyor',
+    etiket_olustur: 'Etiket hazırlanıyor',
+    disa_aktar: 'Dışa aktarılıyor',
+    proje_kaydet: 'Proje kaydediliyor',
+    proje_ac: 'Proje açılıyor',
+    proje_bilgisi_guncelle: 'Proje bilgileri güncelleniyor',
   };
   const SUGGEST = [
     'Açık yapının tehlike ifadelerini ve işaretlerini özetle',
     'Bu molekülün fizikokimyasal özelliklerini ve ilaç benzerliğini değerlendir',
     'Çalışma alanında bu maddeyle ilgili raporları bul',
     'Rapor için kısa bir güvenlik değerlendirmesi taslağı yaz',
+    'Bu moleküle benzeyen maddeleri bul',
   ];
 
   const IC = {

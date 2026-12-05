@@ -34,6 +34,11 @@
     'Açık yapı okunuyor': 'Reading the open structure', 'Kütüphanede aranıyor': 'Searching the library', 'Molekül açılıyor': 'Opening molecule',
     'Özellikler hesaplanıyor': 'Calculating properties', 'ADMET tahmini yapılıyor': 'Predicting ADMET', 'Güvenlik verisi okunuyor': 'Reading safety data',
     'Karışım sınıflandırılıyor': 'Classifying mixture', 'Çözelti hesabı yapılıyor': 'Calculating solution', 'Seyreltme hesabı yapılıyor': 'Calculating dilution',
+    'Benzer moleküller aranıyor': 'Searching similar molecules', 'Alt yapı aranıyor': 'Searching substructure', 'Kütle spektrumu hesaplanıyor': 'Calculating mass spectrum',
+    'Depolama uyumluluğu denetleniyor': 'Checking storage compatibility', 'Görünüm ayarlanıyor': 'Adjusting the view', 'Ekran değiştiriliyor': 'Switching screen',
+    'Sahneye ekleniyor': 'Adding to scene', 'Çakıştırılıyor': 'Aligning', 'GBF taslağı hazırlanıyor': 'Preparing SDS draft', 'Etiket hazırlanıyor': 'Preparing label',
+    'Dışa aktarılıyor': 'Exporting', 'Proje kaydediliyor': 'Saving project', 'Proje açılıyor': 'Opening project', 'Proje bilgileri güncelleniyor': 'Updating project details',
+    'Bu moleküle benzeyen maddeleri bul': 'Find substances similar to this molecule',
     'Rapor okunuyor': 'Reading report', 'Rapor taslağı hazırlanıyor': 'Preparing report draft', 'Çalışma alanında aranıyor': 'Searching the workspace',
     'Yerel asistanı kurun': 'Set up the local assistant',
     'Asistan tamamen bu bilgisayarda, internetsiz çalışır; sorularınız ve belgeleriniz dışarı gönderilmez. Yalnızca bir kez bir model dosyası gerekir.':

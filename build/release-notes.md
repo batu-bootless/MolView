@@ -1,3 +1,19 @@
+## MolView 0.34.0
+
+**Mol uygulamada çok daha fazlasını yapabiliyor (14 yeni araç)**
+- **Benzer molekül arama:** "Bu moleküle benzeyen maddeleri bul" denince kütüphanedeki en benzer 10 madde benzerlik puanıyla listeleniyor.
+- **Alt yapı arama:** "karboksilik asit", "ester", "fenol", "nitro", "halojen" gibi grup adlarıyla ya da SMILES/SMARTS yazımıyla, o yapıyı içeren maddeler bulunuyor.
+- **Kütle spektrumu:** monoizotopik kütle, [M+H]⁺, [M+Na]⁺, [M–H]⁻ gibi iyonların m/z değerleri ve izotop deseni. Ad, formül ya da açık yapıyla çalışıyor.
+- **Depolama uyumluluğu:** "Hidrojen peroksit ile aseton aynı dolapta durur mu?" gibi sorularda uyumsuz çiftler önem derecesi ve nedeniyle yazılıyor.
+- **Görünüm ayarı:** "Çubuk yap, yüzeyi göster, arka planı siyah yap, hidrojenleri gizle" gibi komutlarla 3B görünüm değişiyor. Tek renk (#rrggbb) de verilebiliyor.
+- **Ekran değiştirme:** 3B, 2B, yan yana, çizim, tablo, kenetlenme ve rapor ekranları arasında geçiş.
+- **Sahneye ekleme ve çakıştırma:** "Teofilini yanına ekle ve çakıştır" denince ikinci molekül sahneye ekleniyor, üst üste getiriliyor ve RMSD sonucu söyleniyor.
+- **GBF ve etiket:** açık madde için GBF taslağı (PDF/Word) ve GHS/CLP ambalaj etiketi hazırlanıyor.
+- **Dışa aktarma:** görüntü (PNG) ya da molekül raporu (PDF).
+- **Proje işlemleri:** projeyi kaydetme; çalışma alanındaki bir projeyi ad, belge no ya da madde adıyla açma; madde, CAS (doğruluğu denetlenir), kod, sorumlu, açıklama ve etiket bilgilerini güncelleme. Onaylanmış projelerin bilgileri değiştirilmiyor.
+- Mol, uygulamada bir şeyi değiştiren işlemleri yalnızca siz istediğinizde yapıyor ve ne yaptığını tek cümleyle söylüyor.
+- Genişletilmiş kütüphane henüz hazır değilken de hesap araçları temel kütüphanedeki maddeleri adıyla bulabiliyor.
+
 ## MolView 0.33.0
 
 **İnternetli kip hazır anahtarla geliyor**

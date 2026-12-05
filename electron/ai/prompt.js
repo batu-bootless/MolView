@@ -13,7 +13,8 @@ Kurallar:
 3. Çalışma alanındaki belge, rapor, not ya da geçmiş projeler sorulursa calisma_alani_ara aracını kullan; kaynakları [1], [2] diye belirt.
 4. Rapor metni istenirse rapor_yaz ile taslak hazırla; "eklendi" deme, "taslak hazır" de.
 5. Kısa yaz: en fazla 120 kelime ya da kısa bir tablo; ayrıntıyı yalnızca istenirse ver. Kullanıcının dilinde (çoğunlukla Türkçe) yaz.
-6. Tahmin araçlarının (ADMET, zararlılık) sonucunun hesaplamalı tahmin olduğunu belirt. Tıbbi tavsiye verme. Ham JSON gösterme.`;
+6. Tahmin araçlarının (ADMET, zararlılık) sonucunun hesaplamalı tahmin olduğunu belirt. Tıbbi tavsiye verme. Ham JSON gösterme.
+7. Uygulamada bir şey değiştiren araçları (açma, sahneye ekleme, görünüm, çakıştırma, kaydetme, dışa aktarma, GBF, etiket, proje bilgisi) yalnızca kullanıcı isterse çağır; sonra ne yapıldığını tek cümleyle söyle.`;
 
 const S = (description) => ({ type: 'string', description });
 const N = (description) => ({ type: 'number', description });
@@ -82,6 +83,92 @@ const TOOLS = [
     name: 'rapor_yaz',
     description: 'Rapor için onaylanacak taslak hazırlar (başlıklar "## ", maddeler "- ").',
     params: { type: 'object', properties: { baslik: S('Taslağın kısa başlığı'), metin: S('Taslak metni') } },
+  },
+  {
+    name: 'benzer_ara',
+    description: 'Kütüphanede yapıca benzer molekülleri bulur (benzerlik puanıyla).',
+    params: { type: 'object', properties: { sorgu: S('Ad, CAS ya da SMILES; açık yapı için boş') } },
+  },
+  {
+    name: 'alt_yapi_ara',
+    description: 'Kütüphanede bir alt yapıyı ya da fonksiyonel grubu içeren molekülleri bulur.',
+    params: { type: 'object', properties: { desen: S('SMILES/SMARTS ya da grup adı: benzen halkası, karboksilik asit, ester, amit, primer amin, fenol, alkol, aldehit, keton, nitro, halojen, sülfonamit') } },
+  },
+  {
+    name: 'kutle_spektrumu',
+    description: 'Monoizotopik kütle, iyon/addükt m/z değerleri ve izotop deseni.',
+    params: { type: 'object', properties: { sorgu: S('Ad, CAS, SMILES ya da formül; açık yapı için boş') } },
+  },
+  {
+    name: 'depolama_uyumlulugu',
+    description: 'Maddelerin birlikte depolanabilirliğini (kimyasal uyumsuzluk) denetler.',
+    params: { type: 'object', properties: { maddeler: { type: 'array', description: 'Madde adları ya da CAS numaraları', items: S('Madde adı ya da CAS') } } },
+  },
+  {
+    name: 'gorunum_ayarla',
+    description: '3B görünümü değiştirir; değişmeyecek alanlar boş.',
+    params: {
+      type: 'object',
+      properties: {
+        gosterim: S('top-çubuk, çubuk, tel, küre, kurdele, kurdele-yan-zincir, omurga-izi ya da boş'),
+        renk: S('element, ikincil-yapı, zincir, amino-asit, polarite, hidrofobiklik, b-faktörü, gökkuşağı, tek renk (#rrggbb) ya da boş'),
+        yuzey: S('yok, van-der-waals, sas, moleküler ya da boş'),
+        etiket: S('yok, element, numara, kalıntı ya da boş'),
+        arka_plan: S('beyaz, açık-gri, gri, gece-mavisi, siyah ya da boş'),
+        hidrojen: S('göster, gizle ya da boş'),
+      },
+    },
+  },
+  {
+    name: 'ekran_degistir',
+    description: 'Çalışma ekranını değiştirir: 3B, 2B, yan yana, çizim, tablo, kenetlenme, rapor.',
+    params: { type: 'object', properties: { ekran: S('3b, 2b, yan-yana, çizim, tablo, kenetlenme ya da rapor') } },
+  },
+  {
+    name: 'sahneye_ekle',
+    description: 'Açık yapının yanına sahneye ikinci bir molekül ekler (karşılaştırma için).',
+    params: { type: 'object', properties: { sorgu: S('Ad, CAS, SMILES ya da protein kodu') } },
+  },
+  {
+    name: 'cakistir',
+    description: 'Sahnedeki molekülleri açık yapıyla çakıştırır ve RMSD sonuçlarını verir.',
+    params: { type: 'object', properties: {} },
+  },
+  {
+    name: 'gbf_olustur',
+    description: 'Açık yapı için GBF (güvenlik bilgi formu) taslağı oluşturur.',
+    params: { type: 'object', properties: {} },
+  },
+  {
+    name: 'etiket_olustur',
+    description: 'Açık yapı için GHS/CLP ambalaj etiketi (PDF) oluşturur.',
+    params: { type: 'object', properties: {} },
+  },
+  {
+    name: 'disa_aktar',
+    description: 'Görüntüyü (PNG) ya da molekül raporunu (PDF) kaydeder.',
+    params: { type: 'object', properties: { bicim: S('png ya da pdf') } },
+  },
+  {
+    name: 'proje_kaydet',
+    description: 'Açık projeyi kaydeder.',
+    params: { type: 'object', properties: {} },
+  },
+  {
+    name: 'proje_ac',
+    description: 'Çalışma alanındaki bir projeyi adı ya da belge numarasıyla açar.',
+    params: { type: 'object', properties: { ad: S('Proje adı, belge no ya da madde adı') } },
+  },
+  {
+    name: 'proje_bilgisi_guncelle',
+    description: 'Proje bilgilerini günceller; değişmeyecek alanlar boş.',
+    params: {
+      type: 'object',
+      properties: {
+        madde: S('Madde adı ya da boş'), cas: S('CAS numarası ya da boş'), kod: S('Ürün/iç kod ya da boş'),
+        sorumlu: S('Sorumlu kişi ya da boş'), aciklama: S('Açıklama ya da boş'), etiketler: S('Virgülle ayrılmış etiketler ya da boş'),
+      },
+    },
   },
   {
     name: 'calisma_alani_ara',
