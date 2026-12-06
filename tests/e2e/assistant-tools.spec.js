@@ -178,6 +178,119 @@ describe('Mol araçları', { timeout: 600000 }, () => {
     }, id, { timeout: 30000 });
   });
 
+  it('toplu_guvenlik: birden çok madde tek özette', async () => {
+    await ctx.win.waitForFunction(() => !!window.M3D.Safety, null, { timeout: 60000 });
+    const r = await call('toplu_guvenlik', { maddeler: ['hidrojen peroksit', '702', '180', 'yokboylebirmadde'] });
+    assert.equal(r.madde_sayisi, 4, JSON.stringify(r));
+    assert.ok(r.kaydi_bulunan >= 2 && r.ozet.every((x) => x.madde && x.uyari && x.h), JSON.stringify(r));
+    assert.ok(r.ozet.some((x) => /^Hidrojen peroksit/i.test(x.madde) && /GHS0[35]/.test(x.isaretler)), JSON.stringify(r.ozet));
+    assert.deepEqual(r.kaydi_olmayan, ['yokboylebirmadde']);
+    assert.ok((await call('toplu_guvenlik', { maddeler: [] })).hata);
+  });
+
+  it('ozellige_gore_ara: aralık + alt yapı, kütleye göre sıralı', async () => {
+    const r = await call('ozellige_gore_ara', { kutle_min: '100', kutle_max: '200', logp_min: '', logp_max: '3', tpsa_max: '', hbd_max: '', hba_max: '', alt_yapi: 'karboksilik asit', en_fazla: '8' });
+    assert.ok(r.eslesen > 0 && r.taranan > 1000, JSON.stringify(r).slice(0, 400));
+    assert.ok(r.sonuclar.length > 0 && r.sonuclar.length <= 8);
+    for (const h of r.sonuclar) assert.ok(h.kutle >= 100 && h.kutle <= 200 && h.logP <= 3, JSON.stringify(h));
+    for (let i = 1; i < r.sonuclar.length; i++) assert.ok(r.sonuclar[i].kutle >= r.sonuclar[i - 1].kutle);
+    assert.ok(r.olcutler.some((x) => /alt yapı/.test(x)));
+    const all = await call('ozellige_gore_ara', { kutle_min: '100', kutle_max: '200' });
+    assert.ok(all.eslesen > r.eslesen, `${all.eslesen} > ${r.eslesen}`);
+    assert.ok((await call('ozellige_gore_ara', {})).hata);
+  });
+
+  it('calisma_alani_ozeti: projeler, durumlar, son değişenler', async () => {
+    const r = await call('calisma_alani_ozeti', { gun: '' });
+    assert.ok(r.toplam_proje >= 1, JSON.stringify(r));
+    assert.ok(r.durumlar && Object.values(r.durumlar).reduce((a, b) => a + b, 0) === r.toplam_proje);
+    assert.ok(r.son_7_gunde_degisen >= 1 && r.son_degisenler.length >= 1, JSON.stringify(r));
+  });
+
+  it('rapor_alanlari + rapor_alanlarini_doldur: yer tutucular ve boş bilgi hücreleri', async () => {
+    const { win } = ctx;
+    const r0 = await call('rapor_olustur', { sablon: 'analiz' });
+    assert.ok(r0.olusturuldu, JSON.stringify(r0));
+    const f = await call('rapor_alanlari');
+    assert.ok(f.alan_sayisi >= 6, JSON.stringify(f).slice(0, 500));
+    const ph = f.alanlar.find((x) => x.tur === 'yer_tutucu' && /Amaç/.test(x.bolum));
+    const cell = f.alanlar.find((x) => x.tur === 'bos_hucre' && /Numune adı/.test(x.etiket || ''));
+    assert.ok(ph && cell, JSON.stringify(f.alanlar).slice(0, 600));
+    const d = await call('rapor_alanlarini_doldur', { alanlar: [{ no: ph.no, metin: 'Kafein saflık analizi.' }, { no: cell.no, metin: 'KF-001' }, { no: 9999, metin: 'x' }, { no: 1, metin: '' }] });
+    assert.equal(d.doldurulan, 2, JSON.stringify(d));
+    const txt = await win.$eval('#rp-editor', (e) => e.textContent);
+    assert.match(txt, /Kafein saflık analizi\./);
+    assert.doesNotMatch(txt, /Analizin amacını/);
+    assert.equal(await win.evaluate(() => [...document.querySelectorAll('#rp-editor th')].find((t) => /Numune adı/.test(t.textContent)).nextElementSibling.textContent), 'KF-001');
+    assert.equal((await call('rapor_alanlari')).alan_sayisi, f.alan_sayisi - 2);
+    assert.ok((await call('rapor_alanlarini_doldur', { alanlar: [] })).hata);
+  });
+
+  it('Rapor şeridindeki Mol: paragraf düzeltilir (Değiştir), özet altına eklenir', async () => {
+    const { win } = ctx;
+    await win.evaluate(() => {
+      window.M3D.Mol.rewrite = async ({ task, text, onText }) => {
+        if (onText) onText('…');
+        await new Promise((r) => setTimeout(r, 50));
+        return task === 'summary' ? 'Kısa özet.\n\nİkinci paragraf.' : `${text} (düzeltildi)`;
+      };
+    });
+    const caret = () => win.evaluate(() => {
+      const ed = document.querySelector('#rp-editor');
+      const p = [...ed.querySelectorAll('p')].find((x) => x.textContent.includes('Kafein saflık analizi.'));
+      const r = document.createRange();
+      r.setStart(p.firstChild, 3);
+      r.collapse(true);
+      ed.focus();
+      const s = getSelection();
+      s.removeAllRanges();
+      s.addRange(r);
+    });
+    await caret();
+    await win.waitForTimeout(100);
+    await win.click('#rp-tabs [data-tab="mol"]');
+    await win.click('#rp-panel [data-cmd="mol:fix"]');
+    await win.waitForFunction(() => !document.querySelector('#rp-molbox').hidden && !document.querySelector('#rp-molbox-replace').disabled);
+    assert.equal(await win.$eval('#rp-molbox-text', (e) => e.textContent), 'Kafein saflık analizi. (düzeltildi)');
+    await win.click('#rp-molbox-replace');
+    assert.equal(await win.$eval('#rp-molbox', (e) => e.hidden), true);
+    assert.equal(await win.evaluate(() => [...document.querySelectorAll('#rp-editor p')].filter((p) => p.textContent === 'Kafein saflık analizi. (düzeltildi)').length), 1);
+    // Özet: imlecin paragrafının altına iki paragraf
+    await win.evaluate(() => {
+      const ed = document.querySelector('#rp-editor');
+      const p = [...ed.querySelectorAll('p')].find((x) => x.textContent.includes('(düzeltildi)'));
+      const r = document.createRange();
+      r.setStart(p.firstChild, 1);
+      r.collapse(true);
+      ed.focus();
+      getSelection().removeAllRanges();
+      getSelection().addRange(r);
+    });
+    await win.waitForTimeout(100);
+    await win.click('#rp-panel [data-cmd="mol:summary"]');
+    await win.waitForFunction(() => !document.querySelector('#rp-molbox-below').disabled);
+    await win.click('#rp-molbox-below');
+    const next = await win.evaluate(() => {
+      const p = [...document.querySelectorAll('#rp-editor p')].find((x) => x.textContent.includes('(düzeltildi)'));
+      return [p.nextElementSibling.textContent, p.nextElementSibling.nextElementSibling.textContent];
+    });
+    assert.deepEqual(next, ['Kısa özet.', 'İkinci paragraf.']);
+    // Hata kutuda gösterilir; boş imleçte uyarı verilir
+    await win.evaluate(() => { window.M3D.Mol.rewrite = async () => { throw new Error('Mol henüz kurulu değil.'); }; });
+    await win.click('#rp-panel [data-cmd="mol:short"]');
+    await win.waitForFunction(() => document.querySelector('#rp-molbox-text').classList.contains('is-error'));
+    assert.match(await win.$eval('#rp-molbox-text', (e) => e.textContent), /kurulu değil/);
+    await win.click('#rp-molbox-close');
+    assert.equal(await win.$eval('#rp-molbox', (e) => e.hidden), true);
+    await call('ekran_degistir', { ekran: '3b' });
+  });
+
+  it('quickActions: bağlama göre öneriler', async () => {
+    const q = await ctx.win.evaluate(() => window.M3D.assistTools.quickActions());
+    assert.ok(Array.isArray(q) && q.length >= 3 && q.length <= 5, JSON.stringify(q));
+    assert.ok(q.some((x) => /rapor/i.test(x)), JSON.stringify(q));
+  });
+
   it('protein_analiz: miyoglobin, HEM cebi', async () => {
     await call('molekul_ac', { sorgu: 'pdb:1MBN' });
     await ctx.win.waitForFunction(() => document.title.includes('1MBN') || /miyoglobin/i.test(document.title), null, { timeout: 60000 }).catch(() => {});

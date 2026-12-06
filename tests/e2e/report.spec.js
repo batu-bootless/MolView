@@ -143,7 +143,7 @@ describe('Raporlar: galeri, şerit ve proje altında kaydetme', { timeout: 90000
     await win.waitForFunction(() => document.querySelector('#rp-editor h1')?.textContent === 'Analiz Raporu', null, { timeout: 30000 });
     assert.equal(await win.inputValue('#rp-name'), 'Analiz raporu');
     const tabs = await win.$$eval('#rp-tabs .rp-tab:not([hidden])', (b) => b.map((x) => x.textContent));
-    assert.deepEqual(tabs, ['Dosya', 'Giriş', 'Ekle', 'Tablo', 'Düzen', 'Görünüm']);
+    assert.deepEqual(tabs, ['Dosya', 'Giriş', 'Ekle', 'Tablo', 'Düzen', 'Mol', 'Görünüm']);
     // Giriş sekmesi zengin araçlar taşır
     await win.click('#rp-tabs [data-tab="home"]');
     for (const c of ['bold', 'italic', 'underline', 'strikeThrough', 'subscript', 'superscript', 'alignCenter', 'alignJustify', 'insertOrderedList', 'indent', 'painter', 'clear', 'find', 'replace', 'undo', 'redo']) {
@@ -431,7 +431,7 @@ describe('Raporlar: galeri, şerit ve proje altında kaydetme', { timeout: 90000
     await win.click('[data-tpl="analiz"] .rp-card-page');
     await win.waitForFunction(() => document.querySelector('#rp-editor h1')?.textContent === 'Analysis Report', null, { timeout: 30000 });
     const tabs = await win.$$eval('#rp-tabs .rp-tab:not([hidden])', (b) => b.map((x) => x.textContent));
-    assert.deepEqual(tabs, ['File', 'Home', 'Insert', 'Table', 'Layout', 'View']);
+    assert.deepEqual(tabs, ['File', 'Home', 'Insert', 'Table', 'Layout', 'Mol', 'View']);
     assert.equal(await win.textContent('#rp-save'), 'Save');
     assert.equal(await win.textContent('#rp-back'), '‹ Reports');
     assert.match(await win.textContent('#rp-status'), /words/);

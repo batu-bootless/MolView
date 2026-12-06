@@ -3202,12 +3202,131 @@
         return { olusturuldu: r ? r.name : sablon, not: 'Rapor düzenleyicide açıldı; doldurulacak alanları kullanıcı tamamlar.' };
       },
 
+      async rapor_alanlari() {
+        if (!M3D.Report || !M3D.Report.fields) return { hata: 'Rapor modülü yüklenemedi.' };
+        if (!M3D.Report.count()) return { sonuc: 'Projede rapor yok; önce rapor_olustur ile bir rapor açın.' };
+        if (!M3D.Report.isEditing()) { showReports('latest'); await new Promise((r) => requestAnimationFrame(() => r())); }
+        const cur = M3D.Report.current();
+        const list = M3D.Report.fields();
+        if (!list.length) return { rapor: cur ? cur.name : '', sonuc: 'Bu raporda doldurulacak köşeli parantezli alan ya da boş bilgi hücresi yok.' };
+        return { rapor: cur ? cur.name : '', alan_sayisi: list.length, alanlar: list.slice(0, 60), not: 'Doldurmak için rapor_alanlarini_doldur aracına {no, metin} listesi ver; bilinmeyen alanları atla.' };
+      },
+
+      async rapor_alanlarini_doldur({ alanlar } = {}) {
+        if (!M3D.Report || !M3D.Report.fillFields) return { hata: 'Rapor modülü yüklenemedi.' };
+        const list = Array.isArray(alanlar) ? alanlar.slice(0, 120) : [];
+        if (!list.length) return { hata: 'Doldurulacak alan listesi boş.' };
+        if (!M3D.Report.isEditing()) { showReports('latest'); await new Promise((r) => requestAnimationFrame(() => r())); }
+        const cur = M3D.Report.current();
+        if (cur && cur.status && cur.status !== 'taslak') return { hata: 'Rapor taslak değil (incelemede ya da onaylı); alanlar değiştirilemez.' };
+        const r = M3D.Report.fillFields(list);
+        return { rapor: cur ? cur.name : '', doldurulan: r.filled, kalan: r.left, not: r.filled ? 'Değişiklikler düzenleyicide; kullanıcı gözden geçirip kaydeder.' : 'Hiçbir alan doldurulmadı (numaralar geçersiz ya da metinler boş).' };
+      },
+
+      async toplu_guvenlik({ maddeler } = {}) {
+        const S = M3D.Safety;
+        if (!S) return { hata: 'Güvenlik verisi henüz yüklenmedi; birkaç saniye sonra yeniden deneyin.' };
+        const list = toList(maddeler).slice(0, 30);
+        if (!list.length) return { hata: 'Madde listesi boş.' };
+        const rows = [];
+        const missing = [];
+        for (const q of list) {
+          const c = await cidOf(q);
+          const row = c && c.cid ? await safetyOf(c.cid) : null;
+          if (!row) { missing.push(q); continue; }
+          const flags = [row.svhc ? 'SVHC' : '', row.rest ? 'Ek XVII' : '', (row.h || []).some((h) => /^H3[456]0/.test(h)) ? 'KMÜT' : ''].filter(Boolean);
+          rows.push({
+            madde: c.name || q,
+            uyari: S.signal(row.sig) || 'yok',
+            isaretler: (row.pic || []).join(' ') || '—',
+            h: (row.h || []).slice(0, 12).join(' ') || '—',
+            ...(flags.length ? { dikkat: flags.join(', ') } : {}),
+            ...(row.un ? { un: `UN ${row.un}` } : {}),
+          });
+        }
+        const tehlike = rows.filter((r) => r.uyari === 'Tehlike').length;
+        return {
+          madde_sayisi: list.length, kaydi_bulunan: rows.length, tehlike_uyarili: tehlike,
+          ozet: rows,
+          ...(missing.length ? { kaydi_olmayan: missing } : {}),
+          not: 'Ayrıntı için guvenlik_bilgisi, birlikte depolama için depolama_uyumlulugu kullanılabilir.',
+        };
+      },
+
+      async ozellige_gore_ara(a = {}) {
+        const crit = { mwMin: a.kutle_min, mwMax: a.kutle_max, logpMin: a.logp_min, logpMax: a.logp_max, tpsaMax: a.tpsa_max, hbdMax: a.hbd_max, hbaMax: a.hba_max };
+        const num = (v) => v !== '' && v != null && Number.isFinite(Number(v));
+        const sub0 = String(a.alt_yapi || '').trim();
+        if (!Object.values(crit).some(num) && !sub0) return { hata: 'En az bir ölçüt verin (kütle, logP, TPSA, H-bağı sayıları ya da alt yapı).' };
+        const sub = sub0 ? (GROUPS.get(key(sub0)) || GROUPS.get(key(sub0).replace(/-(grubu|halkasi)$/, '')) || sub0) : '';
+        setBusy(true, 'Kütüphane taranıyor…');
+        let r;
+        try { r = await needEngine().propSearch(crit, { sub, max: Math.max(1, Math.min(25, Number(a.en_fazla) || 12)) }); } finally { setBusy(false); }
+        const used = [
+          num(a.kutle_min) || num(a.kutle_max) ? `kütle ${num(a.kutle_min) ? a.kutle_min : '…'}–${num(a.kutle_max) ? a.kutle_max : '…'} g/mol` : '',
+          num(a.logp_min) || num(a.logp_max) ? `logP ${num(a.logp_min) ? a.logp_min : '…'}–${num(a.logp_max) ? a.logp_max : '…'}` : '',
+          num(a.tpsa_max) ? `TPSA ≤ ${a.tpsa_max} Å²` : '', num(a.hbd_max) ? `H-verici ≤ ${a.hbd_max}` : '', num(a.hba_max) ? `H-alıcı ≤ ${a.hba_max}` : '',
+          sub0 ? `alt yapı: ${sub0}` : '',
+        ].filter(Boolean);
+        return {
+          olcutler: used, taranan: r.size, eslesen: r.total,
+          sonuclar: r.hits.map((h) => ({ ad: libName(h.key), kutle: h.mw, logP: h.logP, tpsa: h.tpsa, hbd: h.hbd, hba: h.hba })),
+          ...(r.total ? {} : { sonuc: 'Ölçütlere uyan molekül yok; aralıkları genişletmeyi deneyin.' }),
+          not: 'Temel kütüphanede tarandı; sonuçlar kütleye göre artan sırada.',
+        };
+      },
+
+      async calisma_alani_ozeti({ gun } = {}) {
+        if (!desktop || !desktop.workspace) return { hata: 'Çalışma alanı bu sürümde kullanılamıyor.' };
+        let list = [];
+        try { list = await desktop.workspace.list(); } catch { list = []; }
+        if (!list.length) return { sonuc: 'Çalışma alanında proje yok ya da çalışma alanı seçilmedi.' };
+        const days = Math.max(1, Math.min(365, Math.round(Number(gun) || 7)));
+        const since = Date.now() - days * 864e5;
+        const t = (r) => new Date(r.modified || 0).getTime() || 0;
+        const st = (r) => (r.meta && r.meta.status) || 'taslak';
+        const label = { taslak: 'taslak', incelemede: 'incelemede', onaylandı: 'onaylandı', arşiv: 'arşiv' };
+        const counts = {};
+        for (const r of list) counts[label[st(r)] || st(r)] = (counts[label[st(r)] || st(r)] || 0) + 1;
+        const line = (r) => `${r.docNo ? `${r.docNo} · ` : ''}${r.name}${r.folder ? ` (${r.folder})` : ''}`;
+        const recent = list.filter((r) => t(r) >= since).sort((a, b) => t(b) - t(a));
+        const review = list.filter((r) => st(r) === 'incelemede');
+        const day = (r) => new Date(t(r)).toLocaleDateString('tr-TR');
+        return {
+          toplam_proje: list.length,
+          durumlar: counts,
+          toplam_rapor: list.reduce((s, r) => s + (r.reportCount || 0), 0),
+          [`son_${days}_gunde_degisen`]: recent.length,
+          son_degisenler: recent.slice(0, 15).map((r) => `${line(r)} — ${day(r)}${r.reportCount ? `, ${r.reportCount} rapor` : ''}`),
+          ...(review.length ? { incelemede_bekleyen: review.slice(0, 15).map(line) } : {}),
+          raporsuz_proje: list.filter((r) => !r.reportCount).length,
+        };
+      },
+
       // Onaylanan taslağı rapora ekle (asistan panelindeki "Rapora ekle" düğmesi)
       async insertDraft(html) {
         if (!M3D.Report) return false;
         showReports('latest');
         await new Promise((r) => requestAnimationFrame(() => r()));
         return M3D.Report.insertDraft(html);
+      },
+      // Mol penceresindeki öneri düğmeleri: açık yapıya, raporlara ve çalışma alanına göre
+      quickActions() {
+        const out = [];
+        const reps = M3D.Report && M3D.Report.count ? M3D.Report.count() : 0;
+        if (current && current.info.isMacro) {
+          out.push('Bu proteinin bağlanma ceplerini ve ligandlarını incele');
+        } else if (current) {
+          out.push('Açık yapının tehlike ifadelerini ve işaretlerini özetle');
+          out.push('Bu moleküle benzeyen 5 maddeyi bul ve güvenlik özetlerini karşılaştır');
+        } else {
+          out.push('Kütlesi 150–300 g/mol, logP 1–3 arası ve karboksilik asit grubu taşıyan molekülleri bul');
+        }
+        if (reps) out.push('Açık raporun boş alanlarını projedeki verilerle doldur');
+        else if (current && !current.info.isMacro) out.push('Analiz raporu oluştur ve boş alanlarını doldur');
+        if (desktop && desktop.workspace) out.push('Çalışma alanında son 7 günde neler değişti, incelemede bekleyen ne var?');
+        out.push('Aseton, etanol, hidrojen peroksit ve sülfürik asit için toplu güvenlik özeti çıkar; birlikte depolanabilirler mi?');
+        return out.slice(0, 5);
       },
       // Kullanıcı iletisine eklenen kısa bağlam (her turda)
       contextLine() {

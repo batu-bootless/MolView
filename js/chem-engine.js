@@ -20,7 +20,7 @@
   'use strict';
   const M3D = (root.M3D = root.M3D || {});
 
-  const TIMEOUT = { to3D: 60000, substructure: 90000, similar: 90000, identify: 120000, xlFind: 120000, xlSmiles: 60000, profileBatch: 120000, warm: 90000, ligandPdbqt: 60000, receptorPdbqt: 60000 };
+  const TIMEOUT = { to3D: 60000, substructure: 90000, similar: 90000, propSearch: 120000, identify: 120000, xlFind: 120000, xlSmiles: 60000, profileBatch: 120000, warm: 90000, ligandPdbqt: 60000, receptorPdbqt: 60000 };
   let worker = null;
   let seq = 0;
   const pending = new Map();
@@ -85,6 +85,7 @@
     predict: (input) => call('predict', { input }),
     substructure: (query, max = 300) => call('substructure', { query, max }),
     similar: (input, { top = 20, min = 0.3 } = {}) => call('similar', { input, top, min }),
+    propSearch: (crit, { sub = '', max = 20 } = {}) => call('propSearch', { crit, sub, max }),
     matchAtoms: (molblock, query) => call('matchAtoms', { molblock, query }),
     identify: (input) => call('identify', { input }),
     canonical: (input) => call('canonical', { input }),

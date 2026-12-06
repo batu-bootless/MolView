@@ -14,7 +14,8 @@ Kurallar:
 4. Rapor metni istenirse rapor_yaz ile taslak hazırla; "eklendi" deme, "taslak hazır" de.
 5. Kısa yaz: en fazla 120 kelime ya da kısa bir tablo; ayrıntıyı yalnızca istenirse ver. Kullanıcının dilinde (çoğunlukla Türkçe) yaz.
 6. Tahmin araçlarının (ADMET, zararlılık) sonucunun hesaplamalı tahmin olduğunu belirt. Tıbbi tavsiye verme. Ham JSON gösterme.
-7. Uygulamada bir şey değiştiren araçları (açma, sahneye ekleme, görünüm, çakıştırma, kaydetme, dışa aktarma, GBF, etiket, proje bilgisi) yalnızca kullanıcı isterse çağır; sonra ne yapıldığını tek cümleyle söyle.`;
+7. Uygulamada bir şey değiştiren araçları (açma, sahneye ekleme, görünüm, çakıştırma, kaydetme, dışa aktarma, GBF, etiket, proje bilgisi, rapor alanı doldurma) yalnızca kullanıcı isterse çağır; sonra ne yapıldığını tek cümleyle söyle.
+8. Çok adımlı bir istekte (ör. "benzerlerini bul, güvenliklerini karşılaştır, rapor taslağı yaz") adımları sırayla araçlarla yap; her adımın sonucunu sonrakinde kullan. Birden çok madde için toplu_guvenlik, ölçüte göre molekül için ozellige_gore_ara kullan. Sonunda yapılanları ve bulguları kısaca özetle.`;
 
 const S = (description) => ({ type: 'string', description });
 const N = (description) => ({ type: 'number', description });
@@ -232,6 +233,53 @@ const TOOLS = [
     params: { type: 'object', properties: { sablon: S('analiz, ar-ge, kalite-kontrol, mevzuat ya da boş') } },
   },
   {
+    name: 'rapor_alanlari',
+    description: 'Açık rapordaki doldurulacak alanları ([…] yer tutucuları, boş bilgi hücreleri) numaralı listeler.',
+    params: { type: 'object', properties: {} },
+  },
+  {
+    name: 'rapor_alanlarini_doldur',
+    description: 'rapor_alanlari numaralarıyla rapor alanlarını doldurur; bilinmeyen alanı atla.',
+    params: {
+      type: 'object',
+      properties: {
+        alanlar: {
+          type: 'array',
+          description: 'Doldurulacak alanlar',
+          items: { type: 'object', properties: { no: N('Alan numarası'), metin: S('Alana yazılacak metin') } },
+        },
+      },
+    },
+  },
+  {
+    name: 'toplu_guvenlik',
+    description: 'Birden çok madde için kısa güvenlik özeti: uyarı kelimesi, işaretler, H kodları, SVHC/KMÜT, UN.',
+    params: { type: 'object', properties: { maddeler: { type: 'array', description: 'Madde adları ya da CAS numaraları', items: S('Madde adı ya da CAS') } } },
+  },
+  {
+    name: 'ozellige_gore_ara',
+    description: 'Kütüphanede özellik aralığına (kütle, logP, TPSA, H-bağı) ve isteğe bağlı alt yapıya göre molekül bulur; boş alanlar ölçüt değil.',
+    params: {
+      type: 'object',
+      properties: {
+        kutle_min: S('En az mol kütlesi (g/mol) ya da boş'),
+        kutle_max: S('En çok mol kütlesi (g/mol) ya da boş'),
+        logp_min: S('En az logP ya da boş'),
+        logp_max: S('En çok logP ya da boş'),
+        tpsa_max: S('En çok TPSA (Å²) ya da boş'),
+        hbd_max: S('En çok H-bağı verici ya da boş'),
+        hba_max: S('En çok H-bağı alıcı ya da boş'),
+        alt_yapi: S('Grup adı (ör. karboksilik asit, benzen), SMARTS ya da boş'),
+        en_fazla: S('Gösterilecek sonuç sayısı (en çok 25) ya da boş'),
+      },
+    },
+  },
+  {
+    name: 'calisma_alani_ozeti',
+    description: 'Çalışma alanı özeti: son N günde değişen projeler, durum sayıları, incelemede bekleyenler, rapor sayıları.',
+    params: { type: 'object', properties: { gun: S('Kaç günlük değişiklik (varsayılan 7) ya da boş') } },
+  },
+  {
     name: 'calisma_alani_ara',
     description: 'Çalışma alanı raporları ve notlarında kaynaklı arama.',
     params: { type: 'object', properties: { sorgu: S('Aranacak konu ya da anahtar sözcükler') } },
@@ -246,6 +294,7 @@ const LITE = new Set([
   'acik_yapi', 'molekul_ara', 'molekul_ac', 'ozellik_hesapla', 'admet_tahmin', 'guvenlik_bilgisi', 'karisim_siniflandir',
   'cozelti_hazirla', 'seyreltme', 'rapor_oku', 'rapor_yaz', 'calisma_alani_ara', 'benzer_ara', 'kutle_spektrumu',
   'depolama_uyumlulugu', 'gorunum_ayarla', 'sahneye_ekle', 'gbf_olustur', 'proje_kaydet', 'derisim_cevir',
+  'toplu_guvenlik', 'rapor_alanlari', 'rapor_alanlarini_doldur',
 ]);
 const toolsFor = (contextSize) => (Number(contextSize) >= 12288 ? TOOLS : TOOLS.filter((t) => LITE.has(t.name)));
 

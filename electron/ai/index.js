@@ -742,7 +742,7 @@ function register({ ipcMain, app, utilityProcess, net, dialog, shell, safeStorag
 
   // conv + past: sohbet kimliği ve önceki turlar ({role,text}); motor kendi geçmişi farklıysa (eski sohbet
   // açıldı, yanıt yeniden üretildi, motor boşta kapanıp yeniden açıldı) bunlarla eşitler
-  ipcMain.handle('ai:chat', async (_e, { id, text, context, mode, conv, past }) => {
+  ipcMain.handle('ai:chat', async (_e, { id, text, context, mode, conv, past, maxTokens }) => {
     const pastList = Array.isArray(past) ? past.slice(-60).map((x) => ({ role: x && x.role === 'bot' ? 'bot' : 'user', text: String((x && x.text) || '').slice(0, 8000) })) : null;
     if (onlineOn()) {
       const s = getSettings();
@@ -759,7 +759,7 @@ function register({ ipcMain, app, utilityProcess, net, dialog, shell, safeStorag
       system: SYSTEM,
       tools: toolsFor((chosenTier() || {}).ctx),
       mode: m,
-      maxTokens: m === 'derin' ? 3000 : 1200,
+      maxTokens: Number(maxTokens) > 0 ? Math.min(4000, Math.max(256, Math.round(Number(maxTokens)))) : (m === 'derin' ? 3000 : 1200),
       conv: typeof conv === 'string' ? conv : '',
       past: pastList,
     });

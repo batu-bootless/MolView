@@ -42,6 +42,23 @@ describe('Kimya motoru çekirdeği', { timeout: 180000 }, () => {
     index = Core.buildIndex(RD, items);
   });
 
+  it('özelliğe göre arama: tablo kurulur, aralık + alt yapı süzülür, kütleye göre sıralanır', () => {
+    const items = [['ethanol', 'CCO'], ['acetic acid', 'CC(=O)O'], ['benzoic acid', 'OC(=O)c1ccccc1'], ['ibuprofen', 'CC(C)Cc1ccc(cc1)C(C)C(=O)O'], ['bad', 'not-a-smiles'], ['benzene', 'c1ccccc1']];
+    const t = Core.buildPropTable(RD, items);
+    assert.equal(t.size, 5);
+    assert.deepEqual(t.keys, ['ethanol', 'acetic acid', 'benzoic acid', 'ibuprofen', 'benzene']);
+    const a = Core.propFilter(t, { mwMin: 50, mwMax: 150 });
+    assert.deepEqual(a.hits.map((h) => h.key), ['acetic acid', 'benzene', 'benzoic acid']);
+    assert.ok(Math.abs(a.hits[0].mw - 60.05) < 0.01);
+    // boş ölçüt yok sayılır; alt yapı kesişimi allow ile
+    const acids = new Set(Core.substructure(RD, Core.buildIndex(RD, items), 'C(=O)[OH]', { max: 99 }).hits.map((h) => h.key));
+    const b = Core.propFilter(t, { mwMin: '', mwMax: 250, hbdMax: '1' }, { allow: acids });
+    assert.deepEqual(b.hits.map((h) => h.key), ['acetic acid', 'benzoic acid', 'ibuprofen']);
+    assert.equal(Core.propFilter(t, { logpMax: 1 }).hits.every((h) => h.logP <= 1), true);
+    assert.equal(Core.propFilter(t, {}, { max: 2 }).hits.length, 2);
+    assert.equal(Core.propFilter(t, {}).total, 5);
+  });
+
   it('SMILES dizini kütüphanedeki küçük moleküllerin neredeyse tamamını kapsar', () => {
     assert.ok(index.size > 9000, `dizin: ${index.size}`);
   });

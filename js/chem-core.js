@@ -657,7 +657,61 @@
     }
   }
 
-  const ChemCore = { isMolblock, to3D, rdMol, descriptors, depict2D, queryMol, buildIndex, buildIndexChunked, identify, canonical, tanimoto, tanimotoBytes, substructure, similar, xlSubstructure, xlSimilar, matchAtoms, mcsMap, compileSmarts, profile, qedScore, aquaticAcute, predictHazard, GENOTOX_ALERTS, FP_BYTES };
+  /* ---------- Özelliğe göre arama (temel kütüphane) ---------- */
+  // Her molekül için bir kez: kütle, logP, TPSA, H-bağı verici/alıcı, dönebilen bağ (sütunlu diziler)
+  function buildPropTable(RD, items) {
+    const n = items.length;
+    const t = { keys: [], size: 0, mw: new Float32Array(n), logP: new Float32Array(n), tpsa: new Float32Array(n), hbd: new Uint8Array(n), hba: new Uint8Array(n), rot: new Uint8Array(n) };
+    for (const [key, smiles] of items) {
+      const m = rdMol(RD, smiles);
+      if (!m) continue;
+      try {
+        const d = JSON.parse(m.get_descriptors());
+        const k = t.size;
+        t.keys.push(key);
+        t.mw[k] = d.amw;
+        t.logP[k] = d.CrippenClogP;
+        t.tpsa[k] = d.tpsa;
+        t.hbd[k] = Math.min(255, d.NumHBD);
+        t.hba[k] = Math.min(255, d.NumHBA);
+        t.rot[k] = Math.min(255, d.NumRotatableBonds);
+        t.size++;
+      } catch {
+        /* tanımlayıcı hesaplanamadı */
+      } finally {
+        m.delete();
+      }
+    }
+    return t;
+  }
+  // c: { mwMin, mwMax, logpMin, logpMax, tpsaMin, tpsaMax, hbdMax, hbaMax, rotMax } — boş/geçersiz sınır yok sayılır.
+  // allow: yalnız bu anahtarlar (alt yapı kesişimi). Sonuçlar kütleye göre artan sırada.
+  function propFilter(t, c = {}, { allow = null, max = 20 } = {}) {
+    const lim = (v) => (v === '' || v == null || !Number.isFinite(Number(v)) ? null : Number(v));
+    const R = [
+      ['mw', lim(c.mwMin), lim(c.mwMax)], ['logP', lim(c.logpMin), lim(c.logpMax)], ['tpsa', lim(c.tpsaMin), lim(c.tpsaMax)],
+      ['hbd', null, lim(c.hbdMax)], ['hba', null, lim(c.hbaMax)], ['rot', null, lim(c.rotMax)],
+    ].filter((r) => r[1] != null || r[2] != null);
+    const idx = [];
+    for (let i = 0; i < t.size; i++) {
+      if (allow && !allow.has(t.keys[i])) continue;
+      let ok = true;
+      for (const [f, lo, hi] of R) {
+        const v = t[f][i];
+        if ((lo != null && v < lo) || (hi != null && v > hi)) { ok = false; break; }
+      }
+      if (ok) idx.push(i);
+    }
+    idx.sort((a, b) => t.mw[a] - t.mw[b]);
+    const lim2 = Math.max(1, Math.min(200, Number(max) || 20));
+    return {
+      total: idx.length,
+      criteria: R.length,
+      hits: idx.slice(0, lim2).map((i) => ({ key: t.keys[i], mw: round(t.mw[i], 2), logP: round(t.logP[i], 2), tpsa: round(t.tpsa[i], 1), hbd: t.hbd[i], hba: t.hba[i], rot: t.rot[i] })),
+    };
+  }
+
+  const ChemCore = { isMolblock, to3D, rdMol, descriptors, depict2D, queryMol, buildIndex, buildIndexChunked, identify, canonical, tanimoto, tanimotoBytes, substructure, similar, xlSubstructure, xlSimilar, matchAtoms, mcsMap, compileSmarts, profile, qedScore, aquaticAcute, predictHazard, buildPropTable, propFilter, GENOTOX_ALERTS, FP_BYTES };
   root.ChemCore = ChemCore;
   if (typeof module !== 'undefined' && module.exports) module.exports = ChemCore;
 })(typeof self !== 'undefined' ? self : globalThis);

@@ -42,6 +42,7 @@
     'Moleküller karşılaştırılıyor': 'Comparing molecules', 'Derişim çevriliyor': 'Converting concentration', 'Kuantum hesap yapılıyor': 'Running quantum calculation',
     'Kristal yapısı getiriliyor': 'Fetching crystal structure', 'Protein inceleniyor': 'Analysing protein', 'Tabloya ekleniyor': 'Adding to table',
     'Karışım GBF taslağı hazırlanıyor': 'Preparing mixture SDS draft', 'Not ekleniyor': 'Adding note', 'Rapor oluşturuluyor': 'Creating report',
+    'Rapor alanları okunuyor': 'Reading report fields', 'Rapor alanları dolduruluyor': 'Filling report fields', 'Toplu güvenlik özeti çıkarılıyor': 'Building batch safety summary', 'Özelliğe göre aranıyor': 'Searching by properties', 'Çalışma alanı özetleniyor': 'Summarising workspace', 'Sohbeti rapora aktar': 'Send chat to report',
     'Rapor okunuyor': 'Reading report', 'Rapor taslağı hazırlanıyor': 'Preparing report draft', 'Çalışma alanında aranıyor': 'Searching the workspace',
     'Yerel asistanı kurun': 'Set up the local assistant',
     'Asistan tamamen bu bilgisayarda, internetsiz çalışır; sorularınız ve belgeleriniz dışarı gönderilmez. Yalnızca bir kez bir model dosyası gerekir.':

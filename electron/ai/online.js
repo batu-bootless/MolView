@@ -15,7 +15,7 @@ const MODELS = {
   // Derin düşünme: daha büyük, akıl yürüten modeller
   derin: ['moonshotai/kimi-k3.1-pro', 'nvidia/nemotron-3-ultra-550b-a55b', 'mistralai/mistral-large-4-1t-a52b', 'z-ai/glm-5.3-flash'],
 };
-const MAX_TURNS = 12; // tek soruda en fazla araç turu
+const MAX_TURNS = 16; // tek soruda en fazla araç turu (çok adımlı görevler)
 const IDLE_MS = 120000; // bu süre hiç veri gelmezse istek kesilir
 
 const working = new Map(); // kip → çalışan model (oturum boyunca)

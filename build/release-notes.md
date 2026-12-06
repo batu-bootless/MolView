@@ -1,3 +1,23 @@
+## MolView 0.36.0
+
+**Raporda Mol**
+- Rapor düzenleyicinin şeridinde yeni bir **Mol** sekmesi var. Metin seçip (ya da imleci bir paragrafa koyup) **Düzelt, Kısalt, Genişlet, Resmîleştir, Özetle** düğmelerine basınca Mol önerisini yazmaya başlıyor; yazdıkça önerinin oluştuğu görülüyor.
+- Öneri hazır olunca **Değiştir** (seçimin yerine koyar), **Altına ekle** ya da **Kopyala** seçilebiliyor. İstenirse yazma işlemi **Durdur** ile kesiliyor. "Değiştir" ile yapılan değişiklik geri al (Ctrl+Z) ile geri alınabiliyor.
+- **Çeviri:** seçili metin tek tıkla İngilizceye ya da Türkçeye çevriliyor; kimya ve mevzuat terimleri doğru karşılıklarıyla kullanılıyor.
+- **Alanları doldur:** şablondan açılan raporlardaki köşeli parantezli alanlar ([…]) ve bilgi tablolarındaki boş hücreler, açık yapı, özellikler, güvenlik bilgisi ve proje bilgilerinden doldurulabiliyor. Mol emin olmadığı alanı boş bırakıyor ve hangilerinin kaldığını söylüyor. İncelemedeki ya da onaylı raporlar değiştirilmiyor.
+- Mol penceresindeki yeni **Sohbeti rapora aktar** düğmesi bütün soru-yanıtları tarihli bir "çalışma notu" olarak rapora ekliyor.
+
+**Çok adımlı görevler**
+- Mol artık "Bu moleküle benzeyen 5 maddeyi bul, güvenlik özetlerini karşılaştır ve rapor taslağı yaz" gibi istekleri adım adım, her adımın sonucunu bir sonrakinde kullanarak yapıyor ve sonunda yapılanları özetliyor.
+- **Toplu güvenlik özeti:** 30 maddeye kadar uyarı kelimesi, tehlike işaretleri, H kodları, SVHC / Ek XVII / KMÜT durumu ve UN numarası tek tabloda veriliyor. Kaydı bulunmayan maddeler ayrıca belirtiliyor.
+- Mol penceresindeki öneri düğmeleri artık duruma göre değişiyor: açık molekül, protein, projedeki raporlar ve çalışma alanına göre en uygun işler öneriliyor.
+- İnternetli kipte tek soruda yapılabilecek adım sayısı artırıldı.
+
+**Akıllı arama ve özet**
+- **Özelliğe göre arama:** "Kütlesi 150–300 g/mol, logP 1–3 arası, karboksilik asit grubu taşıyan molekülleri bul" gibi isteklerde kütüphane mol kütlesi, logP, TPSA ve H-bağı verici/alıcı sayısına göre taranıyor; istenirse bir alt yapıyla birlikte. Sonuçlar kütleye göre sıralanıyor. İlk arama birkaç saniye sürüyor, sonrakiler anında.
+- **Çalışma alanı özeti:** "Son 7 günde neler değişti, incelemede bekleyen ne var?" sorusuna projelerin durum sayıları, son değişen projeler, incelemede bekleyenler ve rapor sayılarıyla yanıt veriliyor.
+- Hafif model seviyelerinde rapor alanlarını doldurma ve toplu güvenlik özeti de kullanılabiliyor.
+
 ## MolView 0.35.0
 
 **Güvenlik ve mevzuat belgeleri projeye kaydediliyor**

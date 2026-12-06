@@ -60,6 +60,11 @@
     karisim_gbf: 'Karışım GBF taslağı hazırlanıyor',
     not_ekle: 'Not ekleniyor',
     rapor_olustur: 'Rapor oluşturuluyor',
+    rapor_alanlari: 'Rapor alanları okunuyor',
+    rapor_alanlarini_doldur: 'Rapor alanları dolduruluyor',
+    toplu_guvenlik: 'Toplu güvenlik özeti çıkarılıyor',
+    ozellige_gore_ara: 'Özelliğe göre aranıyor',
+    calisma_alani_ozeti: 'Çalışma alanı özetleniyor',
   };
   const SUGGEST = [
     'Açık yapının tehlike ifadelerini ve işaretlerini özetle',
@@ -171,6 +176,7 @@
         <div class="as-title">${bot}<h2>Mol</h2><span class="as-status" id="as-status" data-state="off">Kapalı</span></div>
         <div class="as-head-actions">
           <button type="button" class="icon-btn" id="as-history-btn" title="Sohbet geçmişi" aria-label="Sohbet geçmişi">${IC.history}</button>
+          <button type="button" class="icon-btn" id="as-toreport-all" title="Sohbeti rapora aktar" aria-label="Sohbeti rapora aktar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3.5h7l4 4V20.5H7z M14 3.5V8h4M10 12.5h5M10 16h5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/></svg></button>
           <button type="button" class="icon-btn" id="as-new" title="Yeni sohbet" aria-label="Yeni sohbet"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
           <button type="button" class="icon-btn" id="as-settings" title="Mol ayarları" aria-label="Mol ayarları"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="16" cy="7" r="2" fill="none" stroke="currentColor" stroke-width="1.7"/><circle cx="10" cy="17" r="2" fill="none" stroke="currentColor" stroke-width="1.7"/></svg></button>
           <button type="button" class="icon-btn" id="as-close" title="Kapat (Ctrl+J)" aria-label="Mol penceresini kapat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
@@ -195,6 +201,7 @@
     $('#as-close', panel).addEventListener('click', close);
     panel.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); close(); } });
     $('#as-new', panel).addEventListener('click', newChat);
+    $('#as-toreport-all', panel).addEventListener('click', chatToReport);
     $('#as-history-btn', panel).addEventListener('click', () => show(view === 'history' ? (hasModel() ? 'chat' : 'setup') : 'history'));
     $('#as-history', panel).addEventListener('click', onHistoryClick);
     $('#as-history', panel).addEventListener('input', (e) => { if (e.target.id === 'as-hist-q') { histQuery = e.target.value; renderHistoryList(); } });
@@ -499,12 +506,15 @@
   /* ---------- Sohbet ---------- */
   function renderEmpty() {
     const box = $('#as-msgs', panel);
-    if (box.children.length) return;
+    // Boş sohbette öneriler her açılışta bağlama göre yenilenir
+    if (box.children.length && !(box.children.length === 1 && box.firstElementChild.classList.contains('as-empty'))) return;
+    let sugs = SUGGEST;
+    try { const q = M3D.assistTools && M3D.assistTools.quickActions && M3D.assistTools.quickActions(); if (Array.isArray(q) && q.length) sugs = q; } catch { /* varsayılan öneriler */ }
     box.innerHTML = `<div class="as-empty">
       <div class="as-hello-mark">${botSvg()}</div>
       <p class="as-hello">Merhaba!</p>
       <p class="as-hello-sub">Size nasıl yardımcı olabilirim?</p>
-      <div class="as-suggest">${SUGGEST.map((s) => `<button type="button" class="as-sug" data-sug="${esc(s)}">${esc(s)}</button>`).join('')}</div>
+      <div class="as-suggest">${sugs.map((s) => `<button type="button" class="as-sug" data-sug="${esc(s)}">${esc(s)}</button>`).join('')}</div>
     </div>`;
   }
 
@@ -883,7 +893,9 @@
   }
 
   function onEvent(m) {
-    if (!m || !panel) return;
+    if (!m) return;
+    if (rwJobs.has(m.id)) { onRwEvent(rwJobs.get(m.id), m); return; }
+    if (!panel) return;
     if (m.type === 'models-dir') {
       refresh().then(() => { if (view === 'setup') renderSetup(); });
       return;
@@ -894,6 +906,8 @@
       if (m.state === 'error' && m.message && open) toast(`Mol: ${m.message}`, 'error');
       return;
     }
+    const job = rwJobs.get(m.id);
+    if (job) { onRwEvent(job, m); return; }
     const turn = turns.get(m.id);
     if (!turn || turn.done) return;
     switch (m.type) {
@@ -1033,6 +1047,78 @@
     });
   }
 
+  /* ---------- Raporda Mol: seçili metni yeniden yazma (sohbet geçmişine girmez) ---------- */
+  const rwJobs = new Map();
+  const RW_TASKS = {
+    fix: 'Yazım, noktalama ve dil bilgisi hatalarını düzelt. Anlamı, sayıları ve teknik terimleri değiştirme.',
+    short: 'Anlamı ve sayıları koruyarak yaklaşık yarı uzunluğa kısalt.',
+    expand: 'Resmî ve teknik bir üslupla biraz genişlet. Metinde olmayan sayı, sonuç ya da kaynak uydurma.',
+    formal: 'Resmî, kurumsal bir rapor diline çevir. Anlamı ve sayıları değiştirme.',
+    summary: 'En fazla üç cümlelik kısa bir özet yaz.',
+    en: 'İngilizceye çevir. Kimya ve mevzuat terimlerini doğru karşılıklarıyla kullan.',
+    tr: 'Türkçeye çevir. Kimya ve mevzuat terimlerinde SEA/KKDİK Türkçe terminolojisini kullan.',
+  };
+  function onRwEvent(job, m) {
+    if (m.type === 'chunk') { job.text += m.text; if (job.onText) job.onText(clean(job.text)); }
+    else if (m.type === 'tool-call') ai.toolResult(m.callId, { hata: 'Bu görevde araç kullanılmaz; yalnızca metni yaz.' });
+    else if (m.type === 'done') { rwJobs.delete(m.id); if (m.stopReason === 'abort') job.reject(new Error('Durduruldu.')); else job.resolve(clean(m.text || job.text)); }
+    else if (m.type === 'error') { rwJobs.delete(m.id); job.reject(new Error(m.message || 'Mol yanıt veremedi.')); }
+  }
+  // Model bazen metni tırnak/üç tırnak içinde ya da "İşte düzeltilmiş metin:" girişiyle verir
+  function clean(t) {
+    let x = String(t || '').replace(/<think>[\s\S]*?<\/think>/g, '').trim();
+    x = x.replace(/^(işte|aşağıda|düzeltilmiş|kısaltılmış|genişletilmiş|çeviri|özet|here is|here's)[^\n]{0,60}:\s*\n+/i, '');
+    x = x.replace(/^\s*("{3}|```[a-z]*)\s*/i, '').replace(/\s*("{3}|```)\s*$/, '');
+    if (/^["“].*["”]$/s.test(x)) x = x.slice(1, -1);
+    return x.trim();
+  }
+  async function ensureReady() {
+    if (!ai) throw new Error('Mol bu sürümde kullanılamıyor.');
+    if (!wired) { wired = true; ai.onEvent(onEvent); }
+    const i = await ai.info().catch(() => null);
+    if (i) info = i;
+    const ok = i && ((i.online && i.online.on) || (i.tiers || []).some((t) => t.installed));
+    if (!ok) throw new Error('Mol henüz kurulu değil. Sağ alttaki Mol düğmesinden bir model kurun ya da internetli kipi açın.');
+  }
+  async function rewrite({ task, text, onText } = {}) {
+    const what = RW_TASKS[task];
+    if (!what) throw new Error('Bilinmeyen görev.');
+    const src = String(text || '').trim();
+    if (!src) throw new Error('Metin boş.');
+    await ensureReady();
+    const id = `rw-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+    const prompt = `Görev: ${what}\nYalnızca sonuç metnini yaz; açıklama, başlık, tırnak ya da giriş cümlesi ekleme. Araç kullanma. Paragraf yapısını koru.\n\nMetin:\n${src}`;
+    return new Promise((resolve, reject) => {
+      rwJobs.set(id, { text: '', onText, resolve, reject });
+      ai.chat({ id, text: prompt, context: '', mode: 'hizli', conv: id, past: [], maxTokens: Math.min(4000, Math.max(600, Math.ceil(src.length / 2) + 400)) })
+        .catch((e) => { rwJobs.delete(id); reject(new Error(String(e.message || e).replace(/^Error invoking remote method '[^']+': (Error: )?/, ''))); });
+    });
+  }
+  const abortRewrite = () => { for (const id of rwJobs.keys()) ai.abort(id); };
+  // Mol penceresini açıp iletiyi gönder (rapor şeridindeki "Alanları doldur" gibi)
+  async function ask(text) {
+    if (!ai) return false;
+    openPanel();
+    for (let i = 0; i < 100 && (!info || !open); i++) await new Promise((r) => setTimeout(r, 50));
+    if (!hasModel()) { show('setup'); return false; }
+    if (busy) { toast('Mol şu an başka bir yanıt yazıyor; bitince yeniden deneyin.', 'error'); return false; }
+    await send(text);
+    return true;
+  }
+  // Sohbeti rapora aktar: sorular ve yanıtlar sırayla, yanıtlar biçimiyle
+  async function chatToReport() {
+    const msgs = (conv && conv.messages) || [];
+    if (!msgs.some((x) => x.role === 'bot' && x.text)) { toast('Aktarılacak bir yanıt yok.', 'error'); return; }
+    const date = new Date().toLocaleString('tr-TR', { dateStyle: 'long', timeStyle: 'short' });
+    let html = `<h2>Mol ile çalışma notu</h2><p class="rp-muted">${esc(date)}</p>`;
+    for (const x of msgs) {
+      if (!x.text) continue;
+      html += x.role === 'user' ? `<p><b>Soru:</b> ${esc(x.text)}</p>` : md(x.text, { forReport: true });
+    }
+    await insertToReport(html);
+  }
+
+  M3D.Mol = { rewrite, abortRewrite, ask, tasks: Object.keys(RW_TASKS) };
   M3D.Assistant = { open: openPanel, close, toggle, isOpen: () => open, md, send: (t) => send(t) };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })();

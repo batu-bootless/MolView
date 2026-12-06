@@ -209,6 +209,23 @@ function xlIndex() {
   return xlBuild;
 }
 
+// Özelliğe göre arama tablosu: temel kütüphanedeki her molekülün tanımlayıcıları (ilk aramada bir kez)
+let propP = null;
+function propTable() {
+  if (!propP) {
+    propP = (async () => {
+      const [RD, res] = await Promise.all([rdkit(), fetch(here('../data/pack/smiles.json'))]);
+      if (!res.ok) throw new Error('Arama dizini (smiles.json) bulunamadı.');
+      const { items } = await res.json();
+      return self.ChemCore.buildPropTable(RD, items);
+    })();
+    propP.catch(() => {
+      propP = null;
+    });
+  }
+  return propP;
+}
+
 const Core = self.ChemCore;
 const OPS = {
   async warm({ index }) {
@@ -252,6 +269,16 @@ const OPS = {
       r.xlTotal = x.total;
     }
     return { ...r, xl: { ...xlState } };
+  },
+  async propSearch({ crit, sub, max }) {
+    const RD = await rdkit();
+    const t = await propTable();
+    let allow = null;
+    if (sub) {
+      const r = Core.substructure(RD, await libraryIndex(), sub, { max: t.size });
+      allow = new Set(r.hits.map((h) => h.key));
+    }
+    return { ...Core.propFilter(t, crit || {}, { allow, max }), size: t.size, ...(sub ? { subTotal: allow.size } : {}) };
   },
   async similar({ input, top, min }) {
     const RD = await rdkit();

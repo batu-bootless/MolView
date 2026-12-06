@@ -1084,6 +1084,7 @@
   }
 
   function showGallery() {
+    if (molJob) closeMolbox();
     flush();
     if (sideMode) closeSide();
     closeFind();
@@ -1106,6 +1107,7 @@
 
   function openReport(id, { select = false } = {}) {
     flush();
+    if (molJob) closeMolbox();
     const r = reports.find((x) => x.id === id);
     if (!r) return;
     cur = r;
@@ -1669,6 +1671,14 @@
     pageWidth: sv('<path d="M4 5v14M20 5v14M7.5 12h9M10 9.5 7.5 12l2.5 2.5M14 9.5l2.5 2.5-2.5 2.5"/>'),
     nav: sv('<rect x="3.5" y="4" width="17" height="16" rx="1.5"/><path d="M9.5 4v16M5.5 8h2M5.5 11h2M5.5 14h2"/>'),
     stats: sv('<path d="M5 19.5v-8M10 19.5v-14M15 19.5v-6M20 19.5v-10"/>'),
+    molFix: sv('<path d="M4 18.5h7M4 14h9M4 9.5h11M4 5h13"/><path d="m14 17 2.2 2.2L20.5 14"/>'),
+    molShort: sv('<path d="M4 6h16M4 10.5h10M4 15h6"/><path d="m15 14 3 3 3-3M18 17V9"/>'),
+    molExpand: sv('<path d="M4 6h10M4 10.5h7M4 15h10M4 19.5h7"/><path d="m15.5 9 3-3 3 3M18.5 6v12M15.5 15l3 3 3-3"/>'),
+    molFormal: sv('<path d="M6 3.5h9l3.5 3.5v13.5H6z"/><path d="M14.5 3.5V7h4"/><path d="M9 11h6.5M9 14h6.5"/><circle cx="12" cy="18" r="1.4"/>'),
+    molSummary: sv('<path d="M4 5h16M4 9h16M4 13h16"/><path d="M7 17.5h10M9.5 20.5h5"/>'),
+    molEn: sv('<rect x="3.5" y="5" width="17" height="14" rx="2"/><path d="M7.5 15.5v-7h3.5M7.5 12h3M7.5 15.5h3.5M13.5 15.5v-5l3.5 5v-5"/>'),
+    molTr: sv('<rect x="3.5" y="5" width="17" height="14" rx="2"/><path d="M6.5 8.5h5M9 8.5v7M13.5 15.5v-7h2.2a2 2 0 0 1 0 4h-2.2M15.5 12.5l2 3"/>'),
+    molFill: sv('<path d="M8 4.5H5.5v15H8M16 4.5h2.5v15H16"/><path d="M9 12h6M12 9v6"/>'),
     trash: sv('<path d="M5 7h14M10 7V4.5h4V7M7 7l1 13h8l1-13"/>'),
     close: sv('<path d="m6 6 12 12M18 6 6 18"/>'),
     imgSmaller: sv('<rect x="6" y="6" width="12" height="12" rx="1"/><path d="M3 3l3 3M21 3l-3 3M3 21l3-3M21 21l-3-3"/>'),
@@ -1751,6 +1761,19 @@
         { label: T('Yönlendirme', 'Orientation'), big: [{ c: 'orient:portrait', i: ICON.portrait, l: T('Dikey', 'Portrait'), t: T('Dikey sayfa (A4)', 'Portrait page (A4)'), tog: true }, { c: 'orient:landscape', i: ICON.landscape, l: T('Yatay', 'Landscape'), t: T('Yatay sayfa (A4)', 'Landscape page (A4)'), tog: true }] },
         { label: T('Kenar boşlukları', 'Margins'), big: [{ c: 'margin:narrow', i: ICON.mNarrow, l: T('Dar', 'Narrow'), t: T('Dar: 12,7 mm', 'Narrow: 12.7 mm'), tog: true }, { c: 'margin:normal', i: ICON.mNormal, l: 'Normal', t: T('Normal: 18 mm', 'Normal: 18 mm'), tog: true }, { c: 'margin:wide', i: ICON.mWide, l: T('Geniş', 'Wide'), t: T('Geniş: 25,4 mm', 'Wide: 25.4 mm'), tog: true }] },
         { label: T('Sayfa', 'Page'), rows: [[{ c: 'pageBreak', i: ICON.pageBreak, l: T('Sayfa sonu', 'Page break'), t: T('Sayfa sonu (Ctrl+Enter)', 'Page break (Ctrl+Enter)') }], [{ pop: 'spacing', i: ICON.spacing, l: T('Satır aralığı', 'Line spacing'), t: T('Satır aralığı', 'Line spacing') }]] },
+      ] },
+      { id: 'mol', label: 'Mol', groups: [
+        { label: T('Seçili metin', 'Selected text'), big: [
+          { c: 'mol:fix', i: ICON.molFix, l: T('Düzelt', 'Correct'), t: T('Yazım, noktalama ve dil bilgisi hatalarını düzelt (seçim yoksa imlecin paragrafı)', 'Fix spelling, punctuation and grammar (no selection: the current paragraph)') },
+          { c: 'mol:short', i: ICON.molShort, l: T('Kısalt', 'Shorten'), t: T('Anlamı koruyarak kısalt', 'Shorten while keeping the meaning') },
+          { c: 'mol:expand', i: ICON.molExpand, l: T('Genişlet', 'Expand'), t: T('Teknik üslupla biraz genişlet', 'Expand a little in a technical style') },
+          { c: 'mol:formal', i: ICON.molFormal, l: T('Resmîleştir', 'Make formal'), t: T('Kurumsal rapor diline çevir', 'Rewrite in formal report language') },
+          { c: 'mol:summary', i: ICON.molSummary, l: T('Özetle', 'Summarise'), t: T('Üç cümlelik özet yaz', 'Write a three-sentence summary') }] },
+        { label: T('Çeviri', 'Translate'), big: [
+          { c: 'mol:en', i: ICON.molEn, l: T('İngilizceye', 'To English'), t: T('Seçili metni İngilizceye çevir', 'Translate the selection to English') },
+          { c: 'mol:tr', i: ICON.molTr, l: T('Türkçeye', 'To Turkish'), t: T('Seçili metni Türkçeye çevir', 'Translate the selection to Turkish') }] },
+        { label: T('Rapor', 'Report'), big: [
+          { c: 'mol:fill', i: ICON.molFill, l: T('Alanları doldur', 'Fill fields'), t: T('Köşeli parantezli alanları ve boş bilgi hücrelerini projedeki verilerle doldur', 'Fill bracketed fields and empty info cells from the project data') }] },
       ] },
       { id: 'view', label: T('Görünüm', 'View'), groups: [
         { label: T('Yakınlaştır', 'Zoom'), big: [{ c: 'zoom100', i: ICON.zoom100, l: '100%', t: T('Gerçek boyut', 'Actual size') }, { c: 'pageWidth', i: ICON.pageWidth, l: T('Sayfa genişliği', 'Page width'), t: T('Sayfayı pencere genişliğine sığdır', 'Fit the page to the window width') }],
@@ -1935,6 +1958,7 @@
       case 'pageWidth': fitWidth(); break;
       case 'nav': if (sideMode === 'nav') closeSide(); else openSide('nav'); break;
       case 'stats': if (sideMode === 'stats') closeSide(); else openSide('stats'); break;
+      case 'mol': molAction(b); break;
       case 'img': imgOp(b, c === undefined ? undefined : (/^-?\d+$/.test(c) ? +c : c)); break;
       default: break;
     }
@@ -2287,6 +2311,19 @@
     pane.dataset.mode = 'gallery';
     try { doc.execCommand('defaultParagraphSeparator', false, 'p'); doc.execCommand('styleWithCSS', false, false); } catch { /* eski motor */ }
     renderRibbon();
+    if ($('#rp-molbox')) {
+      const lbl = { '#rp-molbox-stop': T('Durdur', 'Stop'), '#rp-molbox-replace': T('Değiştir', 'Replace'), '#rp-molbox-below': T('Altına ekle', 'Add below'), '#rp-molbox-copy': T('Kopyala', 'Copy') };
+      for (const [k, v] of Object.entries(lbl)) $(k).textContent = v;
+      $('#rp-molbox-close').textContent = '✕';
+      $('#rp-molbox-close').title = T('Kapat', 'Close');
+      $('#rp-molbox-close').setAttribute('aria-label', T('Kapat', 'Close'));
+      $('#rp-molbox').addEventListener('mousedown', (e) => { if (e.target.closest('button')) e.preventDefault(); });
+      $('#rp-molbox-close').addEventListener('click', closeMolbox);
+      $('#rp-molbox-stop').addEventListener('click', () => { if (M3D.Mol && M3D.Mol.abortRewrite) M3D.Mol.abortRewrite(); });
+      $('#rp-molbox-replace').addEventListener('click', () => molApply('replace'));
+      $('#rp-molbox-below').addEventListener('click', () => molApply('below'));
+      $('#rp-molbox-copy').addEventListener('click', () => molApply('copy'));
+    }
 
     $('#rp-gallery').addEventListener('click', onGalleryClick);
     $('#rp-back').addEventListener('click', showGallery);
@@ -2417,6 +2454,182 @@
     syncStatus();
   }
 
+  /* ---------- Mol: seçili metni düzenle, köşeli parantezli alanları doldur ---------- */
+  const MOL_LIMIT = 6000;
+  const MOL_TASKS = {
+    fix: () => T('Düzeltiliyor', 'Correcting'),
+    short: () => T('Kısaltılıyor', 'Shortening'),
+    expand: () => T('Genişletiliyor', 'Expanding'),
+    formal: () => T('Resmîleştiriliyor', 'Making formal'),
+    summary: () => T('Özetleniyor', 'Summarising'),
+    en: () => T('İngilizceye çevriliyor', 'Translating to English'),
+    tr: () => T('Türkçeye çevriliyor', 'Translating to Turkish'),
+  };
+  let molJob = null;
+  // Aralığın düz metni; paragraflar satır sonuyla ayrılır
+  function rangeText(r) {
+    const d = doc.createElement('div');
+    d.appendChild(r.cloneContents());
+    d.querySelectorAll('br').forEach((n) => n.replaceWith('\n'));
+    d.querySelectorAll('p, h1, h2, h3, li, tr, blockquote, div').forEach((n) => n.append('\n'));
+    d.querySelectorAll('td, th').forEach((n) => n.append(' | '));
+    return d.textContent.replace(/ /g, ' ').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+  }
+  // Seçim varsa seçim, yoksa imlecin bulunduğu paragraf
+  function molTarget() {
+    restoreRange();
+    const r = selRange();
+    if (!r) return null;
+    if (!r.collapsed) {
+      const text = rangeText(r);
+      if (text) return { range: r.cloneRange(), text };
+    }
+    const b = blockOf(r.startContainer);
+    if (!b || !b.textContent.trim()) return null;
+    const rr = doc.createRange();
+    rr.selectNodeContents(b);
+    return { range: rr, text: rangeText(rr), block: b };
+  }
+  const paras = (t) => String(t || '').split(/\n+/).map((s) => s.trim()).filter(Boolean);
+  function renderMolbox() {
+    const box = $('#rp-molbox');
+    if (!box) return;
+    const j = molJob;
+    box.hidden = !j;
+    if (!j) return;
+    $('#rp-molbox-title').textContent = `Mol — ${j.done ? (j.error ? T('Yapılamadı', 'Failed') : T('Öneri hazır', 'Suggestion ready')) : `${MOL_TASKS[j.task]()}…`}`;
+    const out = $('#rp-molbox-text');
+    out.classList.toggle('is-error', !!j.error);
+    out.textContent = j.error || j.out || T('Mol yazıyor…', 'Mol is writing…');
+    const ready = j.done && !j.error && !!j.out;
+    for (const id of ['#rp-molbox-replace', '#rp-molbox-below', '#rp-molbox-copy']) $(id).disabled = !ready;
+    $('#rp-molbox-replace').classList.toggle('ghost', j.task === 'summary');
+    $('#rp-molbox-below').classList.toggle('ghost', j.task !== 'summary');
+    $('#rp-molbox-stop').hidden = j.done;
+  }
+  function closeMolbox() {
+    if (molJob && !molJob.done && M3D.Mol && M3D.Mol.abortRewrite) M3D.Mol.abortRewrite();
+    molJob = null;
+    renderMolbox();
+  }
+  async function molAction(task) {
+    if (task === 'fill') { molFill(); return; }
+    if (!MOL_TASKS[task]) return;
+    if (!M3D.Mol || !M3D.Mol.rewrite) { toast(T('Mol bu sürümde kullanılamıyor.', 'Mol is not available in this version.'), 'error'); return; }
+    const t = molTarget();
+    if (!t) { toast(T('Önce metin seçin ya da imleci bir paragrafa koyun.', 'Select some text or place the cursor in a paragraph first.'), 'error'); return; }
+    if (t.text.length > MOL_LIMIT) { toast(T(`Seçim çok uzun (en fazla ${MOL_LIMIT} karakter). Daha kısa bir bölüm seçin.`, `The selection is too long (max ${MOL_LIMIT} characters). Select a shorter part.`), 'error'); return; }
+    if (molJob && !molJob.done && M3D.Mol.abortRewrite) M3D.Mol.abortRewrite();
+    const job = { task, range: t.range, block: t.block || null, src: t.text, out: '', done: false, error: '' };
+    molJob = job;
+    renderMolbox();
+    try {
+      const out = await M3D.Mol.rewrite({ task, text: t.text, onText: (s) => { if (molJob === job && !job.done) { job.out = s; renderMolbox(); } } });
+      if (molJob !== job) return;
+      job.out = out;
+      if (!out) job.error = T('Mol boş yanıt verdi; yeniden deneyin.', 'Mol returned an empty answer; try again.');
+    } catch (e) {
+      if (molJob !== job) return;
+      job.error = String((e && e.message) || e);
+    }
+    job.done = true;
+    renderMolbox();
+  }
+  // Öneriyi uygula: 'replace' seçimin yerine, 'below' bulunduğu bloğun altına, 'copy' panoya
+  function molApply(mode) {
+    const j = molJob;
+    if (!j || !j.done || !j.out) return;
+    if (mode === 'copy') {
+      Promise.resolve(navigator.clipboard && navigator.clipboard.writeText(j.out))
+        .then(() => toast(T('Panoya kopyalandı.', 'Copied to the clipboard.')))
+        .catch(() => toast(T('Kopyalanamadı.', 'Could not copy.'), 'error'));
+      return;
+    }
+    if (!editing()) return;
+    const list = paras(j.out);
+    const htmlOf = () => list.map((p) => `<p>${esc(p)}</p>`).join('');
+    const alive = j.range && editor.contains(j.range.commonAncestorContainer);
+    if (mode === 'replace') {
+      if (!alive) { toast(T('Seçilen metin artık bulunamadı; öneriyi kopyalayıp yapıştırın.', 'The selected text is gone; copy and paste the suggestion.'), 'error'); return; }
+      editor.focus({ preventScroll: true });
+      const sel = root.getSelection();
+      sel.removeAllRanges();
+      sel.addRange(j.range);
+      if (list.length <= 1) doc.execCommand('insertText', false, list[0] || j.out);
+      else doc.execCommand('insertHTML', false, htmlOf());
+      rememberRange();
+    } else {
+      let n = alive ? j.range.endContainer : null;
+      while (n && n.parentNode !== editor) n = n.parentNode;
+      if (n && n.parentNode === editor) n.insertAdjacentHTML('afterend', htmlOf());
+      else editor.insertAdjacentHTML('beforeend', htmlOf());
+    }
+    changed();
+    molJob = null;
+    renderMolbox();
+    toast(mode === 'replace' ? T('Metin değiştirildi.', 'Text replaced.') : T('Öneri altına eklendi.', 'Suggestion added below.'));
+  }
+  function molFill() {
+    if (!M3D.Mol || !M3D.Mol.ask) { toast(T('Mol bu sürümde kullanılamıyor.', 'Mol is not available in this version.'), 'error'); return; }
+    flush();
+    if (!fields().length) { toast(T('Bu raporda doldurulacak köşeli parantezli alan ya da boş bilgi hücresi yok.', 'This report has no bracketed fields or empty info cells to fill.')); return; }
+    M3D.Mol.ask(T(
+      'Açık raporun boş alanlarını doldur: önce rapor_alanlari aracıyla alanları al; açık yapı, özellikler, güvenlik bilgisi ve proje bilgilerinden doldurabildiklerini rapor_alanlarini_doldur ile yaz. Emin olmadığın alanı boş bırak ve hangilerinin kaldığını kısaca söyle.',
+      'Fill the empty fields of the open report: first get them with rapor_alanlari; write what you can fill from the open structure, properties, safety data and project details with rapor_alanlarini_doldur. Leave fields you are unsure about empty and briefly list what remains.'));
+  }
+
+  // Doldurulacak alanlar: [ … ] yer tutucuları ve bilgi tablolarındaki (başlıklı) boş hücreler, belge sırasıyla
+  const FIELD_RE = /\[([^[\]\n]{1,300})\]/g;
+  function fieldList() {
+    if (!editor || !editing()) return [];
+    const out = [];
+    let head = '';
+    const w = doc.createTreeWalker(editor, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT);
+    let n;
+    while ((n = w.nextNode()) && out.length < 120) {
+      if (n.nodeType === 1) {
+        if (/^H[1-3]$/.test(n.tagName)) head = n.textContent.trim().slice(0, 120);
+        else if (n.tagName === 'TD' && !n.textContent.trim() && !n.querySelector('img, table')) {
+          const th = n.previousElementSibling;
+          if (th && th.tagName === 'TH' && th.textContent.trim()) out.push({ kind: 'cell', node: n, section: head, label: th.textContent.trim().slice(0, 120) });
+        }
+        continue;
+      }
+      FIELD_RE.lastIndex = 0;
+      let m;
+      while ((m = FIELD_RE.exec(n.data))) {
+        const td = n.parentElement && n.parentElement.closest('td');
+        const th = td && td.previousElementSibling && td.previousElementSibling.tagName === 'TH' ? td.previousElementSibling.textContent.trim() : '';
+        out.push({ kind: 'ph', node: n, start: m.index, len: m[0].length, section: head, label: th.slice(0, 120), hint: m[1].trim().slice(0, 200) });
+      }
+    }
+    return out;
+  }
+  function fields() {
+    return fieldList().map((f, i) => ({ no: i + 1, tur: f.kind === 'ph' ? 'yer_tutucu' : 'bos_hucre', bolum: f.section || '', ...(f.label ? { etiket: f.label } : {}), ...(f.hint ? { ipucu: f.hint } : {}) }));
+  }
+  // list: [{no, metin}] — numaralar fields() sırasıdır. Sondan başa doğru yazılır (aynı metin düğümündeki konumlar kaymaz).
+  function fillFields(list) {
+    const all = fieldList();
+    const want = new Map();
+    for (const x of Array.isArray(list) ? list : []) {
+      const no = Math.round(Number(x && x.no));
+      const text = String((x && x.metin) == null ? '' : x.metin).replace(/\s+/g, ' ').trim().slice(0, 2000);
+      if (no >= 1 && no <= all.length && text) want.set(no, text);
+    }
+    let done = 0;
+    for (let i = all.length - 1; i >= 0; i--) {
+      const text = want.get(i + 1);
+      if (!text) continue;
+      const f = all[i];
+      if (f.kind === 'ph') f.node.replaceData(f.start, f.len, text);
+      else f.node.textContent = text;
+      done++;
+    }
+    if (done) { changed(); flush(); }
+    return { filled: done, left: all.length - done };
+  }
+
   /* ---------- Dış arayüz ---------- */
   M3D.Report = {
     sanitize,
@@ -2525,6 +2738,10 @@
       const text = tmp.textContent.replace(/[ \t]+/g, ' ').replace(/\n\s*\n+/g, '\n').trim();
       return { name: r.name, status: r.status || '', rev: r.rev || '', text: text.slice(0, limit), truncated: text.length > limit };
     },
+    // Mol: açık rapordaki doldurulacak alanlar ve doldurma
+    fields: () => fields(),
+    fillFields: (list) => fillFields(list),
+    molAction: (task) => molAction(task),
     current: () => (cur ? { id: cur.id, name: cur.name, page: { ...cur.page }, status: cur.status, rev: cur.rev, versions: cur.versions.length } : null),
   };
 

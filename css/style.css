@@ -689,6 +689,15 @@ body.lib-collapsed .view-switch { left: 56px; }
 .rp-ch { width: 28px; height: 28px; padding: 0; border: 1px solid var(--line); border-radius: 4px; background: #fff; font: 15px var(--font-body); cursor: pointer; }
 .rp-ch:hover { border-color: var(--accent); background: #f4f7fe; }
 
+/* Mol öneri kutusu (Mol sekmesi) */
+.rp-molbox { display: flex; flex-direction: column; gap: 6px; padding: 8px 12px 10px; background: #f3f7ff; border-bottom: 1px solid #cddcf7; font-size: 12.5px; }
+.rp-molbox[hidden] { display: none; }
+.rp-molbox-head { display: flex; align-items: center; gap: 8px; }
+.rp-molbox-head strong { flex: 1; font-weight: 650; color: var(--accent-strong); }
+.rp-molbox-text { max-height: 180px; overflow: auto; padding: 8px 10px; border: 1px solid #d6e2f6; border-radius: 6px; background: #fff; white-space: pre-wrap; line-height: 1.5; color: var(--text); user-select: text; }
+.rp-molbox-text.is-error { color: #b42318; background: #fff6f5; border-color: #f5c6c0; }
+.rp-molbox-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+
 /* Bul ve değiştir */
 .rp-find { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 12px; background: #fffbea; border-bottom: 1px solid #f3e2b8; font-size: 12px; }
 .rp-find[hidden] { display: none; }
