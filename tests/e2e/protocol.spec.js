@@ -199,6 +199,132 @@ describe('Protokoller', { timeout: 600000 }, () => {
     assert.match(await ctx.win.textContent('#pr-runbar'), /Duraklat/);
   });
 
+  it('Mol değişiklikleri: protokol_dikkat_ekle ve protokol_duzenle geri alınabilir, ilerleme korunur', async () => {
+    const { win } = ctx;
+    const prot = () => win.evaluate(async () => window.M3D.Protocols.get(window.M3D.Protocols.currentId()));
+    const cautions = (p) => p.steps.reduce((n, s) => n + s.blocks.filter((b) => b.kind === 'caution').length, 0);
+    await call('protokol_ac', { ad: 'titrasyon' });
+    await win.click('#pr-main [data-act="complete"]');
+    const before = await prot();
+    const firstId = before.steps[0].id;
+    assert.ok((await win.evaluate((id) => window.M3D.Protocols.run(id), before.id)).done.includes(firstId));
+
+    // Uyarı ekleme: ad boşsa açık protokol; geçersiz adım atlanır
+    const d = await call('protokol_dikkat_ekle', { ad: '', uyarilar: [{ adim_no: '2', metin: 'Büretle çalışırken koruyucu gözlük takın.' }, { adim_no: '99', metin: 'Geçersiz' }] });
+    assert.equal(d.eklenen, 1, JSON.stringify(d));
+    assert.equal(d.atlanan.length, 1);
+    assert.equal(cautions(await prot()), cautions(before) + 1);
+    await win.waitForSelector('#pr-main .pr-molband');
+    assert.match(await win.textContent('#pr-main .pr-molband'), /1 güvenlik uyarısı eklendi/);
+    assert.ok(await win.locator('#pr-main .pr-blk.is-molnew').count() >= 1);
+    // Aynı uyarı ikinci kez eklenmez
+    const d2 = await call('protokol_dikkat_ekle', { ad: '', uyarilar: [{ adim_no: 2, metin: 'Büretle çalışırken koruyucu gözlük takın.' }] });
+    assert.equal(d2.eklenen, 0);
+    assert.match(d2.atlanan[0], /zaten var/);
+    // Geri al: önceki hâl ve ilerleme döner
+    await win.click('#pr-main [data-act="mol-undo"]');
+    await win.waitForSelector('#pr-main .pr-molband', { state: 'detached' });
+    assert.equal(cautions(await prot()), cautions(before));
+    assert.ok((await win.evaluate((id) => window.M3D.Protocols.run(id), before.id)).done.includes(firstId));
+
+    // Düzenleme: aynı başlıklı adımlar eşleşir (ilerleme korunur), yeni adım eklenir
+    const adimlar = before.steps.map((s, i) => ({ baslik: s.title, aciklama: i === 0 ? 'Büreti 0,1 M NaOH ile doldurun, hava kabarcığı bırakmayın.' : '' }));
+    adimlar.push({ baslik: 'Atıkları nötralleştir', aciklama: 'Titrasyon atığını nötralleştirip atık kabına alın.', sure_dk: '5', dikkat: 'Eldiven takın.' });
+    const e = await call('protokol_duzenle', { ad: '', malzemeler: ['0,1 M NaOH, 500 mL'], adimlar });
+    assert.equal(e.eklenen, 1, JSON.stringify(e));
+    assert.equal(e.degisen, 1);
+    assert.equal(e.cikarilan, 0);
+    const after = await prot();
+    assert.equal(after.steps.length, before.steps.length + 1);
+    assert.equal(after.steps[0].id, firstId);
+    assert.match(after.steps[0].description, /hava kabarcığı/);
+    assert.deepEqual(after.materials, ['0,1 M NaOH, 500 mL']);
+    const added = after.steps[after.steps.length - 1];
+    assert.equal(added.blocks.find((b) => b.kind === 'timer').seconds, 300);
+    assert.ok((await win.evaluate((id) => window.M3D.Protocols.run(id), before.id)).done.includes(firstId));
+    assert.match(await win.textContent('#pr-main .pr-molband'), /1 adım değişti, 1 eklendi, 0 çıkarıldı/);
+    assert.ok(await win.locator('#pr-main .pr-step.is-molnew').count() >= 2);
+    // Tamam: değişiklik kalır, vurgu kalkar
+    await win.click('#pr-main [data-act="mol-keep"]');
+    await win.waitForSelector('#pr-main .pr-molband', { state: 'detached' });
+    assert.equal(await win.locator('#pr-main .is-molnew').count(), 0);
+    assert.equal((await prot()).steps.length, before.steps.length + 1);
+    // Hatalı çağrılar
+    assert.ok((await call('protokol_duzenle', { ad: 'olmayan protokol xyz', baslik: 'X' })).hata);
+    assert.ok((await call('protokol_duzenle', { ad: '' })).hata);
+    assert.ok((await call('protokol_dikkat_ekle', { ad: '', uyarilar: [] })).hata);
+  });
+
+  it('protokol_kaydi: tamamlanan adımlar, gözlemler; çalıştırılmamış protokolde kayıt yok', async () => {
+    const { win } = ctx;
+    await win.fill('#pr-main .pr-note-in', 'Renk açık pembeye döndü');
+    await win.press('#pr-main .pr-note-in', 'Enter');
+    const k = await call('protokol_kaydi', { ad: '' });
+    assert.match(k.protokol, /Titrasyon/i);
+    assert.match(k.durum, /adım tamamlandı/);
+    assert.notEqual(k.adimlar[0].tamamlandi, 'hayır');
+    assert.equal(k.adimlar[1].tamamlandi, 'hayır');
+    assert.match(k.adimlar[1].gozlemler[0], /açık pembe/);
+    assert.ok(k.calisma_suresi);
+    await call('protokol_olustur', { baslik: 'Kayıt denemesi', adimlar: [{ baslik: 'Numuneyi tart' }] });
+    assert.match((await call('protokol_kaydi', { ad: 'Kayıt denemesi' })).hata, /çalıştırılmadı/);
+    assert.ok((await call('protokol_kaydi', { ad: 'olmayan protokol xyz' })).hata);
+  });
+
+  it('Mol menüsü, protokol yazdırma ve "Bu adımı Mol\'e sor" doğru yönergeyi gönderir', async () => {
+    const { win } = ctx;
+    await win.evaluate(() => { window.__asked = []; window.M3D.Mol.ask = async (t) => { window.__asked.push(t); }; });
+    const asked = () => win.evaluate(() => window.__asked.slice());
+    await call('protokol_ac', { ad: 'titrasyon' });
+    await win.click('#pr-main [data-menu="mol"]');
+    await win.click('#pr-main [data-act="mol"][data-task="safety"]');
+    let a = await asked();
+    assert.match(a[0], /Titrasyon/i);
+    assert.match(a[0], /toplu_guvenlik/);
+    assert.match(a[0], /protokol_dikkat_ekle/);
+    assert.ok(await win.locator('#pr-main [data-menu-of="mol"]').isHidden());
+    // Ölçekleme hedefi satır içi sorulur
+    await win.click('#pr-main [data-menu="mol"]');
+    await win.click('#pr-main [data-act="mol"][data-task="scale"]');
+    await win.fill('#pr-molask-in', '500 mL');
+    await win.press('#pr-molask-in', 'Enter');
+    a = await asked();
+    assert.match(a[1], /500 mL/);
+    assert.match(a[1], /protokol_duzenle/);
+    assert.equal(await win.locator('#pr-molask-in').count(), 0);
+    // Çalıştırma kaydı değerlendirmesi
+    await win.click('#pr-main [data-menu="mol"]');
+    await win.click('#pr-main [data-act="mol"][data-task="review-run"]');
+    assert.match((await asked())[2], /protokol_kaydi/);
+    // Sıradaki adım hakkında soru
+    const stepTitle = await win.evaluate(() => window.M3D.Protocols.currentInfo().step);
+    await win.click('#pr-main [data-act="mol-step"]');
+    a = await asked();
+    assert.ok(a[3].includes(stepTitle), a[3]);
+    assert.match(a[3], /adımını uyguluyorum/);
+    // Mol ile protokol yaz: kısa tarif → hesapla ve oluştur
+    await win.click('#pr-molwrite');
+    await win.waitForSelector('#pr-compose-text');
+    await win.click('#pr-main [data-compose-ex] >> nth=0');
+    assert.ok((await win.inputValue('#pr-compose-text')).length > 5);
+    await win.click('#pr-main [data-act="compose-go"]');
+    a = await asked();
+    assert.match(a[4], /protokol_olustur/);
+    assert.match(a[4], /cozelti_hazirla/);
+    assert.equal(await win.locator('#pr-compose-text').count(), 0);
+    // Uzun prosedür metni → olduğu gibi adımlara dönüştür (Ctrl+Enter)
+    await win.click('#pr-molwrite');
+    await win.fill('#pr-compose-text', '1. 5 g numuneyi tartın.\n2. 50 mL suda çözün.\n3. 10 dakika karıştırın.\n4. Süzün ve süzüntüyü toplayın.\n5. Kurutun.');
+    await win.press('#pr-compose-text', 'Control+Enter');
+    a = await asked();
+    assert.match(a[5], /Prosedür:/);
+    assert.match(a[5], /10 dakika karıştırın/);
+    // Vazgeç composer'ı kapatır
+    await win.click('#pr-molwrite');
+    await win.click('#pr-main [data-act="compose-cancel"]');
+    assert.equal(await win.locator('#pr-compose-text').count(), 0);
+  });
+
   it('sayfa hatası yok', () => {
     assert.deepEqual(ctx.errors, []);
   });

@@ -1,3 +1,33 @@
+## MolView 0.38.0
+
+**Protokollerde Mol**
+- **Mol ile protokol yaz:** Protokoller listesindeki yeni düğmeyle bir kutu açılıyor. İki yolu var:
+  - Kısa bir tarif yazın (ör. "250 mL 0,5 M NaCl çözeltisi hazırla"). Mol miktarları hesaplıyor, kimyasalların tehlikelerine bakıyor ve süreli, uyarılı bir protokol yazıyor.
+  - Elinizdeki prosedür metnini (makale, SOP, eski protokol) yapıştırın. Mol metni adımlara ayırıyor; bekleme sürelerini zamanlayıcıya, tehlikeleri dikkat notuna çeviriyor. Metinde olmayan adım eklemiyor.
+- **Mol menüsü:** açık protokolün araç çubuğunda yeni bir menü var.
+  - **Güvenlik denetimi:** maddelerin tehlikeleri ve birlikte kullanım uyumsuzlukları denetleniyor; eksik uyarılar ilgili adımlara ekleniyor.
+  - **Miktarları ölçekle:** hedef yazılıyor (ör. "500 mL", "2 katı"); bütün miktarlar yeniden hesaplanıyor.
+  - **Eksikleri tamamla:** eksik adımlar (kalibrasyon, kör deneme, temizlik, atık, etiketleme), belirsiz miktar ve koşullar düzeltiliyor.
+  - **İngilizce kopya:** protokolün çevirisi yeni bir protokol olarak kaydediliyor.
+  - **Uygulama kaydını değerlendir:** adım süreleri planlananla karşılaştırılıyor, gözlemler yorumlanıyor ve rapor için değerlendirme taslağı yazılıyor.
+  - **Bu protokol hakkında sor:** Mol protokolü okuyup soruyu yanıtlıyor.
+- **Bu adımı Mol'e sor:** çalışırken sıradaki adımın altındaki düğme. Mol o adımda nelere dikkat edileceğini, sık yapılan hataları ve doğru gittiğinin nasıl kontrol edileceğini kısaca anlatıyor.
+
+**Geri alınabilir değişiklikler**
+- Mol bir protokolü değiştirince üstte bir bilgi şeridi çıkıyor: ne değiştiği yazıyor ("2 adım değişti, 1 eklendi"), değişen adımlar ve uyarılar mor kenarla gösteriliyor.
+- **Geri al** ile protokol tek tıkla önceki hâline dönüyor. **Tamam** ile değişiklik kalıyor.
+- Yarım kalan çalıştırmada tamamlanan adımlar, Mol düzenlese de tamamlanmış olarak kalıyor.
+
+**Mol'ün yeni protokol araçları**
+- Var olan protokolü düzenleme: adım, miktar, süre ve malzeme değişikliği.
+- Adımlara güvenlik uyarısı ekleme. Aynı uyarı ikinci kez eklenmiyor.
+- Uygulama kaydını okuma: başlangıç ve bitiş, her adımda geçen ve planlanan süre, gözlemler, belirgin sapmalar.
+- Mol açık protokolü ve sıradaki adımı biliyor; soru sorarken protokol adını yazmak gerekmiyor.
+- Protokol ekranındaki öneri düğmeleri açık protokole göre değişiyor: güvenlik denetimi ve ölçekleme ya da bitmiş çalıştırmanın değerlendirmesi.
+
+**Düzeltme**
+- Protokol araç çubuğu dar pencerede iki satıra inince **Dışa aktar** menüsü kenarda kesiliyordu. Düğmeler artık sağa yaslı kalıyor.
+
 ## MolView 0.37.0
 
 **Yeni: Protokoller ekranı**

@@ -318,6 +318,9 @@ describe('araç tanımları ve yönerge', () => {
     assert.ok(small.length < TOOLS.length);
     assert.equal(toolsFor(16384), TOOLS);
     for (const n of ['rapor_alanlari', 'rapor_alanlarini_doldur', 'toplu_guvenlik']) assert.ok(LITE.has(n), `${n} hafif kümede yok`);
+    for (const n of ['protokol_oku', 'protokol_olustur']) assert.ok(LITE.has(n), `${n} hafif kümede yok`);
+    for (const n of ['protokol_duzenle', 'protokol_dikkat_ekle', 'protokol_kaydi']) assert.ok(names.has(n), `${n} TOOLS'ta yok`);
+    assert.match(SYSTEM, /protokol_duzenle/);
     for (const n of ['ozellige_gore_ara', 'calisma_alani_ozeti']) assert.ok(names.has(n), `${n} TOOLS'ta yok`);
     assert.match(SYSTEM, /Çok adımlı/);
     // Küçük sette araç tanımları bağlamın üçte birini geçmesin (kabaca 3 karakter/belirteç)

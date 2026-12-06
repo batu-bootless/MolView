@@ -68,6 +68,9 @@
     protokol_oku: 'Protokol okunuyor',
     protokol_ac: 'Protokol açılıyor',
     protokol_olustur: 'Protokol yazılıyor',
+    protokol_duzenle: 'Protokol düzenleniyor',
+    protokol_dikkat_ekle: 'Güvenlik uyarıları ekleniyor',
+    protokol_kaydi: 'Uygulama kaydı okunuyor',
   };
   const SUGGEST = [
     'Açık yapının tehlike ifadelerini ve işaretlerini özetle',

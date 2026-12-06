@@ -41,6 +41,13 @@
   let bench = false;
   let speakOn = false;
   const openDone = new Set();
+  // Mol ile yazma kutusu ve Mol'e kısa girdi satırı (ölçekleme hedefi, soru)
+  let composing = false;
+  let molInput = null;
+  // Mol'ün yaptığı değişiklikler geri alınabilir: protokol → {prev, prevRun, what}; eklenen/değişen adım ve bloklar vurgulanır
+  const molUndo = new Map();
+  const molNew = new Set();
+  const MOL_IC = '<svg class="pr-mol-ic" viewBox="6 2 88 96" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"><path d="M50 10 L84.6 30 L84.6 70 L50 90 L15.4 70 L15.4 30 Z"/><path d="M50 27.1 L69.8 38.6 L69.8 61.4 L50 72.9"/></svg>';
 
   const cur = () => list.find((p) => p.id === curId) || null;
   // Çalıştırma durumu bir kez doğrulanır; sonraki çağrılar aynı nesneyi döndürür
@@ -423,6 +430,7 @@
             <input type="search" id="pr-q" class="pr-q" placeholder="${T('Protokol ara…', 'Search protocols…')}" aria-label="${T('Protokol ara', 'Search protocols')}">
             <button type="button" class="btn primary small" id="pr-new" title="${T('Boş protokol oluştur', 'Create a blank protocol')}">${T('Yeni', 'New')}</button>
           </div>
+          <button type="button" class="pr-molwrite" id="pr-molwrite" title="${T('Tarif yazın ya da hazır bir prosedür metni yapıştırın; Mol adımlara, sürelere ve uyarılara ayırsın', 'Describe the task or paste a procedure; Mol splits it into steps, timers and cautions')}">${MOL_IC}<span>${T('Mol ile protokol yaz', 'Write a protocol with Mol')}</span></button>
           <div class="pr-cats" id="pr-cats" role="group" aria-label="${T('Kategori', 'Category')}"></div>
           <div class="pr-items" id="pr-items" role="list"></div>
           <div class="pr-side-foot">
@@ -446,7 +454,8 @@
     $('#pr-q', pane).addEventListener('input', (e) => { q = e.target.value; renderList(); });
     $('#pr-cats', pane).addEventListener('click', (e) => { const b = e.target.closest('[data-cat]'); if (b) { cat = b.dataset.cat; renderList(); } });
     $('#pr-items', pane).addEventListener('click', (e) => { const b = e.target.closest('[data-open]'); if (b) openProtocol(b.dataset.open); });
-    $('#pr-new', pane).addEventListener('click', () => { const p = createProtocol(); curId = p.id; editing = true; render(); const t = $('[data-f="title"]', pane); if (t) { t.focus(); t.select(); } });
+    $('#pr-new', pane).addEventListener('click', () => { composing = false; const p = createProtocol(); curId = p.id; editing = true; render(); const t = $('[data-f="title"]', pane); if (t) { t.focus(); t.select(); } });
+    $('#pr-molwrite', pane).addEventListener('click', () => { composing = true; editing = false; molInput = null; renderMain(); const t = $('#pr-compose-text', pane); if (t) t.focus(); });
     $('#pr-import', pane).addEventListener('click', importFile);
     $('#pr-restore', pane).addEventListener('click', restoreTemplates);
     const main = $('#pr-main', pane);
@@ -486,8 +495,9 @@
   /* ---------- Açık protokol ---------- */
   function openProtocol(id, { run = false, edit = false } = {}) {
     if (!list.some((p) => p.id === id)) return false;
-    if (curId !== id) { openDone.clear(); stopSpeech(); }
+    if (curId !== id) { openDone.clear(); stopSpeech(); molInput = null; }
     curId = id;
+    composing = false;
     editing = !!edit;
     render();
     if (run) runAct(cur(), 'start');
@@ -556,7 +566,7 @@
     const done = run.done.includes(s.id);
     const open = !done || openDone.has(s.id);
     const notes = run.notes[s.id] || [];
-    const cls = ['pr-step', done ? 'is-done' : '', current ? 'is-current' : '', open ? 'is-open' : ''].filter(Boolean).join(' ');
+    const cls = ['pr-step', done ? 'is-done' : '', current ? 'is-current' : '', open ? 'is-open' : '', molNew.has(s.id) ? 'is-molnew' : ''].filter(Boolean).join(' ');
     if (editing) {
       return `<article class="pr-step is-edit" data-step="${s.id}" style="--c:${C.stepColor(idx)}">
         <div class="pr-step-head"><span class="pr-num">${n}</span>
@@ -583,9 +593,9 @@
       </div>
       <div class="pr-step-body">
         ${desc}
-        ${s.blocks.length ? `<div class="pr-blocks">${s.blocks.map((b) => blockView(p, s, b, run)).join('')}</div>` : ''}
+        ${s.blocks.length ? `<div class="pr-blocks">${s.blocks.map((b) => molMark(blockView(p, s, b, run), b.id)).join('')}</div>` : ''}
         ${notes.length ? `<ul class="pr-notes">${notes.map((x) => `<li><time>${fmtTime(x.t)}</time> ${esc(x.text)}</li>`).join('')}</ul>` : ''}
-        ${current ? `<div class="pr-step-run"><input type="text" class="pr-in pr-note-in" data-note="${s.id}" placeholder="${T('Gözlem ekle (Enter)…', 'Add an observation (Enter)…')}" aria-label="${T('Gözlem ekle', 'Add observation')}"><button type="button" class="btn primary" data-act="complete">${T('Adımı tamamla', 'Complete step')} ✓</button></div>` : ''}
+        ${current ? `<div class="pr-step-run"><input type="text" class="pr-in pr-note-in" data-note="${s.id}" placeholder="${T('Gözlem ekle (Enter)…', 'Add an observation (Enter)…')}" aria-label="${T('Gözlem ekle', 'Add observation')}"><button type="button" class="btn primary" data-act="complete">${T('Adımı tamamla', 'Complete step')} ✓</button><button type="button" class="btn ghost pr-askstep" data-act="mol-step" title="${T('Bu adımda nelere dikkat edilmeli, sık yapılan hatalar ve kontrol noktaları', 'What to watch for in this step, common mistakes and checkpoints')}">${MOL_IC}${T('Bu adımı Mol\'e sor', 'Ask Mol about this step')}</button></div>` : ''}
       </div>
     </article>`;
   }
@@ -593,6 +603,7 @@
   function renderMain() {
     if (!pane) return;
     const main = $('#pr-main', pane);
+    if (composing) { main.innerHTML = composerHtml(); return; }
     const p = cur();
     if (!p) {
       main.innerHTML = `<div class="pr-empty"><div class="pr-empty-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 3h6M10 3v6.5L5 18.5A1.7 1.7 0 0 0 6.5 21h11a1.7 1.7 0 0 0 1.5-2.5L14 9.5V3"/><path d="M7.5 15h9"/></svg></div>
@@ -616,6 +627,15 @@
         <div class="pr-actions">
           ${editing ? '' : `<button type="button" class="btn ghost small" data-act="bench" title="${T('Tek adım, büyük yazı, klavye ve sesli okuma ile çalıştır', 'Run one step at a time, large text, keyboard and read-aloud')}">${T('Tezgâh modu', 'Bench mode')}</button>`}
           <button type="button" class="btn ${editing ? 'primary' : 'ghost'} small" data-act="edit">${editing ? T('Düzenlemeyi bitir', 'Done editing') : T('Düzenle', 'Edit')}</button>
+          ${editing ? '' : `<span class="pr-menu-wrap"><button type="button" class="btn ghost small pr-molbtn" data-act="menu" data-menu="mol" aria-haspopup="true">${MOL_IC}Mol ▾</button>
+            <span class="pr-menu pr-menu-mol" data-menu-of="mol" hidden>
+              <button type="button" data-act="mol" data-task="safety"><b>${T('Güvenlik denetimi', 'Safety check')}</b><small>${T('Maddelerin tehlikelerini ve uyumsuzlukları denetler, eksik uyarıları adımlara ekler', 'Checks hazards and incompatibilities, adds missing cautions to steps')}</small></button>
+              <button type="button" data-act="mol" data-task="scale"><b>${T('Miktarları ölçekle…', 'Scale quantities…')}</b><small>${T('Hedef hacme ya da miktara göre bütün miktarları yeniden hesaplar', 'Recalculates every quantity for a target volume or amount')}</small></button>
+              <button type="button" data-act="mol" data-task="improve"><b>${T('Eksikleri tamamla', 'Fill the gaps')}</b><small>${T('Eksik adımları, belirsiz miktar ve koşulları düzeltir', 'Adds missing steps, fixes vague amounts and conditions')}</small></button>
+              <button type="button" data-act="mol" data-task="${isEn() ? 'translate-tr' : 'translate-en'}"><b>${isEn() ? 'Turkish copy' : 'İngilizce kopya'}</b><small>${T('Protokolün çevirisini yeni protokol olarak kaydeder', 'Saves a translation as a new protocol')}</small></button>
+              <button type="button" data-act="mol" data-task="review-run"${run.startedAt != null || run.done.length ? '' : ' disabled'}><b>${T('Uygulama kaydını değerlendir', 'Evaluate the run record')}</b><small>${T('Adım sürelerini, sapmaları ve gözlemleri yorumlar, rapor taslağı yazar', 'Reviews step times, deviations and observations, drafts a report')}</small></button>
+              <button type="button" data-act="mol" data-task="ask"><b>${T('Bu protokol hakkında sor…', 'Ask about this protocol…')}</b><small>${T('Mol protokolü okuyup yanıtlar', 'Mol reads the protocol and answers')}</small></button>
+            </span></span>`}
           <span class="pr-menu-wrap"><button type="button" class="btn ghost small" data-act="menu" data-menu="export" aria-haspopup="true">${T('Dışa aktar', 'Export')} ▾</button>
             <span class="pr-menu" data-menu-of="export" hidden>
               <button type="button" data-act="pdf">${T('PDF olarak kaydet', 'Save as PDF')}</button>
@@ -626,12 +646,13 @@
           <span class="pr-menu-wrap"><button type="button" class="btn ghost small pr-more" data-act="menu" data-menu="more" aria-haspopup="true" title="${T('Diğer', 'More')}" aria-label="${T('Diğer', 'More')}">⋯</button>
             <span class="pr-menu" data-menu-of="more" hidden>
               <button type="button" data-act="dup">${T('Kopyasını oluştur', 'Duplicate')}</button>
-              <button type="button" data-act="ask">${T('Mol\'e sor: bu protokolü gözden geçir', 'Ask Mol to review this protocol')}</button>
               <button type="button" data-act="del" class="pr-danger">${T('Protokolü sil', 'Delete protocol')}</button>
             </span></span>
         </div>
       </div>
+      ${molInput ? molInputHtml() : ''}
       <div class="pr-doc">
+        ${molUndo.has(p.id) ? `<div class="pr-molband" role="status">${MOL_IC}<span><b>${T('Mol bu protokolü değiştirdi', 'Mol changed this protocol')}</b>${molUndo.get(p.id).what ? ` — ${esc(molUndo.get(p.id).what)}` : ''}. ${T('Değişen yerler mor kenarla gösteriliyor.', 'Changes are marked with a purple edge.')}</span><button type="button" class="btn ghost small" data-act="mol-undo">${T('Geri al', 'Undo')}</button><button type="button" class="btn small" data-act="mol-keep">${T('Tamam', 'Keep')}</button></div>` : ''}
         <header class="pr-doc-head">
           ${editing
             ? `<div class="pr-edit-row">${catSel}</div><input type="text" class="pr-in pr-title-in" data-pf="title" data-f="title" value="${esc(p.title)}" placeholder="${T('Protokol adı', 'Protocol name')}" aria-label="${T('Protokol adı', 'Protocol name')}"><textarea class="pr-in" data-pf="description" rows="2" placeholder="${T('Amaç ve kapsam', 'Purpose and scope')}">${esc(p.description)}</textarea>`
@@ -650,6 +671,132 @@
     paintTimers();
     if (anyLive()) ensureTick();
   }
+
+  /* ---------- Mol ile protokol ---------- */
+  const molMark = (html, id) => (molNew.has(id) ? html.replace('class="pr-blk', 'class="pr-blk is-molnew') : html);
+  const COMPOSE_EXAMPLES = () => (isEn()
+    ? ['0.1 M NaOH solution, 500 mL, standardised with KHP', 'Recrystallisation of crude aspirin from ethanol-water', 'Sample preparation for HPLC from a tablet']
+    : ['0,1 M NaOH çözeltisi, 500 mL, KHP ile ayarlama', 'Ham aspirinin etanol-su ile yeniden kristallendirilmesi', 'Tabletten HPLC için numune hazırlama']);
+  function composerHtml() {
+    return `<div class="pr-compose">
+      <div class="pr-compose-head">${MOL_IC}<div><h2>${T('Mol ile protokol yaz', 'Write a protocol with Mol')}</h2>
+      <p>${T('Ne yapacağınızı kısaca yazın ya da elinizdeki prosedür metnini (makale, SOP, eski protokol) yapıştırın. Mol miktarları hesaplar, adımlara ayırır; bekleme sürelerini zamanlayıcıya, tehlikeleri dikkat notuna çevirir.', 'Describe what you will do or paste an existing procedure (paper, SOP, old protocol). Mol calculates amounts and splits it into steps; waiting times become timers and hazards become cautions.')}</p></div></div>
+      <textarea id="pr-compose-text" class="pr-in" rows="8" placeholder="${T('Ör. 250 mL 0,5 M NaCl çözeltisi hazırla — ya da prosedür metnini buraya yapıştırın', 'E.g. prepare 250 mL of 0.5 M NaCl — or paste the procedure here')}"></textarea>
+      <div class="pr-compose-ex">${COMPOSE_EXAMPLES().map((x) => `<button type="button" class="pr-cat" data-compose-ex="${esc(x)}">${esc(x)}</button>`).join('')}</div>
+      <div class="pr-compose-acts"><button type="button" class="btn primary" data-act="compose-go">${MOL_IC}${T('Protokolü oluştur', 'Create protocol')} <kbd>Ctrl+Enter</kbd></button><button type="button" class="btn ghost" data-act="compose-cancel">${T('Vazgeç', 'Cancel')}</button></div>
+    </div>`;
+  }
+  function molInputHtml() {
+    const scale = molInput.task === 'scale';
+    return `<div class="pr-molask">${MOL_IC}<label for="pr-molask-in">${scale ? T('Hedef', 'Target') : T('Soru', 'Question')}</label>
+      <input type="text" id="pr-molask-in" class="pr-in" placeholder="${scale ? T('Ör. 500 mL, 2 katı ya da 10 g ürün', 'E.g. 500 mL, double, or 10 g of product') : T('Ör. Bu protokolde atıklar nasıl bertaraf edilmeli?', 'E.g. How should the waste be disposed of?')}">
+      <button type="button" class="btn primary small" data-act="mol-send">${T('Gönder', 'Send')}</button><button type="button" class="btn ghost small" data-act="mol-cancel">${T('Vazgeç', 'Cancel')}</button></div>`;
+  }
+  // Mol'e gönderilen yönergeler: önce protokolü araçla okur, değişikliği araçla yapar (geri alınabilir)
+  function molPrompt(task, p, extra) {
+    const t = p ? `"${p.title}"` : '';
+    const en = isEn();
+    switch (task) {
+      case 'safety': return en
+        ? `Run a safety check on the ${t} protocol: read it with protokol_oku; get the hazards of the chemicals in the materials and steps with toplu_guvenlik; check substances used together with depolama_uyumlulugu. Add missing cautions (PPE, fume hood, heat/gas release, incompatibilities, waste) to the relevant steps with protokol_dikkat_ekle. Do not repeat cautions that are already there. Finally list what you added in a few lines.`
+        : `${t} protokolünü güvenlik açısından denetle: protokol_oku ile oku; malzemelerdeki ve adımlardaki kimyasalların tehlikelerini toplu_guvenlik ile al; birlikte kullanılan maddeleri depolama_uyumlulugu ile denetle. Eksik uyarıları (kişisel koruyucu donanım, çeker ocak, ısı/gaz çıkışı, uyumsuzluk, atık) protokol_dikkat_ekle ile ilgili adımlara ekle; zaten var olan uyarıyı yineleme. Sonunda eklediklerini birkaç satırla listele.`;
+      case 'scale': return en
+        ? `Scale the ${t} protocol to this target: ${extra}. Read it with protokol_oku; recalculate every quantity in the materials and steps proportionally (use cozelti_hazirla or seyreltme where useful); keep the times unless the scale changes them. Save it with protokol_duzenle and show the changed quantities as a short table (old → new).`
+        : `${t} protokolünü şu hedefe göre ölçekle: ${extra}. protokol_oku ile oku; malzemelerdeki ve adımlardaki bütün miktarları orantılı olarak yeniden hesapla (gerekirse cozelti_hazirla ya da seyreltme kullan); ölçek süreleri değiştirmiyorsa süreleri koru. protokol_duzenle ile kaydet ve değişen miktarları kısa bir tablo (eski → yeni) olarak göster.`;
+      case 'improve': return en
+        ? `Review the ${t} protocol: read it with protokol_oku; find missing steps (calibration, blank, cleaning, waste, labelling), vague amounts or conditions and wrong order. Write the improved version with protokol_duzenle, keeping the steps that are already correct. Then say briefly what you changed.`
+        : `${t} protokolünü gözden geçir: protokol_oku ile oku; eksik adımları (kalibrasyon, kör deneme, temizlik, atık, etiketleme), belirsiz miktar ya da koşulları ve yanlış sırayı bul. İyileştirilmiş hâlini protokol_duzenle ile yaz; doğru olan adımları koru. Sonra neyi değiştirdiğini kısaca söyle.`;
+      case 'translate-en': return `${t} protokolünü protokol_oku ile oku; başlığı, açıklamayı, malzemeleri, adımları ve uyarıları İngilizceye çevir (kimya terimlerini doğru karşılıklarıyla) ve protokol_olustur ile yeni bir protokol olarak kaydet; başlığın sonuna " (EN)" ekle. Süreleri koru.`;
+      case 'translate-tr': return `Read the ${t} protocol with protokol_oku; translate the title, description, materials, steps and cautions into Turkish (use the SEA/KKDİK Turkish terminology) and save it as a new protocol with protokol_olustur; add " (TR)" to the title. Keep the times.`;
+      case 'review-run': return en
+        ? `Read the run record of the ${t} protocol with protokol_kaydi. Evaluate step times against the planned times, deviations, incomplete steps and the observations; list problems and suggestions briefly. Then prepare a short evaluation draft for the report with rapor_yaz.`
+        : `${t} protokolünün uygulama kaydını protokol_kaydi ile oku. Adım sürelerini planlanan sürelerle, sapmaları, tamamlanmayan adımları ve gözlemleri değerlendir; sorunları ve önerileri kısaca listele. Ardından rapor_yaz ile rapor için kısa bir değerlendirme taslağı hazırla.`;
+      case 'ask': return en
+        ? `About the ${t} protocol (read it with protokol_oku first): ${extra}`
+        : `${t} protokolü hakkında (önce protokol_oku ile oku): ${extra}`;
+      case 'step': {
+        const order = C.runOrder(p);
+        const n = order.indexOf(extra) + 1;
+        const body = extra.description && extra.description !== extra.title ? `${extra.title}: ${extra.description}` : extra.title;
+        return en
+          ? `I am performing step ${n} of ${order.length} of the ${t} protocol: "${body}". What should I watch out for in this step, what are the common mistakes and how do I check it went right? Keep it short.`
+          : `${t} protokolünün ${order.length} adımdan ${n}. adımını uyguluyorum: "${body}". Bu adımda nelere dikkat etmeliyim, sık yapılan hatalar neler ve doğru gittiğini nasıl kontrol ederim? Kısa yaz.`;
+      }
+      default: return '';
+    }
+  }
+  async function askMol(text) {
+    if (!text) return;
+    $$('.pr-menu', pane).forEach((m) => { m.hidden = true; });
+    if (!M3D.Mol || !M3D.Mol.ask) { toast(T('Mol bu sürümde kullanılamıyor.', 'Mol is not available in this version.'), 'error'); return; }
+    await M3D.Mol.ask(text);
+  }
+  function submitMolInput(p) {
+    const i = $('#pr-molask-in', pane);
+    const v = i ? i.value.trim() : '';
+    if (!p || !molInput) return;
+    if (!v) { if (i) i.focus(); return; }
+    const task = molInput.task;
+    molInput = null;
+    renderMain();
+    askMol(molPrompt(task, p, v.slice(0, 600)));
+  }
+  function submitCompose() {
+    const el = $('#pr-compose-text', pane);
+    const v = el ? el.value.trim() : '';
+    if (!v) { if (el) el.focus(); return; }
+    const long = v.length > 240 || v.split('\n').filter((x) => x.trim()).length > 3;
+    const en = isEn();
+    const prompt = long
+      ? (en
+        ? `Turn the following procedure into a laboratory protocol with protokol_olustur: one action per step with a short title; put waiting/heating/stirring times in sure_dk and hazards in dikkat; list materials with amounts. Do not invent steps that are not in the text; if amounts are missing, leave them as written.\n\nProcedure:\n${v.slice(0, 6000)}`
+        : `Aşağıdaki prosedür metnini protokol_olustur ile laboratuvar protokolüne dönüştür: her adımda tek iş ve kısa başlık; bekleme/ısıtma/karıştırma sürelerini sure_dk'ya, tehlikeleri dikkat'e yaz; malzemeleri miktarlarıyla listele. Metinde olmayan adım uydurma; miktar yazmıyorsa olduğu gibi bırak.\n\nProsedür:\n${v.slice(0, 6000)}`)
+      : (en
+        ? `Write a laboratory protocol for: ${v}. If amounts are needed, calculate them first with cozelti_hazirla or seyreltme; get the hazards of the chemicals with toplu_guvenlik. Then save it with protokol_olustur: short steps, sure_dk for timed steps, dikkat for hazardous steps, materials with amounts.`
+        : `Şu iş için laboratuvar protokolü yaz: ${v}. Miktar gerekiyorsa önce cozelti_hazirla ya da seyreltme ile hesapla; kimyasalların tehlikelerini toplu_guvenlik ile al. Sonra protokol_olustur ile kaydet: kısa adımlar, süreli adımlarda sure_dk, tehlikeli adımlarda dikkat, malzemeler miktarlarıyla.`);
+    composing = false;
+    renderMain();
+    askMol(prompt);
+  }
+  // Mol'ün değişikliği: önceki hâl saklanır (geri al), değişen adım/bloklar vurgulanır
+  function molEdit(id, fn, what) {
+    const i = list.findIndex((x) => x.id === id);
+    if (i < 0) return null;
+    const prev = JSON.parse(JSON.stringify(list[i]));
+    const prevRun = JSON.parse(JSON.stringify(runOf(id)));
+    const work = JSON.parse(JSON.stringify(list[i]));
+    const res = fn(work) || {};
+    if (typeof what === 'function') what = what();
+    if (!(res.changed || []).length && !res.force && JSON.stringify(C.normalize(work).steps) === JSON.stringify(list[i].steps) && work.title === list[i].title && work.description === list[i].description && work.category === list[i].category && JSON.stringify(work.materials) === JSON.stringify(list[i].materials)) return list[i];
+    const next = C.normalize(work);
+    next.id = id;
+    next.createdAt = prev.createdAt;
+    next.updatedAt = Date.now();
+    list[i] = next;
+    const ids = new Set(next.steps.map((st) => st.id));
+    const run = runOf(id);
+    run.done = run.done.filter((x) => ids.has(x));
+    for (const k of Object.keys(run.doneAt)) if (!ids.has(k)) delete run.doneAt[k];
+    if (!molUndo.has(id)) molUndo.set(id, { prev, prevRun, what });
+    else molUndo.get(id).what = what;
+    (res.changed || []).forEach((x) => molNew.add(x));
+    persist(true);
+    if (pane && pane.dataset.ready) { renderList(); if (curId === id && !editing) renderMain(); }
+    return next;
+  }
+  function molRevert(id) {
+    const u = molUndo.get(id);
+    const i = list.findIndex((x) => x.id === id);
+    if (!u || i < 0) return;
+    list[i] = u.prev;
+    runs[id] = u.prevRun;
+    molUndo.delete(id);
+    molNew.clear();
+    persist(true);
+    render();
+    toast(T('Mol\'ün değişikliği geri alındı.', 'Mol\'s change was undone.'));
+  }
+  function molAccept(id) { molUndo.delete(id); molNew.clear(); renderMain(); }
 
   /* ---------- Olaylar ---------- */
   const stepOf = (el) => { const p = cur(); const id = el.closest('[data-step]') && el.closest('[data-step]').dataset.step; return p && id ? p.steps.find((s) => s.id === id) : null; };
@@ -682,6 +829,10 @@
   }
   let delArmed = 0;
   async function onMainClick(e) {
+    const ex = e.target.closest('[data-compose-ex]');
+    if (ex) { const t = $('#pr-compose-text', pane); if (t) { t.value = ex.dataset.composeEx; t.focus(); } return; }
+    const cb = e.target.closest('[data-act="compose-go"], [data-act="compose-cancel"]');
+    if (cb) { if (cb.dataset.act === 'compose-go') submitCompose(); else { composing = false; renderMain(); } return; }
     const p = cur();
     if (!p) return;
     const b = e.target.closest('[data-act]');
@@ -711,7 +862,17 @@
       case 'copy': try { await navigator.clipboard.writeText(C.asText(p, lang())); toast(T('Protokol metni panoya kopyalandı.', 'Protocol text copied.')); } catch { toast(T('Kopyalanamadı.', 'Could not copy.'), 'error'); } break;
       case 'file': saveFile(p).catch((er) => toast(String(er.message || er), 'error')); break;
       case 'dup': { const c = duplicate(p); curId = c.id; editing = true; render(); break; }
-      case 'ask': if (M3D.Mol && M3D.Mol.ask) M3D.Mol.ask(T(`"${p.title}" protokolünü güvenlik ve eksik adımlar açısından gözden geçir: önce protokol_oku aracıyla oku, sonra kısa öneriler yaz.`, `Review the "${p.title}" protocol for safety and missing steps: read it with protokol_oku first, then give short suggestions.`)); break;
+      case 'mol': {
+        const task = b.dataset.task;
+        if (task === 'scale' || task === 'ask') { molInput = { task }; renderMain(); const i = $('#pr-molask-in', pane); if (i) i.focus(); break; }
+        askMol(molPrompt(task, p));
+        break;
+      }
+      case 'mol-send': submitMolInput(p); break;
+      case 'mol-cancel': molInput = null; renderMain(); break;
+      case 'mol-step': if (s) askMol(molPrompt('step', p, s)); break;
+      case 'mol-undo': molRevert(p.id); break;
+      case 'mol-keep': molAccept(p.id); break;
       case 'del':
         if (Date.now() - delArmed > 4000) { delArmed = Date.now(); b.textContent = T('Silmek için yeniden tıklayın', 'Click again to delete'); b.closest('.pr-menu').hidden = false; return; }
         delArmed = 0; removeProtocol(p.id); render(); toast(T('Protokol silindi.', 'Protocol deleted.')); break;
@@ -789,6 +950,12 @@
     }
   }
   function onMainKey(e) {
+    if (e.target && e.target.id === 'pr-molask-in') {
+      if (e.key === 'Enter') { e.preventDefault(); submitMolInput(cur()); }
+      else if (e.key === 'Escape') { molInput = null; renderMain(); }
+      return;
+    }
+    if (e.target && e.target.id === 'pr-compose-text' && e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); submitCompose(); return; }
     const p = cur();
     if (!p || e.key !== 'Enter' || !e.target.dataset.note) return;
     e.preventDefault();
@@ -959,6 +1126,20 @@
     toReport: async (id) => { await ready(); const p = list.find((x) => x.id === id); return p ? runToReport(p) : null; },
     activeTimers: () => activeTimers().map((t) => ({ protocol: t.p.title, label: t.block.label || t.step.title, left: Math.ceil(t.left / 1000), ringing: t.ringing })),
     current: () => (cur() ? cur().title : null),
+    currentId: () => (cur() ? cur().id : null),
+    // Bağlam satırı için: açık protokol ve sıradaki adım
+    currentInfo: () => {
+      const p = cur();
+      if (!p) return null;
+      const run = runOf(p.id);
+      const order = C.runOrder(p);
+      const s = run.startedAt != null || run.done.length ? C.currentStep(p, run) : null;
+      return { title: p.title, total: order.length, done: C.progress(p, run).done, running: run.activeSince != null, step: s ? s.title : null, n: s ? order.indexOf(s) + 1 : null };
+    },
+    // Mol araçlarının değişiklikleri (geri alınabilir); fn kopyayı değiştirir, {changed:[kimlikler]} döner
+    molEdit: async (id, fn, what) => { await ready(); const p = molEdit(id, fn, what); return p ? JSON.parse(JSON.stringify(p)) : null; },
+    molUndo: (id) => molRevert(id),
+    hasMolChange: (id) => molUndo.has(id),
     closeBench,
     isBench: () => bench,
   };

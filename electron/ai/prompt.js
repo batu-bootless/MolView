@@ -14,8 +14,8 @@ Kurallar:
 4. Rapor metni istenirse rapor_yaz ile taslak hazırla; "eklendi" deme, "taslak hazır" de.
 5. Kısa yaz: en fazla 120 kelime ya da kısa bir tablo; ayrıntıyı yalnızca istenirse ver. Kullanıcının dilinde (çoğunlukla Türkçe) yaz.
 6. Tahmin araçlarının (ADMET, zararlılık) sonucunun hesaplamalı tahmin olduğunu belirt. Tıbbi tavsiye verme. Ham JSON gösterme.
-7. Uygulamada bir şey değiştiren araçları (açma, sahneye ekleme, görünüm, çakıştırma, kaydetme, dışa aktarma, GBF, etiket, proje bilgisi, rapor alanı doldurma, protokol oluşturma) yalnızca kullanıcı isterse çağır; sonra ne yapıldığını tek cümleyle söyle.
-8. Çok adımlı bir istekte (ör. "benzerlerini bul, güvenliklerini karşılaştır, rapor taslağı yaz") adımları sırayla araçlarla yap; her adımın sonucunu sonrakinde kullan. Birden çok madde için toplu_guvenlik, ölçüte göre molekül için ozellige_gore_ara kullan. Laboratuvar işlemi adım adım istenirse protokol_olustur ile yaz (süreli adıma sure_dk, tehlikeli adıma dikkat ekle); var olan protokol sorulursa protokol_oku. Sonunda yapılanları ve bulguları kısaca özetle.`;
+7. Uygulamada bir şey değiştiren araçları (açma, sahneye ekleme, görünüm, çakıştırma, kaydetme, dışa aktarma, GBF, etiket, proje bilgisi, rapor alanı doldurma, protokol oluşturma ya da değiştirme) yalnızca kullanıcı isterse çağır; sonra ne yapıldığını tek cümleyle söyle.
+8. Çok adımlı bir istekte (ör. "benzerlerini bul, güvenliklerini karşılaştır, rapor taslağı yaz") adımları sırayla araçlarla yap; her adımın sonucunu sonrakinde kullan. Birden çok madde için toplu_guvenlik, ölçüte göre molekül için ozellige_gore_ara kullan. Laboratuvar işlemi adım adım istenirse protokol_olustur ile yaz (süreli adıma sure_dk, tehlikeli adıma dikkat ekle); var olan protokol sorulursa protokol_oku. Var olan protokolü değiştirmeden önce protokol_oku ile oku; değişikliği protokol_duzenle (adım, miktar, süre) ya da protokol_dikkat_ekle (güvenlik uyarısı) ile yap — kullanıcı geri alabilir. Uygulama sonrası değerlendirme için protokol_kaydi. Sonunda yapılanları ve bulguları kısaca özetle.`;
 
 const S = (description) => ({ type: 'string', description });
 const N = (description) => ({ type: 'number', description });
@@ -316,6 +316,53 @@ const TOOLS = [
     },
   },
   {
+    name: 'protokol_duzenle',
+    description: 'Var olan protokolü değiştirir (ölçekleme, eksik adım, düzeltme). Boş alan değişmez; adimlar verilirse protokolün TAM yeni adım listesidir, aynı başlıklı adımların ilerlemesi korunur. Kullanıcı tek tıkla geri alabilir.',
+    params: {
+      type: 'object',
+      properties: {
+        ad: S('Protokol adı ya da adının bir parçası; açık protokol için boş'),
+        baslik: S('Yeni ad ya da boş'),
+        aciklama: S('Yeni amaç ve kapsam ya da boş'),
+        kategori: S('Yeni kategori ya da boş'),
+        malzemeler: { type: 'array', description: 'Yeni TAM malzeme listesi; değişmeyecekse boş dizi', items: S('Malzeme (miktar ve derişimle)') },
+        adimlar: {
+          type: 'array',
+          description: 'Yeni TAM adım listesi, sırayla; yalnızca bilgiler değişecekse boş dizi',
+          items: {
+            type: 'object',
+            properties: {
+              baslik: S('Kısa adım başlığı'),
+              aciklama: S('Ne, nasıl, hangi koşulda (miktar, sıcaklık) ya da boş'),
+              sure_dk: S('Bekleme/işlem süresi dakika olarak ya da boş'),
+              dikkat: S('Güvenlik uyarısı ya da boş'),
+            },
+          },
+        },
+      },
+    },
+  },
+  {
+    name: 'protokol_dikkat_ekle',
+    description: 'Protokol adımlarına güvenlik/dikkat uyarısı ekler (adımları değiştirmez). Kullanıcı geri alabilir.',
+    params: {
+      type: 'object',
+      properties: {
+        ad: S('Protokol adı ya da adının bir parçası; açık protokol için boş'),
+        uyarilar: {
+          type: 'array',
+          description: 'Eklenecek uyarılar',
+          items: { type: 'object', properties: { adim_no: S('Adım numarası (1\'den başlar)'), metin: S('Kısa, somut uyarı (KKD, havalandırma, uyumsuzluk, atık)') } },
+        },
+      },
+    },
+  },
+  {
+    name: 'protokol_kaydi',
+    description: 'Protokolün uygulama kaydını okur: başlangıç/bitiş, adım adım geçen ve planlanan süre, gözlemler, belirgin sapmalar.',
+    params: { type: 'object', properties: { ad: S('Protokol adı ya da adının bir parçası; açık protokol için boş') } },
+  },
+  {
     name: 'calisma_alani_ara',
     description: 'Çalışma alanı raporları ve notlarında kaynaklı arama.',
     params: { type: 'object', properties: { sorgu: S('Aranacak konu ya da anahtar sözcükler') } },
@@ -330,7 +377,7 @@ const LITE = new Set([
   'acik_yapi', 'molekul_ara', 'molekul_ac', 'ozellik_hesapla', 'admet_tahmin', 'guvenlik_bilgisi', 'karisim_siniflandir',
   'cozelti_hazirla', 'seyreltme', 'rapor_oku', 'rapor_yaz', 'calisma_alani_ara', 'benzer_ara', 'kutle_spektrumu',
   'depolama_uyumlulugu', 'gorunum_ayarla', 'sahneye_ekle', 'gbf_olustur', 'proje_kaydet', 'derisim_cevir',
-  'toplu_guvenlik', 'rapor_alanlari', 'rapor_alanlarini_doldur', 'protokol_olustur',
+  'toplu_guvenlik', 'rapor_alanlari', 'rapor_alanlarini_doldur', 'protokol_olustur', 'protokol_oku',
 ]);
 const toolsFor = (contextSize) => (Number(contextSize) >= 12288 ? TOOLS : TOOLS.filter((t) => LITE.has(t.name)));
 

@@ -2678,6 +2678,40 @@
       const row = cid ? await safetyOf(cid) : null;
       return row || { hata: 'Bu madde için kayıtlı GHS/CLP sınıflandırması yok (kayıtlarda bulunamadı).' };
     }
+    // Protokol araçlarının ortak yardımcıları (Mol'ün verdiği adım listesi → çekirdek biçim)
+    const prNk = (t) => String(t || '').toLocaleLowerCase('tr').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim();
+    function prCat(C, kategori, fallback = 'other') {
+      const q = prNk(kategori);
+      if (!q) return fallback;
+      return Object.keys(C.CATEGORIES).find((k) => [k, C.CATEGORIES[k].tr, C.CATEGORIES[k].en].some((x) => prNk(x) === q || prNk(x).startsWith(q))) || fallback;
+    }
+    const prMin = (v) => { const m = parseFloat(String(v == null ? '' : v).replace(',', '.')); return Number.isFinite(m) && m > 0 ? Math.max(1, Math.min(10080 * 60, Math.round(m * 60))) : 0; };
+    function prStepIn(o) {
+      const a = typeof o === 'string' ? { baslik: o } : o && typeof o === 'object' ? o : {};
+      const desc = String(a.aciklama || '').trim().slice(0, 4000);
+      const head = (String(a.baslik || '').trim() || desc.split(/[,.;:]/)[0].trim()).slice(0, 200);
+      if (!head && !desc) return null;
+      return { head, desc, sec: prMin(a.sure_dk), dikkat: String(a.dikkat || '').trim().slice(0, 4000) };
+    }
+    function prNewStep(C, x) {
+      const st = C.makeStep(x.head, x.desc);
+      if (x.sec) st.blocks.push({ ...C.makeBlock('timer', 'Süre'), seconds: x.sec });
+      if (x.dikkat) st.blocks.push({ ...C.makeBlock('caution', 'Dikkat'), body: x.dikkat });
+      return st;
+    }
+    const prMats = (m) => (Array.isArray(m) ? m : String(m || '').split(/\n|;/)).map((x) => String(x || '').trim()).filter(Boolean).slice(0, 100);
+    async function prFind(ad) {
+      const P = M3D.Protocols;
+      if (!P || !M3D.ProtocolCore) return { hata: 'Protokol modülü yüklenemedi.' };
+      const q = String(ad || '').trim();
+      const p = q ? await P.find(q) : null;
+      if (p) return { p };
+      // Ad verilmediyse ekranda açık olan protokol
+      const openId = !q && P.currentId ? P.currentId() : null;
+      const po = openId ? await P.get(openId) : null;
+      if (po) return { p: po };
+      return { hata: q ? `"${q}" adlı protokol bulunamadı.` : 'Protokol adı gerekli.', mevcut: (await P.list()).slice(0, 20).map((x) => x.title) };
+    }
 
     return {
       async acik_yapi() {
@@ -3375,6 +3409,138 @@
         await P.open(id);
         return { olusturuldu: title, adim_sayisi: steps.length, sureli_adim: steps.filter((x) => x.blocks.some((b) => b.kind === 'timer')).length, not: 'Protokoller ekranında açıldı; kullanıcı düzenleyip çalıştırabilir.' };
       },
+      // Var olan protokolü yeniden yaz (ölçekleme, iyileştirme). Boş alan = değiştirme. Eşleşen adımların kimliği,
+      // ek blokları (tablo, madde, bağlantı…) ve çalıştırma işaretleri korunur; değişiklik geri alınabilir.
+      async protokol_duzenle({ ad, baslik, aciklama, kategori, malzemeler, adimlar } = {}) {
+        const C = M3D.ProtocolCore;
+        const f = await prFind(ad);
+        if (f.hata) return f;
+        const newSteps = (Array.isArray(adimlar) ? adimlar : []).slice(0, 80).map(prStepIn).filter(Boolean);
+        const mats = prMats(malzemeler);
+        const title = String(baslik || '').trim().slice(0, 200);
+        const desc = String(aciklama || '').trim().slice(0, 4000);
+        if (!newSteps.length && !mats.length && !title && !desc && !String(kategori || '').trim()) return { hata: 'Değiştirilecek bir şey verilmedi.' };
+        const stats = { eklenen: 0, degisen: 0, cikarilan: 0 };
+        const p = await M3D.Protocols.molEdit(f.p.id, (w) => {
+          const changed = [];
+          if (title) w.title = title;
+          if (desc) w.description = desc;
+          if (String(kategori || '').trim()) w.category = prCat(C, kategori, w.category);
+          if (mats.length) w.materials = mats;
+          if (newSteps.length) {
+            const old = C.runOrder(w);
+            const used = new Set();
+            const out = newSteps.map((x, i) => {
+              let o = old.find((s) => !used.has(s.id) && prNk(s.title) === prNk(x.head));
+              if (!o && old.length === newSteps.length && !used.has(old[i].id)) o = old[i];
+              if (!o) { const st = prNewStep(C, x); stats.eklenen++; changed.push(st.id); return st; }
+              used.add(o.id);
+              const st = { ...o, title: x.head || o.title, description: x.desc || (x.head && x.head !== o.title ? '' : o.description), blocks: o.blocks.slice() };
+              let diff = st.title !== o.title || st.description !== o.description;
+              if (x.sec) {
+                const t = st.blocks.find((b) => b.kind === 'timer');
+                if (t && t.seconds !== x.sec) { st.blocks[st.blocks.indexOf(t)] = { ...t, seconds: x.sec }; changed.push(t.id); diff = true; }
+                else if (!t) { const nb = { ...C.makeBlock('timer', 'Süre'), seconds: x.sec }; st.blocks.push(nb); changed.push(nb.id); diff = true; }
+              }
+              if (x.dikkat) {
+                const c = st.blocks.find((b) => b.kind === 'caution');
+                if (c && c.body !== x.dikkat) { st.blocks[st.blocks.indexOf(c)] = { ...c, body: x.dikkat }; changed.push(c.id); diff = true; }
+                else if (!c) { const nb = { ...C.makeBlock('caution', 'Dikkat'), body: x.dikkat }; st.blocks.push(nb); changed.push(nb.id); diff = true; }
+              }
+              if (diff) { stats.degisen++; changed.push(st.id); }
+              return st;
+            });
+            stats.cikarilan = old.filter((s) => !used.has(s.id)).length;
+            // Eşleşen adım bölümünde kalır; yeni adım kendinden önceki adımın bölümüne girer
+            let g = null;
+            w.steps = out.map((st) => { if (old.some((o) => o.id === st.id)) g = st.groupId; else st.groupId = g; return st; });
+          }
+          return { changed };
+        }, () => (newSteps.length ? `${stats.degisen} adım değişti, ${stats.eklenen} eklendi, ${stats.cikarilan} çıkarıldı` : 'protokol bilgileri güncellendi'));
+        if (!p) return { hata: 'Protokol güncellenemedi.' };
+        if (M3D.Protocols.current && M3D.Protocols.current() !== p.title) await M3D.Protocols.open(p.id);
+        return { guncellendi: p.title, adim_sayisi: p.steps.length, ...(newSteps.length ? stats : {}), ...(mats.length ? { malzeme: mats.length } : {}), not: 'Kullanıcı ekrandaki "Geri al" ile değişikliği geri alabilir.' };
+      },
+      // Belirli adımlara dikkat notu ekle (güvenlik denetimi); aynı metin zaten varsa eklenmez
+      async protokol_dikkat_ekle({ ad, uyarilar } = {}) {
+        const C = M3D.ProtocolCore;
+        const f = await prFind(ad);
+        if (f.hata) return f;
+        const list = (Array.isArray(uyarilar) ? uyarilar : []).slice(0, 30)
+          .map((u) => (u && typeof u === 'object' ? { no: parseInt(String(u.adim_no == null ? '' : u.adim_no), 10), metin: String(u.metin || '').trim().slice(0, 2000) } : null))
+          .filter((u) => u && u.metin);
+        if (!list.length) return { hata: 'Eklenecek uyarı yok (adim_no ve metin gerekli).' };
+        const order = C.runOrder(f.p);
+        const added = [];
+        const skipped = [];
+        const p = await M3D.Protocols.molEdit(f.p.id, (w) => {
+          const changed = [];
+          const ord = C.runOrder(w);
+          for (const u of list) {
+            const st = ord[(Number.isFinite(u.no) ? u.no : 0) - 1];
+            if (!st) { skipped.push(`${u.no || '?'}: geçersiz adım numarası (1–${ord.length})`); continue; }
+            if (st.blocks.some((b) => b.kind === 'caution' && prNk(b.body).includes(prNk(u.metin)))) { skipped.push(`${u.no}: bu uyarı zaten var`); continue; }
+            const nb = { ...C.makeBlock('caution', 'Dikkat'), body: u.metin };
+            st.blocks.push(nb);
+            changed.push(nb.id);
+            added.push(`${u.no}. ${st.title}: ${u.metin}`);
+          }
+          return { changed };
+        }, () => `${added.length} güvenlik uyarısı eklendi`);
+        if (!p) return { hata: 'Protokol güncellenemedi.' };
+        if (!added.length) return { eklenen: 0, ...(skipped.length ? { atlanan: skipped } : {}), adim_sayisi: order.length };
+        if (M3D.Protocols.current && M3D.Protocols.current() !== p.title) await M3D.Protocols.open(p.id);
+        return { protokol: p.title, eklenen: added.length, eklenenler: added, ...(skipped.length ? { atlanan: skipped } : {}), not: 'Uyarılar ilgili adımlara eklendi; kullanıcı "Geri al" ile kaldırabilir.' };
+      },
+      // Uygulama kaydı: adım başına tamamlanma saati, geçen süre, planlanan süre, gözlemler ve sapmalar
+      async protokol_kaydi({ ad } = {}) {
+        const C = M3D.ProtocolCore;
+        const f = await prFind(ad);
+        if (f.hata) return f;
+        const p = f.p;
+        const run = await M3D.Protocols.run(p.id);
+        if (run.startedAt == null && !run.done.length) return { hata: `"${p.title}" henüz çalıştırılmadı; kayıt yok.` };
+        const hm = (t) => new Date(t).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
+        const mins = (ms) => Math.round(ms / 6000) / 10;
+        const order = C.runOrder(p);
+        let prev = run.startedAt;
+        const sapmalar = [];
+        const adimlar = order.map((s, i) => {
+          const planned = s.blocks.filter((b) => b.kind === 'timer').reduce((a, b) => a + (b.seconds || 0), 0);
+          const at = run.doneAt[s.id];
+          const row = { no: i + 1, adim: s.title };
+          if (at) {
+            row.tamamlandi = hm(at);
+            if (prev != null && at >= prev) {
+              const took = at - prev;
+              row.gecen_dk = mins(took);
+              if (planned) {
+                row.planlanan_dk = mins(planned * 1000);
+                if (took > planned * 1000 * 1.5 + 120000) sapmalar.push(`${i + 1}. ${s.title}: planlanan ${row.planlanan_dk} dk, geçen ${row.gecen_dk} dk`);
+                else if (took < planned * 1000 * 0.5 - 30000) sapmalar.push(`${i + 1}. ${s.title}: planlanan ${row.planlanan_dk} dk, yalnızca ${row.gecen_dk} dk sürdü (bekleme kısa tutulmuş olabilir)`);
+              }
+            }
+            prev = at;
+          } else {
+            row.tamamlandi = 'hayır';
+            if (planned) row.planlanan_dk = mins(planned * 1000);
+          }
+          const notes = (run.notes[s.id] || []).map((n) => `${hm(n.t)} ${n.text}`);
+          if (notes.length) row.gozlemler = notes;
+          return row;
+        });
+        const pr = C.progress(p, run);
+        return {
+          protokol: p.title,
+          durum: pr.finished ? 'tamamlandı' : `${pr.done}/${pr.total} adım tamamlandı${pr.running ? ' (çalışıyor)' : ''}`,
+          ...(run.startedAt ? { baslangic: new Date(run.startedAt).toLocaleString('tr-TR') } : {}),
+          ...(run.finishedAt ? { bitis: new Date(run.finishedAt).toLocaleString('tr-TR') } : {}),
+          calisma_suresi: C.clock(C.runElapsed(run, Date.now()) / 1000),
+          adimlar,
+          ...(sapmalar.length ? { sapmalar } : {}),
+          not: 'Adım süreleri bir önceki adımın tamamlanmasından ölçülür; duraklatmalar dahildir.',
+        };
+      },
 
       // Onaylanan taslağı rapora ekle (asistan panelindeki "Rapora ekle" düğmesi)
       async insertDraft(html) {
@@ -3397,7 +3563,12 @@
         }
         if (reps) out.push('Açık raporun boş alanlarını projedeki verilerle doldur');
         else if (current && !current.info.isMacro) out.push('Analiz raporu oluştur ve boş alanlarını doldur');
-        if (F2 && F2.view === 'protocol') out.unshift('0,1 M NaOH çözeltisi hazırlamak için zamanlayıcılı bir protokol yaz');
+        if (F2 && F2.view === 'protocol') {
+          const pi = M3D.Protocols && M3D.Protocols.currentInfo && M3D.Protocols.currentInfo();
+          if (pi && pi.done && pi.done >= pi.total) out.unshift('Açık protokolün uygulama kaydını değerlendir, sapmaları ve gözlemleri özetle');
+          else if (pi) out.unshift('Açık protokolü güvenlik açısından denetle, eksik uyarıları adımlara ekle', 'Açık protokolün miktarlarını 2 katına ölçekle');
+          else out.unshift('0,1 M NaOH çözeltisi hazırlamak için zamanlayıcılı bir protokol yaz');
+        }
         else out.push('Asit-baz titrasyonu için adım adım protokol yaz');
         if (desktop && desktop.workspace) out.push('Çalışma alanında son 7 günde neler değişti, incelemede bekleyen ne var?');
         out.push('Aseton, etanol, hidrojen peroksit ve sülfürik asit için toplu güvenlik özeti çıkar; birlikte depolanabilirler mi?');
@@ -3411,7 +3582,14 @@
         if (current) bits.push(`açık yapı: ${curName() || 'adsız'}${current.info.isMacro ? ' (protein)' : ''}`);
         else bits.push('açık yapı yok');
         if (F2 && F2.view === 'report') bits.push('rapor görünümü açık');
-        if (F2 && F2.view === 'protocol') { const pt = M3D.Protocols && M3D.Protocols.current && M3D.Protocols.current(); bits.push(pt ? `protokol ekranı açık: "${pt}"` : 'protokol ekranı açık'); }
+        if (F2 && F2.view === 'protocol') {
+          const pi = M3D.Protocols && M3D.Protocols.currentInfo && M3D.Protocols.currentInfo();
+          if (!pi) bits.push('protokol ekranı açık');
+          else {
+            const st = pi.done >= pi.total && pi.total ? 'uygulama tamamlandı' : pi.step ? `${pi.running ? 'çalışıyor' : 'duraklatıldı'}, sıradaki adım ${pi.n}/${pi.total}: "${pi.step}"` : `${pi.total} adım, çalıştırılmadı`;
+            bits.push(`protokol ekranı açık: "${pi.title}" (${st})`);
+          }
+        }
         return bits.join('; ');
       },
       openProject: (id) => (M3D.Workspace && M3D.Workspace.openById ? M3D.Workspace.openById(id) : null),
