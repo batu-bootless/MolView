@@ -42,7 +42,7 @@
     'Moleküller karşılaştırılıyor': 'Comparing molecules', 'Derişim çevriliyor': 'Converting concentration', 'Kuantum hesap yapılıyor': 'Running quantum calculation',
     'Kristal yapısı getiriliyor': 'Fetching crystal structure', 'Protein inceleniyor': 'Analysing protein', 'Tabloya ekleniyor': 'Adding to table',
     'Karışım GBF taslağı hazırlanıyor': 'Preparing mixture SDS draft', 'Not ekleniyor': 'Adding note', 'Rapor oluşturuluyor': 'Creating report',
-    'Rapor alanları okunuyor': 'Reading report fields', 'Rapor alanları dolduruluyor': 'Filling report fields', 'Toplu güvenlik özeti çıkarılıyor': 'Building batch safety summary', 'Özelliğe göre aranıyor': 'Searching by properties', 'Çalışma alanı özetleniyor': 'Summarising workspace', 'Sohbeti rapora aktar': 'Send chat to report',
+    'Rapor alanları okunuyor': 'Reading report fields', 'Rapor alanları dolduruluyor': 'Filling report fields', 'Toplu güvenlik özeti çıkarılıyor': 'Building batch safety summary', 'Özelliğe göre aranıyor': 'Searching by properties', 'Çalışma alanı özetleniyor': 'Summarising workspace', 'Protokol okunuyor': 'Reading protocol', 'Protokol açılıyor': 'Opening protocol', 'Protokol yazılıyor': 'Writing protocol', 'Sohbeti rapora aktar': 'Send chat to report',
     'Rapor okunuyor': 'Reading report', 'Rapor taslağı hazırlanıyor': 'Preparing report draft', 'Çalışma alanında aranıyor': 'Searching the workspace',
     'Yerel asistanı kurun': 'Set up the local assistant',
     'Asistan tamamen bu bilgisayarda, internetsiz çalışır; sorularınız ve belgeleriniz dışarı gönderilmez. Yalnızca bir kez bir model dosyası gerekir.':
@@ -498,6 +498,7 @@
     'Adınız soyadınız': 'Your full name', '(raporlarda "Hazırlayan")': '(“Prepared by” in reports)',
     /* --- Rapor editörü (0.27.0) --- */
     'Proje raporu ve çalışma notu: yaz, düzenle, PDF ya da Word olarak kaydet': 'Project report and lab note: write, edit, save as PDF or Word',
+    Protokol: 'Protocols', 'Laboratuvar protokolleri: adım adım çalıştır, zamanlayıcı kur, kaydı rapora aktar': 'Laboratory protocols: run step by step, set timers, send the record to a report',
     'Rapor editörü': 'Report editor', Biçimlendirme: 'Formatting', 'Paragraf biçimi': 'Paragraph style', 'Normal metin': 'Normal text',
     'Başlık 1': 'Heading 1', 'Başlık 2': 'Heading 2', 'Başlık 3': 'Heading 3',
     'Kalın (Ctrl+B)': 'Bold (Ctrl+B)', Kalın: 'Bold', 'İtalik (Ctrl+I)': 'Italic (Ctrl+I)', İtalik: 'Italic', 'Altı çizili (Ctrl+U)': 'Underline (Ctrl+U)', 'Altı çizili': 'Underline',

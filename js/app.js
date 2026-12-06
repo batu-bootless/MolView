@@ -1242,6 +1242,7 @@
     if (v === 'draw') openDraw().catch(() => {}); // hata iletisi tahtanın yerinde gösterilir
     if (v === 'dock') dockCtl.activate();
     if (v === 'report' && M3D.Report) M3D.Report.activate();
+    if (v === 'protocol' && M3D.Protocols) M3D.Protocols.activate();
     requestAnimationFrame(() => {
       fitViewSwitch();
       viewer.v.resize();
@@ -1376,7 +1377,7 @@
     return c.toDataURL('image/png');
   }
 
-  $$('[data-view]').forEach((b) => b.addEventListener('click', () => setView(b.dataset.view)));
+  $$('.view-switch [data-view]').forEach((b) => b.addEventListener('click', () => setView(b.dataset.view)));
   $('#formula-modes').addEventListener('click', (e) => {
     const b = e.target.closest('[data-fmode]');
     if (!b) return;
@@ -2651,7 +2652,7 @@
     const LABEL = { yok: 'none', none: 'none', element: 'element', 'element-sembolu': 'element', numara: 'number', 'atom-numarasi': 'number', number: 'number', kalinti: 'residue', 'kalinti-adi': 'residue', residue: 'residue' };
     const BG = { beyaz: '#ffffff', 'acik-gri': '#f1f4f8', acik: '#f1f4f8', gri: '#3a4150', 'gece-mavisi': '#0b0f17', koyu: '#0b0f17', lacivert: '#0b0f17', siyah: '#000000' };
     const HYD = { goster: true, gosterilsin: true, ac: true, evet: true, gizle: false, gizlensin: false, kapat: false, hayir: false };
-    const SCREENS = { '3b': '3d', '3d': '3d', '2b': '2d', '2d': '2d', 'yan-yana': 'split', bolunmus: 'split', cizim: 'draw', 'cizim-tahtasi': 'draw', tablo: 'table', kenetlenme: 'dock', docking: 'dock', rapor: 'report', raporlar: 'report' };
+    const SCREENS = { '3b': '3d', '3d': '3d', '2b': '2d', '2d': '2d', 'yan-yana': 'split', bolunmus: 'split', cizim: 'draw', 'cizim-tahtasi': 'draw', tablo: 'table', kenetlenme: 'dock', docking: 'dock', rapor: 'report', raporlar: 'report', protokol: 'protocol', protokoller: 'protocol' };
     const toList = (x) => (Array.isArray(x) ? x : String(x || '').split(/[,;\n]/)).map((v) => String(v || '').trim()).filter(Boolean);
     const TPL = { analiz: 'analiz', 'analiz-raporu': 'analiz', arge: 'arge', 'ar-ge': 'arge', 'calisma-notu': 'arge', kk: 'kk', 'kalite-kontrol': 'kk', kalite: 'kk', mevzuat: 'mevzuat', 'mevzuat-degerlendirmesi': 'mevzuat', bos: 'blank', blank: 'blank' };
     // Derişim birimleri: g/L üzerinden çevrilir (molar: mol kütlesi; kütle/kütle: çözelti yoğunluğu)
@@ -2961,7 +2962,7 @@
 
       async ekran_degistir({ ekran } = {}) {
         const v = SCREENS[key(ekran)];
-        if (!v) return { hata: 'Ekran şunlardan biri olmalı: 3b, 2b, yan-yana, çizim, tablo, kenetlenme, rapor.' };
+        if (!v) return { hata: 'Ekran şunlardan biri olmalı: 3b, 2b, yan-yana, çizim, tablo, kenetlenme, rapor, protokol.' };
         if ((v === '2d' || v === 'split') && (!current || current.info.isMacro)) return { hata: '2B formül yalnızca açık bir küçük molekül için çizilir.' };
         if (v === 'report') showReports(M3D.Report && M3D.Report.count() ? 'latest' : 'gallery');
         else setView(v);
@@ -3303,6 +3304,78 @@
         };
       },
 
+      // Laboratuvar protokolleri (Protokoller ekranı)
+      async protokol_oku({ ad } = {}) {
+        const P = M3D.Protocols;
+        const C = M3D.ProtocolCore;
+        if (!P || !C) return { hata: 'Protokol modülü yüklenemedi.' };
+        const cat = (k) => (C.CATEGORIES[k] || C.CATEGORIES.other).tr;
+        const q = String(ad || '').trim();
+        if (!q) {
+          const l = await P.list();
+          if (!l.length) return { sonuc: 'Kayıtlı protokol yok.' };
+          return {
+            toplam: l.length,
+            protokoller: l.slice(0, 40).map((x) => `${x.title} — ${cat(x.category)}, ${x.steps} adım${x.finished ? ', tamamlandı' : x.done ? `, ${x.done}/${x.steps} adım yapıldı${x.running ? ' (çalışıyor)' : ''}` : ''}`),
+          };
+        }
+        const p = await P.find(q);
+        if (!p) return { hata: `"${q}" adlı protokol bulunamadı.`, mevcut: (await P.list()).slice(0, 20).map((x) => x.title) };
+        const run = await P.run(p.id);
+        const pr = C.progress(p, run);
+        const cut = (t, n) => (t.length > n ? `${t.slice(0, n)}…` : t);
+        return {
+          ad: p.title,
+          kategori: cat(p.category),
+          ...(p.description ? { aciklama: cut(p.description, 600) } : {}),
+          ...(p.materials.length ? { malzemeler: p.materials.slice(0, 40) } : {}),
+          adimlar: C.runOrder(p).slice(0, 60).map((st, i) => {
+            const desc = st.description && st.description !== st.title ? `: ${cut(st.description, 300)}` : '';
+            const tm = st.blocks.filter((b) => b.kind === 'timer').map((b) => C.durationText(b.seconds, 'tr'));
+            const ca = st.blocks.filter((b) => b.kind === 'caution' && b.body).map((b) => cut(b.body, 200));
+            return `${i + 1}. ${st.title}${desc}${tm.length ? ` [süre: ${tm.join(', ')}]` : ''}${ca.length ? ` (Dikkat: ${ca.join(' ')})` : ''}${run.done.includes(st.id) ? ' ✓' : ''}`;
+          }),
+          ilerleme: pr.finished ? 'tamamlandı' : pr.started ? `${pr.done}/${pr.total} adım yapıldı` : 'çalıştırılmadı',
+        };
+      },
+      async protokol_ac({ ad, calistir } = {}) {
+        const P = M3D.Protocols;
+        if (!P) return { hata: 'Protokol modülü yüklenemedi.' };
+        const q = String(ad || '').trim();
+        if (!q) { await P.open(null); return { acildi: 'Protokoller ekranı' }; }
+        const p = await P.find(q);
+        if (!p) return { hata: `"${q}" adlı protokol bulunamadı.`, mevcut: (await P.list()).slice(0, 20).map((x) => x.title) };
+        const run = /^(evet|e|yes|true|1|başlat|baslat|çalıştır|calistir)$/i.test(String(calistir || '').trim());
+        await P.open(p.id, { run });
+        return { acildi: p.title, adim_sayisi: p.steps.length, ...(run ? { calisma: 'başlatıldı; zamanlayıcılar adımlarda' } : {}) };
+      },
+      async protokol_olustur({ baslik, aciklama, kategori, malzemeler, adimlar } = {}) {
+        const P = M3D.Protocols;
+        const C = M3D.ProtocolCore;
+        if (!P || !C) return { hata: 'Protokol modülü yüklenemedi.' };
+        const title = String(baslik || '').trim().slice(0, 200);
+        if (!title) return { hata: 'Protokol başlığı gerekli.' };
+        const nk = (t) => String(t || '').toLocaleLowerCase('tr').trim();
+        const ck = Object.keys(C.CATEGORIES).find((k) => [k, C.CATEGORIES[k].tr, C.CATEGORIES[k].en].some((x) => nk(x) === nk(kategori) || (nk(kategori) && nk(x).startsWith(nk(kategori))))) || 'other';
+        const steps = (Array.isArray(adimlar) ? adimlar : []).slice(0, 60).map((a) => {
+          const o = typeof a === 'string' ? { baslik: a } : a && typeof a === 'object' ? a : {};
+          const desc = String(o.aciklama || '').trim();
+          const head = String(o.baslik || '').trim() || desc.split(/[,.;:]/)[0].trim().slice(0, 60);
+          if (!head && !desc) return null;
+          const st = C.makeStep(head, desc);
+          const min = parseFloat(String(o.sure_dk == null ? '' : o.sure_dk).replace(',', '.'));
+          if (Number.isFinite(min) && min > 0) st.blocks.push({ ...C.makeBlock('timer', 'Süre'), seconds: Math.max(1, Math.min(10080 * 60, Math.round(min * 60))) });
+          const dk = String(o.dikkat || '').trim();
+          if (dk) st.blocks.push({ ...C.makeBlock('caution', 'Dikkat'), body: dk.slice(0, 4000) });
+          return st;
+        }).filter(Boolean);
+        if (!steps.length) return { hata: 'En az bir adım gerekli.' };
+        const mats = (Array.isArray(malzemeler) ? malzemeler : String(malzemeler || '').split(/\n|;/)).map((m) => String(m || '').trim()).filter(Boolean).slice(0, 100);
+        const id = await P.create({ title, description: String(aciklama || '').trim().slice(0, 4000), category: ck, materials: mats, steps });
+        await P.open(id);
+        return { olusturuldu: title, adim_sayisi: steps.length, sureli_adim: steps.filter((x) => x.blocks.some((b) => b.kind === 'timer')).length, not: 'Protokoller ekranında açıldı; kullanıcı düzenleyip çalıştırabilir.' };
+      },
+
       // Onaylanan taslağı rapora ekle (asistan panelindeki "Rapora ekle" düğmesi)
       async insertDraft(html) {
         if (!M3D.Report) return false;
@@ -3324,6 +3397,8 @@
         }
         if (reps) out.push('Açık raporun boş alanlarını projedeki verilerle doldur');
         else if (current && !current.info.isMacro) out.push('Analiz raporu oluştur ve boş alanlarını doldur');
+        if (F2 && F2.view === 'protocol') out.unshift('0,1 M NaOH çözeltisi hazırlamak için zamanlayıcılı bir protokol yaz');
+        else out.push('Asit-baz titrasyonu için adım adım protokol yaz');
         if (desktop && desktop.workspace) out.push('Çalışma alanında son 7 günde neler değişti, incelemede bekleyen ne var?');
         out.push('Aseton, etanol, hidrojen peroksit ve sülfürik asit için toplu güvenlik özeti çıkar; birlikte depolanabilirler mi?');
         return out.slice(0, 5);
@@ -3336,6 +3411,7 @@
         if (current) bits.push(`açık yapı: ${curName() || 'adsız'}${current.info.isMacro ? ' (protein)' : ''}`);
         else bits.push('açık yapı yok');
         if (F2 && F2.view === 'report') bits.push('rapor görünümü açık');
+        if (F2 && F2.view === 'protocol') { const pt = M3D.Protocols && M3D.Protocols.current && M3D.Protocols.current(); bits.push(pt ? `protokol ekranı açık: "${pt}"` : 'protokol ekranı açık'); }
         return bits.join('; ');
       },
       openProject: (id) => (M3D.Workspace && M3D.Workspace.openById ? M3D.Workspace.openById(id) : null),

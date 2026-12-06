@@ -14,8 +14,8 @@ Kurallar:
 4. Rapor metni istenirse rapor_yaz ile taslak hazırla; "eklendi" deme, "taslak hazır" de.
 5. Kısa yaz: en fazla 120 kelime ya da kısa bir tablo; ayrıntıyı yalnızca istenirse ver. Kullanıcının dilinde (çoğunlukla Türkçe) yaz.
 6. Tahmin araçlarının (ADMET, zararlılık) sonucunun hesaplamalı tahmin olduğunu belirt. Tıbbi tavsiye verme. Ham JSON gösterme.
-7. Uygulamada bir şey değiştiren araçları (açma, sahneye ekleme, görünüm, çakıştırma, kaydetme, dışa aktarma, GBF, etiket, proje bilgisi, rapor alanı doldurma) yalnızca kullanıcı isterse çağır; sonra ne yapıldığını tek cümleyle söyle.
-8. Çok adımlı bir istekte (ör. "benzerlerini bul, güvenliklerini karşılaştır, rapor taslağı yaz") adımları sırayla araçlarla yap; her adımın sonucunu sonrakinde kullan. Birden çok madde için toplu_guvenlik, ölçüte göre molekül için ozellige_gore_ara kullan. Sonunda yapılanları ve bulguları kısaca özetle.`;
+7. Uygulamada bir şey değiştiren araçları (açma, sahneye ekleme, görünüm, çakıştırma, kaydetme, dışa aktarma, GBF, etiket, proje bilgisi, rapor alanı doldurma, protokol oluşturma) yalnızca kullanıcı isterse çağır; sonra ne yapıldığını tek cümleyle söyle.
+8. Çok adımlı bir istekte (ör. "benzerlerini bul, güvenliklerini karşılaştır, rapor taslağı yaz") adımları sırayla araçlarla yap; her adımın sonucunu sonrakinde kullan. Birden çok madde için toplu_guvenlik, ölçüte göre molekül için ozellige_gore_ara kullan. Laboratuvar işlemi adım adım istenirse protokol_olustur ile yaz (süreli adıma sure_dk, tehlikeli adıma dikkat ekle); var olan protokol sorulursa protokol_oku. Sonunda yapılanları ve bulguları kısaca özetle.`;
 
 const S = (description) => ({ type: 'string', description });
 const N = (description) => ({ type: 'number', description });
@@ -122,8 +122,8 @@ const TOOLS = [
   },
   {
     name: 'ekran_degistir',
-    description: 'Çalışma ekranını değiştirir: 3B, 2B, yan yana, çizim, tablo, kenetlenme, rapor.',
-    params: { type: 'object', properties: { ekran: S('3b, 2b, yan-yana, çizim, tablo, kenetlenme ya da rapor') } },
+    description: 'Çalışma ekranını değiştirir: 3B, 2B, yan yana, çizim, tablo, kenetlenme, rapor, protokol.',
+    params: { type: 'object', properties: { ekran: S('3b, 2b, yan-yana, çizim, tablo, kenetlenme, rapor ya da protokol') } },
   },
   {
     name: 'sahneye_ekle',
@@ -280,6 +280,42 @@ const TOOLS = [
     params: { type: 'object', properties: { gun: S('Kaç günlük değişiklik (varsayılan 7) ya da boş') } },
   },
   {
+    name: 'protokol_oku',
+    description: 'Laboratuvar protokolünü okur (adımlar, süreler, dikkat notları, ilerleme); ad boşsa kayıtlı protokolleri listeler. Ekranı değiştirmez.',
+    params: { type: 'object', properties: { ad: S('Protokol adı ya da adının bir parçası; liste için boş') } },
+  },
+  {
+    name: 'protokol_ac',
+    description: 'Protokoller ekranında bir protokolü açar; istenirse çalıştırmayı başlatır.',
+    params: { type: 'object', properties: { ad: S('Protokol adı ya da adının bir parçası'), calistir: S('Çalıştırmayı başlatmak için "evet", yoksa boş') } },
+  },
+  {
+    name: 'protokol_olustur',
+    description: 'Yeni laboratuvar protokolü yazar ve Protokoller ekranında açar: adımlar, süreli adımlar için zamanlayıcı, dikkat notları.',
+    params: {
+      type: 'object',
+      properties: {
+        baslik: S('Protokol adı'),
+        aciklama: S('Amaç ve kapsam (kısa) ya da boş'),
+        kategori: S('hazırlık, analiz, ayırma, sentez, kalite kontrol, güvenlik, biyoloji ya da diğer'),
+        malzemeler: { type: 'array', description: 'Malzeme ve ekipman listesi', items: S('Malzeme (miktar ve derişimle)') },
+        adimlar: {
+          type: 'array',
+          description: 'Sırayla adımlar',
+          items: {
+            type: 'object',
+            properties: {
+              baslik: S('Kısa adım başlığı'),
+              aciklama: S('Ne, nasıl, hangi koşulda (miktar, sıcaklık) ya da boş'),
+              sure_dk: S('Bekleme/işlem süresi dakika olarak ya da boş'),
+              dikkat: S('Güvenlik uyarısı ya da boş'),
+            },
+          },
+        },
+      },
+    },
+  },
+  {
     name: 'calisma_alani_ara',
     description: 'Çalışma alanı raporları ve notlarında kaynaklı arama.',
     params: { type: 'object', properties: { sorgu: S('Aranacak konu ya da anahtar sözcükler') } },
@@ -294,7 +330,7 @@ const LITE = new Set([
   'acik_yapi', 'molekul_ara', 'molekul_ac', 'ozellik_hesapla', 'admet_tahmin', 'guvenlik_bilgisi', 'karisim_siniflandir',
   'cozelti_hazirla', 'seyreltme', 'rapor_oku', 'rapor_yaz', 'calisma_alani_ara', 'benzer_ara', 'kutle_spektrumu',
   'depolama_uyumlulugu', 'gorunum_ayarla', 'sahneye_ekle', 'gbf_olustur', 'proje_kaydet', 'derisim_cevir',
-  'toplu_guvenlik', 'rapor_alanlari', 'rapor_alanlarini_doldur',
+  'toplu_guvenlik', 'rapor_alanlari', 'rapor_alanlarini_doldur', 'protokol_olustur',
 ]);
 const toolsFor = (contextSize) => (Number(contextSize) >= 12288 ? TOOLS : TOOLS.filter((t) => LITE.has(t.name)));
 

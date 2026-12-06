@@ -115,7 +115,11 @@
       <button type="button" data-view="table" aria-pressed="false" title="Toplu molekül analizi: CSV/Excel/SDF içe aktar, özellik hesapla, süz">Tablo</button>
       <button type="button" data-view="dock" aria-pressed="false" title="Moleküler kenetlenme: ligandı protein cebine yerleştir, bağlanma enerjisini kestir">Kenetlenme</button>
       <button type="button" data-view="report" aria-pressed="false" title="Proje raporu ve çalışma notu: yaz, düzenle, PDF ya da Word olarak kaydet">Rapor</button>
+      <button type="button" data-view="protocol" aria-pressed="false" title="Laboratuvar protokolleri: adım adım çalıştır, zamanlayıcı kur, kaydı rapora aktar">Protokol</button>
     </div>
+
+    <!-- Laboratuvar protokolleri (içerik js/protocols.js ile çizilir) -->
+    <section id="protocol-pane" class="protocol-pane" aria-label="Protokoller" data-noi18n></section>
 
     <section id="report-pane" class="report-pane" aria-label="Raporlar" data-mode="gallery">
       <!-- Galeri: projenin raporları ve şablon sayfaları -->
@@ -926,6 +930,8 @@
 <script src="js/mixture.js"></script>
 <script src="js/workspace.js"></script>
 <script src="js/report.js"></script>
+<script src="js/protocol-core.js"></script>
+<script src="js/protocols.js"></script>
 <script src="js/app.js"></script>
 <script src="js/assistant.js"></script>
 </body>

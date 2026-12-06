@@ -748,6 +748,9 @@ ipcMain.handle('workspace:import', async (_e, folder) => {
 // Yarı-ampirik kuantum hesap (xtb) köprüsü
 require('./xtb').register(ipcMain, app);
 
+// Laboratuvar protokolleri (userData/protokoller.json)
+require('./protocols').register({ ipcMain, app, dialog, getWin: () => win, log: (t) => log.warn(`[protokol] ${t}`) });
+
 // Yapay zekâ asistanı Mol: internetsiz (model bir kez indirilir ya da içe aktarılır) ya da internetli (kullanıcının anahtarıyla)
 const ai = require('./ai').register({
   ipcMain, app, utilityProcess, net, dialog, shell, safeStorage, log,

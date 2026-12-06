@@ -65,6 +65,9 @@
     toplu_guvenlik: 'Toplu güvenlik özeti çıkarılıyor',
     ozellige_gore_ara: 'Özelliğe göre aranıyor',
     calisma_alani_ozeti: 'Çalışma alanı özetleniyor',
+    protokol_oku: 'Protokol okunuyor',
+    protokol_ac: 'Protokol açılıyor',
+    protokol_olustur: 'Protokol yazılıyor',
   };
   const SUGGEST = [
     'Açık yapının tehlike ifadelerini ve işaretlerini özetle',

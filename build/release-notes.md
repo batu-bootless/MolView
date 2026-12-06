@@ -1,3 +1,37 @@
+## MolView 0.37.0
+
+**Yeni: Protokoller ekranı**
+- Görünüm düğmelerine **Protokol** eklendi. Laboratuvar işlemleri burada adım adım yazılıyor, saklanıyor ve çalıştırılıyor.
+- **10 hazır protokol** ile geliyor: katıdan çözelti hazırlama, stoktan seyreltme, asit-baz titrasyonu, yeniden kristallendirme, sıvı-sıvı ekstraksiyon, ince tabaka kromatografisi, geri soğutucuda kaynatma, besiyeri hazırlama ve otoklav, pH metre kalibrasyonu, kimyasal dökülmeye müdahale. Hepsi düzenlenebiliyor; silinenler "Hazır protokoller" ile geri getirilebiliyor.
+- Sol listede arama ve kategori süzgeci var. Her satırda adım sayısı, yarım kalan çalıştırmanın ilerlemesi ve "çalışıyor" bilgisi görünüyor.
+
+**Adım adım çalıştırma**
+- **Çalıştır** ile saat başlıyor; sıradaki adım **Şimdi** etiketiyle öne çıkıyor ve **Adımı tamamla** ile ilerleniyor. Tamamlanan adımlar saatiyle birlikte katlanıyor. Saat duraklatılabiliyor, duraklamalar süreye eklenmiyor.
+- Her adıma **gözlem** yazılabiliyor (Enter ile). Gözlemler ve tamamlanma saatleri kayda geçiyor.
+- Yarım kalan çalıştırma uygulama kapansa da korunuyor; açınca kaldığı yerden devam ediliyor.
+- **Zamanlayıcılar:** süreli adımlarda zamanlayıcı başlatılıp duraklatılabiliyor. Başka bir ekrana geçince sağ altta kalan süreyi gösteren küçük bir gösterge çıkıyor; tıklanınca protokole dönülüyor. Süre dolunca sesli uyarı ve bildirim veriliyor, **Sustur** ile susturuluyor.
+
+**Tezgâh modu**
+- Eldivenle, uzaktan okunacak biçimde tam ekran çalışma: tek adım, büyük yazı, büyük düğmeler.
+- Klavye kısayolları: **Enter / Boşluk** adımı tamamlar, **←** geri alır, **T** zamanlayıcıyı başlatır, **N** gözlem kutusuna geçer, **R** adımı sesli okur, **Esc** çıkar.
+- **Sesli oku** açıkken her adım (dikkat notları ve süresiyle birlikte) okunuyor. Bilgisayarda Türkçe ses yoksa nasıl ekleneceği gösteriliyor.
+
+**Düzenleme**
+- Protokol adı, amacı, kategorisi ve malzeme listesi düzenleniyor. Adımlar taşınabiliyor, çoğaltılabiliyor, silinebiliyor ve **bölümlere** (ör. Hazırlık, Ölçüm) ayrılabiliyor.
+- Adımlara blok eklenebiliyor: **zamanlayıcı, kronometre, yapılacak iş, not, dikkat, tablo, madde** (3B açma ve güvenlik kartına tek tıkla geçiş) ve **uygulama bağlantısı** (hesaplayıcılar, güvenlik kartı, karışım sınıflandırması, tablo, raporlar, çizim tahtası).
+
+**Çıktılar**
+- **PDF:** şirket adı, hazırlayan, malzemeler, adımlar ve imza satırlarıyla yazdırılabilir protokol.
+- **Uygulama kaydını rapora aktar:** başlangıç-bitiş saati, çalışma süresi, uygulayan, her adımın tamamlanma saati ve gözlemleriyle bir kayıt projenin **Raporlar** bölümüne ekleniyor; orada düzenlenip PDF/Word alınabiliyor.
+- Metni kopyalama ve **.molprotokol** paylaşım dosyası; başka bir bilgisayarda **İçe aktar…** ile açılıyor.
+
+**Mol ile protokol**
+- "0,1 M NaOH çözeltisi hazırlamak için protokol yaz" denince Mol adımları, süreleri ve dikkat notlarıyla bir protokol yazıp Protokoller ekranında açıyor.
+- Mol kayıtlı protokolleri listeleyip okuyabiliyor, istenen protokolü açıp çalıştırmayı başlatabiliyor. Protokol menüsündeki "Mol'e sor" ile açık protokol güvenlik ve eksik adımlar açısından gözden geçirtilebiliyor.
+
+**Düzeltme**
+- Sahnenin içinde herhangi bir yere tıklamak açık görünümü (çizim, kenetlenme, rapor) gereksiz yere yeniden hazırlıyordu; giderildi.
+
 ## MolView 0.36.0
 
 **Raporda Mol**
