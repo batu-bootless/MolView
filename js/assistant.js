@@ -1111,6 +1111,21 @@
     await send(text);
     return true;
   }
+  // Mol penceresini açıp metni sohbet kutusuna yaz; gönderme (kullanıcı tamamlar, Enter'a basar)
+  async function draft(text) {
+    if (!ai) return false;
+    openPanel();
+    for (let i = 0; i < 100 && (!info || !open); i++) await new Promise((r) => setTimeout(r, 50));
+    if (!hasModel()) { show('setup'); return false; }
+    if (view !== 'chat') show('chat');
+    const ta = $('#as-input', panel);
+    if (!ta) return false;
+    ta.value = String(text || '');
+    ta.dispatchEvent(new Event('input'));
+    ta.focus();
+    ta.setSelectionRange(ta.value.length, ta.value.length);
+    return true;
+  }
   // Sohbeti rapora aktar: sorular ve yanıtlar sırayla, yanıtlar biçimiyle
   async function chatToReport() {
     const msgs = (conv && conv.messages) || [];
@@ -1124,7 +1139,7 @@
     await insertToReport(html);
   }
 
-  M3D.Mol = { rewrite, abortRewrite, ask, tasks: Object.keys(RW_TASKS) };
+  M3D.Mol = { rewrite, abortRewrite, ask, draft, tasks: Object.keys(RW_TASKS) };
   M3D.Assistant = { open: openPanel, close, toggle, isOpen: () => open, md, send: (t) => send(t) };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })();

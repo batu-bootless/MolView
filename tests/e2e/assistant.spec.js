@@ -295,6 +295,16 @@ describe('Yerel asistan', { timeout: 600000 }, () => {
     await win.waitForSelector('#as-chat:not([hidden])');
   });
 
+  it('Mol.draft: metni sohbet kutusuna yazar, göndermez', async () => {
+    const { win } = ctx;
+    const n = await win.locator('#as-msgs .as-msg').count();
+    assert.equal(await win.evaluate(() => window.M3D.Mol.draft('Şu iş için adım adım protokol yaz: ')), true);
+    assert.equal(await win.inputValue('#as-input'), 'Şu iş için adım adım protokol yaz: ');
+    assert.equal(await win.evaluate(() => document.activeElement && document.activeElement.id), 'as-input');
+    assert.equal(await win.locator('#as-msgs .as-msg').count(), n);
+    await win.fill('#as-input', '');
+  });
+
   it('ayarlar: seviye seçimi kaydedilir; Ctrl+J pencereyi kapatır, düğme geri gelir', async () => {
     const { win } = ctx;
     await win.click('#as-settings');

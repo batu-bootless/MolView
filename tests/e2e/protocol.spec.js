@@ -273,8 +273,14 @@ describe('Protokoller', { timeout: 600000 }, () => {
 
   it('Mol menüsü, protokol yazdırma ve "Bu adımı Mol\'e sor" doğru yönergeyi gönderir', async () => {
     const { win } = ctx;
-    await win.evaluate(() => { window.__asked = []; window.M3D.Mol.ask = async (t) => { window.__asked.push(t); }; });
+    await win.evaluate(() => {
+      window.__asked = [];
+      window.__drafts = [];
+      window.M3D.Mol.ask = async (t) => { window.__asked.push(t); };
+      window.M3D.Mol.draft = async (t) => { window.__drafts.push(t); };
+    });
     const asked = () => win.evaluate(() => window.__asked.slice());
+    const drafts = () => win.evaluate(() => window.__drafts.slice());
     await call('protokol_ac', { ad: 'titrasyon' });
     await win.click('#pr-main [data-menu="mol"]');
     await win.click('#pr-main [data-act="mol"][data-task="safety"]');
@@ -283,46 +289,33 @@ describe('Protokoller', { timeout: 600000 }, () => {
     assert.match(a[0], /toplu_guvenlik/);
     assert.match(a[0], /protokol_dikkat_ekle/);
     assert.ok(await win.locator('#pr-main [data-menu-of="mol"]').isHidden());
-    // Ölçekleme hedefi satır içi sorulur
+    // Ölçekleme ve soru: metin Mol sohbet kutusuna yazılır, kullanıcı tamamlar
     await win.click('#pr-main [data-menu="mol"]');
     await win.click('#pr-main [data-act="mol"][data-task="scale"]');
-    await win.fill('#pr-molask-in', '500 mL');
-    await win.press('#pr-molask-in', 'Enter');
-    a = await asked();
-    assert.match(a[1], /500 mL/);
-    assert.match(a[1], /protokol_duzenle/);
-    assert.equal(await win.locator('#pr-molask-in').count(), 0);
+    let d = await drafts();
+    assert.match(d[0], /Titrasyon/i);
+    assert.match(d[0], /ölçekle: $/);
+    await win.click('#pr-main [data-menu="mol"]');
+    await win.click('#pr-main [data-act="mol"][data-task="ask"]');
+    assert.match((await drafts())[1], /protokolü hakkında: $/);
+    // Protokol ekranında ayrı soru satırı ya da yazma kutusu yok
+    assert.equal(await win.locator('#pr-main input#pr-molask-in, #pr-main textarea').count(), 0);
     // Çalıştırma kaydı değerlendirmesi
     await win.click('#pr-main [data-menu="mol"]');
     await win.click('#pr-main [data-act="mol"][data-task="review-run"]');
-    assert.match((await asked())[2], /protokol_kaydi/);
+    assert.match((await asked())[1], /protokol_kaydi/);
     // Sıradaki adım hakkında soru
     const stepTitle = await win.evaluate(() => window.M3D.Protocols.currentInfo().step);
     await win.click('#pr-main [data-act="mol-step"]');
     a = await asked();
-    assert.ok(a[3].includes(stepTitle), a[3]);
-    assert.match(a[3], /adımını uyguluyorum/);
-    // Mol ile protokol yaz: kısa tarif → hesapla ve oluştur
+    assert.ok(a[2].includes(stepTitle), a[2]);
+    assert.match(a[2], /adımını uyguluyorum/);
+    // Mol ile protokol yaz: sohbet kutusuna başlangıç metni yazılır, protokol ekranı değişmez
+    const mainBefore = await win.innerHTML('#pr-main');
     await win.click('#pr-molwrite');
-    await win.waitForSelector('#pr-compose-text');
-    await win.click('#pr-main [data-compose-ex] >> nth=0');
-    assert.ok((await win.inputValue('#pr-compose-text')).length > 5);
-    await win.click('#pr-main [data-act="compose-go"]');
-    a = await asked();
-    assert.match(a[4], /protokol_olustur/);
-    assert.match(a[4], /cozelti_hazirla/);
-    assert.equal(await win.locator('#pr-compose-text').count(), 0);
-    // Uzun prosedür metni → olduğu gibi adımlara dönüştür (Ctrl+Enter)
-    await win.click('#pr-molwrite');
-    await win.fill('#pr-compose-text', '1. 5 g numuneyi tartın.\n2. 50 mL suda çözün.\n3. 10 dakika karıştırın.\n4. Süzün ve süzüntüyü toplayın.\n5. Kurutun.');
-    await win.press('#pr-compose-text', 'Control+Enter');
-    a = await asked();
-    assert.match(a[5], /Prosedür:/);
-    assert.match(a[5], /10 dakika karıştırın/);
-    // Vazgeç composer'ı kapatır
-    await win.click('#pr-molwrite');
-    await win.click('#pr-main [data-act="compose-cancel"]');
-    assert.equal(await win.locator('#pr-compose-text').count(), 0);
+    d = await drafts();
+    assert.match(d[2], /protokol yaz: $/);
+    assert.equal(await win.innerHTML('#pr-main'), mainBefore);
   });
 
   it('sayfa hatası yok', () => {

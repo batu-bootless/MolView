@@ -1,3 +1,12 @@
+## MolView 0.38.1
+
+**Mol ile protokol artık sohbet penceresinde**
+- Protokol yazdırma ayrı bir kutuda değil, doğrudan Mol sohbetinde yapılıyor.
+- Protokoller listesindeki **Mol ile protokol yaz** düğmesi Mol penceresini açıyor ve sohbet kutusuna "Şu iş için adım adım protokol yaz: " yazıyor. İşi tamamlayıp Enter'a basmanız yeterli.
+- Elinizdeki prosedür metnini de sohbete yapıştırabilirsiniz. Mol metne sadık kalarak adımlara ayırıyor, metinde olmayan adım eklemiyor.
+- Mol menüsündeki **Miktarları ölçekle** ve **Bu protokol hakkında sor** da sohbet kutusuna başlangıç metnini yazıyor; hedefi ya da soruyu orada tamamlıyorsunuz.
+- Güvenlik denetimi, eksikleri tamamlama, çeviri, kayıt değerlendirmesi ve **Bu adımı Mol'e sor** eskisi gibi doğrudan sohbete gidiyor.
+
 ## MolView 0.38.0
 
 **Protokollerde Mol**
