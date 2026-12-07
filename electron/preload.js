@@ -31,6 +31,13 @@ contextBridge.exposeInMainWorld('desktop', {
   runXtb: (opts) => ipcRenderer.invoke('xtb:run', opts),
   onMenu: (cb) => subscribe('menu', cb),
   onOpenFile: (cb) => subscribe('open-file', cb),
+  activity: {
+    log: (ev) => ipcRenderer.invoke('activity:log', ev),
+    list: (opts) => ipcRenderer.invoke('activity:list', opts),
+    counts: (year) => ipcRenderer.invoke('activity:counts', year),
+    years: () => ipcRenderer.invoke('activity:years'),
+    onChange: (cb) => subscribe('activity', cb),
+  },
   protocols: {
     load: () => ipcRenderer.invoke('protocols:load'),
     save: (data) => ipcRenderer.invoke('protocols:save', data),

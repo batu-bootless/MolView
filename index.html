@@ -41,6 +41,14 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>
         <span>Çalışma Alanı</span>
       </button>
+      <button type="button" id="open-report" class="btn ghost top-view" data-view="report" aria-pressed="false" title="Proje raporu ve çalışma notu: yaz, düzenle, PDF ya da Word olarak kaydet">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3.5h7l4 4v12a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1v-15a1 1 0 0 1 1-1Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M9 12h6M9 15.5h6M13.5 3.5V8H18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span>Rapor</span>
+      </button>
+      <button type="button" id="open-protocol" class="btn ghost top-view" data-view="protocol" aria-pressed="false" title="Laboratuvar protokolleri: adım adım çalıştır, zamanlayıcı kur, kaydı rapora aktar">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 3.5h5M10.5 3.5v5.2L5.6 17.4A2 2 0 0 0 7.3 20.5h9.4a2 2 0 0 0 1.7-3.1l-4.9-8.7V3.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M7.8 14.5h8.4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+        <span>Protokol</span>
+      </button>
       <label class="btn ghost" for="file-input" id="open-file-btn" title="PDB, SDF, MOL, MOL2, XYZ veya CIF dosyası aç (Ctrl+O)">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19h16M12 4v11m0 0-4-4m4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" transform="rotate(180 12 11.5)"/></svg>
         <span>Dosya aç</span>
@@ -114,8 +122,6 @@
       <button type="button" data-view="draw" aria-pressed="false" title="Molekül çizim tahtası">Çiz</button>
       <button type="button" data-view="table" aria-pressed="false" title="Toplu molekül analizi: CSV/Excel/SDF içe aktar, özellik hesapla, süz">Tablo</button>
       <button type="button" data-view="dock" aria-pressed="false" title="Moleküler kenetlenme: ligandı protein cebine yerleştir, bağlanma enerjisini kestir">Kenetlenme</button>
-      <button type="button" data-view="report" aria-pressed="false" title="Proje raporu ve çalışma notu: yaz, düzenle, PDF ya da Word olarak kaydet">Rapor</button>
-      <button type="button" data-view="protocol" aria-pressed="false" title="Laboratuvar protokolleri: adım adım çalıştır, zamanlayıcı kur, kaydı rapora aktar">Protokol</button>
     </div>
 
     <!-- Laboratuvar protokolleri (içerik js/protocols.js ile çizilir) -->
@@ -752,9 +758,15 @@
 <dialog id="workspace-dialog" class="export-dialog workspace-dialog" aria-labelledby="ws-title">
   <div class="ws-head">
     <h2 id="ws-title">Çalışma Alanı</h2>
+    <nav class="ws-tabs" role="tablist" aria-label="Çalışma alanı bölümleri">
+      <button type="button" role="tab" id="ws-tab-projects" data-wstab="projects" aria-selected="true" aria-controls="ws-pane-projects">Projeler <span class="ws-tab-n" id="ws-n-projects" data-noi18n></span></button>
+      <button type="button" role="tab" id="ws-tab-reports" data-wstab="reports" aria-selected="false" aria-controls="ws-pane-reports">Raporlar <span class="ws-tab-n" id="ws-n-reports" data-noi18n></span></button>
+      <button type="button" role="tab" id="ws-tab-protocols" data-wstab="protocols" aria-selected="false" aria-controls="ws-pane-protocols">Protokoller <span class="ws-tab-n" id="ws-n-protocols" data-noi18n></span></button>
+      <button type="button" role="tab" id="ws-tab-history" data-wstab="history" aria-selected="false" aria-controls="ws-pane-history">Geçmiş</button>
+    </nav>
     <button type="button" id="ws-close" class="btn ghost small ws-x" aria-label="Kapat">✕</button>
   </div>
-  <div class="ws-layout">
+  <div class="ws-layout ws-pane" id="ws-pane-projects" role="tabpanel" aria-labelledby="ws-tab-projects">
     <aside class="ws-side" aria-label="Klasörler">
       <div class="ws-side-head">
         <span class="ws-side-title">Klasörler</span>
@@ -838,6 +850,83 @@
       </div>
     </section>
   </div>
+
+  <!-- Raporlar: bütün projelerin raporları tek yerde -->
+  <section class="ws-pane ws-flat" id="ws-pane-reports" role="tabpanel" aria-labelledby="ws-tab-reports" hidden>
+    <div class="ws-toolbar">
+      <div class="ws-search"><input type="search" id="wsr-search" placeholder="Ara: rapor adı, proje, belge no…" spellcheck="false" aria-label="Raporlarda ara"></div>
+      <label class="ws-sel">Süz
+        <select id="wsr-filter">
+          <option value="">Tüm durumlar</option>
+          <option value="taslak">Taslak</option>
+          <option value="incelemede">İncelemede</option>
+          <option value="onaylandı">Onaylandı</option>
+          <option value="arşiv">Arşiv</option>
+        </select>
+      </label>
+      <div class="ws-tools-right">
+        <button type="button" id="wsr-new" class="btn primary small" title="Açık projeye yeni rapor ekler">Yeni rapor</button>
+      </div>
+    </div>
+    <div class="ws-body">
+      <div id="wsr-grid" class="ws-grid" role="list"></div>
+      <div id="wsr-empty" class="ws-empty" hidden>
+        <p>Henüz rapor yok.</p>
+        <p class="muted">Raporlar projelerin içinde saklanır. Bir projeyi açıp üst çubuktaki “Rapor” düğmesiyle rapor yazın ya da güvenlik kartından belge oluşturun; proje kaydedilince rapor burada görünür.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- Protokoller -->
+  <section class="ws-pane ws-flat" id="ws-pane-protocols" role="tabpanel" aria-labelledby="ws-tab-protocols" hidden>
+    <div class="ws-toolbar">
+      <div class="ws-search"><input type="search" id="wsp-search" placeholder="Ara: protokol adı, kategori…" spellcheck="false" aria-label="Protokollerde ara"></div>
+      <div class="ws-tools-right">
+        <button type="button" id="wsp-new" class="btn primary small">Yeni protokol</button>
+      </div>
+    </div>
+    <div class="ws-body">
+      <div id="wsp-grid" class="ws-grid" role="list"></div>
+      <div id="wsp-empty" class="ws-empty" hidden><p>Henüz protokol yok.</p></div>
+    </div>
+  </section>
+
+  <!-- Geçmiş: etkinlik takvimi + bütün işlemler -->
+  <section class="ws-pane ws-flat" id="ws-pane-history" role="tabpanel" aria-labelledby="ws-tab-history" hidden>
+    <div class="ws-body wsh-body">
+      <div class="wsh-top">
+        <div class="wsh-cal-card">
+          <div class="wsh-cal-head">
+            <h3 id="wsh-total" class="wsh-total" data-noi18n></h3>
+            <label class="ws-sel wsh-year">Yıl <select id="wsh-year" aria-label="Yıl"></select></label>
+          </div>
+          <div class="wsh-cal-scroll" id="wsh-cal-scroll">
+            <div id="wsh-cal" class="wsh-cal" role="grid" aria-label="Etkinlik takvimi"></div>
+          </div>
+          <div class="wsh-cal-foot">
+            <p class="wsh-hint" id="wsh-hint">Her kare bir gün; renk koyulaştıkça o gün daha çok işlem var. Bir güne tıklayınca o günün işlemleri listelenir.</p>
+            <div class="wsh-legend" aria-hidden="true"><span>Az</span><i class="l0"></i><i class="l1"></i><i class="l2"></i><i class="l3"></i><i class="l4"></i><span>Çok</span></div>
+          </div>
+        </div>
+        <div class="wsh-stats" id="wsh-stats"></div>
+      </div>
+      <div class="wsh-filters">
+        <div class="wsh-chips" role="group" aria-label="İşlem türü" id="wsh-chips">
+          <button type="button" data-hf="" aria-pressed="true">Tümü</button>
+          <button type="button" data-hf="projects" aria-pressed="false">Projeler</button>
+          <button type="button" data-hf="reports" aria-pressed="false">Raporlar</button>
+          <button type="button" data-hf="protocols" aria-pressed="false">Protokoller</button>
+          <button type="button" data-hf="molecules" aria-pressed="false">Moleküller</button>
+          <button type="button" data-hf="exports" aria-pressed="false">Dışa aktarma</button>
+          <button type="button" data-hf="mol" aria-pressed="false">Mol</button>
+        </div>
+        <div class="ws-search wsh-search"><input type="search" id="wsh-search" placeholder="Geçmişte ara…" spellcheck="false" aria-label="Geçmişte ara"></div>
+      </div>
+      <div class="wsh-day" id="wsh-day" hidden></div>
+      <div id="wsh-list" class="wsh-list" aria-live="polite"></div>
+      <div class="wsh-more"><button type="button" id="wsh-more" class="btn ghost small" hidden>Daha eski işlemler</button></div>
+    </div>
+  </section>
   <p class="pa-note ws-dir-note" id="ws-dir-note" data-noi18n></p>
 </dialog>
 
@@ -928,6 +1017,7 @@
 <script src="js/qm.js"></script>
 <script src="js/cod.js"></script>
 <script src="js/mixture.js"></script>
+<script src="js/activity.js"></script>
 <script src="js/workspace.js"></script>
 <script src="js/report.js"></script>
 <script src="js/protocol-core.js"></script>

@@ -732,6 +732,7 @@
     const past = pastPairs();
     conv.messages.push({ role: 'user', text });
     appendUser(text);
+    if (M3D.Activity) M3D.Activity.log({ type: 'mol', action: 'ask', title: text.replace(/\s+/g, ' ').slice(0, 120) });
     const turn = appendBot();
     const { id } = turn;
     markLast();

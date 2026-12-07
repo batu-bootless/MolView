@@ -1,3 +1,31 @@
+## MolView 0.40.0
+
+**Rapor ve Protokol üst çubukta**
+- **Rapor** ve **Protokol** düğmeleri artık üst çubukta, **Çalışma Alanı** düğmesinin hemen yanında.
+- Açık ekranın düğmesine yeniden basınca çalıştığınız görünüme (3B, çizim, tablo…) geri dönüyorsunuz.
+
+**Çalışma Alanı: her şey tek yerde**
+- Çalışma Alanı penceresinin üstünde dört sekme var: **Projeler**, **Raporlar**, **Protokoller**, **Geçmiş**. Sekme adlarının yanında kaç kayıt olduğu yazıyor.
+- **Raporlar:** Bütün projelerin raporları proje kartları gibi tek listede. Her kartta rapor adı, durumu, revizyonu, bağlı olduğu proje ve klasör görünüyor. Ada, projeye ya da belge numarasına göre arayabilir, duruma göre süzebilirsiniz. **Aç** projeyi açıp doğrudan o raporu düzenleyicide gösteriyor; **Projeyi aç** projenin rapor sayfasına gidiyor.
+- **Protokoller:** Protokoller kategori, adım ilerlemesi ve durumuyla (Hazır, Sürüyor, Tamamlandı) listeleniyor. Karttan protokole geçebilir ya da **Yeni protokol** ile boş bir protokol açabilirsiniz.
+
+**İşlem geçmişi ve etkinlik takvimi**
+- **Geçmiş** sekmesi uygulamada yaptığınız işlemleri tarih ve saatleriyle gösteriyor:
+  - projeler ve klasörler (oluşturma, kaydetme, açma, taşıma, silme…),
+  - raporlar (oluşturma, durum değişikliği, sürüm geri yükleme, belge ekleme),
+  - protokoller (başlatma, tamamlama, rapora aktarma, Mol değişiklikleri),
+  - açılan moleküller ve dosyalar, kenetlenme ve tablo işlemleri,
+  - dışa aktarılan dosyalar ve Mol'e sorulan sorular.
+- Üstte yılın **etkinlik takvimi** var. Her kare bir gün; renk koyulaştıkça o gün daha çok işlem yapılmış. Bir güne tıklayınca yalnızca o günün işlemleri listeleniyor.
+- Takvimin yanında **Bugün**, **Bu hafta**, **Kesintisiz seri** ve **En yoğun gün** özetleri görünüyor. Birden fazla yılın kaydı varsa yıl seçilebiliyor.
+- Liste günlere göre gruplanıyor. Türe göre (Projeler, Raporlar, Protokoller, Moleküller, Dışa aktarma, Mol) süzebilir ve metinle arayabilirsiniz.
+- Bir işleme tıklayınca ilgili yere gidiyorsunuz: projeyi, raporu ya da protokolü açıyor, molekülü yeniden yüklüyor.
+- Bir proje açıkken yapılan rapor, protokol ve molekül işlemleri o projeye bağlanıyor.
+- Kayıtlar çalışma klasörünüzde saklanıyor (`.molview-data/activity`, aylık dosyalar) ve bilgisayarınızdan dışarı çıkmıyor. Ayarlarda kullanıcı adınız yazılıysa her işlemin yanında kimin yaptığı görünüyor.
+
+**Düzeltme**
+- Ayarlarda çalışma klasörü olarak içi dolu bir klasör seçildiğinde "alt klasör oluştur / bu klasörü kullan" sorusu yerine hata çıkıyordu; düzeltildi.
+
 ## MolView 0.39.0
 
 **Mac sürümü**

@@ -25,7 +25,7 @@ describe('Protokoller', { timeout: 600000 }, () => {
 
   it('görünüm düğmesiyle açılır; hazır protokoller listelenir', async () => {
     const { win } = ctx;
-    await win.click('.view-switch [data-view="protocol"]');
+    await win.click('#open-protocol');
     await win.waitForSelector('#protocol-pane .pr-item');
     assert.equal(await win.evaluate(() => document.getElementById('stage').dataset.view), 'protocol');
     assert.ok(await win.locator('#protocol-pane .pr-item').count() >= 10);

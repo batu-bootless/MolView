@@ -1127,6 +1127,11 @@
     syncToolbar();
   }
 
+  // İşlem geçmişine yaz (çalışma alanı › Geçmiş); açık projeye bağlanır
+  const logRep = (r, action, detail) => {
+    if (M3D.Activity && r) M3D.Activity.log({ type: 'report', action, title: r.name, ...(detail ? { detail: String(detail) } : {}), ref: { report: r.id } });
+  };
+
   async function createReport(key, { userTpl = null } = {}) {
     let html = '';
     let name = '';
@@ -1163,6 +1168,7 @@
     const r = newReport({ name: uniqueName(name), template: userTpl ? '' : (key === 'blank' ? '' : key), html, page });
     reports.push(r);
     touched();
+    logRep(r, 'create');
     openReport(r.id, { select: true });
     if (key === 'blank' && !userTpl) { const h = editor.querySelector('h1'); if (h) { editor.focus(); selectNode(h); } }
     return r;
@@ -1175,9 +1181,11 @@
     const c = { ...r, id: rid(), name: uniqueName(`${r.name} (${T('kopya', 'copy')})`), versions: [], created: new Date().toISOString(), updated: new Date().toISOString(), page: { ...r.page } };
     reports.splice(reports.indexOf(r) + 1, 0, c);
     touched();
+    logRep(c, 'duplicate');
     return c;
   }
   function deleteReport(id) {
+    logRep(reports.find((r) => r.id === id), 'delete');
     reports = reports.filter((r) => r.id !== id);
     if (cur && cur.id === id) cur = null;
     touched();
@@ -1266,6 +1274,7 @@
     editor.innerHTML = sanitize(v.html);
     changed();
     toast(`${T('Sürüm geri yüklendi', 'Version restored')}: ${fmtDT(v.at)}`);
+    logRep(cur, 'restore', fmtDT(v.at));
     renderSide();
   }
 
@@ -2257,7 +2266,9 @@
     e.preventDefault();
     if (e.target.id === 'rp-props-form') {
       cur.name = $('#rp-p-name').value.trim() || cur.name;
+      const prevStatus = cur.status;
       cur.status = STATUS[$('#rp-p-status').value] ? $('#rp-p-status').value : 'taslak';
+      if (cur.status !== prevStatus) logRep(cur, 'status', cur.status);
       cur.rev = $('#rp-p-rev').value.trim().slice(0, 12) || '00';
       cur.author = $('#rp-p-author').value.trim();
       cur.subject = $('#rp-p-subject').value.trim();
@@ -2697,6 +2708,7 @@
         reports.push(r);
       }
       touched();
+      logRep(r, 'generate');
       if (pane && pane.dataset.mode === 'gallery' && pane.closest('.stage') && pane.closest('.stage').dataset.view === 'report') renderGallery();
       return { id: r.id, name: r.name };
     },

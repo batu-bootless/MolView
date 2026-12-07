@@ -61,6 +61,11 @@
     stack: svg('<path d="M12 4.5 20 8.5l-8 4-8-4Z"/><path d="m4 12.5 8 4 8-4M4 16.5l8 4 8-4"/>'),
     home: svg('<path d="M4.5 11 12 4.5l7.5 6.5"/><path d="M6.5 9.5v9a1 1 0 0 0 1 1h3v-5h3v5h3a1 1 0 0 0 1-1v-9"/>'),
     report: svg('<path d="M7 3.5h7l4 4v12a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1v-15a1 1 0 0 1 1-1Z"/><path d="M9 11.5h6M9 15h6M13.5 3.5V8H18"/>'),
+    flask: svg('<path d="M9.5 3.5h5M10.5 3.5v5.2L5.6 17.4A2 2 0 0 0 7.3 20.5h9.4a2 2 0 0 0 1.7-3.1l-4.9-8.7V3.5"/><path d="M7.8 14.5h8.4"/>'),
+    atom: svg('<circle cx="7" cy="12.5" r="2.3"/><circle cx="16.5" cy="7.5" r="2.3"/><circle cx="16" cy="16.5" r="2.3"/><path d="M8.9 11.2 14.6 8M9 13.3l5.7 2.8"/>'),
+    shield: svg('<path d="M12 3.5 19 6v5.5c0 4.3-3 7.6-7 9-4-1.4-7-4.7-7-9V6Z"/><path d="M12 8.5v4.5M12 15.8v.2"/>'),
+    chart: svg('<path d="M4.5 19.5h15"/><path d="M7.5 16v-4M12 16V7.5M16.5 16v-6"/>'),
+    spark: svg('<path d="M12 4.5c.6 3.6 2.4 5.4 6 6-3.6.6-5.4 2.4-6 6-.6-3.6-2.4-5.4-6-6 3.6-.6 5.4-2.4 6-6Z"/><path d="M18.5 4v3M17 5.5h3"/>'),
   };
   const iconBtn = (act, label, icon, extra = '') =>
     `<button type="button" class="ws-icon${extra}" data-act="${act}" title="${label}" aria-label="${label}">${icon}</button>`;
@@ -140,6 +145,9 @@
         : `Klasör: ${info.dir} · ${info.count} proje · ${info.folders} klasör`;
     } catch { /* bilgi satırı önemsiz */ }
     render();
+    await loadProtocols();
+    renderCounts();
+    renderTab();
   }
 
   function render() {
@@ -566,7 +574,8 @@
   }
 
   // Aç: proje + raporlar sayfası (tüm raporlar ve şablon sayfaları); Düzenle: son rapor düzenleyicide
-  async function openRecord(rec, mode = 'gallery') {
+  // reportId: proje açıldıktan sonra doğrudan o rapor düzenleyicide açılır (Raporlar sekmesi, geçmiş)
+  async function openRecord(rec, mode = 'gallery', reportId = null) {
     if (!rec || !M3D.project) return;
     let text;
     try { text = await ws.read(rec.id); } catch (e) { toast(`Proje açılamadı: ${errMsg(e)}`, 'error'); return; }
@@ -574,7 +583,9 @@
     if (ok === false) return; // open hatayı kendi gösterdi
     if (M3D.project.setWorkspace) M3D.project.setWorkspace(rec.id, rec.name, rec.meta, rec.docNo);
     dlg.close();
+    if (M3D.Activity) M3D.Activity.log({ type: 'project', action: 'open', title: rec.name, ref: { project: rec.id } });
     if (M3D.project.showReports) M3D.project.showReports(mode);
+    if (reportId && M3D.Report && M3D.Report.list().some((r) => r.id === reportId)) M3D.Report.open(reportId);
   }
 
   function unbindIfOpen(id) {
@@ -920,12 +931,389 @@
     } catch (e) { toast(`Klasör değiştirilemedi: ${errMsg(e)}`, 'error'); }
   }
 
+  /* ---------- Sekmeler: Projeler · Raporlar · Protokoller · Geçmiş ---------- */
+  const T = (tr, en) => (isEn() ? en : tr);
+  const TABS = ['projects', 'reports', 'protocols', 'history'];
+  let tab = TABS.includes(pref('molview.ws.tab', 'projects')) ? pref('molview.ws.tab', 'projects') : 'projects';
+  let protoList = [];
+
+  function setTab(t, { focus = false } = {}) {
+    tab = TABS.includes(t) ? t : 'projects';
+    setPref('molview.ws.tab', tab);
+    $$('[data-wstab]', dlg).forEach((b) => {
+      const on = b.dataset.wstab === tab;
+      b.setAttribute('aria-selected', String(on));
+      b.tabIndex = on ? 0 : -1;
+      if (on && focus) b.focus();
+    });
+    TABS.forEach((k) => { const p = $(`#ws-pane-${k}`); if (p) p.hidden = k !== tab; });
+    renderTab();
+  }
+  function renderTab() {
+    if (tab === 'reports') renderReports();
+    else if (tab === 'protocols') renderProtocols();
+    else if (tab === 'history') renderHistory();
+  }
+  function renderCounts() {
+    const put = (sel, n) => { const el = $(sel); if (el) el.textContent = n ? String(n) : ''; };
+    put('#ws-n-projects', tree.projects.length);
+    put('#ws-n-reports', allReports().length);
+    put('#ws-n-protocols', protoList.length);
+  }
+  async function loadProtocols() {
+    try { protoList = M3D.Protocols ? await M3D.Protocols.list() : []; } catch { protoList = []; }
+  }
+  const when = (v) => { const d = v ? new Date(v) : null; return d && !Number.isNaN(d.getTime()) ? d : null; };
+  const shortDate = (v) => { const d = when(v); return d ? d.toLocaleDateString(locale(), { year: 'numeric', month: 'short', day: 'numeric' }) : ''; };
+
+  /* ----- Raporlar: bütün projelerin raporları tek listede ----- */
+  function allReports() {
+    const out = [];
+    for (const p of tree.projects) for (const r of (Array.isArray(p.reports) ? p.reports : [])) out.push({ ...r, project: p });
+    return out;
+  }
+  function renderReports() {
+    const g = $('#wsr-grid');
+    if (!g) return;
+    const all = allReports();
+    const q = ($('#wsr-search') ? $('#wsr-search').value : '').trim().toLocaleLowerCase('tr');
+    const f = $('#wsr-filter') ? $('#wsr-filter').value : '';
+    let list = all;
+    if (q) list = list.filter((r) => [r.name, r.project.name, r.project.docNo, r.project.folder, (r.project.meta || {}).substance].join(' ').toLocaleLowerCase('tr').includes(q));
+    if (f) list = list.filter((r) => (STATUS_LABEL[r.status] ? r.status : 'taslak') === f);
+    list.sort((a, b) => ((when(b.updated) || 0) - (when(a.updated) || 0)) || (b.project.modified || 0) - (a.project.modified || 0));
+    const empty = $('#wsr-empty');
+    if (empty) empty.hidden = all.length > 0;
+    if (!list.length) {
+      g.innerHTML = all.length ? `<p class="pa-note ws-none">${esc(T('Aramanıza ya da süzgece uyan rapor yok.', 'No reports match your search or filter.'))}</p>` : '';
+      return;
+    }
+    g.innerHTML = list.map((r) => {
+      const p = r.project;
+      const st = STATUS_LABEL[r.status] ? r.status : 'taslak';
+      const where = [p.name, p.folder ? p.folder.replace(/\//g, ' › ') : ''].filter(Boolean).join(' · ');
+      return `<div class="ws-card wsr-card" role="listitem" data-pid="${esc(p.id)}" data-rid="${esc(r.id)}">
+        <button type="button" class="wsr-icon" data-ract="open" title="${esc(T('Raporu aç', 'Open report'))}" aria-label="${esc(T('Raporu aç', 'Open report'))}">${ICON.report}</button>
+        <div class="ws-card-body">
+          <div class="ws-card-top">
+            <div class="ws-titles">
+              ${p.docNo ? `<span class="ws-docno" data-noi18n>${esc(p.docNo)}</span>` : ''}
+              <h3 class="ws-name" title="${esc(r.name)}" data-noi18n>${esc(r.name || T('Adsız rapor', 'Untitled report'))}</h3>
+            </div>
+            <span class="ws-badge ws-badge-${st}">${esc(statusText(st))}</span>
+          </div>
+          <p class="ws-path" title="${esc(pathLabel(p.folder))}">${ICON.folder}<span data-noi18n>${esc(where)}</span></p>
+          <div class="ws-meta-row">
+            ${r.rev ? `<span class="ws-chip-mini" data-noi18n>Rev. ${esc(r.rev)}</span>` : ''}
+            ${shortDate(r.updated) ? `<span class="ws-date" data-noi18n>${esc(shortDate(r.updated))}</span>` : ''}
+          </div>
+          <div class="ws-card-actions">
+            <button type="button" class="btn primary small" data-ract="open">${esc(T('Aç', 'Open'))}</button>
+            <button type="button" class="btn ghost small" data-ract="project">${esc(T('Projeyi aç', 'Open project'))}</button>
+          </div>
+        </div>
+      </div>`;
+    }).join('');
+  }
+  async function onReportsClick(e) {
+    const b = e.target.closest('[data-ract]');
+    const item = e.target.closest('[data-pid]');
+    if (!b || !item) return;
+    const rec = findRec(item.dataset.pid);
+    if (!rec) { toast(T('Proje çalışma alanında bulunamadı.', 'Project not found in the workspace.'), 'error'); return; }
+    await openRecord(rec, 'gallery', b.dataset.ract === 'open' ? item.dataset.rid : null);
+  }
+
+  /* ----- Protokoller ----- */
+  function renderProtocols() {
+    const g = $('#wsp-grid');
+    if (!g) return;
+    const q = ($('#wsp-search') ? $('#wsp-search').value : '').trim().toLocaleLowerCase('tr');
+    const list = protoList.filter((p) => !q || [p.title, p.category].join(' ').toLocaleLowerCase('tr').includes(q))
+      .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+    const empty = $('#wsp-empty');
+    if (empty) empty.hidden = protoList.length > 0;
+    if (!list.length) {
+      g.innerHTML = protoList.length ? `<p class="pa-note ws-none">${esc(T('Aramanıza uyan protokol yok.', 'No protocols match your search.'))}</p>` : '';
+      return;
+    }
+    g.innerHTML = list.map((p) => {
+      const pct = p.steps ? Math.round((100 * p.done) / p.steps) : 0;
+      const state = p.finished ? ['done', T('Tamamlandı', 'Completed')] : p.running ? ['run', T('Sürüyor', 'Running')] : ['idle', T('Hazır', 'Ready')];
+      return `<div class="ws-card wsp-card" role="listitem" data-proto="${esc(p.id)}">
+        <button type="button" class="wsr-icon wsp-icon" data-pact="open" title="${esc(T('Protokolü aç', 'Open protocol'))}" aria-label="${esc(T('Protokolü aç', 'Open protocol'))}">${ICON.flask}</button>
+        <div class="ws-card-body">
+          <div class="ws-card-top">
+            <div class="ws-titles">
+              ${p.category ? `<span class="ws-docno" data-noi18n>${esc(p.category)}</span>` : ''}
+              <h3 class="ws-name" title="${esc(p.title)}" data-noi18n>${esc(p.title)}</h3>
+            </div>
+            <span class="wsp-state is-${state[0]}">${esc(state[1])}</span>
+          </div>
+          <div class="wsp-progress" title="${esc(T(`${p.done}/${p.steps} adım tamamlandı`, `${p.done}/${p.steps} steps completed`))}">
+            <span class="wsp-bar"><i style="width:${pct}%"></i></span>
+            <span class="wsp-steps" data-noi18n>${esc(`${p.done}/${p.steps}`)}</span>
+          </div>
+          <div class="ws-meta-row">${shortDate(p.updatedAt) ? `<span class="ws-date" data-noi18n>${esc(shortDate(p.updatedAt))}</span>` : ''}</div>
+          <div class="ws-card-actions"><button type="button" class="btn primary small" data-pact="open">${esc(T('Aç', 'Open'))}</button></div>
+        </div>
+      </div>`;
+    }).join('');
+  }
+  function openProtocolById(id) {
+    if (!M3D.Protocols) return;
+    dlg.close();
+    M3D.Protocols.open(id).catch(() => toast(T('Protokol açılamadı.', 'Could not open the protocol.'), 'error'));
+  }
+
+  /* ----- Geçmiş: GitHub tarzı etkinlik takvimi + işlem listesi ----- */
+  const HF = { projects: ['project', 'folder', 'workspace'], reports: ['report', 'safety'], protocols: ['protocol'], molecules: ['molecule', 'analysis'], exports: ['export'], mol: ['mol'] };
+  const TYPE_ICON = () => ({
+    project: ICON.stack, folder: ICON.folder, workspace: ICON.home, report: ICON.report, protocol: ICON.flask, molecule: ICON.atom,
+    safety: ICON.shield, export: ICON.export, analysis: ICON.chart, mol: ICON.spark,
+  });
+  const PAGE = 60;
+  const hist = { year: new Date().getFullYear(), day: '', filter: '', items: [], more: false, counts: null, busy: 0, timer: 0 };
+
+  async function renderHistory() {
+    const A = M3D.Activity;
+    if (!A || !$('#wsh-cal')) return;
+    const nowY = new Date().getFullYear();
+    let years = [];
+    try { years = await A.years(); } catch { years = []; }
+    years = [...new Set([nowY, ...years.map(Number).filter((y) => y > 1999 && y <= nowY)])].sort((a, b) => b - a);
+    if (!years.includes(hist.year)) hist.year = nowY;
+    const ysel = $('#wsh-year');
+    ysel.innerHTML = years.map((y) => `<option value="${y}"${y === hist.year ? ' selected' : ''}>${y}</option>`).join('');
+    ysel.closest('label').hidden = years.length < 2;
+    try { hist.counts = await A.counts(hist.year); } catch { hist.counts = { days: {}, byType: {}, total: 0 }; }
+    // Bugün / hafta / seri her zaman bu yıla (ve yıl başındaki seri için geçen yıla) göre
+    let recent = hist.year === nowY ? hist.counts : null;
+    let prev = null;
+    try {
+      if (!recent) recent = await A.counts(nowY);
+      prev = await A.counts(nowY - 1);
+    } catch { /* yoksay */ }
+    renderCalendar();
+    renderStats({ ...((prev && prev.days) || {}), ...((recent && recent.days) || {}) });
+    await loadHistory(false);
+  }
+
+  function renderCalendar() {
+    const A = M3D.Activity;
+    const cal = A.buildYear(hist.year, (hist.counts && hist.counts.days) || {});
+    const totalEl = $('#wsh-total');
+    if (totalEl) totalEl.textContent = T(`${hist.year} yılında ${cal.total.toLocaleString('tr-TR')} işlem`, `${cal.total.toLocaleString('en-US')} ${cal.total === 1 ? 'action' : 'actions'} in ${hist.year}`);
+    const W = cal.weeks.length;
+    const fmtMonth = (m) => new Date(hist.year, m, 1).toLocaleDateString(locale(), { month: 'short' });
+    const months = cal.months.map((m, i) => {
+      const next = cal.months[i + 1];
+      if (next && next.week - m.week < 3) return ''; // sığmayan ay adı (yıl başında kısa kalan ay) yazılmaz
+      return `<span style="grid-column:${m.week + 1}">${esc(fmtMonth(m.month))}</span>`;
+    }).join('');
+    const dayLong = (d) => d.toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+    const cells = cal.weeks.map((week) => week.map((d) => {
+      if (!d.shown) return '<i class="wsh-cell is-out" aria-hidden="true"></i>';
+      const label = `${d.count ? T(`${d.count} işlem`, `${d.count} ${d.count === 1 ? 'action' : 'actions'}`) : T('İşlem yok', 'No actions')} · ${dayLong(d.date)}`;
+      return `<button type="button" class="wsh-cell l${d.level}${d.key === hist.day ? ' is-sel' : ''}" data-day="${d.key}" data-n="${d.count}" title="${esc(label)}" aria-label="${esc(label)}"></button>`;
+    }).join('')).join('');
+    const wd = isEn() ? ['Mon', '', 'Wed', '', 'Fri', '', ''] : ['Pzt', '', 'Çar', '', 'Cum', '', ''];
+    $('#wsh-cal').innerHTML = `
+      <div class="wsh-months" style="grid-template-columns:repeat(${W}, var(--hm-c))" aria-hidden="true" data-noi18n>${months}</div>
+      <div class="wsh-wd" aria-hidden="true" data-noi18n>${wd.map((w) => `<span>${w}</span>`).join('')}</div>
+      <div class="wsh-cells" data-noi18n>${cells}</div>`;
+    // Bugünün haftası görünür kalsın (dar pencerede sağa kaydırılır)
+    const sc = $('#wsh-cal-scroll');
+    if (sc) requestAnimationFrame(() => {
+      const cell = $('.wsh-cells', sc);
+      const step = cell ? cell.scrollWidth / Math.max(1, W) : 15;
+      sc.scrollLeft = Math.max(0, (cal.todayWeek + 2) * step - sc.clientWidth + 40);
+    });
+  }
+
+  function renderStats(days) {
+    const A = M3D.Activity;
+    const el = $('#wsh-stats');
+    if (!el) return;
+    const now = new Date();
+    const today = Number(days[A.dayKey(now)]) || 0;
+    const week = A.weekTotal(days, now);
+    const streak = A.streak(days, now);
+    let best = null;
+    for (const [k, n] of Object.entries((hist.counts && hist.counts.days) || {})) if (!best || n > best[1]) best = [k, n];
+    const bestDate = best ? new Date(Number(best[0].slice(0, 4)), Number(best[0].slice(5, 7)) - 1, Number(best[0].slice(8, 10))) : null;
+    const stat = (n, label, sub = '') => `<div class="wsh-stat"><span class="wsh-stat-n" data-noi18n>${esc(n)}</span><span class="wsh-stat-l">${esc(label)}</span>${sub ? `<span class="wsh-stat-s" data-noi18n>${esc(sub)}</span>` : ''}</div>`;
+    el.innerHTML = [
+      stat(String(today), T('Bugün', 'Today')),
+      stat(String(week), T('Bu hafta', 'This week')),
+      stat(T(`${streak} gün`, `${streak} ${streak === 1 ? 'day' : 'days'}`), T('Kesintisiz seri', 'Current streak')),
+      stat(best ? String(best[1]) : '—', T('En yoğun gün', 'Busiest day'), bestDate ? bestDate.toLocaleDateString(locale(), { day: 'numeric', month: 'long' }) : ''),
+    ].join('');
+  }
+
+  async function loadHistory(more) {
+    const A = M3D.Activity;
+    if (!A) return;
+    const token = ++hist.busy;
+    const q = ($('#wsh-search') ? $('#wsh-search').value : '').trim();
+    const opts = { limit: PAGE + 1 };
+    if (hist.filter && HF[hist.filter]) opts.type = HF[hist.filter];
+    if (hist.day) opts.day = hist.day;
+    if (q) opts.q = q;
+    if (more && hist.items.length) opts.before = hist.items[hist.items.length - 1].t;
+    let got = [];
+    try { got = await A.list(opts); } catch { got = []; }
+    if (token !== hist.busy) return; // daha yeni bir istek var
+    hist.more = got.length > PAGE;
+    if (hist.more) got = got.slice(0, PAGE);
+    hist.items = more ? hist.items.concat(got) : got;
+    renderHistoryList();
+  }
+
+  function eventTarget(e) {
+    const ref = e.ref || {};
+    if (e.type === 'protocol') return ref.protocol && e.action !== 'delete' && protoList.some((p) => p.id === ref.protocol) ? 'protocol' : null;
+    if (e.type === 'molecule' && e.q) return 'molecule';
+    if (e.type === 'project' && e.action === 'delete') return null;
+    if (e.type === 'folder') return null;
+    return ref.project && findRec(ref.project) ? 'project' : null;
+  }
+
+  function renderHistoryList() {
+    const A = M3D.Activity;
+    const list = $('#wsh-list');
+    if (!list) return;
+    const dayEl = $('#wsh-day');
+    if (dayEl) {
+      dayEl.hidden = !hist.day;
+      if (hist.day) {
+        const [y, m, d] = hist.day.split('-').map(Number);
+        const label = new Date(y, m - 1, d).toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+        dayEl.innerHTML = `<span data-noi18n>${esc(label)}</span><button type="button" class="wsh-day-x" data-hday-clear>${esc(T('Tüm günler', 'All days'))} ✕</button>`;
+      }
+    }
+    const more = $('#wsh-more');
+    if (more) more.hidden = !hist.more;
+    if (!hist.items.length) {
+      const filtered = hist.day || hist.filter || ($('#wsh-search') && $('#wsh-search').value.trim());
+      list.innerHTML = `<div class="wsh-empty"><p>${esc(filtered ? T('Bu süzgece uyan işlem yok.', 'No actions match this filter.') : T('Henüz kayıtlı işlem yok.', 'No actions recorded yet.'))}</p>${filtered ? '' : `<p class="muted">${esc(T('Proje kaydetme, rapor yazma, protokol çalıştırma, molekül açma ve dışa aktarma gibi işlemler burada tarihleriyle listelenir.', 'Saving projects, writing reports, running protocols, opening molecules and exporting are listed here with their dates.'))}</p>`}</div>`;
+      return;
+    }
+    const icons = TYPE_ICON();
+    const now = new Date();
+    const todayKey = A.dayKey(now);
+    const yKey = A.dayKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1));
+    const groups = [];
+    hist.items.forEach((e, i) => {
+      const d = when(e.t);
+      if (!d) return;
+      const k = A.dayKey(d);
+      let g = groups[groups.length - 1];
+      if (!g || g.key !== k) { g = { key: k, date: d, rows: [] }; groups.push(g); }
+      g.rows.push([e, i, d]);
+    });
+    list.innerHTML = groups.map((g) => {
+      const head = g.key === todayKey ? T('Bugün', 'Today') : g.key === yKey ? T('Dün', 'Yesterday')
+        : g.date.toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'long', ...(g.date.getFullYear() !== now.getFullYear() ? { year: 'numeric' } : {}) });
+      const rows = g.rows.map(([e, i, d]) => {
+        const target = eventTarget(e);
+        const detail = A.detailText(e);
+        const sub = [A.describe(e), detail, e.user].filter(Boolean).join(' · ');
+        const tag = target ? 'button' : 'div';
+        return `<li><${tag}${target ? ' type="button"' : ''} class="wsh-item${target ? ' is-link' : ''}" data-hi="${i}"${target ? ` title="${esc(T('Aç', 'Open'))}"` : ''}>
+          <span class="wsh-ico t-${esc(e.type)}" aria-hidden="true">${icons[e.type] || ICON.stack}</span>
+          <span class="wsh-main"><span class="wsh-title" data-noi18n>${esc(e.title || A.describe(e))}</span><span class="wsh-sub" data-noi18n>${esc(sub)}</span></span>
+          <time class="wsh-time" datetime="${esc(e.t)}" data-noi18n>${esc(d.toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' }))}</time>
+        </${tag}></li>`;
+      }).join('');
+      return `<section class="wsh-group"><h4 data-noi18n>${esc(head)}<span>${esc(T(`${g.rows.length} işlem`, `${g.rows.length} ${g.rows.length === 1 ? 'action' : 'actions'}`))}</span></h4><ul>${rows}</ul></section>`;
+    }).join('');
+  }
+
+  async function openEvent(e) {
+    const ref = e.ref || {};
+    const target = eventTarget(e);
+    if (target === 'protocol') { openProtocolById(ref.protocol); return; }
+    if (target === 'molecule' && M3D.openQuery) { dlg.close(); M3D.openQuery(e.q); return; }
+    if (target === 'project') {
+      const rec = findRec(ref.project);
+      const reportId = (e.type === 'report' || e.type === 'safety') && e.action !== 'delete' ? ref.report : null;
+      if (rec) await openRecord(rec, 'gallery', reportId || null);
+    }
+  }
+
+  function selectDay(key) {
+    hist.day = hist.day === key ? '' : key;
+    $$('.wsh-cell.is-sel', dlg).forEach((c) => c.classList.remove('is-sel'));
+    if (hist.day) { const c = $(`.wsh-cell[data-day="${hist.day}"]`, dlg); if (c) c.classList.add('is-sel'); }
+    loadHistory(false);
+  }
+
+  // Başka bir yerde yapılan işlem: geçmiş açıksa kısa gecikmeyle tazelenir
+  function onActivity() {
+    if (!dlg.open || tab !== 'history') return;
+    clearTimeout(hist.timer);
+    hist.timer = setTimeout(() => { renderHistory().catch(() => {}); }, 400);
+  }
+
+  function initTabs() {
+    const tl = $('.ws-tabs', dlg);
+    if (!tl) return;
+    tl.addEventListener('click', (e) => { const b = e.target.closest('[data-wstab]'); if (b) setTab(b.dataset.wstab); });
+    tl.addEventListener('keydown', (e) => {
+      if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft' && e.key !== 'Home' && e.key !== 'End') return;
+      e.preventDefault();
+      const i = TABS.indexOf(tab);
+      const n = e.key === 'Home' ? 0 : e.key === 'End' ? TABS.length - 1 : (i + (e.key === 'ArrowRight' ? 1 : -1) + TABS.length) % TABS.length;
+      setTab(TABS[n], { focus: true });
+    });
+    $('#wsr-search') && $('#wsr-search').addEventListener('input', renderReports);
+    $('#wsr-filter') && $('#wsr-filter').addEventListener('change', renderReports);
+    $('#wsr-grid') && $('#wsr-grid').addEventListener('click', onReportsClick);
+    $('#wsr-new') && $('#wsr-new').addEventListener('click', () => {
+      if (!M3D.project || !M3D.project.showReports) return;
+      dlg.close();
+      M3D.project.showReports('gallery');
+    });
+    $('#wsp-search') && $('#wsp-search').addEventListener('input', renderProtocols);
+    $('#wsp-grid') && $('#wsp-grid').addEventListener('click', (e) => {
+      const b = e.target.closest('[data-pact]');
+      const item = e.target.closest('[data-proto]');
+      if (b && item) openProtocolById(item.dataset.proto);
+    });
+    $('#wsp-new') && $('#wsp-new').addEventListener('click', () => {
+      if (!M3D.Protocols || !M3D.Protocols.startNew) return;
+      dlg.close();
+      M3D.Protocols.startNew();
+    });
+    $('#wsh-year') && $('#wsh-year').addEventListener('change', (e) => { hist.year = Number(e.target.value) || new Date().getFullYear(); hist.day = ''; renderHistory(); });
+    $('#wsh-cal') && $('#wsh-cal').addEventListener('click', (e) => { const c = e.target.closest('.wsh-cell[data-day]'); if (c) selectDay(c.dataset.day); });
+    $('#wsh-chips') && $('#wsh-chips').addEventListener('click', (e) => {
+      const b = e.target.closest('[data-hf]');
+      if (!b) return;
+      hist.filter = b.dataset.hf;
+      $$('[data-hf]', dlg).forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+      loadHistory(false);
+    });
+    let st = 0;
+    $('#wsh-search') && $('#wsh-search').addEventListener('input', () => { clearTimeout(st); st = setTimeout(() => loadHistory(false), 200); });
+    $('#wsh-day') && $('#wsh-day').addEventListener('click', (e) => { if (e.target.closest('[data-hday-clear]')) selectDay(hist.day); });
+    $('#wsh-more') && $('#wsh-more').addEventListener('click', () => loadHistory(true));
+    $('#wsh-list') && $('#wsh-list').addEventListener('click', (e) => {
+      const b = e.target.closest('.wsh-item.is-link');
+      if (b) { const ev = hist.items[Number(b.dataset.hi)]; if (ev) openEvent(ev); }
+    });
+    if (M3D.Activity) M3D.Activity.onChange(onActivity);
+  }
+
   /* ---------- Dışa açılan API (app.js menü/kaydet/başlangıç bağları) ---------- */
-  async function open() {
+  async function open(opts = {}) {
     if (!isAvailable()) return;
     if (!dlg.open) dlg.showModal();
     if (searchEl) searchEl.value = '';
     selected.clear();
+    if (opts && typeof opts === 'object' && TABS.includes(opts.tab)) tab = opts.tab;
+    setTab(tab);
     await refresh();
   }
 
@@ -975,7 +1363,8 @@
     const row = $('#ws-settings-row');
     if (row) row.hidden = false;
     const openBtn = $('#open-workspace');
-    if (openBtn) { openBtn.hidden = false; openBtn.addEventListener('click', open); }
+    if (openBtn) { openBtn.hidden = false; openBtn.addEventListener('click', () => open()); }
+    initTabs();
 
     if (searchEl) searchEl.addEventListener('input', () => { renderSubfolders(); renderProjects(); });
     if (sortEl) sortEl.addEventListener('change', renderProjects);

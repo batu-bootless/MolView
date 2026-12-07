@@ -155,7 +155,17 @@ function reportInfo(json) {
     && r.html.replace(/<(img|table|hr)\b/gi, 'x<').replace(/<[^>]*>/g, '').replace(/&nbsp;|\s/g, ''));
   const list = Array.isArray(json.reports) ? json.reports.filter(has) : (has(json.report) ? [json.report] : []);
   const names = list.slice(0, 30).map((r, i) => (typeof r.name === 'string' && r.name.trim() ? r.name.trim().slice(0, 80) : `Rapor ${i + 1}`));
-  return { hasReport: list.length > 0, reportCount: list.length, reportNames: names };
+  // Çalışma alanının Raporlar bölümü için kısa özet (içerik yok): kimlik, ad, durum, revizyon, tarih, şablon
+  const s = (v, max) => (typeof v === 'string' ? v.slice(0, max) : '');
+  const reports = list.slice(0, 30).map((r, i) => ({
+    id: typeof r.id === 'string' && /^[\w-]{4,64}$/.test(r.id) ? r.id : '',
+    name: names[i],
+    status: STATUS.includes(r.status) ? r.status : 'taslak',
+    rev: s(r.rev, 12) || '00',
+    updated: s(r.updated, 40),
+    template: s(r.template, 40),
+  }));
+  return { hasReport: list.length > 0, reportCount: list.length, reportNames: names, reports };
 }
 
 function recordFromProject(text) {
@@ -397,6 +407,7 @@ class Workspace {
       hasReport: !!base.hasReport,
       reportCount: base.reportCount || 0,
       reportNames: Array.isArray(base.reportNames) ? base.reportNames : [],
+      reports: Array.isArray(base.reports) ? base.reports : [],
     };
   }
 
@@ -419,7 +430,8 @@ class Workspace {
     const edited = [];
     for (const f of files) {
       const prev = byPath.get(f.rel);
-      if (prev && prev.modified === f.mtime && prev.size === f.size && !next.has(prev.id) && !(prev.docNo && usedDoc.has(prev.docNo))) {
+      // Eski önbellek kayıtlarında rapor özeti yok (reports): bir kez yeniden okunur
+      if (prev && Array.isArray(prev.reports) && prev.modified === f.mtime && prev.size === f.size && !next.has(prev.id) && !(prev.docNo && usedDoc.has(prev.docNo))) {
         next.set(prev.id, { ...prev, thumb: thumbs.has(prev.id), folder: parentRel(f.rel), file: baseRel(f.rel) });
         if (prev.docNo) usedDoc.add(prev.docNo);
       } else if (prev) edited.push(f);

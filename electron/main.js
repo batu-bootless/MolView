@@ -28,6 +28,7 @@ if (process.platform === 'win32') {
 const { pathToFileURL } = require('node:url');
 const log = require('electron-log/main');
 const { Workspace, isValidId: validWsId, templateList: wsTemplates, DATA_DIR: WS_DATA_DIR } = require('./workspace');
+const { ActivityLog, projectSaveEvent } = require('./activity');
 
 const APP_ROOT = path.join(__dirname, '..');
 const SCHEME = 'molview';
@@ -102,6 +103,7 @@ const MENU_EN = {
   'Hata bildir…': 'Report a problem…', 'MolView hakkında': 'About MolView',
 };
 const L = (tr) => (settings.language === 'en' && MENU_EN[tr]) || tr;
+const isEn = () => settings.language === 'en'; // ana süreçteki iletiler ve kayıt başlıkları için
 
 function buildMenu() {
   const isMac = process.platform === 'darwin';
@@ -609,6 +611,11 @@ async function targetPath({ defaultName, fallback, wsId, direct, title, filters 
 // Kenar boşlukları (mm): Dar · Normal · Geniş — rapor editöründeki sayfa yapısıyla aynı
 const PDF_MARGINS = { narrow: 12.7, normal: 18, wide: 25.4 };
 
+// Kaydedilen her dosya işlem geçmişine "dışa aktarma" olarak girer (PDF, Word, Excel, PNG, STL, SDF…)
+function exportEvent(filePath, wsId) {
+  const ext = path.extname(filePath).slice(1).toLowerCase().replace(/[^a-z0-9]/g, '') || 'dosya';
+  return { type: 'export', action: ext, title: path.basename(filePath), detail: path.dirname(filePath), ref: typeof wsId === 'string' && wsId ? { project: wsId } : undefined };
+}
 ipcMain.handle('pdf:export', async (_e, { html, defaultName, footer, page, wsId, direct }) => {
   const filePath = await targetPath({ defaultName, fallback: 'molview-rapor.pdf', wsId, direct, title: 'PDF raporu kaydet', filters: [{ name: 'PDF belgesi', extensions: ['pdf'] }] });
   if (!filePath) return null;
@@ -637,6 +644,7 @@ ipcMain.handle('pdf:export', async (_e, { html, defaultName, footer, page, wsId,
         `<span>${footerText(footer)}</span><span><span class="pageNumber"></span> / <span class="totalPages"></span></span></div>`,
     });
     await fs.writeFile(filePath, pdf);
+    logActivity(exportEvent(filePath, wsId));
     return filePath;
   } finally {
     pdfWin.destroy();
@@ -656,6 +664,7 @@ ipcMain.handle('file:save', async (_e, { defaultName, text, dataUrl, bytes, filt
   } else {
     await fs.writeFile(filePath, String(text ?? ''), 'utf8');
   }
+  logActivity(exportEvent(filePath, wsId));
   return filePath;
 });
 
@@ -700,6 +709,41 @@ function getWorkspace() {
 }
 const wsCall = (fn) => async (_e, ...args) => fn(getWorkspace(), ...args);
 
+/* ---------- İşlem geçmişi (çalışma klasöründe .molview-data/activity) ---------- */
+let activityLog = null;
+let activityDir = null;
+function getActivity() {
+  const dir = path.join(getWorkspace().dir, WS_DATA_DIR, 'activity');
+  if (!activityLog || activityDir !== dir) { activityLog = new ActivityLog(dir); activityDir = dir; }
+  return activityLog;
+}
+// Olayı yaz; açık pencereye bildir (geçmiş sekmesi açıksa yenilenir). Hata işlemi durdurmaz.
+async function logActivity(ev) {
+  try {
+    const e = await getActivity().append(ev, { user: settings.userName || '' });
+    if (e && win && !win.isDestroyed()) win.webContents.send('activity', e);
+    return e;
+  } catch (err) {
+    log.warn('İşlem geçmişi yazılamadı:', err && err.message);
+    return null;
+  }
+}
+ipcMain.handle('activity:log', (_e, ev) => logActivity(ev).then((e) => !!e));
+ipcMain.handle('activity:list', (_e, opts) => getActivity().list(opts && typeof opts === 'object' ? opts : {}));
+ipcMain.handle('activity:counts', (_e, year) => getActivity().counts(year));
+ipcMain.handle('activity:years', () => getActivity().years());
+// Çalışma alanı işlemi + geçmiş kaydı: önce işlem yapılır, başarılıysa olay yazılır
+const wsLogged = (fn, toEvent) => async (_e, ...args) => {
+  const ws = getWorkspace();
+  const before = toEvent.length > 2 ? await ws.list().catch(() => []) : null;
+  const out = await fn(ws, ...args);
+  const evs = [].concat(toEvent(out, args, before) || []);
+  for (const ev of evs.slice(0, 50)) logActivity(ev);
+  return out;
+};
+const recName = (list, id) => { const r = (list || []).find((x) => x.id === id); return r ? r.name : ''; };
+const folderTitle = (rel) => String(rel || '').split('/').filter(Boolean).pop() || (isEn() ? 'Workspace' : 'Çalışma alanı');
+
 ipcMain.handle('workspace:info', wsCall((ws) => ws.info()));
 ipcMain.handle('workspace:list', wsCall((ws) => ws.list()));
 ipcMain.handle('workspace:tree', wsCall((ws) => ws.tree()));
@@ -712,17 +756,19 @@ ipcMain.handle('workspace:thumb', async (_e, id) => {
     return `data:image/png;base64,${buf.toString('base64')}`;
   } catch { return null; }
 });
-ipcMain.handle('workspace:save', wsCall((ws, opts) => ws.save(opts || {})));
-ipcMain.handle('workspace:rename', wsCall((ws, opts) => ws.rename(opts || {})));
-ipcMain.handle('workspace:updateMeta', wsCall((ws, opts) => ws.updateMeta(opts || {})));
-ipcMain.handle('workspace:duplicate', wsCall((ws, id) => ws.duplicate(id)));
-ipcMain.handle('workspace:delete', wsCall((ws, id) => ws.delete(id)));
-ipcMain.handle('workspace:moveProjects', wsCall((ws, opts) => ws.moveProjects(opts && opts.ids, opts && opts.target)));
-ipcMain.handle('workspace:createFolder', wsCall((ws, opts) => ws.createFolder(opts && opts.parent, opts && opts.name)));
-ipcMain.handle('workspace:renameFolder', wsCall((ws, opts) => ws.renameFolder(opts && opts.folder, opts && opts.name)));
-ipcMain.handle('workspace:moveFolder', wsCall((ws, opts) => ws.moveFolder(opts && opts.folder, opts && opts.target)));
-ipcMain.handle('workspace:deleteFolder', wsCall((ws, folder) => ws.deleteFolder(folder)));
-ipcMain.handle('workspace:applyTemplate', wsCall((ws, opts) => ws.applyTemplate(opts && opts.parent, opts && opts.key, opts && opts.name, opts && opts.lang === 'en' ? 'en' : 'tr')));
+ipcMain.handle('workspace:save', wsLogged((ws, opts) => ws.save(opts || {}), (rec, [opts]) => projectSaveEvent(rec, !(opts && opts.id))));
+ipcMain.handle('workspace:rename', wsLogged((ws, opts) => ws.rename(opts || {}), (rec) => ({ type: 'project', action: 'rename', title: rec && rec.name, ref: { project: rec && rec.id } })));
+ipcMain.handle('workspace:updateMeta', wsLogged((ws, opts) => ws.updateMeta(opts || {}), (rec) => ({ type: 'project', action: 'meta', title: rec && rec.name, detail: rec && rec.meta ? rec.meta.status : '', ref: { project: rec && rec.id } })));
+ipcMain.handle('workspace:duplicate', wsLogged((ws, id) => ws.duplicate(id), (rec) => ({ type: 'project', action: 'duplicate', title: rec && rec.name, ref: { project: rec && rec.id } })));
+ipcMain.handle('workspace:delete', wsLogged((ws, id) => ws.delete(id), (_o, [id], before) => ({ type: 'project', action: 'delete', title: recName(before, id) || id })));
+ipcMain.handle('workspace:moveProjects', wsLogged((ws, opts) => ws.moveProjects(opts && opts.ids, opts && opts.target),
+  (_o, [opts], before) => (Array.isArray(opts && opts.ids) ? opts.ids : []).map((id) => ({ type: 'project', action: 'move', title: recName(before, id), detail: folderTitle(opts.target), ref: { project: id } }))));
+ipcMain.handle('workspace:createFolder', wsLogged((ws, opts) => ws.createFolder(opts && opts.parent, opts && opts.name), (_o, [opts]) => ({ type: 'folder', action: 'create', title: opts && opts.name, detail: folderTitle(opts && opts.parent) })));
+ipcMain.handle('workspace:renameFolder', wsLogged((ws, opts) => ws.renameFolder(opts && opts.folder, opts && opts.name), (_o, [opts]) => ({ type: 'folder', action: 'rename', title: opts && opts.name, detail: folderTitle(opts && opts.folder) })));
+ipcMain.handle('workspace:moveFolder', wsLogged((ws, opts) => ws.moveFolder(opts && opts.folder, opts && opts.target), (_o, [opts]) => ({ type: 'folder', action: 'move', title: folderTitle(opts && opts.folder), detail: folderTitle(opts && opts.target) })));
+ipcMain.handle('workspace:deleteFolder', wsLogged((ws, folder) => ws.deleteFolder(folder), (_o, [folder]) => ({ type: 'folder', action: 'delete', title: folderTitle(folder) })));
+ipcMain.handle('workspace:applyTemplate', wsLogged((ws, opts) => ws.applyTemplate(opts && opts.parent, opts && opts.key, opts && opts.name, opts && opts.lang === 'en' ? 'en' : 'tr'),
+  (_o, [opts]) => ({ type: 'folder', action: 'template', title: (opts && opts.name) || '', detail: folderTitle(opts && opts.parent) })));
 ipcMain.handle('workspace:reveal', async (_e, id) => {
   if (!validWsId(id)) return false;
   try { shell.showItemInFolder(await getWorkspace().absPath(id)); return true; } catch { return false; }
@@ -785,8 +831,9 @@ ipcMain.handle('workspace:import', async (_e, folder) => {
       const stat = await fs.stat(fp);
       if (stat.size > MAX_FILE_BYTES) continue;
       const text = await fs.readFile(fp, 'utf8');
-      await ws.importText(text, path.basename(fp).replace(/\.molview$/i, ''), folder || '');
+      const rec = await ws.importText(text, path.basename(fp).replace(/\.molview$/i, ''), folder || '');
       count++;
+      logActivity({ type: 'project', action: 'import', title: (rec && rec.name) || path.basename(fp), ref: { project: rec && rec.id } });
     } catch { /* bir dosya atlanır */ }
   }
   return { count };

@@ -1,7 +1,7 @@
 {
   "name": "molview",
   "productName": "MolView",
-  "version": "0.39.0",
+  "version": "0.40.0",
   "description": "Organik kimya ve biyokimya için 3B molekül görüntüleyici",
   "main": "electron/main.js",
   "private": true,

@@ -8,6 +8,19 @@
   const M3D = (root.M3D = root.M3D || {});
 
   const exact = {
+    /* --- Çalışma alanı sekmeleri ve işlem geçmişi --- */
+    'Çalışma alanı bölümleri': 'Workspace sections', Protokoller: 'Protocols', Geçmiş: 'History',
+    'Yeni rapor': 'New report', 'Yeni protokol': 'New protocol', 'Açık projeye yeni rapor ekler': 'Adds a new report to the open project',
+    'Ara: rapor adı, proje, belge no…': 'Search: report name, project, document no…', 'Raporlarda ara': 'Search reports',
+    'Ara: protokol adı, kategori…': 'Search: protocol name, category…', 'Protokollerde ara': 'Search protocols',
+    'Henüz rapor yok.': 'No reports yet.', 'Henüz protokol yok.': 'No protocols yet.',
+    'Raporlar projelerin içinde saklanır. Bir projeyi açıp üst çubuktaki “Rapor” düğmesiyle rapor yazın ya da güvenlik kartından belge oluşturun; proje kaydedilince rapor burada görünür.':
+      'Reports are stored inside projects. Open a project and write a report with the “Report” button on the top bar, or create a document from the safety card; the report appears here once the project is saved.',
+    Yıl: 'Year', 'Etkinlik takvimi': 'Activity calendar', Az: 'Less', Çok: 'More',
+    'Her kare bir gün; renk koyulaştıkça o gün daha çok işlem var. Bir güne tıklayınca o günün işlemleri listelenir.':
+      'Each square is a day; the darker the colour, the more actions that day. Click a day to list its actions.',
+    'İşlem türü': 'Action type', Tümü: 'All', 'Dışa aktarma': 'Exports', 'Geçmişte ara…': 'Search history…', 'Geçmişte ara': 'Search history',
+    'Daha eski işlemler': 'Older actions',
     /* --- Yerel asistan --- */
     'Mol: bu bilgisayarda çalışan yapay zekâ (Ctrl+J)': 'Mol: AI running on this computer (Ctrl+J)', 'Mol ayarları': 'Mol settings',
     'Mol penceresini kapat': 'Close the Mol window', "Mol'e ileti": 'Message to Mol', "Mol'ü kurun": 'Set up Mol',

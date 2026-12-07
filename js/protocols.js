@@ -285,10 +285,17 @@
     pill.title = `${t.p.title} — ${T('protokole git', 'go to protocol')}`;
   }
 
+  // İşlem geçmişine yaz (çalışma alanı › Geçmiş)
+  const logAct = (p, action, detail) => {
+    if (M3D.Activity && p) M3D.Activity.log({ type: 'protocol', action, title: p.title, ...(detail ? { detail: String(detail) } : {}), ref: { protocol: p.id } });
+  };
+
   /* ---------- Çalıştırma ---------- */
   function runAct(p, act) {
     const run = runOf(p.id);
     const now = Date.now();
+    if (act === 'start' && run.startedAt == null) logAct(p, 'start');
+    else if (act === 'reset' && (run.startedAt != null || run.done.length)) logAct(p, 'reset');
     if (act === 'start') { if (run.startedAt == null) run.startedAt = now; if (run.activeSince == null && !run.finishedAt) run.activeSince = now; }
     else if (act === 'pause') { if (run.activeSince != null) { run.elapsed += now - run.activeSince; run.activeSince = null; } }
     else if (act === 'reset') { for (const bid of Object.keys(run.timers)) ringing.delete(`${p.id}:${bid}`); syncRing(); runs[p.id] = C.emptyRun(); openDone.clear(); }
@@ -305,7 +312,7 @@
     ensureTick();
     renderMain();
     renderList();
-    if (!before.finished && after.finished) toast(T('Protokol tamamlandı.', 'Protocol complete.'));
+    if (!before.finished && after.finished) { toast(T('Protokol tamamlandı.', 'Protocol complete.')); logAct(p, 'done', `${after.done}/${after.total}`); }
     if (bench) { renderBench(); benchRead(); }
     else {
       const next = C.currentStep(p, runs[p.id]);
@@ -330,6 +337,7 @@
     const html = C.runLogHtml(p, run, { lang: lang(), operator, fmt: fmtDT });
     const r = M3D.Report.upsert({ name: `${T('Protokol kaydı', 'Protocol record')} — ${p.title} — ${fmtDT(run.startedAt || Date.now())}`, html, template: 'protokol' });
     if (!r) return null;
+    logAct(p, 'toreport', r.name);
     toast(T(`“${r.name}” Raporlar'a eklendi; projeyi kaydetmeyi unutmayın.`, `“${r.name}” was added to Reports; remember to save the project.`));
     return r;
   }
@@ -367,6 +375,7 @@
         if (list.some((x) => x.id === p.id)) p.id = C.uid();
         p.updatedAt = Date.now();
         list.unshift(p);
+        logAct(p, 'import');
       }
       persist(true);
       curId = got[0].id;
@@ -391,6 +400,7 @@
     if (!data.steps) p.steps = [C.makeStep(T('İlk adım', 'First step'))];
     list.unshift(p);
     persist(true);
+    logAct(p, 'create');
     return p;
   }
   function duplicate(p) {
@@ -402,9 +412,11 @@
     c.createdAt = c.updatedAt = Date.now();
     list.unshift(c);
     persist(true);
+    logAct(c, 'duplicate');
     return c;
   }
   function removeProtocol(id) {
+    logAct(list.find((p) => p.id === id), 'delete');
     const r = runs[id];
     if (r && r.timers) for (const bid of Object.keys(r.timers)) ringing.delete(`${id}:${bid}`);
     syncRing();
@@ -723,6 +735,7 @@
     next.createdAt = prev.createdAt;
     next.updatedAt = Date.now();
     list[i] = next;
+    logAct(next, 'mol', typeof what === 'string' ? what : '');
     const ids = new Set(next.steps.map((st) => st.id));
     const run = runOf(id);
     run.done = run.done.filter((x) => ids.has(x));
@@ -1055,6 +1068,18 @@
     // Mol'ün yazdığı ya da içe aktarılan protokol (core biçiminde); kimliği döner
     create: async (data) => { await ready(); const p = createProtocol(data); if (pane) renderList(); return p.id; },
     open: async (id, o = {}) => { await ready(); openView(); return openProtocol(id, o); },
+    // Çalışma alanından "Yeni protokol": ekrana geçer, boş protokolü düzenleme kipinde açar
+    startNew: async () => {
+      await ready();
+      openView();
+      const p = createProtocol();
+      curId = p.id;
+      editing = true;
+      render();
+      const t = pane && $('[data-f="title"]', pane);
+      if (t) { t.focus(); t.select(); }
+      return p.id;
+    },
     find: async (query) => {
       await ready();
       const nq = norm(query);

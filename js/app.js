@@ -210,6 +210,10 @@
       entry = await Sources.ensure3D(entry);
     }
     show(entry, null);
+    if (M3D.Activity && current && current.entry === entry) {
+      const m = entry.meta || {};
+      M3D.Activity.log({ type: 'molecule', action: 'file', title: String(m.label || m.title || m.fileName || 'Yapı').slice(0, 160) });
+    }
   }
 
   const isProjectFile = (name) => /\.molview$/i.test(String(name || ''));
@@ -324,6 +328,7 @@
       const shown = label || entry.meta.label || entry.meta.title || query;
       els.input.value = /^(cid|pdb|ligand):/i.test(query) ? shown : entry.meta.label || query;
       addRecent(shown, query);
+      if (M3D.Activity) M3D.Activity.log({ type: 'molecule', action: 'open', title: String(shown).slice(0, 160), q: query });
     }
     applyPendingHighlight();
     renderScene();
@@ -1230,6 +1235,7 @@
     }
   }
 
+  let lastWorkView = '3d'; // Rapor/Protokol düğmesine yeniden basılınca dönülecek görünüm
   function setView(v) {
     if ((v === '2d' || v === 'split') && current && current.info.isMacro) {
       toast('2B formül yalnızca küçük moleküller için çizilir.', 'error');
@@ -1237,7 +1243,8 @@
     }
     F2.view = v;
     els.stage.dataset.view = v;
-    $$('.view-switch [data-view]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.view === v)));
+    $$('.view-switch [data-view], .top-view[data-view]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.view === v)));
+    if (v !== 'report' && v !== 'protocol') lastWorkView = v;
     if (v === '2d' || v === 'split') renderFormula();
     if (v === 'draw') openDraw().catch(() => {}); // hata iletisi tahtanın yerinde gösterilir
     if (v === 'dock') dockCtl.activate();
@@ -1378,6 +1385,13 @@
   }
 
   $$('.view-switch [data-view]').forEach((b) => b.addEventListener('click', () => setView(b.dataset.view)));
+  // Üst çubuktaki Rapor ve Protokol: ekranı açar; açıkken yeniden basılınca önceki çalışma görünümüne döner
+  $$('.top-view[data-view]').forEach((b) => b.addEventListener('click', () => {
+    const v = b.dataset.view;
+    if (els.stage.dataset.view === v) { setView(lastWorkView); return; }
+    if (v === 'report') { showReports(M3D.Report && M3D.Report.count() ? 'latest' : 'gallery'); return; }
+    setView(v);
+  }));
   $('#formula-modes').addEventListener('click', (e) => {
     const b = e.target.closest('[data-fmode]');
     if (!b) return;
@@ -2581,6 +2595,11 @@
   };
   // Çalışma alanı yöneticisi (js/workspace.js) arayüz yardımcılarını kullanır
   M3D.ui = { toast, setBusy };
+  // Geçmişten molekül aç: rapor/protokol ekranındaysa önce çalışma görünümüne dönülür
+  M3D.openQuery = (q) => {
+    if (els.stage.dataset.view === 'report' || els.stage.dataset.view === 'protocol') setView(lastWorkView);
+    return loadQuery(q);
+  };
 
   /* ---------- Yerel asistanın araçları (js/assistant.js) ----------
    * Uygulama durumuna denetimli erişim: yalnız okuma + kullanıcının istediği molekülü açma.
