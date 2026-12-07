@@ -26,8 +26,18 @@ describe('2B formül görünümü', { timeout: 240000 }, () => {
   it('görünüm düğmeleri grubu hiçbir görünümde sahnedeki düğmeleri örtmez (dar ve geniş pencere)', async () => {
     const { win, app } = ctx;
     const covered = () => win.evaluate(() => {
-      const vs = document.querySelector('.view-switch').getBoundingClientRect();
+      const sw = document.querySelector('.view-switch');
+      const vs = sw.getBoundingClientRect();
+      const st = document.getElementById('stage').getBoundingClientRect();
       const out = [];
+      // Grup tek sıradır ve sahnenin içinde kalır; düğme yazıları kaymaz, seçili düğme görünür
+      if (vs.height > 40) out.push(`grup iki sıra (${Math.round(vs.height)}px)`);
+      if (vs.right > st.right + 0.5) out.push('grup sahneden taşıyor');
+      for (const b of sw.querySelectorAll('button')) {
+        if (b.scrollWidth > b.clientWidth + 1 || b.scrollHeight > b.clientHeight + 1) out.push(`yazı taşıyor: ${b.dataset.view}`);
+      }
+      const p = sw.querySelector('[aria-pressed="true"]').getBoundingClientRect();
+      if (p.left < vs.left - 0.5 || p.right > vs.right + 0.5) out.push('seçili düğme görünmüyor');
       for (const el of document.querySelectorAll('#stage button, #stage select, #stage input')) {
         if (el.closest('.view-switch')) continue;
         const b = el.getBoundingClientRect();
@@ -36,15 +46,43 @@ describe('2B formül görünümü', { timeout: 240000 }, () => {
       }
       return out;
     });
-    for (const [w, h] of [[1100, 760], [1280, 860], [1440, 900]]) {
-      await app.evaluate(({ BrowserWindow }, [w, h]) => { const b = BrowserWindow.getAllWindows()[0]; b.unmaximize(); b.setContentSize(w, h); }, [w, h]);
-      for (const view of ['3d', 'split', '2d', 'table', 'report']) {
-        await win.click(`.view-switch [data-view="${view}"]`);
+    // [genişlik, yükseklik, arayüz büyütmesi]: 1184'te kütüphane açıkken sahne en dar (düğmeler sıkışır);
+    // 960 ×1.25 çekmece düzeninde grup sahneye sığmaz (yatayda kayar)
+    for (const [w, h, zoom] of [[1100, 760, 1], [1184, 800, 1], [1280, 860, 1], [1440, 900, 1], [960, 760, 1.25]]) {
+      await app.evaluate(({ BrowserWindow }, [w, h, zoom]) => {
+        const b = BrowserWindow.getAllWindows()[0];
+        b.webContents.setZoomFactor(zoom);
+        b.unmaximize();
+        b.setContentSize(w, h);
+      }, [w, h, zoom]);
+      await win.waitForTimeout(250);
+      for (const view of ['3d', 'split', '2d', 'table', 'report', 'protocol']) {
+        // Büyütülmüş arayüzde fare konumları ölçeklenir: düğmeye doğrudan basılır
+        if (zoom === 1) await win.click(`.view-switch [data-view="${view}"]`);
+        else await win.evaluate((v) => document.querySelector(`.view-switch [data-view="${v}"]`).click(), view);
         await win.waitForTimeout(250);
-        assert.deepEqual(await covered(), [], `${w}×${h} ${view}`);
+        assert.deepEqual(await covered(), [], `${w}×${h} ×${zoom} ${view}`);
       }
     }
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.setZoomFactor(1));
     await win.click('.view-switch [data-view="split"]');
+  });
+
+  it('görünüm değişince formül çubuğu bir sonraki kareyi beklemeden düğme grubunun altına iner', async () => {
+    const { win, app } = ctx;
+    // Kütüphane açıkken bu genişlikte formül çubuğu tam "Kenetlenme" düğmesinin altına düşer
+    await app.evaluate(({ BrowserWindow }) => { const b = BrowserWindow.getAllWindows()[0]; b.unmaximize(); b.setContentSize(1240, 820); });
+    await win.waitForTimeout(250);
+    await win.click('.view-switch [data-view="3d"]');
+    await win.waitForTimeout(250);
+    const hit = await win.evaluate(() => {
+      document.querySelector('.view-switch [data-view="split"]').click();
+      const b = document.querySelector('[data-fmode="condensed"]').getBoundingClientRect();
+      const el = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
+      return el && (el.dataset.fmode || el.dataset.view || el.className);
+    });
+    assert.equal(hit, 'condensed');
+    await win.click('[data-fmode="condensed"]');
   });
 
   it('açık formül etiketleri: kafeinde CH₃ grupları', async () => {

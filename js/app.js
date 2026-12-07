@@ -1230,6 +1230,14 @@
     }
   }
 
+  // Görünüm düğmeleri grubu (.view-switch) her genişlikte tek sıradır ve sahneden taşmaz (css: max-width):
+  // sığmıyorsa önce düğmeler sıkışır (.vs-compact), o da yetmezse grup yatayda kayar. Grup dar sahnede
+  // 3B araç çubuğuna ya da 3B + 2B görünümünde formül çubuğuna yatayda binerse o öğeler bir sıra aşağı
+  // iner: düğme grubu hiçbir düğmeyi örtmez (dil, arayüz büyütmesi ve pencere genişliğinden bağımsız)
+  const viewSwitchEl = $('.view-switch');
+  const viewerToolbarEl = $('.toolbar');
+  const formulaPaneEl = $('.formula-pane');
+
   function setView(v) {
     if ((v === '2d' || v === 'split') && current && current.info.isMacro) {
       toast('2B formül yalnızca küçük moleküller için çizilir.', 'error');
@@ -1238,6 +1246,7 @@
     F2.view = v;
     els.stage.dataset.view = v;
     $$('.view-switch [data-view]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.view === v)));
+    fitViewSwitch(); // yerleşim hemen doğru: bir sonraki kareyi beklemeden hiçbir düğme örtülmez
     if (v === '2d' || v === 'split') renderFormula();
     if (v === 'draw') openDraw().catch(() => {}); // hata iletisi tahtanın yerinde gösterilir
     if (v === 'dock') dockCtl.activate();
@@ -1250,13 +1259,35 @@
     });
   }
 
-  // Görünüm düğmeleri grubu dar sahnede 3B araç çubuğuna ya da 3B + 2B görünümünde formül çubuğuna
-  // yatayda binerse o öğeler bir sıra aşağı iner: düğme grubu hiçbir düğmeyi örtmez (dil ve genişlikten bağımsız)
-  const viewSwitchEl = $('.view-switch');
-  const viewerToolbarEl = $('.toolbar');
-  const formulaPaneEl = $('.formula-pane');
+  const vsOverflows = () => viewSwitchEl.scrollWidth > viewSwitchEl.clientWidth + 1;
+  // Grup kayıyorsa seçili düğme görünür tutulur; gizli kalan taraflar solgunlukla belli edilir
+  function syncViewSwitchScroll() {
+    const el = viewSwitchEl;
+    const max = el.scrollWidth - el.clientWidth;
+    const scrolls = max > 1;
+    if (!scrolls) el.scrollLeft = 0;
+    el.classList.toggle('more-start', scrolls && el.scrollLeft > 1);
+    el.classList.toggle('more-end', scrolls && el.scrollLeft < max - 1);
+  }
+  function revealPressedView() {
+    const el = viewSwitchEl;
+    const b = el.querySelector('[aria-pressed="true"]');
+    if (b && vsOverflows()) {
+      const edge = 24; // solgunluğun altında kalmasın
+      const from = b.offsetLeft - edge;
+      const to = b.offsetLeft + b.offsetWidth + edge - el.clientWidth;
+      if (el.scrollLeft > from) el.scrollLeft = from;
+      else if (el.scrollLeft < to) el.scrollLeft = to;
+    }
+    syncViewSwitchScroll();
+  }
+
   function fitViewSwitch() {
     if (!viewSwitchEl || !els.stage) return;
+    // Önce tam boy denenir; düğmeler grubun en geniş haline sığmıyorsa sıkışık düzen (aynı karede, titremez)
+    els.stage.classList.toggle('vs-compact', false);
+    els.stage.classList.toggle('vs-compact', vsOverflows());
+    revealPressedView();
     const vs = viewSwitchEl.getBoundingClientRect();
     if (!vs.width) return;
     // Rapor görünümünde başlık satırı görünüm düğmelerinin sağından başlar
@@ -1270,12 +1301,33 @@
     const fp = formulaPaneEl ? formulaPaneEl.getBoundingClientRect() : null;
     els.stage.classList.toggle('vs-pane-low', !!fp && view === 'split' && beside(fp));
   }
-  if (typeof ResizeObserver === 'function' && viewSwitchEl) {
-    const ro = new ResizeObserver(() => fitViewSwitch());
-    ro.observe(els.stage);
-    ro.observe(viewSwitchEl);
+  if (viewSwitchEl) {
+    if (typeof ResizeObserver === 'function') {
+      // Sıkışık düzen grubun boyunu değiştirir: gözlemci içinde değil bir sonraki karede yerleştirilir
+      // (gözlemci döngüsü uyarısı hata günlüğüne düşmesin)
+      let queued = false;
+      const ro = new ResizeObserver(() => {
+        if (queued) return;
+        queued = true;
+        requestAnimationFrame(() => {
+          queued = false;
+          fitViewSwitch();
+        });
+      });
+      ro.observe(els.stage);
+      ro.observe(viewSwitchEl);
+      // Grup en geniş halindeyken kutusu büyümez: yazı değişimi (dil, yazı tipi yüklenmesi) düğmelerden izlenir
+      viewSwitchEl.querySelectorAll('button').forEach((b) => ro.observe(b));
+    }
+    viewSwitchEl.addEventListener('transitionend', (e) => e.target === viewSwitchEl && fitViewSwitch()); // kütüphane gizlenince sola kayar
+    viewSwitchEl.addEventListener('scroll', syncViewSwitchScroll, { passive: true });
+    // Kayan grupta dikey tekerlek yatay kaydırır: fareyle de bütün düğmelere ulaşılır
+    viewSwitchEl.addEventListener('wheel', (e) => {
+      if (!vsOverflows() || Math.abs(e.deltaX) >= Math.abs(e.deltaY)) return;
+      e.preventDefault();
+      viewSwitchEl.scrollLeft += e.deltaY;
+    }, { passive: false });
   }
-  if (viewSwitchEl) viewSwitchEl.addEventListener('transitionend', fitViewSwitch); // kütüphane gizlenince sola kayar
 
   async function loadMol(entry) {
     let text = null;
