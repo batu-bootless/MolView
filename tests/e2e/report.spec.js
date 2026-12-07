@@ -165,7 +165,9 @@ describe('Raporlar: galeri, şerit ve proje altında kaydetme', { timeout: 90000
     await selectText(win, 'A-17');
     await cmd(win, 'home', 'bold');
     assert.match(await editorHTML(win), /<b>A-17<\/b>/);
-    assert.equal(await win.getAttribute('#rp-tp-home [data-cmd="bold"]', 'aria-pressed'), 'true', 'Kalın düğmesi basılı görünür');
+    // Araç çubuğu seçim değişikliği olayıyla (eşzamansız) güncellenir
+    await win.waitForFunction(() => document.querySelector('#rp-tp-home [data-cmd="bold"]').getAttribute('aria-pressed') === 'true', null, { timeout: 5000 })
+      .catch(() => assert.fail('Kalın düğmesi basılı görünür'));
 
     await selectText(win, 'sonuç uygun');
     await win.selectOption('#rp-tp-home [data-sel="font"]', 'Georgia');

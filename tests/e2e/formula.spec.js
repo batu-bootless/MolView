@@ -39,7 +39,8 @@ describe('2B formül görünümü', { timeout: 240000 }, () => {
     for (const [w, h] of [[1100, 760], [1280, 860], [1440, 900]]) {
       await app.evaluate(({ BrowserWindow }, [w, h]) => { const b = BrowserWindow.getAllWindows()[0]; b.unmaximize(); b.setContentSize(w, h); }, [w, h]);
       for (const view of ['3d', 'split', '2d', 'table', 'report']) {
-        await win.click(`.view-switch [data-view="${view}"]`);
+        // Rapor üst çubukta (Çalışma Alanı'nın yanında); diğerleri görünüm anahtarında
+        await win.click(view === 'report' ? '#open-report' : `.view-switch [data-view="${view}"]`);
         await win.waitForTimeout(250);
         assert.deepEqual(await covered(), [], `${w}×${h} ${view}`);
       }
