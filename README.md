@@ -1,6 +1,6 @@
 # MolView
 
-Organik kimya ve biyokimya için 3 boyutlu molekül görüntüleyici. Windows masaüstü uygulaması (Electron).
+Organik kimya ve biyokimya için 3 boyutlu molekül görüntüleyici. Windows ve Mac masaüstü uygulaması (Electron).
 
 Bir molekülün Türkçe ya da İngilizce adını, SMILES gösterimini veya PDB kimliğini yazın; yapı 3B olarak açılır. Döndürebilir, farklı gösterimlerle inceleyebilir, mesafe/açı ölçebilir, görüntüsünü kaydedebilirsiniz.
 
@@ -12,6 +12,13 @@ Bir molekülün Türkçe ya da İngilizce adını, SMILES gösterimini veya PDB 
 - **MolView-Tasinabilir-x.y.z.exe** — kurulum gerektirmez (kendini güncellemez).
 
 Uygulama imzasız olduğu için Windows SmartScreen uyarı gösterebilir: "Ek bilgi › Yine de çalıştır".
+
+**Mac:**
+
+- **MolView-x.y.z-mac-arm64.dmg** — Apple işlemcili Mac'ler (M1, M2, M3, M4…).
+- **MolView-x.y.z-mac-x64.dmg** — Intel işlemcili Mac'ler.
+
+.dmg dosyasını açıp MolView'i Uygulamalar klasörüne sürükleyin. Uygulama Apple geliştirici imzası taşımadığı için ilk açılışta uyarı çıkar: **Sistem Ayarları › Gizlilik ve Güvenlik › Yine de Aç**. "Hasarlı" uyarısı çıkarsa Terminal'de bir kez `xattr -cr /Applications/MolView.app` çalıştırın. Mac sürümü kendini güncellemez; yeni sürüm çıkınca haber verir ve indirme sayfasını açar. Kuantum hesap (xtb) Mac'te şimdilik yok.
 
 ## Özellikler (v0.7)
 

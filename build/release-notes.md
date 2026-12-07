@@ -1,3 +1,21 @@
+## MolView 0.39.0
+
+**Mac sürümü**
+- MolView artık Mac'te de çalışıyor. Bu sayfada Mac için iki kurulum dosyası var:
+  - **MolView-0.39.0-mac-arm64.dmg**: Apple işlemcili Mac'ler (M1, M2, M3, M4…).
+  - **MolView-0.39.0-mac-x64.dmg**: Intel işlemcili Mac'ler.
+  - Hangisinin size uygun olduğunu Apple menüsü › **Bu Mac Hakkında** penceresindeki "Yonga" ya da "İşlemci" satırından görebilirsiniz.
+- **Kurulum:** .dmg dosyasını açın, MolView'i **Uygulamalar** klasörüne sürükleyin.
+- **İlk açılış:** Uygulama henüz Apple onaylı bir geliştirici imzası taşımıyor, bu yüzden Mac ilk açılışta uyarı veriyor. Bu ayarı bir kez yapmanız yeterli:
+  - Uyarıyı kapatın.
+  - **Sistem Ayarları › Gizlilik ve Güvenlik** bölümünün altındaki **Yine de Aç** düğmesine basın ve onaylayın.
+  - "MolView hasarlı" uyarısı çıkarsa Terminal'de şu komutu bir kez çalıştırın: `xattr -cr /Applications/MolView.app`
+- **Güncellemeler:** Yeni sürüm çıkınca MolView haber veriyor; **İndir** düğmesi sürüm sayfasını açıyor. Yeni .dmg dosyasındaki MolView'i eskisinin üzerine sürüklemeniz yeterli. Projeleriniz ve ayarlarınız korunuyor.
+- **Mac'te olmayan özellik:** kuantum hesap (geometri iyileştirme) şimdilik yalnızca Windows'ta var. Mol dahil diğer bütün özellikler Mac'te de çalışıyor.
+
+**Windows**
+- Kurulum dosyası küçüldü. Yapay zekâ motorunun çalışma ortamı pakete iki kez giriyordu; artık bir kez giriyor.
+
 ## MolView 0.38.1
 
 **Mol ile protokol artık sohbet penceresinde**

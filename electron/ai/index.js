@@ -30,7 +30,7 @@ const ONLINE_TOOLS = online.toTools(TOOLS);
 function nodeRuntime() {
   if (process.env.MOLVIEW_AI_NODE !== undefined) return process.env.MOLVIEW_AI_NODE || null;
   const exe = process.platform === 'win32' ? 'node.exe' : 'node';
-  const plat = process.platform === 'win32' ? 'win' : process.platform;
+  const plat = process.platform === 'win32' ? 'win' : process.platform === 'darwin' ? `mac-${process.arch}` : process.platform;
   const cands = [process.resourcesPath && path.join(process.resourcesPath, 'node', exe), path.join(__dirname, '..', '..', 'vendor', 'node', plat, exe)];
   return cands.find((f) => { try { return !!f && fs.statSync(f).isFile(); } catch { return false; } }) || null;
 }

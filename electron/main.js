@@ -278,6 +278,52 @@ function useUpdateTemp() {
   process.env.TMP = updateTemp;
   process.env.TEMP = updateTemp;
 }
+// a > b ise pozitif (yalnızca x.y.z sayısal karşılaştırma)
+function cmpVersion(a, b) {
+  const pa = String(a).split('.').map((n) => parseInt(n, 10) || 0);
+  const pb = String(b).split('.').map((n) => parseInt(n, 10) || 0);
+  for (let i = 0; i < 3; i++) if ((pa[i] || 0) !== (pb[i] || 0)) return (pa[i] || 0) - (pb[i] || 0);
+  return 0;
+}
+
+// macOS: Apple geliştirici imzası olmayan uygulama kendini güncelleyemez. Yeni sürüm varsa
+// kullanıcıya bildirilir ve indirme sayfası tarayıcıda açılır.
+async function checkForUpdatesMac(manual) {
+  const isEn = settings.language === 'en';
+  const info = (message, detail = '') => win && dialog.showMessageBox(win, { type: 'info', title: isEn ? 'Updates' : 'Güncellemeler', message, detail });
+  const notify = (payload) => win && win.webContents.send('updater', payload);
+  const pub = ((require('../package.json').build || {}).publish || [])[0] || {};
+  if (manual) notify({ state: 'checking' });
+  try {
+    const res = await net.fetch(`https://api.github.com/repos/${pub.owner}/${pub.repo}/releases/latest`, {
+      headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'MolView' },
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const rel = await res.json();
+    const latest = String(rel.tag_name || '').replace(/^v/, '');
+    const hasMac = (rel.assets || []).some((a) => /-mac-.*\.dmg$/.test(a.name || ''));
+    if (latest && hasMac && cmpVersion(latest, app.getVersion()) > 0) {
+      const r = await dialog.showMessageBox(win, {
+        type: 'info',
+        buttons: isEn ? ['Download', 'Later'] : ['İndir', 'Sonra'],
+        defaultId: 0,
+        cancelId: 1,
+        title: isEn ? 'Update available' : 'Yeni sürüm var',
+        message: isEn ? `MolView ${latest} is available (you have ${app.getVersion()}).` : `MolView ${latest} yayınlandı (sizdeki: ${app.getVersion()}).`,
+        detail: isEn
+          ? 'The download page opens in your browser. Download the .dmg file for your Mac, open it and drag MolView into Applications (replace the old one). Your projects and settings are kept.'
+          : 'İndirme sayfası tarayıcıda açılır. Mac’inize uygun .dmg dosyasını indirip açın ve MolView’i Uygulamalar klasörüne sürükleyin (eskisinin yerine). Projeleriniz ve ayarlarınız korunur.',
+      });
+      if (r.response === 0 && /^https:\/\/github\.com\//.test(rel.html_url || '')) shell.openExternal(rel.html_url);
+    } else if (manual) {
+      info(isEn ? `MolView is up to date (${app.getVersion()}).` : `MolView güncel (${app.getVersion()}).`);
+    }
+  } catch (e) {
+    log.warn('Güncelleme denetlenemedi (macOS):', e && e.message);
+    if (manual) info(isEn ? 'Could not check for updates.' : 'Güncelleme denetlenemedi.', String((e && e.message) || e));
+  }
+}
+
 function checkForUpdates(manual) {
   const isEn = () => settings.language === 'en';
   const info = (message, detail = '') => win && dialog.showMessageBox(win, { type: 'info', title: isEn() ? 'Updates' : 'Güncellemeler', message, detail });
@@ -288,6 +334,7 @@ function checkForUpdates(manual) {
     return `${drive} sürücüsünde ${gb(free)} GB boş alan var${need ? `; güncellemeyi indirip kurmak için yaklaşık ${gb(need)} GB gerekiyor` : ''}.\n${drive} sürücüsünde biraz yer açıp güncellemeleri yeniden denetleyin (Yardım menüsü).`;
   };
   if (!app.isPackaged || process.env.MOLVIEW_TEST) return manual && info(isEn() ? 'Updates are not checked in the development build.' : 'Geliştirme sürümünde güncelleme denetlenmez.');
+  if (process.platform === 'darwin') return checkForUpdatesMac(manual);
   if (process.env.PORTABLE_EXECUTABLE_DIR) {
     return manual && info(
       isEn() ? 'The portable version does not update itself.' : 'Taşınabilir sürüm kendini güncellemez.',

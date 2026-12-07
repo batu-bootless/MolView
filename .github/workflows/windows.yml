@@ -1,8 +1,9 @@
-# Her main güncellemesinde Windows kurulum dosyalarını derler.
-# package.json sürümü için henüz bir GitHub sürümü (v<sürüm>) yoksa derleme otomatik olarak
-# yayınlanır: kurulum + taşınabilir .exe + latest.yml (uygulama içi otomatik güncelleme bunu okur).
+# Her main güncellemesinde Windows ve macOS kurulum dosyalarını derler.
+# package.json sürümü için henüz eksiksiz bir GitHub sürümü (v<sürüm>) yoksa derleme otomatik olarak
+# yayınlanır: Windows kurulumu + taşınabilir .exe + latest.yml (uygulama içi otomatik güncelleme bunu okur)
+# ve Mac için Apple Silicon (arm64) ve Intel (x64) .dmg dosyaları.
 # Yeni sürüm için package.json'daki "version" alanını artırmak ve build/release-notes.md'yi güncellemek yeterli.
-name: Windows derlemesi
+name: Windows ve Mac derlemesi
 
 on:
   push:
@@ -43,7 +44,6 @@ jobs:
         run: npm run fetch:node -- --platform win
 
       - name: Hazır internetli kip anahtarını yerleştir
-        id: key
         run: node tools/write_default_key.js
         env:
           MOL_ONLINE_KEY: ${{ secrets.MOL_ONLINE_KEY }}
@@ -57,37 +57,123 @@ jobs:
           # (regresyon yok). Sertifika edinme ve sırları ekleme: build/IMZALAMA.md.
           CSC_LINK: ${{ secrets.WIN_CSC_LINK }}
           CSC_KEY_PASSWORD: ${{ secrets.WIN_CSC_KEY_PASSWORD }}
-          # macOS kimlik keşfini kapat (yalnızca Windows derliyoruz; Windows imzası CSC_LINK ile gelir).
+          # macOS kimlik keşfini kapat (bu iş yalnızca Windows derler; Windows imzası CSC_LINK ile gelir).
           CSC_IDENTITY_AUTO_DISCOVERY: false
-
-      # package.json sürümü için tam bir GitHub sürümü (latest.yml dahil) yoksa oluşturulur ya da
-      # eksik dosyaları tamamlanır. latest.yml uygulama içi otomatik güncellemenin okuduğu dosyadır.
-      # Hazır anahtar (MOL_ONLINE_KEY) tanımlıysa uygulamaya gömülür; tanımlı değilse sürüm hazır anahtarsız yayınlanır.
-      - name: Sürümü yayınla (gerekiyorsa)
-        if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
-        shell: bash
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          V=$(node -p "require('./package.json').version")
-          TAG="v$V"
-          FILES=(dist/MolView-Kurulum-$V.exe dist/MolView-Kurulum-$V.exe.blockmap dist/MolView-Tasinabilir-$V.exe dist/latest.yml)
-          for f in "${FILES[@]}"; do test -f "$f" || { echo "Eksik derleme çıktısı: $f"; exit 1; }; done
-          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' | grep -qx latest.yml; then
-              echo "$TAG zaten eksiksiz yayınlanmış; atlanıyor."
-              exit 0
-            fi
-            echo "$TAG var ama eksik; dosyalar tamamlanıyor."
-            gh release upload "$TAG" "${FILES[@]}" --clobber --repo "$GITHUB_REPOSITORY"
-            gh release edit "$TAG" --title "MolView $V" --notes-file build/release-notes.md --repo "$GITHUB_REPOSITORY"
-          else
-            gh release create "$TAG" "${FILES[@]}" --target "$GITHUB_SHA" --title "MolView $V" --notes-file build/release-notes.md --repo "$GITHUB_REPOSITORY"
-          fi
 
       - name: Derlenen dosyaları yükle
         uses: actions/upload-artifact@v4
         with:
           name: MolView-Windows
-          path: dist/*.exe
-          retention-days: 30
+          path: |
+            dist/*.exe
+            dist/*.exe.blockmap
+            dist/latest.yml
+          retention-days: 14
+
+  mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            editor/package-lock.json
+
+      - name: Bağımlılıkları kur
+        run: npm ci
+
+      # Derleme makinesi Apple Silicon: npm yalnızca arm64 yapay zekâ kitaplığını kurar.
+      # Intel Mac paketi için x64 kitaplığı da (aynı sürüm) eklenir.
+      - name: Intel Mac için yapay zekâ motoru kitaplığını ekle
+        run: |
+          V=$(node -p "JSON.parse(require('fs').readFileSync('node_modules/node-llama-cpp/package.json','utf8')).version")
+          D=node_modules/@node-llama-cpp/mac-x64
+          if [ ! -d "$D" ]; then
+            T=$(mktemp -d)
+            (cd "$T" && npm pack "@node-llama-cpp/mac-x64@$V" --silent)
+            mkdir -p "$D"
+            tar -xzf "$T"/*.tgz -C "$D" --strip-components=1
+          fi
+          ls node_modules/@node-llama-cpp/
+
+      - name: Çizim tahtasını (Ketcher) derle
+        run: npm run build:editor
+
+      - name: Yapay zekâ motoru çalışma ortamını (Node) indir
+        run: |
+          npm run fetch:node -- --platform mac --arch arm64
+          npm run fetch:node -- --platform mac --arch x64
+
+      - name: Hazır internetli kip anahtarını yerleştir
+        run: node tools/write_default_key.js
+        env:
+          MOL_ONLINE_KEY: ${{ secrets.MOL_ONLINE_KEY }}
+
+      # Apple geliştirici sertifikası yok: uygulama "ad-hoc" imzalanır (package.json mac.identity "-").
+      # Bu, Apple Silicon'da çalışmak için yeterlidir; ilk açılışta Gatekeeper onayı gerekir.
+      - name: Mac kurulum dosyalarını (.dmg) derle
+        run: npm run dist:mac
+
+      - name: Paket içeriğini denetle
+        run: |
+          for a in mac-arm64 mac; do
+            R="dist/$a/MolView.app/Contents/Resources"
+            test -x "$R/node/node" || { echo "Eksik: $R/node/node"; exit 1; }
+          done
+          test -d dist/mac/MolView.app/Contents/Resources/app.asar.unpacked/node_modules/@node-llama-cpp/mac-x64 \
+            || echo "::warning::Intel paketinde x64 yapay zekâ kitaplığı yok"
+          ls -la dist/*.dmg
+
+      - name: Derlenen dosyaları yükle
+        uses: actions/upload-artifact@v4
+        with:
+          name: MolView-Mac
+          path: dist/*.dmg
+          retention-days: 14
+
+  # package.json sürümü için tam bir GitHub sürümü yoksa oluşturulur ya da eksik dosyaları tamamlanır.
+  # Windows derlemesi başarısızsa yayın yapılmaz; Mac derlemesi başarısızsa sürüm Windows dosyalarıyla
+  # yayınlanır ve Mac dosyaları bir sonraki başarılı derlemede eklenir.
+  release:
+    needs: [windows, mac]
+    if: ${{ always() && github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.windows.result == 'success' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Derleme dosyalarını indir
+        uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Sürümü yayınla (gerekiyorsa)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          V=$(node -p "require('./package.json').version")
+          TAG="v$V"
+          WIN=(dist/MolView-Kurulum-$V.exe dist/MolView-Kurulum-$V.exe.blockmap dist/MolView-Tasinabilir-$V.exe dist/latest.yml)
+          for f in "${WIN[@]}"; do test -f "$f" || { echo "Eksik derleme çıktısı: $f"; exit 1; }; done
+          FILES=("${WIN[@]}")
+          for f in "dist/MolView-$V-mac-arm64.dmg" "dist/MolView-$V-mac-x64.dmg"; do
+            if [ -f "$f" ]; then FILES+=("$f"); else echo "::warning::Mac dosyası yok: $f"; fi
+          done
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            HAVE=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name')
+            MISSING=()
+            for f in "${FILES[@]}"; do grep -qxF "$(basename "$f")" <<<"$HAVE" || MISSING+=("$f"); done
+            if [ ${#MISSING[@]} -eq 0 ]; then
+              echo "$TAG zaten eksiksiz yayınlanmış; atlanıyor."
+              exit 0
+            fi
+            echo "$TAG var ama eksik; dosyalar tamamlanıyor: ${MISSING[*]}"
+            gh release upload "$TAG" "${MISSING[@]}" --clobber --repo "$GITHUB_REPOSITORY"
+            gh release edit "$TAG" --title "MolView $V" --notes-file build/release-notes.md --repo "$GITHUB_REPOSITORY"
+          else
+            gh release create "$TAG" "${FILES[@]}" --target "$GITHUB_SHA" --title "MolView $V" --notes-file build/release-notes.md --repo "$GITHUB_REPOSITORY"
+          fi
