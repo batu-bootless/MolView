@@ -105,10 +105,10 @@ const MENU_EN = {
 const L = (tr) => (settings.language === 'en' && MENU_EN[tr]) || tr;
 const isEn = () => settings.language === 'en'; // ana süreçteki iletiler ve kayıt başlıkları için
 
-function buildMenu() {
+// Dosya / Düzen / Görünüm / Yardım menüleri: hem uygulama menüsü hem de Mac'teki pencere içi menü çubuğu bunu kullanır
+function menuTemplate() {
   const isMac = process.platform === 'darwin';
-  const template = [
-    ...(isMac ? [{ role: 'appMenu' }] : []),
+  return [
     {
       label: L('Dosya'),
       submenu: [
@@ -189,8 +189,19 @@ function buildMenu() {
       ],
     },
   ];
-  return Menu.buildFromTemplate(template);
 }
+
+function buildMenu() {
+  const isMac = process.platform === 'darwin';
+  return Menu.buildFromTemplate([...(isMac ? [{ role: 'appMenu' }] : []), ...menuTemplate()]);
+}
+
+// Mac'te menüler ekranın üst kenarındaki sistem çubuğunda durur, pencerede görünmez. Windows'taki gibi
+// pencerenin sol üstünde de bulunsun diye arayüz aynı menüleri bir çubukta gösterir; tıklanınca yerel alt menü açılır.
+function inAppMenu() {
+  return process.platform === 'darwin' || process.env.MOLVIEW_INAPP_MENU === '1';
+}
+const menuBarLabels = () => (inAppMenu() ? menuTemplate().map((m) => m.label) : null);
 
 /* ---------- Ayarlar (userData/settings.json) ---------- */
 const SETTINGS_DEFAULTS = {
@@ -245,7 +256,10 @@ async function saveSettings(patch) {
   settings = next;
   await fs.mkdir(path.dirname(SETTINGS_FILE()), { recursive: true });
   await fs.writeFile(SETTINGS_FILE(), JSON.stringify(settings, null, 2), 'utf8');
-  if (langChanged) Menu.setApplicationMenu(buildMenu());
+  if (langChanged) {
+    Menu.setApplicationMenu(buildMenu());
+    if (win) win.webContents.send('menu-bar', menuBarLabels());
+  }
   return settings;
 }
 
@@ -556,6 +570,18 @@ ipcMain.handle('file:write', async (_e, { filePath, text }) => {
   return filePath;
 });
 
+ipcMain.handle('menu:bar', () => menuBarLabels());
+ipcMain.handle('menu:popup', (e, { index, x, y } = {}) => {
+  const m = inAppMenu() && menuTemplate()[index];
+  if (!m) return null;
+  const items = m.submenu.filter((i) => i.type !== 'separator').map((i) => i.label);
+  if (process.env.MOLVIEW_TEST) return items; // testlerde yerel menü açılmaz, içeriği döner
+  const z = e.sender.getZoomFactor(); // arayüz büyütülmüşse konum pencere birimine çevrilir
+  const at = (v) => Math.max(0, Math.round((Number.isFinite(v) ? v : 0) * z));
+  return new Promise((resolve) => {
+    Menu.buildFromTemplate(m.submenu).popup({ window: BrowserWindow.fromWebContents(e.sender) || win, x: at(x), y: at(y), callback: () => resolve(items) });
+  });
+});
 ipcMain.handle('settings:get', () => settings);
 ipcMain.handle('settings:set', (_e, patch) => saveSettings(patch));
 

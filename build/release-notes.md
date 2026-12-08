@@ -1,3 +1,11 @@
+## MolView 0.40.1
+
+**Mac'te menüler pencerenin sol üstünde**
+- Mac sürümünde **Dosya**, **Düzen**, **Görünüm** ve **Yardım** menüleri artık Windows'taki gibi pencerenin sol üstünde yan yana duruyor. Bir menü adına tıklayınca o menü hemen altında açılıyor.
+- Menü adları arasında ok tuşlarıyla gezebilir, **Enter** ya da **Aşağı ok** ile menüyü açabilirsiniz.
+- Aynı menüler ekranın en üstündeki Mac menü çubuğunda da yerinde duruyor; kısayollar (⌘S, ⌘O, ⌘1…) değişmedi.
+- Arayüz dili İngilizceye geçince menü adları da çevriliyor.
+
 ## MolView 0.40.0
 
 **Rapor ve Protokol üst çubukta**

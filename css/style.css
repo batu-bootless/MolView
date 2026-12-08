@@ -2171,3 +2171,32 @@ button.wsh-cell:focus-visible { outline: 2px solid var(--accent); outline-offset
   .wsh-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .ws-head { flex-wrap: wrap; }
 }
+
+/* ---------- Pencere içi menü çubuğu (Mac): Windows'taki gibi sol üstte Dosya / Düzen / Görünüm / Yardım ---------- */
+:root { --menubar-h: 30px; }
+.menubar {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: var(--menubar-h);
+  padding: 0 8px;
+  background: var(--ink-1);
+  border-bottom: 1px solid var(--line);
+  font: 13px/1 var(--font-body);
+  user-select: none;
+  -webkit-user-select: none;
+}
+.menubar button {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  padding: 6px 10px;
+  border-radius: 5px;
+  cursor: default;
+}
+.menubar button:hover,
+.menubar button[aria-expanded='true'] { background: var(--ink-3); }
+.menubar button:focus-visible { outline-offset: -2px; }
+body.has-menubar .app { height: calc(100% - var(--menubar-h)); }

@@ -30,6 +30,11 @@ contextBridge.exposeInMainWorld('desktop', {
   xtbInfo: () => ipcRenderer.invoke('xtb:info'),
   runXtb: (opts) => ipcRenderer.invoke('xtb:run', opts),
   onMenu: (cb) => subscribe('menu', cb),
+  menuBar: {
+    get: () => ipcRenderer.invoke('menu:bar'),
+    popup: (index, x, y) => ipcRenderer.invoke('menu:popup', { index, x, y }),
+    onChange: (cb) => subscribe('menu-bar', cb),
+  },
   onOpenFile: (cb) => subscribe('open-file', cb),
   activity: {
     log: (ev) => ipcRenderer.invoke('activity:log', ev),
