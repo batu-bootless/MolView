@@ -272,7 +272,11 @@ async function downloadParallel(url, dest, opts = {}) {
   };
   const inner = new AbortController();
   const onOuter = () => inner.abort();
-  if (signal) signal.addEventListener('abort', onOuter, { once: true });
+  if (signal) {
+    signal.addEventListener('abort', onOuter, { once: true });
+    // Durdur, klasör ve yarım dosya hazırlanırken basıldıysa olay kaçmıştır: bağlantılar hiç açılmadan durur
+    if (signal.aborted) inner.abort();
+  }
 
   // --- Sıralı özet: baştan kesintisiz inen kısım ---
   const hash = crypto.createHash('sha256');

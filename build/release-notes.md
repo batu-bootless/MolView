@@ -6,6 +6,9 @@
 - Aynı menüler ekranın en üstündeki Mac menü çubuğunda da yerinde duruyor; kısayollar (⌘S, ⌘O, ⌘1…) değişmedi.
 - Arayüz dili İngilizceye geçince menü adları da çevriliyor.
 
+**Düzeltme**
+- Mol modeli indirilirken **Durdur** indirmenin ilk anında basılırsa bazen dakikalarca etki etmiyordu; artık her zaman hemen duruyor.
+
 ## MolView 0.40.0
 
 **Rapor ve Protokol üst çubukta**

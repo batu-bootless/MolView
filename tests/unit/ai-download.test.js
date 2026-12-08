@@ -188,4 +188,19 @@ describe('parçalı indirme', () => {
     await assert.rejects(downloadParallel(`${base}/m.gguf`, dest, { ...fast, size: blob.length, sha256: sha, stallMs: 60000, signal: ac.signal }), (e) => e.name === 'AbortError');
     assert.ok(Date.now() - t0 < 3000);
   });
+
+  it('Durdur, indirme hazırlanırken (klasör, yarım dosya) basılsa da kaçmaz', async () => {
+    const dest = path.join(tmp, 'p11', 'm.gguf');
+    hook = () => true; // hiçbir istek yanıtlanmaz
+    const ac = new AbortController();
+    const run = downloadParallel(`${base}/m.gguf`, dest, { ...fast, size: blob.length, sha256: sha, stallMs: 60000, signal: ac.signal });
+    ac.abort(); // ilk dosya işlemi sürerken
+    let timer;
+    const late = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('Durdur etki etmedi')), 5000); });
+    try {
+      await assert.rejects(Promise.race([run, late]), (e) => e.name === 'AbortError');
+    } finally {
+      clearTimeout(timer);
+    }
+  });
 });
