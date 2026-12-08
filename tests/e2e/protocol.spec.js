@@ -311,11 +311,13 @@ describe('Protokoller', { timeout: 600000 }, () => {
     assert.ok(a[2].includes(stepTitle), a[2]);
     assert.match(a[2], /adımını uyguluyorum/);
     // Mol ile protokol yaz: sohbet kutusuna başlangıç metni yazılır, protokol ekranı değişmez
-    const mainBefore = await win.innerHTML('#pr-main');
+    // çalışma saati her saniye ilerler; karşılaştırmada saat yok sayılır
+    const mainHTML = async () => (await win.innerHTML('#pr-main')).replace(/(data-runclock="[^"]*">)[^<]*/g, '$1');
+    const mainBefore = await mainHTML();
     await win.click('#pr-molwrite');
     d = await drafts();
     assert.match(d[2], /protokol yaz: $/);
-    assert.equal(await win.innerHTML('#pr-main'), mainBefore);
+    assert.equal(await mainHTML(), mainBefore);
   });
 
   it('sayfa hatası yok', () => {
