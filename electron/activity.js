@@ -16,7 +16,7 @@
 const fsp = require('node:fs/promises');
 const path = require('node:path');
 
-const TYPES = ['project', 'folder', 'report', 'protocol', 'molecule', 'safety', 'export', 'analysis', 'mol', 'workspace'];
+const TYPES = ['project', 'folder', 'report', 'protocol', 'molecule', 'safety', 'export', 'analysis', 'mol', 'workspace', 'calc'];
 const FILE_RE = /^(\d{4})-(\d{2})\.jsonl$/;
 const MAX_LIST = 1000;
 // Aynı öğe için aynı işlem bu süre içinde tekrarlanırsa yeniden yazılmaz (arka plan kayıtları geçmişi doldurmasın).
@@ -46,6 +46,7 @@ function sanitizeEvent(ev, { now = new Date(), user = '' } = {}) {
     for (const k of ['project', 'report', 'protocol']) {
       if (typeof ev.ref[k] === 'string' && ID_RE.test(ev.ref[k])) ref[k] = ev.ref[k];
     }
+    if (typeof ev.ref.calc === 'string' && /^c-\d{8}-\d{4}$/.test(ev.ref.calc)) ref.calc = ev.ref.calc;
   }
   const out = { t: now.toISOString(), type, action, title: str(ev.title, 160) };
   const detail = str(ev.detail, 300);

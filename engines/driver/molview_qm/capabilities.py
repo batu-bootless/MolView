@@ -57,5 +57,27 @@ def report():
         'binaries': bins,
         'methods': methods,
         'dispersion': disp,
-        'jobs': [],  # F2'den itibaren iş türleri burada listelenir
+        'jobs': _jobs(),
+        'functionals': _functionals(versions),
     }
+
+
+def _jobs():
+    try:
+        from .job import TASKS, _load_tasks
+        _load_tasks()
+        return sorted(TASKS)
+    except Exception:  # noqa: BLE001
+        return []
+
+
+def _functionals(versions):
+    if not versions.get('pyscf'):
+        return {}
+    from .level import FUNCTIONALS
+    out = {}
+    for k, f in FUNCTIONALS.items():
+        disp = [d for d in f[2] if d == 'none' or (d.startswith('d3') and versions.get('dftd3'))
+                or (d == 'd4' and versions.get('dftd4'))]
+        out[k] = {'label': f[0], 'disp': disp, 'builtin': f[5]}
+    return out

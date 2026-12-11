@@ -1,0 +1,170 @@
+"""Hesap düzeyi (yöntem, fonksiyonel, temel set, dispersiyon, SCF ayarları): doğrulama ve varsayılanlar.
+
+Arayüzden gelen 'level' sözlüğü burada tek biçime getirilir; motorlar yalnızca bu biçimi okur.
+"""
+from .errors import QMError
+
+# Yöntem aileleri
+FORCEFIELD = {'gfnff'}
+TIGHT_BINDING = {'gfn2', 'gfn1'}
+NDDO = {'pm7', 'pm6', 'pm6-d3h4', 'am1', 'pm3', 'rm1'}
+AB_INITIO = {'hf', 'dft'}
+ALL = FORCEFIELD | TIGHT_BINDING | NDDO | AB_INITIO
+
+DISPERSION = {'none', 'd3zero', 'd3bj', 'd4'}
+REFERENCE = {'auto', 'r', 'u', 'ro'}
+GUESS = {'auto', 'minao', 'atom', 'huckel', 'mix', 'read'}
+
+# SCF yakınsama eşikleri (enerji, Eh); yoğunluk eşiği pyscf'teki gibi karekökü
+SCF_CONV = {'loose': 1e-6, 'normal': 1e-8, 'tight': 1e-10, 'verytight': 1e-11}
+# İyileştirme yakınsama kümeleri (Gaussian'ın gevşek / varsayılan / sıkı / çok sıkı ölçütleri)
+OPT_CONV = {'loose': 'GAU_LOOSE', 'normal': 'GAU', 'tight': 'GAU_TIGHT', 'verytight': 'GAU_VERYTIGHT'}
+
+# Görünen adlar (arayüz ve sonuç özetinde)
+METHOD_LABEL = {
+    'gfnff': 'GFN-FF', 'gfn2': 'GFN2', 'gfn1': 'GFN1', 'pm7': 'PM7', 'pm6': 'PM6', 'pm6-d3h4': 'PM6-D3H4',
+    'am1': 'AM1', 'pm3': 'PM3', 'rm1': 'RM1', 'hf': 'HF',
+}
+DISP_LABEL = {'d3zero': 'D3(0)', 'd3bj': 'D3(BJ)', 'd4': 'D4'}
+
+# Fonksiyoneller: anahtar → (görünen ad, motor adı, izinli dispersiyonlar, D3 adı, D4 adı, gömülü dispersiyon)
+# İzinli dispersiyonlar parametre kütüphanelerinde gerçekten bulunanlardır (sürücü testi her satırı sınar).
+_ALL3 = ('none', 'd3zero', 'd3bj', 'd4')
+FUNCTIONALS = {
+    'svwn':      ('SVWN', 'lda,vwn', ('none',), None, None, None),
+    'pbe':       ('PBE', 'pbe', _ALL3, 'pbe', 'pbe', None),
+    'blyp':      ('BLYP', 'blyp', _ALL3, 'blyp', 'blyp', None),
+    'bp86':      ('BP86', 'b88,p86', _ALL3, 'bp86', 'bp86', None),
+    'pw91':      ('PW91', 'pw91,pw91', ('none', 'd3bj', 'd4'), 'pw91', 'pw91', None),
+    'b97-d':     ('B97-D', 'b97_d', _ALL3, 'b97d', 'b97d', None),
+    'tpss':      ('TPSS', 'tpss', _ALL3, 'tpss', 'tpss', None),
+    'm06-l':     ('M06-L', 'm06l', ('none', 'd3zero', 'd4'), 'm06l', 'm06l', None),
+    'scan':      ('SCAN', 'scan', _ALL3, 'scan', 'scan', None),
+    'r2scan':    ('r²SCAN', 'r2scan', ('none', 'd3bj', 'd4'), 'r2scan', 'r2scan', None),
+    'b3lyp':     ('B3LYP', 'b3lyp', _ALL3, 'b3lyp', 'b3lyp', None),
+    'b3pw91':    ('B3PW91', 'b3pw91', _ALL3, 'b3pw91', 'b3pw91', None),
+    'pbe0':      ('PBE0', 'pbe0', _ALL3, 'pbe0', 'pbe0', None),
+    'tpssh':     ('TPSSh', 'tpssh', _ALL3, 'tpssh', 'tpssh', None),
+    'm06':       ('M06', 'm06', ('none', 'd3zero', 'd4'), 'm06', 'm06', None),
+    'm06-2x':    ('M06-2X', 'm062x', ('none', 'd3zero'), 'm062x', None, None),
+    'b97-1':     ('B97-1', 'b97_1', ('none', 'd3zero', 'd3bj'), 'b971', None, None),
+    'cam-b3lyp': ('CAM-B3LYP', 'camb3lyp', _ALL3, 'camb3lyp', 'cam-b3lyp', None),
+    'lc-wpbe':   ('LC-ωPBE', 'lc_wpbe', _ALL3, 'lc-wpbe', 'lc-wpbe', None),
+    'hse06':     ('HSE06', 'hse06', _ALL3, 'hse06', 'hse06', None),
+    'wb97x':     ('ωB97X', 'wb97x', ('none',), None, None, None),
+    'wb97x-d':   ('ωB97X-D', 'hyb_gga_xc_wb97x_d', ('none',), None, None, 'chg'),
+    'wb97x-d3bj': ('ωB97X-D3(BJ)', 'wb97x_v', ('none',), 'wb97x', None, 'd3bj'),
+    'wb97x-v':   ('ωB97X-V', 'wb97x_v', ('none',), None, None, 'vv10'),
+    'wb97m-v':   ('ωB97M-V', 'wb97m_v', ('none',), None, None, 'vv10'),
+}
+XC_LABEL = {k: v[0] for k, v in FUNCTIONALS.items()}
+
+
+def functional(xc):
+    """Fonksiyonel kaydı: dict(label, xc, disp, d3, d4, builtin). Listede yoksa motor adı olarak kullanılır."""
+    f = FUNCTIONALS.get(xc)
+    if f:
+        return {'label': f[0], 'xc': f[1], 'disp': f[2], 'd3': f[3], 'd4': f[4], 'builtin': f[5]}
+    return {'label': xc.upper(), 'xc': xc, 'disp': _ALL3, 'd3': xc, 'd4': xc, 'builtin': None}
+
+
+def normalize(level):
+    """Eksik alanları varsayılanla doldurur, geçersiz değerde E_INPUT verir."""
+    if not isinstance(level, dict):
+        raise QMError('E_INPUT', 'Hesap düzeyi eksik')
+    m = str(level.get('method') or '').lower()
+    if m not in ALL:
+        raise QMError('E_UNSUP', f'Bilinmeyen yöntem: {m or "boş"}')
+    out = {'method': m}
+    if m in AB_INITIO:
+        basis = str(level.get('basis') or '').strip()
+        if not basis:
+            raise QMError('E_INPUT', 'Temel set seçilmedi')
+        out['basis'] = basis
+        if m == 'dft':
+            xc = str(level.get('xc') or '').strip().lower()
+            if not xc:
+                raise QMError('E_INPUT', 'DFT fonksiyoneli seçilmedi')
+            out['xc'] = xc
+        disp = str(level.get('disp') or 'none').lower()
+        if disp not in DISPERSION:
+            raise QMError('E_INPUT', f'Bilinmeyen dispersiyon düzeltmesi: {disp}')
+        if m == 'dft':
+            f = functional(out['xc'])
+            if disp not in f['disp']:
+                raise QMError('E_INPUT', f'{f["label"]} için {DISP_LABEL.get(disp, disp)} parametresi yok',
+                              hint='Dispersiyon seçeneğini değiştirin')
+        elif disp == 'd4':
+            pass  # HF için D3 ve D4 parametreleri var
+        out['disp'] = disp
+        ref = str(level.get('ref') or 'auto').lower()
+        if ref not in REFERENCE:
+            raise QMError('E_INPUT', f'Bilinmeyen referans: {ref}')
+        out['ref'] = ref
+        out['df'] = bool(level.get('df', m == 'dft'))
+        out['grid'] = int(level.get('grid', 3))
+        if not 0 <= out['grid'] <= 9:
+            raise QMError('E_INPUT', 'DFT ızgara düzeyi 0–9 arasında olmalı')
+        guess = str(level.get('guess') or 'auto').lower()
+        if guess not in GUESS:
+            raise QMError('E_INPUT', f'Bilinmeyen ilk tahmin: {guess}')
+        out['guess'] = guess
+        scf = dict(level.get('scf') or {})
+        conv = str(scf.get('conv') or 'normal').lower()
+        if conv not in SCF_CONV:
+            raise QMError('E_INPUT', f'Bilinmeyen SCF yakınsama düzeyi: {conv}')
+        out['scf'] = {
+            'conv': conv,
+            'maxcycle': max(1, min(1000, int(scf.get('maxcycle') or 128))),
+            'levelshift': max(0.0, float(scf.get('levelshift') or 0.0)),
+            'soscf': bool(scf.get('soscf', False)),
+            'smearing': max(0.0, float(scf.get('smearing') or 0.0)),  # Fermi sıcaklığı, K
+            'damp': max(0.0, min(0.9, float(scf.get('damp') or 0.0))),
+            'retry': bool(scf.get('retry', True)),  # yakınsamazsa seviye kaydırma + ikinci derece ile bir kez daha
+        }
+        out['ecp'] = level.get('ecp')  # None: temel setle gelen ECP (def2, LANL2DZ…)
+    return out
+
+
+def label(level):
+    """Okunur yöntem satırı: 'B3LYP-D3(BJ)/def2-SVP', 'GFN2', 'PM7'."""
+    if not level:
+        return ''
+    m = level.get('method')
+    if m == 'dft':
+        name = functional(level.get('xc', ''))['label']
+    else:
+        name = METHOD_LABEL.get(m, str(m).upper())
+    d = level.get('disp')
+    if d and d != 'none':
+        name += '-' + DISP_LABEL.get(d, d)
+    if m in AB_INITIO:
+        ref = level.get('ref')
+        if ref in ('u', 'ro'):
+            name = ref.upper() + name
+        name += '/' + basis_label(level.get('basis', ''))
+    return name
+
+
+def basis_label(b):
+    low = b.lower()
+    known = {
+        'sto-3g': 'STO-3G', '3-21g': '3-21G', '6-31g': '6-31G', '6-31g*': '6-31G(d)', '6-31g(d)': '6-31G(d)',
+        '6-31g**': '6-31G(d,p)', '6-31g(d,p)': '6-31G(d,p)', '6-31+g(d,p)': '6-31+G(d,p)', '6-311g(d,p)': '6-311G(d,p)',
+        '6-311g**': '6-311G(d,p)', '6-311+g(2d,p)': '6-311+G(2d,p)', '6-311++g(d,p)': '6-311++G(d,p)',
+        '6-311++g**': '6-311++G(d,p)', 'lanl2dz': 'LANL2DZ',
+    }
+    if low in known:
+        return known[low]
+    if low.startswith('def2-'):
+        return 'def2-' + b[5:].upper()
+    if low.startswith(('cc-', 'aug-cc-')):
+        return low.replace('cc-pv', 'cc-pV').replace('z', 'Z')
+    if low.startswith('pcsseg-'):
+        return 'pcSseg-' + b[7:]
+    return b
+
+
+def xc_name(xc):
+    """pyscf/libxc'nin anladığı fonksiyonel adı."""
+    return functional(xc)['xc']

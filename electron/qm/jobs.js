@@ -1,0 +1,556 @@
+'use strict';
+/**
+ * Hesap işleri kuyruğu.
+ *
+ * Her iş kendi klasöründe yaşar:  <taban>/<id>/
+ *   job.json        sürücüye verilen iş (molekül, adımlar, kaynaklar)
+ *   state.json      durum: queued | preparing | running | done | error | cancelled | interrupted
+ *   progress.jsonl  sürücünün ilerleme olayları (her satıra bir JSON)
+ *   log.txt         motorların ayrıntılı çıktısı (en çok 20 MB; aşılırsa baştan kırpılır)
+ *   result.json     sonuç (sürücü yazar)
+ * <taban>/index.json yalnızca hızlı liste önbelleğidir; her açılışta klasörlerden yeniden kurulur.
+ *
+ * Ağır hesap ayrı süreçte çalışır; ana süreç yalnızca satır okur. İptal süreç ağacını öldürür
+ * (Windows: taskkill /T /F; diğerleri: süreç grubuna SIGTERM, 5 sn sonra SIGKILL).
+ */
+const fs = require('node:fs');
+const fsp = require('node:fs/promises');
+const path = require('node:path');
+const crypto = require('node:crypto');
+const { spawn } = require('node:child_process');
+const { EventEmitter } = require('node:events');
+
+const STATES = ['queued', 'preparing', 'running', 'done', 'error', 'cancelled', 'interrupted'];
+const ACTIVE = new Set(['queued', 'preparing', 'running']);
+const LOG_MAX = 20 * 1024 * 1024;
+const LOG_KEEP = 10 * 1024 * 1024;
+const ID_RE = /^c-\d{8}-\d{4}$/;
+
+const isValidId = (id) => typeof id === 'string' && ID_RE.test(id);
+
+/** Aynı hesabı tanımak için girdi özeti: molekül + adımlar (başlık ve kaynaklar hariç). */
+function inputHash(job) {
+  const canon = (v) => {
+    if (Array.isArray(v)) return v.map(canon);
+    if (v && typeof v === 'object') return Object.keys(v).sort().reduce((o, k) => { o[k] = canon(v[k]); return o; }, {});
+    if (typeof v === 'number') return Math.round(v * 1e6) / 1e6;
+    return v;
+  };
+  return crypto.createHash('sha256').update(JSON.stringify(canon({ molecule: job.molecule, steps: job.steps }))).digest('hex');
+}
+
+/** Sonuçtan liste satırı için kısa özet. */
+function summarize(result) {
+  if (!result || !Array.isArray(result.steps) || !result.steps.length) return null;
+  const last = result.steps[result.steps.length - 1];
+  const e = last.energy || {};
+  const o = last.orbitals || {};
+  return {
+    energy: typeof e.total_Eh === 'number' ? e.total_Eh : null,
+    hof: typeof e.hof_kcal === 'number' ? e.hof_kcal : null,
+    gap: typeof o.gap_eV === 'number' ? o.gap_eV : null,
+    label: last.method_label || '',
+    converged: typeof last.converged === 'boolean' ? last.converged : null,
+    steps: result.steps.length,
+  };
+}
+
+function validateJob(spec) {
+  const err = (msg) => Object.assign(new Error(msg), { code: 'E_INPUT' });
+  if (!spec || typeof spec !== 'object') throw err('İş tanımı eksik');
+  const m = spec.molecule;
+  if (!m || !Array.isArray(m.atoms) || !m.atoms.length) throw err('Molekülde atom yok');
+  if (m.atoms.length > 20000) throw err('Atom sayısı çok büyük');
+  for (const a of m.atoms) {
+    if (!Array.isArray(a) || a.length < 4 || typeof a[0] !== 'string' || !a.slice(1, 4).every((x) => Number.isFinite(Number(x)))) throw err('Atom satırı geçersiz');
+  }
+  const charge = m.charge == null ? 0 : Number(m.charge);
+  const mult = m.mult == null ? 1 : Number(m.mult);
+  if (!Number.isInteger(charge) || !Number.isInteger(mult) || mult < 1 || mult > 20) throw err('Yük ya da çokluk geçersiz');
+  if (!Array.isArray(spec.steps) || !spec.steps.length || spec.steps.length > 20) throw err('İş adımları geçersiz');
+  for (const s of spec.steps) if (!s || typeof s.type !== 'string') throw err('Adım türü eksik');
+}
+
+class JobQueue extends EventEmitter {
+  /**
+   * @param {object} o
+   * @param {() => string} o.baseDir        iş klasörlerinin tabanı (çalışma alanı değişebilir)
+   * @param {(jobPath: string) => [string, string[], object]|null} o.command  sürücü komutu; null → motor yok
+   * @param {() => {threads:number, memMB:number, jobs:number, tempDir:string}} o.resources
+   * @param {string} [o.app]   uygulama sürümü (job.json'a yazılır)
+   * @param {() => string} [o.user]
+   */
+  constructor(o) {
+    super();
+    this.baseDirFn = o.baseDir;
+    this.command = o.command;
+    this.resources = o.resources || (() => ({ threads: 1, memMB: 2000, jobs: 1, tempDir: '' }));
+    this.app = o.app || '';
+    this.user = o.user || (() => '');
+    this.platform = o.platform || process.platform;
+    this.spawnFn = o.spawn || spawn;
+    this.killGraceMs = o.killGraceMs != null ? o.killGraceMs : 5000;
+    this.queue = [];               // bekleyen iş id'leri (sıra)
+    this.running = new Map();      // id → { child, dir, cancel, ... }
+    this.dirs = new Map();         // id → mutlak klasör (çalışma alanı değişse de süren iş bulunur)
+    this.initialized = new Set();  // açılışta yarıda kalanları işaretlenen tabanlar
+    this.locks = new Map();        // id → durum yazımı zinciri (eşzamanlı yazımlar sıraya girer)
+  }
+
+  baseDir() { return this.baseDirFn(); }
+
+  dirOf(id) {
+    if (!isValidId(id)) throw Object.assign(new Error('Geçersiz hesap kimliği'), { code: 'E_INPUT' });
+    return this.dirs.get(id) || path.join(this.baseDir(), id);
+  }
+
+  async _readJson(p) {
+    try { return JSON.parse(await fsp.readFile(p, 'utf8')); } catch { return null; }
+  }
+
+  async _writeJson(p, obj) {
+    const tmp = `${p}.${process.pid}.tmp`;
+    await fsp.writeFile(tmp, JSON.stringify(obj, null, 1));
+    await fsp.rename(tmp, p);
+  }
+
+  async _state(id) { return this._readJson(path.join(this.dirOf(id), 'state.json')); }
+
+  _setState(id, patch) {
+    const p = path.join(this.dirOf(id), 'state.json');
+    const run = async () => {
+      const cur = (await this._readJson(p)) || {};
+      const next = { ...cur, ...patch, id };
+      for (const k of Object.keys(next)) if (next[k] === undefined) delete next[k];
+      await this._writeJson(p, next);
+      this.emit('update', this._row(next));
+      return next;
+    };
+    const prev = this.locks.get(id) || Promise.resolve();
+    const out = prev.then(run, run);
+    this.locks.set(id, out.catch(() => {}));
+    return out;
+  }
+
+  _row(st) {
+    return {
+      id: st.id, title: st.title || '', status: st.status, label: st.label || '', jobType: st.jobType || '',
+      createdAt: st.createdAt, startedAt: st.startedAt || null, finishedAt: st.finishedAt || null,
+      natoms: st.natoms || 0, formula: st.formula || '', error: st.error || null, summary: st.summary || null,
+      live: st.live || null, resumedFrom: st.resumedFrom || null, hash: st.hash || '', createdBy: st.createdBy || '',
+      queuePos: st.status === 'queued' ? this.queue.indexOf(st.id) : -1,
+    };
+  }
+
+  /** Açılışta: "sürüyor/hazırlanıyor" görünen ama bu süreçte çalışmayan işler yarıda kalmıştır. */
+  async init() {
+    const base = this.baseDir();
+    if (this.initialized.has(base)) return;
+    this.initialized.add(base);
+    let names = [];
+    try { names = await fsp.readdir(base); } catch { return; }
+    const queued = [];
+    for (const n of names) {
+      if (!isValidId(n) || this.running.has(n)) continue;
+      const st = await this._readJson(path.join(base, n, 'state.json'));
+      if (!st) continue;
+      if (st.status === 'running' || st.status === 'preparing') {
+        await this._setState(n, { status: 'interrupted', finishedAt: st.finishedAt || new Date().toISOString(), live: null });
+      } else if (st.status === 'queued' && !this.queue.includes(n)) {
+        queued.push(st);
+      }
+    }
+    // Bekleyen işler oluşturulma sırasıyla kuyruğa döner
+    queued.sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)));
+    for (const st of queued) { this.dirs.set(st.id, path.join(base, st.id)); this.queue.push(st.id); }
+    await this._writeIndex();
+    this._pump();
+  }
+
+  async _newId() {
+    const base = this.baseDir();
+    const d = new Date();
+    const day = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
+    let names = [];
+    try { names = await fsp.readdir(base); } catch { /* yok */ }
+    let n = 0;
+    for (const x of names) {
+      const m = /^c-(\d{8})-(\d{4})$/.exec(x);
+      if (m && m[1] === day) n = Math.max(n, Number(m[2]));
+    }
+    for (;;) {
+      n += 1;
+      const id = `c-${day}-${String(n).padStart(4, '0')}`;
+      try {
+        await fsp.mkdir(path.join(base, id), { recursive: false });
+        return id;
+      } catch (e) {
+        if (e.code === 'ENOENT') { await fsp.mkdir(base, { recursive: true }); n -= 1; continue; }
+        if (e.code !== 'EEXIST') throw e;
+      }
+    }
+  }
+
+  /**
+   * Yeni iş. spec: {title, molecule, steps, label?, jobType?, resumedFrom?, force?}
+   * Aynı girdi daha önce gönderildiyse (bitti/sürüyor/bekliyor) force olmadan {duplicate:id} döner.
+   */
+  async submit(spec) {
+    validateJob(spec);
+    await this.init();
+    const hash = inputHash(spec);
+    if (!spec.force) {
+      const dup = (await this.list()).find((r) => r.hash === hash && (ACTIVE.has(r.status) || r.status === 'done'));
+      if (dup) return { duplicate: dup.id, status: dup.status };
+    }
+    const id = await this._newId();
+    const dir = path.join(this.baseDir(), id);
+    this.dirs.set(id, dir);
+    const res = this.resources();
+    const now = new Date().toISOString();
+    const job = {
+      schema: 1, id, title: String(spec.title || '').slice(0, 200), createdBy: this.user(), app: this.app, createdAt: now,
+      molecule: { atoms: spec.molecule.atoms, charge: Number(spec.molecule.charge || 0), mult: Number(spec.molecule.mult || 1), units: 'angstrom' },
+      steps: spec.steps,
+      resources: { threads: res.threads, memMB: res.memMB },
+    };
+    if (spec.resumedFrom) job.resumedFrom = spec.resumedFrom;
+    await this._writeJson(path.join(dir, 'job.json'), job);
+    const counts = {};
+    for (const a of job.molecule.atoms) counts[a[0]] = (counts[a[0]] || 0) + 1;
+    const order = Object.keys(counts).sort((a, b) => (a === 'C' ? -1 : b === 'C' ? 1 : a === 'H' ? -1 : b === 'H' ? 1 : a.localeCompare(b)));
+    const formula = order.map((s) => s + (counts[s] > 1 ? counts[s] : '')).join('');
+    await this._setState(id, {
+      status: 'queued', title: job.title, label: String(spec.label || ''), jobType: String(spec.jobType || spec.steps.map((s) => s.type).join('+')),
+      createdAt: now, natoms: job.molecule.atoms.length, formula, hash, resumedFrom: spec.resumedFrom || null, createdBy: job.createdBy,
+    });
+    this.queue.push(id);
+    this.emit('submitted', { id, title: job.title, label: spec.label || '' });
+    await this._writeIndex();
+    this._pump();
+    return { id };
+  }
+
+  _pump() {
+    const max = Math.max(1, Math.min(4, this.resources().jobs || 1));
+    while (this.running.size < max && this.queue.length) {
+      const id = this.queue.shift();
+      this._start(id).catch((e) => this.emit('log', `iş başlatılamadı ${id}: ${e && e.message}`));
+    }
+  }
+
+  async _start(id) {
+    const dir = this.dirOf(id);
+    const rec = { id, dir, child: null, cancel: false, buf: '', logBytes: 0, live: null, lastFlush: 0, error: null };
+    this.running.set(id, rec);
+    await this._setState(id, { status: 'preparing', startedAt: new Date().toISOString() });
+    const jobPath = path.join(dir, 'job.json');
+    const cmd = this.command(jobPath);
+    if (!cmd) {
+      this.running.delete(id);
+      await this._setState(id, {
+        status: 'error', finishedAt: new Date().toISOString(),
+        error: { code: 'E_ENGINE', msg: 'Hesap motorları kurulu değil', hint: 'Ayarlar › Hesap motorları bölümünden kurun' },
+      });
+      this.emit('finished', { id, status: 'error' });
+      await this._writeIndex();
+      this._pump();
+      return;
+    }
+    const [exe, args, extraEnv] = cmd;
+    const res = this.resources();
+    const env = { ...process.env, ...(extraEnv || {}), PYTHONUNBUFFERED: '1' };
+    delete env.PYTHONPATH;
+    delete env.PYTHONHOME;
+    if (res.tempDir) env.PYSCF_TMPDIR = res.tempDir;
+    const logPath = path.join(dir, 'log.txt');
+    const progPath = path.join(dir, 'progress.jsonl');
+    rec.logFd = fs.openSync(logPath, 'a');
+    rec.progFd = fs.openSync(progPath, 'a');
+    try { rec.logBytes = fs.fstatSync(rec.logFd).size; } catch { rec.logBytes = 0; }
+    let child;
+    try {
+      child = this.spawnFn(exe, args, { cwd: dir, env, windowsHide: true, detached: this.platform !== 'win32', stdio: ['ignore', 'pipe', 'pipe'] });
+    } catch (e) {
+      this._closeFds(rec);
+      this.running.delete(id);
+      await this._setState(id, { status: 'error', finishedAt: new Date().toISOString(), error: { code: 'E_ENGINE', msg: 'Hesap süreci başlatılamadı', detail: String(e.message || e) } });
+      this.emit('finished', { id, status: 'error' });
+      this._pump();
+      return;
+    }
+    rec.child = child;
+    await this._setState(id, { status: 'running', pid: child.pid });
+    child.stdout.setEncoding('utf8');
+    child.stdout.on('data', (chunk) => this._onStdout(rec, chunk));
+    child.stderr.on('data', (chunk) => this._onLog(rec, chunk));
+    child.on('error', (e) => { rec.error = { code: 'E_ENGINE', msg: 'Hesap süreci başlatılamadı', detail: String(e.message || e) }; });
+    child.on('close', (code, signal) => { this._onExit(rec, code, signal).catch((e) => this.emit('log', String(e))); });
+  }
+
+  _onStdout(rec, chunk) {
+    rec.buf += chunk;
+    let i;
+    while ((i = rec.buf.indexOf('\n')) >= 0) {
+      const line = rec.buf.slice(0, i).trim();
+      rec.buf = rec.buf.slice(i + 1);
+      if (!line) continue;
+      let ev;
+      try { ev = JSON.parse(line); } catch { this._onLog(rec, `${line}\n`); continue; }
+      if (!ev || typeof ev.ev !== 'string') continue;
+      try { fs.writeSync(rec.progFd, `${line}\n`); } catch { /* disk dolu: olay yine iletilir */ }
+      this._live(rec, ev);
+      this.emit('progress', { id: rec.id, ev });
+    }
+  }
+
+  // Liste satırındaki canlı durum (adım, döngü, enerji); state.json en çok saniyede bir yazılır
+  _live(rec, ev) {
+    const l = rec.live || (rec.live = {});
+    if (ev.ev === 'start') Object.assign(l, { step: ev.step, nsteps: ev.nsteps, type: ev.type, cycle: null });
+    else if (ev.ev === 'opt') Object.assign(l, { cycle: ev.cycle, E: ev.E });
+    else if (ev.ev === 'scf') Object.assign(l, { scf: ev.iter, E: l.cycle ? l.E : ev.E });
+    else if (ev.ev === 'error') rec.error = { code: ev.code, msg: ev.msg, hint: ev.hint || null, detail: ev.detail || null };
+    else if (ev.ev === 'warn') l.warnings = (l.warnings || 0) + 1;
+    const now = Date.now();
+    if (!rec.done && (now - rec.lastFlush > 1000 || ev.ev === 'start')) {
+      rec.lastFlush = now;
+      this._setState(rec.id, { live: { ...l } }).catch(() => {});
+    }
+  }
+
+  _onLog(rec, chunk) {
+    const b = Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk));
+    try {
+      fs.writeSync(rec.logFd, b);
+      rec.logBytes += b.length;
+      if (rec.logBytes > LOG_MAX) this._trimLog(rec);
+    } catch { /* yoksay */ }
+  }
+
+  _trimLog(rec) {
+    const p = path.join(rec.dir, 'log.txt');
+    try {
+      fs.closeSync(rec.logFd);
+      const size = fs.statSync(p).size;
+      const fd = fs.openSync(p, 'r');
+      const keep = Buffer.alloc(Math.min(LOG_KEEP, size));
+      fs.readSync(fd, keep, 0, keep.length, size - keep.length);
+      fs.closeSync(fd);
+      fs.writeFileSync(p, Buffer.concat([Buffer.from('[… günlüğün başı kırpıldı …]\n'), keep]));
+      rec.logFd = fs.openSync(p, 'a');
+      rec.logBytes = fs.fstatSync(rec.logFd).size;
+    } catch { /* yoksay */ }
+  }
+
+  _closeFds(rec) {
+    for (const k of ['logFd', 'progFd']) {
+      if (rec[k] != null) { try { fs.closeSync(rec[k]); } catch { /* yoksay */ } rec[k] = null; }
+    }
+  }
+
+  async _onExit(rec, code, signal) {
+    if (rec.buf.trim()) this._onStdout(rec, '\n');
+    rec.done = true;
+    if (rec.killTimer) clearTimeout(rec.killTimer);
+    this._closeFds(rec);
+    this.running.delete(rec.id);
+    const result = await this._readJson(path.join(rec.dir, 'result.json'));
+    let status;
+    let error = null;
+    if (rec.cancel) {
+      status = 'cancelled';
+    } else if (code === 0 && result && result.ok) {
+      status = 'done';
+    } else {
+      status = 'error';
+      error = rec.error || (result && result.error) || { code: 'E_INTERNAL', msg: `Hesap süreci beklenmedik biçimde sonlandı (${signal || code})` };
+    }
+    await this._setState(rec.id, {
+      status, finishedAt: new Date().toISOString(), error, summary: summarize(result), live: null, pid: null, exitCode: code,
+      label: (summarize(result) || {}).label || undefined,
+    });
+    this.emit('finished', { id: rec.id, status, error });
+    await this._writeIndex();
+    this._pump();
+  }
+
+  /** İptal: bekleyen iş kuyruktan çıkar, süren işin süreç ağacı sonlandırılır. */
+  async cancel(id) {
+    const qi = this.queue.indexOf(id);
+    if (qi >= 0) {
+      this.queue.splice(qi, 1);
+      await this._setState(id, { status: 'cancelled', finishedAt: new Date().toISOString() });
+      this.emit('finished', { id, status: 'cancelled' });
+      await this._writeIndex();
+      return true;
+    }
+    const rec = this.running.get(id);
+    if (!rec) return false;
+    rec.cancel = true;
+    this._kill(rec);
+    return true;
+  }
+
+  _kill(rec) {
+    const child = rec.child;
+    if (!child || child.exitCode != null) return;
+    const pid = child.pid;
+    if (this.platform === 'win32') {
+      try {
+        const k = this.spawnFn('taskkill', ['/PID', String(pid), '/T', '/F'], { windowsHide: true, stdio: 'ignore' });
+        if (k && k.on) k.on('error', () => { try { child.kill(); } catch { /* yoksay */ } });
+      } catch { try { child.kill(); } catch { /* yoksay */ } }
+      return;
+    }
+    const sig = (s) => { try { process.kill(-pid, s); } catch { try { child.kill(s); } catch { /* yoksay */ } } };
+    sig('SIGTERM');
+    rec.killTimer = setTimeout(() => { if (child.exitCode == null) sig('SIGKILL'); }, this.killGraceMs);
+  }
+
+  /** Uygulama kapanırken: bekleyenleri bırak (açılışta kuyruğa döner), sürenleri iptal et. */
+  async shutdown({ waitMs = 6000 } = {}) {
+    const recs = [...this.running.values()];
+    for (const r of recs) { r.cancel = true; this._kill(r); }
+    const t0 = Date.now();
+    while (this.running.size && Date.now() - t0 < waitMs) await new Promise((r) => setTimeout(r, 50));
+    return recs.length;
+  }
+
+  runningCount() { return this.running.size; }
+
+  /** Sıra değiştirme: dir = -1 (öne) | 1 (geriye). */
+  async move(id, dir) {
+    const i = this.queue.indexOf(id);
+    if (i < 0) return false;
+    const j = Math.max(0, Math.min(this.queue.length - 1, i + (dir < 0 ? -1 : 1)));
+    if (i === j) return false;
+    this.queue.splice(i, 1);
+    this.queue.splice(j, 0, id);
+    for (const qid of this.queue) {
+      const st = await this._state(qid);
+      if (st) this.emit('update', this._row(st));
+    }
+    return true;
+  }
+
+  async list() {
+    await this.init();
+    const base = this.baseDir();
+    let names = [];
+    try { names = await fsp.readdir(base); } catch { /* yok */ }
+    const ids = new Set(names.filter(isValidId));
+    for (const id of this.running.keys()) ids.add(id);
+    const rows = [];
+    for (const id of ids) {
+      const st = await this._readJson(path.join(this.dirOf(id), 'state.json'));
+      if (st && STATES.includes(st.status)) rows.push(this._row({ ...st, id }));
+    }
+    rows.sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+    return rows;
+  }
+
+  async _writeIndex() {
+    try {
+      const base = this.baseDir();
+      await fsp.mkdir(base, { recursive: true });
+      const rows = [];
+      for (const n of await fsp.readdir(base)) {
+        if (!isValidId(n)) continue;
+        const st = await this._readJson(path.join(base, n, 'state.json'));
+        if (st) rows.push(this._row({ ...st, id: n }));
+      }
+      await this._writeJson(path.join(base, 'index.json'), { version: 1, updated: new Date().toISOString(), jobs: rows });
+    } catch { /* önbellek; yazılamazsa sorun değil */ }
+  }
+
+  /** Bir işin tamamı: durum, iş tanımı, sonuç ve ilerleme olayları (en çok maxEvents, sondan). */
+  async get(id, { maxEvents = 5000 } = {}) {
+    const dir = this.dirOf(id);
+    const st = await this._readJson(path.join(dir, 'state.json'));
+    if (!st) return null;
+    const job = await this._readJson(path.join(dir, 'job.json'));
+    const result = await this._readJson(path.join(dir, 'result.json'));
+    let events = [];
+    try {
+      const txt = await fsp.readFile(path.join(dir, 'progress.jsonl'), 'utf8');
+      const lines = txt.split('\n').filter(Boolean);
+      for (const ln of lines.slice(-maxEvents)) { try { events.push(JSON.parse(ln)); } catch { /* yarım satır */ } }
+    } catch { events = []; }
+    let files = [];
+    try { files = (await fsp.readdir(dir)).filter((n) => !n.endsWith('.tmp') && !n.startsWith('.')); } catch { /* yok */ }
+    return { state: this._row({ ...st, id }), job, result, events, files, dir };
+  }
+
+  /** İş klasöründen dosya okur (yalnızca düz ad, alt klasör ve '..' yok). */
+  async readFile(id, name, { maxBytes = 20 * 1024 * 1024, encoding = 'utf8' } = {}) {
+    if (typeof name !== 'string' || !/^[\w.-]{1,120}$/.test(name) || name.startsWith('.')) throw Object.assign(new Error('Geçersiz dosya adı'), { code: 'E_INPUT' });
+    const p = path.join(this.dirOf(id), name);
+    const st = await fsp.stat(p);
+    if (st.size > maxBytes) {
+      if (name === 'log.txt') { // günlükte son kısım yeterli
+        const fd = await fsp.open(p, 'r');
+        try {
+          const buf = Buffer.alloc(maxBytes);
+          await fd.read(buf, 0, maxBytes, st.size - maxBytes);
+          return encoding === 'base64' ? buf.toString('base64') : buf.toString('utf8');
+        } finally { await fd.close(); }
+      }
+      throw Object.assign(new Error('Dosya çok büyük'), { code: 'E_SIZE' });
+    }
+    return fsp.readFile(p, encoding === 'base64' ? 'base64' : 'utf8');
+  }
+
+  async delete(id) {
+    if (this.running.has(id) || this.queue.includes(id)) {
+      await this.cancel(id);
+      const t0 = Date.now();
+      while (this.running.has(id) && Date.now() - t0 < 8000) await new Promise((r) => setTimeout(r, 50));
+    }
+    const dir = this.dirOf(id);
+    await fsp.rm(dir, { recursive: true, force: true });
+    this.dirs.delete(id);
+    this.emit('removed', { id });
+    await this._writeIndex();
+    return true;
+  }
+
+  /** Son geometriden sürdürme: aynı adımlarla yeni iş (iyileştirmede son kare, diğerlerinde başlangıç). */
+  async resume(id) {
+    const g = await this.get(id);
+    if (!g || !g.job) throw Object.assign(new Error('Hesap bulunamadı'), { code: 'E_INPUT' });
+    if (ACTIVE.has(g.state.status)) throw Object.assign(new Error('Hesap zaten sürüyor'), { code: 'E_INPUT' });
+    let atoms = null;
+    const steps = (g.result && g.result.steps) || [];
+    const lastStep = steps[steps.length - 1];
+    if (lastStep && Array.isArray(lastStep.atoms) && lastStep.atoms.length === g.job.molecule.atoms.length) atoms = lastStep.atoms;
+    if (!atoms) {
+      for (let i = g.events.length - 1; i >= 0; i--) {
+        const ev = g.events[i];
+        if (ev.ev === 'opt' && Array.isArray(ev.xyz) && ev.xyz.length === g.job.molecule.atoms.length) {
+          atoms = g.job.molecule.atoms.map((a, k) => [a[0], ...ev.xyz[k]]);
+          break;
+        }
+      }
+    }
+    // Tamamlanmış adımları atla: kalan adımlar son geometriden sürer
+    const done = steps.filter((s) => s.ok).length;
+    const rest = g.job.steps.slice(done);
+    const remaining = rest.length ? rest : g.job.steps;
+    if (remaining[0] && remaining[0].level === '@prev') {
+      const prev = g.job.steps.slice(0, done).reverse().find((s) => s.level && s.level !== '@prev');
+      remaining[0] = { ...remaining[0], level: prev ? prev.level : remaining[0].level };
+    }
+    return this.submit({
+      title: g.job.title.replace(/ \(sürdürme\)$/, '') + ' (sürdürme)',
+      molecule: { ...g.job.molecule, atoms: atoms || g.job.molecule.atoms },
+      steps: remaining,
+      label: g.state.label,
+      jobType: g.state.jobType,
+      resumedFrom: id,
+      force: true,
+    });
+  }
+}
+
+module.exports = { JobQueue, inputHash, summarize, validateJob, isValidId, STATES };

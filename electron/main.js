@@ -523,6 +523,21 @@ function createWindow() {
   });
   win.on('closed', () => (win = null));
   win.on('close', (e) => {
+    // Süren hesap: kapatmak hesabı iptal eder (arka planda çalışmaya devam desteklenmez)
+    if (!forceClose && qmJobs && qmJobs.runningCount() > 0 && !process.env.MOLVIEW_TEST) {
+      const en = isEn();
+      const r = dialog.showMessageBoxSync(win, {
+        type: 'warning',
+        buttons: en ? ['Cancel the calculation and close', 'Keep working'] : ['Hesabı iptal et ve kapat', 'Vazgeç'],
+        defaultId: 1,
+        cancelId: 1,
+        title: en ? 'Calculation running' : 'Hesap sürüyor',
+        message: en ? 'A calculation is still running.' : 'Süren bir hesap var.',
+        detail: en ? 'Closing MolView cancels it. Finished steps and the log are kept.' : 'MolView kapanırsa hesap iptal edilir. Biten adımlar ve günlük korunur.',
+      });
+      if (r === 1) { e.preventDefault(); return; }
+      qmJobs.shutdown({ waitMs: 3000 });
+    }
     if (!dirty || forceClose || process.env.MOLVIEW_TEST) return; // testlerde uyarı penceresi açılmaz
     const r = dialog.showMessageBoxSync(win, {
       type: 'warning',
@@ -875,6 +890,12 @@ ipcMain.handle('workspace:import', async (_e, folder) => {
 // Hesap motorları (isteğe bağlı indirilen kuantum kimya paketi)
 require('./engines').register({ ipcMain, app, net, dialog, shell, getWin: () => win, getSettings: () => settings, log });
 
+// Hesap işleri (Hesap ekranı): kuyruk, iptal, sürdürme; iş klasörleri çalışma alanında
+const qmJobs = require('./qm').register({
+  ipcMain, app, shell, dialog, getWin: () => win, getSettings: () => settings,
+  getWorkspaceDir: () => getWorkspace().dir, logActivity, engines: require('./engines'), log,
+});
+
 // Yarı-ampirik kuantum hesap (xtb) köprüsü — paketle gelen ikili yoksa motor paketindeki kullanılır
 require('./xtb').register(ipcMain, app);
 
@@ -966,4 +987,6 @@ if (process.argv.includes('--mol-denetle')) {
   app.on('window-all-closed', () => {
     if (process.platform !== 'darwin') app.quit();
   });
+  // Süren hesap süreçleri uygulamayla birlikte sonlanır (ayrı süreç grubu kendiliğinden ölmez)
+  app.on('will-quit', () => { if (qmJobs && qmJobs.runningCount()) qmJobs.shutdown({ waitMs: 0 }); });
 }

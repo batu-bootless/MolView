@@ -37,6 +37,9 @@ class Context:
         res = job.get('resources') or {}
         self.threads = max(1, int(res.get('threads') or 1))
         self.mem_mb = max(500, int(res.get('memMB') or 2000))
+        self.prev_level = None       # önceki adımın düzeyi (yoğunluk yeniden kullanımı için)
+        self.prev_level_same = False
+        self.prev_chk = None
 
     def path(self, name):
         p = os.path.abspath(os.path.join(self.workdir, name))
@@ -79,24 +82,42 @@ def run_job(job_path):
     t0 = time.time()
     results = []
     prev_level = None
-    for i, step in enumerate(steps):
-        typ = step.get('type')
-        if typ not in TASKS:
-            raise QMError('E_UNSUP', f'Bu sürümde desteklenmeyen iş türü: {typ}')
-        if step.get('level') == '@prev':
-            step = dict(step, level=prev_level)
-        progress.emit('start', step=i, nsteps=len(steps), type=typ)
-        res, mol = TASKS[typ](ctx, step, mol)
-        res['type'] = typ
-        results.append(res)
-        prev_level = step.get('level')
-        progress.emit('done', step=i, ok=True)
+    error = None
+    try:
+        for i, step in enumerate(steps):
+            typ = step.get('type')
+            if typ not in TASKS:
+                raise QMError('E_UNSUP', f'Bu sürümde desteklenmeyen iş türü: {typ}')
+            if step.get('level') == '@prev':
+                step = dict(step, level=prev_level)
+            progress.emit('start', step=i, nsteps=len(steps), type=typ)
+            try:
+                res, mol = TASKS[typ](ctx, step, mol)
+            except QMError as e:
+                if e.partial is not None:
+                    e.partial['type'] = typ
+                    e.partial['ok'] = False
+                    results.append(e.partial)
+                raise
+            res['type'] = typ
+            res['ok'] = True
+            results.append(res)
+            prev_level = step.get('level')
+            progress.emit('done', step=i, ok=True)
+    except QMError as e:
+        error = e
+    except KeyboardInterrupt:
+        error = QMError('E_CANCEL')
+    except MemoryError:
+        error = QMError('E_MEM')
 
     out = {
-        'schema': 1, 'ok': True, 'driver': DRIVER_VERSION,
+        'schema': 1, 'ok': error is None, 'driver': DRIVER_VERSION,
         'steps': results,
         'timing_s': round(time.time() - t0, 2),
     }
+    if error is not None:
+        out['error'] = error.to_dict()
     try:
         from .capabilities import report
         cap = report()
@@ -105,6 +126,8 @@ def run_job(job_path):
         pass
     tmp = ctx.path('result.json.tmp')
     with open(tmp, 'w', encoding='utf-8') as f:
-        json.dump(out, f, ensure_ascii=False, indent=1)
+        json.dump(progress._clean(out), f, ensure_ascii=False, indent=1)
     os.replace(tmp, ctx.path('result.json'))
+    if error is not None:
+        raise error
     return out

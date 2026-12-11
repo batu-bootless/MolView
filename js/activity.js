@@ -112,6 +112,11 @@
       table: ['Tabloya molekül aktarıldı', 'Molecules imported into the table'], align: ['Yapılar çakıştırıldı', 'Structures superposed'],
     },
     mol: { ask: ['Mol\'e soruldu', 'Asked Mol'] },
+    calc: {
+      submit: ['Hesap gönderildi', 'Calculation submitted'], done: ['Hesap tamamlandı', 'Calculation finished'],
+      error: ['Hesap başarısız', 'Calculation failed'], cancel: ['Hesap iptal edildi', 'Calculation cancelled'],
+      import: ['Hesap çıktısı içe aktarıldı', 'Calculation output imported'], export: ['Hesap girdisi dışa aktarıldı', 'Calculation input exported'],
+    },
   };
   function describe(e) {
     if (!e) return '';

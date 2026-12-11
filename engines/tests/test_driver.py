@@ -35,7 +35,9 @@ class JobValidation(unittest.TestCase):
     def _err(self, job):
         code, ev, res, _, err = run_job(job)
         self.assertEqual(code, 1, err)
-        self.assertIsNone(res)
+        if res is not None:  # adım sırasında çıkan hatada result.json ok=false ile yazılır
+            self.assertFalse(res['ok'])
+            self.assertEqual(res['error']['code'], [x for x in ev if x['ev'] == 'error'][0]['code'])
         e = [x for x in ev if x['ev'] == 'error']
         self.assertEqual(len(e), 1, ev)
         return e[0]

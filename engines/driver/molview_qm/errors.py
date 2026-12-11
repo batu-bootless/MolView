@@ -17,7 +17,7 @@ CODES = {
 
 
 class QMError(Exception):
-    def __init__(self, code, msg=None, hint=None, detail=None):
+    def __init__(self, code, msg=None, hint=None, detail=None, partial=None):
         if code not in CODES:
             code = 'E_INTERNAL'
         super().__init__(msg or CODES[code])
@@ -25,6 +25,7 @@ class QMError(Exception):
         self.msg = msg or CODES[code]
         self.hint = hint
         self.detail = detail
+        self.partial = partial  # yarım kalan adımın sonucu (ör. yakınsamayan iyileştirmenin son geometrisi)
 
     def to_dict(self):
         d = {'code': self.code, 'msg': self.msg}
