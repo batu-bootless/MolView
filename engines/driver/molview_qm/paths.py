@@ -11,8 +11,15 @@ PREFIX = sys.prefix
 IS_WIN = os.name == 'nt'
 
 
+# Windows'ta xtb için paketin molview-xtb klasöründeki resmi Windows yapısı kullanılır
+# (conda-forge Windows yapısı ilk adımda çöküyor; bkz. .github/workflows/engines.yml).
+OWN = {'xtb': os.path.join(PREFIX, 'molview-xtb')}
+
+
 def bin_path(name):
     cands = []
+    if IS_WIN and name in OWN:
+        cands.append(os.path.join(OWN[name], 'bin', name + '.exe'))
     if IS_WIN:
         cands += [os.path.join(PREFIX, 'Library', 'bin', name + '.exe'), os.path.join(PREFIX, 'Scripts', name + '.exe'),
                   os.path.join(PREFIX, name + '.exe')]
@@ -25,7 +32,8 @@ def bin_path(name):
 
 
 def share_dir(name):
-    for c in ([os.path.join(PREFIX, 'Library', 'share', name)] if IS_WIN else []) + [os.path.join(PREFIX, 'share', name)]:
+    own = [os.path.join(OWN[name], 'share', name)] if IS_WIN and name in OWN else []
+    for c in own + ([os.path.join(PREFIX, 'Library', 'share', name)] if IS_WIN else []) + [os.path.join(PREFIX, 'share', name)]:
         if os.path.isdir(c):
             return c
     return None

@@ -71,6 +71,28 @@ jobs:
           echo "PY=$PY" >> "$GITHUB_ENV"
           "$PY" -m pip install -q --no-deps --no-build-isolation "git+https://github.com/pyscf/properties@${PROPS_COMMIT}"
 
+      - name: Windows düzeltmeleri
+        if: runner.os == 'Windows'
+        run: |
+          # 1) Windows'taki kuantum kimya kitaplığı mkl_rt.3.dll'e bağlı ama paket bu dosyayı getirmiyor.
+          #    Kullandığı 12 standart BLAS işlevi (dgemm_ vb.) openblas'ta var: openblas'a yönlendiren
+          #    libblas.dll'in (yalnızca yönlendirme tablosu, kod yok) kopyası aynı adla konur.
+          LB="$ENV_DIR/Library/bin"
+          [ -f "$LB/mkl_rt.3.dll" ] || cp "$LB/libblas.dll" "$LB/mkl_rt.3.dll"
+          # 2) conda-forge'un Windows xtb yapısı ilk adımda çöküyor (SIGSEGV). Uygulamanın hızlı hesap
+          #    kartında da kullanılan resmi Windows yapısı (6.7.1, sha256 sabit) molview-xtb klasörüne konur;
+          #    sürücü Windows'ta önce burayı arar (engines/driver/molview_qm/paths.py).
+          curl -fsSL --retry 5 --retry-all-errors -o xtbwin.zip \
+            "https://github.com/grimme-lab/xtb/releases/download/v6.7.1/xtb-6.7.1pre-windows-x86_64.zip"
+          echo "043e578da4a7e114a4d584972959a875e3ffb9f2767a86723b95aa6719d28d9c  xtbwin.zip" | sha256sum -c -
+          "$PY" -I -c "import zipfile,sys; zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])" xtbwin.zip xtbwin
+          XB=$(find xtbwin -name xtb.exe | grep '/bin/' | head -1)
+          TOP=$(dirname "$(dirname "$XB")")
+          mkdir -p "$ENV_DIR/molview-xtb"
+          cp -r "$TOP/bin" "$TOP/share" "$ENV_DIR/molview-xtb/"
+          ls -la "$ENV_DIR/molview-xtb/bin"
+          rm -rf xtbwin xtbwin.zip
+
       - name: Paket bilgisi ve budama
         run: |
           "$PY" -I -c "import json,datetime,sys; json.dump({'packVersion': int(sys.argv[1]), 'platform': sys.argv[2], 'built': datetime.datetime.now(datetime.timezone.utc).isoformat(timespec='seconds'), 'commit': sys.argv[3]}, open(sys.argv[4], 'w'))" \
