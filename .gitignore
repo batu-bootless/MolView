@@ -16,3 +16,4 @@ electron/ai/default-key.json
 # Python
 __pycache__/
 *.pyc
+_sina/

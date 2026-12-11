@@ -88,7 +88,8 @@ jobs:
 
       - name: Başka klasöre aç ve sına
         run: |
-          T="$RUNNER_TEMP/sina"
+          # Göreli yol: Windows'taki GNU tar "D:\..." yolundaki iki noktayı uzak makine sanıyor
+          T="_sina"
           mkdir -p "$T"
           tar -xzf "$OUT" -C "$T"
           if [ -f "$T/python.exe" ]; then
