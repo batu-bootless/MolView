@@ -69,6 +69,7 @@
       "!data/pack/xl-n*.pak",
       "data/rules/**",
       "electron/**",
+      "engines/manifest.json",
       "build/icon.png",
       "!node_modules/@node-llama-cpp/*-cuda{,/**}",
       "!node_modules/@node-llama-cpp/*-cuda-ext{,/**}",
@@ -144,6 +145,15 @@
           "filter": [
             "node.exe"
           ]
+        },
+        {
+          "from": "engines/driver",
+          "to": "qm-driver",
+          "filter": [
+            "**/*",
+            "!**/__pycache__{,/**}",
+            "!**/*.pyc"
+          ]
         }
       ]
     },
@@ -188,6 +198,15 @@
           "filter": [
             "node"
           ]
+        },
+        {
+          "from": "engines/driver",
+          "to": "qm-driver",
+          "filter": [
+            "**/*",
+            "!**/__pycache__{,/**}",
+            "!**/*.pyc"
+          ]
         }
       ]
     },
@@ -205,6 +224,15 @@
           "to": "node",
           "filter": [
             "node"
+          ]
+        },
+        {
+          "from": "engines/driver",
+          "to": "qm-driver",
+          "filter": [
+            "**/*",
+            "!**/__pycache__{,/**}",
+            "!**/*.pyc"
           ]
         }
       ]

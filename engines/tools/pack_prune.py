@@ -8,6 +8,13 @@ import pathlib
 import shutil
 import sys
 
+# Windows'ta boru çıktısı yerel kod sayfasıyla (cp1252) açılır; Türkçe karakterler için UTF-8'e çevrilir.
+for _s in (sys.stdout, sys.stderr):
+    try:
+        _s.reconfigure(encoding='utf-8', errors='replace')
+    except (AttributeError, ValueError):
+        pass
+
 
 def main(root, listfile):
     root = pathlib.Path(root).resolve()

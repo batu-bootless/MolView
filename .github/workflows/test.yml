@@ -39,3 +39,42 @@ jobs:
 
       - name: Uçtan uca testler (Electron, sanal ekranda)
         run: xvfb-run -a -s "-screen 0 1440x900x24" npm run test:e2e
+
+  # Hesap sürücüsü testleri: manifestteki Linux motor paketiyle (önbellekli) gerçek hesaplar
+  engines:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Manifest var mı?
+        id: man
+        run: |
+          if [ -f engines/manifest.json ]; then
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+            python3 -c "import json;a=json.load(open('engines/manifest.json'))['assets']['linux-x64'];print('url='+a['url']);print('sha='+a['sha256'])" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=false" >> "$GITHUB_OUTPUT"; echo "engines/manifest.json henüz yok: sürücü testleri atlanıyor"
+          fi
+
+      - name: Motor paketi önbelleği
+        if: steps.man.outputs.ok == 'true'
+        id: cache
+        uses: actions/cache@v4
+        with:
+          path: ~/molview-motor
+          key: motor-linux-${{ steps.man.outputs.sha }}
+
+      - name: Motor paketini indir, doğrula ve aç
+        if: steps.man.outputs.ok == 'true' && steps.cache.outputs.cache-hit != 'true'
+        run: |
+          curl -fsSL --retry 6 --retry-all-errors --retry-delay 10 -o motor.tar.gz "${{ steps.man.outputs.url }}"
+          echo "${{ steps.man.outputs.sha }}  motor.tar.gz" | sha256sum -c -
+          mkdir -p ~/molview-motor && tar -xzf motor.tar.gz -C ~/molview-motor && rm motor.tar.gz
+          ~/molview-motor/bin/python ~/molview-motor/bin/conda-unpack
+
+      - name: Öz sınama ve sürücü testleri
+        if: steps.man.outputs.ok == 'true'
+        run: |
+          ~/molview-motor/bin/python -I engines/driver/run.py --selftest --full
+          ~/molview-motor/bin/python -I -X utf8 -m unittest discover -s engines/tests -v

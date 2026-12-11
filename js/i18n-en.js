@@ -8,6 +8,31 @@
   const M3D = (root.M3D = root.M3D || {});
 
   const exact = {
+    /* --- Ayarlar › Hesap motorları --- */
+    'Hesap motorları': 'Calculation engines',
+    'Kuantum kimya hesapları (geometri iyileştirme, titreşim, orbitaller, spektrumlar) için gereken motor paketi bir kez indirilir ve bu bilgisayarda çalışır. Hesaplar internete gönderilmez.':
+      'The engine package needed for quantum chemistry calculations (geometry optimisation, vibrations, orbitals, spectra) is downloaded once and runs on this computer. Calculations are not sent to the internet.',
+    '(Hazır)': '(Ready)', '(Hazır (geliştirici motoru))': '(Ready (developer engine))', '(Kuruluyor…)': '(Installing…)',
+    '(Güncelleme gerekli)': '(Update required)', '(Bu bilgisayar için yok)': '(Not available for this computer)', '(Kurulu değil)': '(Not installed)',
+    'Hazır.': 'Ready.', 'Geliştirici motoru kullanılıyor.': 'A developer engine is in use.',
+    'Bu uygulama sürümü daha yeni bir motor paketi gerektiriyor.': 'This version of the application needs a newer engine package.',
+    'Bu bilgisayar için hesap motoru paketi henüz yayımlanmadı. Hızlı yarı-ampirik hesap (Geometriyi iyileştir) kullanılabilir olduğu yerde çalışmaya devam eder.':
+      'No engine package has been published for this computer yet. The quick semi-empirical calculation (Optimise geometry) keeps working where it is available.',
+    'Kuruluyor. Pencereyi kapatabilirsiniz; kurulum arka planda sürer.': 'Installing. You can close this window; installation continues in the background.',
+    Kur: 'Install', Güncelle: 'Update', 'Paket dosyasından kur…': 'Install from package file…',
+    'İnternete bağlı olmayan bilgisayarlar için: başka bir yerden getirilen paket dosyasından kurar': 'For computers without internet: installs from a package file brought from elsewhere',
+    'Hesap motorları bu bilgisayardan kaldırılsın mı? Hesap sonuçlarınız silinmez.': 'Remove the calculation engines from this computer? Your calculation results are not deleted.',
+    'İş parçacığı': 'Threads', 'Bellek sınırı (GB)': 'Memory limit (GB)', 'Aynı anda hesap': 'Concurrent calculations',
+    '0 bırakılırsa kendiliğinden seçilir.': 'Leave at 0 to choose automatically.', 'Geçici dosya klasörü': 'Temporary files folder',
+    'Hesap klasörü içinde (varsayılan)': 'Inside the calculation folder (default)', 'Seç…': 'Choose…', Varsayılan: 'Default',
+    'Kurulum ilerlemesi': 'Installation progress', 'Hazırlanıyor…': 'Preparing…', 'Bağlantı yeniden deneniyor…': 'Retrying the connection…',
+    'Paket açılıyor…': 'Unpacking…', 'Yollar düzenleniyor…': 'Fixing paths…', 'Sınanıyor…': 'Testing…', 'Kuruluyor…': 'Installing…',
+    'Hesap motorları kuruldu ve sınandı.': 'Calculation engines installed and tested.',
+    'Kurulum durduruldu. Yeniden başlatınca indirme kaldığı yerden sürer.': 'Installation stopped. When restarted, the download resumes where it left off.',
+    'Hesap motorları kaldırıldı.': 'Calculation engines removed.', 'Kurulum zaten sürüyor.': 'Installation is already in progress.',
+    'Bu dosya bu bilgisayar için hesap motoru paketi değil ya da bozuk (doğrulama tutmadı).': 'This file is not the engine package for this computer, or it is damaged (verification failed).',
+    'Bu bilgisayar için hesap motoru paketi yok.': 'There is no engine package for this computer.', 'Paket dosyası seçilmedi.': 'No package file was selected.',
+    'Kurulum sürerken kaldırılamaz.': 'Cannot remove while installing.', 'Paket beklenen düzende değil (Python bulunamadı).': 'The package is not laid out as expected (Python not found).',
     /* --- Çalışma alanı sekmeleri ve işlem geçmişi --- */
     'Çalışma alanı bölümleri': 'Workspace sections', Protokoller: 'Protocols', Geçmiş: 'History',
     'Yeni rapor': 'New report', 'Yeni protokol': 'New protocol', 'Açık projeye yeni rapor ekler': 'Adds a new report to the open project',
@@ -549,6 +574,18 @@
 
   // Kalıplar: sırayla uygulanır (yalnızca birebir eşleşme yoksa)
   const subs = [
+    /* Hesap motorları */
+    [/^Paket sürümü (\S+)(?: · diskte (.+))?\.$/, (m, v, d) => `Package version ${v}${d ? ` · ${d} on disk` : ''}.`],
+    [/^Yeni paket sürümü var \((\S+)\); indirme (.+)\.$/, 'A new package version is available ($1); download $2.'],
+    [/^Kurulu: (\S+), gereken: (\S+)\.$/, 'Installed: $1, required: $2.'],
+    [/^Kurulu değil\. İndirme (.+?)(?:, diskte yaklaşık (.+))?\.$/, (m, a, b) => `Not installed. Download ${a}${b ? `, about ${b} on disk` : ''}.`],
+    [/^Son kurulum başarısız: (.+)$/, (m, e) => `Last installation failed: ${exact[e] || e}`],
+    [/^Hesap motorları kurulamadı: (.+)$/, (m, e) => `The calculation engines could not be installed: ${exact[e] || e}`],
+    [/^0 bırakılırsa kendiliğinden seçilir: (\d+) iş parçacığı \(bu bilgisayarda (\d+) çekirdek\), (.+) GB bellek\.$/, 'Leave at 0 to choose automatically: $1 threads ($2 cores on this computer), $3 GB memory.'],
+    [/^(İndiriliyor|Doğrulanıyor): %(\S+) · (.+)$/, (m, ph, pct, rest) => `${ph === 'İndiriliyor' ? 'Downloading' : 'Verifying'}: ${pct}% · ${rest.replace(' MB/sn', ' MB/s').replace('kalan ~', 'about ').replace(/(\d+) sa (\d+) dk/, '$1 h $2 min').replace(/(\d+) dk/, '$1 min').replace(/(\d+) sn/, '$1 s')}${/kalan ~/.test(rest) ? ' left' : ''}`],
+    [/^Diskte yeterli yer yok: hesap motorları için (.+) GB gerekiyor, (.+) GB boş\.$/, 'Not enough disk space: the calculation engines need $1 GB, $2 GB free.'],
+    [/^Hesap motoru sınaması başarısız: (.+)$/, 'Engine self-test failed: $1'],
+    [/^Paket açılamadı: (.+)$/, 'The package could not be unpacked: $1'],
     [/^İndir \(([^)]+)\)$/, 'Download ($1)'],
     [/^Gereksinim: (.+) · Dosya: (.+)$/, (m, need, size) => `Requirement: ${need.replace('bellek ya da ekran kartı', 'memory or a graphics card').replace('bellek', 'memory')} · File: ${size}`],
     [/^Dosya: (.+)$/, 'File: $1'],

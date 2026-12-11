@@ -91,6 +91,68 @@ function productionDirs(prefix) {
   }
 }
 
+const PACK_NOTE = 'Hesap motorları paketinin parçasıdır: uygulamayla gelmez, Ayarlar › Hesap motorları bölümünden isteğe bağlı indirilir ve ayrı bir süreçte çalışır. Paket, her bileşenin özgün lisans dosyasını kendi LICENSES/ klasöründe taşır.';
+const LGPL3_NOTICE = (what) => `${what}
+
+This library is free software: you can redistribute it and/or modify it under the terms of the GNU Lesser General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
+
+This library is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU Lesser General Public License for more details. The full text of the GNU LGPL v3 and GNU GPL v3 is available at https://www.gnu.org/licenses/.
+
+NOTE (LGPL compliance): MolView distributes this component UNMODIFIED, as part of a separately downloaded engine package (built from conda-forge), and uses it only from a separate process. The complete corresponding source code is available from the project page above and from the conda-forge feedstock. The component may be replaced by any compatible build.
+
+${PACK_NOTE}`;
+const BSD3 = (holder) => `Copyright (c) ${holder}
+All rights reserved.
+
+Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions are met:
+ 1. Redistributions of source code must retain the above copyright notice, this list of conditions and the following disclaimer.
+ 2. Redistributions in binary form must reproduce the above copyright notice, this list of conditions and the following disclaimer in the documentation and/or other materials provided with the distribution.
+ 3. Neither the name of the copyright holder nor the names of its contributors may be used to endorse or promote products derived from this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+${PACK_NOTE}`;
+const MIT = (holder) => `MIT License
+
+Copyright (c) ${holder}
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+${PACK_NOTE}`;
+const APACHE2 = (holder) => `Copyright ${holder}
+
+Licensed under the Apache License, Version 2.0 (the "License"); you may not use this file except in compliance with the License. You may obtain a copy of the License at
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing, software distributed under the License is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the License for the specific language governing permissions and limitations under the License.
+
+${PACK_NOTE}`;
+const ENGINE_COMPONENTS = [
+  { name: 'PySCF (kuantum kimya motoru · hesap motorları paketi)', version: '2.15.1', license: 'Apache-2.0', url: 'https://github.com/pyscf/pyscf', text: APACHE2('2014-2026 The PySCF Developers. All Rights Reserved.') },
+  { name: 'pyscf-properties (NMR/EPR/kutuplanabilirlik · hesap motorları paketi)', version: 'git 4eee5a4', license: 'Apache-2.0', url: 'https://github.com/pyscf/properties', text: APACHE2('2014-2026 The PySCF Developers. All Rights Reserved.') },
+  { name: 'geomeTRIC (geometri iyileştirme · hesap motorları paketi)', version: '1.1.1', license: 'BSD-3-Clause (Non-AI)', url: 'https://github.com/leeping/geomeTRIC', text: `${fs.readFileSync(path.join(ROOT, 'engines', 'licenses', 'geomeTRIC-LICENSE.txt'), 'utf8').trim()}\n\n${PACK_NOTE}` },
+  { name: 'tblite (sıkı bağlanma yöntemleri · hesap motorları paketi)', version: '0.8.0', license: 'LGPL-3.0-or-later', url: 'https://github.com/tblite/tblite', text: LGPL3_NOTICE('tblite — Light-weight tight-binding framework\nCopyright (C) 2019-2026 Sebastian Ehlert and the tblite contributors.') },
+  { name: 'xtb (yarı-ampirik yöntemler · hesap motorları paketi)', version: '6.8.0', license: 'LGPL-3.0-or-later', url: 'https://github.com/grimme-lab/xtb', text: LGPL3_NOTICE('xtb — Semiempirical Extended Tight-Binding Program Package\nCopyright (C) 2017-2026 Stefan Grimme and the xtb contributors, Mulliken Center for Theoretical Chemistry, University of Bonn.') },
+  { name: 'MOPAC (yarı-ampirik yöntemler · hesap motorları paketi)', version: '23.2.6', license: 'Apache-2.0', url: 'https://github.com/openmopac/mopac', text: APACHE2('2021-2026 Virginia Polytechnic Institute and State University; originally developed by James J. P. Stewart.') },
+  { name: 'simple-dftd3 (D3 dispersiyon düzeltmesi · hesap motorları paketi)', version: '1.7.0', license: 'LGPL-3.0-or-later', url: 'https://github.com/dftd3/simple-dftd3', text: LGPL3_NOTICE('s-dftd3 — Simple reimplementation of the DFT-D3 dispersion correction\nCopyright (C) 2019-2026 Sebastian Ehlert and contributors.') },
+  { name: 'dftd4 (D4 dispersiyon düzeltmesi · hesap motorları paketi)', version: '4.3.1', license: 'LGPL-3.0-or-later', url: 'https://github.com/dftd4/dftd4', text: LGPL3_NOTICE('dftd4 — Generally Applicable Atomic-Charge Dependent London Dispersion Correction\nCopyright (C) 2017-2026 Stefan Grimme, Sebastian Ehlert, Eike Caldeweyher and contributors.') },
+  { name: 'Basis Set Exchange (temel set kütüphanesi · hesap motorları paketi)', version: '0.12', license: 'BSD-3-Clause', url: 'https://github.com/MolSSI-BSE/basis_set_exchange', text: BSD3('2017-2026 The Molecular Sciences Software Institute') },
+  { name: 'Libxc (değiş-tokuş korelasyon fonksiyonelleri · hesap motorları paketi)', version: '7.2.0', license: 'MPL-2.0', url: 'https://libxc.gitlab.io/', text: `Libxc — a library of exchange-correlation functionals for density-functional theory\nCopyright (C) 2006-2026 M.A.L. Marques, S. Lehtola and contributors.\n\nThis Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. The source code of the distributed, unmodified version is available from https://gitlab.com/libxc/libxc.\n\n${PACK_NOTE}` },
+  { name: 'libcint (Gauss integral kütüphanesi · hesap motorları paketi)', version: '6.2.1', license: 'Apache-2.0', url: 'https://github.com/sunqm/libcint', text: APACHE2('2013-2026 Qiming Sun and contributors') },
+  { name: 'NumPy (hesap motorları paketi)', version: 'conda-forge', license: 'BSD-3-Clause', url: 'https://numpy.org', text: BSD3('2005-2026 NumPy Developers') },
+  { name: 'SciPy (hesap motorları paketi)', version: 'conda-forge', license: 'BSD-3-Clause', url: 'https://scipy.org', text: BSD3('2001-2002 Enthought, Inc.; 2003-2026 SciPy Developers') },
+  { name: 'h5py (hesap motorları paketi)', version: 'conda-forge', license: 'BSD-3-Clause', url: 'https://www.h5py.org', text: BSD3('2008-2026 Andrew Collette and contributors') },
+  { name: 'HDF5 (hesap motorları paketi)', version: '2.2.0', license: 'BSD-3-Clause', url: 'https://www.hdfgroup.org/solutions/hdf5/', text: BSD3('2006-2026 The HDF Group') },
+  { name: 'OpenBLAS (doğrusal cebir · hesap motorları paketi)', version: 'conda-forge', license: 'BSD-3-Clause', url: 'https://www.openblas.net', text: BSD3('2011-2026 The OpenBLAS Project') },
+  { name: 'Python (hesap motorları paketi)', version: '3.12', license: 'PSF-2.0', url: 'https://docs.python.org/3/license.html', text: `Python is distributed under the Python Software Foundation License Version 2.\nCopyright (c) 2001-2026 Python Software Foundation. All rights reserved.\n\nThe full license text is available at https://docs.python.org/3/license.html and in the engine package (LICENSES/).\n\n${PACK_NOTE}` },
+  { name: 'GCC çalışma zamanı kitaplıkları: libgfortran, libgomp (hesap motorları paketi)', version: 'conda-forge', license: 'GPL-3.0-or-later WITH GCC-exception-3.1', url: 'https://gcc.gnu.org/onlinedocs/libstdc++/manual/license.html', text: `The GCC runtime libraries are licensed under the GNU General Public License version 3 with the GCC Runtime Library Exception, version 3.1, which permits their use and redistribution together with independent programs and modules. See https://www.gnu.org/licenses/gcc-exception-3.1.html.\n\n${PACK_NOTE}` },
+];
+
 function main() {
   const seen = new Map();
   const add = (p, group) => {
@@ -133,6 +195,11 @@ function main() {
     url: 'https://github.com/grimme-lab/xtb',
     text: XTB_LGPL_NOTICE,
   }, 'app');
+
+  // Hesap motorları paketi: uygulamayla gelmez, Ayarlar'dan isteğe bağlı indirilir (engines/environment.yml).
+  // Bileşenler ayrı süreçte (Python) çalışır; LGPL bileşenler değiştirilmeden, dinamik bağlı olarak dağıtılır.
+  // Paket kendi LICENSES/ klasöründe her bileşenin lisans dosyasını ve BILESENLER.txt listesini taşır.
+  for (const c of ENGINE_COMPONENTS) add(c, 'app');
 
   // Yerel yapay zekâ asistanı: çıkarım motoru (node-llama-cpp ile gelir) ve indirilen açık ağırlıklı modeller.
   // Modeller kurulumla gelmez; kullanıcı bir kez indirir ya da içe aktarır (electron/ai/catalog.js).

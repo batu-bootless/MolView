@@ -10,7 +10,7 @@ WATER = [['O', 0.0, 0.0, 0.1173], ['H', 0.0, 0.7572, -0.4692], ['H', 0.0, -0.757
 
 
 def run_cli(*args, timeout=600):
-    r = subprocess.run([sys.executable, '-I', DRIVER, *args], capture_output=True, text=True, timeout=timeout, check=False)
+    r = subprocess.run([sys.executable, '-I', DRIVER, *args], capture_output=True, encoding='utf-8', errors='replace', timeout=timeout, check=False)
     return r
 
 

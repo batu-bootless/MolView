@@ -46,7 +46,7 @@ def t_gfn2_tblite():
 
 
 def _run(cmd, cwd, timeout=120):
-    return subprocess.run(cmd, cwd=cwd, env=child_env(1), capture_output=True, text=True, timeout=timeout, check=False)
+    return subprocess.run(cmd, cwd=cwd, env=child_env(1), capture_output=True, encoding='utf-8', errors='replace', timeout=timeout, check=False)
 
 
 def t_gfn2_xtb():

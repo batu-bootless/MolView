@@ -10,6 +10,13 @@ import os
 import shutil
 import sys
 
+# Windows'ta boru çıktısı yerel kod sayfasıyla (cp1252) açılır; Türkçe karakterler için UTF-8'e çevrilir.
+for _s in (sys.stdout, sys.stderr):
+    try:
+        _s.reconfigure(encoding='utf-8', errors='replace')
+    except (AttributeError, ValueError):
+        pass
+
 
 def main(root, dest):
     os.makedirs(dest, exist_ok=True)

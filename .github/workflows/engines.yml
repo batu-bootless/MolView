@@ -51,7 +51,10 @@ jobs:
 
       - name: micromamba (sabit sürüm)
         run: |
-          curl -fsSL --retry 4 -o mm.tar.bz2 \
+          # Kanal adresi önce, API adresi yedek (ikisi de aynı dosyayı verir); geçici 5xx hatalarında yeniden denenir
+          curl -fsSL --retry 6 --retry-all-errors --retry-delay 15 -o mm.tar.bz2 \
+            "https://conda.anaconda.org/conda-forge/${{ matrix.conda }}/micromamba-${MICROMAMBA_VERSION}-0.tar.bz2" \
+          || curl -fsSL --retry 6 --retry-all-errors --retry-delay 15 -o mm.tar.bz2 \
             "https://api.anaconda.org/download/conda-forge/micromamba/${MICROMAMBA_VERSION}/${{ matrix.conda }}/micromamba-${MICROMAMBA_VERSION}-0.tar.bz2"
           python -c "import tarfile; tarfile.open('mm.tar.bz2').extractall('mm')"
           if [ -f mm/Library/bin/micromamba.exe ]; then echo "MM=$PWD/mm/Library/bin/micromamba.exe" >> "$GITHUB_ENV";
@@ -97,7 +100,7 @@ jobs:
           fi
           "$TPY" -I engines/driver/run.py --selftest --full
           "$TPY" -I engines/driver/run.py --capabilities
-          "$TPY" -I -m unittest discover -s engines/tests -v
+          "$TPY" -I -X utf8 -m unittest discover -s engines/tests -v
           UNPACKED=$(du -sk "$T" | cut -f1)
           echo "UNPACKED_KB=$UNPACKED" >> "$GITHUB_ENV"
 

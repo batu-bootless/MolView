@@ -29,6 +29,16 @@ contextBridge.exposeInMainWorld('desktop', {
   info: () => ipcRenderer.invoke('app:info'),
   xtbInfo: () => ipcRenderer.invoke('xtb:info'),
   runXtb: (opts) => ipcRenderer.invoke('xtb:run', opts),
+  engines: {
+    status: () => ipcRenderer.invoke('engines:status'),
+    capabilities: (opts) => ipcRenderer.invoke('engines:capabilities', opts || {}),
+    install: (opts) => ipcRenderer.invoke('engines:install', opts || {}),
+    cancel: () => ipcRenderer.invoke('engines:cancel'),
+    uninstall: () => ipcRenderer.invoke('engines:uninstall'),
+    openDir: () => ipcRenderer.invoke('engines:open-dir'),
+    chooseTemp: () => ipcRenderer.invoke('engines:choose-temp'),
+    onProgress: (cb) => subscribe('engines:progress', cb),
+  },
   onMenu: (cb) => subscribe('menu', cb),
   menuBar: {
     get: () => ipcRenderer.invoke('menu:bar'),

@@ -4857,7 +4857,7 @@
 
   /* ---------- Ayarlar ---------- */
   const SETTINGS_KEY = 'molview.settings';
-  const SETTINGS_DEFAULTS = { language: 'tr', smallRep: 'ballstick', macroRep: 'cartoon', background: '#ffffff', showH: true, startup: 'Kafein', online: true, checkUpdates: true, xl: true, compName: '', compAddr: '', compPhone: '', compEmail: '', compEmergency: '114', compLogo: '', workspaceDir: '', workspaceOnStart: true, docPattern: 'MV-{YYYY}-{NNNN}', userName: '' };
+  const SETTINGS_DEFAULTS = { language: 'tr', smallRep: 'ballstick', macroRep: 'cartoon', background: '#ffffff', showH: true, startup: 'Kafein', online: true, checkUpdates: true, xl: true, compName: '', compAddr: '', compPhone: '', compEmail: '', compEmergency: '114', compLogo: '', workspaceDir: '', workspaceOnStart: true, docPattern: 'MV-{YYYY}-{NNNN}', userName: '', qmThreads: 0, qmMemMB: 0, qmJobs: 1, qmTempDir: '' };
   let settings = { ...SETTINGS_DEFAULTS };
   const settingsDialog = $('#settings-dialog');
   const settingsForm = $('#settings-form');
@@ -4897,6 +4897,7 @@
     }
     pendingLogo = null;
     showLogo(settings.compLogo || '');
+    if (M3D.EnginesUI) M3D.EnginesUI.fill(settings);
     if (!settingsDialog.open) settingsDialog.showModal();
   }
   function showLogo(url) {
@@ -4930,6 +4931,7 @@
       patch[el.name] = el.type === 'checkbox' ? el.checked : el.value.trim();
     }
     if (pendingLogo !== null) patch.compLogo = pendingLogo;
+    if (M3D.EnginesUI) M3D.EnginesUI.collect(patch);
     try {
       if (desktop && desktop.setSettings) settings = { ...SETTINGS_DEFAULTS, ...(await desktop.setSettings(patch)) };
       else {
@@ -4944,6 +4946,17 @@
     if (!applySettings()) return;
     if (settings.xl && !M3D.XL) loadXL();
     toast(!settings.xl && M3D.XL ? 'Ayarlar kaydedildi. Genişletilmiş kütüphane uygulama yeniden açılınca kapanır.' : 'Ayarlar kaydedildi.');
+  }
+
+  // Hesap motorları: kurulum bitince hızlı kuantum kartı (Mac'te paket kurulunca görünür) yeniden denetlenir
+  if (M3D.EnginesUI) {
+    M3D.EnginesUI.init({
+      toast,
+      onChange: async () => {
+        if (M3D.QM) await M3D.QM.init().catch(() => {});
+        if (current && current.entry) renderInfo();
+      },
+    });
   }
 
   $('#open-settings').addEventListener('click', openSettings);

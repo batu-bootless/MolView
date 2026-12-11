@@ -21,26 +21,56 @@ function distDir(app) {
   return path.join(__dirname, '..', 'vendor', 'xtb', PLAT);
 }
 
+// Paketle gelen ikili (Windows/Linux) — yoksa Ayarlar'dan kurulan hesap motoru paketindeki ikili (Mac dahil)
+function bundled(app) {
+  if (PLAT === 'mac') return null; // Mac'te uygulamayla ikili gelmez
+  const d = distDir(app);
+  const bin = path.join(d, 'bin', WIN ? 'xtb.exe' : 'xtb');
+  try {
+    if (!fs.existsSync(bin)) return null;
+  } catch {
+    return null;
+  }
+  return { bin, share: path.join(d, 'share', 'xtb'), libs: WIN ? [path.join(d, 'bin'), path.join(d, 'lib')] : [path.join(d, 'lib'), path.join(d, 'lib64')], source: 'bundled' };
+}
+
+function fromPack() {
+  let m = null;
+  try {
+    m = require('./engines').getManager();
+  } catch {
+    m = null;
+  }
+  if (!m) return null;
+  const bin = m.binary('xtb');
+  if (!bin) return null;
+  const root = path.dirname(path.dirname(bin));
+  const libs = WIN ? [path.dirname(bin), path.join(root, 'bin'), path.dirname(root)] : [path.join(root, 'lib')];
+  return { bin, share: m.shareDir('xtb') || path.join(root, 'share', 'xtb'), libs, source: 'pack' };
+}
+
+function resolveXtb(app) {
+  return bundled(app) || fromPack();
+}
+
 function binPath(app) {
-  return path.join(distDir(app), 'bin', WIN ? 'xtb.exe' : 'xtb');
+  const r = resolveXtb(app);
+  return r ? r.bin : path.join(distDir(app), 'bin', WIN ? 'xtb.exe' : 'xtb');
 }
 
 function available(app) {
-  if (PLAT === 'mac') return false; // şimdilik Mac ikilisi paketlenmiyor
-  try {
-    return fs.existsSync(binPath(app));
-  } catch {
-    return false;
-  }
+  return !!resolveXtb(app);
 }
 
 function childEnv(app) {
-  const d = distDir(app);
-  const env = { ...process.env, XTBPATH: path.join(d, 'share', 'xtb'), OMP_NUM_THREADS: '2', MKL_NUM_THREADS: '2', OMP_STACKSIZE: '1G' };
+  const r = resolveXtb(app) || { share: path.join(distDir(app), 'share', 'xtb'), libs: [] };
+  const env = { ...process.env, XTBPATH: r.share, OMP_NUM_THREADS: '2', MKL_NUM_THREADS: '2', OPENBLAS_NUM_THREADS: '2', OMP_STACKSIZE: '1G' };
+  delete env.PYTHONPATH;
+  delete env.PYTHONHOME;
   if (WIN) {
-    env.PATH = `${path.join(d, 'bin')};${path.join(d, 'lib')};${env.PATH || ''}`;
-  } else {
-    env.LD_LIBRARY_PATH = `${path.join(d, 'lib')}:${path.join(d, 'lib64')}:${env.LD_LIBRARY_PATH || ''}`;
+    env.PATH = `${r.libs.join(';')};${env.PATH || ''}`;
+  } else if (PLAT === 'linux') {
+    env.LD_LIBRARY_PATH = `${r.libs.join(':')}:${env.LD_LIBRARY_PATH || ''}`;
   }
   return env;
 }
@@ -140,7 +170,7 @@ function exec(bin, args, { cwd, env, timeoutMs }) {
 }
 
 function register(ipcMain, app) {
-  ipcMain.handle('xtb:info', () => ({ available: available(app), platform: PLAT, maxAtoms: MAX_ATOMS }));
+  ipcMain.handle('xtb:info', () => { const r = resolveXtb(app); return { available: !!r, source: r ? r.source : null, platform: PLAT, maxAtoms: MAX_ATOMS }; });
   ipcMain.handle('xtb:run', async (_e, opts) => {
     try {
       return await run(app, opts);
@@ -150,4 +180,4 @@ function register(ipcMain, app) {
   });
 }
 
-module.exports = { register, available, run };
+module.exports = { register, available, run, resolveXtb, bundled, fromPack, childEnv };

@@ -229,6 +229,10 @@ const SETTINGS_DEFAULTS = {
   aiMode: 'hizli', // 'hizli' | 'derin' (derin düşünme)
   aiBackend: 'yerel', // 'yerel' (internetsiz, bu bilgisayarda) | 'internet' (ücretsiz bulut model kataloğu, kullanıcının anahtarıyla)
   aiModelsDir: '', // boş: kurulum sürücüsü (C: dışına kurulumda) ya da userData/models
+  qmThreads: 0, // hesap iş parçacığı (0: kendiliğinden, çekirdek − 1, en çok 8)
+  qmMemMB: 0, // hesap bellek sınırı MB (0: kendiliğinden, RAM'in yarısı, en çok 32 GB)
+  qmJobs: 1, // aynı anda çalışan hesap sayısı (1–4)
+  qmTempDir: '', // boş: hesap klasörü içinde
 };
 const SETTINGS_FILE = () => path.join(app.getPath('userData'), 'settings.json');
 let settings = { ...SETTINGS_DEFAULTS };
@@ -252,6 +256,9 @@ async function saveSettings(patch) {
   if (!['', 'cokhizli', 'hafif', 'dengeli', 'guclu'].includes(next.aiTier)) next.aiTier = '';
   if (!['hizli', 'derin'].includes(next.aiMode)) next.aiMode = 'hizli';
   if (!['yerel', 'internet'].includes(next.aiBackend)) next.aiBackend = 'yerel';
+  next.qmThreads = Math.max(0, Math.min(256, Math.floor(next.qmThreads) || 0));
+  next.qmMemMB = Math.max(0, Math.min(4 * 1024 * 1024, Math.floor(next.qmMemMB) || 0));
+  next.qmJobs = Math.max(1, Math.min(4, Math.floor(next.qmJobs) || 1));
   const langChanged = next.language !== settings.language;
   settings = next;
   await fs.mkdir(path.dirname(SETTINGS_FILE()), { recursive: true });
@@ -865,7 +872,10 @@ ipcMain.handle('workspace:import', async (_e, folder) => {
   return { count };
 });
 
-// Yarı-ampirik kuantum hesap (xtb) köprüsü
+// Hesap motorları (isteğe bağlı indirilen kuantum kimya paketi)
+require('./engines').register({ ipcMain, app, net, dialog, shell, getWin: () => win, getSettings: () => settings, log });
+
+// Yarı-ampirik kuantum hesap (xtb) köprüsü — paketle gelen ikili yoksa motor paketindeki kullanılır
 require('./xtb').register(ipcMain, app);
 
 // Laboratuvar protokolleri (userData/protokoller.json)

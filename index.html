@@ -595,6 +595,42 @@
       <span class="pa-note">{YYYY} yıl, {YY} kısa yıl, {NNNN} sıra numarası (N sayısı kadar hane). Yeni projelere otomatik verilir.</span>
     </div>
     <label class="pa-field">Adınız soyadınız <span class="muted">(raporlarda "Hazırlayan")</span><input name="userName" type="text" spellcheck="false" autocomplete="name"></label>
+    <details class="settings-company settings-engines" id="eng-settings" hidden>
+      <summary>Hesap motorları <span class="muted" id="eng-summary-state"></span></summary>
+      <p class="pa-note">Kuantum kimya hesapları (geometri iyileştirme, titreşim, orbitaller, spektrumlar) için gereken motor paketi bir kez indirilir ve bu bilgisayarda çalışır. Hesaplar internete gönderilmez.</p>
+      <div class="eng-status" id="eng-status" role="status" aria-live="polite"></div>
+      <div class="eng-progress" id="eng-progress" hidden>
+        <div class="eng-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-label="Kurulum ilerlemesi"><span id="eng-bar-fill"></span></div>
+        <div class="eng-progress-text" id="eng-progress-text"></div>
+      </div>
+      <div class="eng-actions">
+        <button type="button" class="btn primary small" id="eng-install">Kur</button>
+        <button type="button" class="btn ghost small" id="eng-file" title="İnternete bağlı olmayan bilgisayarlar için: başka bir yerden getirilen paket dosyasından kurar">Paket dosyasından kur…</button>
+        <button type="button" class="btn ghost small" id="eng-cancel" hidden>Durdur</button>
+        <button type="button" class="btn ghost small" id="eng-open" hidden>Klasörü aç</button>
+        <button type="button" class="btn ghost small danger" id="eng-remove" hidden>Kaldır</button>
+      </div>
+      <div class="eng-confirm" id="eng-confirm" hidden>
+        <span>Hesap motorları bu bilgisayardan kaldırılsın mı? Hesap sonuçlarınız silinmez.</span>
+        <button type="button" class="btn ghost small danger" id="eng-remove-yes">Kaldır</button>
+        <button type="button" class="btn ghost small" id="eng-remove-no">Vazgeç</button>
+      </div>
+      <div class="field-row eng-res">
+        <label class="pa-field">İş parçacığı<input name="qmThreads" type="text" inputmode="numeric" id="eng-threads" spellcheck="false" autocomplete="off"></label>
+        <label class="pa-field">Bellek sınırı (GB)<input name="qmMemGB" type="text" inputmode="decimal" id="eng-mem" spellcheck="false" autocomplete="off"></label>
+        <label class="pa-field">Aynı anda hesap
+          <select name="qmJobs"><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option></select>
+        </label>
+      </div>
+      <span class="pa-note" id="eng-res-note">0 bırakılırsa kendiliğinden seçilir.</span>
+      <div class="pa-field"><span>Geçici dosya klasörü</span>
+        <div class="ws-folder-row">
+          <input name="qmTempDir" id="eng-temp" type="text" readonly spellcheck="false" placeholder="Hesap klasörü içinde (varsayılan)" aria-label="Geçici dosya klasörü">
+          <button type="button" class="btn ghost small" id="eng-temp-change">Seç…</button>
+          <button type="button" class="btn ghost small" id="eng-temp-clear">Varsayılan</button>
+        </div>
+      </div>
+    </details>
     <details class="settings-company">
       <summary>Şirket bilgileri <span class="muted">(rapor ve GBF taslaklarında kullanılır)</span></summary>
       <label class="pa-field">Şirket adı<input name="compName" type="text" spellcheck="false"></label>
@@ -1016,6 +1052,7 @@
 <script src="js/formula2d.js"></script>
 <script src="js/draw.js"></script>
 <script src="js/qm.js"></script>
+<script src="js/engines-ui.js"></script>
 <script src="js/cod.js"></script>
 <script src="js/mixture.js"></script>
 <script src="js/activity.js"></script>
