@@ -1,0 +1,110 @@
+"""İş yürütücüsü: job.json'u okur, doğrular, adımları sırayla çalıştırır, result.json yazar.
+
+Adım türleri molview_qm.tasks altındaki modüllerce kaydedilir (TASKS sözlüğü). Bir adım
+'level': '@prev' ile önceki adımın düzeyini ve son geometrisini devralır (çok adımlı iş).
+"""
+import json
+import os
+import time
+
+from . import DRIVER_VERSION, progress
+from .errors import QMError
+from .geom import Molecule
+
+TASKS = {}  # tür → işlev(ctx, step, mol) → (step_result, mol)
+
+
+def task(name):
+    def deco(fn):
+        TASKS[name] = fn
+        return fn
+    return deco
+
+
+def _load_tasks():
+    # Görev modülleri kendini @task ile kaydeder; eksik modül o türü "desteklenmiyor" yapar
+    import importlib
+    import pkgutil
+    pkg = importlib.import_module('molview_qm.tasks')
+    for m in pkgutil.iter_modules(pkg.__path__):
+        importlib.import_module(f'molview_qm.tasks.{m.name}')
+
+
+class Context:
+    def __init__(self, workdir, job):
+        self.workdir = workdir
+        self.job = job
+        res = job.get('resources') or {}
+        self.threads = max(1, int(res.get('threads') or 1))
+        self.mem_mb = max(500, int(res.get('memMB') or 2000))
+
+    def path(self, name):
+        p = os.path.abspath(os.path.join(self.workdir, name))
+        if not p.startswith(os.path.abspath(self.workdir) + os.sep):
+            raise QMError('E_INPUT', 'Geçersiz dosya adı')
+        return p
+
+
+def _apply_resources(ctx):
+    t = str(ctx.threads)
+    for k in ('OMP_NUM_THREADS', 'OPENBLAS_NUM_THREADS', 'MKL_NUM_THREADS'):
+        os.environ[k] = t
+    os.environ['PYSCF_MAX_MEMORY'] = str(ctx.mem_mb)
+    os.environ.setdefault('PYSCF_TMPDIR', ctx.workdir)
+    try:
+        from pyscf import lib
+        lib.num_threads(ctx.threads)
+    except Exception:  # noqa: BLE001 — pyscf'siz yöntemler için önemsiz
+        pass
+
+
+def run_job(job_path):
+    job_path = os.path.abspath(job_path)
+    workdir = os.path.dirname(job_path)
+    try:
+        with open(job_path, encoding='utf-8') as f:
+            job = json.load(f)
+    except (OSError, ValueError) as e:
+        raise QMError('E_INPUT', 'İş dosyası okunamadı', detail=e) from e
+    if job.get('schema') != 1:
+        raise QMError('E_INPUT', 'Desteklenmeyen iş dosyası sürümü')
+    steps = job.get('steps') or []
+    if not steps:
+        raise QMError('E_INPUT', 'İşte adım yok')
+    mol = Molecule.from_job(job.get('molecule') or {})
+    ctx = Context(workdir, job)
+    _apply_resources(ctx)
+    _load_tasks()
+
+    t0 = time.time()
+    results = []
+    prev_level = None
+    for i, step in enumerate(steps):
+        typ = step.get('type')
+        if typ not in TASKS:
+            raise QMError('E_UNSUP', f'Bu sürümde desteklenmeyen iş türü: {typ}')
+        if step.get('level') == '@prev':
+            step = dict(step, level=prev_level)
+        progress.emit('start', step=i, nsteps=len(steps), type=typ)
+        res, mol = TASKS[typ](ctx, step, mol)
+        res['type'] = typ
+        results.append(res)
+        prev_level = step.get('level')
+        progress.emit('done', step=i, ok=True)
+
+    out = {
+        'schema': 1, 'ok': True, 'driver': DRIVER_VERSION,
+        'steps': results,
+        'timing_s': round(time.time() - t0, 2),
+    }
+    try:
+        from .capabilities import report
+        cap = report()
+        out['engine'] = {'pack': cap.get('pack'), 'versions': cap.get('versions')}
+    except Exception:  # noqa: BLE001
+        pass
+    tmp = ctx.path('result.json.tmp')
+    with open(tmp, 'w', encoding='utf-8') as f:
+        json.dump(out, f, ensure_ascii=False, indent=1)
+    os.replace(tmp, ctx.path('result.json'))
+    return out

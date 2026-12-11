@@ -1,0 +1,183 @@
+# Hesap motoru paketi: engines/environment.yml'deki bileşenleri her platform için kurar, budar,
+# conda-pack ile tek arşive çevirir, arşivi başka bir klasöre açıp öz sınamayı ve sürücü
+# testlerini çalıştırır. Paket sürümü (engines/PACK_VERSION) yeniyse "motor-N" ön sürümüne
+# yükler ve engines/manifest.json'u günceller.
+# Ön sürüm ve "latest değil": uygulamanın güncelleme denetimi (releases/latest) bu sürümü görmez.
+name: Hesap motorları paketi
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - engines/environment.yml
+      - engines/prune.txt
+      - engines/PACK_VERSION
+      - engines/tools/**
+      - .github/workflows/engines.yml
+
+permissions:
+  contents: write
+
+concurrency:
+  group: engines
+  cancel-in-progress: false
+
+env:
+  MICROMAMBA_VERSION: 2.10.0
+  PROPS_COMMIT: 4eee5a430fb47eca5962f36fdcaf75c2b87e7ede
+
+jobs:
+  build:
+    name: Paket (${{ matrix.plat }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { plat: linux-x64, os: ubuntu-latest, conda: linux-64 }
+          - { plat: win-x64, os: windows-latest, conda: win-64 }
+          - { plat: mac-arm64, os: macos-latest, conda: osx-arm64 }
+          - { plat: mac-x64, os: macos-15-intel, conda: osx-64 }
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Paket sürümü
+        run: echo "PACK=$(tr -d '[:space:]' < engines/PACK_VERSION)" >> "$GITHUB_ENV"
+
+      - name: micromamba (sabit sürüm)
+        run: |
+          curl -fsSL --retry 4 -o mm.tar.bz2 \
+            "https://api.anaconda.org/download/conda-forge/micromamba/${MICROMAMBA_VERSION}/${{ matrix.conda }}/micromamba-${MICROMAMBA_VERSION}-0.tar.bz2"
+          python -c "import tarfile; tarfile.open('mm.tar.bz2').extractall('mm')"
+          if [ -f mm/Library/bin/micromamba.exe ]; then echo "MM=$PWD/mm/Library/bin/micromamba.exe" >> "$GITHUB_ENV";
+          else echo "MM=$PWD/mm/bin/micromamba" >> "$GITHUB_ENV"; fi
+
+      - name: Ortamı kur
+        env:
+          MAMBA_ROOT_PREFIX: ${{ runner.temp }}/mamba
+        run: |
+          ENV_DIR="$RUNNER_TEMP/env"
+          "$MM" create -y -q -p "$ENV_DIR" --platform ${{ matrix.conda }} -f engines/environment.yml
+          if [ -f "$ENV_DIR/python.exe" ]; then PY="$ENV_DIR/python.exe"; else PY="$ENV_DIR/bin/python"; fi
+          echo "ENV_DIR=$ENV_DIR" >> "$GITHUB_ENV"
+          echo "PY=$PY" >> "$GITHUB_ENV"
+          "$PY" -m pip install -q --no-deps --no-build-isolation "git+https://github.com/pyscf/properties@${PROPS_COMMIT}"
+
+      - name: Paket bilgisi ve budama
+        run: |
+          "$PY" -I -c "import json,datetime,sys; json.dump({'packVersion': int(sys.argv[1]), 'platform': sys.argv[2], 'built': datetime.datetime.now(datetime.timezone.utc).isoformat(timespec='seconds'), 'commit': sys.argv[3]}, open(sys.argv[4], 'w'))" \
+            "$PACK" "${{ matrix.plat }}" "$GITHUB_SHA" "$ENV_DIR/molview-pack.json"
+          "$PY" -I engines/tools/pack_prune.py "$ENV_DIR" engines/prune.txt
+          mkdir -p "$ENV_DIR/LICENSES"
+          "$PY" -I engines/tools/collect_licenses.py "$ENV_DIR" "$ENV_DIR/LICENSES"
+
+      - name: Arşivle (conda-pack)
+        run: |
+          OUT="molview-motor-${PACK}-${{ matrix.plat }}.tar.gz"
+          "$PY" -c "import sys; from conda_pack.cli import main; sys.argv=['conda-pack','-p',sys.argv[1],'-o',sys.argv[2],'--ignore-missing-files','--compress-level','9','-j','-1','-q']; main()" "$ENV_DIR" "$OUT"
+          echo "OUT=$OUT" >> "$GITHUB_ENV"
+          ls -la "$OUT"
+
+      - name: Başka klasöre aç ve sına
+        run: |
+          T="$RUNNER_TEMP/sina"
+          mkdir -p "$T"
+          tar -xzf "$OUT" -C "$T"
+          if [ -f "$T/python.exe" ]; then
+            TPY="$T/python.exe"
+            [ -f "$T/Scripts/conda-unpack.exe" ] && "$T/Scripts/conda-unpack.exe" || true
+          else
+            TPY="$T/bin/python"
+            [ -f "$T/bin/conda-unpack" ] && "$TPY" "$T/bin/conda-unpack" || true
+          fi
+          "$TPY" -I engines/driver/run.py --selftest --full
+          "$TPY" -I engines/driver/run.py --capabilities
+          "$TPY" -I -m unittest discover -s engines/tests -v
+          UNPACKED=$(du -sk "$T" | cut -f1)
+          echo "UNPACKED_KB=$UNPACKED" >> "$GITHUB_ENV"
+
+      - name: Özet
+        run: |
+          SHA=$("$PY" -I -c "import hashlib,sys; h=hashlib.sha256(); f=open(sys.argv[1],'rb'); [h.update(c) for c in iter(lambda: f.read(1<<20), b'')]; print(h.hexdigest())" "$OUT")
+          SIZE=$("$PY" -I -c "import os,sys; print(os.path.getsize(sys.argv[1]))" "$OUT")
+          printf '{"plat":"%s","file":"%s","sha256":"%s","size":%s,"unpacked":%s}\n' "${{ matrix.plat }}" "$OUT" "$SHA" "$SIZE" "$((UNPACKED_KB*1024))" > "meta-${{ matrix.plat }}.json"
+          cat "meta-${{ matrix.plat }}.json"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: motor-${{ matrix.plat }}
+          path: |
+            ${{ env.OUT }}
+            meta-${{ matrix.plat }}.json
+          retention-days: 7
+          compression-level: 0
+
+  release:
+    name: Ön sürüm (motor-N) ve manifest
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Sürüm var mı?
+        id: chk
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          PACK=$(tr -d '[:space:]' < engines/PACK_VERSION)
+          echo "pack=$PACK" >> "$GITHUB_OUTPUT"
+          if gh api "repos/${{ github.repository }}/releases/tags/motor-$PACK" >/dev/null 2>&1; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"; echo "motor-$PACK zaten var: yükleme atlanıyor"
+          else echo "exists=false" >> "$GITHUB_OUTPUT"; fi
+
+      - uses: actions/download-artifact@v4
+        if: steps.chk.outputs.exists == 'false'
+        with:
+          path: art
+          merge-multiple: true
+
+      - name: Ön sürümü oluştur ve yükle
+        if: steps.chk.outputs.exists == 'false'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PACK: ${{ steps.chk.outputs.pack }}
+        run: |
+          cd art
+          sha256sum molview-motor-*.tar.gz > SHA256SUMS
+          gh release create "motor-$PACK" --repo "${{ github.repository }}" --prerelease --latest=false \
+            --title "Hesap motorları $PACK" \
+            --notes "MolView hesap motoru paketi $PACK. Uygulama içinden (Ayarlar › Hesap motorları) indirilir; internetsiz bilgisayarlarda 'Paket dosyasından kur' ile bu dosyalar elle kurulabilir. Lisanslar paketin LICENSES klasöründedir." \
+            molview-motor-*.tar.gz SHA256SUMS
+
+      - name: Manifesti güncelle
+        if: steps.chk.outputs.exists == 'false'
+        env:
+          PACK: ${{ steps.chk.outputs.pack }}
+        run: |
+          python3 - <<'PY'
+          import glob, json, os
+          pack = int(os.environ['PACK'])
+          repo = os.environ['GITHUB_REPOSITORY']
+          assets = {}
+          for p in sorted(glob.glob('art/meta-*.json')):
+              m = json.load(open(p))
+              assets[m['plat']] = {
+                  'file': m['file'],
+                  'url': f"https://github.com/{repo}/releases/download/motor-{pack}/{m['file']}",
+                  'sha256': m['sha256'], 'size': m['size'], 'unpacked': m['unpacked'],
+              }
+          man = {'packVersion': pack, 'minPack': pack, 'driver': 1, 'assets': assets}
+          json.dump(man, open('engines/manifest.json', 'w'), indent=2)
+          open('engines/manifest.json', 'a').write('\n')
+          PY
+          cat engines/manifest.json
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add engines/manifest.json
+          git commit -m "Hesap motoru paketi ${PACK}: manifest [skip ci]"
+          for i in 1 2 3 4; do git pull --rebase origin main && git push origin HEAD:main && break || sleep $((i*5)); done

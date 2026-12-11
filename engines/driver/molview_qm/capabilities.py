@@ -1,0 +1,61 @@
+"""Yetenek raporu: pakette hangi motorlar, yöntemler ve sürümler var.
+
+Arayüz yalnızca burada "var" görünenleri sunar (bir bileşen bir platformda çalışmazsa
+CI'daki selftest bunu yakalar ve ilgili yöntem burada görünmez).
+"""
+import importlib
+import platform
+import sys
+
+from . import DRIVER_VERSION
+from .paths import bin_path, pack_info
+
+
+def _ver(mod):
+    try:
+        m = importlib.import_module(mod)
+        return getattr(m, '__version__', None) or 'var'
+    except Exception:  # noqa: BLE001 — eksik modül "yok" demektir
+        return None
+
+
+def report():
+    versions = {
+        'python': platform.python_version(),
+        'numpy': _ver('numpy'),
+        'scipy': _ver('scipy'),
+        'pyscf': _ver('pyscf'),
+        'geometric': _ver('geometric'),
+        'tblite': _ver('tblite'),
+        'dftd3': _ver('dftd3'),
+        'dftd4': _ver('dftd4'),
+        'basis_set_exchange': _ver('basis_set_exchange'),
+        'pyscf_properties': None,
+    }
+    try:
+        importlib.import_module('pyscf.prop')
+        versions['pyscf_properties'] = 'var'
+    except Exception:  # noqa: BLE001
+        pass
+    bins = {'xtb': bool(bin_path('xtb')), 'mopac': bool(bin_path('mopac'))}
+
+    methods = []
+    if versions['tblite']:
+        methods += ['gfn2', 'gfn1']
+    if bins['xtb']:
+        methods += ['gfnff'] + ([] if versions['tblite'] else ['gfn2', 'gfn1'])
+    if bins['mopac']:
+        methods += ['pm7', 'pm6', 'pm6-d3h4', 'am1', 'pm3', 'rm1']
+    if versions['pyscf']:
+        methods += ['hf', 'dft']
+    disp = [d for d, ok in (('d3zero', versions['dftd3']), ('d3bj', versions['dftd3']), ('d4', versions['dftd4'])) if ok]
+    return {
+        'driver': DRIVER_VERSION,
+        'pack': pack_info(),
+        'platform': {'system': platform.system(), 'machine': platform.machine(), 'python': sys.version.split()[0]},
+        'versions': versions,
+        'binaries': bins,
+        'methods': methods,
+        'dispersion': disp,
+        'jobs': [],  # F2'den itibaren iş türleri burada listelenir
+    }

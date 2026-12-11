@@ -12,3 +12,7 @@ vendor/node/
 editor/node_modules/
 vendor/licenses.json
 electron/ai/default-key.json
+
+# Python
+__pycache__/
+*.pyc
