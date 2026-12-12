@@ -27,7 +27,7 @@
     { key: 'hirshfeld', label: 'Hirshfeld', note: 'Serbest atom yoğunluklarıyla paylaşım; küçük değerler verir' },
     { key: 'cm5', label: 'CM5', note: 'Hirshfeld + deneysel dipollere uydurulmuş düzeltme' },
     { key: 'npa', label: 'NPA', note: 'Doğal nüfus analizi (doğal atom orbitalleri)' },
-    { key: 'iao', label: 'IAO', note: 'Kendiliğinden atomik orbitallerle nüfus' },
+    { key: 'iao', label: 'IAO', note: 'İçsel atom orbitalleriyle nüfus' },
     { key: 'mk', label: 'MK', note: 'Merz–Kollman noktalarında ESP uydurma' },
     { key: 'chelpg', label: 'CHelpG', note: 'Düzenli ızgarada ESP uydurma' },
     { key: 'resp', label: 'RESP', note: 'Kısıtlı ESP uydurma (kuvvet alanı yükleri)' },
@@ -1056,7 +1056,7 @@
       if (ib.lonePairs.length) box.append(h('p', {}, h('b', { text: 'Yalın çiftler: ' }), ib.lonePairs.map((l) => `${l.label} ${fmt(l.n, 0)}`).join(' · ')));
       if (ib.multi.length) box.append(h('p', { class: 'muted' }, h('b', { text: 'Çok merkezli orbitaller: ' }), ib.multi.map((m) => m.atoms.join('–')).join(' · ')));
       if (ib.truncated) box.append(h('p', { class: 'calc-note muted', text: 'Liste kısaltıldı (çok sayıda orbital).' }));
-      box.append(h('p', { class: 'calc-note muted', text: 'Kendiliğinden bağ orbitalleri (IBO) dolu orbitallerin yerelleştirilmesiyle bulunur; iki merkezli olanlar bağ, tek merkezli olanlar yalın çifttir. Kutuplanma birinci atomun elektron payıdır.' }));
+      box.append(h('p', { class: 'calc-note muted', text: 'İçsel bağ orbitalleri (IBO) dolu orbitallerin yerelleştirilmesiyle bulunur; iki merkezli olanlar bağ, tek merkezli olanlar yalın çifttir. Kutuplanma birinci atomun elektron payıdır.' }));
     }
     // H-bağları
     const hb = hbonds(ed.atoms);

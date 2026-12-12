@@ -1379,6 +1379,37 @@
       throw new Error(`Bilinmeyen blok: ${kind}`);
     }
 
+    /** Rapor › Ekle › Hesap: açık ya da son biten hesaptan orbital görüntüsü / yük tablosu. */
+    async function reportElecBlock(kind) {
+      const fits = (r) => {
+        const ed = r && r.state && r.state.status === 'done' ? EL().extractElec(r) : null;
+        return !!(ed && (kind === 'charges' ? ed.hasCharges : ed.hasOrbitals));
+      };
+      let rec = results.current();
+      if (!fits(rec)) {
+        rec = null;
+        if (qm) {
+          const done = [...rows.values()].filter((r) => r.status === 'done').sort((a, b) => String(b.finishedAt).localeCompare(String(a.finishedAt))).slice(0, 12);
+          for (const d of done) {
+            const r = await qm.get(d.id).catch(() => null);
+            if (fits(r)) { rec = r; break; }
+          }
+        }
+      }
+      if (!rec) throw new Error(kind === 'charges' ? 'Atom yükleri olan tamamlanmış bir hesap yok.' : 'Orbital enerjileri olan tamamlanmış bir hesap yok.');
+      if (kind === 'charges') return EL().chargesBlock(rec);
+      if (kind !== 'orbital') throw new Error(`Bilinmeyen blok: ${kind}`);
+      // Hesap ekranında bu hesabın bir orbital yüzeyi gösteriliyorsa görüntüsüyle; yoksa yalnız HOMO enerjisiyle
+      const cur = results.current();
+      const es = cur && cur.state && cur.state.id === rec.state.id ? results.elecState() : null;
+      const shown = es ? [...es.surf.shown.values()].filter((x) => x.visible && x.kind === 'orbital' && EL().indexOfItem(EL().extractElec(rec).sets, x.item)) : [];
+      const pick = shown.find((x) => x.item === (es && es.selected)) || shown[0];
+      if (!pick) return EL().orbitalBlock(rec, { item: (es && es.selected) || 'homo' });
+      if (vib.active) vib.stop();
+      scene.apply();
+      return EL().orbitalBlock(rec, { item: pick.item, iso: pick.iso, pngDataUrl: scene.pngURI() });
+    }
+
     /* ---------- Gönderme ---------- */
     async function submit({ force = false } = {}) {
       const val = check();
@@ -1846,6 +1877,7 @@
       loadSetup,
       reportBlock: reportBlockForCurrent,
       reportFreqBlock,
+      reportElecBlock,
       reportBlockFor: reportBlock,
       projectRecord,
       setProjectRecords(list) { projectRecs = Array.isArray(list) ? list.filter((p) => p && typeof p.id === 'string') : []; renderStrip(); },
@@ -1880,6 +1912,7 @@
       displace: (rec, o) => displaceAndRun(rec, o),
       scene: () => scene.state(),
       showOrbital: (item) => results.showOrbital(item),
+      setMolecule: (m, o) => { setMolecule(m, o || {}); return { natoms: mol.atoms.length, charge: mol.charge, mult: mol.mult }; },
       openReaction: (rec) => openReaction(rec || results.current()),
       go,
       togglePlay,

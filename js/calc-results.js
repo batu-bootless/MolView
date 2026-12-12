@@ -151,7 +151,7 @@
     }
     const stabStep = [...((rec.result && rec.result.steps) || [])].reverse().find((x) => x && x.stability);
     const stab = stabStep && E() ? E().stabilityText(stabStep.stability) : null;
-    if (stab) out.push({ key: 'stab', label: 'SCF kararlılığı', value: stab.switched ? 'geçildi' : stab.ok ? 'kararlı' : 'kararsız', kind: 'text', detail: stab.msg, warn: !stab.ok });
+    if (stab) out.push({ key: 'stab', label: 'SCF kararlılığı', value: stab.switched ? 'kararlı çözüme geçildi' : stab.ok ? 'kararlı' : 'kararsız', kind: 'text', detail: stab.msg, warn: !stab.ok });
     const pz = [...((rec.result && rec.result.steps) || [])].reverse().find((x) => x && x.polarizability && x.polarizability.alpha);
     if (pz) out.push({ key: 'alpha', label: 'Ortalama kutuplanabilirlik ⟨α⟩', value: pz.polarizability.alpha.iso_au, unit: 'au', kind: 'plain', digits: 3, detail: `${fmtS(pz.polarizability.alpha.iso_ang3, 4)} Å³` });
     const fq = stepOf(rec.result, 'freq');

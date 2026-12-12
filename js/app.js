@@ -3193,7 +3193,7 @@
       },
 
       // Hesap ekranı: Mol kurulumu doldurur; başlatma yalnızca kullanıcı isteyince (hesap_baslat)
-      async hesap_kur({ is_turu, yontem, fonksiyonel, temel_set, dispersiyon, yuk, cokluk, sablon, cozucu, cozucu_modeli, sicaklik } = {}) {
+      async hesap_kur({ is_turu, yontem, fonksiyonel, temel_set, dispersiyon, yuk, cokluk, sablon, cozucu, cozucu_modeli, sicaklik, ozellikler, hacim_verisi } = {}) {
         const ctl = M3D.calcCtl;
         const D = M3D.CalcData;
         if (!ctl || !D) return { hata: 'Hesap ekranı bu sürümde yüklenemedi.' };
@@ -3209,8 +3209,10 @@
           const withFreq = /(frek|freq|termo|titres)/.test(k);
           const jt = /^(sp|teknokta|tekno?ktaenerji|enerji|singlepoint)/.test(k) ? 'sp'
             : /^(opt|iyilestir|optimiz|geometri)/.test(k) ? (withFreq ? 'optfreq' : 'opt')
-              : withFreq ? 'freq' : null;
-          if (!jt) return { hata: 'İş türü "tek nokta", "iyileştirme", "iyileştirme + frekans" ya da "frekans" olmalı.' };
+              : /^(kutup|polar|alfa|alpha|hiperkutup)/.test(k) ? 'polar'
+                : /^(kararl|stab|scfkararl)/.test(k) ? 'stable'
+                  : withFreq ? 'freq' : null;
+          if (!jt) return { hata: 'İş türü "tek nokta", "iyileştirme", "iyileştirme + frekans", "frekans", "kutuplanabilirlik" ya da "kararlılık" olmalı.' };
           patch.jobType = jt;
         }
         let xcFromMethod = null;
@@ -3259,6 +3261,15 @@
           if (!(T >= 1 && T <= 10000)) return { hata: 'Sıcaklık 1–10000 K aralığında olmalı.' };
           patch.temperature = T;
         }
+        if (Array.isArray(ozellikler) && ozellikler.length) {
+          const PK = { hirshfeld: 'hirshfeld', cm5: 'cm5', npa: 'npa', dogal: 'npa', nbo: 'npa', iao: 'iao', mk: 'mk', merzkollman: 'mk', chelpg: 'chelpg', resp: 'resp', mayer: 'mayer', wiberg: 'wiberg', ibo: 'ibo', lewis: 'ibo', cokkutup: 'multipoles', multipol: 'multipoles', kuadrupol: 'multipoles', hacim: 'volume', volume: 'volume', kavramsaldft: 'cdft', cdft: 'cdft', fukui: 'cdft', orbitalkarakteri: 'orbital_character' };
+          const want = new Set(D.DEFAULT_PROPERTIES);
+          const bad = [];
+          for (const o of ozellikler) { const k = PK[norm(o)]; if (k) want.add(k); else bad.push(o); }
+          if (bad.length) return { hata: `Özellik tanınmadı: ${bad.join(', ')}. Seçenekler: ${D.PROPERTIES.map((x) => x.label).join(', ')}.` };
+          patch.props = [...want];
+        }
+        if (hacim_verisi) patch.cubes = /^(e|evet|yes|true|1)/i.test(String(hacim_verisi).trim());
         if (cozucu || cozucu_modeli) {
           const fam = M3D.CalcSetup.solventFamily(patch.method || ctl.getModel().method);
           const want = norm(cozucu_modeli || '');
@@ -3392,6 +3403,56 @@
           durum: 'Spektrum Hesap ekranının Titreşimler sekmesinde gösteriliyor.',
           not: 'Harmonik frekanslar ölçek çarpanıyla düzeltilmiştir; anharmonik etkiler ve çözücü kaymaları yaklaşık kalır.',
         };
+      },
+
+      async orbital_goster({ hangi, id } = {}) {
+        const ctl = M3D.calcCtl;
+        const EL = M3D.CalcElec;
+        if (!ctl || !EL) return { hata: 'Hesap ekranı bu sürümde yüklenemedi.' };
+        if (!desktop || !desktop.qm) return { hata: 'Hesaplar yalnızca masaüstü uygulamasında çalışır.' };
+        // "HOMO-1", "lumo + 2", "beta HOMO", "β LUMO", "MO 7" → küp öğesi (homo-1, lumo+2, b:homo, mo:6)
+        const raw = String(hangi || 'HOMO').trim().toLowerCase().replace(/−/g, '-').replace(/\s+/g, ' ');
+        const spin = /^(β|beta|b)\b[: ]?/.test(raw) ? 'b' : /^(α|alfa|alpha|a)\b[: ]?/.test(raw) ? 'a' : '';
+        const body = raw.replace(/^(β|beta|α|alfa|alpha|a|b)\b[: ]?/, '').replace(/\s/g, '');
+        let item = null;
+        let m = /^(homo|lumo)([+-]\d{1,3})?$/.exec(body);
+        if (m) item = `${m[1]}${m[2] && Number(m[2]) !== 0 ? m[2] : ''}`;
+        else if ((m = /^(?:mo|orbital)?(\d{1,5})$/.exec(body)) && Number(m[1]) >= 1) item = `mo:${Number(m[1]) - 1}`;
+        if (!item) return { hata: 'Orbital tanınmadı. Örnekler: HOMO, LUMO, HOMO-1, LUMO+2, "beta HOMO", "MO 7".' };
+        let cid = String(id || '').trim();
+        let rec = null;
+        if (cid) rec = await desktop.qm.get(cid);
+        else {
+          const list = ((await desktop.qm.list()) || []).filter((r) => r.status === 'done').sort((a, b) => String(b.finishedAt || '').localeCompare(String(a.finishedAt || '')));
+          for (const r of list.slice(0, 12)) {
+            const x = await desktop.qm.get(r.id).catch(() => null);
+            const ed = x && x.state ? EL.extractElec(x) : null;
+            if (ed && ed.hasOrbitals) { rec = x; cid = r.id; break; }
+          }
+          if (!rec) return { hata: 'Orbital enerjileri olan bitmiş bir hesap yok.' };
+        }
+        if (!rec || rec.error || !rec.state) return { hata: (rec && rec.error) || 'Hesap bulunamadı.' };
+        const ed = EL.extractElec(rec);
+        if (!ed || !ed.hasOrbitals) return { hata: 'Bu hesapta orbital enerjileri yok.' };
+        if (ed.openShell) item = `${spin || 'a'}:${item}`; // kapalı kabukta α ve β aynıdır
+        const at = EL.indexOfItem(ed.sets, item);
+        if (!at) return { hata: `Bu hesapta ${String(hangi || 'HOMO')} yok (orbital sayısı ${ed.sets[0].eps.length}).` };
+        setView('calc');
+        await ctl.open(cid);
+        const r = await ctl.showOrbital(item);
+        const set = at.set;
+        const r1 = (x, d) => Number(Number(x).toFixed(d));
+        const out = {
+          kimlik: cid, baslik: rec.state.title || '', orbital: String(hangi || 'HOMO').toUpperCase(), indeks: at.i + 1,
+          spin: ed.openShell ? (set.spin === 'b' ? 'β' : 'α') : 'kapalı kabuk',
+          enerji_eV: r1(set.eps[at.i], 3), doluluk: r1(set.occ[at.i] || 0, 2),
+        };
+        if (set.homo >= 0 && set.lumo >= 0 && set.lumo < set.eps.length) out.homo_lumo_araligi_eV = r1(set.eps[set.lumo] - set.eps[set.homo], 3);
+        const ch = set.character && set.character[String(at.i)];
+        if (ch && Array.isArray(ch.atoms)) out.atom_katkilari = ch.atoms.slice(0, 4).map(([k, f]) => `${ed.symbols[k]}${k + 1} %${Math.round(100 * f)}`);
+        out.yuzey = r && r.surface ? 'Orbital yüzeyi Hesap ekranında gösteriliyor.' : ed.abinit ? `Yüzey gösterilemedi${r && r.error ? `: ${r.error}` : ''}.` : 'Bu yöntemde yalnız enerji düzeyleri var (yüzey HF ve DFT hesaplarında üretilir).';
+        out.not = 'Orbital enerjileri yönteme ve temel sete bağlıdır; Koopmans yaklaşımı iyonlaşma enerjisini yalnız kabaca verir.';
+        return out;
       },
 
       async tepkime_enerjisi({ girenler, urunler, molar_standart } = {}) {

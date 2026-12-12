@@ -165,7 +165,7 @@
     { key: 'hirshfeld', group: 'Yükler', label: 'Hirshfeld', desc: 'Serbest atom yoğunluklarıyla paylaştırma' },
     { key: 'cm5', group: 'Yükler', label: 'CM5', desc: 'Hirshfeld yüklerinin deneysel dipollere göre düzeltilmiş hali; temel sete az duyarlı' },
     { key: 'npa', group: 'Yükler', label: 'Doğal (NPA)', desc: 'Doğal atom orbitallerinden doğal nüfus analizi' },
-    { key: 'iao', group: 'Yükler', label: 'IAO', desc: 'Kendine özgü atom orbitallerine göre yükler' },
+    { key: 'iao', group: 'Yükler', label: 'IAO', desc: 'İçsel atom orbitallerine göre yükler' },
     { key: 'mk', group: 'Elektrostatik potansiyelden yükler', label: 'Merz–Kollman (MK)', desc: 'Molekül çevresindeki kabuklarda ESP uydurma' },
     { key: 'chelpg', group: 'Elektrostatik potansiyelden yükler', label: 'CHelpG', desc: 'Düzgün ızgarada ESP uydurma' },
     { key: 'resp', group: 'Elektrostatik potansiyelden yükler', label: 'RESP', desc: 'Kısıtlı (hiperbolik ceza) ESP uydurma; kuvvet alanı parametrelemesinde kullanılır' },

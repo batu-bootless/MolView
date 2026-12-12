@@ -59,6 +59,7 @@
     hesap_durumu: 'Hesap kuyruğu okunuyor',
     hesap_sonucu: 'Hesap sonucu okunuyor',
     spektrum_goster: 'Spektrum gösteriliyor',
+    orbital_goster: 'Orbital gösteriliyor',
     tepkime_enerjisi: 'Tepkime enerjisi hesaplanıyor',
     kristal_yapi: 'Kristal yapısı getiriliyor',
     protein_analiz: 'Protein inceleniyor',

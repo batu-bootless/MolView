@@ -29,6 +29,33 @@
 - Rapor › Ekle › Veri blokları: **Termokimya tablosu**, **Titreşim tablosu** ve **Spektrum**; Termokimya ve Titreşimler sekmelerindeki **Rapora ekle** düğmeleri de aynı blokları koyuyor. Bloklar hesap kimliğini taşıyor.
 - Mol artık çözücü ve sıcaklıkla hesap kurabiliyor, bir hesabın IR/Raman spektrumunu açıp en şiddetli tepeleri özetleyebiliyor ve seçilen hesaplardan tepkime enerjilerini (ΔE, ΔH, ΔG) hesaplayabiliyor.
 
+**Orbitaller sekmesi**
+- α ve β orbitalleri için seviye diyagramı: dolu ve boş düzeyler, HOMO/LUMO vurgusu, dejenere düzeylerin gruplanması, HOMO–LUMO aralığı. Bir düzeye tıklayınca orbital 3B görünümde artı ve eksi fazlı eş-yüzeyiyle çiziliyor.
+- Her orbitalin en büyük atom katkıları (s/p/d karakteriyle) listeleniyor.
+
+**Yüzeyler sekmesi**
+- Orbital, elektron yoğunluğu, spin yoğunluğu ve elektrostatik potansiyel (ESP) hacim verileri; ızgara kaba, orta ya da ince. Bitmiş bir hesaptan istenen yüzey birkaç saniyede üretiliyor, hesabı yeniden çalıştırmak gerekmiyor.
+- Eş-değer, katı/saydam/tel kafes görünüm, saydamlık ve faz renkleri ayarlanabiliyor.
+- **ESP haritalı yoğunluk yüzeyi** renk çubuğuyla (kcal/mol), ölçek sınırları ayarlanabiliyor.
+- Hacim verisi aritmetiği: fark, toplam ve ölçekleme (ör. HOMO − LUMO ya da iki hesabın yoğunluk farkı).
+- **2B kontur kesiti**: üç atomdan ya da bir eksenden geçen düzlem, kayma ve düzey sayısı; PNG ya da SVG olarak kaydediliyor.
+
+**Yükler ve bağlar sekmesi**
+- Atom yükleri: Mulliken, Löwdin, Hirshfeld, CM5, doğal nüfus analizi (NPA), içsel atom orbitalleri (IAO), Merz–Kollman (MK), CHelpG ve RESP; ESP uydurmalarında uydurma kalitesi ve uydurulan dipol.
+- Bağ dereceleri: Mayer ve Wiberg. İçsel bağ orbitalleriyle bağ, yalın çift ve π orbitali listesi.
+- Yükler sahnede etiket ve renk ölçeğiyle gösteriliyor; hidrojen bağları (D–H···A uzaklık ve açısıyla) listelenip sahnede işaretlenebiliyor. Yük ve bağ tabloları CSV olarak dışa aktarılabiliyor.
+
+**Elektrik sekmesi ve yeni iş türleri**
+- Dipol, kuadrupol ve oktupol momentleri; dipol oku sahnede.
+- **Kutuplanabilirlik**: statik ve istenen dalga boylarında dinamik α (asal değerler, ortalama ve anizotropi), statik birinci hiperkutuplanabilirlik β.
+- **Kararlılık analizi**: SCF çözümünün iç ve dış kararlılığı denetleniyor; kararsızsa kararlı çözüme geçiliyor, gerekirse kısıtlı referanstan kısıtsız referansa.
+- Sabit dış elektrik alanı; moleküler hacim (0,001 au yoğunluk yüzeyi, hata payıyla); kavramsal DFT tanımlayıcıları (dikey iyonlaşma enerjisi ve elektron ilgisi, kimyasal potansiyel, sertlik, elektrofilisite, yoğunlaştırılmış Fukui fonksiyonları).
+- Açık kabuklu hesaplarda ⟨S²⟩, beklenen değeri ve spin kirlenmesi uyarısı.
+
+**Rapor ve Mol**
+- Rapor › Ekle › Veri blokları: **Orbital görüntüsü** (sahnedeki orbital yüzeyinin görüntüsüyle) ve **Yük tablosu**.
+- Mol bir hesabın orbitalini (ör. HOMO−1, LUMO+2, beta HOMO) Hesap ekranında gösterip enerjisini ve atom katkılarını özetleyebiliyor; hesap kurarken yük yöntemlerini, kutuplanabilirlik ve kararlılık işlerini ve hacim verisi üretimini seçebiliyor.
+
 ## MolView 0.42.0
 
 **Yeni Hesap ekranı**

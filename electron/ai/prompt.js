@@ -198,7 +198,7 @@ const TOOLS = [
     params: {
       type: 'object',
       properties: {
-        is_turu: S('tek nokta, iyileştirme, iyileştirme + frekans ya da frekans; değiştirme yoksa boş'),
+        is_turu: S('tek nokta, iyileştirme, iyileştirme + frekans, frekans, kutuplanabilirlik ya da kararlılık; değiştirme yoksa boş'),
         yontem: S('GFN-FF, GFN2, GFN1, PM7, PM6, AM1, PM3, RM1, HF ya da DFT; boş bırakılabilir'),
         fonksiyonel: S('DFT fonksiyoneli (ör. B3LYP, PBE0, ωB97X-D, M06-2X); yoksa boş'),
         temel_set: S('Temel set (ör. def2-SVP, def2-TZVP, 6-31G(d), cc-pVDZ); yoksa boş'),
@@ -209,6 +209,8 @@ const TOOLS = [
         cozucu: S('Çözücü adı (ör. su, metanol, DMSO, toluen) ya da gaz fazı için "yok"; değişmeyecekse boş'),
         cozucu_modeli: S('SMD, IEF-PCM, C-PCM, ddCOSMO, ALPB, GBSA ya da COSMO; yönteme uygun olanı için boş'),
         sicaklik: S('Termokimya sıcaklığı (K); varsayılan 298,15 için boş'),
+        ozellikler: { type: 'array', description: 'HF/DFT için ek özellikler: Hirshfeld, CM5, NPA, MK, CHelpG, RESP, Wiberg, IBO, hacim, kavramsal DFT; yoksa boş', items: S('Özellik') },
+        hacim_verisi: S('HOMO, LUMO, yoğunluk ve ESP hacim verileri hesapla birlikte üretilsin mi: "evet" ya da boş'),
       },
     },
   },
@@ -231,6 +233,11 @@ const TOOLS = [
     name: 'spektrum_goster',
     description: 'Frekans hesabının IR ya da Raman spektrumunu Hesap ekranında gösterir; en güçlü tepeleri (ölçekli cm⁻¹, şiddet, mod) döner. Kimlik boşsa son frekans hesabı.',
     params: { type: 'object', properties: { tur: S('IR ya da Raman'), id: S('Hesap kimliği; son frekans hesabı için boş') } },
+  },
+  {
+    name: 'orbital_goster',
+    description: 'Bitmiş bir hesabın orbitalini Hesap ekranında gösterir (HF/DFT ise 3B yüzeyiyle); orbital enerjisi (eV), doluluk, HOMO–LUMO aralığı ve en büyük atom katkılarını döner. Kimlik boşsa son biten hesap.',
+    params: { type: 'object', properties: { hangi: S('HOMO, LUMO, HOMO-1, LUMO+2, "beta HOMO" ya da "MO 7"; HOMO için boş'), id: S('Hesap kimliği; son biten hesap için boş') } },
   },
   {
     name: 'tepkime_enerjisi',
