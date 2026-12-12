@@ -977,6 +977,11 @@
     dossier: async (ctx) => dossierBlock(ctx),
     signature: async (ctx) => signatureBlock(ctx),
     date: async () => esc(today()),
+    // Hesap ekranındaki açık ya da son biten hesabın özeti
+    calc: async () => {
+      if (!M3D.CalcUI || !M3D.calcCtl || !M3D.calcCtl.reportBlock) throw new Error(T('Hesap ekranı hazır değil', 'The calculation screen is not ready'));
+      return M3D.calcCtl.reportBlock();
+    },
   };
   async function runInsert(key) {
     const fn = INSERTS[key];
@@ -1654,6 +1659,7 @@
     props: sv('<rect x="4" y="4" width="16" height="16" rx="1.5"/><path d="M4 9.3h16M4 14.6h16M10 4v16"/>'),
     safety: sv('<path d="M12 3 21 12 12 21 3 12z"/><path d="M12 8.5v4.5M12 15.6v.4"/>'),
     dossier: sv('<path d="M7 3h7l4 4v14H7z"/><path d="M10 11h5M10 14h5M10 17h3"/>'),
+    calc: sv('<circle cx="7" cy="7" r="2.2"/><circle cx="17" cy="9" r="2.2"/><circle cx="10" cy="17" r="2.2"/><path d="m9 7.6 5.9 1M8.2 9l1.2 6M15.6 10.7l-4 4.6"/><path d="M15 20h6M18 17v6" transform="translate(0 -2)"/>'),
     sign: sv('<path d="M3 16.5c3 0 4-7 6-7s1 6 3 6 2-3 3.5-3 1.5 2 5.5 2"/><path d="M3 20.5h18"/>'),
     date: sv('<rect x="4" y="5" width="16" height="15" rx="1.5"/><path d="M4 9.5h16M8 3v4M16 3v4"/>'),
     time: sv('<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>'),
@@ -1752,7 +1758,8 @@
         { label: T('Çizimler', 'Illustrations'), big: [{ c: 'image', i: ICON.image, l: T('Resim', 'Picture'), t: T('Bilgisayardan resim ekle', 'Insert a picture from this computer') }, { c: 'ins:structure', i: ICON.molecule, l: T('Yapı', 'Structure'), t: T('Açık yapının 3B görüntüsü ve 2B formülü', '3D image and 2D formula of the open structure') }] },
         { label: T('Veri blokları', 'Data blocks'), rows: [
           [{ c: 'ins:props', i: ICON.props, l: T('Özellik tablosu', 'Property table'), t: T('Formül, kütle, tanımlayıcılar', 'Formula, mass, identifiers') }, { c: 'ins:dossier', i: ICON.dossier, l: T('Proje bilgileri', 'Project details'), t: T('Proje / dossier bilgileri', 'Project / dossier details') }],
-          [{ c: 'ins:safety', i: ICON.safety, l: T('Güvenlik özeti', 'Safety summary'), t: T('GHS sınıflandırma, H/P ifadeleri, mevzuat', 'GHS classification, H/P statements, regulatory') }, { c: 'ins:signature', i: ICON.sign, l: T('İmza bloğu', 'Signature block'), t: T('Hazırlayan, kontrol eden, onaylayan', 'Prepared, reviewed, approved by') }]] },
+          [{ c: 'ins:safety', i: ICON.safety, l: T('Güvenlik özeti', 'Safety summary'), t: T('GHS sınıflandırma, H/P ifadeleri, mevzuat', 'GHS classification, H/P statements, regulatory') }, { c: 'ins:signature', i: ICON.sign, l: T('İmza bloğu', 'Signature block'), t: T('Hazırlayan, kontrol eden, onaylayan', 'Prepared, reviewed, approved by') }],
+          [{ c: 'ins:calc', i: ICON.calc, l: T('Hesap özeti', 'Calculation summary'), t: T('Hesap ekranında açık ya da son biten hesabın yöntemi ve sonuçları', 'Method and results of the open or last finished calculation') }]] },
         { label: T('Metin', 'Text'), rows: [[{ c: 'ins:date', i: ICON.date, l: T('Tarih', 'Date'), t: T('Bugünün tarihi', 'Today\'s date') }, { c: 'time', i: ICON.time, l: T('Saat', 'Time'), t: T('Şimdiki saat', 'Current time') }],
           [{ pop: 'special', i: glyph('Ω'), l: T('Simge', 'Symbol'), t: T('Özel karakter ekle', 'Insert special character') }, { c: 'hr', i: ICON.hr, l: T('Çizgi', 'Line'), t: T('Yatay çizgi', 'Horizontal line') }]] },
       ] },
@@ -2711,6 +2718,38 @@
       logRep(r, 'generate');
       if (pane && pane.dataset.mode === 'gallery' && pane.closest('.stage') && pane.closest('.stage').dataset.view === 'report') renderGallery();
       return { id: r.id, name: r.name };
+    },
+    /**
+     * Hazır bir bloğu rapora ekler (Hesap ekranı › Rapora ekle). Düzenleyicide açık rapor varsa sonuna eklenir;
+     * yoksa aynı adlı taslak rapora eklenir, o da yoksa yeni taslak rapor oluşturulur.
+     */
+    appendBlock(html, { name } = {}) {
+      wire();
+      const clean = sanitize(html);
+      if (!htmlHasContent(clean)) return null;
+      if (cur && editor && editing()) {
+        flush();
+        editor.insertAdjacentHTML('beforeend', clean);
+        changed();
+        flush();
+        touched();
+        return { id: cur.id, name: cur.name, appended: true };
+      }
+      flush();
+      const nm = str(name, 140).trim() || T('Rapor', 'Report');
+      const r = reports.find((x) => x.name === nm && x.status === 'taslak');
+      if (r) {
+        r.html = `${r.html || ''}${clean}`;
+        r.updated = new Date().toISOString();
+        touched();
+        return { id: r.id, name: r.name, appended: true };
+      }
+      const nr = newReport({ name: uniqueName(nm), template: '', html: clean });
+      reports.push(nr);
+      touched();
+      logRep(nr, 'generate');
+      if (pane && pane.dataset.mode === 'gallery' && pane.closest('.stage') && pane.closest('.stage').dataset.view === 'report') renderGallery();
+      return { id: nr.id, name: nr.name, appended: false };
     },
     refreshStatus: () => { syncStatus(); syncToolbar(); },
     insert: runInsert,

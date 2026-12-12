@@ -14,7 +14,7 @@ Kurallar:
 4. Rapor metni istenirse rapor_yaz ile taslak hazırla; "eklendi" deme, "taslak hazır" de.
 5. Kısa yaz: en fazla 120 kelime ya da kısa bir tablo; ayrıntıyı yalnızca istenirse ver. Kullanıcının dilinde (çoğunlukla Türkçe) yaz.
 6. Tahmin araçlarının (ADMET, zararlılık) sonucunun hesaplamalı tahmin olduğunu belirt. Tıbbi tavsiye verme. Ham JSON gösterme.
-7. Uygulamada bir şey değiştiren araçları (açma, sahneye ekleme, görünüm, çakıştırma, kaydetme, dışa aktarma, GBF, etiket, proje bilgisi, rapor alanı doldurma, protokol oluşturma ya da değiştirme) yalnızca kullanıcı isterse çağır; sonra ne yapıldığını tek cümleyle söyle.
+7. Uygulamada bir şey değiştiren araçları (açma, sahneye ekleme, görünüm, çakıştırma, kaydetme, dışa aktarma, GBF, etiket, proje bilgisi, rapor alanı doldurma, protokol oluşturma ya da değiştirme, hesap kurma) yalnızca kullanıcı isterse çağır; hesap_baslat'ı kullanıcı onay vermeden çağırma; sonra ne yapıldığını tek cümleyle söyle.
 8. Çok adımlı bir istekte (ör. "benzerlerini bul, güvenliklerini karşılaştır, rapor taslağı yaz") adımları sırayla araçlarla yap; her adımın sonucunu sonrakinde kullan. Birden çok madde için toplu_guvenlik, ölçüte göre molekül için ozellige_gore_ara kullan. Laboratuvar işlemi adım adım istenirse protokol_olustur ile yaz (süreli adıma sure_dk, tehlikeli adıma dikkat ekle; miktar gerekiyorsa önce cozelti_hazirla/seyreltme ile hesapla); kullanıcı prosedür metni yapıştırırsa metne sadık kalarak adımlara ayır, metinde olmayan adım ekleme; var olan protokol sorulursa protokol_oku. Var olan protokolü değiştirmeden önce protokol_oku ile oku; değişikliği protokol_duzenle (adım, miktar, süre) ya da protokol_dikkat_ekle (güvenlik uyarısı) ile yap — kullanıcı geri alabilir. Uygulama sonrası değerlendirme için protokol_kaydi. Sonunda yapılanları ve bulguları kısaca özetle.`;
 
 const S = (description) => ({ type: 'string', description });
@@ -122,8 +122,8 @@ const TOOLS = [
   },
   {
     name: 'ekran_degistir',
-    description: 'Çalışma ekranını değiştirir: 3B, 2B, yan yana, çizim, tablo, kenetlenme, rapor, protokol.',
-    params: { type: 'object', properties: { ekran: S('3b, 2b, yan-yana, çizim, tablo, kenetlenme, rapor ya da protokol') } },
+    description: 'Çalışma ekranını değiştirir: 3B, 2B, yan yana, çizim, tablo, kenetlenme, hesap, rapor, protokol.',
+    params: { type: 'object', properties: { ekran: S('3b, 2b, yan-yana, çizim, tablo, kenetlenme, hesap, rapor ya da protokol') } },
   },
   {
     name: 'sahneye_ekle',
@@ -189,8 +189,40 @@ const TOOLS = [
   },
   {
     name: 'kuantum_hesap',
-    description: 'Açık molekülde yarı-ampirik kuantum hesap: enerji, HOMO, LUMO, aralık, dipol.',
+    description: 'Açık molekülde hızlı yarı-ampirik (GFN2) iyileştirme: enerji, HOMO, LUMO, aralık, dipol. Yöntem ya da temel set seçilecekse hesap_kur kullan.',
     params: { type: 'object', properties: {} },
+  },
+  {
+    name: 'hesap_kur',
+    description: 'Hesap ekranında kuantum kimya hesabını kurar (açık molekül; başlatmaz). Hızlı tarama: GFN2; doğru geometri: B3LYP + D3(BJ) + def2-SVP; doğru enerji: def2-TZVP; oluşum ısısı: PM7.',
+    params: {
+      type: 'object',
+      properties: {
+        is_turu: S('tek nokta ya da iyileştirme; değiştirme yoksa boş'),
+        yontem: S('GFN-FF, GFN2, GFN1, PM7, PM6, AM1, PM3, RM1, HF ya da DFT; boş bırakılabilir'),
+        fonksiyonel: S('DFT fonksiyoneli (ör. B3LYP, PBE0, ωB97X-D, M06-2X); yoksa boş'),
+        temel_set: S('Temel set (ör. def2-SVP, def2-TZVP, 6-31G(d), cc-pVDZ); yoksa boş'),
+        dispersiyon: S('yok, D3(0), D3(BJ) ya da D4; yoksa boş'),
+        yuk: S('Net yük tam sayı (ör. 0, -1); değişmeyecekse boş'),
+        cokluk: S('Spin çokluğu (1 tekli, 2 ikili, 3 üçlü); değişmeyecekse boş'),
+        sablon: S('Hazır şablon: Hızlı ön iyileştirme, Standart iyileştirme, Doğru tek nokta enerji, Oluşum ısısı; yoksa boş'),
+      },
+    },
+  },
+  {
+    name: 'hesap_baslat',
+    description: 'Hesap ekranında kurulmuş hesabı kuyruğa alır. Yalnızca kullanıcı başlatmayı açıkça onayladıktan sonra çağır.',
+    params: { type: 'object', properties: { yine_de: S('Aynı ayarlı hesap zaten varsa yine de başlatmak için "evet"; değilse boş') } },
+  },
+  {
+    name: 'hesap_durumu',
+    description: 'Hesap kuyruğu: süren, sıradaki ve son hesaplar (kimlik, yöntem, durum).',
+    params: { type: 'object', properties: {} },
+  },
+  {
+    name: 'hesap_sonucu',
+    description: 'Bir hesabın sonucu: enerji, HOMO/LUMO, dipol, döngüler, süre. Kimlik boşsa son biten hesap.',
+    params: { type: 'object', properties: { id: S('Hesap kimliği (hesap_durumu verir); son biten için boş') } },
   },
   {
     name: 'kristal_yapi',

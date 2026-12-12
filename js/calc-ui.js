@@ -1,0 +1,1173 @@
+/*
+ * Hesap ekranı: Kurulum (sol) · 3B görüntüleyici ve kare oynatıcı (orta) · Sonuçlar (sağ) · İşler şeridi (alt).
+ *
+ * Kurulum modeli js/calc-setup.js, listeler js/calc-data.js, sonuç sekmeleri js/calc-results.js'dedir.
+ * Hesaplar masaüstü uygulamasında ana süreçteki iş kuyruğunda (desktop.qm) çalışır; tarayıcı önizlemesinde
+ * kurulum paneli görünür, Başlat yerine bilgi notu çıkar.
+ */
+(function (root) {
+  'use strict';
+  const M3D = (root.M3D = root.M3D || {});
+  const S = () => M3D.CalcSetup;
+  const D = () => M3D.CalcData;
+  const R = () => M3D.CalcResults;
+  const U = () => M3D.QMUnits;
+
+  const LS_SETUP = 'molview.calc.setup';
+  const LS_TPL = 'molview.calc.templates';
+  const LS_TIMES = 'molview.calc.timings';
+  const LS_VIEW = 'molview.calc.view';
+  const ACTIVE = new Set(['queued', 'preparing', 'running']);
+  const FINISHED = new Set(['done', 'error', 'cancelled', 'interrupted']);
+  const STYLE = { stick: { radius: 0.14, colorscheme: 'Jmol' }, sphere: { scale: 0.24, colorscheme: 'Jmol' } };
+  const SPEEDS = [0.5, 1, 2, 4];
+  const STRIP_MAX = 40;
+
+  const LS = {
+    get(k, def) { try { const v = root.localStorage.getItem(k); return v == null ? def : JSON.parse(v); } catch { return def; } },
+    set(k, v) { try { root.localStorage.setItem(k, JSON.stringify(v)); } catch { /* kota ya da kapalı */ } },
+  };
+
+  function create(ctx) {
+    const els = ctx.els || {};
+    const desktop = ctx.desktop || null;
+    const qm = desktop && desktop.qm ? desktop.qm : null;
+    const doc = (els.pane && els.pane.ownerDocument) || root.document;
+    const toast = ctx.toast || (() => {});
+    const h = (tag, attrs = {}, ...kids) => {
+      const n = doc.createElement(tag);
+      for (const [k, v] of Object.entries(attrs)) {
+        if (v == null || v === false) continue;
+        if (k === 'class') n.className = v;
+        else if (k === 'text') n.textContent = v;
+        else if (k.startsWith('on')) n.addEventListener(k.slice(2), v);
+        else n.setAttribute(k, v === true ? '' : v);
+      }
+      for (const c of kids.flat()) if (c != null && c !== false) n.append(c.nodeType ? c : doc.createTextNode(String(c)));
+      return n;
+    };
+
+    /* ---------- Durum ---------- */
+    let model = S().applyTemplate(S().defaultModel(), { setup: LS.get(LS_SETUP, {}) });
+    let mol = null; // {atoms:[[El,x,y,z]], charge, mult, title}
+    let molKey = '';
+    let engineReady = false;
+    let resources = { threads: 4, memMB: 4000 };
+    let userTemplates = [];
+    let rows = new Map(); // id → liste satırı
+    let currentId = null;
+    let activated = false;
+    let lastVal = null;
+    let pendingDup = null;
+
+    /* ---------- Kurulum paneli ---------- */
+    const side = els.setup;
+    const field = (label, control, attrs = {}) => h('label', { class: `calc-field${attrs.wide ? ' wide' : ''}`, 'data-show': attrs.show || null, title: attrs.title || null },
+      h('span', { class: 'calc-label', text: label }), control);
+    const sel = (id, opts = {}) => h('select', { id, 'aria-label': opts.aria || null });
+    const numIn = (id, o = {}) => h('input', { id, type: 'number', step: o.step || '1', min: o.min != null ? String(o.min) : null, max: o.max != null ? String(o.max) : null, inputmode: o.decimal ? 'decimal' : 'numeric' });
+    const opt = (value, label, o = {}) => h('option', { value, disabled: o.disabled || null, title: o.title || null, text: label });
+
+    const molName = h('b', { class: 'calc-mol-name', text: 'Molekül yok' });
+    const molMeta = h('span', { class: 'calc-mol-meta muted' });
+    const molBtn = h('button', { type: 'button', class: 'btn ghost small', title: 'Ana 3B sahnede açık molekülü hesaba al', text: 'Sahneden al', onclick: () => refreshMolecule(true) });
+    const molBox = h('div', { class: 'calc-mol' }, h('div', { class: 'calc-mol-line' }, molName, molBtn), molMeta);
+
+    const tplSel = sel('calc-tpl', { aria: 'Şablon' });
+    const tplSave = h('button', { type: 'button', class: 'btn ghost small', text: 'Kaydet…', title: 'Bu kurulumu şablon olarak kaydet', onclick: () => showTplSave(true) });
+    const tplDel = h('button', { type: 'button', class: 'btn ghost small', text: 'Sil', title: 'Seçili kullanıcı şablonunu sil', hidden: true, onclick: () => askTplDelete() });
+    const tplName = h('input', { type: 'text', id: 'calc-tpl-name', maxlength: '80', placeholder: 'Şablon adı', 'aria-label': 'Şablon adı' });
+    const tplSaveRow = h('div', { class: 'calc-inline', hidden: true }, tplName,
+      h('button', { type: 'button', class: 'btn primary small', text: 'Kaydet', onclick: () => saveTemplate() }),
+      h('button', { type: 'button', class: 'btn ghost small', text: 'Vazgeç', onclick: () => showTplSave(false) }));
+    const tplDelRow = h('div', { class: 'calc-inline calc-confirm', hidden: true });
+
+    const jobSel = sel('calc-job');
+    const methodSel = sel('calc-method');
+    const xcSel = sel('calc-xc');
+    const xcCustom = h('input', { type: 'text', id: 'calc-xc-custom', maxlength: '80', placeholder: 'ör. b3lyp, pbe0, hse06', 'aria-label': 'Özel fonksiyonel adı', spellcheck: 'false' });
+    const dispSel = sel('calc-disp');
+    const basisSel = sel('calc-basis');
+    const chargeIn = numIn('calc-charge', { min: -50, max: 50 });
+    const multIn = numIn('calc-mult', { min: 1, max: 20 });
+    const convSel = sel('calc-conv');
+    const maxcIn = numIn('calc-maxcycles', { min: 1, max: 2000 });
+    const forcesChk = h('input', { type: 'checkbox', id: 'calc-forces' });
+    const refSel = sel('calc-ref');
+    const scfConvSel = sel('calc-scf-conv');
+    const scfMaxIn = numIn('calc-scf-max', { min: 1, max: 1000 });
+    const lsIn = numIn('calc-levelshift', { min: 0, max: 2, step: '0.05', decimal: true });
+    const soscfChk = h('input', { type: 'checkbox', id: 'calc-soscf' });
+    const smearIn = numIn('calc-smearing', { min: 0, max: 20000, step: '100' });
+    const gridSel = sel('calc-grid');
+    const dfSel = sel('calc-df');
+    const guessSel = sel('calc-guess');
+    const etempIn = numIn('calc-etemp', { min: 0, max: 50000, step: '50' });
+    const methodDesc = h('p', { class: 'calc-desc muted' });
+
+    const msgs = h('div', { class: 'calc-msgs', role: 'status', 'aria-live': 'polite' });
+    const estLine = h('p', { class: 'calc-est', id: 'calc-est' });
+    const notice = h('div', { class: 'calc-notice', hidden: true });
+    const inputBtn = h('button', { type: 'button', class: 'btn ghost', text: 'Girdiyi gör', title: 'Gönderilecek işin özetini ve tanımını göster', onclick: () => showInput() });
+    const runBtn = h('button', { type: 'button', class: 'btn primary', id: 'calc-run', text: 'Başlat', title: 'Hesabı başlat (Ctrl+Enter)', onclick: () => submit() });
+
+    const adv = h('details', { class: 'calc-adv', id: 'calc-adv' },
+      h('summary', { text: 'Gelişmiş' }),
+      h('div', { class: 'calc-grid2' },
+        field('Referans', refSel, { show: 'ab', title: 'Kısıtlı (R), kısıtsız (U) ya da kısıtlı açık kabuk (RO) dalga fonksiyonu' }),
+        field('İlk tahmin', guessSel, { show: 'ab' }),
+        field('SCF yakınsaması', scfConvSel, { show: 'ab', title: 'Enerji değişimi eşiği (Eₕ)' }),
+        field('En çok SCF döngüsü', scfMaxIn, { show: 'ab' }),
+        field('Seviye kaydırma (Eₕ)', lsIn, { show: 'ab', title: 'Yakınsamayan SCF\'de boş orbitalleri yukarı kaydırır (0,2–0,5 önerilir)' }),
+        field('Fermi bulanıklaştırma (K)', smearIn, { show: 'ab', title: 'Metalik ya da küçük aralıklı sistemlerde kesirli doluluk (0 = kapalı)' }),
+        field('DFT ızgarası', gridSel, { show: 'dft', title: 'Sayısal tümlev ızgarası; yüksek düzey daha doğru ve yavaş' }),
+        field('Yoğunluk uydurma', dfSel, { show: 'ab', title: 'İki elektron tümlevlerini yardımcı temel setle yaklaşıklar; büyük ölçüde hızlandırır' }),
+        h('label', { class: 'calc-check', 'data-show': 'ab' }, soscfChk, h('span', { text: 'İkinci derece SCF (zor durumlar için)' })),
+        field('Elektronik sıcaklık (K)', etempIn, { show: 'tb', title: 'Sıkı bağlanma yöntemlerinde Fermi sıcaklığı (varsayılan 300 K)' }),
+      ));
+
+    const form = h('form', { class: 'calc-form', novalidate: true, onsubmit: (e) => { e.preventDefault(); submit(); } },
+      h('h3', { class: 'calc-h', text: 'Kurulum' }),
+      molBox,
+      h('div', { class: 'calc-tpl-row' }, field('Şablon', tplSel, { wide: true }), h('div', { class: 'calc-inline' }, tplSave, tplDel)),
+      tplSaveRow, tplDelRow,
+      field('İş türü', jobSel, { wide: true }),
+      field('Yöntem', methodSel, { wide: true }),
+      methodDesc,
+      field('Fonksiyonel', xcSel, { wide: true, show: 'dft' }),
+      h('div', { class: 'calc-field wide', 'data-show': 'xc-custom' }, xcCustom),
+      field('Dispersiyon', dispSel, { wide: true, show: 'ab' }),
+      field('Temel set', basisSel, { wide: true, show: 'ab' }),
+      h('div', { class: 'calc-grid2' },
+        field('Yük', chargeIn, { title: 'Molekülün net yükü' }),
+        field('Çokluk', multIn, { title: '2S+1: kapalı kabukta 1, tek eşleşmemiş elektronda 2' })),
+      h('div', { class: 'calc-grid2', 'data-show': 'opt' },
+        field('Yakınsama ölçütü', convSel, { show: 'opt' }),
+        field('En çok döngü', maxcIn, { show: 'opt' })),
+      h('label', { class: 'calc-check', 'data-show': 'sp' }, forcesChk, h('span', { text: 'Atomlara etkiyen kuvvetleri de hesapla' })),
+      adv,
+      msgs,
+      estLine,
+      notice,
+      h('div', { class: 'calc-actions' }, inputBtn, runBtn));
+    side.textContent = '';
+    side.append(form);
+
+    function fillStatic() {
+      jobSel.append(...D().JOB_TYPES.map((j) => opt(j.key, j.label, { title: j.desc })));
+      const groups = new Map();
+      for (const m of D().METHODS) {
+        if (!groups.has(m.group)) groups.set(m.group, h('optgroup', { label: m.group }));
+        groups.get(m.group).append(opt(m.key, m.label, { title: m.desc }));
+      }
+      methodSel.append(...groups.values());
+      for (const rung of D().RUNGS) {
+        const g = h('optgroup', { label: rung });
+        for (const f of D().FUNCTIONALS.filter((x) => x.rung === rung)) g.append(opt(f.key, f.label));
+        xcSel.append(g);
+      }
+      xcSel.append(h('optgroup', { label: 'Diğer' }, opt('__custom', 'Özel (ad yazın)…')));
+      convSel.append(...D().OPT_CONV.map((c) => opt(c.key, c.label, { title: c.desc })));
+      refSel.append(...D().REFERENCES.map((r) => opt(r.key, r.label, { title: r.desc })));
+      scfConvSel.append(...D().SCF_CONV.map((c) => opt(c.key, c.label)));
+      guessSel.append(...D().GUESSES.map((g) => opt(g.key, g.label, { title: g.desc })));
+      for (let i = 0; i <= 9; i++) gridSel.append(opt(String(i), i === 3 ? `${i} (varsayılan)` : String(i)));
+      dfSel.append(opt('auto', 'Kendiliğinden (DFT\'de açık)'), opt('on', 'Açık'), opt('off', 'Kapalı'));
+    }
+
+    function fillBasis() {
+      const syms = mol ? mol.atoms.map((a) => a[0]) : [];
+      const cur = model.basis;
+      basisSel.textContent = '';
+      const groups = new Map();
+      for (const b of D().BASES) {
+        if (!groups.has(b.group)) groups.set(b.group, h('optgroup', { label: b.group }));
+        const miss = syms.length ? D().basisMissing(b.key, syms) : [];
+        const nbf = syms.length && !miss.length ? D().basisFunctions(b.key, syms) : null;
+        const label = miss.length ? `${b.label} — ${miss.slice(0, 4).join(', ')}${miss.length > 4 ? '…' : ''} yok` : nbf != null ? `${b.label}  (${nbf} TF)` : b.label;
+        groups.get(b.group).append(opt(b.key, label, { title: b.desc || null }));
+      }
+      basisSel.append(...groups.values());
+      if (!D().BASIS[cur]) basisSel.append(opt(cur, S().basisLabel(cur)));
+      basisSel.value = cur;
+    }
+
+    function fillDisp() {
+      const allowed = model.method === 'dft' ? S().allowedDisp(model) : D().DISPERSION.map((d) => d.key);
+      dispSel.textContent = '';
+      const f = model.method === 'dft' ? D().FUNCTIONAL[String(model.xc || '').toLowerCase()] : null;
+      for (const d of D().DISPERSION) {
+        if (!allowed.includes(d.key)) continue;
+        let label = d.label;
+        if (d.key === 'none' && f && f.builtin) label = `Yok (${D().BUILTIN_NOTE[f.builtin]})`;
+        dispSel.append(opt(d.key, label));
+      }
+      if (!allowed.includes(model.disp)) dispSel.append(opt(model.disp, `${D().DISP_LABEL[model.disp] || model.disp} (uygun değil)`));
+      dispSel.value = model.disp || 'none';
+    }
+
+    function fillTemplates() {
+      const cur = tplSel.value;
+      tplSel.textContent = '';
+      tplSel.append(opt('', '— Şablon seçin —'));
+      tplSel.append(h('optgroup', { label: 'Hazır şablonlar' }, D().TEMPLATES.map((t) => opt(t.id, `${t.name} · ${t.desc}`))));
+      if (userTemplates.length) tplSel.append(h('optgroup', { label: 'Şablonlarım' }, userTemplates.map((t) => opt(t.id, `${t.name} · ${S().templateDesc(t.setup)}`))));
+      tplSel.value = [...tplSel.options].some((o) => o.value === cur) ? cur : '';
+      tplDel.hidden = !tplSel.value.startsWith('u-');
+    }
+
+    /** Modeli denetimlere yazar; görünürlükleri ve bağımlı listeleri günceller. */
+    function sync() {
+      const ab = S().isAb(model.method);
+      const fam = S().family(model.method);
+      const xc = String(model.xc || '').toLowerCase();
+      const custom = model.method === 'dft' && !D().FUNCTIONAL[xc];
+      const show = {
+        ab, dft: model.method === 'dft', tb: fam === 'tb', opt: model.jobType === 'opt', sp: model.jobType === 'sp', 'xc-custom': custom,
+      };
+      for (const n of form.querySelectorAll('[data-show]')) n.hidden = !show[n.dataset.show];
+      adv.hidden = !(ab || fam === 'tb');
+      jobSel.value = model.jobType;
+      methodSel.value = model.method;
+      const m = D().METHOD[model.method];
+      methodDesc.textContent = m ? m.desc : '';
+      xcSel.value = custom ? '__custom' : xc;
+      if (custom && doc.activeElement !== xcCustom) xcCustom.value = model.xc || '';
+      fillDisp();
+      if (basisSel.value !== model.basis || !basisSel.options.length) fillBasis();
+      chargeIn.value = String(model.charge);
+      multIn.value = String(model.mult);
+      convSel.value = model.convergence;
+      maxcIn.value = String(model.maxcycles);
+      forcesChk.checked = !!model.forces;
+      refSel.value = model.ref || 'auto';
+      const sc = model.scf || {};
+      scfConvSel.value = sc.conv || 'normal';
+      scfMaxIn.value = String(sc.maxcycle ?? 128);
+      lsIn.value = String(sc.levelshift ?? 0);
+      soscfChk.checked = !!sc.soscf;
+      smearIn.value = String(sc.smearing ?? 0);
+      gridSel.value = String(model.grid ?? 3);
+      dfSel.value = model.df == null ? 'auto' : model.df ? 'on' : 'off';
+      guessSel.value = model.guess || 'auto';
+      etempIn.value = String(model.etemp ?? 300);
+      check();
+    }
+
+    const intOr = (v, def) => { const n = Number(v); return Number.isFinite(n) ? n : def; };
+    /** Denetimden modele okuma. */
+    function readField(t) {
+      const prevMethod = model.method;
+      if (t === jobSel) model.jobType = jobSel.value;
+      else if (t === methodSel) {
+        model.method = methodSel.value;
+        if (model.method === 'dft' && !model.xc) model.xc = 'b3lyp';
+        if (S().isAb(model.method) && !model.basis) model.basis = 'def2-svp';
+        if (model.method === 'hf' && prevMethod === 'dft' && !['none', 'd3zero', 'd3bj', 'd4'].includes(model.disp)) model.disp = 'none';
+      } else if (t === xcSel) {
+        if (xcSel.value === '__custom') { model.xc = xcCustom.value.trim() || ''; setTimeout(() => xcCustom.focus(), 0); } else {
+          model.xc = xcSel.value;
+          const f = D().FUNCTIONAL[model.xc];
+          if (f && !S().allowedDisp(model).includes(model.disp)) model.disp = f.defDisp;
+        }
+      } else if (t === xcCustom) model.xc = xcCustom.value.trim().toLowerCase();
+      else if (t === dispSel) model.disp = dispSel.value;
+      else if (t === basisSel) model.basis = basisSel.value;
+      else if (t === chargeIn) model.charge = intOr(chargeIn.value, 0);
+      else if (t === multIn) model.mult = intOr(multIn.value, 1);
+      else if (t === convSel) model.convergence = convSel.value;
+      else if (t === maxcIn) model.maxcycles = intOr(maxcIn.value, 200);
+      else if (t === forcesChk) model.forces = forcesChk.checked;
+      else if (t === refSel) model.ref = refSel.value;
+      else if (t === scfConvSel) model.scf = { ...model.scf, conv: scfConvSel.value };
+      else if (t === scfMaxIn) model.scf = { ...model.scf, maxcycle: intOr(scfMaxIn.value, 128) };
+      else if (t === lsIn) model.scf = { ...model.scf, levelshift: intOr(lsIn.value, 0) };
+      else if (t === soscfChk) model.scf = { ...model.scf, soscf: soscfChk.checked };
+      else if (t === smearIn) model.scf = { ...model.scf, smearing: intOr(smearIn.value, 0) };
+      else if (t === gridSel) model.grid = intOr(gridSel.value, 3);
+      else if (t === dfSel) model.df = dfSel.value === 'auto' ? null : dfSel.value === 'on';
+      else if (t === guessSel) model.guess = guessSel.value;
+      else if (t === etempIn) model.etemp = intOr(etempIn.value, 300);
+      else return false;
+      return true;
+    }
+
+    let saveTimer = null;
+    function changed({ keepTemplate = false } = {}) {
+      if (!keepTemplate) { tplSel.value = ''; tplDel.hidden = true; }
+      pendingDup = null;
+      clearTimeout(saveTimer);
+      saveTimer = setTimeout(() => LS.set(LS_SETUP, S().pickSetup(model)), 300);
+      sync();
+    }
+
+    form.addEventListener('change', (e) => {
+      if (e.target === tplSel) { applyTpl(tplSel.value); return; }
+      if (e.target === tplName) return;
+      if (readField(e.target)) changed();
+    });
+    form.addEventListener('input', (e) => {
+      // Sayılar ve özel fonksiyonel yazılırken denetim anında güncellenir; liste yeniden kurulmaz
+      if (e.target === xcCustom || e.target.type === 'number') {
+        if (readField(e.target)) {
+          pendingDup = null;
+          clearTimeout(saveTimer);
+          saveTimer = setTimeout(() => LS.set(LS_SETUP, S().pickSetup(model)), 300);
+          if (e.target === xcCustom) fillDisp();
+          check();
+        }
+      }
+    });
+    tplName.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); saveTemplate(); }
+      if (e.key === 'Escape') { e.preventDefault(); showTplSave(false); }
+    });
+
+    /* ---------- Doğrulama ve tahmin ---------- */
+    function timingScale() {
+      const list = LS.get(LS_TIMES, []);
+      if (!Array.isArray(list) || list.length < 2) return {};
+      const rowsIn = list.filter((r) => r && r.setup && Array.isArray(r.els)).map((r) => ({
+        model: S().applyTemplate({ ...S().defaultModel(), charge: r.charge || 0, mult: r.mult || 1 }, { setup: r.setup }),
+        mol: { atoms: r.els.map((e) => [e, 0, 0, 0]) },
+        seconds: r.seconds, threads: r.threads,
+      }));
+      try { return S().calibrate(rowsIn); } catch { return {}; }
+    }
+
+    function check() {
+      const v = S().validate(model, mol);
+      lastVal = v;
+      msgs.textContent = '';
+      for (const e of v.errors) {
+        const row = h('div', { class: 'calc-msg bad' }, h('span', { text: e.msg }));
+        if (e.fix) row.append(h('button', { type: 'button', class: 'btn ghost small', text: 'Düzelt', title: fixTitle(e.fix), onclick: () => { applyFix(e.fix); } }));
+        msgs.append(row);
+      }
+      for (const w of v.warnings) msgs.append(h('div', { class: 'calc-msg warn' }, h('span', { text: w.msg })));
+      if (pendingDup) msgs.append(pendingDup);
+      const est = mol && !v.errors.length ? S().estimate(model, mol, { threads: resources.threads, memMB: resources.memMB, scale: timingScale() }) : null;
+      estLine.textContent = est ? `Tahmini: ${S().estimateText(est)}${est.outOfCore ? ' · bellek sınırında disk kullanılır' : ''}` : '';
+      estLine.title = est ? `Süre aralığı ${U().duration(est.low)} – ${U().duration(est.high)}; ${resources.threads} iş parçacığıyla. Geçmiş hesaplar biriktikçe tahmin iyileşir.` : '';
+      const blocked = !qm || !engineReady;
+      runBtn.disabled = blocked || !!v.errors.length;
+      runBtn.title = !qm ? 'Hesap masaüstü uygulamasında çalışır' : !engineReady ? 'Önce Ayarlar › Hesap motorları\'ndan motor paketini kurun' : v.errors.length ? v.errors[0].msg : 'Hesabı başlat (Ctrl+Enter)';
+      renderNotice();
+      return v;
+    }
+
+    function fixTitle(fix) {
+      const k = Object.keys(fix)[0];
+      const val = fix[k];
+      if (k === 'mult') return `Çokluğu ${val} yap`;
+      if (k === 'basis') return `Temel seti ${S().basisLabel(val)} yap`;
+      if (k === 'method') return `Yöntemi ${(D().METHOD[val] || {}).label || val} yap`;
+      if (k === 'disp') return `Dispersiyonu ${D().DISP_LABEL[val] || val} yap`;
+      if (k === 'ref') return `Referansı ${(D().REFERENCES.find((r) => r.key === val) || {}).label || val} yap`;
+      if (k === 'jobType') return `İş türünü ${(D().JOB[val] || {}).label || val} yap`;
+      return 'Düzelt';
+    }
+    function applyFix(fix) {
+      Object.assign(model, fix);
+      if (fix.method && S().isAb(fix.method) && !model.basis) model.basis = 'def2-svp';
+      changed();
+      toast(fixTitle(fix).replace(/ yap$/, ' olarak değiştirildi'), 'info');
+    }
+
+    function renderNotice() {
+      notice.textContent = '';
+      if (!qm) {
+        notice.hidden = false;
+        notice.append(h('p', { text: 'Hesap masaüstü uygulamasında çalışır. Bu önizlemede kurulumu hazırlayıp tahmini süreyi görebilirsiniz.' }));
+        return;
+      }
+      if (!engineReady) {
+        notice.hidden = false;
+        notice.append(h('p', { text: 'Hesap motorları bu bilgisayarda kurulu değil.' }),
+          h('button', { type: 'button', class: 'btn ghost small', text: 'Ayarlar › Hesap motorları', onclick: () => ctx.openSettings && ctx.openSettings('engines') }));
+        return;
+      }
+      notice.hidden = true;
+    }
+
+    /* ---------- Molekül ---------- */
+    function refreshMolecule(force) {
+      const m = ctx.getMolecule ? ctx.getMolecule() : null;
+      if (!m || !m.atoms || !m.atoms.length) {
+        mol = null;
+        molKey = '';
+        molName.textContent = 'Molekül yok';
+        molMeta.textContent = 'Kütüphaneden bir molekül açın ya da dosya yükleyin; sonra "Sahneden al" deyin.';
+        fillBasis();
+        check();
+        if (!currentId) showSetupMolecule();
+        return false;
+      }
+      const key = `${m.title || ''}|${m.atoms.length}|${m.atoms.slice(0, 4).map((a) => `${a.elem}${(+a.x).toFixed(3)}`).join(',')}`;
+      if (!force && key === molKey) return false;
+      molKey = key;
+      mol = S().fromAtoms(m.atoms, { charge: m.charge || 0, title: m.title || '' });
+      model.charge = mol.charge;
+      model.mult = mol.mult;
+      renderMol();
+      fillBasis();
+      sync();
+      if (!currentId || force) showSetupMolecule();
+      if (force) toast(`${mol.title || S().formula(mol.atoms.map((a) => a[0]))} hesaba alındı.`, 'info');
+      return true;
+    }
+    function setMolecule(m, { charge, mult, title } = {}) {
+      mol = { atoms: m.atoms.map((a) => [a[0], +a[1], +a[2], +a[3]]), charge: charge ?? m.charge ?? 0, mult: mult ?? m.mult ?? 1, title: title || m.title || '' };
+      molKey = `job|${mol.title}|${mol.atoms.length}`;
+      model.charge = mol.charge;
+      model.mult = mol.mult;
+      renderMol();
+      fillBasis();
+      sync();
+    }
+    function renderMol() {
+      const syms = mol.atoms.map((a) => a[0]);
+      molName.textContent = mol.title || S().formula(syms);
+      const nel = S().electrons(syms, mol.charge);
+      molMeta.textContent = `${S().formula(syms)} · ${mol.atoms.length} atom${nel != null ? ` · ${nel} elektron` : ''}`;
+    }
+
+    /* ---------- Şablonlar ---------- */
+    async function loadTemplates() {
+      let list = null;
+      if (qm && qm.templates) { try { list = await qm.templates(); } catch { list = null; } }
+      if (!Array.isArray(list)) list = LS.get(LS_TPL, []);
+      userTemplates = (Array.isArray(list) ? list : []).map((t) => S().cleanUserTemplate(t)).filter(Boolean).slice(0, 100);
+      fillTemplates();
+    }
+    async function storeTemplates() {
+      const list = userTemplates.map((t) => ({ id: t.id, name: t.name, desc: t.desc, setup: t.setup }));
+      if (qm && qm.saveTemplates) {
+        const r = await qm.saveTemplates(list).catch((e) => ({ error: String(e && e.message) }));
+        if (r && r.error) { toast(`Şablonlar kaydedilemedi: ${r.error}`, 'error'); return false; }
+      } else LS.set(LS_TPL, list);
+      return true;
+    }
+    function applyTpl(id) {
+      tplDelRow.hidden = true;
+      if (!id) { tplDel.hidden = true; return; }
+      const t = D().TEMPLATES.find((x) => x.id === id) || userTemplates.find((x) => x.id === id);
+      if (!t) return;
+      model = S().applyTemplate(model, t);
+      tplDel.hidden = !id.startsWith('u-');
+      changed({ keepTemplate: true });
+    }
+    function showTplSave(on) {
+      tplSaveRow.hidden = !on;
+      tplDelRow.hidden = true;
+      if (on) { tplName.value = ''; tplName.focus(); }
+    }
+    async function saveTemplate() {
+      const name = tplName.value.trim();
+      if (!name) { tplName.focus(); return; }
+      const existing = userTemplates.find((t) => t.name.toLocaleLowerCase('tr') === name.toLocaleLowerCase('tr'));
+      const t = S().cleanUserTemplate({ id: existing ? existing.id : undefined, name, setup: S().pickSetup(model) });
+      if (existing) Object.assign(existing, t); else userTemplates.push(t);
+      if (await storeTemplates()) {
+        fillTemplates();
+        tplSel.value = t.id;
+        tplDel.hidden = false;
+        showTplSave(false);
+        toast(`"${name}" şablonu kaydedildi.`, 'info');
+      }
+    }
+    function askTplDelete() {
+      const t = userTemplates.find((x) => x.id === tplSel.value);
+      if (!t) return;
+      tplSaveRow.hidden = true;
+      tplDelRow.textContent = '';
+      tplDelRow.append(h('span', { text: `"${t.name}" silinsin mi?` }),
+        h('button', { type: 'button', class: 'btn danger small', text: 'Sil', onclick: async () => {
+          userTemplates = userTemplates.filter((x) => x.id !== t.id);
+          if (await storeTemplates()) { fillTemplates(); tplDelRow.hidden = true; toast('Şablon silindi.', 'info'); }
+        } }),
+        h('button', { type: 'button', class: 'btn ghost small', text: 'Vazgeç', onclick: () => { tplDelRow.hidden = true; } }));
+      tplDelRow.hidden = false;
+    }
+
+    /* ---------- Görüntüleyici ve kare oynatıcı ---------- */
+    let v = null;
+    let frames = []; // [{atoms, label}]
+    let fi = 0;
+    let playing = false;
+    let playTimer = null;
+    let speed = 1;
+    let loop = LS.get(LS_VIEW, {}).loop !== false;
+    let shownKey = '';
+    let liveFollow = true;
+
+    function ensureViewer() {
+      if (v || !els.viewer || !root.$3Dmol) return v;
+      v = root.$3Dmol.createViewer(els.viewer, { backgroundColor: '#ffffff', antialias: true });
+      return v;
+    }
+    function draw(atoms, { zoom = false } = {}) {
+      if (!ensureViewer()) return;
+      v.removeAllModels();
+      if (atoms && atoms.length) {
+        v.addModel(R().toXYZ(atoms), 'xyz');
+        v.setStyle({}, STYLE);
+      }
+      if (zoom) v.zoomTo();
+      v.render();
+    }
+    const frameBtn = (label, title, fn) => h('button', { type: 'button', class: 'btn ghost small calc-pl-btn', title, 'aria-label': title, text: label, onclick: fn });
+    const plFirst = frameBtn('⏮', 'İlk kare', () => go(0));
+    const plPrev = frameBtn('◂', 'Önceki kare (←)', () => go(fi - 1));
+    const plPlay = frameBtn('▶', 'Oynat (Boşluk)', () => togglePlay());
+    const plNext = frameBtn('▸', 'Sonraki kare (→)', () => go(fi + 1));
+    const plLast = frameBtn('⏭', 'Son kare', () => go(frames.length - 1));
+    const plLabel = h('span', { class: 'calc-pl-label', 'aria-live': 'polite' });
+    const plSpeed = h('select', { 'aria-label': 'Oynatma hızı', title: 'Oynatma hızı' }, SPEEDS.map((s) => opt(String(s), `${String(s).replace('.', ',')}×`)));
+    plSpeed.value = '1';
+    plSpeed.addEventListener('change', () => { speed = Number(plSpeed.value) || 1; if (playing) { stopPlay(); startPlay(); } });
+    const plLoop = h('input', { type: 'checkbox', 'aria-label': 'Döngüde oynat' });
+    plLoop.checked = loop;
+    plLoop.addEventListener('change', () => { loop = plLoop.checked; LS.set(LS_VIEW, { loop }); });
+    const plCaption = h('span', { class: 'calc-pl-caption muted' });
+    const player = els.player;
+    if (player) {
+      player.textContent = '';
+      player.append(h('div', { class: 'calc-pl-ctl', role: 'group', 'aria-label': 'Kare oynatıcı' }, plFirst, plPrev, plPlay, plNext, plLast, plLabel,
+        h('label', { class: 'calc-pl-opt' }, h('span', { text: 'Hız' }), plSpeed),
+        h('label', { class: 'calc-pl-opt' }, plLoop, h('span', { text: 'Döngü' }))), plCaption);
+    }
+
+    function setFrames(list, { index = null, zoom = false, key = '' } = {}) {
+      stopPlay();
+      frames = list || [];
+      if (!frames.length) { syncPlayer(); return; }
+      fi = index == null ? frames.length - 1 : Math.max(0, Math.min(frames.length - 1, index));
+      draw(frames[fi].atoms, { zoom: zoom || key !== shownKey });
+      shownKey = key || shownKey;
+      syncPlayer();
+    }
+    function go(i) {
+      if (!frames.length) return;
+      if (i < 0 || i >= frames.length) {
+        if (!loop) return;
+        i = (i + frames.length) % frames.length;
+      }
+      fi = i;
+      liveFollow = fi === frames.length - 1;
+      draw(frames[fi].atoms);
+      syncPlayer();
+      if (results && frames[fi].cycleIndex != null) results.highlight && results.highlight(frames[fi].cycleIndex);
+    }
+    function syncPlayer() {
+      const n = frames.length;
+      const multi = n > 1;
+      if (player) player.hidden = !n;
+      for (const b of [plFirst, plPrev, plPlay, plNext, plLast, plSpeed, plLoop]) b.disabled = !multi;
+      plLabel.textContent = n ? `Kare ${fi + 1}/${n}` : '';
+      plCaption.textContent = n ? frames[fi].label || '' : '';
+      plPlay.textContent = playing ? '⏸' : '▶';
+      plPlay.title = playing ? 'Durdur (Boşluk)' : 'Oynat (Boşluk)';
+      plPlay.setAttribute('aria-label', plPlay.title);
+    }
+    function startPlay() {
+      if (frames.length < 2) return;
+      playing = true;
+      if (fi >= frames.length - 1 && !loop) fi = -1;
+      playTimer = setInterval(() => {
+        if (fi >= frames.length - 1 && !loop) { stopPlay(); return; }
+        go(fi + 1);
+      }, Math.max(60, 400 / speed));
+      syncPlayer();
+    }
+    function stopPlay() {
+      playing = false;
+      if (playTimer) clearInterval(playTimer);
+      playTimer = null;
+      syncPlayer();
+    }
+    function togglePlay() { if (playing) stopPlay(); else startPlay(); }
+
+    function showSetupMolecule() {
+      if (!mol) { setFrames([], {}); draw([], {}); return; }
+      setFrames([{ atoms: mol.atoms, label: 'Hesaba girecek yapı' }], { zoom: true, key: `mol|${molKey}` });
+    }
+
+    function framesFromRec(rec) {
+      const opt = R().extractOpt(rec.events, rec.result, rec.job);
+      const out = [];
+      const init = rec.job && rec.job.molecule && rec.job.molecule.atoms;
+      if (opt && opt.hasFrames) {
+        if (init && (!opt.cycles[0] || opt.cycles[0].cycle > 0)) out.push({ atoms: init, label: 'Başlangıç geometrisi' });
+        opt.cycles.forEach((c, i) => { if (c.atoms) out.push({ atoms: c.atoms, cycleIndex: i, label: `Döngü ${c.cycle} · ΔE ${U().fmt(opt.dEkcal[i], 3)} kcal/mol${c.converged ? ' · yakınsadı' : ''}` }); });
+      }
+      if (!out.length) {
+        const fin = R().finalAtoms(rec) || init;
+        if (fin) out.push({ atoms: fin, label: rec.state && rec.state.status === 'done' ? 'Son geometri' : 'Girdi geometrisi' });
+      }
+      return out;
+    }
+
+    /* ---------- Sonuçlar ---------- */
+    const results = R().create(els.results, {
+      qm,
+      desktop: !!qm,
+      unit: LS.get(LS_VIEW, {}).unit || 'kcal/mol',
+      onUnit: (u) => LS.set(LS_VIEW, { ...LS.get(LS_VIEW, {}), unit: u }),
+      onFrame: (atoms, label) => {
+        const i = frames.findIndex((f) => f.atoms === atoms);
+        if (i >= 0) { stopPlay(); fi = i; liveFollow = fi === frames.length - 1; draw(atoms); syncPlayer(); } else { draw(atoms); plCaption.textContent = label || ''; }
+      },
+      onAction: (kind, rec, extra) => action(kind, rec, extra),
+      saveOutput: (data, name, kind) => save(data, name, kind),
+    });
+
+    async function save(data, name, kind) {
+      if (!ctx.saveOutput) return;
+      if (kind === 'dataurl') await ctx.saveOutput({ name, dataUrl: data, filterName: 'PNG resmi', ext: 'png' });
+      else {
+        const ext = name.split('.').pop();
+        await ctx.saveOutput({ name, text: data, filterName: ext === 'svg' ? 'SVG çizimi' : ext === 'csv' ? 'CSV tablosu' : 'Metin', ext });
+      }
+    }
+
+    async function open(id, { quiet = false } = {}) {
+      if (!qm) return null;
+      const rec = await qm.get(id).catch(() => null);
+      if (!rec || rec.error || !rec.state) { if (!quiet) toast('Hesap bulunamadı.', 'error'); return null; }
+      currentId = id;
+      results.show(rec);
+      setFrames(framesFromRec(rec), { key: `job|${id}` });
+      liveFollow = true;
+      renderStrip();
+      return rec;
+    }
+
+    /** Projeden gelen (bu bilgisayarda klasörü olmayan) hesap kaydını salt okunur açar. */
+    function openRecord(rec) {
+      if (!rec || !rec.state) return;
+      currentId = rec.state.id;
+      results.show(rec);
+      setFrames(framesFromRec(rec), { key: `rec|${rec.state.id}` });
+      renderStrip();
+    }
+
+    async function action(kind, rec, extra) {
+      const id = rec && rec.state && rec.state.id;
+      try {
+        if (kind === 'cancel' && qm) {
+          const r = await qm.cancel(id);
+          if (r && r.error) toast(r.error, 'error');
+        } else if (kind === 'scene') {
+          const atoms = R().finalAtoms(rec);
+          if (!atoms || !ctx.showStructure) return;
+          const title = `${rec.state.title || rec.state.formula || 'Hesap'} (${rec.state.label || 'hesap'})`;
+          await ctx.showStructure(title, R().toXYZ(atoms, title), { charge: rec.job && rec.job.molecule ? rec.job.molecule.charge : 0 });
+          toast('Hesaplanan geometri ana sahneye yüklendi.', 'info');
+        } else if (kind === 'project') {
+          if (ctx.addToProject) ctx.addToProject(projectRecord(rec));
+        } else if (kind === 'report') {
+          await addToReport(rec);
+        } else if (kind === 'resume' && qm) {
+          const r = await qm.resume(id);
+          if (r && r.error) toast(r.error, 'error');
+          else if (r && r.id) { toast('Hesap son geometriden sürdürülüyor.', 'info'); await refreshList(); open(r.id); }
+        } else if (kind === 'setup') {
+          loadSetup(rec);
+        } else if (kind === 'folder' && qm) {
+          await qm.openFolder(id);
+        } else if (kind === 'saveFile' && qm) {
+          const r = await qm.saveFile(id, extra);
+          if (r && r.error) toast(r.error, 'error');
+        }
+      } catch (e) {
+        toast(String((e && e.message) || e), 'error');
+      }
+    }
+
+    function loadSetup(rec) {
+      const job = rec.job || {};
+      const setup = job.setup || setupFromLevel(job.steps && job.steps[0], rec.state);
+      model = S().applyTemplate(model, { setup });
+      if (job.molecule && Array.isArray(job.molecule.atoms) && job.molecule.atoms.length) {
+        setMolecule(job.molecule, { charge: job.molecule.charge, mult: job.molecule.mult, title: rec.state.title });
+      }
+      changed();
+      showSetupMolecule();
+      toast('Hesabın kurulumu ve molekülü yüklendi.', 'info');
+    }
+    // Eski işlerde (kurulum kaydı yok) adım tanımından kurulum çıkarılır
+    function setupFromLevel(step, state) {
+      if (!step || !step.level) return {};
+      const lv = step.level;
+      const o = step.options || {};
+      const s = { jobType: step.type || (state && state.jobType) || 'sp', method: lv.method };
+      for (const k of ['xc', 'disp', 'basis', 'ref', 'grid', 'guess']) if (lv[k] !== undefined) s[k] = lv[k];
+      if (lv.df !== undefined) s.df = lv.df;
+      if (lv.scf) s.scf = { ...lv.scf };
+      if (o.convergence) s.convergence = o.convergence;
+      if (o.maxcycles) s.maxcycles = o.maxcycles;
+      if (o.forces) s.forces = true;
+      if (o.etemp != null) s.etemp = o.etemp;
+      return s;
+    }
+
+    /* ---------- Proje ve rapor ---------- */
+    function slimResult(result) {
+      if (!result) return null;
+      const steps = (result.steps || []).map((st) => {
+        const o = { ...st };
+        if (Array.isArray(o.atoms) && o.atoms.length > 3000) delete o.atoms;
+        if (o.charges) o.charges = Object.fromEntries(Object.entries(o.charges).filter(([, v]) => Array.isArray(v) && v.length <= 3000));
+        if (o.orbitals) {
+          const ob = { ...o.orbitals };
+          for (const k of ['eps_Eh', 'eps_eV', 'occ']) if (Array.isArray(ob[k]) && ob[k].length > 400) delete ob[k];
+          o.orbitals = ob;
+        }
+        delete o.trajectory_xyz;
+        return o;
+      });
+      return { ...result, steps };
+    }
+    function projectRecord(rec) {
+      const s = rec.state || {};
+      const atoms = R().finalAtoms(rec);
+      const job = rec.job ? { title: rec.job.title, setup: rec.job.setup || null, molecule: rec.job.molecule && rec.job.molecule.atoms && rec.job.molecule.atoms.length <= 3000 ? rec.job.molecule : { charge: rec.job.molecule ? rec.job.molecule.charge : 0, mult: rec.job.molecule ? rec.job.molecule.mult : 1, atoms: [] }, steps: rec.job.steps, resources: rec.job.resources, app: rec.job.app } : null;
+      const opt = R().extractOpt(rec.events, rec.result, rec.job);
+      return {
+        id: s.id, title: s.title || '', label: s.label || '', jobType: s.jobType || '', status: s.status,
+        createdAt: s.createdAt, startedAt: s.startedAt, finishedAt: s.finishedAt, createdBy: s.createdBy || '', formula: s.formula || '', natoms: s.natoms || 0,
+        summary: s.summary || null, job, result: slimResult(rec.result),
+        optEnergies: opt ? opt.Eh : null,
+        finalXyz: atoms && atoms.length <= 3000 ? R().toXYZ(atoms, s.title || '') : '',
+        engine: rec.result && rec.result.engine ? rec.result.engine : null,
+        savedAt: new Date().toISOString(),
+      };
+    }
+    /** Projede saklanan kaydı sonuç paneli kaydına çevirir. */
+    function recordToRec(p) {
+      const evs = [];
+      return {
+        state: { id: p.id, title: p.title, label: p.label, jobType: p.jobType, status: p.status, createdAt: p.createdAt, startedAt: p.startedAt, finishedAt: p.finishedAt, createdBy: p.createdBy, formula: p.formula, natoms: p.natoms, summary: p.summary },
+        job: p.job, result: p.result, events: evs, files: [], fromProject: true,
+      };
+    }
+
+    const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    /** Rapor için "Hesap özeti" bloğu (HTML). */
+    function reportBlock(rec, { unit = 'kcal/mol' } = {}) {
+      const s = rec.state || {};
+      const sum = R().extractSummary(rec);
+      const info = R().extractInfo(rec).filter(([k]) => !['Gönderildi', 'Kaynak'].includes(k));
+      const eRows = sum.map((r) => {
+        let val;
+        if (r.kind === 'energy') {
+          const eh = `${U().fmt(r.value, 8)} Eₕ`;
+          val = r.key === 'total' ? eh : `${eh} (${U().fmt(U().fromEh(r.value, unit), 3)} ${unit})`;
+        } else val = `${U().fmt(r.value, r.digits || 3)}${r.unit ? ` ${r.unit}` : ''}${r.detail ? ` <span class="rp-muted">(${esc(r.detail)})</span>` : ''}`;
+        return `<tr><th>${esc(r.label)}</th><td>${r.kind === 'energy' ? esc(val) : val}</td></tr>`;
+      });
+      const iRows = info.map(([k, val]) => `<tr><th>${esc(k)}</th><td>${esc(val)}</td></tr>`);
+      const eng = rec.result && rec.result.engine && rec.result.engine.pack ? `Hesap motoru paketi ${esc(rec.result.engine.pack.packVersion)}` : '';
+      const appV = rec.job && rec.job.app ? `MolView ${esc(rec.job.app)}` : '';
+      const notes = [];
+      const st = R().lastStep(rec.result);
+      if (st && st.energy && Number.isFinite(st.energy.hof_kcal)) notes.push('Yarı-ampirik (NDDO) toplam enerjiler yöntem içi karşılaştırma içindir; termokimyada oluşum ısısı kullanılır.');
+      if (S().family((st && st.level && st.level.method) || '') === 'tb') notes.push('Sıkı bağlanma (GFN) enerjileri yalnızca aynı yöntemle hesaplanmış yapılar arasında karşılaştırılabilir.');
+      const meta = [appV, eng, s.id ? `Hesap kimliği ${esc(s.id)}` : ''].filter(Boolean).join(' · ');
+      return `<h2>${esc('Hesap özeti')}: ${esc(s.title || s.formula || '')}</h2>`
+        + `<table class="rp-kv"><tbody>${iRows.join('')}${eRows.join('')}</tbody></table>`
+        + (notes.length ? `<p class="rp-note">${notes.map(esc).join(' ')}</p>` : '')
+        + (meta ? `<p class="rp-meta">${meta}</p>` : '')
+        + '<p><br></p>';
+    }
+    async function addToReport(rec) {
+      if (!M3D.Report || !M3D.Report.appendBlock) { toast('Rapor düzenleyicisi hazır değil.', 'error'); return; }
+      const html = reportBlock(rec, { unit: results.unit ? results.unit() : 'kcal/mol' });
+      const r = M3D.Report.appendBlock(html, { name: 'Hesap raporu' });
+      if (r) toast(r.appended ? `Hesap özeti "${r.name}" raporuna eklendi.` : `"${r.name}" raporu oluşturuldu; Rapor ekranından açabilirsiniz.`, 'info');
+    }
+    /** Rapor düzenleyicisinin Ekle › Hesap özeti düğmesi: açık ya da son biten hesap. */
+    async function reportBlockForCurrent() {
+      let rec = results.current();
+      if ((!rec || rec.state.status !== 'done') && qm) {
+        const done = [...rows.values()].filter((r) => r.status === 'done').sort((a, b) => String(b.finishedAt).localeCompare(String(a.finishedAt)));
+        if (done[0]) rec = await qm.get(done[0].id).catch(() => null);
+      }
+      if (!rec || !rec.state || rec.state.status !== 'done') throw new Error('Tamamlanmış bir hesap yok; önce Hesap ekranında bir hesap çalıştırın.');
+      return reportBlock(rec);
+    }
+
+    /* ---------- Gönderme ---------- */
+    async function submit({ force = false } = {}) {
+      const val = check();
+      if (!qm) { toast('Hesap masaüstü uygulamasında çalışır.', 'error'); return null; }
+      if (!engineReady) { toast('Önce Ayarlar › Hesap motorları\'ndan motor paketini kurun.', 'error'); return null; }
+      if (val.errors.length) { toast(val.errors[0].msg, 'error'); return null; }
+      const spec = S().buildSpec(model, mol, { force });
+      runBtn.disabled = true;
+      try {
+        const r = await qm.submit(spec);
+        if (r && r.error) { toast(r.error, 'error'); return null; }
+        if (r && r.duplicate) {
+          const st = (R().STATUS[r.status] || {}).label || r.status;
+          pendingDup = h('div', { class: 'calc-msg info' },
+            h('span', { text: `Aynı molekül ve ayarla bir hesap zaten var (${st}).` }),
+            h('button', { type: 'button', class: 'btn ghost small', text: 'Onu aç', onclick: () => { pendingDup = null; check(); open(r.duplicate); } }),
+            h('button', { type: 'button', class: 'btn ghost small', text: 'Yine de başlat', onclick: () => { pendingDup = null; submit({ force: true }); } }));
+          check();
+          return { duplicate: r.duplicate };
+        }
+        pendingDup = null;
+        await refreshList();
+        await open(r.id);
+        return { id: r.id };
+      } finally {
+        check();
+      }
+    }
+
+    /* ---------- İşler şeridi ---------- */
+    const strip = els.jobs;
+    const stripHead = h('div', { class: 'calc-jobs-head' });
+    const stripList = h('div', { class: 'calc-jobs-list', role: 'list', 'aria-label': 'Hesap işleri' });
+    if (strip) { strip.textContent = ''; strip.append(stripHead, stripList); }
+    let confirmDel = null;
+    let projectRecs = [];
+    let tick = null;
+    let stripQueued = false;
+
+    function elapsed(r) {
+      const t0 = Date.parse(r.startedAt || '');
+      if (!Number.isFinite(t0)) return '';
+      const t1 = r.finishedAt ? Date.parse(r.finishedAt) : Date.now();
+      return U().clock((t1 - t0) / 1000);
+    }
+    function progressText(r) {
+      const l = r.live || {};
+      const parts = [];
+      if (l.nsteps > 1) parts.push(`adım ${l.step + 1}/${l.nsteps}`);
+      if (l.cycle) parts.push(`döngü ${l.cycle}`);
+      else if (l.scf) parts.push(`SCF ${l.scf}`);
+      return parts.join(' · ');
+    }
+    function scheduleStrip() {
+      if (stripQueued) return;
+      stripQueued = true;
+      (root.requestAnimationFrame || ((f) => setTimeout(f, 16)))(() => { stripQueued = false; renderStrip(); });
+    }
+    function renderStrip() {
+      if (!strip) return;
+      const all = [...rows.values()].sort((a, b) => {
+        const aa = ACTIVE.has(a.status) ? 0 : 1;
+        const bb = ACTIVE.has(b.status) ? 0 : 1;
+        if (aa !== bb) return aa - bb;
+        if (a.status === 'queued' && b.status === 'queued') return (a.queuePos ?? 0) - (b.queuePos ?? 0);
+        return String(b.createdAt).localeCompare(String(a.createdAt));
+      });
+      const known = new Set(all.map((r) => r.id));
+      const extra = projectRecs.filter((p) => !known.has(p.id)).map((p) => ({ ...recordToRec(p).state, fromProject: true }));
+      const list = all.slice(0, STRIP_MAX).concat(extra);
+      const running = all.filter((r) => ACTIVE.has(r.status) && r.status !== 'queued').length;
+      const queued = all.filter((r) => r.status === 'queued').length;
+      stripHead.textContent = '';
+      stripHead.append(h('h3', { class: 'calc-h', text: 'İşler' }),
+        h('span', { class: 'muted', text: all.length ? `${all.length} hesap${running ? ` · ${running} sürüyor` : ''}${queued ? ` · ${queued} sırada` : ''}` : '' }));
+      if (all.length > STRIP_MAX && ctx.openWorkspace) stripHead.append(h('button', { type: 'button', class: 'btn ghost small', text: 'Tümü (Çalışma Alanı)', onclick: () => ctx.openWorkspace('calcs') }));
+      stripList.textContent = '';
+      if (!list.length) {
+        stripList.append(h('p', { class: 'muted calc-jobs-empty', text: qm ? 'Henüz hesap yok. Kurulumu yapıp Başlat\'a basın.' : 'Hesaplar masaüstü uygulamasında listelenir.' }));
+        return;
+      }
+      for (const r of list) stripList.append(stripRow(r));
+      const anyRunning = all.some((r) => r.status === 'running' || r.status === 'preparing');
+      if (anyRunning && !tick) tick = setInterval(() => renderStrip(), 1000);
+      if (!anyRunning && tick) { clearInterval(tick); tick = null; }
+    }
+    function stripRow(r) {
+      const st = r.fromProject ? { label: 'Projede', cls: 'muted' } : (R().STATUS[r.status] || { label: r.status, cls: 'muted' });
+      const row = h('div', { class: `calc-job${r.id === currentId ? ' on' : ''}`, role: 'listitem', 'data-id': r.id, 'data-status': r.status });
+      const openIt = () => {
+        if (r.fromProject) { const p = projectRecs.find((x) => x.id === r.id); if (p) openRecord(recordToRec(p)); } else open(r.id);
+      };
+      const main = h('button', { type: 'button', class: 'calc-job-main', title: 'Sonucu aç', onclick: openIt },
+        h('span', { class: `calc-badge ${st.cls}`, text: st.label }),
+        h('b', { class: 'calc-job-title', text: r.title || r.formula || r.id }),
+        h('span', { class: 'calc-job-label muted', text: [r.label, R().JOB_LABEL[r.jobType] || r.jobType].filter(Boolean).join(' · ') }));
+      row.append(main);
+      const info = h('span', { class: 'calc-job-info muted' });
+      if (r.status === 'running' || r.status === 'preparing') info.textContent = [elapsed(r), progressText(r)].filter(Boolean).join(' · ');
+      else if (r.status === 'queued') info.textContent = r.queuePos > 0 ? `${r.queuePos + 1}. sırada` : 'sırada';
+      else if (r.status === 'error' && r.error) info.textContent = r.error.code || '';
+      else info.textContent = elapsed(r);
+      row.append(info);
+      const acts = h('span', { class: 'calc-job-acts' });
+      if (!r.fromProject && qm) {
+        if (ACTIVE.has(r.status)) acts.append(h('button', { type: 'button', class: 'btn ghost small', text: 'İptal', title: 'Hesabı durdur', onclick: () => action('cancel', { state: r }) }));
+        if (r.status === 'queued') {
+          acts.append(h('button', { type: 'button', class: 'btn ghost small', text: '↑', title: 'Sırada öne al', 'aria-label': 'Sırada öne al', onclick: () => qm.move(r.id, -1).then(refreshList) }),
+            h('button', { type: 'button', class: 'btn ghost small', text: '↓', title: 'Sırada geriye al', 'aria-label': 'Sırada geriye al', onclick: () => qm.move(r.id, 1).then(refreshList) }));
+        }
+        if (!ACTIVE.has(r.status)) {
+          if (confirmDel === r.id) {
+            acts.append(h('span', { class: 'calc-confirm-text', text: 'Hesap klasörü silinsin mi?' }),
+              h('button', { type: 'button', class: 'btn danger small', text: 'Sil', onclick: () => removeJob(r.id) }),
+              h('button', { type: 'button', class: 'btn ghost small', text: 'Vazgeç', onclick: () => { confirmDel = null; renderStrip(); } }));
+          } else {
+            acts.append(h('button', { type: 'button', class: 'btn ghost small', text: 'Sil', title: 'Hesabı ve dosyalarını sil', onclick: () => { confirmDel = r.id; renderStrip(); } }));
+          }
+        }
+      }
+      row.append(acts);
+      return row;
+    }
+    async function removeJob(id) {
+      confirmDel = null;
+      const r = await qm.remove(id);
+      if (r && r.error) { toast(r.error, 'error'); renderStrip(); return; }
+      rows.delete(id);
+      if (currentId === id) { currentId = null; results.clear(); showSetupMolecule(); }
+      renderStrip();
+    }
+
+    async function refreshList() {
+      if (!qm) { renderStrip(); return []; }
+      const list = await qm.list().catch(() => []);
+      if (Array.isArray(list)) { rows = new Map(list.map((r) => [r.id, r])); }
+      renderStrip();
+      return list;
+    }
+    async function refreshStatus() {
+      if (!qm) { engineReady = false; check(); return; }
+      try {
+        const s = await qm.status();
+        engineReady = !!(s && s.ready);
+      } catch { engineReady = false; }
+      if (desktop.engines && desktop.engines.status) {
+        try { const es = await desktop.engines.status(); if (es && es.resources) resources = es.resources; } catch { /* yoksay */ }
+      }
+      check();
+    }
+
+    function recordTiming(rec) {
+      try {
+        const s = rec.state || {};
+        if (s.status !== 'done' || !rec.job || !rec.job.setup) return;
+        const atoms = rec.job.molecule && rec.job.molecule.atoms;
+        if (!atoms || atoms.length > 400) return;
+        const secs = rec.result && Number.isFinite(rec.result.timing_s) ? rec.result.timing_s : (Date.parse(s.finishedAt) - Date.parse(s.startedAt)) / 1000;
+        if (!(secs > 0)) return;
+        const list = LS.get(LS_TIMES, []);
+        const arr = Array.isArray(list) ? list.filter((x) => x && x.id !== s.id) : [];
+        arr.push({ id: s.id, setup: rec.job.setup, els: atoms.map((a) => a[0]), charge: rec.job.molecule.charge || 0, mult: rec.job.molecule.mult || 1, seconds: secs, threads: (rec.job.resources && rec.job.resources.threads) || resources.threads });
+        LS.set(LS_TIMES, arr.slice(-60));
+      } catch { /* yoksay */ }
+    }
+
+    /* ---------- Canlı olaylar ---------- */
+    if (qm && qm.onProgress) {
+      qm.onProgress((m) => {
+        if (!m) return;
+        if (m.kind === 'event') {
+          if (m.id !== currentId) return;
+          results.event(m.id, m.ev);
+          if (m.ev && m.ev.ev === 'opt' && Array.isArray(m.ev.xyz)) {
+            const rec = results.current();
+            const els0 = rec && rec.job && rec.job.molecule ? rec.job.molecule.atoms.map((a) => a[0]) : null;
+            const atoms = parseXyzEvent(m.ev.xyz, els0);
+            if (atoms) {
+              const atEnd = liveFollow || fi === frames.length - 1;
+              frames.push({ atoms, label: `Döngü ${m.ev.cycle}${Number.isFinite(m.ev.E) ? ` · E = ${U().fmt(m.ev.E, 6)} Eₕ` : ''}` });
+              if (atEnd && !playing) { fi = frames.length - 1; draw(atoms); }
+              syncPlayer();
+            }
+          }
+        } else if (m.kind === 'update' && m.row) {
+          const prev = rows.get(m.row.id);
+          rows.set(m.row.id, { ...(prev || {}), ...m.row });
+          if (m.row.id === currentId) {
+            results.state(m.row);
+            if (FINISHED.has(m.row.status) && (!prev || !FINISHED.has(prev.status))) {
+              open(m.row.id, { quiet: true }).then((rec) => { if (rec) recordTiming(rec); });
+            }
+          } else if (m.row.status === 'done' && prev && !FINISHED.has(prev.status)) {
+            qm.get(m.row.id).then((rec) => rec && !rec.error && recordTiming(rec)).catch(() => {});
+          }
+          if (prev && !FINISHED.has(prev.status) && FINISHED.has(m.row.status) && els.pane && els.pane.closest('.stage') && els.pane.closest('.stage').dataset.view !== 'calc') {
+            const st = (R().STATUS[m.row.status] || {}).label || m.row.status;
+            toast(`Hesap: ${m.row.title || m.row.formula} — ${st}`, m.row.status === 'done' ? 'info' : m.row.status === 'error' ? 'error' : 'info');
+          }
+          scheduleStrip();
+        } else if (m.kind === 'removed') {
+          rows.delete(m.id);
+          if (m.id === currentId) { currentId = null; results.clear(); showSetupMolecule(); }
+          scheduleStrip();
+        }
+      });
+    }
+    function parseXyzEvent(xyz, els0) {
+      if (!Array.isArray(xyz) || !xyz.length) return null;
+      if (Array.isArray(xyz[0]) && typeof xyz[0][0] === 'string') return xyz.map((a) => [a[0], +a[1], +a[2], +a[3]]);
+      if (!els0 || els0.length !== xyz.length) return null;
+      return xyz.map((p, i) => [els0[i], +p[0], +p[1], +p[2]]);
+    }
+    if (desktop && desktop.engines && desktop.engines.onProgress) {
+      desktop.engines.onProgress((p) => { if (p && (p.state === 'ready' || p.state === 'none' || p.phase === 'done')) refreshStatus(); });
+    }
+
+    /* ---------- Klavye ---------- */
+    if (els.pane) {
+      els.pane.addEventListener('keydown', (e) => {
+        if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); submit(); return; }
+        const t = e.target;
+        const typing = t && (t.isContentEditable || /^(INPUT|SELECT|TEXTAREA|BUTTON)$/.test(t.tagName));
+        if (typing && !(t.closest && t.closest('.calc-player') && t.tagName === 'BUTTON')) return;
+        if (t && t.closest && !t.closest('.calc-center')) return;
+        if (e.key === ' ') { e.preventDefault(); togglePlay(); } else if (e.key === 'ArrowLeft') { e.preventDefault(); stopPlay(); go(fi - 1); } else if (e.key === 'ArrowRight') { e.preventDefault(); stopPlay(); go(fi + 1); } else if (e.key === 'Home') { e.preventDefault(); go(0); } else if (e.key === 'End') { e.preventDefault(); go(frames.length - 1); }
+      });
+    }
+
+    /* ---------- Girdiyi gör ---------- */
+    function showInput() {
+      const val = check();
+      const dlg = h('dialog', { class: 'calc-input-dlg', 'aria-label': 'Hesap girdisi' });
+      const close = () => { dlg.close(); dlg.remove(); };
+      const head = h('div', { class: 'calc-dlg-head' }, h('h3', { text: 'Hesap girdisi' }), h('button', { type: 'button', class: 'btn ghost small', text: 'Kapat', onclick: close }));
+      const tabsEl = h('div', { class: 'calc-tabs', role: 'tablist' });
+      const body = h('div', { class: 'calc-dlg-body' });
+      const lines = inputSummary(val);
+      const spec = mol ? S().buildSpec(model, mol) : null;
+      const json = spec ? JSON.stringify({ title: spec.title, molecule: spec.molecule, steps: spec.steps }, null, 2) : '';
+      const views = {
+        summary: () => h('table', { class: 'calc-table' }, h('tbody', {}, lines.map(([k, val2]) => h('tr', {}, h('th', { text: k }), h('td', { text: val2 }))))),
+        json: () => h('div', {}, h('pre', { class: 'calc-log-text mono', tabindex: '0', text: json || 'Molekül yok.' }),
+          h('button', { type: 'button', class: 'btn ghost small', text: 'Kopyala', onclick: async (e) => {
+            try { await root.navigator.clipboard.writeText(json); e.target.textContent = 'Kopyalandı'; } catch { toast('Kopyalanamadı.', 'error'); }
+          } })),
+      };
+      let cur = 'summary';
+      const renderD = () => {
+        tabsEl.textContent = '';
+        for (const [k, l] of [['summary', 'İş özeti'], ['json', 'İş tanımı']]) {
+          tabsEl.append(h('button', { type: 'button', role: 'tab', 'aria-selected': String(k === cur), class: k === cur ? 'on' : '', text: l, onclick: () => { cur = k; renderD(); } }));
+        }
+        body.textContent = '';
+        body.append(views[cur]());
+      };
+      renderD();
+      dlg.append(head, tabsEl, body);
+      dlg.addEventListener('close', () => dlg.remove());
+      (els.pane || doc.body).append(dlg);
+      dlg.showModal();
+    }
+    function inputSummary(val) {
+      const out = [];
+      const job = D().JOB[model.jobType];
+      out.push(['İş türü', job ? job.label : model.jobType]);
+      out.push(['Yöntem', S().methodLabel(model)]);
+      if (mol) {
+        const syms = mol.atoms.map((a) => a[0]);
+        out.push(['Molekül', `${mol.title ? `${mol.title} · ` : ''}${S().formula(syms)} · ${mol.atoms.length} atom`]);
+      }
+      out.push(['Yük · çokluk', `${model.charge} · ${model.mult}`]);
+      if (val && val.nel != null) out.push(['Elektron sayısı', String(val.nel)]);
+      if (val && val.nbf != null) out.push(['Temel fonksiyon', String(val.nbf)]);
+      if (S().isAb(model.method)) {
+        out.push(['Referans', (D().REFERENCES.find((r) => r.key === model.ref) || {}).label || model.ref]);
+        const sc = model.scf || {};
+        out.push(['SCF', `${(D().SCF_CONV.find((c) => c.key === sc.conv) || {}).label || sc.conv} · en çok ${sc.maxcycle} döngü${sc.levelshift ? ` · seviye kaydırma ${sc.levelshift}` : ''}${sc.soscf ? ' · ikinci derece' : ''}${sc.smearing ? ` · Fermi ${sc.smearing} K` : ''}`]);
+        if (model.method === 'dft') out.push(['DFT ızgarası', String(model.grid)]);
+        out.push(['Yoğunluk uydurma', S().useDf(model) ? 'Açık' : 'Kapalı']);
+        out.push(['İlk tahmin', (D().GUESSES.find((g) => g.key === model.guess) || {}).label || model.guess]);
+      }
+      if (model.jobType === 'opt') out.push(['Yakınsama', `${(D().OPT_CONV.find((c) => c.key === model.convergence) || {}).label} · en çok ${model.maxcycles} döngü`]);
+      if (model.jobType === 'sp' && model.forces) out.push(['Kuvvetler', 'Hesaplanır']);
+      out.push(['Kaynak', `${resources.threads} iş parçacığı · ${U().fmt(resources.memMB / 1024, 1)} GB bellek`]);
+      const est = mol && val && !val.errors.length ? S().estimate(model, mol, { threads: resources.threads, memMB: resources.memMB, scale: timingScale() }) : null;
+      if (est) out.push(['Tahmini', S().estimateText(est)]);
+      return out;
+    }
+
+    /* ---------- Yerleşim: sahne genişliğine göre üç, iki ya da tek sütun ---------- */
+    function fitLayout() {
+      const pane = els.pane;
+      if (!pane || !pane.getBoundingClientRect) return;
+      const w = pane.getBoundingClientRect().width;
+      if (!w) return;
+      const md = w < 1080;
+      const sm = w < 640;
+      if (pane.classList.contains('w-md') !== (md && !sm) || pane.classList.contains('w-sm') !== sm) {
+        pane.classList.toggle('w-md', md && !sm);
+        pane.classList.toggle('w-sm', sm);
+        if (v) requestAnimationFrame(() => { v.resize(); v.render(); });
+      }
+    }
+    if (els.pane && typeof root.ResizeObserver === 'function') new root.ResizeObserver(fitLayout).observe(els.pane);
+
+    /* ---------- Başlangıç ---------- */
+    fillStatic();
+    fillBasis();
+    sync();
+    syncPlayer();
+    loadTemplates();
+    renderStrip();
+
+    async function activate() {
+      fitLayout();
+      ensureViewer();
+      if (!activated) {
+        activated = true;
+        await refreshStatus();
+        refreshMolecule(false);
+        await refreshList();
+      } else {
+        refreshStatus();
+        if (!mol) refreshMolecule(false);
+        refreshList();
+      }
+      if (v) requestAnimationFrame(() => { v.resize(); v.render(); });
+    }
+
+    return {
+      activate,
+      refreshMolecule,
+      submit,
+      open,
+      openRecord: (p) => openRecord(recordToRec(p)),
+      refreshList,
+      loadSetup,
+      reportBlock: reportBlockForCurrent,
+      reportBlockFor: reportBlock,
+      projectRecord,
+      setProjectRecords(list) { projectRecs = Array.isArray(list) ? list.filter((p) => p && typeof p.id === 'string') : []; renderStrip(); },
+      projectRecords: () => projectRecs.slice(),
+      getModel: () => ({ ...model, scf: { ...model.scf } }),
+      setModel(patch) {
+        const p = patch || {};
+        if (p.template) {
+          const t = D().TEMPLATES.find((x) => x.id === p.template) || userTemplates.find((x) => x.id === p.template);
+          if (t) model = S().applyTemplate(model, t);
+        }
+        for (const k of ['jobType', 'method', 'xc', 'disp', 'basis', 'charge', 'mult', 'convergence', 'maxcycles', 'ref', 'forces', 'grid', 'df', 'guess', 'etemp']) if (p[k] !== undefined) model[k] = p[k];
+        if (p.scf) model.scf = { ...model.scf, ...p.scf };
+        if (model.method === 'dft' && !model.xc) model.xc = 'b3lyp';
+        if (S().isAb(model.method) && !model.basis) model.basis = 'def2-svp';
+        if (model.method === 'dft' && D().FUNCTIONAL[model.xc] && !S().allowedDisp(model).includes(model.disp) && p.disp === undefined) model.disp = D().FUNCTIONAL[model.xc].defDisp;
+        changed();
+        return check();
+      },
+      validation: () => check(),
+      estimate: () => (mol ? S().estimate(model, mol, { threads: resources.threads, memMB: resources.memMB, scale: timingScale() }) : null),
+      molecule: () => (mol ? { title: mol.title, natoms: mol.atoms.length, formula: S().formula(mol.atoms.map((a) => a[0])), charge: mol.charge, mult: mol.mult } : null),
+      jobs: () => [...rows.values()],
+      currentId: () => currentId,
+      current: () => results.current(),
+      engineReady: () => engineReady,
+      frames: () => ({ count: frames.length, index: fi, playing }),
+      go,
+      togglePlay,
+    };
+  }
+
+  M3D.CalcUI = { create };
+})(typeof window !== 'undefined' ? window : globalThis);

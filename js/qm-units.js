@@ -70,6 +70,16 @@
     const m = Math.round((sec % 3600) / 60);
     return m ? `${h} ${H} ${m} ${M}` : `${h} ${H}`;
   }
+  /** Saat biçimi: 0:07 · 12:05 · 1:02:09 */
+  function clock(sec) {
+    if (!Number.isFinite(sec) || sec < 0) return '—';
+    const t = Math.floor(sec);
+    const hh = Math.floor(t / 3600);
+    const mm = Math.floor((t % 3600) / 60);
+    const ss = t % 60;
+    const p2 = (n) => String(n).padStart(2, '0');
+    return hh ? `${hh}:${p2(mm)}:${p2(ss)}` : `${mm}:${p2(ss)}`;
+  }
   /** Bayt: 1,2 GB · 640 MB */
   function bytes(n) {
     if (!Number.isFinite(n) || n < 0) return '—';
@@ -79,6 +89,6 @@
     return `${Math.max(1, Math.round(n / 1024)).toLocaleString(loc)} KB`;
   }
 
-  M3D.QMUnits = { EH, BOHR_ANG, DEBYE_AU, HC_EV_NM, UNITS: Object.keys(EH), fromEh, toEh, convert, eVToNm, nmToEV, fmt, sci, duration, bytes };
+  M3D.QMUnits = { EH, BOHR_ANG, DEBYE_AU, HC_EV_NM, UNITS: Object.keys(EH), fromEh, toEh, convert, eVToNm, nmToEV, fmt, sci, duration, clock, bytes };
   if (typeof module !== 'undefined' && module.exports) module.exports = M3D.QMUnits;
 })(typeof window !== 'undefined' ? window : globalThis);

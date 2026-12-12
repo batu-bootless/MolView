@@ -474,6 +474,7 @@
           <button type="button" class="btn ghost small" data-substruct title="Kütüphanede bu yapıyı parça olarak içerenler">Bu yapıyı içerenler</button>
           <button type="button" class="btn ghost small" data-edit title="Molekülü çizim tahtasına aktar ve düzenle">Çizim tahtasında düzenle</button>
           ${M3D.QM && M3D.QM.available() && !info.isMacro ? `<button type="button" class="btn ghost small" data-qm title="Yarı-ampirik yöntemle (GFN2) 3B geometriyi iyileştirir ve elektronik özellikleri hesaplar">Geometriyi iyileştir</button>` : ''}
+          ${M3D.CalcUI && !info.isMacro ? `<button type="button" class="btn ghost small" data-calc-open title="Bu molekülü Hesap ekranına alır: yöntem, temel set ve iş türünü seçip hesaplayın">Hesap ekranında aç</button>` : ''}
         </div>
         ${M3D.QM && M3D.QM.available() && !info.isMacro ? `<div id="qm-result" class="qm-result" hidden></div>` : ''}
         <details class="desc rd-props" id="rd-props" open>
@@ -879,6 +880,11 @@
       runQM(qmBtn);
       return;
     }
+    if (e.target.closest('[data-calc-open]')) {
+      setView('calc');
+      if (M3D.calcCtl) M3D.calcCtl.refreshMolecule(true);
+      return;
+    }
     const crBtn = e.target.closest('[data-crystal]');
     if (crBtn) {
       runCrystal(crBtn);
@@ -1248,6 +1254,7 @@
     if (v === '2d' || v === 'split') renderFormula();
     if (v === 'draw') openDraw().catch(() => {}); // hata iletisi tahtanın yerinde gösterilir
     if (v === 'dock') dockCtl.activate();
+    if (v === 'calc' && M3D.calcCtl) M3D.calcCtl.activate();
     if (v === 'report' && M3D.Report) M3D.Report.activate();
     if (v === 'protocol' && M3D.Protocols) M3D.Protocols.activate();
     requestAnimationFrame(() => {
@@ -2261,10 +2268,12 @@
     return (mm && (mm.label || mm.title || mm.pdbId)) || 'Adsız proje';
   };
   const project = { path: null, name: null, id: null, docNo: null, meta: null, dirty: false };
+  let projectCalcs = []; // projeye kaydedilmiş hesap özetleri (Hesap ekranı › "Projeye kaydet")
+  const PROJECT_CALCS_MAX = 200;
   let measureCount = 0;
   const notesEl = $('#notes');
 
-  const worthSaving = () => !!(project.path || notesEl.value.trim() || viewer.measure.items.length || viewer.overlays.length || (M3D.Report && M3D.Report.hasContent()));
+  const worthSaving = () => !!(project.path || notesEl.value.trim() || viewer.measure.items.length || viewer.overlays.length || projectCalcs.length || (M3D.Report && M3D.Report.hasContent()));
 
   function markDirty() {
     if (project.dirty) return syncTitle();
@@ -2314,10 +2323,24 @@
       measurements: viewer.measurementsForSave(),
       notes: notesEl.value,
       ...(reps.length ? { reports: reps } : {}),
+      ...(projectCalcs.length ? { calcs: projectCalcs } : {}),
     };
   }
 
   const validEntry = (e) => e && typeof e.data === 'string' && typeof e.format === 'string' && e.data.length > 0;
+  // Projedeki hesap kayıtları: kimliği olan nesneler, en çok PROJECT_CALCS_MAX tane, kimlik başına bir kayıt
+  function validCalcs(list) {
+    if (!Array.isArray(list)) return [];
+    const seen = new Set();
+    const out = [];
+    for (const c of list) {
+      if (!c || typeof c !== 'object' || typeof c.id !== 'string' || !/^[\w.-]{1,80}$/.test(c.id) || seen.has(c.id)) continue;
+      seen.add(c.id);
+      out.push(c);
+      if (out.length >= PROJECT_CALCS_MAX) break;
+    }
+    return out;
+  }
 
   function openProject(text, filePath, name) {
     let p;
@@ -2360,6 +2383,8 @@
     notesEl.value = typeof p.notes === 'string' ? p.notes : '';
     if (notesEl.value.trim()) $('#notes-card').open = true;
     if (M3D.Report) M3D.Report.setAll(Array.isArray(p.reports) ? p.reports : (p.report && typeof p.report === 'object' ? [p.report] : []));
+    projectCalcs = validCalcs(p.calcs);
+    if (M3D.calcCtl) M3D.calcCtl.setProjectRecords(projectCalcs);
     const f = view.formula || {};
     if (f.mode && f.mode !== F2.mode) $(`[data-fmode="${f.mode}"]`)?.click();
     if (typeof f.colored === 'boolean' && f.colored !== F2.colored) $('#formula-color').click();
@@ -2671,7 +2696,7 @@
     const LABEL = { yok: 'none', none: 'none', element: 'element', 'element-sembolu': 'element', numara: 'number', 'atom-numarasi': 'number', number: 'number', kalinti: 'residue', 'kalinti-adi': 'residue', residue: 'residue' };
     const BG = { beyaz: '#ffffff', 'acik-gri': '#f1f4f8', acik: '#f1f4f8', gri: '#3a4150', 'gece-mavisi': '#0b0f17', koyu: '#0b0f17', lacivert: '#0b0f17', siyah: '#000000' };
     const HYD = { goster: true, gosterilsin: true, ac: true, evet: true, gizle: false, gizlensin: false, kapat: false, hayir: false };
-    const SCREENS = { '3b': '3d', '3d': '3d', '2b': '2d', '2d': '2d', 'yan-yana': 'split', bolunmus: 'split', cizim: 'draw', 'cizim-tahtasi': 'draw', tablo: 'table', kenetlenme: 'dock', docking: 'dock', rapor: 'report', raporlar: 'report', protokol: 'protocol', protokoller: 'protocol' };
+    const SCREENS = { '3b': '3d', '3d': '3d', '2b': '2d', '2d': '2d', 'yan-yana': 'split', bolunmus: 'split', cizim: 'draw', 'cizim-tahtasi': 'draw', tablo: 'table', kenetlenme: 'dock', docking: 'dock', rapor: 'report', raporlar: 'report', protokol: 'protocol', protokoller: 'protocol', hesap: 'calc', 'hesap-ekrani': 'calc', hesaplar: 'calc', kuantum: 'calc', calc: 'calc' };
     const toList = (x) => (Array.isArray(x) ? x : String(x || '').split(/[,;\n]/)).map((v) => String(v || '').trim()).filter(Boolean);
     const TPL = { analiz: 'analiz', 'analiz-raporu': 'analiz', arge: 'arge', 'ar-ge': 'arge', 'calisma-notu': 'arge', kk: 'kk', 'kalite-kontrol': 'kk', kalite: 'kk', mevzuat: 'mevzuat', 'mevzuat-degerlendirmesi': 'mevzuat', bos: 'blank', blank: 'blank' };
     // Derişim birimleri: g/L üzerinden çevrilir (molar: mol kütlesi; kütle/kütle: çözelti yoğunluğu)
@@ -3015,7 +3040,7 @@
 
       async ekran_degistir({ ekran } = {}) {
         const v = SCREENS[key(ekran)];
-        if (!v) return { hata: 'Ekran şunlardan biri olmalı: 3b, 2b, yan-yana, çizim, tablo, kenetlenme, rapor, protokol.' };
+        if (!v) return { hata: 'Ekran şunlardan biri olmalı: 3b, 2b, yan-yana, çizim, tablo, kenetlenme, hesap, rapor, protokol.' };
         if ((v === '2d' || v === 'split') && (!current || current.info.isMacro)) return { hata: '2B formül yalnızca açık bir küçük molekül için çizilir.' };
         if (v === 'report') showReports(M3D.Report && M3D.Report.count() ? 'latest' : 'gallery');
         else setView(v);
@@ -3165,6 +3190,142 @@
           toplam_enerji_Eh: f(r.energy, 6), homo_eV: f(r.homo, 2), lumo_eV: f(r.lumo, 2), homo_lumo_araligi_eV: f(r.gap, 2), dipol_D: f(r.dipole, 2),
           not: 'Hesaplamalı tahmindir; kritik çalışmalarda üst düzey yöntemlerle doğrulanmalı.',
         };
+      },
+
+      // Hesap ekranı: Mol kurulumu doldurur; başlatma yalnızca kullanıcı isteyince (hesap_baslat)
+      async hesap_kur({ is_turu, yontem, fonksiyonel, temel_set, dispersiyon, yuk, cokluk, sablon } = {}) {
+        const ctl = M3D.calcCtl;
+        const D = M3D.CalcData;
+        if (!ctl || !D) return { hata: 'Hesap ekranı bu sürümde yüklenemedi.' };
+        const norm = (x) => key(x).replace(/[()\s,-]/g, '');
+        const patch = {};
+        if (sablon) {
+          const t = D.TEMPLATES.find((x) => norm(x.id) === norm(sablon) || norm(x.name) === norm(sablon));
+          if (!t) return { hata: `Şablon bulunamadı. Hazır şablonlar: ${D.TEMPLATES.map((x) => x.name).join(', ')}.` };
+          patch.template = t.id;
+        }
+        if (is_turu) {
+          const k = norm(is_turu);
+          const jt = /^(sp|teknokta|tekno?ktaenerji|enerji|singlepoint)/.test(k) ? 'sp' : /^(opt|iyilestir|optimiz|geometri)/.test(k) ? 'opt' : null;
+          if (!jt) return { hata: 'İş türü "tek nokta" ya da "iyileştirme" olmalı.' };
+          patch.jobType = jt;
+        }
+        let xcFromMethod = null;
+        if (yontem) {
+          const k = norm(yontem);
+          const m = D.METHODS.find((x) => norm(x.key) === k || norm(x.label) === k)
+            || (/^(hartreefock|hf|rhf|uhf)$/.test(k) ? D.METHOD.hf : null);
+          if (m) patch.method = m.key;
+          else {
+            const f = D.FUNCTIONALS.find((x) => norm(x.key) === k || norm(x.label) === k);
+            if (!f) return { hata: `Yöntem tanınmadı: ${yontem}. Seçenekler: ${D.METHODS.map((x) => x.label).join(', ')} ya da bir DFT fonksiyoneli (ör. B3LYP).` };
+            patch.method = 'dft';
+            xcFromMethod = f.key;
+          }
+        }
+        const xcName = fonksiyonel || xcFromMethod;
+        if (xcName) {
+          const f = D.FUNCTIONALS.find((x) => norm(x.key) === norm(xcName) || norm(x.label) === norm(xcName));
+          if (!f) return { hata: `Fonksiyonel tanınmadı: ${xcName}. Örnekler: ${D.FUNCTIONALS.slice(0, 12).map((x) => x.label).join(', ')}.` };
+          patch.xc = f.key;
+          if (!patch.method) patch.method = 'dft';
+        }
+        if (temel_set) {
+          const b = D.BASES.find((x) => norm(x.key) === norm(temel_set) || norm(x.label) === norm(temel_set));
+          if (!b) return { hata: `Temel set tanınmadı: ${temel_set}. Örnekler: def2-SVP, def2-TZVP, 6-31G(d), cc-pVDZ.` };
+          patch.basis = b.key;
+        }
+        if (dispersiyon) {
+          const k = norm(dispersiyon);
+          const d = /^(yok|none|hic)$/.test(k) ? 'none' : /^d4/.test(k) ? 'd4' : /^(d30|d3zero|d3sifir)/.test(k) ? 'd3zero' : /^d3/.test(k) ? 'd3bj' : null;
+          if (!d) return { hata: 'Dispersiyon şunlardan biri olmalı: yok, D3(0), D3(BJ), D4.' };
+          patch.disp = d;
+        }
+        if (yuk !== undefined && yuk !== null && yuk !== '') {
+          const q = Math.round(Number(yuk));
+          if (!Number.isFinite(q) || Math.abs(q) > 20) return { hata: 'Yük −20 ile +20 arasında bir tam sayı olmalı.' };
+          patch.charge = q;
+        }
+        if (cokluk !== undefined && cokluk !== null && cokluk !== '') {
+          const m = Math.round(Number(cokluk));
+          if (!Number.isFinite(m) || m < 1 || m > 11) return { hata: 'Çokluk 1 ile 11 arasında bir tam sayı olmalı.' };
+          patch.mult = m;
+        }
+        setView('calc');
+        if (!ctl.molecule()) ctl.refreshMolecule(true);
+        const v = ctl.setModel(patch);
+        const md = ctl.getModel();
+        const est = ctl.estimate();
+        return {
+          durum: 'Kurulum Hesap ekranında dolduruldu; hesap henüz başlatılmadı.',
+          is_turu: (D.JOB[md.jobType] || {}).label || md.jobType,
+          yontem: M3D.CalcSetup.methodLabel(md),
+          yuk: md.charge, cokluk: md.mult,
+          molekul: ctl.molecule(),
+          ...(v.errors.length ? { hatalar: v.errors.map((e) => e.msg) } : {}),
+          ...(v.warnings.length ? { uyarilar: v.warnings.map((w) => w.msg) } : {}),
+          ...(est ? { tahmini: M3D.CalcSetup.estimateText(est) } : {}),
+          motor_hazir: ctl.engineReady(),
+          not: 'Başlatmak için kullanıcının onayını al, sonra hesap_baslat çağır.',
+        };
+      },
+
+      async hesap_baslat({ yine_de } = {}) {
+        const ctl = M3D.calcCtl;
+        if (!ctl) return { hata: 'Hesap ekranı bu sürümde yüklenemedi.' };
+        if (!desktop || !desktop.qm) return { hata: 'Hesap yalnızca masaüstü uygulamasında çalışır.' };
+        setView('calc');
+        if (!ctl.molecule()) ctl.refreshMolecule(true);
+        if (!ctl.molecule()) return { hata: 'Hesaplanacak molekül yok; önce bir molekül açın.' };
+        if (!ctl.engineReady()) return { hata: 'Hesap motoru kurulu değil. Ayarlar › Hesap motorları bölümünden kurulabilir.' };
+        const v = ctl.validation();
+        if (v.errors.length) return { hata: v.errors.map((e) => e.msg).join(' ') };
+        const r = await ctl.submit({ force: /^(evet|e|yes|true|1)$/i.test(String(yine_de ?? '').trim()) });
+        if (!r) return { hata: 'Hesap başlatılamadı.' };
+        if (r.duplicate) return { durum: 'Aynı molekül ve ayarla bir hesap zaten var; Hesap ekranında açmak ya da yine de başlatmak kullanıcıya soruldu.', kimlik: r.duplicate };
+        return { durum: 'Hesap kuyruğa alındı; ilerleme Hesap ekranında canlı görünür.', kimlik: r.id };
+      },
+
+      async hesap_durumu() {
+        if (!desktop || !desktop.qm) return { hata: 'Hesaplar yalnızca masaüstü uygulamasında çalışır.' };
+        const list = await desktop.qm.list();
+        if (!Array.isArray(list)) return { hata: 'Hesap listesi okunamadı.' };
+        const st = M3D.CalcResults ? M3D.CalcResults.STATUS : {};
+        const order = (r) => (['running', 'preparing', 'queued'].includes(r.status) ? 0 : 1);
+        const rows = list.slice().sort((a, b) => order(a) - order(b) || String(b.createdAt || '').localeCompare(String(a.createdAt || ''))).slice(0, 15);
+        return {
+          toplam: list.length,
+          suren: list.filter((r) => r.status === 'running' || r.status === 'preparing').length,
+          sirada: list.filter((r) => r.status === 'queued').length,
+          hesaplar: rows.map((r) => ({
+            kimlik: r.id, baslik: r.title || r.formula || '', yontem: r.label || '', is_turu: r.jobType || '',
+            durum: (st[r.status] || {}).label || r.status, olusturuldu: r.createdAt || '',
+            ...(r.error ? { hata: r.error.msg || r.error.code || String(r.error) } : {}),
+          })),
+        };
+      },
+
+      async hesap_sonucu({ id } = {}) {
+        if (!desktop || !desktop.qm) return { hata: 'Hesaplar yalnızca masaüstü uygulamasında çalışır.' };
+        let cid = String(id || '').trim();
+        if (!cid) {
+          const list = (await desktop.qm.list()) || [];
+          const last = list.filter((r) => r.status === 'done').sort((a, b) => String(b.finishedAt || '').localeCompare(String(a.finishedAt || '')))[0];
+          if (!last) return { hata: 'Bitmiş bir hesap yok.' };
+          cid = last.id;
+        }
+        const rec = await desktop.qm.get(cid);
+        if (!rec || rec.error || !rec.state) return { hata: (rec && rec.error) || 'Hesap bulunamadı.' };
+        const R = M3D.CalcResults;
+        const st = R.STATUS[rec.state.status] || {};
+        const out = { kimlik: cid, baslik: rec.state.title || '', durum: st.label || rec.state.status };
+        for (const [k, val] of R.extractInfo(rec)) out[k] = val;
+        const vals = {};
+        for (const r of R.extractSummary(rec)) vals[r.label] = r.kind === 'energy' ? `${r.value.toFixed(8)} Eh` : `${Number(r.value.toFixed(r.digits || 3))}${r.unit ? ` ${r.unit}` : ''}`;
+        if (Object.keys(vals).length) out.sonuclar = vals;
+        if (rec.state.error) out.hata_ayrintisi = rec.state.error.msg || rec.state.error.code || String(rec.state.error);
+        out.not = 'Hesaplamalı sonuçtur; yöntem ve temel setin sınırları göz önünde tutulmalı.';
+        return out;
       },
 
       async kristal_yapi() {
@@ -4684,6 +4845,68 @@
     }),
   );
 
+  /* ---------- Hesap ekranı (kuantum kimya) ---------- */
+  function calcMolecule() {
+    if (!current || !viewer.atoms || !viewer.atoms.length || current.info.isMacro) return null;
+    const p = (current.entry.meta && current.entry.meta.props) || {};
+    const charge = Number.isFinite(+p.Charge) ? Math.round(+p.Charge) : 0;
+    return { atoms: viewer.atoms.map((a) => ({ elem: a.elem, x: a.x, y: a.y, z: a.z })), charge, title: entryLabel(current.entry) };
+  }
+  async function calcShowStructure(title, xyz, opts = {}) {
+    const entry = Sources.fromText('hesap.xyz', xyz);
+    entry.meta = { ...entry.meta, source: 'Hesap', title, label: title, props: { Charge: Number(opts.charge) || 0 } };
+    if (current && !current.info.isMacro) {
+      const ov = viewer.addOverlay(entry);
+      ov.label = title;
+      markDirty();
+      renderScene();
+    } else {
+      await showEntry(entry);
+    }
+    setView('3d');
+  }
+  function calcAddToProject(rec) {
+    if (!rec || typeof rec.id !== 'string') return;
+    const i = projectCalcs.findIndex((c) => c.id === rec.id);
+    if (i >= 0) projectCalcs[i] = rec;
+    else {
+      if (projectCalcs.length >= PROJECT_CALCS_MAX) {
+        toast(`Bir projede en çok ${PROJECT_CALCS_MAX} hesap saklanır.`, 'error');
+        return;
+      }
+      projectCalcs.push(rec);
+    }
+    markDirty();
+    if (M3D.calcCtl) M3D.calcCtl.setProjectRecords(projectCalcs);
+    toast(i >= 0 ? 'Projedeki hesap kaydı güncellendi.' : 'Hesap projeye eklendi; projeyi kaydettiğinizde saklanır.');
+  }
+  if (M3D.CalcUI && $('#calc-pane')) {
+    M3D.calcCtl = M3D.CalcUI.create({
+      els: { pane: $('#calc-pane'), setup: $('#calc-setup'), viewer: $('#calc-viewer'), player: $('#calc-player'), results: $('#calc-results'), jobs: $('#calc-jobs') },
+      desktop,
+      toast,
+      getMolecule: calcMolecule,
+      showStructure: calcShowStructure,
+      saveOutput,
+      openSettings: () => {
+        openSettings();
+        const d = $('#eng-settings');
+        if (d) {
+          d.open = true;
+          d.scrollIntoView({ block: 'nearest' });
+        }
+      },
+      addToProject: calcAddToProject,
+      openWorkspace: (tab) => M3D.Workspace && M3D.Workspace.open && M3D.Workspace.open({ tab: tab || 'calcs' }),
+    });
+    M3D.calcCtl.setProjectRecords(projectCalcs);
+  }
+  // Çalışma Alanı › Hesaplar ve Mol: bir hesabı Hesap ekranında açar (kimlik yoksa yalnızca ekrana geçer)
+  M3D.calcOpen = (id) => {
+    setView('calc');
+    if (id && M3D.calcCtl) M3D.calcCtl.open(id);
+  };
+
   /* ---------- Laboratuvar hesaplayıcıları ---------- */
   const CALC_DEFS = {
     molarity: {
@@ -4845,8 +5068,8 @@
       e.preventDefault();
       els.input.focus();
       els.input.select();
-    } else if (e.key === '1' || e.key === '2' || e.key === '3' || e.key === '4') {
-      setView({ 1: '3d', 2: '2d', 3: 'split', 4: 'draw' }[e.key]);
+    } else if (e.key === '1' || e.key === '2' || e.key === '3' || e.key === '4' || e.key === '5') {
+      setView({ 1: '3d', 2: '2d', 3: 'split', 4: 'draw', 5: 'calc' }[e.key]);
     } else if (e.key === 'r' || e.key === 'R') {
       viewer.reset();
     } else if (e.key === ' ' && document.activeElement === document.body) {
@@ -5035,6 +5258,7 @@
       'view-2d': () => setView('2d'),
       'view-split': () => setView('split'),
       'view-draw': () => setView('draw'),
+      'view-calc': () => setView('calc'),
       workspace: () => M3D.Workspace && M3D.Workspace.open && M3D.Workspace.open(),
       'save-project': () => saveProject(false),
       'save-project-as': () => saveProject(true),

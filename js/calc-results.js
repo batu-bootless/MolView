@@ -21,6 +21,9 @@
     interrupted: { label: 'Yarıda kaldı', cls: 'warn' },
   };
   const JOB_LABEL = { sp: 'Tek nokta enerji', opt: 'Geometri iyileştirme' };
+  // Önceden biçimlenmiş metinler (<pre>) sözlükle çevrilmez: dil burada seçilir
+  const T = (tr, en) => (M3D.I18N && M3D.I18N.lang === 'en' ? en : tr);
+  const JOB_LABEL_EN = { sp: 'Single-point energy', opt: 'Geometry optimization' };
   const KCAL = 627.5094740631;
 
   /* ---------- Saf veri işlevleri ---------- */
@@ -242,6 +245,8 @@
     let optPlot = null;
     let scfPlot = null;
     let frame = null; // seçili iyileştirme döngüsü (dizin)
+    let critEl = null;
+    let optData = null;
     let logTimer = null;
     let logText = '';
     let pending = false;
@@ -397,6 +402,8 @@
         const crit = h('div', { class: 'calc-crit' });
         box.append(crit);
         renderCriteria(crit, opt, sel);
+        critEl = crit;
+        optData = opt;
         if (opt.hasFrames) {
           box.append(h('p', { class: 'calc-note muted', text: 'Grafikte bir noktaya tıklayın (ya da ←/→): o döngünün geometrisi görüntüleyicide gösterilir.' }));
         }
@@ -452,8 +459,8 @@
 
     function renderLog() {
       const box = h('div', { class: 'calc-log' });
-      const pre = h('pre', { class: 'calc-log-text', tabindex: '0', 'aria-label': 'Hesap günlüğü' });
-      pre.textContent = logText || 'Günlük yükleniyor…';
+      const pre = h('pre', { class: 'calc-log-text', tabindex: '0', 'aria-label': T('Hesap günlüğü', 'Calculation log') });
+      pre.textContent = logText || T('Günlük yükleniyor…', 'Loading the log…');
       box.append(h('div', { class: 'calc-sec-head' }, h('h4', { text: 'Günlük' }),
         h('button', { type: 'button', class: 'btn ghost small', text: 'Yenile', onclick: () => loadLog(true) })), pre);
       const files = (rec.files || []).filter((f) => !['state.json', 'progress.jsonl'].includes(f));
@@ -489,35 +496,37 @@
 
     function jobText(job) {
       const lines = [];
-      lines.push(`Kimlik: ${job.id}`);
-      lines.push(`Başlık: ${job.title || ''}`);
-      lines.push(`Yük: ${job.molecule.charge}  Çokluk: ${job.molecule.mult}  Atom: ${job.molecule.atoms.length}`);
+      const en = T(false, true);
+      const jl = en ? JOB_LABEL_EN : JOB_LABEL;
+      lines.push(`${T('Kimlik', 'ID')}: ${job.id}`);
+      lines.push(`${T('Başlık', 'Title')}: ${job.title || ''}`);
+      lines.push(`${T('Yük', 'Charge')}: ${job.molecule.charge}  ${T('Çokluk', 'Multiplicity')}: ${job.molecule.mult}  ${T('Atom', 'Atoms')}: ${job.molecule.atoms.length}`);
       job.steps.forEach((s, i) => {
-        const lv = s.level === '@prev' ? 'önceki adımın düzeyi' : M3D.CalcSetup ? M3D.CalcSetup.methodLabel({ ...M3D.CalcSetup.defaultModel(), ...s.level, scf: undefined }) : JSON.stringify(s.level);
-        lines.push(`Adım ${i + 1}: ${JOB_LABEL[s.type] || s.type} · ${lv}`);
+        const lv = s.level === '@prev' ? T('önceki adımın düzeyi', 'level of the previous step') : M3D.CalcSetup ? M3D.CalcSetup.methodLabel({ ...M3D.CalcSetup.defaultModel(), ...s.level, scf: undefined }) : JSON.stringify(s.level);
+        lines.push(`${T('Adım', 'Step')} ${i + 1}: ${jl[s.type] || s.type} · ${lv}`);
         const o = s.options || {};
         const opts = Object.entries(o).map(([k, v]) => `${k}=${typeof v === 'object' ? JSON.stringify(v) : v}`).join(', ');
-        if (opts) lines.push(`  Ayarlar: ${opts}`);
+        if (opts) lines.push(`  ${T('Ayarlar', 'Options')}: ${opts}`);
         if (s.level && s.level.scf) lines.push(`  SCF: ${Object.entries(s.level.scf).map(([k, v]) => `${k}=${v}`).join(', ')}`);
       });
-      if (job.resources) lines.push(`Kaynak: ${job.resources.threads} iş parçacığı, ${job.resources.memMB} MB`);
-      lines.push(`Uygulama: ${job.app || ''}  Gönderen: ${job.createdBy || ''}  ${job.createdAt || ''}`);
+      if (job.resources) lines.push(`${T('Kaynak', 'Resources')}: ${job.resources.threads} ${T('iş parçacığı', 'threads')}, ${job.resources.memMB} MB`);
+      lines.push(`${T('Uygulama', 'Application')}: ${job.app || ''}  ${T('Gönderen', 'Submitted by')}: ${job.createdBy || ''}  ${job.createdAt || ''}`);
       lines.push('');
-      lines.push('Başlangıç geometrisi (Å):');
+      lines.push(T('Başlangıç geometrisi (Å):', 'Initial geometry (Å):'));
       for (const a of job.molecule.atoms.slice(0, 500)) lines.push(`${a[0].padEnd(3)}${Number(a[1]).toFixed(6).padStart(13)}${Number(a[2]).toFixed(6).padStart(13)}${Number(a[3]).toFixed(6).padStart(13)}`);
-      if (job.molecule.atoms.length > 500) lines.push(`… ${job.molecule.atoms.length - 500} atom daha`);
+      if (job.molecule.atoms.length > 500) lines.push(`… ${job.molecule.atoms.length - 500} ${T('atom daha', 'more atoms')}`);
       return lines.join('\n');
     }
 
     async function loadLog(force) {
-      if (!rec || !ctx.qm) { logText = ctx.qm ? '' : 'Günlük masaüstü uygulamasında görüntülenir.'; return; }
+      if (!rec || !ctx.qm) { logText = ctx.qm ? '' : T('Günlük masaüstü uygulamasında görüntülenir.', 'The log is shown in the desktop application.'); return; }
       const id = rec.state.id;
       try {
         const t = await ctx.qm.readFile(id, 'log.txt', { maxBytes: 400 * 1024 });
         if (!rec || rec.state.id !== id) return;
         logText = typeof t === 'string' ? t : (t && t.error) ? '' : '';
       } catch { logText = ''; }
-      if (!logText) logText = '(günlük boş)';
+      if (!logText) logText = T('(günlük boş)', '(log is empty)');
       if (tab === 'log' && (force || true)) {
         const pre = body.querySelector('.calc-log-text');
         if (pre) {
@@ -599,6 +608,13 @@
       current: () => rec,
       currentId: () => (rec && rec.state ? rec.state.id : null),
       setTab(t) { tab = t; render(); },
+      /** Oynatıcıdan seçilen iyileştirme döngüsünü grafikte ve ölçüt tablosunda gösterir. */
+      highlight(i) {
+        frame = i;
+        if (optPlot && optPlot.setHighlight) optPlot.setHighlight(0, i);
+        if (tab === 'steps' && critEl && critEl.isConnected && optData && optData.cycles[i]) renderCriteria(critEl, optData, i);
+      },
+      unit: () => unit,
       getTab: () => tab,
       clear() { rec = null; render(); },
       destroy() { if (logTimer) clearInterval(logTimer); if (optPlot) optPlot.destroy(); if (scfPlot) scfPlot.destroy(); },

@@ -8,7 +8,27 @@
  * Testler için: MOLVIEW_TEST + MOLVIEW_QM_FAKE_DRIVER → sürücü yerine bu Node betiği çalışır.
  */
 const path = require('node:path');
+const fs = require('node:fs/promises');
 const { JobQueue, isValidId } = require('./jobs');
+
+const TPL_MAX = 100;
+const TPL_MAX_BYTES = 256 * 1024;
+/** Şablonları süzer: kimlik u-…, ad 1–80 karakter, kurulum düz nesne; en çok TPL_MAX tane. */
+function cleanTemplates(list) {
+  const out = [];
+  const seen = new Set();
+  for (const t of list) {
+    if (!t || typeof t !== 'object') continue;
+    const id = typeof t.id === 'string' ? t.id : '';
+    const name = typeof t.name === 'string' ? t.name.trim().slice(0, 80) : '';
+    if (!/^u-[\w-]{1,60}$/.test(id) || !name || seen.has(id)) continue;
+    if (!t.setup || typeof t.setup !== 'object' || Array.isArray(t.setup)) continue;
+    seen.add(id);
+    out.push({ id, name, desc: typeof t.desc === 'string' ? t.desc.slice(0, 300) : '', setup: t.setup });
+    if (out.length >= TPL_MAX) break;
+  }
+  return out;
+}
 
 let queue = null;
 
@@ -74,6 +94,27 @@ function register({ ipcMain, app, shell, dialog, getWin, getSettings, getWorkspa
   ipcMain.handle('qm:cancel', wrap((id) => queue.cancel(idOk(id))));
   ipcMain.handle('qm:resume', wrap((id) => queue.resume(idOk(id))));
   ipcMain.handle('qm:list', wrap(() => queue.list()));
+  // Kullanıcı hesap şablonları (userData/calc-templates.json): bilgisayara özgüdür, çalışma alanından bağımsız
+  const tplPath = () => path.join(app.getPath('userData'), 'calc-templates.json');
+  ipcMain.handle('qm:templates', wrap(async () => {
+    try {
+      const list = JSON.parse(await fs.readFile(tplPath(), 'utf8'));
+      return cleanTemplates(Array.isArray(list) ? list : []);
+    } catch (e) {
+      if (e.code === 'ENOENT') return [];
+      throw Object.assign(new Error('Şablon dosyası okunamadı'), { code: 'E_INPUT' });
+    }
+  }));
+  ipcMain.handle('qm:saveTemplates', wrap(async (list) => {
+    if (!Array.isArray(list)) throw Object.assign(new Error('Geçersiz şablon listesi'), { code: 'E_INPUT' });
+    const clean = cleanTemplates(list);
+    const text = JSON.stringify(clean);
+    if (text.length > TPL_MAX_BYTES) throw Object.assign(new Error('Şablon listesi çok büyük'), { code: 'E_INPUT' });
+    const tmp = `${tplPath()}.${process.pid}.tmp`;
+    await fs.writeFile(tmp, text, 'utf8');
+    await fs.rename(tmp, tplPath());
+    return { ok: true, count: clean.length };
+  }));
   ipcMain.handle('qm:get', wrap((id, opts) => queue.get(idOk(id), opts || {})));
   ipcMain.handle('qm:delete', wrap((id) => queue.delete(idOk(id))));
   ipcMain.handle('qm:move', wrap((id, dir) => queue.move(idOk(id), dir)));
@@ -102,4 +143,4 @@ function getQueue() {
   return queue;
 }
 
-module.exports = { register, getQueue };
+module.exports = { cleanTemplates, register, getQueue };

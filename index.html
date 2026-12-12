@@ -122,6 +122,7 @@
       <button type="button" data-view="draw" aria-pressed="false" title="Molekül çizim tahtası">Çiz</button>
       <button type="button" data-view="table" aria-pressed="false" title="Toplu molekül analizi: CSV/Excel/SDF içe aktar, özellik hesapla, süz">Tablo</button>
       <button type="button" data-view="dock" aria-pressed="false" title="Moleküler kenetlenme: ligandı protein cebine yerleştir, bağlanma enerjisini kestir">Kenetlenme</button>
+      <button type="button" data-view="calc" aria-pressed="false" title="Kuantum kimya hesabı: tek nokta enerji, geometri iyileştirme, sonuçlar ve iş kuyruğu">Hesap</button>
     </div>
 
     <!-- Laboratuvar protokolleri (içerik js/protocols.js ile çizilir) -->
@@ -322,6 +323,17 @@
         <p class="dock-note muted">Sonuçlar tahminidir; deneysel doğrulama gerektirir.</p>
       </div>
       <div class="dock-viewer" id="dock-viewer" aria-label="Kenetlenme 3B görünümü"></div>
+    </section>
+
+    <!-- Hesap ekranı (içerik js/calc-ui.js ile çizilir) -->
+    <section id="calc-pane" class="calc-pane" aria-label="Hesap">
+      <div class="calc-side" id="calc-setup"></div>
+      <div class="calc-center" tabindex="-1">
+        <div class="calc-viewer" id="calc-viewer" tabindex="0" aria-label="Hesap 3B görünümü (Boşluk: oynat, ←/→: kare)"></div>
+        <div class="calc-player" id="calc-player" hidden></div>
+      </div>
+      <div class="calc-results" id="calc-results" aria-label="Sonuçlar"></div>
+      <div class="calc-jobs" id="calc-jobs" aria-label="İşler"></div>
     </section>
 
     <div class="toolbar" role="toolbar" aria-label="Görüntüleyici araçları">
@@ -798,6 +810,7 @@
       <button type="button" role="tab" id="ws-tab-projects" data-wstab="projects" aria-selected="true" aria-controls="ws-pane-projects">Projeler <span class="ws-tab-n" id="ws-n-projects" data-noi18n></span></button>
       <button type="button" role="tab" id="ws-tab-reports" data-wstab="reports" aria-selected="false" aria-controls="ws-pane-reports">Raporlar <span class="ws-tab-n" id="ws-n-reports" data-noi18n></span></button>
       <button type="button" role="tab" id="ws-tab-protocols" data-wstab="protocols" aria-selected="false" aria-controls="ws-pane-protocols">Protokoller <span class="ws-tab-n" id="ws-n-protocols" data-noi18n></span></button>
+      <button type="button" role="tab" id="ws-tab-calcs" data-wstab="calcs" aria-selected="false" aria-controls="ws-pane-calcs">Hesaplar <span class="ws-tab-n" id="ws-n-calcs" data-noi18n></span></button>
       <button type="button" role="tab" id="ws-tab-history" data-wstab="history" aria-selected="false" aria-controls="ws-pane-history">Geçmiş</button>
     </nav>
     <button type="button" id="ws-close" class="btn ghost small ws-x" aria-label="Kapat">✕</button>
@@ -927,6 +940,43 @@
     </div>
   </section>
 
+  <!-- Hesaplar: bu çalışma alanındaki bütün kuantum kimya hesapları -->
+  <section class="ws-pane ws-flat" id="ws-pane-calcs" role="tabpanel" aria-labelledby="ws-tab-calcs" hidden>
+    <div class="ws-toolbar">
+      <div class="ws-search"><input type="search" id="wsc-search" placeholder="Ara: başlık, formül, yöntem…" spellcheck="false" aria-label="Hesaplarda ara"></div>
+      <label class="ws-sel">Durum
+        <select id="wsc-status">
+          <option value="">Tümü</option>
+          <option value="active">Süren ve sıradaki</option>
+          <option value="done">Bitti</option>
+          <option value="error">Hata</option>
+          <option value="cancelled">İptal edildi</option>
+          <option value="interrupted">Yarıda kaldı</option>
+        </select>
+      </label>
+      <label class="ws-sel">Yöntem
+        <select id="wsc-method"><option value="">Tümü</option></select>
+      </label>
+      <label class="ws-sel">Tarih
+        <select id="wsc-date">
+          <option value="">Tümü</option>
+          <option value="1">Bugün</option>
+          <option value="7">Son 7 gün</option>
+          <option value="30">Son 30 gün</option>
+          <option value="365">Son bir yıl</option>
+        </select>
+      </label>
+      <div class="ws-tools-right">
+        <span id="wsc-bulk" class="wsc-bulk" hidden></span>
+        <button type="button" id="wsc-new" class="btn primary small">Yeni hesap</button>
+      </div>
+    </div>
+    <div class="ws-body">
+      <div id="wsc-list"></div>
+      <div id="wsc-empty" class="ws-empty" hidden><p>Henüz hesap yok. Hesap ekranından bir hesap başlatın.</p></div>
+    </div>
+  </section>
+
   <!-- Geçmiş: etkinlik takvimi + bütün işlemler -->
   <section class="ws-pane ws-flat" id="ws-pane-history" role="tabpanel" aria-labelledby="ws-tab-history" hidden>
     <div class="ws-body wsh-body">
@@ -954,6 +1004,7 @@
           <button type="button" data-hf="protocols" aria-pressed="false">Protokoller</button>
           <button type="button" data-hf="molecules" aria-pressed="false">Moleküller</button>
           <button type="button" data-hf="exports" aria-pressed="false">Dışa aktarma</button>
+          <button type="button" data-hf="calcs" aria-pressed="false">Hesaplar</button>
           <button type="button" data-hf="mol" aria-pressed="false">Mol</button>
         </div>
         <div class="ws-search wsh-search"><input type="search" id="wsh-search" placeholder="Geçmişte ara…" spellcheck="false" aria-label="Geçmişte ara"></div>
@@ -1053,6 +1104,13 @@
 <script src="js/draw.js"></script>
 <script src="js/qm.js"></script>
 <script src="js/engines-ui.js"></script>
+<script src="js/data/basis-table.js"></script>
+<script src="js/qm-units.js"></script>
+<script src="js/calc-data.js"></script>
+<script src="js/calc-setup.js"></script>
+<script src="js/plot.js"></script>
+<script src="js/calc-results.js"></script>
+<script src="js/calc-ui.js"></script>
 <script src="js/cod.js"></script>
 <script src="js/mixture.js"></script>
 <script src="js/activity.js"></script>

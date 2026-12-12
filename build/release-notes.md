@@ -1,3 +1,40 @@
+## MolView 0.42.0
+
+**Yeni Hesap ekranı**
+- Üst çubuktaki görünüm düğmelerine **Hesap** eklendi (kısayol **Ctrl+5**). Açık molekül kendiliğinden alınıyor; molekül kartındaki **Hesap ekranında aç** da aynı yere götürüyor.
+- **Tek nokta enerji** ve **Geometri iyileştirme**; yöntemler: GFN-FF, GFN2, GFN1, PM7, PM6, PM6-D3H4, AM1, PM3, RM1, Hartree–Fock ve DFT (25 fonksiyonel, istenirse herhangi bir fonksiyonel adı).
+- 25 temel set (STO-3G'den def2-QZVP'ye, aug-cc-pVTZ dahil); ağır elementlerde def2 ailesi çekirdek potansiyelini kendiliğinden ekliyor. Dispersiyon: D3(0), D3(BJ), D4.
+- Başlatmadan önce denetim: yük ve çokluk uyumu, temel setin her elementi kapsayıp kapsamadığı, yöntem için boyut sınırları. Sorun varsa **Başlat** kapalı kalıyor ve nedeni altında yazıyor; çoğu sorun için tek tıkla düzeltme düğmesi var.
+- Tahmini süre, bellek ve temel fonksiyon sayısı kurulum değiştikçe güncelleniyor.
+- **Gelişmiş** bölümü: SCF ve iyileştirme yakınsama ölçütleri, en çok döngü, seviye kaydırma, ikinci derece SCF, DFT ızgarası, yoğunluk uydurma, ilk tahmin, referans (R/U/RO), iş parçacığı ve bellek.
+- **Girdiyi gör**: hesabın okunur özeti, gönderilmeden önce.
+
+**Canlı izleme ve sonuçlar**
+- Hesap sürerken döngü, enerji ve SCF ilerlemesi canlı görünüyor; iyileştirmede geometri 3B görünümde adım adım değişiyor.
+- **Özet**: toplam enerji (Eₕ, kcal/mol, kJ/mol, eV), HOMO, LUMO, aralık, dipol momenti, uyarılar ve hesap bilgileri.
+- **Adımlar**: enerji grafiği (noktaya tıklayınca o geometri), SCF grafiği ve yakınsama ölçütleri tablosu. Grafikler PNG, SVG ve CSV olarak kaydedilebiliyor.
+- Kare oynatıcı: önceki / sonraki / oynat, hız ve döngü (Boşluk ve ←/→ tuşlarıyla da).
+- **Günlük**: hesabın canlı günlüğü ve iş özeti.
+- **Sahneye al** iyileşmiş yapıyı ana 3B sahneye ekliyor; **Projeye kaydet** hesabı proje dosyasına yazıyor; **Rapora ekle** hesap özetini rapora blok olarak koyuyor (Rapor › Ekle › **Hesap özeti** de var).
+
+**İş kuyruğu**
+- Hesaplar sıraya giriyor; aynı anda çalışacak hesap sayısı Ayarlar'dan seçiliyor. Sıradaki iş yukarı/aşağı taşınabiliyor.
+- **İptal** hesabı hemen durduruyor, dosyalar korunuyor. **Sürdür** yarıda kalan ya da iptal edilen iyileştirmeyi son geometriden devam ettiriyor.
+- Uygulama hesap sürerken kapanırsa iş kaybolmuyor; açılışta "yarıda kaldı" olarak görünüyor ve sürdürülebiliyor.
+- Aynı molekül ve ayarla ikinci kez başlatınca uyarı çıkıyor; istenirse yine de başlatılabiliyor.
+- Hata olursa Türkçe açıklama ve önerilen çözümler gösteriliyor.
+
+**Şablonlar**
+- Hazır şablonlar: Hızlı ön iyileştirme, Standart iyileştirme, Doğru tek nokta enerji, Oluşum ısısı, Büyük yapı ön temizliği.
+- Kendi kurulumunuzu şablon olarak kaydedip silebilirsiniz.
+
+**Çalışma Alanı ve geçmiş**
+- Çalışma Alanı'nda yeni **Hesaplar** sekmesi: arama, durum / yöntem / tarih süzgeçleri, toplu silme; tıklayınca hesap Hesap ekranında açılıyor.
+- Hesap gönderme, bitiş, hata ve iptal İşlem geçmişine yazılıyor.
+
+**Mol ile hesap**
+- Mol'e "su molekülünü B3LYP/def2-SVP ile iyileştir" gibi bir istekle hesap kurdurabilirsiniz; Mol kurulumu doldurur ve başlatmadan önce onayınızı ister. Süren hesapları ve sonuçları da özetleyebilir.
+
 ## MolView 0.41.0
 
 **Hesap motorları**

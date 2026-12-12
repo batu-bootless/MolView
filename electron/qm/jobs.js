@@ -262,7 +262,7 @@ class JobQueue extends EventEmitter {
 
   async _start(id) {
     const dir = this.dirOf(id);
-    const rec = { id, dir, child: null, cancel: false, buf: '', logBytes: 0, live: null, lastFlush: 0, error: null };
+    const rec = { id, dir, child: null, cancel: false, buf: '', logBytes: 0, live: null, liveTimer: null, lastFlush: 0, error: null };
     this.running.set(id, rec);
     await this._setState(id, { status: 'preparing', startedAt: new Date().toISOString() });
     const jobPath = path.join(dir, 'job.json');
@@ -334,10 +334,21 @@ class JobQueue extends EventEmitter {
     else if (ev.ev === 'scf') Object.assign(l, { scf: ev.iter, E: l.cycle ? l.E : ev.E });
     else if (ev.ev === 'error') rec.error = { code: ev.code, msg: ev.msg, hint: ev.hint || null, detail: ev.detail || null };
     else if (ev.ev === 'warn') l.warnings = (l.warnings || 0) + 1;
+    if (rec.done) return;
     const now = Date.now();
-    if (!rec.done && (now - rec.lastFlush > 1000 || ev.ev === 'start')) {
-      rec.lastFlush = now;
-      this._setState(rec.id, { live: { ...l } }).catch(() => {});
+    const flush = () => {
+      rec.liveTimer = null;
+      if (rec.done) return;
+      rec.lastFlush = Date.now();
+      this._setState(rec.id, { live: { ...rec.live } }).catch(() => {});
+    };
+    if (now - rec.lastFlush > 1000 || ev.ev === 'start') {
+      if (rec.liveTimer) { clearTimeout(rec.liveTimer); rec.liveTimer = null; }
+      flush();
+    } else if (!rec.liveTimer) {
+      // Motor uzun süre sessiz kalırsa (uzun bir SCF ya da Hessian adımı) son durum yine de yazılsın
+      rec.liveTimer = setTimeout(flush, 1000 - (now - rec.lastFlush) + 20);
+      if (rec.liveTimer.unref) rec.liveTimer.unref();
     }
   }
 
@@ -374,6 +385,7 @@ class JobQueue extends EventEmitter {
   async _onExit(rec, code, signal) {
     if (rec.buf.trim()) this._onStdout(rec, '\n');
     rec.done = true;
+    if (rec.liveTimer) { clearTimeout(rec.liveTimer); rec.liveTimer = null; }
     if (rec.killTimer) clearTimeout(rec.killTimer);
     this._closeFds(rec);
     this.running.delete(rec.id);

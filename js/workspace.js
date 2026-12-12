@@ -146,6 +146,7 @@
     } catch { /* bilgi satırı önemsiz */ }
     render();
     await loadProtocols();
+    if (tab !== 'calcs' && desktop && desktop.qm) { try { const l = await desktop.qm.list(); calcList = Array.isArray(l) ? l : []; } catch { /* sayaç önemsiz */ } }
     renderCounts();
     renderTab();
   }
@@ -933,7 +934,7 @@
 
   /* ---------- Sekmeler: Projeler · Raporlar · Protokoller · Geçmiş ---------- */
   const T = (tr, en) => (isEn() ? en : tr);
-  const TABS = ['projects', 'reports', 'protocols', 'history'];
+  const TABS = ['projects', 'reports', 'protocols', 'calcs', 'history'];
   let tab = TABS.includes(pref('molview.ws.tab', 'projects')) ? pref('molview.ws.tab', 'projects') : 'projects';
   let protoList = [];
 
@@ -952,6 +953,7 @@
   function renderTab() {
     if (tab === 'reports') renderReports();
     else if (tab === 'protocols') renderProtocols();
+    else if (tab === 'calcs') loadCalcs();
     else if (tab === 'history') renderHistory();
   }
   function renderCounts() {
@@ -959,6 +961,7 @@
     put('#ws-n-projects', tree.projects.length);
     put('#ws-n-reports', allReports().length);
     put('#ws-n-protocols', protoList.length);
+    put('#ws-n-calcs', calcList.length);
   }
   async function loadProtocols() {
     try { protoList = M3D.Protocols ? await M3D.Protocols.list() : []; } catch { protoList = []; }
@@ -1066,11 +1069,147 @@
     M3D.Protocols.open(id).catch(() => toast(T('Protokol açılamadı.', 'Could not open the protocol.'), 'error'));
   }
 
+  /* ----- Hesaplar: iş kuyruğundaki bütün hesaplar (süzme, toplu silme) ----- */
+  let calcList = [];
+  const calcSel = new Set();
+  let calcConfirm = false;
+  const CALC_ACTIVE = new Set(['queued', 'preparing', 'running']);
+  const CALC_STATUS = () => ({
+    queued: T('Sırada', 'Queued'), preparing: T('Hazırlanıyor', 'Preparing'), running: T('Sürüyor', 'Running'), done: T('Bitti', 'Done'),
+    error: T('Hata', 'Error'), cancelled: T('İptal edildi', 'Cancelled'), interrupted: T('Yarıda kaldı', 'Interrupted'),
+  });
+  const CALC_JOB = () => ({ sp: T('Tek nokta enerji', 'Single point'), opt: T('Geometri iyileştirme', 'Geometry optimization') });
+  async function loadCalcs() {
+    const qm = desktop && desktop.qm;
+    try { calcList = qm ? await qm.list() : []; } catch { calcList = []; }
+    if (!Array.isArray(calcList)) calcList = [];
+    for (const id of [...calcSel]) if (!calcList.some((r) => r.id === id && !CALC_ACTIVE.has(r.status))) calcSel.delete(id);
+    const ms = $('#wsc-method');
+    if (ms) {
+      const cur = ms.value;
+      const labels = [...new Set(calcList.map((r) => r.label).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'tr'));
+      ms.innerHTML = `<option value="">${esc(T('Tümü', 'All'))}</option>${labels.map((l) => `<option value="${esc(l)}" data-noi18n>${esc(l)}</option>`).join('')}`;
+      ms.value = labels.includes(cur) ? cur : '';
+    }
+    renderCounts();
+    renderCalcs();
+  }
+  function calcDuration(r) {
+    const a = Date.parse(r.startedAt || '');
+    const b = Date.parse(r.finishedAt || '');
+    if (!Number.isFinite(a) || !Number.isFinite(b)) return '';
+    const s = Math.max(0, (b - a) / 1000);
+    return M3D.QMUnits ? M3D.QMUnits.duration(s) : `${Math.round(s)} s`;
+  }
+  function visibleCalcs() {
+    const q = ($('#wsc-search') ? $('#wsc-search').value : '').trim().toLocaleLowerCase('tr');
+    const st = $('#wsc-status') ? $('#wsc-status').value : '';
+    const me = $('#wsc-method') ? $('#wsc-method').value : '';
+    const days = Number($('#wsc-date') ? $('#wsc-date').value : '') || 0;
+    const since = days ? (days === 1 ? new Date(new Date().toDateString()).getTime() : Date.now() - days * 864e5) : 0;
+    return calcList.filter((r) => {
+      if (q && ![r.title, r.formula, r.label, r.id, r.createdBy].join(' ').toLocaleLowerCase('tr').includes(q)) return false;
+      if (st === 'active' ? !CALC_ACTIVE.has(r.status) : st && r.status !== st) return false;
+      if (me && r.label !== me) return false;
+      if (since && !(Date.parse(r.createdAt || '') >= since)) return false;
+      return true;
+    }).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+  }
+  function renderCalcs() {
+    const box = $('#wsc-list');
+    if (!box) return;
+    const list = visibleCalcs();
+    const empty = $('#wsc-empty');
+    if (empty) empty.hidden = calcList.length > 0;
+    renderCalcBulk();
+    if (!list.length) {
+      box.innerHTML = calcList.length ? `<p class="pa-note ws-none">${esc(T('Aramanıza ya da süzgece uyan hesap yok.', 'No calculations match your search or filter.'))}</p>` : '';
+      return;
+    }
+    const S = CALC_STATUS();
+    const J = CALC_JOB();
+    const cls = { done: 'good', error: 'bad', interrupted: 'warn', running: 'run', preparing: 'run', queued: 'wait', cancelled: 'muted' };
+    const deletable = list.filter((r) => !CALC_ACTIVE.has(r.status));
+    const allOn = deletable.length > 0 && deletable.every((r) => calcSel.has(r.id));
+    box.innerHTML = `<div class="ws-table-wrap"><table class="ws-table wsc-table">
+      <thead><tr>
+        <th scope="col" class="ws-c-check"><input type="checkbox" id="wsc-check-all" aria-label="${esc(T('Tümünü seç', 'Select all'))}" ${allOn ? 'checked' : ''} ${deletable.length ? '' : 'disabled'}></th>
+        <th scope="col">${esc(T('Durum', 'Status'))}</th><th scope="col">${esc(T('Başlık', 'Title'))}</th><th scope="col">${esc(T('Yöntem', 'Method'))}</th>
+        <th scope="col">${esc(T('İş türü', 'Job type'))}</th><th scope="col">${esc(T('Gönderildi', 'Submitted'))}</th><th scope="col">${esc(T('Süre', 'Duration'))}</th>
+        <th scope="col" class="ws-c-act"><span class="sr-only">${esc(T('Eylemler', 'Actions'))}</span></th>
+      </tr></thead><tbody>${list.map((r) => {
+        const active = CALC_ACTIVE.has(r.status);
+        const err = r.status === 'error' && r.error && r.error.code ? ` <span class="wsc-code" data-noi18n>${esc(r.error.code)}</span>` : '';
+        return `<tr data-calc="${esc(r.id)}" class="${calcSel.has(r.id) ? 'is-selected' : ''}">
+          <td class="ws-c-check"><input type="checkbox" data-cact="select" aria-label="${esc(T('Seç', 'Select'))}: ${esc(r.title || r.id)}" ${calcSel.has(r.id) ? 'checked' : ''} ${active ? 'disabled' : ''}></td>
+          <td><span class="calc-badge ${cls[r.status] || 'muted'}">${esc(S[r.status] || r.status)}</span>${err}</td>
+          <td><b data-noi18n>${esc(r.title || r.formula || r.id)}</b>${r.formula && r.title && r.formula !== r.title ? `<div class="ws-sub muted" data-noi18n>${esc(r.formula)} · ${esc(String(r.natoms || ''))} ${esc(T('atom', 'atoms'))}</div>` : ''}</td>
+          <td data-noi18n>${esc(r.label || '')}</td>
+          <td>${esc(J[r.jobType] || r.jobType || '')}</td>
+          <td data-noi18n>${esc(shortDate(r.createdAt))}${r.createdBy ? ` · ${esc(r.createdBy)}` : ''}</td>
+          <td data-noi18n>${esc(calcDuration(r))}</td>
+          <td class="ws-c-act"><button type="button" class="btn primary small" data-cact="open">${esc(T('Aç', 'Open'))}</button></td>
+        </tr>`;
+      }).join('')}</tbody></table></div>`;
+  }
+  function renderCalcBulk() {
+    const b = $('#wsc-bulk');
+    if (!b) return;
+    const n = calcSel.size;
+    b.hidden = !n;
+    if (!n) { calcConfirm = false; b.innerHTML = ''; return; }
+    b.innerHTML = calcConfirm
+      ? `<span>${esc(T(`Seçili ${n} hesap ve dosyaları silinsin mi?`, `Delete ${n} selected calculations and their files?`))}</span>
+         <button type="button" class="btn danger small" data-cbulk="yes">${esc(T('Sil', 'Delete'))}</button>
+         <button type="button" class="btn ghost small" data-cbulk="no">${esc(T('Vazgeç', 'Cancel'))}</button>`
+      : `<span>${esc(T(`${n} seçili`, `${n} selected`))}</span>
+         <button type="button" class="btn ghost small" data-cbulk="ask">${esc(T('Seçilenleri sil', 'Delete selected'))}</button>`;
+  }
+  async function deleteSelectedCalcs() {
+    const qm = desktop && desktop.qm;
+    if (!qm) return;
+    const ids = [...calcSel];
+    let failed = 0;
+    for (const id of ids) {
+      const r = await qm.remove(id).catch(() => ({ error: 'x' }));
+      if (r && r.error) failed++; else calcSel.delete(id);
+    }
+    calcConfirm = false;
+    if (failed) toast(T(`${failed} hesap silinemedi.`, `${failed} calculations could not be deleted.`), 'error');
+    else toast(T(`${ids.length} hesap silindi.`, `${ids.length} calculations deleted.`), 'info');
+    await loadCalcs();
+  }
+  function onCalcsClick(e) {
+    const bulk = e.target.closest('[data-cbulk]');
+    if (bulk) {
+      const k = bulk.dataset.cbulk;
+      if (k === 'ask') { calcConfirm = true; renderCalcBulk(); } else if (k === 'no') { calcConfirm = false; renderCalcBulk(); } else if (k === 'yes') deleteSelectedCalcs();
+      return;
+    }
+    if (e.target.id === 'wsc-check-all') {
+      const on = e.target.checked;
+      for (const r of visibleCalcs()) if (!CALC_ACTIVE.has(r.status)) { if (on) calcSel.add(r.id); else calcSel.delete(r.id); }
+      renderCalcs();
+      return;
+    }
+    const row = e.target.closest('[data-calc]');
+    const b = e.target.closest('[data-cact]');
+    if (!row || !b) return;
+    const id = row.dataset.calc;
+    if (b.dataset.cact === 'select') {
+      if (b.checked) calcSel.add(id); else calcSel.delete(id);
+      row.classList.toggle('is-selected', b.checked);
+      renderCalcBulk();
+      return;
+    }
+    if (b.dataset.cact === 'open' && M3D.calcOpen) { dlg.close(); M3D.calcOpen(id); }
+  }
+
   /* ----- Geçmiş: GitHub tarzı etkinlik takvimi + işlem listesi ----- */
-  const HF = { projects: ['project', 'folder', 'workspace'], reports: ['report', 'safety'], protocols: ['protocol'], molecules: ['molecule', 'analysis'], exports: ['export'], mol: ['mol'] };
+  const HF = { projects: ['project', 'folder', 'workspace'], reports: ['report', 'safety'], protocols: ['protocol'], calcs: ['calc'], molecules: ['molecule', 'analysis'], exports: ['export'], mol: ['mol'] };
   const TYPE_ICON = () => ({
     project: ICON.stack, folder: ICON.folder, workspace: ICON.home, report: ICON.report, protocol: ICON.flask, molecule: ICON.atom,
-    safety: ICON.shield, export: ICON.export, analysis: ICON.chart, mol: ICON.spark,
+    safety: ICON.shield, export: ICON.export, analysis: ICON.chart, mol: ICON.spark, calc: ICON.atom,
   });
   const PAGE = 60;
   const hist = { year: new Date().getFullYear(), day: '', filter: '', items: [], more: false, counts: null, busy: 0, timer: 0 };
@@ -1275,6 +1414,18 @@
       dlg.close();
       M3D.project.showReports('gallery');
     });
+    $('#wsc-search') && $('#wsc-search').addEventListener('input', renderCalcs);
+    ['#wsc-status', '#wsc-method', '#wsc-date'].forEach((sel) => { const el = $(sel); if (el) el.addEventListener('change', renderCalcs); });
+    $('#ws-pane-calcs') && $('#ws-pane-calcs').addEventListener('click', onCalcsClick);
+    $('#wsc-new') && $('#wsc-new').addEventListener('click', () => { dlg.close(); if (M3D.calcOpen) M3D.calcOpen(null); });
+    if (desktop && desktop.qm && desktop.qm.onProgress) {
+      let t = 0;
+      desktop.qm.onProgress((m) => {
+        if (!m || m.kind === 'event' || !dlg.open || tab !== 'calcs') return;
+        clearTimeout(t);
+        t = setTimeout(loadCalcs, 300);
+      });
+    }
     $('#wsp-search') && $('#wsp-search').addEventListener('input', renderProtocols);
     $('#wsp-grid') && $('#wsp-grid').addEventListener('click', (e) => {
       const b = e.target.closest('[data-pact]');

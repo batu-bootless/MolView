@@ -51,6 +51,8 @@ contextBridge.exposeInMainWorld('desktop', {
     saveFile: (id, name) => ipcRenderer.invoke('qm:saveFile', id, name),
     openFolder: (id) => ipcRenderer.invoke('qm:openFolder', id),
     status: () => ipcRenderer.invoke('qm:status'),
+    templates: () => ipcRenderer.invoke('qm:templates'),
+    saveTemplates: (list) => ipcRenderer.invoke('qm:saveTemplates', list),
     onProgress: (cb) => subscribe('qm-progress', cb),
   },
   onMenu: (cb) => subscribe('menu', cb),
