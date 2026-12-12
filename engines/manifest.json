@@ -1,0 +1,35 @@
+{
+  "packVersion": 1,
+  "minPack": 1,
+  "driver": 1,
+  "assets": {
+    "linux-x64": {
+      "file": "molview-motor-1-linux-x64.tar.gz",
+      "url": "https://github.com/batu-bootless/MolView/releases/download/motor-1/molview-motor-1-linux-x64.tar.gz",
+      "sha256": "7d0cf0370a8bd772101e14a4045e5e4d8bbf4b6478adf9e4f0dd355452d353fe",
+      "size": 232367451,
+      "unpacked": 986189824
+    },
+    "mac-arm64": {
+      "file": "molview-motor-1-mac-arm64.tar.gz",
+      "url": "https://github.com/batu-bootless/MolView/releases/download/motor-1/molview-motor-1-mac-arm64.tar.gz",
+      "sha256": "180424db0fac8c80700de5a1b6a61bec56058ab07790cc119c94a2356a9e8c12",
+      "size": 184302920,
+      "unpacked": 849985536
+    },
+    "mac-x64": {
+      "file": "molview-motor-1-mac-x64.tar.gz",
+      "url": "https://github.com/batu-bootless/MolView/releases/download/motor-1/molview-motor-1-mac-x64.tar.gz",
+      "sha256": "d9f6cb1228af5107f1341f024fd7aa1bbcbc8a207c1b2f9308fe5de1d30fcc07",
+      "size": 201931280,
+      "unpacked": 949731328
+    },
+    "win-x64": {
+      "file": "molview-motor-1-win-x64.tar.gz",
+      "url": "https://github.com/batu-bootless/MolView/releases/download/motor-1/molview-motor-1-win-x64.tar.gz",
+      "sha256": "43644d4d8993a798b5e4a4589a3c6989c62ac5e8b22865b129e6bead3528398d",
+      "size": 250208612,
+      "unpacked": 1089894400
+    }
+  }
+}
