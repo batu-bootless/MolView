@@ -8,3 +8,8 @@ Sürücü yalnızca standart girdi/çıktı ve iş dizini üzerinden konuşur:
 """
 
 DRIVER_VERSION = 1
+
+# GPL lisanslı kitaplık modülleri sürücü sürecine hiç yüklenmez (bkz. isolation.py).
+from . import isolation as _isolation  # noqa: E402
+
+_isolation.install()

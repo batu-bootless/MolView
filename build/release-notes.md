@@ -1,3 +1,34 @@
+## MolView 0.43.0
+
+**Titreşim frekansları**
+- Hesap ekranına iki yeni iş türü: **Frekans** ve **İyileştirme + frekans**. HF ve DFT'de Hessian analitik, öteki yöntemlerde ve örtük çözücülü hesaplarda analitik gradyanların sayısal türeviyle hesaplanıyor.
+- IR yoğunlukları (km/mol) her yöntemde; HF ve DFT'de istenirse Raman aktiviteleri ve depolarizasyon oranları.
+- Frekans durağan olmayan bir geometride hesaplanırsa uyarı çıkıyor.
+
+**Titreşimler sekmesi**
+- Mod tablosu: frekans, IR, Raman, indirgenmiş kütle ve kuvvet sabiti. Satıra tıklayınca ya da ↑/↓ ile mod 3B görünümde canlandırılıyor; genlik, hız ve yer değiştirme okları ayarlanabiliyor.
+- Canlandırma **GIF** ya da **WebM** olarak kaydedilebiliyor; mod tablosu CSV olarak dışa aktarılabiliyor.
+- IR ve Raman spektrumu: Lorentz/Gauss genişletme, yarı yükseklik genişliği, frekans ölçek çarpanı (yöntem ve temel sete göre önerilen değerle). Tepeye tıklayınca ilgili mod canlanıyor.
+- **Deneysel spektrum** üst üste çizilebiliyor: JCAMP-DX (sıkıştırılmış biçimler dahil) ve CSV/TXT dosyaları; virgüllü ondalık ve noktalı virgüllü sütunlar tanınıyor, µm ya da nm eksenli dosyalar cm⁻¹'e çevriliyor.
+
+**Sanal frekans**
+- Sanal frekans bulunursa uyarı kartı çıkıyor. **Moddan it ve yeniden iyileştir** geometriyi sanal mod boyunca ±0,1 Å itip yeni bir iyileştirme + frekans hesabı açıyor.
+
+**Termokimya sekmesi**
+- Sıfır nokta enerjisi, iç enerji, entalpi, entropi, Gibbs serbest enerjisi ve ısı kapasitesi; öteleme, dönme, titreşim ve elektronik katkılarıyla.
+- Sıcaklık, basınç, izotop seçimi (ör. H:2 ile döteryum), frekans ve ZPE ölçek çarpanları, simetri sayısı ve yarı-RRHO düzeltmesi (entropi ve isteğe bağlı entalpi) değiştirilince sonuçlar anında yeniden hesaplanıyor; hesabı yeniden çalıştırmak gerekmiyor. 1 M standart durum dönüşümü de gösteriliyor.
+- **Tepkime termokimyası**: bitmiş hesaplardan girenler ve ürünler seçiliyor (katsayılarla); ΔE, ΔE₀, ΔH ve ΔG hesaplanıyor, denklemin atom ve yük denkliği denetleniyor.
+
+**Örtük çözücü**
+- HF ve DFT için IEF-PCM, C-PCM, SMD ve ddCOSMO; GFN yöntemleri için ALPB ve GBSA; PM7 ailesi için COSMO.
+- 179 çözücü Türkçe adlarıyla ve dielektrik sabitleriyle; listede arama yapılabiliyor. Seçilen yönteme uymayan model önerilen düzeltmeyle bildiriliyor.
+- Çözücülü hesaplarda aynı geometride gaz fazı enerjisi de hesaplanıp çözünme serbest enerjisi gösteriliyor.
+
+**Şablonlar, rapor ve Mol**
+- Yeni şablonlar: İyileştirme + frekans (B3LYP-D3(BJ)/def2-SVP), Çözücüde iyileştirme + frekans (SMD su), Hızlı frekans (GFN2).
+- Rapor › Ekle › Veri blokları: **Termokimya tablosu**, **Titreşim tablosu** ve **Spektrum**; Termokimya ve Titreşimler sekmelerindeki **Rapora ekle** düğmeleri de aynı blokları koyuyor. Bloklar hesap kimliğini taşıyor.
+- Mol artık çözücü ve sıcaklıkla hesap kurabiliyor, bir hesabın IR/Raman spektrumunu açıp en şiddetli tepeleri özetleyebiliyor ve seçilen hesaplardan tepkime enerjilerini (ΔE, ΔH, ΔG) hesaplayabiliyor.
+
 ## MolView 0.42.0
 
 **Yeni Hesap ekranı**

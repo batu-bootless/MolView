@@ -16,11 +16,10 @@ METHOD = {'gfn2': 'GFN2-xTB', 'gfn1': 'GFN1-xTB'}
 
 class TBLiteEngine(Engine):
     name = 'tblite'
+    solvent_family = 'tb'
 
     def __init__(self, ctx, level, mol, solvent=None, options=None):
         super().__init__(ctx, level, mol, solvent, options)
-        if self.solvent:
-            raise QMError('E_UNSUP', 'Çözücü modeli bu sürümde yalnızca gaz fazı için hazır')
         self.calc = None
         self.res = None
         self.etemp = float(self.options.get('etemp', 300.0))
@@ -32,6 +31,12 @@ class TBLiteEngine(Engine):
         c.set('verbosity', 0)
         c.set('max-iter', int(self.options.get('maxiter', 250)))
         c.set('temperature', self.etemp * 3.166811563e-6)
+        if self.solv:
+            try:
+                c.add(f"{self.solv['model']}-solvation", self.solv['engine_name'])
+            except Exception as e:  # noqa: BLE001 — yöntem/çözücü için parametre yok
+                raise QMError('E_UNSUP', f"{self.solv['label']} modelinde bu yöntem için çözücü parametresi yok",
+                              detail=e, hint='GFN2 ya da ALPB modelini deneyin') from e
         return c
 
     def energy_gradient(self, coords, need_grad=True):
@@ -58,6 +63,11 @@ class TBLiteEngine(Engine):
         e = float(self.res.get('energy'))
         g = np.asarray(self.res.get('gradient')).reshape(-1, 3) if need_grad else None
         return e, g
+
+    def dipole_au(self):
+        if self.res is None:
+            return None
+        return np.asarray(self.res.get('dipole'), dtype=float)
 
     def properties(self):
         r = self.res

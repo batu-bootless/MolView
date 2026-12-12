@@ -1,5 +1,5 @@
 /*
- * Hesap sonuçları paneli: Özet · Adımlar · Günlük.
+ * Hesap sonuçları paneli: Özet · Adımlar · Titreşimler · Termokimya · Günlük.
  *
  * Veri: qm.get(id) kaydı {state, job, result, events, files}; süren işte canlı olaylar event() ile eklenir.
  * Veri yoksa sekme görünmez (örn. tek nokta hesabında iyileştirme grafiği yerine SCF grafiği çıkar).
@@ -10,6 +10,7 @@
   const M3D = (root.M3D = root.M3D || {});
   const U = () => M3D.QMUnits;
   const D = () => M3D.CalcData;
+  const V = () => M3D.CalcVib || (typeof require === 'function' ? require('./calc-vib.js') : null);
 
   const STATUS = {
     queued: { label: 'Sırada', cls: 'wait' },
@@ -20,10 +21,10 @@
     cancelled: { label: 'İptal edildi', cls: 'muted' },
     interrupted: { label: 'Yarıda kaldı', cls: 'warn' },
   };
-  const JOB_LABEL = { sp: 'Tek nokta enerji', opt: 'Geometri iyileştirme' };
+  const JOB_LABEL = { sp: 'Tek nokta enerji', opt: 'Geometri iyileştirme', optfreq: 'İyileştirme + frekans', freq: 'Frekans' };
   // Önceden biçimlenmiş metinler (<pre>) sözlükle çevrilmez: dil burada seçilir
   const T = (tr, en) => (M3D.I18N && M3D.I18N.lang === 'en' ? en : tr);
-  const JOB_LABEL_EN = { sp: 'Single-point energy', opt: 'Geometry optimization' };
+  const JOB_LABEL_EN = { sp: 'Single-point energy', opt: 'Geometry optimization', optfreq: 'Optimization + frequencies', freq: 'Frequencies' };
   const KCAL = 627.5094740631;
 
   /* ---------- Saf veri işlevleri ---------- */
@@ -33,6 +34,21 @@
     const steps = (result && result.steps) || [];
     for (let i = steps.length - 1; i >= 0; i--) if (steps[i] && steps[i].ok !== false) return steps[i];
     return steps[steps.length - 1] || null;
+  }
+
+  /** Belirli türdeki son adım. */
+  function stepOf(result, type) {
+    const steps = (result && result.steps) || [];
+    for (let i = steps.length - 1; i >= 0; i--) if (steps[i] && steps[i].type === type) return steps[i];
+    return null;
+  }
+
+  /** Çözücü etiketi: "SMD · Su" ya da "IEF-PCM · ε = 20". */
+  function solventText(sv) {
+    if (!sv) return '';
+    const S = M3D.SOLVENTS;
+    const name = sv.name ? ((S && S.byKey && S.byKey[sv.name] && S.byKey[sv.name].tr) || sv.name) : '';
+    return [sv.label || String(sv.model || '').toUpperCase(), name || (Number.isFinite(sv.eps) ? `ε = ${fmtS(sv.eps, 2)}` : '')].filter(Boolean).join(' · ');
   }
 
   /** İyileştirme döngüleri: olaylardan (canlı ya da kayıtlı); yoksa sonuçtaki enerji listesinden. */
@@ -53,7 +69,7 @@
       else cyc.push(row);
     }
     if (!cyc.length) {
-      const st = lastStep(result);
+      const st = stepOf(result, 'opt') || lastStep(result);
       const es = st && Array.isArray(st.opt_energies_Eh) ? st.opt_energies_Eh : [];
       es.forEach((E, i) => cyc.push({ cycle: i + 1, E, grms: null, gmax: null, drms: null, dmax: null, dE: null, converged: null, atoms: null }));
     }
@@ -128,6 +144,25 @@
       out.push({ key: 'dipole', label: 'Dipol momenti', value: Math.hypot(x, y, z), unit: 'D', kind: 'plain', digits: 3, detail: `x ${fmtS(x, 3)} · y ${fmtS(y, 3)} · z ${fmtS(z, 3)}` });
     }
     if (st.s2 != null && Number.isFinite(st.s2)) out.push({ key: 's2', label: '⟨S²⟩', value: st.s2, kind: 'plain', digits: 4 });
+    const fq = stepOf(rec.result, 'freq');
+    if (fq && fq.ok !== false && Array.isArray(fq.freqs_cm)) {
+      const th = fq.thermo || null;
+      const nim = Number.isFinite(fq.imaginary) ? fq.imaginary : fq.freqs_cm.filter((f) => f < 0).length;
+      const im = fq.freqs_cm.filter((f) => f < 0).map((f) => `${fmtS(-f, 1)}i`);
+      out.push({ key: 'imag', label: 'Sanal frekans', value: nim, kind: 'plain', digits: 0, unit: '', detail: nim ? `${im.join(', ')} cm⁻¹` : 'yok: yapı bir enerji minimumu', warn: nim > 0 });
+      const real = fq.freqs_cm.filter((f) => f > 0);
+      if (real.length) out.push({ key: 'lowfreq', label: 'En düşük frekans', value: Math.min(...real), unit: 'cm⁻¹', kind: 'plain', digits: 1 });
+      if (th) {
+        out.push({ key: 'zpe', label: 'Sıfır nokta enerjisi (ZPE)', value: th.ZPE, kind: 'energy' });
+        out.push({ key: 'H', label: `Entalpi (H, ${fmtS(th.T, 2)} K)`, value: th.H, kind: 'energy' });
+        out.push({ key: 'G', label: `Gibbs serbest enerjisi (G, ${fmtS(th.T, 2)} K)`, value: th.G, kind: 'energy' });
+        if (th.corr && Number.isFinite(th.corr.G)) out.push({ key: 'Gcorr', label: 'G düzeltmesi (G − E₀)', value: th.corr.G, kind: 'energy' });
+      }
+    }
+    const sv = (fq && fq.solvation) || st.solvation;
+    if (sv && Number.isFinite(sv.dG_kcal)) {
+      out.push({ key: 'solv', label: sv.kind === 'total' ? 'Çözme serbest enerjisi' : 'Çözme enerjisi (elektrostatik)', value: sv.dG_kcal, unit: 'kcal/mol', kind: 'plain', digits: 2, detail: solventText((fq && fq.solvent) || st.solvent) });
+    }
     return out;
   }
 
@@ -146,10 +181,25 @@
     if (st && Number.isFinite(st.nbasis)) rows.push(['Temel fonksiyon', String(st.nbasis)]);
     if (st && st.reference) rows.push(['Referans', { R: 'Kısıtlı (R)', U: 'Kısıtsız (U)', RO: 'Kısıtlı açık kabuk (RO)' }[st.reference] || st.reference]);
     if (st && Number.isFinite(st.scf_cycles)) rows.push(['SCF döngüsü', String(st.scf_cycles)]);
-    if (st && st.type === 'opt') {
-      const conv = (D().OPT_CONV.find((c) => c.key === st.convergence) || {}).label;
-      rows.push(['İyileştirme', `${st.converged ? 'Yakınsadı' : 'Yakınsamadı'} · ${st.cycles} döngü${conv ? ` · ${conv.toLocaleLowerCase('tr')} ölçüt` : ''}`]);
+    const os = stepOf(rec && rec.result, 'opt');
+    if (os) {
+      const conv = (D().OPT_CONV.find((c) => c.key === os.convergence) || {}).label;
+      rows.push(['İyileştirme', `${os.converged ? 'Yakınsadı' : 'Yakınsamadı'} · ${os.cycles} döngü${conv ? ` · ${conv.toLocaleLowerCase('tr')} ölçüt` : ''}`]);
     }
+    const fq = stepOf(rec && rec.result, 'freq');
+    if (fq && Array.isArray(fq.freqs_cm)) {
+      const th = fq.thermo || {};
+      const hs = { analytic: 'analitik Hessian', numeric: 'sayısal Hessian' }[fq.hessian] || '';
+      rows.push(['Frekans', [`${fq.freqs_cm.length} mod`, hs, th.point_group ? `nokta grubu ${th.point_group} (σ = ${th.sym_number})` : '', fq.raman_activity ? 'Raman' : ''].filter(Boolean).join(' · ')]);
+      const o = fq.thermo_options || {};
+      const tp = [`T = ${fmtS(th.T ?? o.temperature, 2)} K`, `P = ${fmtS(th.P_atm ?? o.pressure_atm, 4)} atm`];
+      if (o.qrrho) tp.push(`yarı-RRHO (${fmtS(o.freq0, 0)} cm⁻¹)`);
+      if (o.freq_scale && o.freq_scale !== 1) tp.push(`ölçek ${fmtS(o.freq_scale, 4)}`);
+      rows.push(['Termokimya', tp.join(' · ')]);
+      if (fq.isotopes && Object.keys(fq.isotopes).length) rows.push(['İzotoplar', Object.entries(fq.isotopes).map(([k, v]) => `${Number(k) + 1}:${v}`).join(', ')]);
+    }
+    const sv = (fq && fq.solvent) || (st && st.solvent);
+    rows.push(['Ortam', sv ? solventText(sv) : 'Gaz fazı']);
     const t0 = s.startedAt ? Date.parse(s.startedAt) : NaN;
     const t1 = s.finishedAt ? Date.parse(s.finishedAt) : NaN;
     if (Number.isFinite(t0) && Number.isFinite(t1)) rows.push(['Süre', U().duration((t1 - t0) / 1000)]);
@@ -263,17 +313,36 @@
     const TABS = [
       { key: 'summary', label: 'Özet' },
       { key: 'steps', label: 'Adımlar' },
+      { key: 'vib', label: 'Titreşimler' },
+      { key: 'thermo', label: 'Termokimya' },
       { key: 'log', label: 'Günlük' },
     ];
+    // Titreşim ve termokimya sekmelerinin durumu hesap başına saklanır (seçili mod, spektrum ayarları, T/P…)
+    const tabState = new Map();
+    let extraPlots = [];
+    let fdCache = null;
 
     function hasSteps() {
       return !!(rec && (extractOpt(rec.events, rec.result, rec.job) || extractScf(rec.events)));
+    }
+    function freqData() {
+      if (!rec || !rec.result || !V()) return null;
+      const id = rec.state && rec.state.id;
+      if (fdCache && fdCache.id === id && fdCache.result === rec.result) return fdCache.fd;
+      const fd = V().extractFreq(rec);
+      fdCache = { id, result: rec.result, fd };
+      return fd;
+    }
+    function available(t) {
+      if (t.key === 'steps') return hasSteps();
+      if (t.key === 'vib' || t.key === 'thermo') return !!freqData();
+      return true;
     }
 
     function renderTabs() {
       tabs.textContent = '';
       if (!rec) return;
-      const avail = TABS.filter((t) => t.key !== 'steps' || hasSteps());
+      const avail = TABS.filter(available);
       if (!avail.some((t) => t.key === tab)) tab = 'summary';
       for (const t of avail) {
         const b = h('button', {
@@ -350,6 +419,13 @@
       }
       if (rec.state && rec.state.status === 'cancelled') box.append(h('p', { class: 'muted', text: 'Hesap iptal edildi. Dosyaları Günlük sekmesinde duruyor.' }));
       const rows = extractSummary(rec);
+      const im = rows.find((r) => r.key === 'imag');
+      if (im && im.value > 0) {
+        box.append(h('div', { class: 'calc-imag', role: 'alert' },
+          h('b', { text: im.value > 1 ? `${im.value} sanal frekans` : '1 sanal frekans' }),
+          h('p', { text: `${im.detail}. Yapı bir minimum değil; ayrıntı ve düzeltme için Titreşimler sekmesine bakın.` }),
+          h('button', { type: 'button', class: 'btn ghost small', text: 'Titreşimlere git', onclick: () => { tab = 'vib'; render(); } })));
+      }
       if (rows.length) {
         const unitSel = h('select', { class: 'table-select', 'aria-label': 'Enerji birimi', onchange: (e) => { unit = e.target.value; if (ctx.onUnit) ctx.onUnit(unit); render(); } },
           U().UNITS.map((u) => h('option', { value: u, selected: u === unit, text: u === 'Eh' ? 'Eₕ (Hartree)' : u })));
@@ -358,7 +434,7 @@
         for (const r of rows) {
           const val = r.kind === 'energy' ? energyCell(r.value) : U().fmt(r.value, r.digits || 4);
           const u = r.kind === 'energy' ? (unit === 'Eh' ? 'Eₕ' : unit) : r.unit || '';
-          tb.append(h('tr', {}, h('th', { text: r.label }), h('td', { class: 'num' }, val, ' ', h('span', { class: 'unit', text: u }), r.detail ? h('div', { class: 'calc-detail muted', text: r.detail }) : null)));
+          tb.append(h('tr', { 'data-key': r.key, class: r.warn ? 'warn' : null }, h('th', { text: r.label }), h('td', { class: 'num' }, val, ' ', h('span', { class: 'unit', text: u }), r.detail ? h('div', { class: 'calc-detail muted', text: r.detail }) : null)));
         }
         t.append(tb);
         box.append(h('div', { class: 'calc-sec-head' }, h('h4', { text: 'Sonuçlar' }), h('label', { class: 'calc-unit' }, 'Birim ', unitSel)), t);
@@ -426,7 +502,8 @@
     function renderCriteria(holder, opt, i) {
       holder.textContent = '';
       const sub = { ...opt, cycles: opt.cycles.slice(0, i + 1) };
-      const conv = (rec.job && rec.job.steps && rec.job.steps[0] && rec.job.steps[0].options && rec.job.steps[0].options.convergence) || 'normal';
+      const ostep = rec.job && rec.job.steps ? rec.job.steps.find((x) => x.type === 'opt') : null;
+      const conv = (ostep && ostep.options && ostep.options.convergence) || 'normal';
       const c = extractCriteria(sub, conv);
       if (!c) return;
       const t = h('table', { class: 'calc-table calc-crit-table' },
@@ -491,6 +568,9 @@
       if (f.endsWith('.molden')) return 'orbitaller';
       if (f.endsWith('.h5')) return 'yeniden başlatma verisi';
       if (f.endsWith('.cube')) return 'hacim verisi';
+      if (f === 'modes.json') return 'normal modlar';
+      if (f === 'hessian.npy') return 'Hessian matrisi';
+      if (f === 'apt.npy') return 'dipol türevleri';
       return '';
     }
 
@@ -508,6 +588,7 @@
         const opts = Object.entries(o).map(([k, v]) => `${k}=${typeof v === 'object' ? JSON.stringify(v) : v}`).join(', ');
         if (opts) lines.push(`  ${T('Ayarlar', 'Options')}: ${opts}`);
         if (s.level && s.level.scf) lines.push(`  SCF: ${Object.entries(s.level.scf).map(([k, v]) => `${k}=${v}`).join(', ')}`);
+        if (s.solvent) lines.push(`  ${T('Çözücü', 'Solvent')}: ${solventText(s.solvent)}`);
       });
       if (job.resources) lines.push(`${T('Kaynak', 'Resources')}: ${job.resources.threads} ${T('iş parçacığı', 'threads')}, ${job.resources.memMB} MB`);
       lines.push(`${T('Uygulama', 'Application')}: ${job.app || ''}  ${T('Gönderen', 'Submitted by')}: ${job.createdBy || ''}  ${job.createdAt || ''}`);
@@ -543,13 +624,48 @@
       if ((!live || tab !== 'log') && logTimer) { clearInterval(logTimer); logTimer = null; }
     }
 
+    function vibEnv() {
+      const fd = freqData();
+      const id = rec.state.id;
+      if (!tabState.has(id)) tabState.set(id, {});
+      const base = String(rec.state.title || rec.state.formula || 'hesap').replace(/[^\p{L}\p{N}_-]+/gu, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'hesap';
+      return {
+        h, rec, fd, st: tabState.get(id), unit, base,
+        vib: ctx.vib || null, toast: ctx.toast || null,
+        saveOutput: ctx.saveOutput, saveBytes: ctx.saveBytes,
+        onAction: ctx.onAction, rerender: render,
+        onModeSelected: ctx.onModeSelected || null,
+        addPlot: (p) => { if (!extraPlots.includes(p)) extraPlots.push(p); },
+        loadModes: ctx.qm ? async () => JSON.parse(await ctx.qm.readFile(id, 'modes.json', { maxBytes: 200 * 1024 * 1024 })).modes : null,
+        loadBinary: ctx.qm ? (name) => ctx.qm.readFile(id, name, { encoding: 'base64', maxBytes: 400 * 1024 * 1024 }) : null,
+      };
+    }
+
+    function renderVibTab() {
+      const box = h('div', { class: 'calc-vib-tab' });
+      V().renderVib(box, vibEnv());
+      return box;
+    }
+    function renderThermoTab() {
+      const box = h('div', { class: 'calc-thermo-tab' });
+      V().renderThermo(box, vibEnv());
+      return box;
+    }
+
+    let lastTab = null;
     function render() {
       renderHead();
       renderTabs();
+      for (const p of extraPlots) { try { p.destroy(); } catch { /* çizilmemiş */ } }
+      extraPlots = [];
+      if (lastTab === 'vib' && tab !== 'vib' && ctx.vib) ctx.vib.stop();
+      lastTab = tab;
       body.textContent = '';
       if (!rec) { body.append(empty); return; }
       if (tab === 'summary') body.append(renderSummary());
       else if (tab === 'steps') body.append(renderSteps());
+      else if (tab === 'vib') body.append(renderVibTab());
+      else if (tab === 'thermo') body.append(renderThermoTab());
       else if (tab === 'log') { body.append(renderLog()); loadLog(false); }
       syncLogTimer();
     }
@@ -584,7 +700,11 @@
       show(r, { keepTab = false } = {}) {
         const same = rec && r && rec.state && r.state && rec.state.id === r.state.id;
         rec = r || null;
-        if (!same) { frame = null; logText = ''; if (!keepTab) tab = r && r.state && r.state.status === 'error' ? 'summary' : tab; }
+        if (!same) {
+          frame = null; logText = ''; fdCache = null;
+          if (ctx.vib) ctx.vib.stop();
+          if (!keepTab) tab = r && r.state && r.state.status === 'error' ? 'summary' : tab;
+        }
         render();
       },
       /** Gösterilen hesaba canlı olay. */
@@ -608,6 +728,18 @@
       current: () => rec,
       currentId: () => (rec && rec.state ? rec.state.id : null),
       setTab(t) { tab = t; render(); },
+      /** Titreşimler sekmesini aç ve spektrum türünü seç (Mol: spektrum_goster). */
+      showVib(kind) {
+        if (!freqData()) return false;
+        tab = 'vib';
+        render();
+        const st = rec && rec.state ? tabState.get(rec.state.id) : null;
+        if (st && st.vib && (kind === 'ir' || kind === 'raman') && st.vib.kind !== kind) { st.vib.kind = kind; render(); }
+        return true;
+      },
+      /** Titreşim/termokimya sekme durumu (testler ve Mol için). */
+      vibState: () => (rec && rec.state ? tabState.get(rec.state.id) || null : null),
+      freqData: () => freqData(),
       /** Oynatıcıdan seçilen iyileştirme döngüsünü grafikte ve ölçüt tablosunda gösterir. */
       highlight(i) {
         frame = i;
@@ -617,13 +749,13 @@
       unit: () => unit,
       getTab: () => tab,
       clear() { rec = null; render(); },
-      destroy() { if (logTimer) clearInterval(logTimer); if (optPlot) optPlot.destroy(); if (scfPlot) scfPlot.destroy(); },
+      destroy() { if (logTimer) clearInterval(logTimer); if (optPlot) optPlot.destroy(); if (scfPlot) scfPlot.destroy(); for (const p of extraPlots) p.destroy(); },
     };
   }
 
   const api = {
     create, extractOpt, extractScf, extractCriteria, extractSummary, extractInfo, extractWarnings, extractError,
-    canResume, finalAtoms, toXYZ, lastStep, STATUS, JOB_LABEL,
+    canResume, finalAtoms, toXYZ, lastStep, stepOf, solventText, STATUS, JOB_LABEL, JOB_LABEL_EN,
   };
   M3D.CalcResults = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

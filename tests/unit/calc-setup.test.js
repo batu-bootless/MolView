@@ -312,3 +312,19 @@ test('veri: fonksiyonel tablosu sürücüyle aynı; temel setler tabloda; birim 
   assert.equal(U.duration(42), '42 sn');
   assert.equal(U.fmt(NaN), '—');
 });
+
+test('Hessian: örtük çözücüde sayısal (sürücüyle aynı kural), analitik seçimi düzeltmeyle reddedilir', () => {
+  const gas = model({ jobType: 'optfreq', method: 'dft', xc: 'b3lyp', basis: 'def2-svp' });
+  assert.equal(S.numericHessian(gas), false);
+  assert.equal(S.hasSolvent(gas), false);
+  for (const m of ['pcm', 'cpcm', 'smd', 'ddcosmo']) {
+    const sv = model({ ...gas, solvent: { model: m, name: 'water', eps: null } });
+    assert.equal(S.hasSolvent(sv), true, m);
+    assert.equal(S.numericHessian(sv), true, m);
+    const r = S.validate({ ...sv, hessian: 'analytic' }, WATER);
+    const e = r.errors.find((x) => x.code === 'E_UNSUP' && /sayısal türev/.test(x.msg));
+    assert.ok(e, m);
+    assert.deepEqual(e.fix, { hessian: 'auto' });
+  }
+  assert.equal(S.validate({ ...gas, hessian: 'analytic' }, WATER).errors.length, 0);
+});

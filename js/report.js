@@ -982,7 +982,15 @@
       if (!M3D.CalcUI || !M3D.calcCtl || !M3D.calcCtl.reportBlock) throw new Error(T('Hesap ekranı hazır değil', 'The calculation screen is not ready'));
       return M3D.calcCtl.reportBlock();
     },
+    // Açık ya da son biten frekans hesabından termokimya / titreşim tablosu ve spektrum görüntüsü
+    calcThermo: async () => calcFreq('thermo'),
+    calcModes: async () => calcFreq('modes'),
+    calcSpectrum: async () => calcFreq('spectrum'),
   };
+  async function calcFreq(kind) {
+    if (!M3D.CalcUI || !M3D.calcCtl || !M3D.calcCtl.reportFreqBlock) throw new Error(T('Hesap ekranı hazır değil', 'The calculation screen is not ready'));
+    return M3D.calcCtl.reportFreqBlock(kind);
+  }
   async function runInsert(key) {
     const fn = INSERTS[key];
     if (!fn) return;
@@ -1759,7 +1767,8 @@
         { label: T('Veri blokları', 'Data blocks'), rows: [
           [{ c: 'ins:props', i: ICON.props, l: T('Özellik tablosu', 'Property table'), t: T('Formül, kütle, tanımlayıcılar', 'Formula, mass, identifiers') }, { c: 'ins:dossier', i: ICON.dossier, l: T('Proje bilgileri', 'Project details'), t: T('Proje / dossier bilgileri', 'Project / dossier details') }],
           [{ c: 'ins:safety', i: ICON.safety, l: T('Güvenlik özeti', 'Safety summary'), t: T('GHS sınıflandırma, H/P ifadeleri, mevzuat', 'GHS classification, H/P statements, regulatory') }, { c: 'ins:signature', i: ICON.sign, l: T('İmza bloğu', 'Signature block'), t: T('Hazırlayan, kontrol eden, onaylayan', 'Prepared, reviewed, approved by') }],
-          [{ c: 'ins:calc', i: ICON.calc, l: T('Hesap özeti', 'Calculation summary'), t: T('Hesap ekranında açık ya da son biten hesabın yöntemi ve sonuçları', 'Method and results of the open or last finished calculation') }]] },
+          [{ c: 'ins:calc', i: ICON.calc, l: T('Hesap özeti', 'Calculation summary'), t: T('Hesap ekranında açık ya da son biten hesabın yöntemi ve sonuçları', 'Method and results of the open or last finished calculation') }, { c: 'ins:calcThermo', i: ICON.calc, l: T('Termokimya tablosu', 'Thermochemistry table'), t: T('Son frekans hesabından ZPE, U, H, S ve G', 'ZPE, U, H, S and G from the last frequency calculation') }],
+          [{ c: 'ins:calcModes', i: ICON.calc, l: T('Titreşim tablosu', 'Vibration table'), t: T('Son frekans hesabının modları, IR ve Raman şiddetleri', 'Modes, IR and Raman intensities of the last frequency calculation') }, { c: 'ins:calcSpectrum', i: ICON.calc, l: T('Spektrum', 'Spectrum'), t: T('Son frekans hesabının IR ya da Raman spektrumu (görüntü)', 'IR or Raman spectrum of the last frequency calculation (image)') }]] },
         { label: T('Metin', 'Text'), rows: [[{ c: 'ins:date', i: ICON.date, l: T('Tarih', 'Date'), t: T('Bugünün tarihi', 'Today\'s date') }, { c: 'time', i: ICON.time, l: T('Saat', 'Time'), t: T('Şimdiki saat', 'Current time') }],
           [{ pop: 'special', i: glyph('Ω'), l: T('Simge', 'Symbol'), t: T('Özel karakter ekle', 'Insert special character') }, { c: 'hr', i: ICON.hr, l: T('Çizgi', 'Line'), t: T('Yatay çizgi', 'Horizontal line') }]] },
       ] },

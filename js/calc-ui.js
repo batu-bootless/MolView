@@ -12,6 +12,8 @@
   const D = () => M3D.CalcData;
   const R = () => M3D.CalcResults;
   const U = () => M3D.QMUnits;
+  const V = () => M3D.CalcVib;
+  const VIB_FRAMES = 24; // titreşim animasyonunda bir dönemdeki kare
 
   const LS_SETUP = 'molview.calc.setup';
   const LS_TPL = 'molview.calc.templates';
@@ -105,6 +107,43 @@
     const etempIn = numIn('calc-etemp', { min: 0, max: 50000, step: '50' });
     const methodDesc = h('p', { class: 'calc-desc muted' });
 
+    // Çözücü
+    const solvModelSel = sel('calc-solv-model', { aria: 'Çözücü modeli' });
+    const solvSearch = h('input', { type: 'search', id: 'calc-solv-search', placeholder: 'Çözücü ara (ad ya da İngilizce adı)', 'aria-label': 'Çözücü ara', spellcheck: 'false', autocomplete: 'off' });
+    const solvSel = sel('calc-solv-name', { aria: 'Çözücü' });
+    const solvEps = numIn('calc-solv-eps', { min: 1, max: 1000, step: '0.01', decimal: true });
+    const solvDesc = h('p', { class: 'calc-desc muted', id: 'calc-solv-desc' });
+    // Frekans ve termokimya
+    const tempIn = numIn('calc-temp', { min: 1, max: 10000, step: '0.01', decimal: true });
+    const presIn = numIn('calc-pres', { min: 0.000001, max: 1000000, step: '0.1', decimal: true });
+    const fscaleIn = numIn('calc-fscale', { min: 0.5, max: 1.5, step: '0.0001', decimal: true });
+    const zscaleIn = numIn('calc-zscale', { min: 0.5, max: 1.5, step: '0.0001', decimal: true });
+    zscaleIn.placeholder = 'frekans ölçeği';
+    const fscaleHint = h('button', { type: 'button', class: 'btn ghost small', id: 'calc-fscale-hint', hidden: true, onclick: () => { const hnt = D().freqScaleFor(model); if (hnt) { model.freqScale = hnt.freq; model.zpeScale = hnt.zpe; changed(); } } });
+    const qrrhoChk = h('input', { type: 'checkbox', id: 'calc-qrrho' });
+    const qrrhoHChk = h('input', { type: 'checkbox', id: 'calc-qrrho-h' });
+    const freq0In = numIn('calc-freq0', { min: 1, max: 1000, step: '1' });
+    const symIn = numIn('calc-symnum', { min: 1, max: 120, step: '1' });
+    symIn.placeholder = 'kendiliğinden';
+    const hessSel = sel('calc-hessian', { aria: 'Hessian' });
+    const ramanChk = h('input', { type: 'checkbox', id: 'calc-raman' });
+    const isoIn = h('input', { type: 'text', id: 'calc-isotopes', maxlength: '400', placeholder: 'ör. H:2 ya da 3:2, 1:18', 'aria-label': 'İzotoplar', spellcheck: 'false', autocomplete: 'off' });
+    const freqBox = h('details', { class: 'calc-adv calc-freq', id: 'calc-freq', open: true, 'data-show': 'freq' },
+      h('summary', { text: 'Frekans ve termokimya' }),
+      h('div', { class: 'calc-grid2' },
+        field('Sıcaklık (K)', tempIn, { title: 'Termokimyanın hesaplandığı sıcaklık' }),
+        field('Basınç (atm)', presIn, { title: 'Öteleme entropisinde kullanılan basınç' }),
+        field('Frekans ölçeği', fscaleIn, { title: 'Harmonik frekansları deneyle karşılaştırmak için çarpan (1 = ölçeksiz)' }),
+        field('ZPE ölçeği', zscaleIn, { title: 'Boş bırakılırsa frekans ölçeği kullanılır' }),
+        h('div', { class: 'calc-field wide', 'data-show': 'fscale-hint' }, fscaleHint),
+        field('Simetri sayısı', symIn, { title: 'Dönme simetri sayısı σ; boş bırakılırsa nokta grubundan bulunur' }),
+        field('Hessian', hessSel, { title: 'Analitik ikinci türevler (HF/DFT) ya da gradyanların sonlu farkı' }),
+        h('label', { class: 'calc-check wide' }, qrrhoChk, h('span', { text: 'Yarı-RRHO (düşük frekanslı modlarda entropi düzeltmesi)' })),
+        field('Yarı-RRHO eşiği (cm⁻¹)', freq0In, { show: 'qrrho' }),
+        h('label', { class: 'calc-check', 'data-show': 'qrrho' }, qrrhoHChk, h('span', { text: 'Entalpide de uygula' })),
+        h('label', { class: 'calc-check wide', 'data-show': 'freq-ab' }, ramanChk, h('span', { text: 'Raman aktivitelerini de hesapla (kutuplanabilirlik türevleri; süreyi uzatır)' })),
+        field('İzotoplar', isoIn, { wide: true, title: 'Atom numarası ya da element : kütle numarası, virgülle. Boşsa her element en bol izotopuyla.' })));
+
     const msgs = h('div', { class: 'calc-msgs', role: 'status', 'aria-live': 'polite' });
     const estLine = h('p', { class: 'calc-est', id: 'calc-est' });
     const notice = h('div', { class: 'calc-notice', hidden: true });
@@ -138,6 +177,11 @@
       h('div', { class: 'calc-field wide', 'data-show': 'xc-custom' }, xcCustom),
       field('Dispersiyon', dispSel, { wide: true, show: 'ab' }),
       field('Temel set', basisSel, { wide: true, show: 'ab' }),
+      field('Çözücü modeli', solvModelSel, { wide: true, title: 'Örtük çözücü: molekül sürekli bir dielektrik ortamda hesaplanır' }),
+      solvDesc,
+      h('div', { class: 'calc-field wide', 'data-show': 'solv-list' }, solvSearch),
+      field('Çözücü', solvSel, { wide: true, show: 'solv-list' }),
+      field('Dielektrik sabiti (ε)', solvEps, { wide: true, show: 'solv-eps', title: 'Listede olmayan bir ortam için ε (1–1000)' }),
       h('div', { class: 'calc-grid2' },
         field('Yük', chargeIn, { title: 'Molekülün net yükü' }),
         field('Çokluk', multIn, { title: '2S+1: kapalı kabukta 1, tek eşleşmemiş elektronda 2' })),
@@ -145,6 +189,7 @@
         field('Yakınsama ölçütü', convSel, { show: 'opt' }),
         field('En çok döngü', maxcIn, { show: 'opt' })),
       h('label', { class: 'calc-check', 'data-show': 'sp' }, forcesChk, h('span', { text: 'Atomlara etkiyen kuvvetleri de hesapla' })),
+      freqBox,
       adv,
       msgs,
       estLine,
@@ -173,6 +218,48 @@
       guessSel.append(...D().GUESSES.map((g) => opt(g.key, g.label, { title: g.desc })));
       for (let i = 0; i <= 9; i++) gridSel.append(opt(String(i), i === 3 ? `${i} (varsayılan)` : String(i)));
       dfSel.append(opt('auto', 'Kendiliğinden (DFT\'de açık)'), opt('on', 'Açık'), opt('off', 'Kapalı'));
+      hessSel.append(...D().HESSIANS.map((x) => opt(x.key, x.label, { title: x.desc || null })));
+    }
+
+    /** Yöntemin ailesine uyan çözücü modelleri. */
+    function fillSolvModels() {
+      const fam = S().solventFamily(model.method);
+      const cur = (model.solvent && model.solvent.model) || 'none';
+      solvModelSel.textContent = '';
+      for (const m of D().SOLVENT_MODELS) {
+        if (m.families.includes(fam)) solvModelSel.append(opt(m.key, m.label, { title: m.desc || null }));
+      }
+      if (![...solvModelSel.options].some((o) => o.value === cur)) {
+        const m = D().SOLVENT_MODEL[cur];
+        solvModelSel.append(opt(cur, `${m ? m.label : cur} (bu yöntemle kullanılamaz)`));
+      }
+      solvModelSel.value = cur;
+    }
+    const trLow = (t) => String(t || '').toLocaleLowerCase('tr');
+    /** Seçili modelin çözücü listesi: sık kullanılanlar önce, sonra bütün liste (aramayla süzülür). */
+    function fillSolvents() {
+      const sv = model.solvent || {};
+      const m = D().SOLVENT_MODEL[sv.model];
+      solvSel.textContent = '';
+      if (!m || !m.list) return;
+      const { common, rest } = D().solventsFor(sv.model);
+      const q = trLow(solvSearch.value.trim());
+      const hit = (r) => !q || trLow(r.tr).includes(q) || trLow(r.en).includes(q) || trLow(r.key).includes(q);
+      const lab = (r) => `${r.tr} (ε ${U().fmt(r.eps, r.eps < 10 ? 2 : 1)})`;
+      const c = common.filter(hit);
+      const rr = rest.filter(hit);
+      if (c.length) solvSel.append(h('optgroup', { label: 'Sık kullanılanlar' }, c.map((r) => opt(r.key, lab(r)))));
+      if (rr.length) solvSel.append(h('optgroup', { label: q ? 'Eşleşenler' : 'Bütün çözücüler' }, rr.map((r) => opt(r.key, lab(r)))));
+      if (m.customEps) solvSel.append(h('optgroup', { label: 'Diğer' }, opt('__eps', 'Özel dielektrik sabiti (ε)…')));
+      const curKey = sv.eps != null && m.customEps ? '__eps' : sv.name;
+      if (curKey && ![...solvSel.options].some((o) => o.value === curKey)) {
+        const row = M3D.SOLVENTS && M3D.SOLVENTS.byKey[curKey];
+        const o = opt(curKey, row ? lab(row) : curKey);
+        o.dataset.cur = '1';
+        solvSel.prepend(o);
+      }
+      solvSel.value = curKey || '';
+      if (!c.length && !rr.length && q) solvSel.append(opt('', 'Eşleşen çözücü yok', { disabled: true }));
     }
 
     function fillBasis() {
@@ -222,8 +309,15 @@
       const fam = S().family(model.method);
       const xc = String(model.xc || '').toLowerCase();
       const custom = model.method === 'dft' && !D().FUNCTIONAL[xc];
+      const fq = S().hasFreq(model.jobType);
+      const sv = model.solvent || { model: 'none' };
+      const sm = D().SOLVENT_MODEL[sv.model] || {};
+      const hint = fq ? D().freqScaleFor(model) : null;
       const show = {
-        ab, dft: model.method === 'dft', tb: fam === 'tb', opt: model.jobType === 'opt', sp: model.jobType === 'sp', 'xc-custom': custom,
+        ab, dft: model.method === 'dft', tb: fam === 'tb', opt: S().hasOpt(model.jobType), sp: model.jobType === 'sp', 'xc-custom': custom,
+        freq: fq, 'freq-ab': fq && ab, qrrho: fq && !!model.qrrho,
+        'solv-list': !!sm.list, 'solv-eps': !!sm.customEps && sv.eps != null,
+        'fscale-hint': !!hint && (Number(model.freqScale) !== hint.freq || Number(model.zpeScale ?? model.freqScale) !== hint.zpe),
       };
       for (const n of form.querySelectorAll('[data-show]')) n.hidden = !show[n.dataset.show];
       adv.hidden = !(ab || fam === 'tb');
@@ -251,10 +345,36 @@
       dfSel.value = model.df == null ? 'auto' : model.df ? 'on' : 'off';
       guessSel.value = model.guess || 'auto';
       etempIn.value = String(model.etemp ?? 300);
+      fillSolvModels();
+      if (solvSel.dataset.for !== `${sv.model}|${sv.name}|${sv.eps != null}|${solvSearch.value}`) {
+        fillSolvents();
+        solvSel.dataset.for = `${sv.model}|${sv.name}|${sv.eps != null}|${solvSearch.value}`;
+      }
+      if (doc.activeElement !== solvEps) solvEps.value = sv.eps != null ? String(sv.eps) : '';
+      solvDesc.textContent = sm.desc || '';
+      solvDesc.hidden = !sm.desc;
+      const setNum = (el, val) => { if (doc.activeElement !== el) el.value = val == null || val === '' ? '' : String(val); };
+      setNum(tempIn, model.temperature);
+      setNum(presIn, model.pressure);
+      setNum(fscaleIn, model.freqScale);
+      setNum(zscaleIn, model.zpeScale);
+      setNum(freq0In, model.freq0);
+      setNum(symIn, model.symmetryNumber);
+      qrrhoChk.checked = !!model.qrrho;
+      qrrhoHChk.checked = !!model.qrrhoEnthalpy;
+      ramanChk.checked = !!model.raman;
+      for (const o of hessSel.options) o.disabled = o.value === 'analytic' && (!ab || S().hasSolvent(model));
+      hessSel.value = model.hessian || 'auto';
+      if (doc.activeElement !== isoIn) isoIn.value = model.isotopes || '';
+      if (hint) {
+        fscaleHint.textContent = `Önerilen ölçek: ${U().fmt(hint.freq, 4)} (ZPE ${U().fmt(hint.zpe, 4)})`;
+        fscaleHint.title = `${hint.label || ''} için ${hint.ref}`.trim();
+      }
       check();
     }
 
     const intOr = (v, def) => { const n = Number(v); return Number.isFinite(n) ? n : def; };
+    const numOrNull = (v) => { if (v == null || String(v).trim() === '') return null; const n = Number(v); return Number.isFinite(n) ? n : null; };
     /** Denetimden modele okuma. */
     function readField(t) {
       const prevMethod = model.method;
@@ -288,6 +408,35 @@
       else if (t === dfSel) model.df = dfSel.value === 'auto' ? null : dfSel.value === 'on';
       else if (t === guessSel) model.guess = guessSel.value;
       else if (t === etempIn) model.etemp = intOr(etempIn.value, 300);
+      else if (t === solvModelSel) {
+        const key = solvModelSel.value;
+        const m = D().SOLVENT_MODEL[key] || {};
+        const prev = model.solvent || {};
+        let name = prev.name || 'water';
+        if (m.list && m.list !== 'db') {
+          const row = M3D.SOLVENTS && M3D.SOLVENTS.byKey[name];
+          if (!row || !row[m.list]) name = 'water';
+        }
+        model.solvent = { model: key, name, eps: m.customEps && prev.eps != null ? prev.eps : null };
+        solvSearch.value = '';
+      } else if (t === solvSel) {
+        if (solvSel.value === '__eps') {
+          const row = M3D.SOLVENTS && M3D.SOLVENTS.byKey[model.solvent.name];
+          model.solvent = { ...model.solvent, eps: model.solvent.eps ?? (row ? row.eps : 20) };
+          setTimeout(() => solvEps.focus(), 0);
+        } else model.solvent = { ...model.solvent, name: solvSel.value, eps: null };
+      } else if (t === solvEps) model.solvent = { ...model.solvent, eps: numOrNull(solvEps.value) ?? model.solvent.eps };
+      else if (t === tempIn) model.temperature = numOrNull(tempIn.value) ?? 298.15;
+      else if (t === presIn) model.pressure = numOrNull(presIn.value) ?? 1;
+      else if (t === fscaleIn) model.freqScale = numOrNull(fscaleIn.value) ?? 1;
+      else if (t === zscaleIn) model.zpeScale = numOrNull(zscaleIn.value);
+      else if (t === freq0In) model.freq0 = numOrNull(freq0In.value) ?? 100;
+      else if (t === symIn) model.symmetryNumber = numOrNull(symIn.value);
+      else if (t === qrrhoChk) model.qrrho = qrrhoChk.checked;
+      else if (t === qrrhoHChk) model.qrrhoEnthalpy = qrrhoHChk.checked;
+      else if (t === ramanChk) model.raman = ramanChk.checked;
+      else if (t === hessSel) model.hessian = hessSel.value;
+      else if (t === isoIn) model.isotopes = isoIn.value.trim();
       else return false;
       return true;
     }
@@ -303,10 +452,11 @@
 
     form.addEventListener('change', (e) => {
       if (e.target === tplSel) { applyTpl(tplSel.value); return; }
-      if (e.target === tplName) return;
+      if (e.target === tplName || e.target === solvSearch) return;
       if (readField(e.target)) changed();
     });
     form.addEventListener('input', (e) => {
+      if (e.target === solvSearch) { fillSolvents(); solvSel.dataset.for = ''; return; }
       // Sayılar ve özel fonksiyonel yazılırken denetim anında güncellenir; liste yeniden kurulmaz
       if (e.target === xcCustom || e.target.type === 'number') {
         if (readField(e.target)) {
@@ -317,6 +467,13 @@
           check();
         }
       }
+    });
+    solvSearch.addEventListener('keydown', (e) => {
+      // Enter: süzülen ilk çözücüyü seç
+      if (e.key !== 'Enter') return;
+      e.preventDefault();
+      const first = [...solvSel.options].find((o) => o.value && o.value !== '__eps' && !o.disabled && !o.dataset.cur);
+      if (first) { solvSel.value = first.value; readField(solvSel); changed(); }
     });
     tplName.addEventListener('keydown', (e) => {
       if (e.key === 'Enter') { e.preventDefault(); saveTemplate(); }
@@ -365,13 +522,25 @@
       if (k === 'disp') return `Dispersiyonu ${D().DISP_LABEL[val] || val} yap`;
       if (k === 'ref') return `Referansı ${(D().REFERENCES.find((r) => r.key === val) || {}).label || val} yap`;
       if (k === 'jobType') return `İş türünü ${(D().JOB[val] || {}).label || val} yap`;
+      if (k === 'solvent') {
+        if (!val || val.model === 'none') return 'Çözücüyü kaldır (gaz fazı)';
+        const m = D().SOLVENT_MODEL[val.model];
+        const row = val.name && M3D.SOLVENTS ? M3D.SOLVENTS.byKey[val.name] : null;
+        return `Çözücüyü ${m ? m.label : val.model}${row ? ` · ${row.tr}` : ''} yap`;
+      }
+      if (k === 'raman') return val ? 'Raman hesabını aç' : 'Raman hesabını kapat';
+      if (k === 'hessian') return `Hessian'ı ${(D().HESSIANS.find((x) => x.key === val) || {}).label || val} yap`;
+      if (k === 'convergence') return `Yakınsama ölçütünü ${(D().OPT_CONV.find((c) => c.key === val) || {}).label || val} yap`;
       return 'Düzelt';
     }
     function applyFix(fix) {
+      if (fix.solvent) fix = { ...fix, solvent: { model: 'none', name: 'water', eps: null, ...model.solvent, eps: null, ...fix.solvent } };
       Object.assign(model, fix);
+      if (fix.solvent) solvSearch.value = '';
       if (fix.method && S().isAb(fix.method) && !model.basis) model.basis = 'def2-svp';
       changed();
-      toast(fixTitle(fix).replace(/ yap$/, ' olarak değiştirildi'), 'info');
+      const ft = fixTitle(fix);
+      toast(/ yap$/.test(ft) ? ft.replace(/ yap$/, ' olarak değiştirildi') : `Düzeltildi: ${ft.toLocaleLowerCase('tr')}`, 'info');
     }
 
     function renderNotice() {
@@ -540,6 +709,7 @@
 
     function setFrames(list, { index = null, zoom = false, key = '' } = {}) {
       stopPlay();
+      if (vib.active) { vib.active = false; if (v) { v.stopAnimate(); v.removeAllShapes(); } }
       frames = list || [];
       if (!frames.length) { syncPlayer(); return; }
       fi = index == null ? frames.length - 1 : Math.max(0, Math.min(frames.length - 1, index));
@@ -549,6 +719,7 @@
     }
     function go(i) {
       if (!frames.length) return;
+      if (vib.active) vib.stop();
       if (i < 0 || i >= frames.length) {
         if (!loop) return;
         i = (i + frames.length) % frames.length;
@@ -608,6 +779,98 @@
       return out;
     }
 
+    /* ---------- Titreşim animasyonu (3B görüntüleyicide) ---------- */
+    const vib = {
+      active: false,
+      label: '',
+      /** Modu oynatır: x(t) = x₀ + A·sin(2πt)·d kareleri, isteğe bağlı yer değiştirme oklarıyla. */
+      play(atoms, mode, o = {}) {
+        if (!ensureViewer() || !V()) return false;
+        stopPlay();
+        v.stopAnimate();
+        v.removeAllModels();
+        v.removeAllShapes();
+        const amp = Number(o.amplitude) || 0.25;
+        const fr = V().vibFrames(atoms, mode, { amplitude: amp, frames: VIB_FRAMES });
+        v.addModelsAsFrames(fr.map((f) => R().toXYZ(f, '')).join(''), 'xyz');
+        v.setStyle({}, STYLE);
+        if (o.arrows) addArrows(atoms, mode, amp);
+        if (!vib.active) v.zoomTo();
+        v.render();
+        v.animate({ loop: 'forward', reps: 0, interval: Math.max(16, Math.round(1000 / (VIB_FRAMES * (Number(o.speed) || 1)))) });
+        vib.active = true;
+        vib.label = o.label || '';
+        for (const b of [plFirst, plPrev, plPlay, plNext, plLast, plSpeed, plLoop]) b.disabled = true;
+        if (player) player.hidden = false;
+        plLabel.textContent = 'Titreşim';
+        plCaption.textContent = vib.label;
+        return true;
+      },
+      stop() {
+        if (!vib.active) return;
+        vib.active = false;
+        if (v) { v.stopAnimate(); v.removeAllShapes(); }
+        if (frames.length) draw(frames[fi].atoms); else draw([]);
+        syncPlayer();
+      },
+      /** Bir dönemin karelerini GIF olarak kodlar. */
+      async gif(atoms, mode, o = {}) {
+        const shots = await vib.capture(atoms, mode, o);
+        const delay = Math.max(20, Math.round(1000 / (VIB_FRAMES * (Number(o.speed) || 1))));
+        return M3D.GIF.encode(shots.map((im) => ({ width: im.width, height: im.height, data: im.data, delay })), { loop: 0, maxColors: 256, background: [255, 255, 255] });
+      },
+      /** Bir dönemi üç kez tekrarlayan WebM video. */
+      async webm(atoms, mode, o = {}) {
+        const shots = await vib.capture(atoms, mode, o);
+        const c = doc.createElement('canvas');
+        c.width = shots[0].width;
+        c.height = shots[0].height;
+        const g = c.getContext('2d');
+        const fps = Math.max(8, Math.min(60, Math.round(VIB_FRAMES * (Number(o.speed) || 1))));
+        const blob = await M3D.GIF.recordWebM(c, { fps, frames: shots.length * 3, draw: (i) => g.putImageData(shots[i % shots.length], 0, 0) });
+        return new Uint8Array(await blob.arrayBuffer());
+      },
+      /** Kareleri sırayla çizip görüntüleyici tuvalinden alır (en çok 640 px genişlik). */
+      async capture(atoms, mode, o = {}) {
+        if (!ensureViewer()) throw new Error('3B görüntüleyici hazır değil');
+        const wasActive = vib.active;
+        vib.play(atoms, mode, { ...o });
+        v.stopAnimate();
+        const gl = v.getCanvas();
+        const sc = Math.min(1, 640 / Math.max(1, gl.width));
+        const w = Math.max(2, Math.round(gl.width * sc));
+        const hh = Math.max(2, Math.round(gl.height * sc));
+        const c = doc.createElement('canvas');
+        c.width = w;
+        c.height = hh;
+        const g = c.getContext('2d', { willReadFrequently: true });
+        const out = [];
+        try {
+          for (let i = 0; i < VIB_FRAMES; i++) {
+            await v.setFrame(i);
+            v.render();
+            g.fillStyle = '#ffffff';
+            g.fillRect(0, 0, w, hh);
+            g.drawImage(gl, 0, 0, w, hh);
+            out.push(g.getImageData(0, 0, w, hh));
+          }
+        } finally {
+          if (!wasActive) vib.stop();
+        }
+        return out;
+      },
+    };
+    function addArrows(atoms, mode, amp) {
+      const u = V().unitMode(mode);
+      atoms.forEach((a, k) => {
+        const d = u[k];
+        const len = Math.hypot(d[0], d[1], d[2]);
+        if (len < 0.08) return;
+        const s = 1.6 * amp;
+        v.addArrow({ start: { x: a[1], y: a[2], z: a[3] }, end: { x: a[1] + s * d[0], y: a[2] + s * d[1], z: a[3] + s * d[2] }, radius: 0.045, radiusRatio: 2.2, mid: 0.72, color: '#db2777' });
+      });
+    }
+
     /* ---------- Sonuçlar ---------- */
     const results = R().create(els.results, {
       qm,
@@ -620,6 +883,9 @@
       },
       onAction: (kind, rec, extra) => action(kind, rec, extra),
       saveOutput: (data, name, kind) => save(data, name, kind),
+      saveBytes: (bytes, name, ext, filterName) => (ctx.saveOutput ? ctx.saveOutput({ name, bytes, filterName, ext }) : null),
+      vib,
+      toast,
     });
 
     async function save(data, name, kind) {
@@ -679,16 +945,65 @@
         } else if (kind === 'saveFile' && qm) {
           const r = await qm.saveFile(id, extra);
           if (r && r.error) toast(r.error, 'error');
+        } else if (kind === 'displace') {
+          await displaceAndRun(rec, extra || {});
+        } else if (kind === 'reaction') {
+          await openReaction(rec);
+        } else if (kind === 'reportThermo') {
+          appendReport(V().thermoBlock(rec, extra.thermo, extra.settings, extra.std1M || 0, results.unit ? results.unit() : 'kcal/mol'), 'Termokimya tablosu');
+        } else if (kind === 'reportModes') {
+          appendReport(V().modesBlock(rec, (extra && extra.scale) || 1), 'Titreşim tablosu');
+        } else if (kind === 'reportSpectrum') {
+          appendReport(V().spectrumBlock(rec, extra.png, extra.kind), extra.kind === 'raman' ? 'Raman spektrumu' : 'IR spektrumu');
         }
       } catch (e) {
         toast(String((e && e.message) || e), 'error');
       }
     }
 
+    /** Sanal mod boyunca itilmiş geometriyle aynı kurulumda İyileştirme + frekans işi. */
+    async function displaceAndRun(rec, { mode = 0, step = 0.1 } = {}) {
+      if (!qm) { toast('Hesap masaüstü uygulamasında çalışır.', 'error'); return null; }
+      const fd = V().extractFreq(rec);
+      if (!fd) throw new Error('Bu hesapta frekans sonucu yok');
+      let modes = fd.modes;
+      if (!modes && fd.has.modes) modes = V().normModes(JSON.parse(await qm.readFile(rec.state.id, 'modes.json', { maxBytes: 200 * 1024 * 1024 })).modes, fd.n);
+      if (!modes || !modes[mode]) throw new Error('Mod vektörü bulunamadı');
+      const job = rec.job || {};
+      const setup = job.setup || setupFromJob(job, rec.state);
+      const m2 = S().applyTemplate(S().defaultModel(), { setup });
+      m2.jobType = 'optfreq';
+      m2.charge = job.molecule ? job.molecule.charge || 0 : 0;
+      m2.mult = job.molecule ? job.molecule.mult || 1 : 1;
+      m2.isotopes = isotopesOfJob(job);
+      const title = `${rec.state.title || rec.state.formula || 'Hesap'} · mod ${mode + 1} ${step < 0 ? '(−)' : '(+)'}`;
+      const mol2 = { atoms: V().displacedAtoms(fd.atoms, modes[mode], step), charge: m2.charge, mult: m2.mult, title };
+      const val = S().validate(m2, mol2);
+      if (val.errors.length) throw new Error(val.errors[0].msg);
+      const r = await qm.submit(S().buildSpec(m2, mol2, { force: true }));
+      if (r && r.error) throw new Error(r.error);
+      toast(`Geometri mod ${mode + 1} boyunca ${U().fmt(Math.abs(step), 2)} Å itildi; İyileştirme + frekans başladı.`, 'info');
+      await refreshList();
+      if (r && r.id) await open(r.id);
+      return r;
+    }
+    function isotopesOfJob(job) {
+      const fs = (job.steps || []).find((x) => x.type === 'freq');
+      const iso = fs && fs.options && fs.options.isotopes;
+      return iso ? S().isotopesText(Object.fromEntries(Object.entries(iso).map(([k, val]) => [Number(k), Number(val)]))) : '';
+    }
+
+    function appendReport(html, label) {
+      if (!M3D.Report || !M3D.Report.appendBlock) { toast('Rapor düzenleyicisi hazır değil.', 'error'); return; }
+      const r = M3D.Report.appendBlock(html, { name: 'Hesap raporu' });
+      if (r) toast(r.appended ? `${label} "${r.name}" raporuna eklendi.` : `"${r.name}" raporu oluşturuldu; Rapor ekranından açabilirsiniz.`, 'info');
+    }
+
     function loadSetup(rec) {
       const job = rec.job || {};
-      const setup = job.setup || setupFromLevel(job.steps && job.steps[0], rec.state);
+      const setup = job.setup || setupFromJob(job, rec.state);
       model = S().applyTemplate(model, { setup });
+      model.isotopes = isotopesOfJob(job);
       if (job.molecule && Array.isArray(job.molecule.atoms) && job.molecule.atoms.length) {
         setMolecule(job.molecule, { charge: job.molecule.charge, mult: job.molecule.mult, title: rec.state.title });
       }
@@ -696,9 +1011,25 @@
       showSetupMolecule();
       toast('Hesabın kurulumu ve molekülü yüklendi.', 'info');
     }
-    // Eski işlerde (kurulum kaydı yok) adım tanımından kurulum çıkarılır
+    // Eski işlerde (kurulum kaydı yok) adım tanımlarından kurulum çıkarılır
+    function setupFromJob(job, state) {
+      const steps = (job && job.steps) || [];
+      const s = setupFromLevel(steps[0], state);
+      const types = steps.map((x) => x.type);
+      if (types.length === 2 && types[0] === 'opt' && types[1] === 'freq') s.jobType = 'optfreq';
+      const fs = steps.find((x) => x.type === 'freq');
+      if (fs) {
+        const o = fs.options || {};
+        const map = { temperature: 'temperature', pressure: 'pressure', qrrho: 'qrrho', qrrho_enthalpy: 'qrrhoEnthalpy', qrrho_freq0: 'freq0', raman: 'raman', freq_scale: 'freqScale', zpe_scale: 'zpeScale', symmetry_number: 'symmetryNumber', hessian: 'hessian' };
+        for (const [k, mk] of Object.entries(map)) if (o[k] !== undefined) s[mk] = o[k];
+        if (o.etemp != null) s.etemp = o.etemp;
+      }
+      const sv = steps.map((x) => x.solvent).find(Boolean);
+      if (sv) s.solvent = { model: sv.model, name: sv.name || 'water', eps: sv.eps ?? null };
+      return s;
+    }
     function setupFromLevel(step, state) {
-      if (!step || !step.level) return {};
+      if (!step || !step.level || typeof step.level !== 'object') return {};
       const lv = step.level;
       const o = step.options || {};
       const s = { jobType: step.type || (state && state.jobType) || 'sp', method: lv.method };
@@ -763,7 +1094,7 @@
         let val;
         if (r.kind === 'energy') {
           const eh = `${U().fmt(r.value, 8)} Eₕ`;
-          val = r.key === 'total' ? eh : `${eh} (${U().fmt(U().fromEh(r.value, unit), 3)} ${unit})`;
+          val = ['total', 'H', 'G'].includes(r.key) ? eh : `${eh} (${U().fmt(U().fromEh(r.value, unit), 3)} ${unit})`;
         } else val = `${U().fmt(r.value, r.digits || 3)}${r.unit ? ` ${r.unit}` : ''}${r.detail ? ` <span class="rp-muted">(${esc(r.detail)})</span>` : ''}`;
         return `<tr><th>${esc(r.label)}</th><td>${r.kind === 'energy' ? esc(val) : val}</td></tr>`;
       });
@@ -796,6 +1127,42 @@
       }
       if (!rec || !rec.state || rec.state.status !== 'done') throw new Error('Tamamlanmış bir hesap yok; önce Hesap ekranında bir hesap çalıştırın.');
       return reportBlock(rec);
+    }
+
+    /** Rapor düzenleyicisinin Ekle › Termokimya / Titreşim / Spektrum düğmeleri: açık ya da son biten frekans hesabı. */
+    async function reportFreqBlock(kind) {
+      let rec = results.current();
+      if (!rec || !rec.state || rec.state.status !== 'done' || !V().extractFreq(rec)) {
+        rec = null;
+        if (qm) {
+          const done = [...rows.values()].filter((r) => r.status === 'done' && S().hasFreq(r.jobType)).sort((a, b) => String(b.finishedAt).localeCompare(String(a.finishedAt)));
+          if (done[0]) rec = await qm.get(done[0].id).catch(() => null);
+        }
+      }
+      const fd = rec && rec.state && rec.state.status === 'done' ? V().extractFreq(rec) : null;
+      if (!fd) throw new Error('Frekans hesabı yapılmış tamamlanmış bir hesap yok; önce Hesap ekranında İyileştirme + frekans çalıştırın.');
+      const cur = results.current();
+      const st = cur && cur.state && cur.state.id === rec.state.id ? results.vibState() : null;
+      const unit = results.unit ? results.unit() : 'kcal/mol';
+      const hint = V().scaleHint(fd);
+      const vs = (st && st.vib) || null;
+      const scale = vs ? vs.scale : (fd.options.freq_scale && fd.options.freq_scale !== 1 ? fd.options.freq_scale : (hint && hint.freq) || 1);
+      if (kind === 'thermo') {
+        if (!fd.thermo) throw new Error('Bu hesapta termokimya yok.');
+        const s = (st && st.thermo && st.thermo.settings) || V().defaultSettings(fd);
+        const res = (st && st.thermoResult) || V().recompute(fd, s, null);
+        return V().thermoBlock(rec, res.thermo, s, res.std1M || 0, unit);
+      }
+      if (kind === 'modes') return V().modesBlock(rec, scale);
+      if (kind === 'spectrum') {
+        const sk = vs ? vs.kind : fd.ir ? 'ir' : 'raman';
+        const o = vs ? { ...vs, exp: null } : { kind: sk, scale, fwhm: 10, shape: 'lorentz', irMode: 'kmmol', ramanMode: 'activity', laserNm: 532 };
+        o.T = (st && st.thermo && st.thermo.settings && st.thermo.settings.temperature) || 298.15;
+        const png = V().spectrumPNG(fd, o);
+        if (!png) throw new Error('Bu hesapta IR ya da Raman şiddeti yok.');
+        return V().spectrumBlock(rec, png, sk);
+      }
+      throw new Error(`Bilinmeyen blok: ${kind}`);
     }
 
     /* ---------- Gönderme ---------- */
@@ -1023,6 +1390,7 @@
         const typing = t && (t.isContentEditable || /^(INPUT|SELECT|TEXTAREA|BUTTON)$/.test(t.tagName));
         if (typing && !(t.closest && t.closest('.calc-player') && t.tagName === 'BUTTON')) return;
         if (t && t.closest && !t.closest('.calc-center')) return;
+        if (vib.active && e.key === ' ') { e.preventDefault(); vib.stop(); return; }
         if (e.key === ' ') { e.preventDefault(); togglePlay(); } else if (e.key === 'ArrowLeft') { e.preventDefault(); stopPlay(); go(fi - 1); } else if (e.key === 'ArrowRight') { e.preventDefault(); stopPlay(); go(fi + 1); } else if (e.key === 'Home') { e.preventDefault(); go(0); } else if (e.key === 'End') { e.preventDefault(); go(frames.length - 1); }
       });
     }
@@ -1060,6 +1428,118 @@
       (els.pane || doc.body).append(dlg);
       dlg.showModal();
     }
+    /* ---------- Tepkime termokimyası ---------- */
+    async function openReaction(rec0) {
+      const cands = [...rows.values()].filter((r) => r.status === 'done')
+        .sort((a, b) => String(b.finishedAt || '').localeCompare(String(a.finishedAt || '')));
+      const known = new Set(cands.map((r) => r.id));
+      for (const p of projectRecs) if (!known.has(p.id) && p.status === 'done') cands.push({ ...recordToRec(p).state, fromProject: true });
+      if (rec0 && rec0.state && rec0.state.status === 'done' && !cands.some((c) => c.id === rec0.state.id)) cands.unshift(rec0.state);
+      if (!cands.length) { toast('Tepkime için bitmiş hesap yok.', 'error'); return; }
+      const cache = new Map();
+      async function speciesFor(id) {
+        if (cache.has(id)) return cache.get(id);
+        let r = null;
+        const cur = results.current();
+        if (cur && cur.state && cur.state.id === id) r = cur;
+        else if (qm && rows.has(id)) r = await qm.get(id).catch(() => null);
+        if (!r) { const p = projectRecs.find((x) => x.id === id); if (p) r = recordToRec(p); }
+        const sp = r && !r.error ? V().speciesOf(r) : null;
+        cache.set(id, sp);
+        return sp;
+      }
+      const sides = { r: [], p: [] };
+      if (rec0 && rec0.state && rec0.state.status === 'done') sides.r.push({ id: rec0.state.id, coef: 1 });
+      else sides.r.push({ id: cands[0].id, coef: 1 });
+      sides.p.push({ id: (cands.find((c) => !sides.r.some((x) => x.id === c.id)) || cands[0]).id, coef: 1 });
+      let unit = results.unit ? results.unit() : 'kcal/mol';
+      let std1M = false;
+      let last = null;
+
+      const dlg = h('dialog', { class: 'calc-input-dlg calc-rxn-dlg', 'aria-label': 'Tepkime termokimyası' });
+      const close = () => { dlg.close(); dlg.remove(); };
+      const head = h('div', { class: 'calc-dlg-head' }, h('h3', { text: 'Tepkime termokimyası' }), h('button', { type: 'button', class: 'btn ghost small', text: 'Kapat', onclick: close }));
+      const colR = h('div', { class: 'calc-rxn-side' });
+      const colP = h('div', { class: 'calc-rxn-side' });
+      const eq = h('p', { class: 'calc-rxn-eq', 'aria-live': 'polite' });
+      const out = h('div', { class: 'calc-rxn-out', role: 'status', 'aria-live': 'polite' });
+      const unitSel = h('select', { 'aria-label': 'Enerji birimi', onchange: () => { unit = unitSel.value; paint(); } },
+        U().UNITS.map((u) => opt(u, u === 'Eh' ? 'Eₕ' : u)));
+      unitSel.value = unit;
+      const m1 = h('input', { type: 'checkbox', onchange: () => { std1M = m1.checked; compute(); } });
+      const candLabel = (c) => [c.title || c.formula || c.id, c.formula && c.title ? c.formula : '', c.label, R().JOB_LABEL[c.jobType] || c.jobType, c.fromProject ? 'projede' : ''].filter(Boolean).join(' · ');
+      function sideRows(key, col) {
+        col.textContent = '';
+        col.append(h('h4', { text: key === 'r' ? 'Girenler' : 'Ürünler' }));
+        sides[key].forEach((row, i) => {
+          const cs = h('select', { 'aria-label': `${key === 'r' ? 'Giren' : 'Ürün'} ${i + 1}`, onchange: () => { row.id = cs.value; compute(); } }, cands.map((c) => opt(c.id, candLabel(c))));
+          cs.value = row.id;
+          const ci = h('input', { type: 'number', min: '0.01', max: '1000', step: '1', value: String(row.coef), class: 'calc-num', 'aria-label': 'Katsayı', onchange: () => { const n = Number(ci.value); row.coef = n > 0 ? n : 1; ci.value = String(row.coef); compute(); } });
+          const del = h('button', { type: 'button', class: 'btn ghost small', text: '✕', title: 'Kaldır', 'aria-label': 'Kaldır', disabled: sides[key].length < 2, onclick: () => { sides[key].splice(i, 1); sideRows(key, col); compute(); } });
+          col.append(h('div', { class: 'calc-rxn-row' }, ci, cs, del));
+        });
+        col.append(h('button', { type: 'button', class: 'btn ghost small', text: key === 'r' ? '+ Giren ekle' : '+ Ürün ekle', onclick: () => { sides[key].push({ id: cands[0].id, coef: 1 }); sideRows(key, col); compute(); } }));
+      }
+      const fmtCoef = (c) => (c === 1 ? '' : `${U().fmt(c, Number.isInteger(c) ? 0 : 2)} `);
+      async function compute() {
+        const load = async (list) => Promise.all(list.map(async (x) => ({ sp: await speciesFor(x.id), coef: x.coef })));
+        const rs = await load(sides.r);
+        const ps = await load(sides.p);
+        const name = (x) => (x.sp ? x.sp.formula || x.sp.title : '?');
+        eq.textContent = `${rs.map((x) => fmtCoef(x.coef) + name(x)).join(' + ')}  →  ${ps.map((x) => fmtCoef(x.coef) + name(x)).join(' + ')}`;
+        const missing = [...rs, ...ps].filter((x) => !x.sp).length;
+        last = missing ? { missing } : { ...V().reaction(rs, ps, { std1M }), rs, ps };
+        paint();
+      }
+      function paint() {
+        out.textContent = '';
+        if (!last) return;
+        if (last.missing) { out.append(h('p', { class: 'calc-msg bad', text: 'Seçilen hesaplardan biri okunamadı.' })); return; }
+        const u = unit === 'Eh' ? 'Eₕ' : unit;
+        const dig = unit === 'Eh' ? 6 : unit === 'cm⁻¹' ? 1 : 2;
+        const val = (x) => (x == null ? '—' : `${U().fmt(U().fromEh(x, unit), dig)} ${u}`);
+        const T = last.T ? ` (${U().fmt(last.T, 2)} K)` : '';
+        const rowsT = [
+          ['ΔE (elektronik)', val(last.dE)],
+          ['ΔE₀ (0 K, ZPE dahil)', val(last.dE0K)],
+          [`ΔH${T}`, val(last.dH)],
+          [`ΔG${T}${std1M ? ', 1 M' : ''}`, val(last.dG)],
+        ];
+        if (last.dHof != null) rowsT.push(['ΔH (oluşum ısılarından, 298 K)', `${U().fmt(U().convert(last.dHof, 'kcal/mol', unit), dig)} ${u}`]);
+        out.append(h('table', { class: 'calc-table' }, h('tbody', {}, rowsT.map(([k, v2]) => h('tr', {}, h('th', { text: k }), h('td', { class: 'num', text: v2 }))))));
+        const b = last.balance;
+        const diff = Object.entries(b.diff).map(([el, n]) => `${el} ${n > 0 ? '+' : ''}${U().fmt(n, Number.isInteger(n) ? 0 : 2)}`);
+        if (Math.abs(b.charge) > 1e-9) diff.push(`yük ${b.charge > 0 ? '+' : ''}${b.charge}`);
+        out.append(h('p', { class: `calc-msg ${b.ok ? 'good' : 'bad'}`, text: b.ok ? 'Denklem denkleşmiş: atom sayıları ve yük eşit.' : `Denklem denkleşmemiş (ürünler − girenler): ${diff.join(', ')}` }));
+        for (const w of last.warnings) out.append(h('p', { class: 'calc-msg warn', text: w }));
+      }
+      function reportHtml() {
+        const esc2 = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+        const trs = [...out.querySelectorAll('tr')].map((tr) => `<tr><th>${esc2(tr.children[0].textContent)}</th><td>${esc2(tr.children[1].textContent)}</td></tr>`).join('');
+        const notes = [...out.querySelectorAll('.calc-msg')].map((p) => esc2(p.textContent)).join(' ');
+        const src = [...last.rs, ...last.ps].map((x) => `${esc2(x.sp.title)} (${esc2(x.sp.label)}, ${esc2(x.sp.id)})`).join('; ');
+        return `<h2>Tepkime termokimyası</h2><p><b>${esc2(eq.textContent)}</b></p><table class="rp-kv"><tbody>${trs}</tbody></table>`
+          + (notes ? `<p class="rp-note">${notes}</p>` : '') + `<p class="rp-meta">Hesaplar: ${src}</p><p><br></p>`;
+      }
+      sideRows('r', colR);
+      sideRows('p', colP);
+      dlg.append(head,
+        h('div', { class: 'calc-rxn-cols' }, colR, h('div', { class: 'calc-rxn-arrow', 'aria-hidden': 'true', text: '→' }), colP),
+        eq,
+        h('div', { class: 'calc-inline wrap' }, h('label', { class: 'calc-pl-opt' }, h('span', { text: 'Birim' }), unitSel),
+          h('label', { class: 'calc-check', title: 'Çözeltide tür sayısı değişen tepkimelerde G\'ye Δn·RT·ln(24,46) eklenir' }, m1, h('span', { text: '1 M standart durum' }))),
+        out,
+        h('div', { class: 'calc-actions' },
+          h('button', { type: 'button', class: 'btn ghost', text: 'Rapora ekle', onclick: () => { if (last && !last.missing) appendReport(reportHtml(), 'Tepkime termokimyası'); } }),
+          h('button', { type: 'button', class: 'btn primary', text: 'Kapat', onclick: close })),
+        h('p', { class: 'calc-note muted', text: 'Δ = Σ ürünler − Σ girenler. Bütün hesaplar aynı yöntem, temel set ve ortamla yapılmalıdır; ΔH ve ΔG için her türde frekans hesabı gerekir.' }));
+      dlg.addEventListener('close', () => dlg.remove());
+      (els.pane || doc.body).append(dlg);
+      dlg.showModal();
+      await compute();
+      return dlg;
+    }
+
     function inputSummary(val) {
       const out = [];
       const job = D().JOB[model.jobType];
@@ -1080,7 +1560,19 @@
         out.push(['Yoğunluk uydurma', S().useDf(model) ? 'Açık' : 'Kapalı']);
         out.push(['İlk tahmin', (D().GUESSES.find((g) => g.key === model.guess) || {}).label || model.guess]);
       }
-      if (model.jobType === 'opt') out.push(['Yakınsama', `${(D().OPT_CONV.find((c) => c.key === model.convergence) || {}).label} · en çok ${model.maxcycles} döngü`]);
+      if (S().hasOpt(model.jobType)) out.push(['Yakınsama', `${(D().OPT_CONV.find((c) => c.key === model.convergence) || {}).label} · en çok ${model.maxcycles} döngü`]);
+      const sv = S().solventOf(model);
+      out.push(['Ortam', sv ? S().solventLabel(sv) : 'Gaz fazı']);
+      if (S().hasFreq(model.jobType)) {
+        const th = [`T = ${U().fmt(Number(model.temperature), 2)} K`, `P = ${U().fmt(Number(model.pressure), 4)} atm`];
+        if (model.symmetryNumber) th.push(`σ = ${model.symmetryNumber}`);
+        if (model.qrrho) th.push(`yarı-RRHO (${model.freq0} cm⁻¹${model.qrrhoEnthalpy ? ', entalpide de' : ''})`);
+        out.push(['Termokimya', th.join(' · ')]);
+        if (Number(model.freqScale) !== 1 || model.zpeScale != null) out.push(['Ölçek', `frekans ${U().fmt(Number(model.freqScale), 4)} · ZPE ${U().fmt(Number(model.zpeScale ?? model.freqScale), 4)}`]);
+        out.push(['Hessian', S().numericHessian(model) ? 'Sayısal (gradyanların sonlu farkı)' : 'Analitik']);
+        if (model.raman && S().isAb(model.method)) out.push(['Raman', 'Hesaplanır']);
+        if (model.isotopes) out.push(['İzotoplar', model.isotopes]);
+      }
       if (model.jobType === 'sp' && model.forces) out.push(['Kuvvetler', 'Hesaplanır']);
       out.push(['Kaynak', `${resources.threads} iş parçacığı · ${U().fmt(resources.memMB / 1024, 1)} GB bellek`]);
       const est = mol && val && !val.errors.length ? S().estimate(model, mol, { threads: resources.threads, memMB: resources.memMB, scale: timingScale() }) : null;
@@ -1137,19 +1629,22 @@
       refreshList,
       loadSetup,
       reportBlock: reportBlockForCurrent,
+      reportFreqBlock,
       reportBlockFor: reportBlock,
       projectRecord,
       setProjectRecords(list) { projectRecs = Array.isArray(list) ? list.filter((p) => p && typeof p.id === 'string') : []; renderStrip(); },
       projectRecords: () => projectRecs.slice(),
-      getModel: () => ({ ...model, scf: { ...model.scf } }),
+      getModel: () => ({ ...model, scf: { ...model.scf }, solvent: { ...model.solvent } }),
       setModel(patch) {
         const p = patch || {};
         if (p.template) {
           const t = D().TEMPLATES.find((x) => x.id === p.template) || userTemplates.find((x) => x.id === p.template);
           if (t) model = S().applyTemplate(model, t);
         }
-        for (const k of ['jobType', 'method', 'xc', 'disp', 'basis', 'charge', 'mult', 'convergence', 'maxcycles', 'ref', 'forces', 'grid', 'df', 'guess', 'etemp']) if (p[k] !== undefined) model[k] = p[k];
+        for (const k of ['jobType', 'method', 'xc', 'disp', 'basis', 'charge', 'mult', 'convergence', 'maxcycles', 'ref', 'forces', 'grid', 'df', 'guess', 'etemp',
+          'temperature', 'pressure', 'qrrho', 'qrrhoEnthalpy', 'freq0', 'raman', 'freqScale', 'zpeScale', 'symmetryNumber', 'hessian', 'isotopes']) if (p[k] !== undefined) model[k] = p[k];
         if (p.scf) model.scf = { ...model.scf, ...p.scf };
+        if (p.solvent) model.solvent = { model: 'none', name: 'water', eps: null, ...model.solvent, ...(p.solvent.eps === undefined ? { eps: null } : {}), ...p.solvent };
         if (model.method === 'dft' && !model.xc) model.xc = 'b3lyp';
         if (S().isAb(model.method) && !model.basis) model.basis = 'def2-svp';
         if (model.method === 'dft' && D().FUNCTIONAL[model.xc] && !S().allowedDisp(model).includes(model.disp) && p.disp === undefined) model.disp = D().FUNCTIONAL[model.xc].defDisp;
@@ -1163,7 +1658,10 @@
       currentId: () => currentId,
       current: () => results.current(),
       engineReady: () => engineReady,
-      frames: () => ({ count: frames.length, index: fi, playing }),
+      frames: () => ({ count: frames.length, index: fi, playing, vib: vib.active, vibLabel: vib.label }),
+      results: () => results,
+      displace: (rec, o) => displaceAndRun(rec, o),
+      openReaction: (rec) => openReaction(rec || results.current()),
       go,
       togglePlay,
     };

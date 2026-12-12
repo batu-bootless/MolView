@@ -13,7 +13,7 @@ from .. import basis as basis_mod
 from .. import disp as disp_mod
 from .. import progress
 from ..errors import QMError
-from ..level import SCF_CONV, xc_name
+from ..level import SCF_CONV, functional, xc_name
 from .base import Engine
 
 EH_EV = 27.211386245988  # CODATA 2018
@@ -22,11 +22,10 @@ K_EH = 3.166811563e-6     # Boltzmann, Eh/K
 
 class PySCFEngine(Engine):
     name = 'pyscf'
+    solvent_family = 'ab_initio'
 
     def __init__(self, ctx, level, mol, solvent=None, options=None):
         super().__init__(ctx, level, mol, solvent, options)
-        if self.solvent:
-            raise QMError('E_UNSUP', 'Çözücü modeli bu sürümde yalnızca gaz fazı için hazır')
         self.basis, self.ecp = basis_mod.resolve(mol.symbols, level['basis'], level.get('ecp'), level.get('custom_basis'))
         ref = level.get('ref', 'auto')
         if ref == 'auto':
@@ -40,6 +39,8 @@ class PySCFEngine(Engine):
         self._ncalc = 0
         self.e_scf = self.e_disp = self.e_total = None
         self.g_disp = None
+        self.e_cds = 0.0
+        self._smd_desc = None
 
     # ---- kurulum ----
     def _pmol(self, coords):
@@ -89,6 +90,8 @@ class PySCFEngine(Engine):
             mf.init_guess = lv['guess']
         if lv.get('df'):
             mf = mf.density_fit()
+        if self.solv:
+            mf = self._attach_solvent(mf)
         if s['smearing'] > 0:
             from pyscf.scf import addons
             mf = addons.smearing(mf, sigma=s['smearing'] * K_EH, method='fermi')
@@ -96,6 +99,23 @@ class PySCFEngine(Engine):
             mf = mf.newton()
         mf.chkfile = self.ctx.path('chk.h5')
         mf.callback = self._callback
+        return mf
+
+    def _attach_solvent(self, mf):
+        sv = self.solv
+        m = sv['model']
+        if m in ('pcm', 'cpcm'):
+            mf = mf.PCM()
+            mf.with_solvent.method = 'IEF-PCM' if m == 'pcm' else 'C-PCM'
+            mf.with_solvent.eps = sv['eps']
+        elif m == 'smd':
+            from ..props import smd_cds
+            mf, self._smd_desc = smd_cds.attach(mf, sv['name'])
+        elif m == 'ddcosmo':
+            mf = mf.DDCOSMO()
+            mf.with_solvent.eps = sv['eps']
+        mf.with_solvent.stdout = sys.stderr
+        mf.with_solvent.verbose = 0
         return mf
 
     def _callback(self, env):
@@ -166,7 +186,8 @@ class PySCFEngine(Engine):
         self.coords = coords
         self.e_scf = float(mf.e_tot)
         self.e_disp, self.g_disp = disp_mod.compute(self.level, pmol)
-        self.e_total = self.e_scf + self.e_disp
+        self.e_cds, g_cds = self._cds(pmol, need_grad)
+        self.e_total = self.e_scf + self.e_disp + self.e_cds
         grad = None
         if need_grad:
             if self.level['scf']['smearing'] > 0 and self._ncalc == 1:
@@ -177,9 +198,21 @@ class PySCFEngine(Engine):
                 g = base.nuc_grad_method()
                 g.verbose = 0
                 grad = np.asarray(g.kernel()).reshape(-1, 3) + self.g_disp
+                if g_cds is not None:
+                    grad = grad + g_cds
             except MemoryError as e:
                 raise QMError('E_MEM', detail=e) from e
         return self.e_total, grad
+
+    def _cds(self, pmol, need_grad):
+        """SMD'nin boşluk–dağılım–çözücü yapısı (CDS) terimi: (E Eh, dE/dR Eh/bohr | None)."""
+        desc = self._smd_desc
+        if not desc:
+            return 0.0, None
+        from ..props import smd_cds
+        water = str(self.solv.get('name') or '').strip().lower() == 'water'
+        e, g = smd_cds.cds_au(pmol.atom_charges(), pmol.atom_coords(unit='B'), desc, water, gradient=need_grad)
+        return float(e), g
 
     # ---- özellikler ----
     def properties(self):
@@ -195,9 +228,14 @@ class PySCFEngine(Engine):
             'scf_cycles': int(getattr(mf, 'cycles', 0) or 0),
         }
         summ = getattr(mf, 'scf_summary', {}) or {}
-        comp = {k: float(summ[k]) for k in ('nuc', 'e1', 'e2', 'coul', 'exc') if k in summ}
+        comp = {k: float(summ[k]) for k in ('nuc', 'e1', 'e2', 'coul', 'exc', 'e_solvent') if k in summ}
+        if self._smd_desc:
+            comp['e_cds'] = float(self.e_cds)
+            out['energy']['cds_Eh'] = float(self.e_cds)
         if comp:
             out['energy']['components'] = comp
+        if 'e_solvent' in summ:
+            out['energy']['solv_Eh'] = float(summ['e_solvent']) + float(self.e_cds or 0.0)
         out['orbitals'] = _orbitals(mf)
         dm = mf.make_rdm1()
         dmt = dm if np.ndim(dm) == 2 else dm[0] + dm[1]
@@ -219,6 +257,95 @@ class PySCFEngine(Engine):
                     {'code': 'W_SPIN', 'msg': f'Spin kirlenmesi: ⟨S²⟩ = {ss:.3f} (beklenen {s * (s + 1):.3f})'})
         return out
 
+    def _base_mf(self):
+        mf = self.mf
+        if hasattr(mf, 'undo_soscf') and type(mf).__name__.startswith('SecondOrder'):
+            mf = mf.undo_soscf()
+        return mf
+
+    def dipole_au(self):
+        if self.mf is None:
+            return None
+        mf = self.mf
+        mu = mf.dip_moment(mf.mol, mf.make_rdm1(), unit='AU', origin=(0.0, 0.0, 0.0), verbose=0)
+        return np.asarray(mu, dtype=float)
+
+    def polarizability_au(self):
+        """Statik dipol kutuplanabilirliği (Bohr³), birleşik pertürbasyonlu yanıt denklemiyle."""
+        if self.mf is None:
+            return None
+        if self.ref == 'ro':
+            raise QMError('E_UNSUP', 'Kutuplanabilirlik RO referansta hesaplanamıyor', hint='U referans seçin')
+        mf = self._base_mf()
+        if self.ref == 'u':
+            from pyscf.prop.polarizability.uhf import Polarizability
+        else:
+            from pyscf.prop.polarizability.rhf import Polarizability
+        pol = Polarizability(mf)
+        pol.stdout = sys.stderr
+        pol.verbose = 0
+        pol.max_cycle_cphf = 50
+        return np.asarray(pol.polarizability(), dtype=float)
+
+    def analytic_hessian_reason(self):
+        """Analitik Hessian kullanılamıyorsa nedeni (Türkçe), kullanılabiliyorsa None."""
+        lv = self.level
+        if self.ref == 'ro':
+            return 'Kısıtlı açık kabuk (RO) referansta analitik Hessian yok'
+        if lv['scf']['smearing'] > 0:
+            return 'Fermi bulanıklaştırmada analitik Hessian yok'
+        if self.solv:
+            return 'Örtük çözücülü hesaplarda Hessian, analitik gradyanların sayısal türeviyle alınır'
+        if lv['method'] == 'dft':
+            from pyscf.dft import libxc
+            if libxc.is_nlc(xc_name(lv['xc'])) or functional_builtin(lv['xc']) == 'vv10':
+                return 'Yerel olmayan korelasyonlu (VV10) fonksiyonelde analitik Hessian yok'
+        return None
+
+    def hessian(self):
+        """Analitik Hessian + aynı CPHF yanıtından atomik kutup tensörü (APT); dispersiyon sayısal."""
+        if self.mf is None or self.analytic_hessian_reason():
+            return None
+        mf = self._base_mf()
+        hobj = mf.Hessian()
+        hobj.stdout = sys.stderr
+        hobj.verbose = 3
+        cap = {}
+        orig = hobj.solve_mo1
+
+        def solve_mo1(*a, **k):
+            r = orig(*a, **k)
+            cap['mo1'] = r[0]
+            return r
+
+        hobj.solve_mo1 = solve_mo1
+        try:
+            h4 = hobj.kernel()
+        except MemoryError as e:
+            raise QMError('E_MEM', detail=e) from e
+        from ..props.vib import as_matrix
+        h = as_matrix(h4)
+        h = h + self._disp_hessian()
+        apt = None
+        if 'mo1' in cap:
+            try:
+                apt = _apt(mf, cap['mo1'])
+            except Exception as e:  # noqa: BLE001 — APT alınamazsa IR yoğunlukları sayısal yoldan
+                progress.emit('warn', code='W_APT', msg='Dipol türevleri analitik alınamadı', detail=str(e)[:200])
+        return h, apt
+
+    def _disp_hessian(self):
+        n3 = 3 * self.natoms
+        if not self.e_disp and not np.any(self.g_disp):
+            return np.zeros((n3, n3))
+        from ..props.hessian import numeric_from_gradient
+        pm = self.mf.mol
+
+        def grad(x):
+            return disp_mod.compute(self.level, pm.set_geom_(x, unit='Angstrom', inplace=False))[1]
+
+        return numeric_from_gradient(grad, self.coords)
+
     def write_molden(self, name='orbitals.molden'):
         if self.mf is None:
             return None
@@ -236,6 +363,43 @@ class PySCFEngine(Engine):
         if os.path.isfile(self.ctx.path('chk.h5')):
             out.append(('chk.h5', 'checkpoint'))
         return out
+
+
+def functional_builtin(xc):
+    return functional(xc)['builtin']
+
+
+def _apt(mf, moao1):
+    """APT[A, x, t] = ∂μ_t/∂R_Ax (e): çekirdek yükü + yoğunluk ve orbital yanıtı terimleri.
+
+    Hessian'ın çözdüğü birinci mertebe orbital yanıtı (CPHF/CPKS) yeniden kullanılır; ayrı bir
+    yanıt hesabı gerekmez. Bellek için atom atom toplanır."""
+    mol = mf.mol
+    nao = mol.nao_nr()
+    irp = mol.intor('int1e_irp').reshape(3, 3, nao, nao).swapaxes(0, 1)
+    int_r = mol.intor_symmetric('int1e_r')
+    s = mf.get_ovlp()
+    dm = mf.make_rdm1()
+    unrestricted = np.ndim(dm) == 3
+    dmt = dm[0] + dm[1] if unrestricted else dm
+    aos = mol.aoslice_by_atom()
+    natm = mol.natm
+    de = np.zeros((natm, 3, 3))
+    for a in range(natm):
+        de[a] = np.eye(3) * mol.atom_charge(a)
+        p0, p1 = aos[a][2], aos[a][3]
+        de[a] += 2 * np.einsum('xtuv,uv->xt', irp[:, :, :, p0:p1], dmt[:, p0:p1])
+    if unrestricted:
+        spins = [(mf.mo_coeff[k], mf.mo_occ[k], moao1[k], 2.0) for k in (0, 1)]
+    else:
+        spins = [(mf.mo_coeff, mf.mo_occ, moao1, 4.0)]
+    for c, occ, m1, fac in spins:
+        h1 = np.einsum('tuv,up,vi->tpi', int_r, c, c[:, occ > 0])
+        cs = c.T @ s
+        for a in range(natm):
+            u = np.einsum('pv,xvi->xpi', cs, np.asarray(m1[a]))
+            de[a] -= fac * np.einsum('tpi,xpi->xt', h1, u)
+    return de
 
 
 def _orb_block(e, occ):

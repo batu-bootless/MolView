@@ -59,7 +59,34 @@ def report():
         'dispersion': disp,
         'jobs': _jobs(),
         'functionals': _functionals(versions),
+        'solvents': _solvents(versions, bins),
+        'freq': {
+            'analytic_hessian': bool(versions['pyscf']),
+            'raman': bool(versions['pyscf_properties']),
+            'ir': True,
+        },
     }
+
+
+def _solvents(versions, bins):
+    """Yöntem ailesine göre kullanılabilen örtük çözücü modelleri ve çözücü adları."""
+    from . import solvent
+    out = {'ab_initio': [], 'tb': [], 'nddo': [], 'names': {}, 'smd_cds': None}
+    if versions.get('pyscf'):
+        out['ab_initio'] = list(solvent.MODELS_AB_INITIO)
+        try:
+            from pyscf.solvent._solvent_data import solvent_db
+            out['smd_cds'] = 'yerlesik'
+            out['names']['smd'] = sorted(k for k in solvent_db if k)
+        except Exception:  # noqa: BLE001 — SMD yoksa listeden çıkar
+            out['ab_initio'] = [m for m in out['ab_initio'] if m != 'smd']
+    if versions.get('tblite') or bins.get('xtb'):
+        out['tb'] = list(solvent.MODELS_TB)
+        out['names']['alpb'] = sorted(solvent.ALPB)
+        out['names']['gbsa'] = sorted(solvent.GBSA)
+    if bins.get('mopac'):
+        out['nddo'] = list(solvent.MODELS_NDDO)
+    return out
 
 
 def _jobs():

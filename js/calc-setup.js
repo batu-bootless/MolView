@@ -4,7 +4,7 @@
  * Arayüzden bağımsızdır (DOM kullanmaz); birim testleri doğrudan bu modülü sınar.
  *
  * Model alanları:
- *   jobType  'sp' | 'opt'
+ *   jobType  'sp' | 'opt' | 'optfreq' | 'freq'
  *   method   CalcData.METHODS anahtarı
  *   xc, disp, basis, ref       HF/DFT için
  *   charge, mult
@@ -12,11 +12,17 @@
  *   scf {conv, maxcycle, levelshift, soscf, smearing}, grid, df, guess   HF/DFT gelişmiş
  *   etemp                      GFN elektron sıcaklığı (K)
  *   forces                     tek noktada kuvvetler
+ *   solvent {model, name, eps} örtük çözücü (model 'none' → gaz fazı)
+ *   temperature (K), pressure (atm), qrrho, qrrhoEnthalpy, freq0 (cm⁻¹)   termokimya
+ *   raman, freqScale, zpeScale (null → freqScale), symmetryNumber (null → kendiliğinden), hessian
+ *   isotopes                   "2:2, H:2" biçiminde izotop seçimi (atom no ya da element : kütle numarası)
  */
 (function (root) {
   'use strict';
   const M3D = (root.M3D = root.M3D || {});
   const D = () => M3D.CalcData || (typeof require === 'function' ? require('./calc-data.js') : null);
+  const ISO = () => M3D.ISOTOPES || (typeof require === 'function' ? require('./data/isotopes.js') : null);
+  const SOLV = () => M3D.SOLVENTS || (typeof require === 'function' ? require('./data/solvents.js') : null);
 
   const AB = new Set(['hf', 'dft']);
   const isAb = (m) => AB.has(m);
@@ -26,6 +32,15 @@
   const NBF_MAX = 2000;
   const AB_ATOMS_WARN = 150;
   const CLASH = 0.5; // Å — bundan yakın iki atom büyük olasılıkla yanlış yerleştirilmiş
+  const NUM_HESS_WARN = 150; // atom — sayısal Hessian bundan büyükte çok uzun sürer
+  const RAMAN_NBF_WARN = 300;
+
+  /** İş türünün sürücü adımları. */
+  const jobSteps = (jobType) => ((D().JOB[jobType] || {}).steps || [jobType]);
+  const hasFreq = (jobType) => jobSteps(jobType).includes('freq');
+  const hasOpt = (jobType) => jobSteps(jobType).includes('opt');
+  /** Yöntemin çözücü modeli ailesi (CalcData.SOLVENT_MODELS families). */
+  const solventFamily = (method) => (isAb(method) ? 'ab' : family(method));
 
   function defaultModel() {
     return {
@@ -36,7 +51,68 @@
       scf: { conv: 'normal', maxcycle: 128, levelshift: 0, soscf: false, smearing: 0 },
       grid: 3, df: null, guess: 'auto',
       etemp: 300, forces: false,
+      solvent: { model: 'none', name: 'water', eps: null },
+      temperature: 298.15, pressure: 1, qrrho: false, qrrhoEnthalpy: false, freq0: 100,
+      raman: false, freqScale: 1, zpeScale: null, symmetryNumber: null, hessian: 'auto',
+      isotopes: '',
     };
+  }
+
+  /** Modelin çözücüsü (eksik alanlar tamamlanır); 'none' ise null. */
+  function solventOf(model) {
+    const sv = model && model.solvent;
+    if (!sv || !sv.model || sv.model === 'none') return null;
+    const out = { model: String(sv.model) };
+    if (sv.name) out.name = String(sv.name);
+    if (sv.eps != null && sv.eps !== '' && D().SOLVENT_MODEL[out.model] && D().SOLVENT_MODEL[out.model].customEps) out.eps = Number(sv.eps);
+    return out;
+  }
+
+  /** Çözücünün okunur adı: "SMD · Su" / "IEF-PCM · ε = 20" */
+  function solventLabel(sv) {
+    if (!sv || !sv.model || sv.model === 'none') return 'Gaz fazı';
+    const m = D().SOLVENT_MODEL[sv.model];
+    const db = SOLV();
+    const row = sv.name && db && db.byKey[sv.name];
+    const name = sv.eps != null && sv.eps !== '' && !(row && Number(sv.eps) === row.eps) ? `ε = ${String(sv.eps).replace('.', ',')}` : row ? row.tr : (sv.name || '');
+    return `${m ? m.label : sv.model}${name ? ` · ${name}` : ''}`;
+  }
+
+  /**
+   * İzotop metni → {map:{atomIndex(0'dan): kütle numarası}, errors:[]}.
+   * Girdiler virgül, noktalı virgül ya da boşlukla ayrılır: "3:2" (3. atom döteryum), "H:2" (bütün H atomları),
+   * "1:18" (1. atom ¹⁸O). Atom numaraları 1'den başlar.
+   */
+  function parseIsotopes(text, symbols) {
+    const map = {};
+    const errors = [];
+    const t = String(text || '').trim();
+    if (!t) return { map, errors };
+    const I = ISO();
+    for (const part of t.split(/[,;\s]+/).filter(Boolean)) {
+      const m = /^([A-Za-z]{1,2}|\d{1,5})\s*[:=]\s*(\d{1,3})$/.exec(part);
+      if (!m) { errors.push(`"${part}" anlaşılamadı (ör. 3:2 ya da H:2)`); continue; }
+      const A = Number(m[2]);
+      let idx;
+      if (/^\d/.test(m[1])) {
+        const i = Number(m[1]) - 1;
+        if (i < 0 || i >= symbols.length) { errors.push(`${m[1]}. atom yok`); continue; }
+        idx = [i];
+      } else {
+        const el = normSymbol(m[1]);
+        idx = symbols.map((s, i) => (s === el ? i : -1)).filter((i) => i >= 0);
+        if (!idx.length) { errors.push(`Molekülde ${el} yok`); continue; }
+      }
+      for (const i of idx) {
+        if (!I || I.massOf(symbols[i], A) == null) { errors.push(`${A}${symbols[i]} izotopu tabloda yok`); break; }
+        map[i] = A;
+      }
+    }
+    return { map, errors };
+  }
+  /** {atomIndex: A} → "3:2, 4:2" */
+  function isotopesText(map) {
+    return Object.entries(map || {}).map(([i, A]) => `${Number(i) + 1}:${A}`).join(', ');
   }
 
   /** Görüntüleyici atomlarından hesap molekülü: [[el, x, y, z]] (Å). */
@@ -220,16 +296,71 @@
     if (model.method === 'gfnff' && res.shell === 'open') {
       warnings.push({ code: 'W_SPIN', msg: 'GFN-FF eşleşmemiş elektronları hesaba katmaz; açık kabuklu yapılarda GFN2 önerilir' });
     }
-    if (model.jobType === 'opt') {
+    if (hasOpt(model.jobType)) {
       const mc = Number(model.maxcycles);
       if (!Number.isInteger(mc) || mc < 1 || mc > 2000) errors.push({ code: 'E_INPUT', msg: 'En çok döngü 1 ile 2000 arasında olmalıdır' });
-      if (natoms === 1) errors.push({ code: 'E_INPUT', msg: 'Tek atomun geometrisi iyileştirilemez; tek nokta enerji seçin', fix: { jobType: 'sp' } });
+      if (natoms === 1) {
+        errors.push(model.jobType === 'optfreq'
+          ? { code: 'E_INPUT', msg: 'Tek atomun geometrisi iyileştirilemez; termokimya için Frekans seçin', fix: { jobType: 'freq' } }
+          : { code: 'E_INPUT', msg: 'Tek atomun geometrisi iyileştirilemez; tek nokta enerji seçin', fix: { jobType: 'sp' } });
+      }
     }
+    if (hasFreq(model.jobType)) validateFreq(model, { errors, warnings, natoms, syms, nbf: res.nbf });
+    validateSolvent(model, { errors, warnings });
 
     // Çakışan atomlar (büyük yapılarda ızgara ile)
     const clash = findClash(atoms);
     if (clash) warnings.push({ code: 'W_CLASH', msg: `${clash[0] + 1}. ve ${clash[1] + 1}. atomlar ${clash[2].toFixed(2)} Å ile çok yakın; yapıyı denetleyin` });
     return res;
+  }
+
+  const inRange = (v, a, b) => Number.isFinite(Number(v)) && v !== '' && v !== null && Number(v) >= a && Number(v) <= b;
+
+  function validateFreq(model, { errors, warnings, natoms, syms, nbf }) {
+    if (!inRange(model.temperature, 1, 10000)) errors.push({ code: 'E_INPUT', msg: 'Sıcaklık 1–10 000 K aralığında olmalıdır' });
+    if (!inRange(model.pressure, 1e-6, 1e6)) errors.push({ code: 'E_INPUT', msg: 'Basınç 0,000001–1 000 000 atm aralığında olmalıdır' });
+    if (!inRange(model.freqScale, 0.5, 1.5)) errors.push({ code: 'E_INPUT', msg: 'Frekans ölçek çarpanı 0,5–1,5 aralığında olmalıdır' });
+    if (model.zpeScale != null && model.zpeScale !== '' && !inRange(model.zpeScale, 0.5, 1.5)) errors.push({ code: 'E_INPUT', msg: 'ZPE ölçek çarpanı 0,5–1,5 aralığında olmalıdır' });
+    if (model.qrrho && !inRange(model.freq0, 1, 1000)) errors.push({ code: 'E_INPUT', msg: 'Yarı-RRHO eşik frekansı 1–1000 cm⁻¹ aralığında olmalıdır' });
+    const sn = model.symmetryNumber;
+    if (sn != null && sn !== '' && !(Number.isInteger(Number(sn)) && Number(sn) >= 1 && Number(sn) <= 120)) errors.push({ code: 'E_INPUT', msg: 'Simetri sayısı 1–120 arasında bir tam sayı olmalıdır' });
+    if (!D().HESSIANS.some((x) => x.key === (model.hessian || 'auto'))) errors.push({ code: 'E_INPUT', msg: 'Hessian yöntemi geçersiz' });
+    if (model.hessian === 'analytic' && !isAb(model.method)) errors.push({ code: 'E_UNSUP', msg: 'Analitik Hessian yalnız HF ve DFT ile hesaplanır', fix: { hessian: 'auto' } });
+    else if (model.hessian === 'analytic' && hasSolvent(model)) errors.push({ code: 'E_UNSUP', msg: 'Örtük çözücülü hesaplarda Hessian, analitik gradyanların sayısal türeviyle alınır', fix: { hessian: 'auto' } });
+    if (model.raman && !isAb(model.method)) errors.push({ code: 'E_UNSUP', msg: 'Raman aktiviteleri yalnız HF ve DFT ile hesaplanır', fix: { raman: false } });
+    if (model.raman && isAb(model.method) && nbf != null && nbf > RAMAN_NBF_WARN) warnings.push({ code: 'W_RAMAN', msg: `Raman için kutuplanabilirlik türevleri ${nbf} temel fonksiyonla uzun sürebilir` });
+    const iso = parseIsotopes(model.isotopes, syms);
+    for (const e of iso.errors) errors.push({ code: 'E_INPUT', msg: `İzotop seçimi: ${e}` });
+    const numeric = model.hessian === 'numeric' || !isAb(model.method) || model.ref === 'ro' || (model.scf && Number(model.scf.smearing) > 0) || /-v$/.test(String(model.xc || '')) && model.method === 'dft';
+    if (numeric && natoms > NUM_HESS_WARN) warnings.push({ code: 'W_SIZE', msg: `Sayısal Hessian ${natoms} atomda ${6 * natoms} gradyan hesabı gerektirir; uzun sürebilir` });
+    if (model.jobType === 'freq') warnings.push({ code: 'W_FREQ_GEOM', msg: 'Frekanslar ancak aynı yöntemle iyileştirilmiş geometride anlamlıdır; emin değilseniz İyileştirme + frekans seçin' });
+    if (model.jobType === 'optfreq' && (model.convergence === 'loose')) warnings.push({ code: 'W_CONV', msg: 'Frekans öncesi gevşek ölçüt düşük frekansları bozabilir; Sıkı önerilir' });
+  }
+
+  function validateSolvent(model, { errors, warnings }) {
+    const sv = model.solvent;
+    if (!sv || !sv.model || sv.model === 'none') return;
+    const d = D();
+    const m = d.SOLVENT_MODEL[sv.model];
+    if (!m) { errors.push({ code: 'E_INPUT', msg: 'Çözücü modeli geçersiz', fix: { solvent: { model: 'none' } } }); return; }
+    const fam = solventFamily(model.method);
+    if (!m.families.includes(fam)) {
+      const alt = d.SOLVENT_MODELS.find((x) => x.key !== 'none' && x.families.includes(fam));
+      errors.push({ code: 'E_UNSUP', msg: `${m.label} çözücü modeli ${(d.METHOD[model.method] || {}).label || model.method} ile kullanılamaz${alt ? `; bu yöntem için ${alt.label}` : ''}`, fix: { solvent: alt ? { model: alt.key, name: sv.name || 'water' } : { model: 'none' } } });
+      return;
+    }
+    const db = SOLV();
+    const row = sv.name && db ? db.byKey[sv.name] : null;
+    const customEps = sv.eps != null && sv.eps !== '';
+    if (customEps && !m.customEps) errors.push({ code: 'E_INPUT', msg: `${m.label} modelinde dielektrik sabiti elle girilemez; listeden çözücü seçin` });
+    if (customEps && m.customEps && !(Number(sv.eps) >= 1 && Number(sv.eps) <= 1000)) errors.push({ code: 'E_INPUT', msg: 'Dielektrik sabiti 1–1000 aralığında olmalıdır' });
+    if (!customEps) {
+      if (!row) errors.push({ code: 'E_INPUT', msg: 'Çözücü seçilmedi', fix: { solvent: { ...sv, name: 'water' } } });
+      else if (m.list === 'alpb' && !row.alpb) errors.push({ code: 'E_UNSUP', msg: `${row.tr} ALPB modelinde parametreli değil`, fix: row.gbsa ? { solvent: { model: 'gbsa', name: row.key } } : { solvent: { model: 'alpb', name: 'water' } } });
+      else if (m.list === 'gbsa' && !row.gbsa) errors.push({ code: 'E_UNSUP', msg: `${row.tr} GBSA modelinde parametreli değil`, fix: row.alpb ? { solvent: { model: 'alpb', name: row.key } } : { solvent: { model: 'gbsa', name: 'water' } } });
+    }
+    if (sv.model === 'cosmo' && !customEps && row) warnings.push({ code: 'W_SOLV', msg: 'Yarı-ampirik COSMO yalnız dielektrik sabitini kullanır; çözücüye özgü etkileşimler yoktur' });
+    if (['pcm', 'cpcm', 'ddcosmo'].includes(sv.model)) warnings.push({ code: 'W_SOLV', msg: `${m.label} yalnız elektrostatik katkıyı verir; çözme serbest enerjisi için SMD önerilir` });
   }
 
   function findClash(atoms) {
@@ -334,11 +465,15 @@
     if (isAb(model.method) && model.ref !== 'r' && (Number(model.mult) > 1 || model.ref === 'u')) scaled *= 1.8;
     let total = c.fixed + scaled * (model.forces && model.jobType === 'sp' ? 1.35 : 1);
     let cycles = null;
-    if (model.jobType === 'opt') {
+    if (hasOpt(model.jobType)) {
       cycles = optCycles(atoms.length, model.maxcycles);
+      if (model.jobType === 'optfreq' && (model.convergence === 'tight' || model.convergence === 'verytight')) cycles = Math.min(Number(model.maxcycles) || 200, cycles + 3);
       // İlk döngü tam SCF + gradyan; sonrakiler önceki yoğunluktan başlar
       total = c.fixed + scaled * 1.35 + (cycles - 1) * (c.cyc + 0.95 * scaled);
     }
+    if (hasFreq(model.jobType)) total += freqCost(model, atoms.length, c, scaled);
+    const sv = solventOf(model);
+    if (sv) total *= isAb(model.method) ? (sv.model === 'smd' ? 1.3 : 1.2) : 1.1;
     // Bu bilgisayardaki geçmiş hesaplardan ölçek (açılış süresi hariç bütün hesap kısmına)
     const scale = res.scale && Number.isFinite(res.scale[k]) ? res.scale[k] : 1;
     total *= scale;
@@ -356,6 +491,30 @@
       memMB = 120 + (n * n * 8 * (k === 'ff' ? 4 : 40)) / 1e6;
     }
     return { seconds, low: STARTUP_S + total * 0.5, high: STARTUP_S + total * 2.2, memMB: Math.round(memMB), nbf, cycles, outOfCore };
+  }
+
+  /** Örtük çözücü seçili mi. */
+  function hasSolvent(model) {
+    const sv = model && model.solvent;
+    return !!(sv && sv.model && sv.model !== 'none');
+  }
+  /** Hessian sayısal mı (sürücüdeki analytic_hessian_reason ile aynı kurallar). */
+  function numericHessian(model) {
+    if (model.hessian === 'numeric') return true;
+    if (!isAb(model.method)) return true;
+    if (hasSolvent(model)) return true;
+    if (model.ref === 'ro') return true;
+    if (model.scf && Number(model.scf.smearing) > 0) return true;
+    if (model.method === 'dft' && /-v$/.test(String(model.xc || ''))) return true;
+    return false;
+  }
+  /** Frekans adımının süresi: analitik ≈ 20 × SP, sayısal ≈ 6N gradyan (+ Raman 6 × CPHF). */
+  function freqCost(model, natoms, c, scaled) {
+    let t;
+    if (numericHessian(model)) t = 6 * natoms * (c.cyc + 1.0 * scaled) + c.fixed;
+    else t = c.fixed + 20 * scaled;
+    if (model.raman && isAb(model.method)) t += 6 * natoms * scaled * 0.6 + 6 * scaled;
+    return t;
   }
 
   /**
@@ -416,25 +575,51 @@
     return lv;
   }
 
-  function optionsOf(model) {
+  /** Adım seçenekleri; stepType verilmezse iş türünün ilk adımı. */
+  function optionsOf(model, stepType, mol) {
+    const type = stepType || jobSteps(model.jobType)[0];
     const o = {};
-    if (model.jobType === 'opt') {
+    if (type === 'opt') {
       o.convergence = model.convergence || 'normal';
       o.maxcycles = clampInt(model.maxcycles, 1, 2000, 200);
     }
-    if (model.jobType === 'sp' && model.forces) o.forces = true;
+    if (type === 'sp' && model.forces) o.forces = true;
+    if (type === 'freq') {
+      o.temperature = clampNum(model.temperature, 1, 10000, 298.15);
+      o.pressure = clampNum(model.pressure, 1e-6, 1e6, 1);
+      if (model.qrrho) {
+        o.qrrho = true;
+        o.qrrho_freq0 = clampNum(model.freq0, 1, 1000, 100);
+        if (model.qrrhoEnthalpy) o.qrrho_enthalpy = true;
+      }
+      o.freq_scale = clampNum(model.freqScale, 0.5, 1.5, 1);
+      if (model.zpeScale != null && model.zpeScale !== '') o.zpe_scale = clampNum(model.zpeScale, 0.5, 1.5, o.freq_scale);
+      if (model.symmetryNumber != null && model.symmetryNumber !== '') o.symmetry_number = clampInt(Number(model.symmetryNumber), 1, 120, 1);
+      if (model.raman && isAb(model.method)) o.raman = true;
+      if (model.hessian && model.hessian !== 'auto') o.hessian = model.hessian;
+      if (mol) {
+        const iso = parseIsotopes(model.isotopes, mol.atoms.map((a) => a[0]));
+        if (!iso.errors.length && Object.keys(iso.map).length) o.isotopes = Object.fromEntries(Object.entries(iso.map).map(([k, v]) => [String(k), v]));
+      }
+    }
     if (family(model.method) === 'tb') o.etemp = clampNum(model.etemp, 0, 50000, 300);
     return o;
   }
 
-  /** qm.submit'e giden iş tanımı. */
+  /** qm.submit'e giden iş tanımı. Zincirde sonraki adımlar önceki adımın düzeyini ('@prev') ve son geometrisini kullanır. */
   function buildSpec(model, mol, extra = {}) {
     const title = String(extra.title || mol.title || formula(mol.atoms.map((a) => a[0])) || 'Hesap').slice(0, 200);
-    const step = { type: model.jobType, level: levelOf(model), options: optionsOf(model) };
+    const sv = solventOf(model);
+    const steps = jobSteps(model.jobType).map((type, i) => {
+      const st = { type, level: i === 0 ? levelOf(model) : '@prev' };
+      if (sv) st.solvent = { ...sv };
+      st.options = optionsOf(model, type, mol);
+      return st;
+    });
     return {
       title,
       molecule: { atoms: mol.atoms.map((a) => [a[0], a[1], a[2], a[3]]), charge: Number(model.charge) || 0, mult: Number(model.mult) || 1 },
-      steps: [step],
+      steps,
       label: methodLabel(model),
       jobType: model.jobType,
       setup: pickSetup(model),
@@ -452,14 +637,16 @@
   }
 
   /* ---------- Şablonlar ---------- */
-  const SETUP_KEYS = ['jobType', 'method', 'xc', 'disp', 'basis', 'ref', 'convergence', 'maxcycles', 'scf', 'grid', 'df', 'guess', 'etemp', 'forces'];
+  const SETUP_KEYS = ['jobType', 'method', 'xc', 'disp', 'basis', 'ref', 'convergence', 'maxcycles', 'scf', 'grid', 'df', 'guess', 'etemp', 'forces',
+    'solvent', 'temperature', 'pressure', 'qrrho', 'qrrhoEnthalpy', 'freq0', 'raman', 'freqScale', 'zpeScale', 'symmetryNumber', 'hessian'];
+  const OBJ_KEYS = new Set(['scf', 'solvent']);
 
   /** Şablona yazılacak alanlar (yük, çokluk ve molekül şablona girmez). */
   function pickSetup(model) {
     const out = {};
     for (const k of SETUP_KEYS) {
       if (model[k] === undefined) continue;
-      out[k] = k === 'scf' ? { ...model[k] } : model[k];
+      out[k] = OBJ_KEYS.has(k) && model[k] ? { ...model[k] } : model[k];
     }
     return out;
   }
@@ -471,6 +658,7 @@
     const next = { ...model };
     for (const k of SETUP_KEYS) {
       if (k === 'scf') next.scf = { ...def.scf, ...(s.scf || {}) };
+      else if (k === 'solvent') next.solvent = { ...def.solvent, ...(s.solvent || {}) };
       else next[k] = s[k] !== undefined ? s[k] : def[k];
     }
     if (next.method === 'dft' && D().FUNCTIONAL[next.xc] && !allowedDisp(next).includes(next.disp)) next.disp = D().FUNCTIONAL[next.xc].defDisp;
@@ -499,6 +687,19 @@
     if (typeof s.forces === 'boolean') setup.forces = s.forces;
     if (Number.isFinite(s.etemp)) setup.etemp = clampNum(s.etemp, 0, 50000, 300);
     if (d.GUESSES.some((g) => g.key === s.guess)) setup.guess = s.guess;
+    if (s.solvent && typeof s.solvent === 'object' && d.SOLVENT_MODEL[s.solvent.model]) {
+      const sv = { model: s.solvent.model, name: typeof s.solvent.name === 'string' && /^[A-Za-z0-9 ,()\-+.']{1,60}$/.test(s.solvent.name) ? s.solvent.name : 'water', eps: null };
+      if (Number.isFinite(s.solvent.eps) && d.SOLVENT_MODEL[sv.model].customEps) sv.eps = clampNum(s.solvent.eps, 1, 1000, null);
+      setup.solvent = sv;
+    }
+    if (Number.isFinite(s.temperature)) setup.temperature = clampNum(s.temperature, 1, 10000, 298.15);
+    if (Number.isFinite(s.pressure)) setup.pressure = clampNum(s.pressure, 1e-6, 1e6, 1);
+    for (const k of ['qrrho', 'qrrhoEnthalpy', 'raman']) if (typeof s[k] === 'boolean') setup[k] = s[k];
+    if (Number.isFinite(s.freq0)) setup.freq0 = clampNum(s.freq0, 1, 1000, 100);
+    if (Number.isFinite(s.freqScale)) setup.freqScale = clampNum(s.freqScale, 0.5, 1.5, 1);
+    if (Number.isFinite(s.zpeScale) || s.zpeScale === null) setup.zpeScale = s.zpeScale === null ? null : clampNum(s.zpeScale, 0.5, 1.5, 1);
+    if (Number.isInteger(s.symmetryNumber) || s.symmetryNumber === null) setup.symmetryNumber = s.symmetryNumber === null ? null : clampInt(s.symmetryNumber, 1, 120, 1);
+    if (d.HESSIANS.some((x) => x.key === s.hessian)) setup.hessian = s.hessian;
     if (s.scf && typeof s.scf === 'object') {
       setup.scf = {
         conv: d.SCF_CONV.some((c) => c.key === s.scf.conv) ? s.scf.conv : 'normal',
@@ -511,17 +712,19 @@
     return { id, name, desc: String(t.desc || '').slice(0, 120), builtin: false, setup };
   }
 
-  /** Şablon açıklaması: "B3LYP-D3(BJ)/def2-SVP · İyileştirme" */
+  /** Şablon açıklaması: "B3LYP-D3(BJ)/def2-SVP · İyileştirme" (çözücülüyse "· SMD · Su") */
   function templateDesc(setup) {
     const m = applyTemplate(defaultModel(), { setup });
     const job = D().JOB[m.jobType];
-    return `${methodLabel(m)} · ${job ? job.label : ''}`;
+    const sv = solventOf(m);
+    return `${methodLabel(m)} · ${job ? job.label : ''}${sv ? ` · ${solventLabel(sv)}` : ''}`;
   }
 
   const api = {
     defaultModel, fromAtoms, electrons, formula, methodLabel, basisLabel, allowedDisp, validate, estimate, estimateText,
     calibrate, optCycles, buildSpec, levelOf, optionsOf, pickSetup, applyTemplate, cleanUserTemplate, templateDesc, isAb, family,
-    NBF_WARN, NBF_MAX, CAL, STARTUP_S, useDf,
+    NBF_WARN, NBF_MAX, CAL, STARTUP_S, useDf, jobSteps, hasFreq, hasOpt, solventFamily, solventOf, solventLabel,
+    parseIsotopes, isotopesText, numericHessian, hasSolvent, SETUP_KEYS,
   };
   M3D.CalcSetup = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

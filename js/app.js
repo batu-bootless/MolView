@@ -3193,7 +3193,7 @@
       },
 
       // Hesap ekranı: Mol kurulumu doldurur; başlatma yalnızca kullanıcı isteyince (hesap_baslat)
-      async hesap_kur({ is_turu, yontem, fonksiyonel, temel_set, dispersiyon, yuk, cokluk, sablon } = {}) {
+      async hesap_kur({ is_turu, yontem, fonksiyonel, temel_set, dispersiyon, yuk, cokluk, sablon, cozucu, cozucu_modeli, sicaklik } = {}) {
         const ctl = M3D.calcCtl;
         const D = M3D.CalcData;
         if (!ctl || !D) return { hata: 'Hesap ekranı bu sürümde yüklenemedi.' };
@@ -3206,8 +3206,11 @@
         }
         if (is_turu) {
           const k = norm(is_turu);
-          const jt = /^(sp|teknokta|tekno?ktaenerji|enerji|singlepoint)/.test(k) ? 'sp' : /^(opt|iyilestir|optimiz|geometri)/.test(k) ? 'opt' : null;
-          if (!jt) return { hata: 'İş türü "tek nokta" ya da "iyileştirme" olmalı.' };
+          const withFreq = /(frek|freq|termo|titres)/.test(k);
+          const jt = /^(sp|teknokta|tekno?ktaenerji|enerji|singlepoint)/.test(k) ? 'sp'
+            : /^(opt|iyilestir|optimiz|geometri)/.test(k) ? (withFreq ? 'optfreq' : 'opt')
+              : withFreq ? 'freq' : null;
+          if (!jt) return { hata: 'İş türü "tek nokta", "iyileştirme", "iyileştirme + frekans" ya da "frekans" olmalı.' };
           patch.jobType = jt;
         }
         let xcFromMethod = null;
@@ -3251,6 +3254,31 @@
           if (!Number.isFinite(m) || m < 1 || m > 11) return { hata: 'Çokluk 1 ile 11 arasında bir tam sayı olmalı.' };
           patch.mult = m;
         }
+        if (sicaklik !== undefined && sicaklik !== null && sicaklik !== '') {
+          const T = Number(String(sicaklik).replace(',', '.'));
+          if (!(T >= 1 && T <= 10000)) return { hata: 'Sıcaklık 1–10000 K aralığında olmalı.' };
+          patch.temperature = T;
+        }
+        if (cozucu || cozucu_modeli) {
+          const fam = M3D.CalcSetup.solventFamily(patch.method || ctl.getModel().method);
+          const want = norm(cozucu_modeli || '');
+          if (/^(yok|gaz|gazfazi|none|vakum)$/.test(want) || /^(yok|gaz|gazfazi|none|vakum)$/.test(norm(cozucu || ''))) patch.solvent = { model: 'none' };
+          else {
+            const models = D.SOLVENT_MODELS.filter((m) => m.key !== 'none' && m.families.includes(fam));
+            const pref = { ab: 'smd', tb: 'alpb', ff: 'alpb', nddo: 'cosmo' }[fam];
+            const m = want ? models.find((x) => norm(x.key) === want || norm(x.label) === want) : models.find((x) => x.key === pref) || models[0];
+            if (!m) return { hata: `Bu yöntemle kullanılabilen çözücü modelleri: ${models.map((x) => x.label).join(', ') || 'yok'}.` };
+            const sv = { model: m.key };
+            if (cozucu) {
+              const db = M3D.SOLVENTS;
+              const q = norm(cozucu);
+              const row = db && db.list.find((x) => norm(x.tr) === q || norm(x.en) === q || norm(x.key) === q);
+              if (!row) return { hata: `Çözücü tanınmadı: ${cozucu}. Örnekler: su, metanol, asetonitril, DMSO, toluen, kloroform.` };
+              sv.name = row.key;
+            }
+            patch.solvent = sv;
+          }
+        }
         setView('calc');
         if (!ctl.molecule()) ctl.refreshMolecule(true);
         const v = ctl.setModel(patch);
@@ -3261,6 +3289,8 @@
           is_turu: (D.JOB[md.jobType] || {}).label || md.jobType,
           yontem: M3D.CalcSetup.methodLabel(md),
           yuk: md.charge, cokluk: md.mult,
+          ortam: M3D.CalcSetup.solventOf(md) ? M3D.CalcSetup.solventLabel(M3D.CalcSetup.solventOf(md)) : 'gaz fazı',
+          ...(M3D.CalcSetup.hasFreq(md.jobType) ? { sicaklik_K: md.temperature } : {}),
           molekul: ctl.molecule(),
           ...(v.errors.length ? { hatalar: v.errors.map((e) => e.msg) } : {}),
           ...(v.warnings.length ? { uyarilar: v.warnings.map((w) => w.msg) } : {}),
@@ -3326,6 +3356,87 @@
         if (rec.state.error) out.hata_ayrintisi = rec.state.error.msg || rec.state.error.code || String(rec.state.error);
         out.not = 'Hesaplamalı sonuçtur; yöntem ve temel setin sınırları göz önünde tutulmalı.';
         return out;
+      },
+
+      async spektrum_goster({ tur, id } = {}) {
+        const ctl = M3D.calcCtl;
+        if (!ctl || !M3D.CalcVib) return { hata: 'Hesap ekranı bu sürümde yüklenemedi.' };
+        if (!desktop || !desktop.qm) return { hata: 'Hesaplar yalnızca masaüstü uygulamasında çalışır.' };
+        const V = M3D.CalcVib;
+        let cid = String(id || '').trim();
+        if (!cid) {
+          const list = ((await desktop.qm.list()) || []).filter((r) => r.status === 'done' && ['optfreq', 'freq'].includes(r.jobType));
+          const last = list.sort((a, b) => String(b.finishedAt || '').localeCompare(String(a.finishedAt || '')))[0];
+          if (!last) return { hata: 'Frekans hesabı yapılmış bitmiş bir hesap yok. hesap_kur ile "iyileştirme + frekans" kurulabilir.' };
+          cid = last.id;
+        }
+        const rec = await desktop.qm.get(cid);
+        if (!rec || rec.error || !rec.state) return { hata: (rec && rec.error) || 'Hesap bulunamadı.' };
+        const fd = V.extractFreq(rec);
+        if (!fd) return { hata: 'Bu hesapta frekans sonucu yok.' };
+        const kind = /raman/i.test(String(tur || '')) ? 'raman' : 'ir';
+        if (kind === 'raman' && !fd.raman) return { hata: 'Bu hesapta Raman aktiviteleri yok; frekans ayarlarında "Raman" seçilerek yeniden hesaplanmalı.' };
+        if (kind === 'ir' && !fd.ir) return { hata: 'Bu hesapta IR yoğunlukları yok.' };
+        setView('calc');
+        await ctl.open(cid);
+        ctl.results().showVib(kind);
+        const hint = V.scaleHint(fd);
+        const scale = (hint && hint.freq) || 1;
+        const sticks = V.sticksFor(fd, kind, { scale }).sort((a, b) => b.y - a.y).slice(0, 10).sort((a, b) => b.x - a.x);
+        const r1 = (x, d) => Number(x.toFixed(d));
+        return {
+          kimlik: cid, baslik: rec.state.title || '', tur: kind === 'ir' ? 'IR' : 'Raman',
+          olcek: r1(scale, 4), birim: kind === 'ir' ? 'km/mol' : 'Å⁴/amu',
+          mod_sayisi: fd.freqs.length, sanal_frekans: fd.imaginary || 0,
+          tepeler: sticks.map((p) => ({ dalga_sayisi_cm: r1(p.x, 1), siddet: r1(p.y, 2), mod: p.i + 1 })),
+          durum: 'Spektrum Hesap ekranının Titreşimler sekmesinde gösteriliyor.',
+          not: 'Harmonik frekanslar ölçek çarpanıyla düzeltilmiştir; anharmonik etkiler ve çözücü kaymaları yaklaşık kalır.',
+        };
+      },
+
+      async tepkime_enerjisi({ girenler, urunler, molar_standart } = {}) {
+        if (!M3D.CalcVib) return { hata: 'Hesap ekranı bu sürümde yüklenemedi.' };
+        if (!desktop || !desktop.qm) return { hata: 'Hesaplar yalnızca masaüstü uygulamasında çalışır.' };
+        const V = M3D.CalcVib;
+        const U = M3D.QMUnits;
+        const parse = (list) => (Array.isArray(list) ? list : String(list || '').split(/[+;]/)).map((x) => String(x || '').trim()).filter(Boolean).map((x) => {
+          const m = x.match(/^(\d+(?:[.,]\d+)?)\s*[x×*]?\s*(\S+)$/);
+          return m ? { coef: Number(m[1].replace(',', '.')), id: m[2] } : { coef: 1, id: x };
+        });
+        const rs = parse(girenler);
+        const ps = parse(urunler);
+        if (!rs.length || !ps.length) return { hata: 'En az bir giren ve bir ürün hesap kimliği gerekir (hesap_durumu kimlikleri verir).' };
+        if (rs.length + ps.length > 12) return { hata: 'En çok 12 tür.' };
+        const load = async (x) => {
+          if (!/^c-[\w-]{1,80}$/.test(x.id)) return { ...x, err: `Geçersiz kimlik: ${x.id}` };
+          const rec = await desktop.qm.get(x.id).catch(() => null);
+          if (!rec || rec.error || !rec.state) return { ...x, err: `Hesap bulunamadı: ${x.id}` };
+          if (rec.state.status !== 'done') return { ...x, err: `Hesap bitmemiş: ${x.id}` };
+          const sp = V.speciesOf(rec);
+          return sp ? { ...x, sp } : { ...x, err: `Hesapta enerji yok: ${x.id}` };
+        };
+        const R = await Promise.all(rs.map(load));
+        const P = await Promise.all(ps.map(load));
+        const bad = [...R, ...P].find((x) => x.err);
+        if (bad) return { hata: bad.err };
+        const out = V.reaction(R, P, { std1M: /^(evet|e|yes|true|1)$/i.test(String(molar_standart ?? '').trim()) });
+        const kc = (x) => (x == null ? null : `${U.fmt(U.fromEh(x, 'kcal/mol'), 2)} kcal/mol`);
+        const kj = (x) => (x == null ? null : `${U.fmt(U.fromEh(x, 'kJ/mol'), 1)} kJ/mol`);
+        const co = (c) => (c === 1 ? '' : `${c} `);
+        const eq = `${R.map((x) => co(x.coef) + (x.sp.formula || x.sp.title)).join(' + ')} → ${P.map((x) => co(x.coef) + (x.sp.formula || x.sp.title)).join(' + ')}`;
+        return {
+          denklem: eq,
+          denklesmis: out.balance.ok,
+          ...(out.balance.ok ? {} : { fark: out.balance.diff, yuk_farki: out.balance.charge }),
+          dE: kc(out.dE), dE_kJ: kj(out.dE),
+          ...(out.dE0K != null ? { dE0_0K: kc(out.dE0K) } : {}),
+          ...(out.dH != null ? { dH: kc(out.dH), dH_kJ: kj(out.dH) } : {}),
+          ...(out.dG != null ? { dG: kc(out.dG), dG_kJ: kj(out.dG) } : {}),
+          ...(out.dHof != null ? { dH_olusum_isilarindan: `${U.fmt(out.dHof, 2)} kcal/mol` } : {}),
+          ...(out.T ? { sicaklik_K: out.T } : {}),
+          ...(out.warnings.length ? { uyarilar: out.warnings } : {}),
+          not: 'Δ = Σ ürünler − Σ girenler. Hesaplamalı sonuçtur; bütün türler aynı yöntem ve ortamla hesaplanmalıdır.',
+        };
       },
 
       async kristal_yapi() {

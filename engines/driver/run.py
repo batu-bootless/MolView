@@ -10,6 +10,10 @@ Kullanım (motor paketinin Python'uyla, yalıtılmış kipte):
 import json
 import os
 import sys
+import warnings
+
+# Özellik modüllerinin "deneme aşamasında" uyarıları günlüğü doldurur; sonuçlar testlerle doğrulanır.
+warnings.filterwarnings('ignore', message=r'Module .* (is under testing|is not fully tested)')
 
 # Windows'ta boru çıktısı yerel kod sayfasıyla (cp1252) açılır; Türkçe karakterler için UTF-8'e çevrilir.
 for _s in (sys.stdout, sys.stderr):

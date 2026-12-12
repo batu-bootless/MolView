@@ -194,18 +194,21 @@ const TOOLS = [
   },
   {
     name: 'hesap_kur',
-    description: 'Hesap ekranında kuantum kimya hesabını kurar (açık molekül; başlatmaz). Hızlı tarama: GFN2; doğru geometri: B3LYP + D3(BJ) + def2-SVP; doğru enerji: def2-TZVP; oluşum ısısı: PM7.',
+    description: 'Hesap ekranında kuantum kimya hesabını kurar (açık molekül; başlatmaz). Hızlı tarama: GFN2; doğru geometri: B3LYP + D3(BJ) + def2-SVP; doğru enerji: def2-TZVP; oluşum ısısı: PM7; IR spektrumu, ZPE, H ve G: iyileştirme + frekans; çözeltide: SMD (DFT/HF) ya da ALPB (GFN2).',
     params: {
       type: 'object',
       properties: {
-        is_turu: S('tek nokta ya da iyileştirme; değiştirme yoksa boş'),
+        is_turu: S('tek nokta, iyileştirme, iyileştirme + frekans ya da frekans; değiştirme yoksa boş'),
         yontem: S('GFN-FF, GFN2, GFN1, PM7, PM6, AM1, PM3, RM1, HF ya da DFT; boş bırakılabilir'),
         fonksiyonel: S('DFT fonksiyoneli (ör. B3LYP, PBE0, ωB97X-D, M06-2X); yoksa boş'),
         temel_set: S('Temel set (ör. def2-SVP, def2-TZVP, 6-31G(d), cc-pVDZ); yoksa boş'),
         dispersiyon: S('yok, D3(0), D3(BJ) ya da D4; yoksa boş'),
         yuk: S('Net yük tam sayı (ör. 0, -1); değişmeyecekse boş'),
         cokluk: S('Spin çokluğu (1 tekli, 2 ikili, 3 üçlü); değişmeyecekse boş'),
-        sablon: S('Hazır şablon: Hızlı ön iyileştirme, Standart iyileştirme, Doğru tek nokta enerji, Oluşum ısısı; yoksa boş'),
+        sablon: S('Hazır şablon: Hızlı ön iyileştirme, Standart iyileştirme, Doğru tek nokta enerji, Oluşum ısısı, İyileştirme + frekans, Çözeltide iyileştirme + frekans; yoksa boş'),
+        cozucu: S('Çözücü adı (ör. su, metanol, DMSO, toluen) ya da gaz fazı için "yok"; değişmeyecekse boş'),
+        cozucu_modeli: S('SMD, IEF-PCM, C-PCM, ddCOSMO, ALPB, GBSA ya da COSMO; yönteme uygun olanı için boş'),
+        sicaklik: S('Termokimya sıcaklığı (K); varsayılan 298,15 için boş'),
       },
     },
   },
@@ -223,6 +226,23 @@ const TOOLS = [
     name: 'hesap_sonucu',
     description: 'Bir hesabın sonucu: enerji, HOMO/LUMO, dipol, döngüler, süre. Kimlik boşsa son biten hesap.',
     params: { type: 'object', properties: { id: S('Hesap kimliği (hesap_durumu verir); son biten için boş') } },
+  },
+  {
+    name: 'spektrum_goster',
+    description: 'Frekans hesabının IR ya da Raman spektrumunu Hesap ekranında gösterir; en güçlü tepeleri (ölçekli cm⁻¹, şiddet, mod) döner. Kimlik boşsa son frekans hesabı.',
+    params: { type: 'object', properties: { tur: S('IR ya da Raman'), id: S('Hesap kimliği; son frekans hesabı için boş') } },
+  },
+  {
+    name: 'tepkime_enerjisi',
+    description: 'Bitmiş hesaplardan tepkime enerjisi ΔE, ΔH ve ΔG (kcal/mol, kJ/mol) ile denkleşme denetimi. Katsayı kimlikten önce yazılır (ör. "2 c-…").',
+    params: {
+      type: 'object',
+      properties: {
+        girenler: { type: 'array', description: 'Giren hesap kimlikleri, gerekirse katsayıyla (ör. "2 c-20261211-0003")', items: S('Kimlik') },
+        urunler: { type: 'array', description: 'Ürün hesap kimlikleri, gerekirse katsayıyla', items: S('Kimlik') },
+        molar_standart: S('Çözeltide 1 M standart durum için "evet"; değilse boş'),
+      },
+    },
   },
   {
     name: 'kristal_yapi',

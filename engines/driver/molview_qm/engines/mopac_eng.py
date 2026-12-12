@@ -13,7 +13,7 @@ import numpy as np
 
 from ..errors import QMError
 from ..paths import bin_path, child_env
-from ..units import BOHR_ANG
+from ..units import BOHR_ANG, DEBYE_AU
 from .base import Engine
 
 KCAL_EH = 627.509474  # kcal/mol per Eh
@@ -27,11 +27,10 @@ _NUM = r'[-+]?\d+\.\d*(?:[EeDd][-+]?\d+)?'
 class MopacEngine(Engine):
     name = 'mopac'
     native_opt = True
+    solvent_family = 'nddo'
 
     def __init__(self, ctx, level, mol, solvent=None, options=None):
         super().__init__(ctx, level, mol, solvent, options)
-        if self.solvent:
-            raise QMError('E_UNSUP', 'Çözücü modeli bu sürümde yalnızca gaz fazı için hazır')
         self.bin = bin_path('mopac')
         if not self.bin:
             raise QMError('E_ENGINE', 'NDDO yarı-ampirik motoru pakette bulunamadı')
@@ -47,6 +46,8 @@ class MopacEngine(Engine):
         kw = [KEYWORD[self.level['method']], f'CHARGE={self.mol.charge}']
         if self.mol.mult > 1:
             kw += ['UHF', MULT_KW.get(self.mol.mult, '')]
+        if self.solv:
+            kw.append(f"EPS={self.solv['eps']:.4f}")
         kw += ['AUX(PRECISION=9)', f'THREADS={self.ctx.threads}', *extra]
         return ' '.join(k for k in kw if k)
 
@@ -134,6 +135,12 @@ class MopacEngine(Engine):
         converged = 'IS LESS THAN CUTOFF' in up and not any(
             k in up for k in ('EXCESS NUMBER OF OPTIMIZATION CYCLES', 'COULD NOT BE COMPLETED', 'LINE MINIMIZATION FAILED'))
         return converged, xyz.reshape(-1, 3), seen[0]
+
+    def dipole_au(self):
+        dv = self.aux.get('DIP_VEC:DEBYE') if self.aux else None
+        if dv is None or len(dv) != 3:
+            return None
+        return np.asarray(dv, dtype=float) * DEBYE_AU
 
     def properties(self):
         a = self.aux

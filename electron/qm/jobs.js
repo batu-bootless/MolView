@@ -46,15 +46,27 @@ function inputHash(job) {
 function summarize(result) {
   if (!result || !Array.isArray(result.steps) || !result.steps.length) return null;
   const last = result.steps[result.steps.length - 1];
+  const opt = result.steps.filter((s) => s && s.type === 'opt').pop() || last;
+  const fq = result.steps.filter((s) => s && s.type === 'freq').pop() || null;
   const e = last.energy || {};
-  const o = last.orbitals || {};
+  const o = last.orbitals || (opt.orbitals || {});
+  const th = fq && fq.thermo ? fq.thermo : null;
+  const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
   return {
-    energy: typeof e.total_Eh === 'number' ? e.total_Eh : null,
-    hof: typeof e.hof_kcal === 'number' ? e.hof_kcal : null,
-    gap: typeof o.gap_eV === 'number' ? o.gap_eV : null,
-    label: last.method_label || '',
-    converged: typeof last.converged === 'boolean' ? last.converged : null,
+    energy: num(e.total_Eh),
+    hof: num(e.hof_kcal),
+    gap: num(o.gap_eV),
+    label: last.method_label || opt.method_label || '',
+    converged: typeof opt.converged === 'boolean' ? opt.converged : null,
     steps: result.steps.length,
+    ...(fq ? {
+      imaginary: Number.isInteger(fq.imaginary) ? fq.imaginary : null,
+      zpe: th ? num(th.ZPE) : null,
+      H: th ? num(th.H) : null,
+      G: th ? num(th.G) : null,
+      T: th ? num(th.T) : null,
+    } : {}),
+    ...(last.solvent && typeof last.solvent === 'object' ? { solvent: String(last.solvent.label || last.solvent.model || '').slice(0, 80) } : {}),
   };
 }
 

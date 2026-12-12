@@ -1,6 +1,6 @@
 /*
  * Hesap ekranı verileri: yöntemler, fonksiyoneller, dispersiyon, temel setler, iş türleri, yakınsama
- * düzeyleri, hata açıklamaları ve hazır şablonlar.
+ * düzeyleri, frekans ölçek çarpanları, çözücü modelleri, hata açıklamaları ve hazır şablonlar.
  *
  * Fonksiyonel tablosu sürücüdeki engines/driver/molview_qm/level.py FUNCTIONALS ile aynıdır (izinli
  * dispersiyonlar parametre kütüphanelerinde gerçekten bulunanlardır; birim testi iki tabloyu karşılaştırır).
@@ -151,9 +151,12 @@
   }
 
   /* ---------- İş türleri ve ayarlar ---------- */
+  // steps: iş türünün sürücüdeki adım zinciri (optfreq: iyileştirme, ardından aynı düzeyde frekans)
   const JOB_TYPES = [
-    { key: 'sp', label: 'Tek nokta enerji', desc: 'Verilen geometride enerji ve özellikler' },
-    { key: 'opt', label: 'Geometri iyileştirme', desc: 'En düşük enerjili yakın geometriyi bulur' },
+    { key: 'sp', label: 'Tek nokta enerji', desc: 'Verilen geometride enerji ve özellikler', steps: ['sp'] },
+    { key: 'opt', label: 'Geometri iyileştirme', desc: 'En düşük enerjili yakın geometriyi bulur', steps: ['opt'] },
+    { key: 'optfreq', label: 'İyileştirme + frekans', desc: 'Geometriyi iyileştirir, ardından aynı düzeyde titreşim frekansları, IR/Raman ve termokimya', steps: ['opt', 'freq'] },
+    { key: 'freq', label: 'Frekans', desc: 'Verilen geometride titreşim frekansları, IR/Raman ve termokimya (geometri aynı düzeyde iyileştirilmiş olmalı)', steps: ['freq'] },
   ];
   const JOB = Object.fromEntries(JOB_TYPES.map((j) => [j.key, j]));
   const OPT_CONV = [
@@ -189,6 +192,50 @@
     { key: 'mix', label: 'HOMO–LUMO karıştırma', desc: 'Açık kabuk tekli ve kırık simetri çözümleri için' },
   ];
 
+  /* ---------- Frekans ve termokimya ---------- */
+  const HESSIANS = [
+    { key: 'auto', label: 'Kendiliğinden', desc: 'HF/DFT\'de analitik (destekliyorsa), öteki yöntemlerde gradyanların sayısal türevi' },
+    { key: 'analytic', label: 'Analitik', desc: 'Yalnız HF/DFT; desteklenmeyen ayarda hesap hata verir' },
+    { key: 'numeric', label: 'Sayısal', desc: 'Her atom için ± yer değiştirmelerde gradyan (6N gradyan)' },
+  ];
+  // Harmonik frekans ve ZPE ölçek çarpanları (Scott ve Radom, J. Phys. Chem. 1996, 100, 16502)
+  const FREQ_SCALES = [
+    { method: 'hf', basis: '6-31g(d)', freq: 0.8953, zpe: 0.9135, ref: 'Scott ve Radom 1996' },
+    { method: 'dft', xc: 'b3lyp', basis: '6-31g(d)', freq: 0.9614, zpe: 0.9806, ref: 'Scott ve Radom 1996' },
+  ];
+  /** Düzeye uygun yayımlanmış ölçek çarpanı (dispersiyon titreşimleri belirgin değiştirmediğinden yok sayılır). */
+  function freqScaleFor(model) {
+    const b = String(model.basis || '').toLowerCase();
+    return FREQ_SCALES.find((r) => r.method === model.method && r.basis === b && (!r.xc || r.xc === String(model.xc || '').toLowerCase())) || null;
+  }
+
+  /* ---------- Çözücü modelleri ----------
+   * families: kurulum ailesi (ab: HF/DFT, tb: GFN1/GFN2, ff: GFN-FF, nddo: PM7 vb.). list: çözücü listesinin
+   * süzgeci (alpb/gbsa yalnız parametreli çözücüler; db: SMD veritabanının tamamı). customEps: ε elle girilebilir.
+   * Sürücüdeki molview_qm/solvent.py ile aynı kurallar. */
+  const SOLVENT_MODELS = [
+    { key: 'none', label: 'Yok (gaz fazı)', families: ['ab', 'tb', 'ff', 'nddo'] },
+    { key: 'smd', label: 'SMD', families: ['ab'], list: 'db', desc: 'Çözme serbest enerjisi için önerilir: elektrostatik + boşluk, dağılım ve yapı terimleri' },
+    { key: 'pcm', label: 'IEF-PCM', families: ['ab'], list: 'db', customEps: true, desc: 'Kutuplanabilir sürekli ortam; yalnız elektrostatik katkı' },
+    { key: 'cpcm', label: 'C-PCM', families: ['ab'], list: 'db', customEps: true, desc: 'İletken benzeri sürekli ortam; yalnız elektrostatik katkı' },
+    { key: 'ddcosmo', label: 'ddCOSMO', families: ['ab'], list: 'db', customEps: true, desc: 'Ayrıştırılmış COSMO; büyük moleküllerde hızlı' },
+    { key: 'alpb', label: 'ALPB', families: ['tb', 'ff'], list: 'alpb', desc: 'Sıkı bağlanma yöntemleri için doğrusallaştırılmış Poisson–Boltzmann (önerilir)' },
+    { key: 'gbsa', label: 'GBSA', families: ['tb', 'ff'], list: 'gbsa', desc: 'Genelleştirilmiş Born + yüzey alanı' },
+    { key: 'cosmo', label: 'COSMO', families: ['nddo'], list: 'db', customEps: true, desc: 'Yarı-ampirik yöntemlerde iletken benzeri ortam (yalnız ε kullanılır)' },
+  ];
+  const SOLVENT_MODEL = Object.fromEntries(SOLVENT_MODELS.map((m) => [m.key, m]));
+  const solventDb = () => M3D.SOLVENTS || (typeof require === 'function' ? require('./data/solvents.js') : { list: [], common: [], byKey: {} });
+  /** Modelin kullanabileceği çözücüler (sık kullanılanlar önce). */
+  function solventsFor(model) {
+    const m = SOLVENT_MODEL[model];
+    if (!m || !m.list) return { common: [], rest: [] };
+    const db = solventDb();
+    const ok = (s) => (m.list === 'alpb' ? s.alpb : m.list === 'gbsa' ? s.gbsa : true);
+    const common = db.common.map((k) => db.byKey[k]).filter((s) => s && ok(s));
+    const seen = new Set(common.map((s) => s.key));
+    return { common, rest: db.list.filter((s) => ok(s) && !seen.has(s.key)).sort((a, b) => a.tr.localeCompare(b.tr, 'tr')) };
+  }
+
   /* ---------- Hata açıklamaları ---------- */
   const ERRORS = {
     E_SCF: { title: 'SCF yakınsamadı', fix: ['Gelişmiş › seviye kaydırma (0,3–0,5) ve ikinci derece SCF\'yi açın', 'Önce daha küçük bir temel setle ya da GFN2 ile iyileştirip sonra deneyin', 'Yük ve çokluğu denetleyin'] },
@@ -210,6 +257,9 @@
     { id: 'quick-opt', name: 'Hızlı ön iyileştirme', desc: 'GFN2 · saniyeler', builtin: true, setup: { jobType: 'opt', method: 'gfn2', convergence: 'normal' } },
     { id: 'std-opt', name: 'Standart iyileştirme', desc: 'B3LYP-D3(BJ)/def2-SVP', builtin: true, setup: { jobType: 'opt', method: 'dft', xc: 'b3lyp', disp: 'd3bj', basis: 'def2-svp', convergence: 'normal' } },
     { id: 'accurate-sp', name: 'Doğru tek nokta enerji', desc: 'ωB97X-D/def2-TZVP', builtin: true, setup: { jobType: 'sp', method: 'dft', xc: 'wb97x-d', disp: 'none', basis: 'def2-tzvp' } },
+    { id: 'std-optfreq', name: 'İyileştirme + frekans', desc: 'B3LYP-D3(BJ)/def2-SVP · termokimya', builtin: true, setup: { jobType: 'optfreq', method: 'dft', xc: 'b3lyp', disp: 'd3bj', basis: 'def2-svp', convergence: 'tight' } },
+    { id: 'solv-optfreq', name: 'Çözücüde iyileştirme + frekans', desc: 'B3LYP-D3(BJ)/def2-SVP · SMD su', builtin: true, setup: { jobType: 'optfreq', method: 'dft', xc: 'b3lyp', disp: 'd3bj', basis: 'def2-svp', convergence: 'tight', solvent: { model: 'smd', name: 'water' } } },
+    { id: 'quick-freq', name: 'Hızlı frekans', desc: 'GFN2 · iyileştirme + frekans', builtin: true, setup: { jobType: 'optfreq', method: 'gfn2', convergence: 'tight' } },
     { id: 'hof', name: 'Oluşum ısısı', desc: 'PM7 · iyileştirme', builtin: true, setup: { jobType: 'opt', method: 'pm7', convergence: 'normal' } },
     { id: 'large-ff', name: 'Büyük yapı ön temizliği', desc: 'GFN-FF · binlerce atom', builtin: true, setup: { jobType: 'opt', method: 'gfnff', convergence: 'loose' } },
   ];
@@ -219,6 +269,7 @@
     METHODS, METHOD, FUNCTIONALS, FUNCTIONAL, RUNGS, BUILTIN_NOTE, DISPERSION, DISP_LABEL,
     BASES, BASIS, basisMissing, basisFunctions, basisHasEcp, methodMissing,
     JOB_TYPES, JOB, OPT_CONV, OPT_CRITERIA, SCF_CONV, REFERENCES, GUESSES, ERRORS, TEMPLATES,
+    HESSIANS, FREQ_SCALES, freqScaleFor, SOLVENT_MODELS, SOLVENT_MODEL, solventsFor,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = M3D.CalcData;
 })(typeof window !== 'undefined' ? window : globalThis);

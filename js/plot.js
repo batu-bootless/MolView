@@ -2,10 +2,15 @@
  * Ortak grafik bileşeni (tuval). Hesap ekranındaki enerji, SCF ve ileride spektrum grafikleri bunu kullanır.
  *
  *   const p = M3D.Plot.create(kapsayıcı, {
- *     xLabel, yLabel, series: [{ name, x: [], y: [], color?, markers?, dash? }],
- *     yLog?, invertX?, xFormat?, yFormat?, highlight?: {s, i}, onPick?: (s, i) => {}, ariaLabel?
+ *     xLabel, yLabel, series: [{ name, x: [], y: [], color?, markers?, dash?, sticks?, pickable?, width? }],
+ *     yLog?, invertX?, xMin?, xMax?, yMin?, yMax?, xFormat?, yFormat?, highlight?: {s, i}, onPick?: (s, i) => {},
+ *     zoom?: true (yatay sürükleyerek yakınlaştır, çift tıkla geri dön), onZoom?: ({lo, hi}|null) => {}, ariaLabel?
  *   });
- *   p.update(seçenekler) · p.setHighlight(s, i) · p.toSVG() · p.toPNG(ölçek) · p.toCSV() · p.destroy()
+ *   p.update(seçenekler) · p.setHighlight(s, i) · p.setZoom({lo, hi}|null) · p.zoom() · p.toSVG() · p.toPNG(ölçek)
+ *   · p.toCSV() · p.destroy()
+ *
+ * sticks: her nokta tabandan (0) değere dikey çizgi (hesaplanmış spektrum çizgileri). pickable: false olan seri
+ * fareyle seçilmez (ör. genişletilmiş zarf ya da deneysel spektrum).
  *
  * Renkler sayfanın CSS değişkenlerinden okunur (--text, --muted, --line, --accent, --ink-0), böylece tema ile
  * uyumludur. Fare ile en yakın nokta, tıklayınca onPick; klavyede ←/→ noktalar arasında gezer, Enter seçer.
@@ -84,6 +89,8 @@
     let layout = null; // son çizimin ölçekleri
     let hover = null; // {s, i}
     let hl = opts.highlight || null;
+    let zoomRange = null; // {lo, hi}: x yakınlaştırması
+    let drag = null; // {x0, x1}: sürükleme (tuval pikseli)
 
     const colors = () => ({
       text: cssVar(wrap, '--text', '#16202f'),
@@ -116,21 +123,37 @@
         for (const p of ps) {
           if (p.x < xlo) xlo = p.x;
           if (p.x > xhi) xhi = p.x;
-          if (p.y < ylo) ylo = p.y;
-          if (p.y > yhi) yhi = p.y;
         }
       }
-      const empty = !Number.isFinite(xlo);
-      if (empty) { xlo = 0; xhi = 1; ylo = 0; yhi = 1; }
       if (o.xMin != null) xlo = o.xMin;
       if (o.xMax != null) xhi = o.xMax;
+      if (zoomRange) { xlo = zoomRange.lo; xhi = zoomRange.hi; }
+      // y ölçeği görünen x aralığındaki noktalardan
+      (o.series || []).forEach((s, k) => {
+        for (const p of pts[k] || []) {
+          if (p.x < Math.min(xlo, xhi) || p.x > Math.max(xlo, xhi)) continue;
+          if (p.y < ylo) ylo = p.y;
+          if (p.y > yhi) yhi = p.y;
+          if (s.sticks && !o.yLog && ylo > 0) ylo = 0;
+        }
+      });
+      const empty = !Number.isFinite(xlo) || !Number.isFinite(ylo);
+      if (empty) {
+        if (!Number.isFinite(xlo)) { xlo = 0; xhi = 1; }
+        ylo = 0; yhi = 1;
+      }
+      if (o.yMin != null && !o.yLog) ylo = Math.min(ylo, o.yMin);
+      if (o.yMax != null && !o.yLog) yhi = o.yMax;
       const xt = o.integerX ? intTicks(xlo, xhi) : niceTicks(xlo, xhi, Math.max(2, Math.floor((w - PAD.l - PAD.r) / 80)));
       const yt = o.yLog ? logTicks(ylo, yhi) : niceTicks(ylo, yhi, Math.max(2, Math.floor((h - PAD.t - PAD.b) / 42)));
       const pw = Math.max(10, w - PAD.l - PAD.r);
       const ph = Math.max(10, h - PAD.t - PAD.b);
+      // Yakınlaştırmada eksen tam seçilen aralıktır (güzel sayılara yuvarlanmaz)
+      if (zoomRange) { xt.lo = Math.min(xlo, xhi); xt.hi = Math.max(xlo, xhi); xt.ticks = xt.ticks.filter((v) => v >= xt.lo - 1e-9 && v <= xt.hi + 1e-9); }
       const sx = (x) => PAD.l + (o.invertX ? (xt.hi - x) : (x - xt.lo)) / (xt.hi - xt.lo || 1) * pw;
       const sy = (y) => PAD.t + (yt.hi - y) / (yt.hi - yt.lo || 1) * ph;
-      return { pts, xt, yt, sx, sy, w, h, pw, ph, empty };
+      const ix = (px) => (o.invertX ? xt.hi - ((px - PAD.l) / pw) * (xt.hi - xt.lo) : xt.lo + ((px - PAD.l) / pw) * (xt.hi - xt.lo));
+      return { pts, xt, yt, sx, sy, ix, w, h, pw, ph, empty };
     }
 
     function intTicks(lo, hi) {
@@ -177,21 +200,46 @@
       cmds.push({ t: 'line', x1: PAD.l, y1: PAD.t, x2: PAD.l, y2: PAD.t + L.ph, c: c.muted, w: 1 });
       if (o.xLabel) cmds.push({ t: 'text', x: PAD.l + L.pw / 2, y: L.h - 4, s: o.xLabel, c: c.text, a: 'middle', b: 'bottom' });
       if (o.yLabel) cmds.push({ t: 'text', x: 12, y: PAD.t + L.ph / 2, s: o.yLabel, c: c.text, a: 'middle', b: 'top', rot: -90 });
-      // Seriler
+      // Seriler (çizim alanına kırpılır)
+      cmds.push({ t: 'clip', x: PAD.l, y: PAD.t - 6, w: L.pw, h: L.ph + 6 });
+      const base = o.yLog ? yt.lo : Math.max(yt.lo, Math.min(yt.hi, 0));
+      const xa = Math.min(xt.lo, xt.hi);
+      const xb = Math.max(xt.lo, xt.hi);
       (o.series || []).forEach((s, k) => {
         const ps = L.pts[k];
         if (!ps || !ps.length) return;
         const col = c.series(k, s);
-        cmds.push({ t: 'path', pts: ps.map((p) => [sx(p.x), sy(p.y)]), c: col, w: 2, dash: s.dash || null });
-        if (s.markers !== false && ps.length <= 400) {
-          for (const p of ps) cmds.push({ t: 'dot', x: sx(p.x), y: sy(p.y), r: 3, c: col, fill: c.bg });
+        if (s.sticks) {
+          for (const p of ps) {
+            if (p.x < xa || p.x > xb) continue;
+            const on = hl && hl.s === k && hl.i === p.i;
+            cmds.push({ t: 'line', x1: sx(p.x), y1: sy(base), x2: sx(p.x), y2: sy(p.y), c: col, w: on ? 3 : (s.width || 1.5) });
+          }
+          return;
+        }
+        // Görünen aralığın dışındaki noktalar (komşular hariç) çizilmez
+        let a = 0;
+        let b = ps.length - 1;
+        if (zoomRange) {
+          while (a < ps.length - 1 && (ps[a + 1].x < xa || ps[a + 1].x > xb) && (ps[a].x < xa || ps[a].x > xb)) a++;
+          while (b > a && (ps[b - 1].x < xa || ps[b - 1].x > xb) && (ps[b].x < xa || ps[b].x > xb)) b--;
+        }
+        const vis = ps.slice(a, b + 1);
+        cmds.push({ t: 'path', pts: vis.map((p) => [sx(p.x), sy(p.y)]), c: col, w: s.width || 2, dash: s.dash || null });
+        if (s.markers !== false && vis.length <= 400) {
+          for (const p of vis) cmds.push({ t: 'dot', x: sx(p.x), y: sy(p.y), r: 3, c: col, fill: c.bg });
         }
       });
+      cmds.push({ t: 'unclip' });
+      if (drag && Math.abs(drag.x1 - drag.x0) > 3) {
+        cmds.push({ t: 'rect', x: Math.min(drag.x0, drag.x1), y: PAD.t, w: Math.abs(drag.x1 - drag.x0), h: L.ph, c: c.series(0, {}), a: 0.12 });
+      }
       // Vurgulanan nokta
       const mark = (q, ring) => {
         if (!q || !L.pts[q.s]) return;
         const p = L.pts[q.s].find((pp) => pp.i === q.i);
         if (!p) return;
+        if (p.x < xa || p.x > xb) return;
         const col = c.series(q.s, o.series[q.s]);
         cmds.push({ t: 'dot', x: sx(p.x), y: sy(p.y), r: ring ? 6 : 5, c: col, fill: ring ? 'none' : col, w: 2 });
       };
@@ -250,6 +298,12 @@
           g.beginPath(); g.arc(k.x, k.y, k.r, 0, Math.PI * 2);
           if (k.fill && k.fill !== 'none') { g.fillStyle = k.fill; g.fill(); }
           g.strokeStyle = k.c; g.lineWidth = k.w || 1.5; g.stroke();
+        } else if (k.t === 'clip') {
+          g.save(); g.beginPath(); g.rect(k.x, k.y, k.w, k.h); g.clip();
+        } else if (k.t === 'unclip') {
+          g.restore(); g.font = FONT;
+        } else if (k.t === 'rect') {
+          g.save(); g.globalAlpha = k.a; g.fillStyle = k.c; g.fillRect(k.x, k.y, k.w, k.h); g.restore();
         } else if (k.t === 'text') {
           g.fillStyle = k.c; g.textAlign = k.a === 'end' ? 'right' : k.a === 'middle' ? 'center' : 'left';
           g.textBaseline = k.b === 'top' ? 'top' : k.b === 'bottom' ? 'bottom' : 'middle';
@@ -267,8 +321,14 @@
       const c = colors();
       const parts = [`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" font-family="IBM Plex Sans, Segoe UI, sans-serif" font-size="11">`,
         `<rect width="100%" height="100%" fill="${esc(c.bg)}"/>`];
+      let clipN = 0;
       for (const k of scene(L, c)) {
-        if (k.t === 'line') parts.push(`<line x1="${k.x1.toFixed(1)}" y1="${k.y1.toFixed(1)}" x2="${k.x2.toFixed(1)}" y2="${k.y2.toFixed(1)}" stroke="${esc(k.c)}" stroke-width="${k.w}"${k.dash ? ` stroke-dasharray="${k.dash.join(' ')}"` : ''}/>`);
+        if (k.t === 'clip') {
+          clipN++;
+          parts.push(`<clipPath id="pc${clipN}"><rect x="${k.x.toFixed(1)}" y="${k.y.toFixed(1)}" width="${k.w.toFixed(1)}" height="${k.h.toFixed(1)}"/></clipPath><g clip-path="url(#pc${clipN})">`);
+        } else if (k.t === 'unclip') parts.push('</g>');
+        else if (k.t === 'rect') continue;
+        else if (k.t === 'line') parts.push(`<line x1="${k.x1.toFixed(1)}" y1="${k.y1.toFixed(1)}" x2="${k.x2.toFixed(1)}" y2="${k.y2.toFixed(1)}" stroke="${esc(k.c)}" stroke-width="${k.w}"${k.dash ? ` stroke-dasharray="${k.dash.join(' ')}"` : ''}/>`);
         else if (k.t === 'path') parts.push(`<polyline fill="none" stroke="${esc(k.c)}" stroke-width="${k.w}" stroke-linejoin="round"${k.dash ? ` stroke-dasharray="${k.dash.join(' ')}"` : ''} points="${k.pts.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(' ')}"/>`);
         else if (k.t === 'dot') parts.push(`<circle cx="${k.x.toFixed(1)}" cy="${k.y.toFixed(1)}" r="${k.r}" fill="${esc(k.fill || 'none')}" stroke="${esc(k.c)}" stroke-width="${k.w || 1.5}"/>`);
         else if (k.t === 'text') {
@@ -315,9 +375,22 @@
     function nearest(mx, my) {
       if (!layout) return null;
       let best = null;
+      const xa = Math.min(layout.xt.lo, layout.xt.hi);
+      const xb = Math.max(layout.xt.lo, layout.xt.hi);
       layout.pts.forEach((ps, s) => {
+        const ser = (o.series || [])[s] || {};
+        if (ser.pickable === false) return;
         for (const p of ps) {
-          const d = Math.hypot(layout.sx(p.x) - mx, layout.sy(p.y) - my);
+          if (p.x < xa || p.x > xb) continue;
+          const px = layout.sx(p.x);
+          const py = layout.sy(p.y);
+          let d;
+          if (ser.sticks) {
+            // Çizgide farenin çizgi boyunca herhangi bir yükseklikte olması yeter (çizginin üstünde kalırsa uzaklık eklenir)
+            const top = Math.min(py, layout.sy(0));
+            d = Math.hypot(px - mx, my < top ? top - my : 0);
+            if (d > 10) continue;
+          } else d = Math.hypot(px - mx, py - my);
           if (d < 28 && (!best || d < best.d)) best = { s, i: p.i, d, p };
         }
       });
@@ -343,8 +416,41 @@
       tip.style.top = `${Math.max(2, py - 40)}px`;
     }
 
+    const inPlot = (mx) => layout && mx >= PAD.l && mx <= PAD.l + layout.pw;
+    canvas.addEventListener('mousedown', (e) => {
+      if (!o.zoom || e.button !== 0) return;
+      const r = canvas.getBoundingClientRect();
+      const mx = e.clientX - r.left;
+      if (!inPlot(mx)) return;
+      drag = { x0: mx, x1: mx };
+    });
+    const endDrag = (e) => {
+      if (!drag) return false;
+      const d = drag;
+      drag = null;
+      if (Math.abs(d.x1 - d.x0) <= 3) { draw(); return false; }
+      const clampX = (px) => Math.max(PAD.l, Math.min(PAD.l + layout.pw, px));
+      const a = layout.ix(clampX(d.x0));
+      const b = layout.ix(clampX(d.x1));
+      setZoom({ lo: Math.min(a, b), hi: Math.max(a, b) });
+      if (e) e.preventDefault();
+      return true;
+    };
+    let suppressClick = false;
+    const onUp = (e) => {
+      if (!drag) return;
+      if (endDrag(e)) { suppressClick = true; setTimeout(() => { suppressClick = false; }, 0); }
+    };
+    if (root.addEventListener) root.addEventListener('mouseup', onUp);
+    canvas.addEventListener('dblclick', () => { if (o.zoom && zoomRange) setZoom(null); });
+    function setZoom(rng) {
+      zoomRange = rng && Number.isFinite(rng.lo) && Number.isFinite(rng.hi) && rng.hi > rng.lo ? { lo: rng.lo, hi: rng.hi } : null;
+      draw();
+      if (o.onZoom) o.onZoom(zoomRange ? { ...zoomRange } : null);
+    }
     canvas.addEventListener('mousemove', (e) => {
       const r = canvas.getBoundingClientRect();
+      if (drag) { drag.x1 = e.clientX - r.left; draw(); return; }
       const q = nearest(e.clientX - r.left, e.clientY - r.top);
       const changed = (q && (!hover || hover.s !== q.s || hover.i !== q.i)) || (!q && hover);
       hover = q ? { s: q.s, i: q.i } : null;
@@ -353,6 +459,7 @@
     });
     canvas.addEventListener('mouseleave', () => { hover = null; tip.hidden = true; draw(); });
     canvas.addEventListener('click', (e) => {
+      if (suppressClick) return;
       const r = canvas.getBoundingClientRect();
       const q = nearest(e.clientX - r.left, e.clientY - r.top);
       if (q && o.onPick) { hl = { s: q.s, i: q.i }; draw(); o.onPick(q.s, q.i); }
@@ -387,9 +494,11 @@
       canvas,
       update(next) { o = { ...o, ...next }; if (next && 'highlight' in next) hl = next.highlight; draw(); },
       setHighlight(s, i) { hl = s == null ? null : { s, i }; draw(); },
+      setZoom,
+      zoom: () => (zoomRange ? { ...zoomRange } : null),
       redraw: draw,
       toSVG, toPNG, toCSV,
-      destroy() { if (ro) ro.disconnect(); wrap.remove(); },
+      destroy() { if (ro) ro.disconnect(); if (root.removeEventListener) root.removeEventListener('mouseup', onUp); wrap.remove(); },
     };
   }
 

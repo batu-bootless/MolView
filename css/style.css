@@ -969,6 +969,54 @@ div.calc-job.on { background: color-mix(in srgb, var(--accent) 8%, #fff); }
 .calc-dlg-head h3 { margin: 0; font-size: 15px; }
 .calc-dlg-body { max-height: calc(100vh - 200px); overflow: auto; display: flex; flex-direction: column; gap: 8px; }
 .calc-dlg-body pre { max-height: 50vh; }
+/* Titreşimler ve termokimya */
+.calc-field.wide, .calc-grid2 > .calc-check.wide { grid-column: 1 / -1; }
+.calc-field input[type=search] { height: 30px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--ink-0); padding: 0 8px; font-size: 12.5px; width: 100%; }
+.calc-num { width: 88px; height: 28px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--ink-0); padding: 0 6px; font-size: 12px; font-variant-numeric: tabular-nums; }
+.calc-iso { height: 30px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--ink-0); padding: 0 8px; font: 12px var(--font-mono); width: 100%; }
+.calc-imag { border: 1px solid color-mix(in srgb, var(--warn) 50%, var(--line)); background: color-mix(in srgb, var(--warn) 8%, #fff); color: #713f12; border-radius: var(--radius-sm); padding: 8px 10px; margin: 4px 0 8px; font-size: 12.5px; }
+.calc-imag p { margin: 4px 0 6px; }
+.calc-note.warn { color: #713f12; }
+.calc-vib-ctl { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 4px 0 6px; }
+.calc-vib-ctl .calc-pl-opt { margin-left: 0; }
+.calc-vib-ctl input[type=range] { width: 96px; }
+.calc-modes-wrap { max-height: 300px; overflow: auto; border: 1px solid var(--line); border-radius: var(--radius-sm); background: #fff; }
+.calc-modes { font-size: 12px; }
+.calc-modes thead th { position: sticky; top: 0; background: var(--ink-1); z-index: 1; width: auto; white-space: nowrap; font-size: 11.5px; }
+.calc-modes tbody tr { cursor: pointer; }
+.calc-modes tbody tr:hover { background: var(--ink-3); }
+.calc-modes tbody tr.on { background: color-mix(in srgb, var(--accent) 10%, #fff); }
+.calc-modes tbody tr:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.calc-modes tbody tr.imag td:nth-child(2) { color: var(--bad); font-weight: 600; }
+.calc-modes td.num { position: relative; }
+.calc-bar { position: absolute; left: 4px; top: 50%; height: 6px; width: calc(var(--w) * 0.55); max-width: 55%; transform: translateY(-50%); background: color-mix(in srgb, var(--accent) 22%, transparent); border-radius: 3px; }
+.calc-spec-plot { height: 240px; }
+.calc-table tr.warn td, .calc-table tr.warn th { color: #9a3412; }
+.calc-table tr.total th, .calc-table tr.total td { font-weight: 600; color: var(--text); }
+.calc-thermo-form { display: flex; flex-direction: column; gap: 8px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--ink-1); padding: 8px 10px; }
+.calc-grid3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 10px; align-items: end; }
+.calc-grid3 .calc-num { width: 100%; }
+.calc-inline.wrap { row-gap: 4px; column-gap: 14px; }
+.calc-thermo-tables .calc-table th { width: auto; }
+.calc-thermo-tables h4 { margin: 12px 0 4px; }
+/* Tepkime termokimyası penceresi */
+.calc-rxn-dlg { width: min(860px, calc(100vw - 32px)); }
+.calc-rxn-cols { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 10px; align-items: start; margin-top: 8px; }
+.calc-rxn-arrow { font-size: 22px; color: var(--muted); padding-top: 34px; }
+.calc-rxn-side { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.calc-rxn-side h4 { margin: 0 0 2px; font-size: 12.5px; }
+.calc-rxn-row { display: flex; gap: 6px; align-items: center; min-width: 0; }
+.calc-rxn-row select { flex: 1; min-width: 0; height: 30px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--ink-0); font-size: 12px; }
+.calc-rxn-row .calc-num { width: 62px; }
+.calc-rxn-eq { font: 600 13px var(--font-mono); margin: 10px 0 6px; overflow-wrap: anywhere; }
+.calc-rxn-out { display: flex; flex-direction: column; gap: 6px; margin: 8px 0; }
+.calc-rxn-out .calc-msg { margin: 0; }
+.calc-msg.good { border-color: color-mix(in srgb, var(--good) 40%, var(--line)); background: color-mix(in srgb, var(--good) 7%, #fff); color: #14532d; }
+@media (max-width: 640px) {
+  .calc-rxn-cols { grid-template-columns: minmax(0, 1fr); }
+  .calc-rxn-arrow { padding: 0; text-align: center; transform: rotate(90deg); }
+  .calc-grid3 { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+}
 /* Ortak grafik */
 .plot { position: absolute; inset: 0; }
 .plot canvas { display: block; width: 100%; height: 100%; outline: none; }

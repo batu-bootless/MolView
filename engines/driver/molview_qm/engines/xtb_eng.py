@@ -23,11 +23,10 @@ _NUM = r'[-+]?\d+\.\d*(?:[EeDd][-+]?\d+)?'
 class XtbEngine(Engine):
     name = 'xtb'
     native_opt = True
+    solvent_family = 'tb'
 
     def __init__(self, ctx, level, mol, solvent=None, options=None):
         super().__init__(ctx, level, mol, solvent, options)
-        if self.solvent:
-            raise QMError('E_UNSUP', 'Çözücü modeli bu sürümde yalnızca gaz fazı için hazır')
         self.bin = bin_path('xtb')
         if not self.bin:
             raise QMError('E_ENGINE', 'Yarı-ampirik motor pakette bulunamadı')
@@ -56,6 +55,8 @@ class XtbEngine(Engine):
         cmd = [self.bin, 'm.xyz', *self.mflags, '--chrg', str(self.mol.charge), '--uhf', str(self.mol.spin), *extra]
         if self.level['method'] != 'gfnff':
             cmd += ['--etemp', str(float(self.options.get('etemp', 300.0)))]
+        if self.solv:
+            cmd += ['--' + self.solv['model'], self.solv['engine_name']]
         env = child_env(self.ctx.threads)
         with open(self._p('out.txt'), 'wb') as out:
             p = subprocess.Popen(cmd, cwd=self.dir, stdout=out, stderr=subprocess.STDOUT, env=env)
@@ -138,6 +139,15 @@ class XtbEngine(Engine):
             raise QMError('E_ENGINE', 'İyileştirme çıktısı okunamadı', detail=txt[-800:])
         return converged, np.asarray(final), len(frames)
 
+    def dipole_au(self):
+        txt = self.stdout_text
+        m = re.search(r'molecular dipole:.*?full:\s+(' + _NUM + r')\s+(' + _NUM + r')\s+(' + _NUM + r')', txt, re.S)
+        if not m:
+            m = re.search(r'molecular dipole:.*?q only:\s+(' + _NUM + r')\s+(' + _NUM + r')\s+(' + _NUM + r')', txt, re.S)
+        if not m:
+            return None
+        return np.array([float(m.group(i)) for i in (1, 2, 3)])
+
     def properties(self):
         txt = self.stdout_text
         out = {'energy': {'total_Eh': self.e}}
@@ -149,6 +159,9 @@ class XtbEngine(Engine):
             m = re.search(r'molecular dipole:.*?q only:\s+(' + _NUM + r')\s+(' + _NUM + r')\s+(' + _NUM + r')', txt, re.S)
         if m:
             out['dipole_D'] = [float(m.group(i)) * EBOHR_DEBYE for i in (1, 2, 3)]
+        gs = re.findall(r'::\s+-> Gsolv\s+(' + _NUM + r')\s+Eh', txt)
+        if gs:
+            out['energy']['solv_Eh'] = float(gs[-1])
         g = re.findall(r'HOMO-LUMO gap\s+(' + _NUM + r')\s+eV', txt)
         if g:
             out['orbitals'] = {'gap_eV': float(g[-1])}
