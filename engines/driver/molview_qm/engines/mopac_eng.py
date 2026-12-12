@@ -96,7 +96,7 @@ class MopacEngine(Engine):
 
     def energy_gradient(self, coords, need_grad=True):
         coords = np.asarray(coords, dtype=float).reshape(-1, 3)
-        self._run(['1SCF', 'GRADIENTS'] if need_grad else ['1SCF'], coords)
+        self._run(['1SCF', 'BONDS', 'GRADIENTS'] if need_grad else ['1SCF', 'BONDS'], coords)
         self.coords = coords
         e = self.aux['HEAT_OF_FORMATION:KCAL/MOL'] / KCAL_EH
         g = None
@@ -173,6 +173,10 @@ class MopacEngine(Engine):
         dv = a.get('DIP_VEC:DEBYE')
         if dv is not None and len(dv) == 3:
             out['dipole_D'] = [float(x) for x in dv]
+        bo = _bond_orders(a.get('BOND_ORDERS'), self.natoms)
+        if bo is not None:
+            out['bond_orders'] = {'wiberg': bo[0]}
+            out['valence'] = {'wiberg': bo[1]}
         q = a.get('ATOM_CHARGES')
         if q is not None and len(q) == self.natoms:
             out['charges'] = {'mulliken': [float(x) for x in q]}
@@ -185,6 +189,27 @@ class MopacEngine(Engine):
 
 def _num(s):
     return float(s.replace('D', 'E').replace('d', 'e'))
+
+
+def _bond_orders(vals, n):
+    """Alt üçgen (köşegen dahil) bağ derecesi dizisinden çift listesi ve atom değerlikleri."""
+    if not vals or len(vals) != n * (n + 1) // 2:
+        return None
+    try:
+        v = [float(x) for x in vals]
+    except (TypeError, ValueError):
+        return None
+    pairs, val = [], [0.0] * n
+    k = 0
+    for i in range(n):
+        for j in range(i + 1):
+            if i == j:
+                val[i] = v[k]
+            elif v[k] > 0.1:
+                pairs.append([j, i, round(v[k], 4)])
+            k += 1
+    pairs.sort()
+    return pairs, val
 
 
 def _read_aux(path):
@@ -208,7 +233,8 @@ def _read_aux(path):
             j = i + 1
             vals += rest
             while len(vals) < n and j < len(lines) and not hdr.match(lines[j]) and not kv.match(lines[j]):
-                vals += lines[j].split()
+                if not lines[j].lstrip().startswith('#'):  # açıklama satırı (ör. "# Lower half triangle only")
+                    vals += lines[j].split()
                 j += 1
             try:
                 out[key] = [_num(v) for v in vals[:n]]

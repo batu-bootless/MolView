@@ -5,6 +5,7 @@ Kullanım (motor paketinin Python'uyla, yalıtılmış kipte):
   python -I run.py --capabilities
   python -I run.py --selftest [--full]
   python -I run.py <iş-dizini>/job.json
+  python -I run.py --aux <iş-dizini>/aux-<ad>.json   (bitmiş hesaptan küp vb. ek çıktı)
 Çıkış kodu: 0 başarı, 1 hesap hatası (stdout'ta 'error' olayı), 2 kullanım hatası.
 """
 import json
@@ -51,10 +52,17 @@ def main(argv):
         res = run(full='--full' in argv)
         _print(res)
         return 0 if res['ok'] else 1
-    from molview_qm.job import run_job  # iş yürütücüsü
     out = sys.stdout
     progress.redirect_stdout()  # motorların print çıktısı stderr'e
     try:
+        if argv[0] == '--aux':
+            if len(argv) < 2:
+                sys.stderr.write(__doc__)
+                return 2
+            from molview_qm.aux_job import run_aux
+            run_aux(argv[1])
+            return 0
+        from molview_qm.job import run_job  # iş yürütücüsü
         run_job(argv[0])
         return 0
     except QMError as e:

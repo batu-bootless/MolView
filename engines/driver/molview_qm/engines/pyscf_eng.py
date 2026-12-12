@@ -41,6 +41,7 @@ class PySCFEngine(Engine):
         self.g_disp = None
         self.e_cds = 0.0
         self._smd_desc = None
+        self.field = _field_vector(self.options.get('field'))
 
     # ---- kurulum ----
     def _pmol(self, coords):
@@ -97,8 +98,10 @@ class PySCFEngine(Engine):
             mf = addons.smearing(mf, sigma=s['smearing'] * K_EH, method='fermi')
         if s['soscf'] or newton:
             mf = mf.newton()
-        mf.chkfile = self.ctx.path('chk.h5')
+        mf.chkfile = self.ctx.path(self.options.get('chk_name') or 'chk.h5')
         mf.callback = self._callback
+        if self.field is not None:
+            _apply_field(mf, pmol, self.field)
         return mf
 
     def _attach_solvent(self, mf):
@@ -200,6 +203,8 @@ class PySCFEngine(Engine):
                 grad = np.asarray(g.kernel()).reshape(-1, 3) + self.g_disp
                 if g_cds is not None:
                     grad = grad + g_cds
+                if self.field is not None:
+                    grad = grad + _field_gradient(pmol, self._dm, self.field)
             except MemoryError as e:
                 raise QMError('E_MEM', detail=e) from e
         return self.e_total, grad
@@ -219,7 +224,9 @@ class PySCFEngine(Engine):
         mf = self.mf
         if mf is None:
             return {}
+        from ..props import population as pop
         pmol = mf.mol
+        want = wanted_properties(self.options)
         out = {
             'energy': {'total_Eh': self.e_total, 'scf_Eh': self.e_scf, 'disp_Eh': self.e_disp},
             'nbasis': int(pmol.nao_nr()),
@@ -227,6 +234,7 @@ class PySCFEngine(Engine):
             'reference': {'r': 'R', 'u': 'U', 'ro': 'RO'}[self.ref],
             'scf_cycles': int(getattr(mf, 'cycles', 0) or 0),
         }
+        warnings = []
         summ = getattr(mf, 'scf_summary', {}) or {}
         comp = {k: float(summ[k]) for k in ('nuc', 'e1', 'e2', 'coul', 'exc', 'e_solvent') if k in summ}
         if self._smd_desc:
@@ -236,26 +244,179 @@ class PySCFEngine(Engine):
             out['energy']['components'] = comp
         if 'e_solvent' in summ:
             out['energy']['solv_Eh'] = float(summ['e_solvent']) + float(self.e_cds or 0.0)
+        if self.field is not None:
+            out['field_au'] = self.field.tolist()
         out['orbitals'] = _orbitals(mf)
-        dm = mf.make_rdm1()
-        dmt = dm if np.ndim(dm) == 2 else dm[0] + dm[1]
-        z = pmol.atom_charges()
-        center = np.einsum('i,ix->x', z, pmol.atom_coords()) / z.sum()
-        mu = mf.dip_moment(pmol, dm, unit='Debye', origin=center, verbose=0)
+        s = mf.get_ovlp()
+        dma, dmb = pop.spin_dms(mf)
+        dmt = dma + dmb
+        open_shell = self.ref != 'r'
+        from ..props import multipoles as mp
+        center = mp.charge_center(pmol)
+        mu = mf.dip_moment(pmol, dmt, unit='Debye', origin=center, verbose=0)
         out['dipole_D'] = [float(x) for x in mu]
         out['dipole_origin'] = 'nuclear_charge_center'
-        q, spin = _mulliken(mf, dm)
-        out['charges'] = {'mulliken': q, 'lowdin': _lowdin(pmol, dmt)}
-        if spin is not None:
-            out['spin_density'] = {'mulliken': spin}
+        charges, spins = {}, {}
+        q, sp = pop.mulliken(pmol, s, dma, dmb)
+        charges['mulliken'], spins['mulliken'] = q, sp
+        q, sp = pop.lowdin(pmol, s, dma, dmb)
+        charges['lowdin'], spins['lowdin'] = q, sp
+
+        def guarded(name, fn):
+            try:
+                return fn()
+            except MemoryError:
+                raise
+            except Exception as e:  # noqa: BLE001 — bir analiz başarısızsa diğerleri yine verilir
+                warnings.append({'code': 'W_PROP', 'msg': f'{name} hesaplanamadı', 'detail': str(e)[:200]})
+                return None
+
+        if want & {'hirshfeld', 'cm5'}:
+            qh = guarded('Hirshfeld yükleri', lambda: self.hirshfeld_charges(dmt))
+            if qh is not None:
+                charges['hirshfeld'] = qh
+                if 'cm5' in want:
+                    q5 = guarded('CM5 yükleri', lambda: pop.cm5(pmol, qh))
+                    if q5 is not None:
+                        charges['cm5'] = q5
+        c_nao = None
+        if want & {'npa', 'wiberg'}:
+            c_nao = guarded('Doğal atomik orbitaller', lambda: pop.nao_basis(pmol, dmt, s))
+            if c_nao is not None:
+                qn, spn, pa_n, pb_n = pop.npa(pmol, s, dma, dmb, c_nao)
+                if 'npa' in want:
+                    charges['npa'], spins['npa'] = qn, spn
+                if 'wiberg' in want:
+                    w = pop.wiberg_nao(pmol, pa_n, pb_n)
+                    out.setdefault('bond_orders', {})['wiberg'] = pop.bond_list(w)
+                    out.setdefault('valence', {})['wiberg'] = [float(x) for x in w.sum(1)]
+        if 'iao' in want:
+            r = guarded('IAO yükleri', lambda: pop.iao_charges(mf, s))
+            if r is not None:
+                charges['iao'] = r[0]
+                if r[1] is not None:
+                    spins['iao'] = r[1]
+        if 'mayer' in want:
+            m = pop.mayer(pmol, s, dma, dmb)
+            out.setdefault('bond_orders', {})['mayer'] = pop.bond_list(m)
+            out.setdefault('valence', {})['mayer'] = [float(x) for x in m.sum(1)]
+        esp_want = [k for k in ('mk', 'chelpg', 'resp') if k in want]
+        if esp_want:
+            from ..props import esp as esp_mod
+            mu_au = np.asarray(mf.dip_moment(pmol, dmt, unit='AU', origin=center, verbose=0))
+            r = guarded('ESP yükleri', lambda: esp_mod.esp_charges(
+                pmol, dmt, self.mol.symbols, self.coords, esp_want, center,
+                dipole_constraint=bool(self.options.get('esp_dipole_constraint')), dipole_au=mu_au))
+            if r:
+                for k, v in r.items():
+                    charges[k] = v.pop('charges')
+                out['esp_fit'] = r
+        out['charges'] = {k: [float(x) for x in v] for k, v in charges.items()}
+        if open_shell:
+            out['spin_density'] = {k: [float(x) for x in v] for k, v in spins.items() if v is not None}
+        if 'multipoles' in want:
+            r = guarded('Çok kutuplar', lambda: mp.moments(pmol, dmt, center))
+            if r:
+                out['multipoles'] = r
+        if 'orbital_character' in want:
+            r = guarded('Orbital karakteri', lambda: pop.orbital_character(mf, s))
+            if r:
+                out['orbitals']['character'] = r
+        if 'ibo' in want:
+            r = guarded('Yerelleşmiş bağ orbitalleri', lambda: pop.ibo_analysis(mf, s))
+            if r:
+                out['ibo'] = r
+        if 'volume' in want:
+            from ..props import volume as vol
+            progress.emit('status', msg='Moleküler hacim hesaplanıyor')
+            r = guarded('Moleküler hacim', lambda: vol.molecular_volume(pmol, dmt))
+            if r:
+                out['volume'] = r
         if self.ref == 'u':
             ss, mult = mf.spin_square()
-            s = pmol.spin / 2
-            out['s2'] = {'value': float(ss), 'exact': s * (s + 1), 'mult_eff': float(mult)}
-            if ss - s * (s + 1) > 0.1:
-                out.setdefault('warnings', []).append(
-                    {'code': 'W_SPIN', 'msg': f'Spin kirlenmesi: ⟨S²⟩ = {ss:.3f} (beklenen {s * (s + 1):.3f})'})
+            s_ = pmol.spin / 2
+            out['s2'] = {'value': float(ss), 'exact': s_ * (s_ + 1), 'mult_eff': float(mult)}
+            if ss - s_ * (s_ + 1) > 0.1:
+                warnings.append({'code': 'W_SPIN', 'msg': f'Spin kirlenmesi: ⟨S²⟩ = {ss:.3f} (beklenen {s_ * (s_ + 1):.3f})'})
+        if warnings:
+            out['warnings'] = warnings
         return out
+
+    def hirshfeld_charges(self, dmt=None):
+        from ..props import population as pop
+        mf = self.mf
+        if dmt is None:
+            a, b = pop.spin_dms(mf)
+            dmt = a + b
+        return [float(x) for x in pop.hirshfeld(mf.mol, dmt)]
+
+    def wavefunction(self):
+        from ..props.cubes import Wavefunction
+        return Wavefunction.from_mf(self._base_mf()) if self.mf is not None else None
+
+    def dump_wavefunction(self, name='wfn.h5'):
+        """Son geometrideki orbitalleri ayrı dosyaya yazar (küp üretimi için; chk.h5 sayısal
+        Hessian'da kaydırılmış geometrilerle değişebilir)."""
+        w = self.wavefunction()
+        if w is None:
+            return None
+        try:
+            w.dump(self.ctx.path(name), float(self.e_total or 0.0))
+        except Exception as e:  # noqa: BLE001
+            progress.emit('warn', code='W_WFN', msg='Dalga işlevi dosyası yazılamadı', detail=str(e)[:200])
+            return None
+        return name
+
+    def stability(self, external=True, follow=True, max_iter=5):
+        """SCF kararlılık analizi; kararsızsa daha düşük enerjili çözüme geçer.
+
+        İç kararsızlık: aynı referansta yeni yörünge ile SCF yeniden. Dış kararsızlık R→U: kapalı
+        kabuk çözümü kırık spinli çözüme geçer (follow). U→G kararsızlığı yalnız bildirilir."""
+        if self.mf is None:
+            raise QMError('E_INTERNAL', 'Kararlılık analizinden önce SCF çalışmalı')
+        log = {'initial_Eh': self.e_scf, 'steps': []}
+
+        def internal_loop():
+            for it in range(max_iter):
+                mf = self._base_mf()
+                mo_i, _, ok_i, _ = mf.stability(internal=True, external=False, return_status=True, verbose=0)
+                if ok_i:
+                    return True
+                if not follow:
+                    return False
+                e_old = float(mf.e_tot)
+                dm = mf.make_rdm1(mo_i, mf.mo_occ)
+                self._dm = dm
+                self.energy_gradient(self.coords, need_grad=False)
+                log['steps'].append({'kind': 'internal', 'ref': self.ref.upper(), 'E_before': e_old, 'E_after': self.e_scf})
+            mf = self._base_mf()
+            return bool(mf.stability(internal=True, external=False, return_status=True, verbose=0)[2])
+
+        stable_int = internal_loop()
+        stable_ext = None
+        if external:
+            mf = self._base_mf()
+            if self.ref == 'r':
+                _, mo_e, _, ok_e = mf.stability(internal=False, external=True, return_status=True, verbose=0)
+                stable_ext = bool(ok_e)
+                if not ok_e and follow:
+                    e_old = float(mf.e_tot)
+                    occ = np.asarray(mf.mo_occ)
+                    occ_a = (occ > 0).astype(float)
+                    ca, cb = mo_e
+                    dm_u = np.array([(ca * occ_a) @ ca.T, (cb * occ_a) @ cb.T])
+                    self.ref = 'u'
+                    self._dm = dm_u
+                    self.energy_gradient(self.coords, need_grad=False)
+                    log['steps'].append({'kind': 'external', 'ref': 'R→U', 'E_before': e_old, 'E_after': self.e_scf})
+                    log['switched'] = 'R→U'
+                    stable_int = internal_loop()
+            elif self.ref == 'u':
+                _, _, _, ok_e = mf.stability(internal=False, external=True, return_status=True, verbose=0)
+                stable_ext = bool(ok_e)
+        log.update({'internal_stable': bool(stable_int), 'external_stable': stable_ext,
+                    'final_Eh': self.e_scf, 'reference': self.ref.upper()})
+        return log
 
     def _base_mf(self):
         mf = self.mf
@@ -270,22 +431,39 @@ class PySCFEngine(Engine):
         mu = mf.dip_moment(mf.mol, mf.make_rdm1(), unit='AU', origin=(0.0, 0.0, 0.0), verbose=0)
         return np.asarray(mu, dtype=float)
 
-    def polarizability_au(self):
-        """Statik dipol kutuplanabilirliği (Bohr³), birleşik pertürbasyonlu yanıt denklemiyle."""
+    def _polobj(self):
         if self.mf is None:
-            return None
+            raise QMError('E_INTERNAL', 'Kutuplanabilirlikten önce SCF çalışmalı')
         if self.ref == 'ro':
             raise QMError('E_UNSUP', 'Kutuplanabilirlik RO referansta hesaplanamıyor', hint='U referans seçin')
         mf = self._base_mf()
         if self.ref == 'u':
-            from pyscf.prop.polarizability.uhf import Polarizability
+            from pyscf.prop.polarizability import uhf as mod
         else:
-            from pyscf.prop.polarizability.rhf import Polarizability
-        pol = Polarizability(mf)
+            from pyscf.prop.polarizability import rhf as mod
+        pol = mod.Polarizability(mf)
         pol.stdout = sys.stderr
         pol.verbose = 0
-        pol.max_cycle_cphf = 50
+        pol.max_cycle_cphf = 100
+        pol.conv_tol = 1e-10
+        return mod, pol
+
+    def polarizability_au(self):
+        """Statik dipol kutuplanabilirliği (Bohr³), birleşik pertürbasyonlu yanıt denklemiyle."""
+        if self.mf is None:
+            return None
+        _, pol = self._polobj()
         return np.asarray(pol.polarizability(), dtype=float)
+
+    def polarizability_freq_au(self, omega):
+        """Frekansa bağlı kutuplanabilirlik α(ω) (Bohr³); ω Eh cinsinden."""
+        mod, pol = self._polobj()
+        return np.asarray(mod.polarizability_with_freq(pol, freq=float(omega)), dtype=float)
+
+    def hyperpolarizability_au(self):
+        """Statik birinci hiperkutuplanabilirlik β (au); yalnız HF'de tam (DFT çekirdeği türevsiz)."""
+        _, pol = self._polobj()
+        return np.asarray(pol.hyper_polarizability(), dtype=float)
 
     def analytic_hessian_reason(self):
         """Analitik Hessian kullanılamıyorsa nedeni (Türkçe), kullanılabiliyorsa None."""
@@ -296,6 +474,8 @@ class PySCFEngine(Engine):
             return 'Fermi bulanıklaştırmada analitik Hessian yok'
         if self.solv:
             return 'Örtük çözücülü hesaplarda Hessian, analitik gradyanların sayısal türeviyle alınır'
+        if self.field is not None:
+            return 'Dış elektrik alanında Hessian, analitik gradyanların sayısal türeviyle alınır'
         if lv['method'] == 'dft':
             from pyscf.dft import libxc
             if libxc.is_nlc(xc_name(lv['xc'])) or functional_builtin(lv['xc']) == 'vv10':
@@ -433,31 +613,60 @@ def _orbitals(mf):
     return res
 
 
-def _mulliken(mf, dm):
-    pmol = mf.mol
-    s = mf.get_ovlp()
-    if np.ndim(dm) == 3:
-        pop = np.einsum('ij,ji->i', dm[0] + dm[1], s)
-        spop = np.einsum('ij,ji->i', dm[0] - dm[1], s)
-    else:
-        pop = np.einsum('ij,ji->i', dm, s)
-        spop = None
-    q = pmol.atom_charges().astype(float).copy()
-    spin = np.zeros(pmol.natm)
-    for i, (_, _, p0, p1) in enumerate(pmol.aoslice_by_atom()):
-        q[i] -= pop[p0:p1].sum()
-        if spop is not None:
-            spin[i] = spop[p0:p1].sum()
-    return [float(x) for x in q], ([float(x) for x in spin] if spop is not None else None)
+DEFAULT_PROPERTIES = frozenset({'mulliken', 'lowdin', 'mayer', 'multipoles', 'orbital_character'})
+KNOWN_PROPERTIES = frozenset({'mulliken', 'lowdin', 'hirshfeld', 'cm5', 'npa', 'iao', 'mk', 'chelpg', 'resp',
+                              'mayer', 'wiberg', 'ibo', 'multipoles', 'orbital_character', 'volume', 'cdft',
+                              'cubes'})
 
 
-def _lowdin(pmol, dm):
-    from scipy.linalg import sqrtm
-    s = pmol.intor_symmetric('int1e_ovlp')
-    s12 = np.real(sqrtm(s))
-    pop = np.diag(s12 @ dm @ s12)
-    q = pmol.atom_charges().astype(float).copy()
-    for i, (_, _, p0, p1) in enumerate(pmol.aoslice_by_atom()):
-        q[i] -= pop[p0:p1].sum()
-    return [float(x) for x in q]
+def wanted_properties(options):
+    """Adım seçeneklerindeki 'properties' listesi; verilmemişse ucuz varsayılanlar."""
+    p = (options or {}).get('properties')
+    if p is None:
+        return set(DEFAULT_PROPERTIES)
+    if not isinstance(p, (list, tuple)):
+        raise QMError('E_INPUT', 'Özellik listesi geçersiz')
+    bad = [x for x in p if x not in KNOWN_PROPERTIES]
+    if bad:
+        raise QMError('E_INPUT', f'Bilinmeyen özellik: {bad[0]}')
+    return set(p) | {'mulliken', 'lowdin'}
 
+
+FIELD_MAX_AU = 0.05
+
+
+def _field_vector(f):
+    """Dış elektrik alanı (atomik birim, Eh/(e·a0)); yoksa None."""
+    if f in (None, '', [], (0, 0, 0)):
+        return None
+    try:
+        v = np.asarray(f, dtype=float).reshape(3)
+    except (TypeError, ValueError) as e:
+        raise QMError('E_INPUT', 'Elektrik alanı üç bileşenli olmalı (x, y, z; atomik birim)') from e
+    if not np.all(np.isfinite(v)) or np.linalg.norm(v) > FIELD_MAX_AU:
+        raise QMError('E_INPUT', f'Elektrik alanı en çok {FIELD_MAX_AU} au olabilir')
+    return v if np.any(v) else None
+
+
+def _apply_field(mf, pmol, field):
+    """H' = H − μ·F: elektronlara +F·r, çekirdeklere −Z F·R (kökene göre; köken 0)."""
+    h0 = mf.get_hcore
+    with pmol.with_common_orig((0.0, 0.0, 0.0)):
+        r = pmol.intor_symmetric('int1e_r', comp=3)
+    hf = np.einsum('x,xij->ij', field, r)
+    e_nf = -float(np.einsum('i,ix,x->', pmol.atom_charges(), pmol.atom_coords(), field))
+    mf.get_hcore = lambda mol=None: h0(mol) + hf if mol is not None else h0() + hf
+    mf.energy_nuc = lambda *a, **k: pmol.energy_nuc() + e_nf
+
+
+def _field_gradient(pmol, dm, field):
+    """Alan teriminin gradyana katkısı (gradyan kodu çekirdek Hamiltonyenini molekül
+    integrallerinden kurduğu için ayrıca eklenir): dE/dR_Ax = −Σ_t F_t ∂μ_t/∂R_Ax|_HF."""
+    nao = pmol.nao_nr()
+    irp = pmol.intor('int1e_irp').reshape(3, 3, nao, nao).swapaxes(0, 1)
+    dmt = dm if np.ndim(dm) == 2 else dm[0] + dm[1]
+    g = np.zeros((pmol.natm, 3))
+    for a, (_, _, p0, p1) in enumerate(pmol.aoslice_by_atom()):
+        dmu = pmol.atom_charge(a) * np.eye(3) + 2 * np.einsum('xtuv,uv->xt', irp[:, :, :, p0:p1], dmt[:, p0:p1])
+        g[a] = -dmu @ field
+    return g

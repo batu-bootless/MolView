@@ -65,7 +65,30 @@ def report():
             'raman': bool(versions['pyscf_properties']),
             'ir': True,
         },
+        'properties': _properties(versions, bins),
     }
+
+
+def _properties(versions, bins):
+    """Yöntem ailesine göre istenebilecek elektronik yapı analizleri.
+
+    ab_initio: HF/DFT'de properties listesine yazılabilecek anahtarlar; cubes: küp öğe türleri;
+    polar: kutuplanabilirlik türleri; field: dış elektrik alanının üst sınırı (au)."""
+    out = {'ab_initio': [], 'tb': [], 'nddo': [], 'cubes': [], 'cube_grids': [], 'polar': [], 'field_max_au': None}
+    if versions.get('pyscf'):
+        from .engines.pyscf_eng import FIELD_MAX_AU, KNOWN_PROPERTIES
+        from .props.cubes import SPACING
+        out['ab_initio'] = sorted(KNOWN_PROPERTIES)
+        out['cubes'] = ['homo', 'lumo', 'homo-n', 'lumo+n', 'mo:N', 'a:/b: (açık kabuk)', 'density', 'spin', 'esp',
+                        'esp_mapped']
+        out['cube_grids'] = list(SPACING)
+        out['polar'] = ['alpha', 'alpha_dynamic', 'beta', 'gamma']
+        out['field_max_au'] = FIELD_MAX_AU
+    if versions.get('tblite') or bins.get('xtb'):
+        out['tb'] = ['mulliken', 'wiberg']
+    if bins.get('mopac'):
+        out['nddo'] = ['wiberg']
+    return out
 
 
 def _solvents(versions, bins):

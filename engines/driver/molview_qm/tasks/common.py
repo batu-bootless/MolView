@@ -28,7 +28,7 @@ def solvation_energy(engine, ctx, mol, level, res):
     if e_solv is None or engine.options.get('solvation_energy') is False:
         return
     progress.emit('status', msg='Çözme enerjisi için gaz fazında tek nokta hesaplanıyor')
-    gas = engines.make(ctx, level, mol, None, dict(engine.options))
+    gas = engines.make(ctx, level, mol, None, dict(engine.options, chk_name='gas.h5', properties=[], cubes=None))
     try:
         e_gas, _ = gas.energy_gradient(mol.coords, need_grad=False)
     finally:
@@ -63,6 +63,12 @@ def collect(engine, ctx, mol, level, res, molden=True, gas_reference=True):
             res['orbitals_file'] = name
             files.append({'name': name, 'kind': 'orbitals'})
             progress.emit('file', name=name, kind='orbitals')
+    if level['method'] in AB_INITIO and hasattr(engine, 'dump_wavefunction'):
+        name = engine.dump_wavefunction()
+        if name:
+            res['wavefunction_file'] = name
+            files.append({'name': name, 'kind': 'wavefunction'})
+    extra_properties(engine, ctx, mol, level, res)
     for name, kind in engine.files():
         files.append({'name': name, 'kind': kind})
     if warnings:
@@ -75,3 +81,33 @@ def collect(engine, ctx, mol, level, res, molden=True, gas_reference=True):
         solvation_energy(engine, ctx, mol, level, res)
     ctx.prev_level = level
     return res
+
+
+def extra_properties(engine, ctx, mol, level, res):
+    """Ek analizler: istenen hacim verisi (küpler) ve kavramsal DFT tanımlayıcıları."""
+    opts = engine.options or {}
+    want = set(opts.get('properties') or [])
+    cubes = opts.get('cubes')
+    if (cubes or 'cubes' in want) and level['method'] in AB_INITIO:
+        from ..props import cubes as cube_mod
+        items = cubes or ['homo', 'lumo', 'density', 'esp_mapped']
+        res['cubes'] = cube_mod.generate(engine.wavefunction(), items, opts.get('cube_grid') or 'medium', ctx.path,
+                                         title=f"MolView {res.get('method_label', '')}")
+        for c in res['cubes']:
+            res.setdefault('files', []).append({'name': c['name'], 'kind': 'cube'})
+    if 'cdft' in want:
+        if level['method'] not in AB_INITIO:
+            w = {'code': 'W_CDFT', 'msg': 'Kavramsal DFT tanımlayıcıları yalnız HF ve DFT ile hesaplanır'}
+            res.setdefault('warnings', []).append(w)
+            progress.emit('warn', **w)
+            return
+        from ..props import cdft
+        e0 = (res.get('energy') or {}).get('total_Eh')
+        q0 = (res.get('charges') or {}).get('hirshfeld')
+        if q0 is None:
+            q0 = engine.hirshfeld_charges()
+        r = cdft.descriptors(ctx, level, mol, engine.solvent, opts, e0, q0, res.get('orbitals'))
+        for w in r.pop('warnings', []):
+            res.setdefault('warnings', []).append(w)
+            progress.emit('warn', **w)
+        res['cdft'] = r

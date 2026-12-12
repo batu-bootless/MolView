@@ -112,6 +112,8 @@ class TBLiteEngine(Engine):
         }
         try:
             wbo = np.asarray(r.get('bond-orders'), dtype=float)
+            if wbo.ndim == 3:  # son eksen spin kanalı
+                wbo = wbo.sum(-1)
             n = wbo.shape[0]
             out['bond_orders'] = {'wiberg': [[i, j, round(float(wbo[i, j]), 4)]
                                              for i in range(n) for j in range(i + 1, n) if wbo[i, j] > 0.1]}
