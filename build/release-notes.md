@@ -1,3 +1,17 @@
+## MolView 0.41.0
+
+**Hesap motorları**
+- **Ayarlar › Hesap motorları** bölümünden kuantum kimya hesap motorlarını tek tıkla kurabilirsiniz. Paket Windows, Mac (Apple işlemcili ve Intel) ve Linux için hazır; indirme yaklaşık 180–230 MB, kurulu boyut yaklaşık 1 GB.
+- Kurulum sırasında ilerleme, hız ve kalan süre görünüyor; **Durdur** ile kesilen indirme sonra kaldığı yerden sürüyor.
+- İndirilen paket doğrulanıyor ve kurulum bittiğinde motorlar kısa bir deneme hesabıyla sınanıyor. Yarım kalan kurulum hiçbir zaman "hazır" görünmüyor.
+- Hesaplar tamamen bu bilgisayarda çalışıyor; hiçbir veri internete gönderilmiyor.
+- İnternete bağlı olmayan bilgisayarlar için **Paket dosyasından kur…**: paket dosyasını başka bir bilgisayardan getirip doğrudan kurabilirsiniz.
+- Hesaplarda kullanılacak iş parçacığı sayısı, bellek sınırı, aynı anda çalışacak hesap sayısı ve geçici dosya klasörü aynı bölümden ayarlanıyor.
+- **Kaldır** motorları diskten siliyor; hesap sonuçlarınız yerinde kalıyor.
+
+**Mac'te de "Geometriyi iyileştir"**
+- Hesap motorları kuruluysa molekül kartındaki **Geometriyi iyileştir** Mac'te de çalışıyor.
+
 ## MolView 0.40.1
 
 **Mac'te menüler pencerenin sol üstünde**

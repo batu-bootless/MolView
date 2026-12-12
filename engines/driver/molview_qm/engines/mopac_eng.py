@@ -79,6 +79,9 @@ class MopacEngine(Engine):
         except OSError:
             self.out_text = ''
         self.aux = _read_aux(self._p('w.aux'))
+        if 'PARAMETERS FOR SOME ELEMENTS ARE MISSING' in self.out_text.upper():
+            raise QMError('E_UNSUP', 'Bu yöntem moleküldeki bir elementi kapsamıyor', detail=self.out_text[-1500:],
+                          hint='PM7 ya da PM6 bütün ana grup ve geçiş metallerini kapsar')
         if 'HEAT_OF_FORMATION:KCAL/MOL' not in self.aux:
             tail = self.out_text[-1500:]
             if 'SCF' in tail and ('NOT ACHIEVED' in tail or 'FAILED' in tail.upper()):

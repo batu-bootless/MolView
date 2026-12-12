@@ -158,8 +158,9 @@ def basis_label(b):
         return known[low]
     if low.startswith('def2-'):
         return 'def2-' + b[5:].upper()
-    if low.startswith(('cc-', 'aug-cc-')):
-        return low.replace('cc-pv', 'cc-pV').replace('z', 'Z')
+    if 'cc-pv' in low and low.split('cc-pv', 1)[0] in ('', 'aug-', 'jun-', 'may-'):
+        pre, rest = low.split('cc-pv', 1)
+        return pre + 'cc-pV' + rest.upper()
     if low.startswith('pcsseg-'):
         return 'pcSseg-' + b[7:]
     return b

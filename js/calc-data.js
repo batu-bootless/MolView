@@ -1,0 +1,224 @@
+/*
+ * Hesap ekranı verileri: yöntemler, fonksiyoneller, dispersiyon, temel setler, iş türleri, yakınsama
+ * düzeyleri, hata açıklamaları ve hazır şablonlar.
+ *
+ * Fonksiyonel tablosu sürücüdeki engines/driver/molview_qm/level.py FUNCTIONALS ile aynıdır (izinli
+ * dispersiyonlar parametre kütüphanelerinde gerçekten bulunanlardır; birim testi iki tabloyu karşılaştırır).
+ * Temel set kapsamı ve temel fonksiyon sayıları js/data/basis-table.js'den gelir (motorun kendisinden üretilir).
+ * Yarı-ampirik element kapsamları motorun kendi parametre listesiyle sınanarak çıkarıldı (2026-12-12).
+ */
+(function (root) {
+  'use strict';
+  const M3D = (root.M3D = root.M3D || {});
+
+  const SYMBOLS = ('H He Li Be B C N O F Ne Na Mg Al Si P S Cl Ar K Ca Sc Ti V Cr Mn Fe Co Ni Cu Zn Ga Ge As Se Br Kr '
+    + 'Rb Sr Y Zr Nb Mo Tc Ru Rh Pd Ag Cd In Sn Sb Te I Xe Cs Ba La Ce Pr Nd Pm Sm Eu Gd Tb Dy Ho Er Tm Yb Lu '
+    + 'Hf Ta W Re Os Ir Pt Au Hg Tl Pb Bi Po At Rn').split(' ');
+  const Z = Object.fromEntries(SYMBOLS.map((s, i) => [s, i + 1]));
+  const range = (a, b) => SYMBOLS.slice(a - 1, b);
+  const LANTH = new Set(range(58, 70)); // Ce–Yb: yarı-ampirik yöntemlerde yalnızca nokta yük (sparkle) modeli var
+
+  const NDDO_ALL = SYMBOLS.filter((s) => Z[s] <= 83 || s === 'Rn').filter((s) => !LANTH.has(s));
+  const COVER = {
+    gfnff: SYMBOLS, gfn2: SYMBOLS, gfn1: SYMBOLS,
+    pm7: NDDO_ALL, pm6: NDDO_ALL, 'pm6-d3h4': NDDO_ALL,
+    am1: 'H He Li Be B C N O F Ne Na Mg Al Si P S Cl Ar K Ca Zn Ga Ge As Se Br Kr Rb Sr Mo In Sn Sb Te I Xe Cs Ba Hg Tl Pb Bi'.split(' '),
+    pm3: 'H He Li Be B C N O F Ne Na Mg Al Si P S Cl Ar K Ca Zn Ga Ge As Se Br Kr Rb Sr Cd In Sn Sb Te I Xe Cs Ba Hg Tl Pb Bi'.split(' '),
+    rm1: 'H C N O F P S Cl Br I'.split(' '),
+  };
+
+  /* ---------- Yöntemler ---------- */
+  // family: ff (kuvvet alanı) | tb (sıkı bağlanma) | nddo | ab (HF/DFT)
+  const METHODS = [
+    { key: 'gfnff', label: 'GFN-FF', family: 'ff', group: 'Kuvvet alanı', maxAtoms: 10000, desc: 'Çok hızlı, bütün periyodik tablo; büyük yapılar ve ön iyileştirme' },
+    { key: 'gfn2', label: 'GFN2', family: 'tb', group: 'Yarı-ampirik', maxAtoms: 1000, desc: 'Hızlı ve genel amaçlı; geometri, konformer, bütün periyodik tablo' },
+    { key: 'gfn1', label: 'GFN1', family: 'tb', group: 'Yarı-ampirik', maxAtoms: 1000, desc: 'GFN2\'nin öncülü; bazı metal komplekslerinde daha kararlı' },
+    { key: 'pm7', label: 'PM7', family: 'nddo', group: 'Yarı-ampirik', maxAtoms: 1000, desc: 'Oluşum ısısı; organik ve inorganik yapılar' },
+    { key: 'pm6', label: 'PM6', family: 'nddo', group: 'Yarı-ampirik', maxAtoms: 1000, desc: 'Geniş element kapsamı' },
+    { key: 'pm6-d3h4', label: 'PM6-D3H4', family: 'nddo', group: 'Yarı-ampirik', maxAtoms: 1000, desc: 'Dispersiyon ve hidrojen bağı düzeltmeli PM6; etkileşim enerjileri' },
+    { key: 'am1', label: 'AM1', family: 'nddo', group: 'Yarı-ampirik', maxAtoms: 1000, desc: 'Klasik yöntem; karşılaştırma için' },
+    { key: 'pm3', label: 'PM3', family: 'nddo', group: 'Yarı-ampirik', maxAtoms: 1000, desc: 'Klasik yöntem; karşılaştırma için' },
+    { key: 'rm1', label: 'RM1', family: 'nddo', group: 'Yarı-ampirik', maxAtoms: 1000, desc: 'Organik moleküller (H, C, N, O, F, P, S, Cl, Br, I)' },
+    { key: 'hf', label: 'Hartree–Fock', family: 'ab', group: 'Ab initio', desc: 'Korelasyonsuz başlangıç düzeyi; dispersiyon düzeltmesiyle kullanılabilir' },
+    { key: 'dft', label: 'DFT', family: 'ab', group: 'Ab initio', desc: 'Yoğunluk fonksiyoneli kuramı; doğruluk ve hız dengesi' },
+  ];
+  const METHOD = Object.fromEntries(METHODS.map((m) => [m.key, m]));
+
+  /* ---------- Fonksiyoneller ---------- */
+  const ALL3 = ['none', 'd3zero', 'd3bj', 'd4'];
+  // [anahtar, görünen ad, basamak, izinli dispersiyonlar, gömülü düzeltme]
+  const FUNC_ROWS = [
+    ['svwn', 'SVWN', 'LDA', ['none'], null],
+    ['pbe', 'PBE', 'GGA', ALL3, null],
+    ['blyp', 'BLYP', 'GGA', ALL3, null],
+    ['bp86', 'BP86', 'GGA', ALL3, null],
+    ['pw91', 'PW91', 'GGA', ['none', 'd3bj', 'd4'], null],
+    ['b97-d', 'B97-D', 'GGA', ALL3, null],
+    ['tpss', 'TPSS', 'meta-GGA', ALL3, null],
+    ['m06-l', 'M06-L', 'meta-GGA', ['none', 'd3zero', 'd4'], null],
+    ['scan', 'SCAN', 'meta-GGA', ALL3, null],
+    ['r2scan', 'r²SCAN', 'meta-GGA', ['none', 'd3bj', 'd4'], null],
+    ['b3lyp', 'B3LYP', 'Hibrit', ALL3, null],
+    ['b3pw91', 'B3PW91', 'Hibrit', ALL3, null],
+    ['pbe0', 'PBE0', 'Hibrit', ALL3, null],
+    ['tpssh', 'TPSSh', 'Hibrit', ALL3, null],
+    ['m06', 'M06', 'Hibrit', ['none', 'd3zero', 'd4'], null],
+    ['m06-2x', 'M06-2X', 'Hibrit', ['none', 'd3zero'], null],
+    ['b97-1', 'B97-1', 'Hibrit', ['none', 'd3zero', 'd3bj'], null],
+    ['cam-b3lyp', 'CAM-B3LYP', 'Aralık ayrımlı hibrit', ALL3, null],
+    ['lc-wpbe', 'LC-ωPBE', 'Aralık ayrımlı hibrit', ALL3, null],
+    ['hse06', 'HSE06', 'Aralık ayrımlı hibrit', ALL3, null],
+    ['wb97x', 'ωB97X', 'Aralık ayrımlı hibrit', ['none'], null],
+    ['wb97x-d', 'ωB97X-D', 'Aralık ayrımlı hibrit', ['none'], 'chg'],
+    ['wb97x-d3bj', 'ωB97X-D3(BJ)', 'Aralık ayrımlı hibrit', ['none'], 'd3bj'],
+    ['wb97x-v', 'ωB97X-V', 'Aralık ayrımlı hibrit', ['none'], 'vv10'],
+    ['wb97m-v', 'ωB97M-V', 'Aralık ayrımlı hibrit', ['none'], 'vv10'],
+  ];
+  const FUNCTIONALS = FUNC_ROWS.map(([key, label, rung, disp, builtin]) => ({
+    key, label, rung, disp, builtin,
+    defDisp: builtin ? 'none' : disp.includes('d3bj') ? 'd3bj' : disp.includes('d3zero') ? 'd3zero' : disp.includes('d4') ? 'd4' : 'none',
+  }));
+  const FUNCTIONAL = Object.fromEntries(FUNCTIONALS.map((f) => [f.key, f]));
+  const RUNGS = ['LDA', 'GGA', 'meta-GGA', 'Hibrit', 'Aralık ayrımlı hibrit'];
+  const BUILTIN_NOTE = { chg: 'dispersiyon düzeltmesi fonksiyonelin içinde', d3bj: 'D3(BJ) fonksiyonelin içinde', vv10: 'yerel olmayan VV10 korelasyonu içinde' };
+
+  const DISPERSION = [
+    { key: 'none', label: 'Yok' },
+    { key: 'd3zero', label: 'D3(0)' },
+    { key: 'd3bj', label: 'D3(BJ)' },
+    { key: 'd4', label: 'D4' },
+  ];
+  const DISP_LABEL = Object.fromEntries(DISPERSION.map((d) => [d.key, d.label]));
+
+  /* ---------- Temel setler ---------- */
+  const BASES = [
+    { key: 'sto-3g', label: 'STO-3G', group: 'En küçük', desc: 'Yalnızca hızlı denemeler için' },
+    { key: '3-21g', label: '3-21G', group: 'Pople', desc: 'Küçük, ayrık değerlik' },
+    { key: '6-31g', label: '6-31G', group: 'Pople' },
+    { key: '6-31g(d)', label: '6-31G(d)', group: 'Pople', desc: 'Ağır atomlarda kutuplanma' },
+    { key: '6-31g(d,p)', label: '6-31G(d,p)', group: 'Pople', desc: 'Hidrojende de kutuplanma' },
+    { key: '6-31+g(d,p)', label: '6-31+G(d,p)', group: 'Pople', desc: 'Yayınık fonksiyonlu; anyonlar' },
+    { key: '6-311g(d,p)', label: '6-311G(d,p)', group: 'Pople', desc: 'Üçlü ayrık değerlik' },
+    { key: '6-311+g(2d,p)', label: '6-311+G(2d,p)', group: 'Pople' },
+    { key: '6-311++g(d,p)', label: '6-311++G(d,p)', group: 'Pople' },
+    { key: 'cc-pvdz', label: 'cc-pVDZ', group: 'Korelasyon tutarlı', desc: 'Korelasyonlu yöntemler için' },
+    { key: 'cc-pvtz', label: 'cc-pVTZ', group: 'Korelasyon tutarlı' },
+    { key: 'cc-pvqz', label: 'cc-pVQZ', group: 'Korelasyon tutarlı', desc: 'Çok büyük; küçük moleküller' },
+    { key: 'aug-cc-pvdz', label: 'aug-cc-pVDZ', group: 'Korelasyon tutarlı', desc: 'Yayınık; zayıf etkileşimler, anyonlar' },
+    { key: 'aug-cc-pvtz', label: 'aug-cc-pVTZ', group: 'Korelasyon tutarlı' },
+    { key: 'def2-svp', label: 'def2-SVP', group: 'def2 (bütün periyodik tablo)', desc: 'Hızlı ve güvenilir; iyileştirme için önerilir' },
+    { key: 'def2-svpd', label: 'def2-SVPD', group: 'def2 (bütün periyodik tablo)', desc: 'Yayınık; uyarılmış durumlar, anyonlar' },
+    { key: 'def2-tzvp', label: 'def2-TZVP', group: 'def2 (bütün periyodik tablo)', desc: 'Doğru enerjiler için önerilir' },
+    { key: 'def2-tzvpp', label: 'def2-TZVPP', group: 'def2 (bütün periyodik tablo)' },
+    { key: 'def2-tzvpd', label: 'def2-TZVPD', group: 'def2 (bütün periyodik tablo)' },
+    { key: 'def2-qzvp', label: 'def2-QZVP', group: 'def2 (bütün periyodik tablo)', desc: 'Çok büyük; karşılaştırma hesapları' },
+    { key: 'pcseg-1', label: 'pcseg-1', group: 'Kutuplanma tutarlı', desc: 'DFT için iyileştirilmiş' },
+    { key: 'pcseg-2', label: 'pcseg-2', group: 'Kutuplanma tutarlı' },
+    { key: 'pcsseg-1', label: 'pcSseg-1', group: 'Kutuplanma tutarlı', desc: 'NMR perdeleme hesapları için' },
+    { key: 'pcsseg-2', label: 'pcSseg-2', group: 'Kutuplanma tutarlı' },
+    { key: 'lanl2dz', label: 'LANL2DZ', group: 'Etkin çekirdek potansiyelli', desc: 'Ağır elementlerde çekirdek potansiyeli' },
+  ];
+  const BASIS = Object.fromEntries(BASES.map((b) => [b.key, b]));
+  const table = () => M3D.BASIS_TABLE || {};
+  /** Temel setin kapsamadığı elementler */
+  function basisMissing(basis, symbols) {
+    const row = table()[basis];
+    if (!row) return [];
+    return [...new Set(symbols)].filter((s) => !row[s]);
+  }
+  /** Küresel temel fonksiyon sayısı (bilinmeyen temel setlerde null) */
+  function basisFunctions(basis, symbols) {
+    const row = table()[basis];
+    if (!row) return null;
+    let n = 0;
+    for (const s of symbols) {
+      if (!row[s]) return null;
+      n += row[s][0];
+    }
+    return n;
+  }
+  const basisHasEcp = (basis, symbols) => {
+    const row = table()[basis];
+    return !!row && symbols.some((s) => row[s] && row[s][1]);
+  };
+
+  /** Yöntemin (yarı-ampirik/kuvvet alanı) kapsamadığı elementler */
+  function methodMissing(method, symbols) {
+    const c = COVER[method];
+    if (!c) return [];
+    const set = new Set(c);
+    return [...new Set(symbols)].filter((s) => !set.has(s));
+  }
+
+  /* ---------- İş türleri ve ayarlar ---------- */
+  const JOB_TYPES = [
+    { key: 'sp', label: 'Tek nokta enerji', desc: 'Verilen geometride enerji ve özellikler' },
+    { key: 'opt', label: 'Geometri iyileştirme', desc: 'En düşük enerjili yakın geometriyi bulur' },
+  ];
+  const JOB = Object.fromEntries(JOB_TYPES.map((j) => [j.key, j]));
+  const OPT_CONV = [
+    { key: 'loose', label: 'Gevşek', desc: 'Ön iyileştirme' },
+    { key: 'normal', label: 'Normal', desc: 'Yaygın varsayılan ölçütler' },
+    { key: 'tight', label: 'Sıkı', desc: 'Frekans hesabından önce önerilir' },
+    { key: 'verytight', label: 'Çok sıkı', desc: 'Düz enerji yüzeyleri, küçük moleküller' },
+  ];
+  // Ölçüt değerleri (atom birimleri; enerji Eh, kuvvet Eh/Bohr, adım Bohr) — sürücüdeki optimizer.CRITERIA ile aynı
+  const OPT_CRITERIA = {
+    loose: { grms: 1.7e-3, gmax: 2.5e-3, drms: 6.7e-3, dmax: 1.0e-2 },
+    normal: { grms: 3.0e-4, gmax: 4.5e-4, drms: 1.2e-3, dmax: 1.8e-3 },
+    tight: { grms: 1.0e-5, gmax: 1.5e-5, drms: 4.0e-5, dmax: 6.0e-5 },
+    verytight: { grms: 1.0e-6, gmax: 2.0e-6, drms: 4.0e-6, dmax: 6.0e-6 },
+  };
+  const SCF_CONV = [
+    { key: 'loose', label: 'Gevşek (10⁻⁶)' },
+    { key: 'normal', label: 'Normal (10⁻⁸)' },
+    { key: 'tight', label: 'Sıkı (10⁻¹⁰)' },
+    { key: 'verytight', label: 'Çok sıkı (10⁻¹¹)' },
+  ];
+  const REFERENCES = [
+    { key: 'auto', label: 'Kendiliğinden', desc: 'Kapalı kabukta kısıtlı, açık kabukta kısıtsız' },
+    { key: 'r', label: 'Kısıtlı (R)' },
+    { key: 'u', label: 'Kısıtsız (U)' },
+    { key: 'ro', label: 'Kısıtlı açık kabuk (RO)' },
+  ];
+  const GUESSES = [
+    { key: 'auto', label: 'Kendiliğinden', desc: 'Atom yoğunluklarının toplamı; zincirde önceki adımın sonucu' },
+    { key: 'minao', label: 'Atom yoğunlukları (en küçük temel)' },
+    { key: 'atom', label: 'Atom hesapları' },
+    { key: 'huckel', label: 'Hückel' },
+    { key: 'mix', label: 'HOMO–LUMO karıştırma', desc: 'Açık kabuk tekli ve kırık simetri çözümleri için' },
+  ];
+
+  /* ---------- Hata açıklamaları ---------- */
+  const ERRORS = {
+    E_SCF: { title: 'SCF yakınsamadı', fix: ['Gelişmiş › seviye kaydırma (0,3–0,5) ve ikinci derece SCF\'yi açın', 'Önce daha küçük bir temel setle ya da GFN2 ile iyileştirip sonra deneyin', 'Yük ve çokluğu denetleyin'] },
+    E_OPT: { title: 'İyileştirme yakınsamadı', fix: ['"Sürdür" ile son geometriden devam edin', 'En çok döngü sayısını artırın', 'Önce GFN2 ile ön iyileştirme yapın'] },
+    E_BASIS: { title: 'Temel set bu elementleri içermiyor', fix: ['Bütün periyodik tabloyu kapsayan def2 ailesini seçin (ağır elementlerde çekirdek potansiyeli kendiliğinden eklenir)'] },
+    E_MULT: { title: 'Yük ve çokluk uyumsuz', fix: ['Elektron sayısı tekse çokluk çift (2, 4…), çiftse tek (1, 3…) olmalıdır'] },
+    E_MEM: { title: 'Bellek yetersiz', fix: ['Ayarlar › Hesap motorları\'nda bellek sınırını artırın', 'Daha küçük bir temel set seçin'] },
+    E_DISK: { title: 'Disk alanı yetersiz', fix: ['Eski hesapların klasörlerini silin ya da geçici dosya klasörünü değiştirin'] },
+    E_ENGINE: { title: 'Hesap motoru çalışmadı', fix: ['Ayarlar › Hesap motorları\'ndan motor paketini kurun ya da onarın'] },
+    E_UNSUP: { title: 'Bu seçim desteklenmiyor', fix: ['Başka bir yöntem seçin; PM7, PM6 ve GFN ailesi daha çok elementi kapsar'] },
+    E_INPUT: { title: 'Hesap girdisi geçersiz', fix: ['Kurulum alanlarını denetleyin'] },
+    E_CANCEL: { title: 'Hesap iptal edildi', fix: [] },
+    E_TIMEOUT: { title: 'Süre sınırı aşıldı', fix: ['Süre sınırını artırın ya da daha hızlı bir yöntem seçin'] },
+    E_INTERNAL: { title: 'Beklenmeyen hata', fix: ['Günlük sekmesindeki ayrıntıyı inceleyin'] },
+  };
+
+  /* ---------- Hazır şablonlar ---------- */
+  const TEMPLATES = [
+    { id: 'quick-opt', name: 'Hızlı ön iyileştirme', desc: 'GFN2 · saniyeler', builtin: true, setup: { jobType: 'opt', method: 'gfn2', convergence: 'normal' } },
+    { id: 'std-opt', name: 'Standart iyileştirme', desc: 'B3LYP-D3(BJ)/def2-SVP', builtin: true, setup: { jobType: 'opt', method: 'dft', xc: 'b3lyp', disp: 'd3bj', basis: 'def2-svp', convergence: 'normal' } },
+    { id: 'accurate-sp', name: 'Doğru tek nokta enerji', desc: 'ωB97X-D/def2-TZVP', builtin: true, setup: { jobType: 'sp', method: 'dft', xc: 'wb97x-d', disp: 'none', basis: 'def2-tzvp' } },
+    { id: 'hof', name: 'Oluşum ısısı', desc: 'PM7 · iyileştirme', builtin: true, setup: { jobType: 'opt', method: 'pm7', convergence: 'normal' } },
+    { id: 'large-ff', name: 'Büyük yapı ön temizliği', desc: 'GFN-FF · binlerce atom', builtin: true, setup: { jobType: 'opt', method: 'gfnff', convergence: 'loose' } },
+  ];
+
+  M3D.CalcData = {
+    SYMBOLS, Z, COVER, LANTH,
+    METHODS, METHOD, FUNCTIONALS, FUNCTIONAL, RUNGS, BUILTIN_NOTE, DISPERSION, DISP_LABEL,
+    BASES, BASIS, basisMissing, basisFunctions, basisHasEcp, methodMissing,
+    JOB_TYPES, JOB, OPT_CONV, OPT_CRITERIA, SCF_CONV, REFERENCES, GUESSES, ERRORS, TEMPLATES,
+  };
+  if (typeof module !== 'undefined' && module.exports) module.exports = M3D.CalcData;
+})(typeof window !== 'undefined' ? window : globalThis);

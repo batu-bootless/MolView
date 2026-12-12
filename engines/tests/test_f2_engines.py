@@ -333,6 +333,9 @@ class Jobs(unittest.TestCase):
             ({'molecule': mol(BENZENE), 'steps': [{'type': 'sp', 'level': {
                 'method': 'hf', 'basis': 'sto-3g', 'scf': {'maxcycle': 2, 'retry': False, 'conv': 'verytight'},
                 'guess': 'atom'}}]}, 'E_SCF'),
+            # RM1 demiri kapsamaz (motorun kendi parametre listesi)
+            ({'molecule': mol([['Fe', 0, 0, 0], ['C', 0, 0, 1.8], ['O', 0, 0, 2.95]], mult=1), 'steps': [
+                {'type': 'sp', 'level': {'method': 'rm1'}}]}, 'E_UNSUP'),
         ]
         for job, code in cases:
             rc, ev, res, d, err = run_job(job)
