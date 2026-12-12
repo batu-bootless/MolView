@@ -6,7 +6,6 @@
 Kaynak değerler, aynı geometride bu paketin linux-64 kurulumuyla ölçüldü (2026-12-11);
 PM7 su ΔHf deneysel −57.8 kcal/mol ile de uyumludur.
 """
-import json
 import os
 import re
 import subprocess
@@ -56,12 +55,15 @@ def t_gfn2_xtb():
     with tempfile.TemporaryDirectory() as d:
         with open(os.path.join(d, 'mol.xyz'), 'w', encoding='utf-8') as f:
             f.write(f'{len(WATER)}\n\n' + '\n'.join(f'{e} {x} {y} {z}' for e, x, y, z in WATER) + '\n')
-        r = _run([exe, 'mol.xyz', '--gfn', '2', '--sp', '--json'], d)
-        try:
-            with open(os.path.join(d, 'xtbout.json'), encoding='utf-8') as f:
-                e = float(json.load(f)['total energy'])
-        except (OSError, ValueError, KeyError) as err:
-            raise RuntimeError(f'xtb çıktısı okunamadı: {r.stderr[-500:]}') from err
+        # Enerji ekran çıktısından (12 basamak) okunur: bazı Windows yapıları ayrıntılı çıktı dosyası yazmaz
+        r = _run([exe, 'mol.xyz', '--gfn', '2', '--grad'], d)
+        m = re.findall(r'TOTAL ENERGY\s+(-?\d+\.\d+)\s+Eh', r.stdout or '')
+        if not m:
+            files = ', '.join(sorted(os.listdir(d)))
+            raise RuntimeError(f'xtb çıktısı okunamadı (çıkış {r.returncode}; dosyalar: {files}): {(r.stdout or "")[-300:]} {(r.stderr or "")[-300:]}')
+        e = float(m[-1])
+        if not os.path.isfile(os.path.join(d, 'gradient')):
+            raise RuntimeError(f'xtb gradyan dosyası yazmadı (dosyalar: {", ".join(sorted(os.listdir(d)))})')
     return e, REF['gfn2'], TOL['gfn2']
 
 
