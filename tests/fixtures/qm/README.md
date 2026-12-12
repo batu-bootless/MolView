@@ -1,0 +1,33 @@
+# Kuantum hesap test verileri
+
+## `ext/` — dış programların örnek girdi ve çıktıları
+
+Bu klasördeki dosyalar **cclib** projesinin örnek veri deposundan alınmıştır:
+
+- Kaynak: <https://github.com/cclib/cclib> (`data/` klasörü), commit `f372c13e55322f336d2aef887bf3d1f05d2b920d`
+- Lisans: BSD 3-Clause — metni `ext/LICENSE-cclib-data.txt`
+- Telif: © the cclib development team
+
+Dosyalar değiştirilmeden kopyalanmış, büyük olanlar yalnız gzip ile sıkıştırılmıştır (`.gz`). Testler `zlib.gunzipSync` ile açar.
+
+| Klasör | cclib'deki yeri | İçerik |
+|---|---|---|
+| `ext/g16/` | `data/Gaussian/basicGaussian16/` | girdiler (`.gjf`, `.com`, `.in`) ve çıktılar (`.log`, `.out`) |
+| `ext/fchk/` | `data/FChk/basicGaussian16/` | biçimlendirilmiş ara dosyalar (`.fchk`) |
+| `ext/orca5/` | `data/ORCA/basicORCA5.0/` | diğer kuantum programı çıktıları (`.out`) |
+
+MolView'un okuyucuları (`js/qm-io/*.js`) yalnız bu açık lisanslı örneklerle geliştirildi ve sınandı. Beklenen değerler
+dosya metninden ve cclib 1.8.1'in aynı dosyalardan okuduğu değerlerden alındı; testlerde her değerin yanında yazılıdır.
+
+## `gto/` — orbital dosyaları ve temel fonksiyon değerleri
+
+MolView'un kendi kuantum motoruyla üretildi (`tools/make_gto_fixtures.py`). Her örnek için motorun yazdığı orbital
+dosyası (`.molden.gz`) ve tohumlu rastgele noktalarda motorun kendi değerlendiricisiyle hesaplanmış orbital, yoğunluk
+ve spin değerleri (`.json.gz`; kinetik enerji izi iz(P·T) dahil) vardır. `js/gto.js` bu değerlerle nokta nokta
+karşılaştırılır. Küresel kapalı kabuk örnekleri için motorun ilkel açılımlı dosya yazıcısının çıktısı (`.wfn.gz`) ve
+`water-631gs-5d` için hesap sürücüsünün küp üreticisiyle yazılmış HOMO ve yoğunluk küpleri (`*-homo.cube.gz`,
+`*-density.cube.gz`; aralık 0.5 bohr) de bulunur.
+
+## Diğer dosyalar
+
+`freq_*`, `thermo_fixture.json`, `water-*` vb. MolView'un kendi hesap sürücüsünün çıktılarıdır (F3–F4 testleri).
