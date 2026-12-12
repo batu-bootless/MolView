@@ -20,6 +20,9 @@ const crypto = require('node:crypto');
 const { spawn } = require('node:child_process');
 const { EventEmitter } = require('node:events');
 
+const TRANSIENT = new Set(['EPERM', 'EACCES', 'EBUSY']);
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
 const STATES = ['queued', 'preparing', 'running', 'done', 'error', 'cancelled', 'interrupted'];
 const ACTIVE = new Set(['queued', 'preparing', 'running']);
 const LOG_MAX = 20 * 1024 * 1024;
@@ -105,13 +108,27 @@ class JobQueue extends EventEmitter {
   }
 
   async _readJson(p) {
-    try { return JSON.parse(await fsp.readFile(p, 'utf8')); } catch { return null; }
+    for (let i = 0; ; i++) {
+      try { return JSON.parse(await fsp.readFile(p, 'utf8')); } catch (e) {
+        // Windows: dosya o an yeniden adlandırılıyorsa (virüs tarayıcı, eşzamanlı yazım) kısa süre sonra yeniden dene
+        if (i < 6 && e && TRANSIENT.has(e.code)) { await sleep(10 * (i + 1)); continue; }
+        return null;
+      }
+    }
   }
 
   async _writeJson(p, obj) {
-    const tmp = `${p}.${process.pid}.tmp`;
+    this._tmpSeq = (this._tmpSeq || 0) + 1;
+    const tmp = `${p}.${process.pid}-${this._tmpSeq}.tmp`;
     await fsp.writeFile(tmp, JSON.stringify(obj, null, 1));
-    await fsp.rename(tmp, p);
+    for (let i = 0; ; i++) {
+      try { await fsp.rename(tmp, p); return; } catch (e) {
+        // Windows'ta hedef dosya o an okunuyorsa yeniden adlandırma geçici olarak reddedilir (EPERM/EACCES/EBUSY)
+        if (i < 12 && e && TRANSIENT.has(e.code)) { await sleep(15 * (i + 1)); continue; }
+        await fsp.rm(tmp, { force: true }).catch(() => {});
+        throw e;
+      }
+    }
   }
 
   async _state(id) { return this._readJson(path.join(this.dirOf(id), 'state.json')); }

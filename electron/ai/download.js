@@ -348,6 +348,7 @@ async function downloadParallel(url, dest, opts = {}) {
 
   async function getChunk(i) {
     let attempt = 0;
+    let expired = 0;
     while (done[i] < len(i)) {
       if (inner.signal.aborted) throw stop();
       const start = i * chunkSize + done[i];
@@ -368,7 +369,15 @@ async function downloadParallel(url, dest, opts = {}) {
         }
         if (res.status !== 206) {
           ac.abort();
-          if (useUrl !== url && res.status >= 400 && res.status < 500) { cdnUrl = null; refreshCdn(); continue; } // imzalı adresin süresi doldu
+          // İmzalı adresin süresi doldu: asıl adres yeniden çözülür. Asıl adres de süresi dolmuş adrese yönlendirebilir
+          // (başka bir bağlantı az önce yenilemeyi başlattıysa), bu yüzden yönlendirilmiş yanıtlar da birkaç kez yeniden denenir.
+          const redirected = useUrl !== url || (res.url && res.url !== url);
+          if (redirected && res.status >= 400 && res.status < 500 && res.status !== 404 && expired < 4) {
+            expired++;
+            cdnUrl = null;
+            await refreshCdn();
+            continue;
+          }
           const msg = `Sunucu yanıtı: ${res.status}`;
           throw res.status >= 400 && res.status < 500 && res.status !== 408 && res.status !== 429 ? fatal(msg) : new Error(msg);
         }
