@@ -1,5 +1,5 @@
 /*
- * Hesap sonuçları paneli: Özet · Adımlar · Titreşimler · Termokimya · Günlük.
+ * Hesap sonuçları paneli: Özet · Adımlar · Orbitaller · Yüzeyler · Yükler ve bağlar · Elektrik · Titreşimler · Termokimya · Günlük.
  *
  * Veri: qm.get(id) kaydı {state, job, result, events, files}; süren işte canlı olaylar event() ile eklenir.
  * Veri yoksa sekme görünmez (örn. tek nokta hesabında iyileştirme grafiği yerine SCF grafiği çıkar).
@@ -11,6 +11,7 @@
   const U = () => M3D.QMUnits;
   const D = () => M3D.CalcData;
   const V = () => M3D.CalcVib || (typeof require === 'function' ? require('./calc-vib.js') : null);
+  const E = () => M3D.CalcElec || (typeof require === 'function' ? require('./calc-elec.js') : null);
 
   const STATUS = {
     queued: { label: 'Sırada', cls: 'wait' },
@@ -21,10 +22,10 @@
     cancelled: { label: 'İptal edildi', cls: 'muted' },
     interrupted: { label: 'Yarıda kaldı', cls: 'warn' },
   };
-  const JOB_LABEL = { sp: 'Tek nokta enerji', opt: 'Geometri iyileştirme', optfreq: 'İyileştirme + frekans', freq: 'Frekans' };
+  const JOB_LABEL = { sp: 'Tek nokta enerji', opt: 'Geometri iyileştirme', optfreq: 'İyileştirme + frekans', freq: 'Frekans', polar: 'Kutuplanabilirlik', stable: 'Kararlılık analizi' };
   // Önceden biçimlenmiş metinler (<pre>) sözlükle çevrilmez: dil burada seçilir
   const T = (tr, en) => (M3D.I18N && M3D.I18N.lang === 'en' ? en : tr);
-  const JOB_LABEL_EN = { sp: 'Single-point energy', opt: 'Geometry optimization', optfreq: 'Optimization + frequencies', freq: 'Frequencies' };
+  const JOB_LABEL_EN = { sp: 'Single-point energy', opt: 'Geometry optimization', optfreq: 'Optimization + frequencies', freq: 'Frequencies', polar: 'Polarizability', stable: 'Stability analysis' };
   const KCAL = 627.5094740631;
 
   /* ---------- Saf veri işlevleri ---------- */
@@ -143,7 +144,16 @@
       const [x, y, z] = st.dipole_D;
       out.push({ key: 'dipole', label: 'Dipol momenti', value: Math.hypot(x, y, z), unit: 'D', kind: 'plain', digits: 3, detail: `x ${fmtS(x, 3)} · y ${fmtS(y, 3)} · z ${fmtS(z, 3)}` });
     }
-    if (st.s2 != null && Number.isFinite(st.s2)) out.push({ key: 's2', label: '⟨S²⟩', value: st.s2, kind: 'plain', digits: 4 });
+    const s2 = st.s2 != null && typeof st.s2 === 'object' ? st.s2 : st.s2 != null ? { value: st.s2 } : null;
+    if (s2 && Number.isFinite(s2.value)) {
+      const dev = Number.isFinite(s2.exact) ? s2.value - s2.exact : null;
+      out.push({ key: 's2', label: '⟨S²⟩', value: s2.value, kind: 'plain', digits: 4, detail: Number.isFinite(s2.exact) ? `beklenen ${fmtS(s2.exact, 4)}` : null, warn: dev != null && Math.abs(dev) > 0.1 });
+    }
+    const stabStep = [...((rec.result && rec.result.steps) || [])].reverse().find((x) => x && x.stability);
+    const stab = stabStep && E() ? E().stabilityText(stabStep.stability) : null;
+    if (stab) out.push({ key: 'stab', label: 'SCF kararlılığı', value: stab.switched ? 'geçildi' : stab.ok ? 'kararlı' : 'kararsız', kind: 'text', detail: stab.msg, warn: !stab.ok });
+    const pz = [...((rec.result && rec.result.steps) || [])].reverse().find((x) => x && x.polarizability && x.polarizability.alpha);
+    if (pz) out.push({ key: 'alpha', label: 'Ortalama kutuplanabilirlik ⟨α⟩', value: pz.polarizability.alpha.iso_au, unit: 'au', kind: 'plain', digits: 3, detail: `${fmtS(pz.polarizability.alpha.iso_ang3, 4)} Å³` });
     const fq = stepOf(rec.result, 'freq');
     if (fq && fq.ok !== false && Array.isArray(fq.freqs_cm)) {
       const th = fq.thermo || null;
@@ -313,6 +323,10 @@
     const TABS = [
       { key: 'summary', label: 'Özet' },
       { key: 'steps', label: 'Adımlar' },
+      { key: 'orb', label: 'Orbitaller' },
+      { key: 'surf', label: 'Yüzeyler' },
+      { key: 'charges', label: 'Yükler ve bağlar' },
+      { key: 'elec', label: 'Elektrik' },
       { key: 'vib', label: 'Titreşimler' },
       { key: 'thermo', label: 'Termokimya' },
       { key: 'log', label: 'Günlük' },
@@ -321,6 +335,7 @@
     const tabState = new Map();
     let extraPlots = [];
     let fdCache = null;
+    let edCache = null;
 
     function hasSteps() {
       return !!(rec && (extractOpt(rec.events, rec.result, rec.job) || extractScf(rec.events)));
@@ -333,8 +348,20 @@
       fdCache = { id, result: rec.result, fd };
       return fd;
     }
+    function elecData() {
+      if (!rec || !rec.result || !E()) return null;
+      const id = rec.state && rec.state.id;
+      if (edCache && edCache.id === id && edCache.result === rec.result) return edCache.ed;
+      const ed = E().extractElec(rec);
+      edCache = { id, result: rec.result, ed };
+      return ed;
+    }
     function available(t) {
       if (t.key === 'steps') return hasSteps();
+      if (t.key === 'orb') { const ed = elecData(); return !!(ed && ed.hasOrbitals); }
+      if (t.key === 'surf') { const ed = elecData(); return !!(ed && ed.abinit && (ed.wavefunction || ed.cubes.length)); }
+      if (t.key === 'charges') { const ed = elecData(); return !!(ed && ed.hasCharges); }
+      if (t.key === 'elec') { const ed = elecData(); return !!(ed && ed.hasElectric); }
       if (t.key === 'vib' || t.key === 'thermo') return !!freqData();
       return true;
     }
@@ -432,7 +459,7 @@
         const t = h('table', { class: 'calc-table' });
         const tb = h('tbody');
         for (const r of rows) {
-          const val = r.kind === 'energy' ? energyCell(r.value) : U().fmt(r.value, r.digits || 4);
+          const val = r.kind === 'energy' ? energyCell(r.value) : r.kind === 'text' ? String(r.value) : U().fmt(r.value, r.digits ?? 4);
           const u = r.kind === 'energy' ? (unit === 'Eh' ? 'Eₕ' : unit) : r.unit || '';
           tb.append(h('tr', { 'data-key': r.key, class: r.warn ? 'warn' : null }, h('th', { text: r.label }), h('td', { class: 'num' }, val, ' ', h('span', { class: 'unit', text: u }), r.detail ? h('div', { class: 'calc-detail muted', text: r.detail }) : null)));
         }
@@ -641,6 +668,36 @@
       };
     }
 
+    function elecEnv() {
+      const id = rec.state.id;
+      if (!tabState.has(id)) tabState.set(id, {});
+      const st = tabState.get(id);
+      st.auxCubes = st.auxCubes || [];
+      st.cubeCache = st.cubeCache || new Map();
+      // Hacim verisi önbelleği yalnız gösterilen hesapta tutulur (bellek)
+      for (const [k, v] of tabState) if (k !== id && v.cubeCache && v.cubeCache.size) v.cubeCache.clear();
+      const base = String(rec.state.title || rec.state.formula || 'hesap').replace(/[^\p{L}\p{N}_-]+/gu, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'hesap';
+      return {
+        h, rec, ed: elecData(), st, unit, base, auxCubes: st.auxCubes, cache: st.cubeCache,
+        scene: ctx.scene || null, toast: ctx.toast || null,
+        saveOutput: ctx.saveOutput, onAction: ctx.onAction, rerender: render,
+        svgToPNG: ctx.svgToPNG || null,
+        reportOrbital: ctx.reportOrbital ? (item, iso) => ctx.reportOrbital(rec, item, iso) : null,
+        cubes: ctx.qm && ctx.qm.cubes ? (req) => ctx.qm.cubes(id, req) : null,
+        cancelCubes: ctx.qm && ctx.qm.cancelCubes ? () => ctx.qm.cancelCubes(id) : null,
+        readCube: ctx.qm ? (name) => ctx.qm.readFile(id, name, { maxBytes: 400 * 1024 * 1024 }) : null,
+      };
+    }
+    function renderElecTab(kind) {
+      const box = h('div', { class: `calc-elec-tab calc-${kind}-tab` });
+      const env = elecEnv();
+      if (kind === 'orb') E().renderOrbitals(box, env);
+      else if (kind === 'surf') E().renderSurfaces(box, env);
+      else if (kind === 'charges') E().renderCharges(box, env);
+      else E().renderElectric(box, env);
+      return box;
+    }
+
     function renderVibTab() {
       const box = h('div', { class: 'calc-vib-tab' });
       V().renderVib(box, vibEnv());
@@ -664,6 +721,7 @@
       if (!rec) { body.append(empty); return; }
       if (tab === 'summary') body.append(renderSummary());
       else if (tab === 'steps') body.append(renderSteps());
+      else if (tab === 'orb' || tab === 'surf' || tab === 'charges' || tab === 'elec') body.append(renderElecTab(tab));
       else if (tab === 'vib') body.append(renderVibTab());
       else if (tab === 'thermo') body.append(renderThermoTab());
       else if (tab === 'log') { body.append(renderLog()); loadLog(false); }
@@ -701,8 +759,12 @@
         const same = rec && r && rec.state && r.state && rec.state.id === r.state.id;
         rec = r || null;
         if (!same) {
-          frame = null; logText = ''; fdCache = null;
+          frame = null; logText = ''; fdCache = null; edCache = null;
           if (ctx.vib) ctx.vib.stop();
+          if (ctx.scene) ctx.scene.clear();
+          // Bu hesabın daha önce açık bırakılmış katmanları (yüzeyler, yük etiketleri) geri getirilir
+          const st0 = r && r.state ? tabState.get(r.state.id) : null;
+          if (st0 && st0.elec && E() && r.result) E().syncScene(elecEnv());
           if (!keepTab) tab = r && r.state && r.state.status === 'error' ? 'summary' : tab;
         }
         render();
@@ -716,6 +778,34 @@
         const hadSteps = tabs.querySelector('[data-tab="steps"]');
         if (!hadSteps && (ev.ev === 'opt' || ev.ev === 'scf')) { renderTabs(); }
         if (tab === 'steps' || (ev.ev === 'warn' && tab === 'summary')) schedule();
+      },
+      /** Yardımcı işin (küp üretimi) ilerlemesi. */
+      auxEvent(id, ev) {
+        if (!rec || rec.state.id !== id || !ev) return;
+        const st = tabState.get(id);
+        const es = st && st.elec;
+        if (!es) return;
+        if (ev.ev === 'cube' && ev.total) es.surf.progress = T(`Hacim verisi hesaplanıyor: ${Math.round((100 * ev.done) / ev.total)} %`, `Computing volume data: ${Math.round((100 * ev.done) / ev.total)} %`);
+        else if (ev.ev === 'status' && ev.msg) es.surf.progress = ev.msg;
+        else if (ev.ev === 'file' && ev.name) es.surf.progress = T(`Yazıldı: ${ev.name}`, `Written: ${ev.name}`);
+        const el0 = body.querySelector('.calc-aux-progress');
+        if (el0) el0.textContent = es.surf.progress;
+      },
+      /** Elektronik yapı sekmesi durumu (testler ve Mol için). */
+      elecState: () => (rec && rec.state && tabState.get(rec.state.id) ? tabState.get(rec.state.id).elec || null : null),
+      elecData: () => elecData(),
+      /** Orbitaller sekmesini açıp bir orbitali seçer (Mol: orbital_goster). */
+      async showOrbital(item) {
+        const ed = elecData();
+        if (!ed || !ed.hasOrbitals) return { ok: false, reason: 'no-orbitals' };
+        const at = E().indexOfItem(ed.sets, item);
+        if (!at) return { ok: false, reason: 'unknown-orbital' };
+        tab = 'orb';
+        render();
+        const env = elecEnv();
+        await E().selectOrbital(env, item);
+        const es = E().elecState(env);
+        return { ok: true, surface: !!(es.surf.shown.get(M3D.Cube.nameFromItem(item)) || {}).visible, error: es.surf.error || null, eV: at.set.eps[at.i], occ: at.set.occ[at.i] };
       },
       /** Durum satırı değişti (kuyruk olayı). */
       state(row) {

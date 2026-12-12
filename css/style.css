@@ -998,6 +998,57 @@ div.calc-job.on { background: color-mix(in srgb, var(--accent) 8%, #fff); }
 .calc-grid3 .calc-num { width: 100%; }
 .calc-inline.wrap { row-gap: 4px; column-gap: 14px; }
 .calc-thermo-tables .calc-table th { width: auto; }
+
+/* Hesap › elektronik yapı sekmeleri (Orbitaller, Yüzeyler, Yükler ve bağlar, Elektrik) */
+.calc-elec-tab { font-size: 12.5px; }
+.calc-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 6px 0; }
+.calc-row > .calc-unit, .calc-surf-ctl > .calc-unit { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.calc-input { min-width: 0; padding: 4px 6px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--ink-0); font: inherit; font-size: 12px; }
+.calc-input.short { width: 7.5em; }
+.calc-num { width: 6.5em; padding: 3px 5px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--ink-0); font: inherit; font-size: 12px; font-variant-numeric: tabular-nums; }
+.calc-scroll { max-width: 100%; overflow-x: auto; }
+.calc-scroll .calc-table th { width: auto; white-space: nowrap; }
+.calc-details { margin: 6px 0; }
+.calc-details > summary { cursor: pointer; color: var(--muted); font-size: 12px; }
+.calc-details[open] > summary { margin-bottom: 4px; }
+.calc-big { margin: 4px 0 8px; font-size: 13px; }
+.calc-big b { font-size: 18px; font-variant-numeric: tabular-nums; }
+.calc-mp th { width: 30%; font-family: var(--font-mono); font-size: 11.5px; }
+
+.calc-levels-wrap { border: 1px solid var(--line); border-radius: var(--radius-sm); background: #fff; padding: 4px; overflow-x: auto; }
+.calc-levels-svg svg { display: block; width: 100%; max-width: 420px; height: auto; margin: 0 auto; }
+.calc-levels-svg .lvl { cursor: pointer; }
+.calc-levels-svg .lvl:hover line { stroke-width: 3.4; }
+.calc-levels-svg .lvl:focus-visible { outline: 2px solid var(--accent); }
+.calc-orb-table th { width: auto; white-space: nowrap; }
+.calc-orb-table tr.fr th { color: var(--text); font-weight: 600; }
+.calc-orb-table tr.sel :is(th, td) { background: color-mix(in srgb, var(--accent) 9%, #fff); }
+.calc-orb-table td.muted { font-size: 11.5px; }
+
+.calc-cube-choices { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 4px 0; }
+.calc-aux-progress { font-variant-numeric: tabular-nums; }
+.calc-surf-list { display: grid; gap: 6px; margin: 6px 0; }
+.calc-surf-row { border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 6px 8px; background: var(--ink-0); display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.calc-surf-range { font-size: 11px; font-variant-numeric: tabular-nums; }
+.calc-surf-ctl { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.calc-surf-ctl input[type=range] { width: 110px; }
+.calc-surf-ctl input[type=color] { width: 28px; height: 22px; padding: 0; border: 1px solid var(--line); border-radius: 4px; background: none; }
+
+.calc-esp-legend { margin: 6px 0 10px; }
+.calc-esp-bar { height: 12px; border-radius: 3px; border: 1px solid var(--line); background: linear-gradient(90deg, #ff0000 0%, #ffffff 50%, #0000ff 100%); }
+.calc-esp-ticks { display: flex; justify-content: space-between; font-size: 10.5px; color: var(--muted); font-variant-numeric: tabular-nums; margin-top: 2px; }
+.calc-q-legend { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; margin: 4px 0 8px; }
+.calc-q-bar { flex: 1; max-width: 220px; height: 10px; border-radius: 3px; border: 1px solid var(--line); background: linear-gradient(90deg, #dc2626 0%, #e5e7eb 50%, #2563eb 100%); }
+.calc-q-table th { width: auto; white-space: nowrap; }
+.calc-q-table tr.sum :is(th, td) { font-weight: 600; color: var(--text); border-top: 1px solid var(--muted); }
+
+.calc-arith, .calc-contour-panel { border-top: 1px solid var(--line); margin-top: 10px; padding-top: 4px; }
+.calc-contour { border: 1px solid var(--line); border-radius: var(--radius-sm); background: #fff; overflow: auto; margin: 6px 0; }
+.calc-contour svg { display: block; width: 100%; max-width: 480px; height: auto; margin: 0 auto; }
+
+.calc-props .calc-propgroup { border: 0; padding: 0; margin: 0 0 8px; display: flex; flex-wrap: wrap; gap: 4px 14px; }
+.calc-props .calc-propgroup > legend { font-size: 11.5px; color: var(--muted); font-weight: 600; padding: 0; margin-bottom: 4px; }
+.calc-props .calc-field { margin-top: 6px; }
 .calc-thermo-tables h4 { margin: 12px 0 4px; }
 /* Tepkime termokimyası penceresi */
 .calc-rxn-dlg { width: min(860px, calc(100vw - 32px)); }

@@ -55,6 +55,8 @@
       temperature: 298.15, pressure: 1, qrrho: false, qrrhoEnthalpy: false, freq0: 100,
       raman: false, freqScale: 1, zpeScale: null, symmetryNumber: null, hessian: 'auto',
       isotopes: '',
+      props: ['mayer', 'multipoles', 'orbital_character'], cubes: false, cubeGrid: 'medium', espDipole: false, field: '',
+      polarBeta: false, polarGamma: false, polarWaves: '', stableExternal: true, stableFollow: true,
     };
   }
 
@@ -306,6 +308,7 @@
       }
     }
     if (hasFreq(model.jobType)) validateFreq(model, { errors, warnings, natoms, syms, nbf: res.nbf });
+    validateElec(model, { errors, warnings, natoms, nbf: res.nbf, shell: res.shell });
     validateSolvent(model, { errors, warnings });
 
     // Çakışan atomlar (büyük yapılarda ızgara ile)
@@ -335,6 +338,30 @@
     if (numeric && natoms > NUM_HESS_WARN) warnings.push({ code: 'W_SIZE', msg: `Sayısal Hessian ${natoms} atomda ${6 * natoms} gradyan hesabı gerektirir; uzun sürebilir` });
     if (model.jobType === 'freq') warnings.push({ code: 'W_FREQ_GEOM', msg: 'Frekanslar ancak aynı yöntemle iyileştirilmiş geometride anlamlıdır; emin değilseniz İyileştirme + frekans seçin' });
     if (model.jobType === 'optfreq' && (model.convergence === 'loose')) warnings.push({ code: 'W_CONV', msg: 'Frekans öncesi gevşek ölçüt düşük frekansları bozabilir; Sıkı önerilir' });
+  }
+
+  function validateElec(model, { errors, warnings, natoms, nbf, shell }) {
+    const job = D().JOB[model.jobType];
+    const ab = isAb(model.method);
+    if (job && job.abOnly && !ab) errors.push({ code: 'E_UNSUP', msg: `${job.label} yalnız HF ve DFT ile yapılır`, fix: { method: 'dft' } });
+    if (model.jobType === 'polar') {
+      if (ab && model.ref === 'ro') errors.push({ code: 'E_UNSUP', msg: 'Kutuplanabilirlik RO referansta hesaplanamıyor', fix: { ref: 'u' } });
+      const w = parseWavelengths(model.polarWaves);
+      for (const e of w.errors) errors.push({ code: 'E_INPUT', msg: `Dalga boyları: ${e}` });
+      if ((model.polarGamma || (model.polarBeta && model.method !== 'hf')) && nbf != null && nbf > RAMAN_NBF_WARN) warnings.push({ code: 'W_SIZE', msg: `Hiperkutuplanabilirlik sonlu alanla altı ek yanıt hesabı gerektirir; ${nbf} temel fonksiyonla uzun sürebilir` });
+      if (String(model.field || '').trim()) warnings.push({ code: 'W_FIELD', msg: 'Kutuplanabilirlik hesabında dış alan kullanılmaz' });
+    }
+    if (model.jobType === 'stable' && shell === 'open' && model.ref === 'ro') warnings.push({ code: 'W_STAB', msg: 'RO referansta yalnız iç kararlılık sınanır' });
+    if (!ab) return;
+    const f = parseField(model.field);
+    if (f.error) errors.push({ code: 'E_INPUT', msg: f.error });
+    else if (f.vec && hasFreq(model.jobType) && model.hessian === 'analytic') errors.push({ code: 'E_UNSUP', msg: 'Dış elektrik alanında Hessian, analitik gradyanların sayısal türeviyle alınır', fix: { hessian: 'auto' } });
+    else if (f.vec && hasFreq(model.jobType)) warnings.push({ code: 'W_FIELD', msg: 'Dış alanlı frekanslar alanda yönlenmiş molekül içindir; öteleme ve dönme ayrımı bozulabilir' });
+    const props = Array.isArray(model.props) ? model.props : [];
+    if (props.some((k) => !D().PROPERTY[k])) errors.push({ code: 'E_INPUT', msg: 'Bilinmeyen özellik seçimi', fix: { props: D().DEFAULT_PROPERTIES.slice() } });
+    if (props.includes('cdft') && natoms > 1) warnings.push({ code: 'W_CDFT', msg: 'Kavramsal DFT, N+1 ve N−1 elektronlu iki ek SCF hesabı yapar' });
+    if ((props.includes('mk') || props.includes('chelpg') || props.includes('resp')) && natoms > 200) warnings.push({ code: 'W_SIZE', msg: 'ESP uydurma büyük yapılarda çok sayıda ızgara noktası gerektirir' });
+    if (model.cubes && natoms > 150) warnings.push({ code: 'W_SIZE', msg: 'Büyük yapılarda hacim verisi dosyaları yüzlerce MB olabilir; kaba ızgara önerilir' });
   }
 
   function validateSolvent(model, { errors, warnings }) {
@@ -603,7 +630,68 @@
       }
     }
     if (family(model.method) === 'tb') o.etemp = clampNum(model.etemp, 0, 50000, 300);
+    if (type === 'polar') {
+      if (model.polarBeta) o.beta = true;
+      if (model.polarGamma) o.gamma = true;
+      const w = parseWavelengths(model.polarWaves);
+      if (!w.errors.length && w.list.length) o.wavelengths_nm = w.list;
+    }
+    if (type === 'stable') {
+      if (model.stableExternal === false) o.external = false;
+      if (model.stableFollow === false) o.follow = false;
+    }
+    // Ek özellikler ve dış alan zincirin son adımında (son geometride) hesaplanır
+    if (isAb(model.method) && type === jobSteps(model.jobType).slice(-1)[0]) {
+      const props = propsOf(model);
+      if (props) o.properties = props;
+      if (model.cubes) { o.cubes = ['homo', 'lumo', 'density', 'esp_mapped']; o.cube_grid = D().CUBE_GRIDS.some((g) => g.key === model.cubeGrid) ? model.cubeGrid : 'medium'; }
+      if (model.espDipole && props && (props.includes('mk') || props.includes('chelpg') || props.includes('resp'))) o.esp_dipole_constraint = true;
+    }
+    if (isAb(model.method) && type !== 'polar') {
+      const f = parseField(model.field);
+      if (!f.error && f.vec) o.field = f.vec;
+    }
     return o;
+  }
+
+  /** Seçili ek özellikler (sürücü sırası); varsayılanla aynıysa null (sürücü varsayılanı). */
+  function propsOf(model) {
+    const known = D().PROPERTIES.map((p) => p.key);
+    const sel = Array.isArray(model.props) ? known.filter((k) => model.props.includes(k)) : D().DEFAULT_PROPERTIES.slice();
+    const def = D().DEFAULT_PROPERTIES;
+    if (sel.length === def.length && def.every((k) => sel.includes(k))) return null;
+    return sel;
+  }
+
+  /** "x, y, z" (au) → [x, y, z]; boş → null. Büyüklük en çok 0,05 au. */
+  const FIELD_MAX_AU = 0.05;
+  function parseField(text) {
+    const t = String(text ?? '').trim();
+    if (!t) return { vec: null };
+    // "0.001, 0, 0" · "0,001 0 0" · "0.001;0;0" · "0.001,0,0"
+    let toks = t.split(/\s*;\s*|\s+/).filter(Boolean).map((x) => x.replace(/,$/, ''));
+    if (toks.length === 1) toks = t.split(',');
+    const parts = toks.map((x) => Number(x.trim().replace(',', '.')));
+    if (parts.length !== 3 || parts.some((x) => !Number.isFinite(x))) return { error: 'Dış elektrik alanı üç sayı olmalıdır: x, y, z (au)' };
+    const n = Math.hypot(...parts);
+    if (n > FIELD_MAX_AU + 1e-12) return { error: `Dış elektrik alanının büyüklüğü en çok ${String(FIELD_MAX_AU).replace('.', ',')} au olabilir (girilen ${n.toFixed(4).replace('.', ',')} au)` };
+    return { vec: n > 0 ? parts : null, norm: n };
+  }
+
+  /** Dalga boyu listesi (nm): "1064, 532" → [1064, 532]; en çok 12 değer, 100–100000 nm. */
+  function parseWavelengths(text) {
+    const t = String(text ?? '').trim();
+    if (!t) return { list: [], errors: [] };
+    const errors = [];
+    const list = [];
+    for (const tok of t.split(/[;,\s]+/).filter(Boolean)) {
+      const v = Number(tok);
+      if (!Number.isFinite(v)) errors.push(`"${tok}" sayı değil`);
+      else if (v < 100 || v > 100000) errors.push(`${tok} nm aralık dışında (100–100 000 nm)`);
+      else if (!list.includes(v)) list.push(v);
+    }
+    if (list.length > 12) errors.push('En çok 12 dalga boyu girilebilir');
+    return { list, errors };
   }
 
   /** qm.submit'e giden iş tanımı. Zincirde sonraki adımlar önceki adımın düzeyini ('@prev') ve son geometrisini kullanır. */
@@ -638,7 +726,8 @@
 
   /* ---------- Şablonlar ---------- */
   const SETUP_KEYS = ['jobType', 'method', 'xc', 'disp', 'basis', 'ref', 'convergence', 'maxcycles', 'scf', 'grid', 'df', 'guess', 'etemp', 'forces',
-    'solvent', 'temperature', 'pressure', 'qrrho', 'qrrhoEnthalpy', 'freq0', 'raman', 'freqScale', 'zpeScale', 'symmetryNumber', 'hessian'];
+    'solvent', 'temperature', 'pressure', 'qrrho', 'qrrhoEnthalpy', 'freq0', 'raman', 'freqScale', 'zpeScale', 'symmetryNumber', 'hessian',
+    'props', 'cubes', 'cubeGrid', 'espDipole', 'field', 'polarBeta', 'polarGamma', 'polarWaves', 'stableExternal', 'stableFollow'];
   const OBJ_KEYS = new Set(['scf', 'solvent']);
 
   /** Şablona yazılacak alanlar (yük, çokluk ve molekül şablona girmez). */
@@ -646,7 +735,7 @@
     const out = {};
     for (const k of SETUP_KEYS) {
       if (model[k] === undefined) continue;
-      out[k] = OBJ_KEYS.has(k) && model[k] ? { ...model[k] } : model[k];
+      out[k] = OBJ_KEYS.has(k) && model[k] ? { ...model[k] } : Array.isArray(model[k]) ? model[k].slice() : model[k];
     }
     return out;
   }
@@ -659,7 +748,7 @@
     for (const k of SETUP_KEYS) {
       if (k === 'scf') next.scf = { ...def.scf, ...(s.scf || {}) };
       else if (k === 'solvent') next.solvent = { ...def.solvent, ...(s.solvent || {}) };
-      else next[k] = s[k] !== undefined ? s[k] : def[k];
+      else next[k] = s[k] !== undefined ? (Array.isArray(s[k]) ? s[k].slice() : s[k]) : Array.isArray(def[k]) ? def[k].slice() : def[k];
     }
     if (next.method === 'dft' && D().FUNCTIONAL[next.xc] && !allowedDisp(next).includes(next.disp)) next.disp = D().FUNCTIONAL[next.xc].defDisp;
     return next;
@@ -700,6 +789,11 @@
     if (Number.isFinite(s.zpeScale) || s.zpeScale === null) setup.zpeScale = s.zpeScale === null ? null : clampNum(s.zpeScale, 0.5, 1.5, 1);
     if (Number.isInteger(s.symmetryNumber) || s.symmetryNumber === null) setup.symmetryNumber = s.symmetryNumber === null ? null : clampInt(s.symmetryNumber, 1, 120, 1);
     if (d.HESSIANS.some((x) => x.key === s.hessian)) setup.hessian = s.hessian;
+    if (Array.isArray(s.props)) setup.props = d.PROPERTIES.map((p) => p.key).filter((k) => s.props.includes(k));
+    for (const k of ['cubes', 'espDipole', 'polarBeta', 'polarGamma', 'stableExternal', 'stableFollow']) if (typeof s[k] === 'boolean') setup[k] = s[k];
+    if (d.CUBE_GRIDS.some((g) => g.key === s.cubeGrid)) setup.cubeGrid = s.cubeGrid;
+    if (typeof s.field === 'string' && s.field.length < 80 && !parseField(s.field).error) setup.field = s.field;
+    if (typeof s.polarWaves === 'string' && s.polarWaves.length < 200 && !parseWavelengths(s.polarWaves).errors.length) setup.polarWaves = s.polarWaves;
     if (s.scf && typeof s.scf === 'object') {
       setup.scf = {
         conv: d.SCF_CONV.some((c) => c.key === s.scf.conv) ? s.scf.conv : 'normal',
@@ -724,7 +818,7 @@
     defaultModel, fromAtoms, electrons, formula, methodLabel, basisLabel, allowedDisp, validate, estimate, estimateText,
     calibrate, optCycles, buildSpec, levelOf, optionsOf, pickSetup, applyTemplate, cleanUserTemplate, templateDesc, isAb, family,
     NBF_WARN, NBF_MAX, CAL, STARTUP_S, useDf, jobSteps, hasFreq, hasOpt, solventFamily, solventOf, solventLabel,
-    parseIsotopes, isotopesText, numericHessian, hasSolvent, SETUP_KEYS,
+    parseIsotopes, isotopesText, numericHessian, hasSolvent, SETUP_KEYS, parseField, parseWavelengths, propsOf, FIELD_MAX_AU,
   };
   M3D.CalcSetup = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

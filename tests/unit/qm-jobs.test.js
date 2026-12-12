@@ -19,7 +19,7 @@ function setup(t, { env = {}, jobs = 1, command } = {}) {
   const base = fs.mkdtempSync(path.join(os.tmpdir(), 'molview-qm-'));
   const q = new JobQueue({
     baseDir: () => base,
-    command: command || ((jobPath) => [process.execPath, [FAKE, jobPath], { ELECTRON_RUN_AS_NODE: '1', MOLVIEW_QM_FAKE_DELAY: '5', ...env }]),
+    command: command || ((jobPath, o = {}) => [process.execPath, [FAKE, ...(o.aux ? ['--aux'] : []), jobPath], { ELECTRON_RUN_AS_NODE: '1', MOLVIEW_QM_FAKE_DELAY: '5', ...env }]),
     resources: () => ({ threads: 2, memMB: 1000, jobs, tempDir: '' }),
     app: '0.0.0-test',
     user: () => 'Test Kullanıcı',
@@ -254,4 +254,39 @@ test('dosya okuma yalnızca iş klasöründen; büyük günlükte son kısım', 
   await q.delete(id);
   assert.ok(!fs.existsSync(path.join(base, id)));
   assert.strictEqual((await q.list()).length, 0);
+});
+
+test('küp üretimi (yardımcı iş): doğrulama, ilerleme, sonuç, tek iş sınırı, iptal', async (t) => {
+  const { q, base } = setup(t);
+  const HF = { method: 'hf', basis: '6-31g*' };
+  const { id } = await q.submit({ title: 'Su', molecule: WATER, steps: [{ type: 'sp', level: HF }] });
+  await finished(q, id);
+  for (const bad of [null, {}, { items: [] }, { items: ['homo', 'rm -rf'] }, { items: ['../x'] }, { items: Array(25).fill('homo') }]) {
+    await assert.rejects(q.runAux(id, bad), /küp isteği/i, JSON.stringify(bad));
+  }
+  const evs = [];
+  q.on('aux', (e) => evs.push(e));
+  const r = await q.runAux(id, { items: ['homo', 'lumo', 'density', 'esp_mapped'], grid: 'bilinmeyen' });
+  assert.deepStrictEqual(r.cubes.map((c) => c.item), ['homo', 'lumo', 'density', 'esp_mapped']);
+  assert.ok(r.cubes.every((c) => fs.existsSync(path.join(base, id, c.name))));
+  assert.strictEqual(r.cubes[0].kind, 'orbital');
+  assert.ok(evs.some((e) => e.id === id && e.ev.ev === 'cube'));
+  assert.ok(evs.some((e) => e.ev.ev === 'file' && e.ev.name === 'cube-homo.cube'));
+  // Bilinmeyen ızgara orta çözünürlüğe düşer; istek dosyası iş klasöründe
+  assert.strictEqual(JSON.parse(fs.readFileSync(path.join(base, id, 'aux-cubes.json'), 'utf8')).grid, 'medium');
+  const txt = await q.readFile(id, 'cube-homo.cube', { maxBytes: 80 * 1024 * 1024 });
+  assert.match(txt.split('\n')[1], /orbital/);
+  // Dalga işlevi olmayan hesap (yarı-ampirik) reddedilir
+  const g = await q.submit({ title: 'Su', molecule: WATER, steps: [{ type: 'sp', level: GFN2 }] });
+  await finished(q, g.id);
+  await assert.rejects(q.runAux(g.id, { items: ['homo'] }), /dalga işlevi/);
+  // Aynı hesapta ikinci istek beklerken reddedilir; iptal edilen iş E_CANCEL ile biter
+  const slow = setup(t, { env: { MOLVIEW_QM_FAKE_DELAY: '400' } });
+  const s = await slow.q.submit({ title: 'Su', molecule: WATER, steps: [{ type: 'sp', level: HF }] });
+  await finished(slow.q, s.id);
+  const p1 = slow.q.runAux(s.id, { items: ['homo', 'lumo', 'density'] });
+  await assert.rejects(slow.q.runAux(s.id, { items: ['homo'] }), /zaten sürüyor/);
+  assert.ok(slow.q.cancelAux(s.id));
+  await assert.rejects(p1, (e) => e.code === 'E_CANCEL');
+  assert.ok(!slow.q.cancelAux(s.id));
 });

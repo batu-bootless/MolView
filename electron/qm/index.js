@@ -38,12 +38,13 @@ function register({ ipcMain, app, shell, dialog, getWin, getSettings, getWorkspa
     const d = app && app.isPackaged ? path.join(process.resourcesPath, 'qm-driver') : path.join(__dirname, '..', '..', 'engines', 'driver');
     return path.join(d, 'run.py');
   };
-  const command = (jobPath) => {
-    if (fake) return [process.execPath, [fake, jobPath], { ELECTRON_RUN_AS_NODE: '1' }];
+  const command = (jobPath, { aux = false } = {}) => {
+    const tail = aux ? ['--aux', jobPath] : [jobPath];
+    if (fake) return [process.execPath, [fake, ...tail], { ELECTRON_RUN_AS_NODE: '1' }];
     const m = engines.getManager();
     const py = m && m.pythonPath();
     if (!py) return null;
-    return [py, ['-I', driverRun(), jobPath], {}];
+    return [py, ['-I', driverRun(), ...tail], {}];
   };
 
   queue = new JobQueue({
@@ -69,6 +70,7 @@ function register({ ipcMain, app, shell, dialog, getWin, getSettings, getWorkspa
     send('qm-progress', { kind: 'event', id, ev });
   });
   queue.on('update', (row) => send('qm-progress', { kind: 'update', row }));
+  queue.on('aux', ({ id, ev }) => send('qm-progress', { kind: 'aux', id, ev }));
   queue.on('removed', ({ id }) => send('qm-progress', { kind: 'removed', id }));
   queue.on('log', (t) => log && log.warn && log.warn(`[hesap] ${t}`));
   queue.on('submitted', ({ id, title, label }) => logActivity && logActivity({ type: 'calc', action: 'submit', title, detail: label, ref: { calc: id } }));
@@ -119,6 +121,8 @@ function register({ ipcMain, app, shell, dialog, getWin, getSettings, getWorkspa
   ipcMain.handle('qm:delete', wrap((id) => queue.delete(idOk(id))));
   ipcMain.handle('qm:move', wrap((id, dir) => queue.move(idOk(id), dir)));
   ipcMain.handle('qm:readFile', wrap((id, name, opts) => queue.readFile(idOk(id), name, opts || {})));
+  ipcMain.handle('qm:cubes', wrap((id, req) => queue.runAux(idOk(id), req)));
+  ipcMain.handle('qm:cancelCubes', wrap((id) => queue.cancelAux(idOk(id))));
   ipcMain.handle('qm:openFolder', wrap(async (id) => {
     const dir = queue.dirOf(idOk(id));
     if (!process.env.MOLVIEW_TEST) await shell.openPath(dir);

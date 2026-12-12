@@ -28,6 +28,11 @@ const ACTIVE = new Set(['queued', 'preparing', 'running']);
 const LOG_MAX = 20 * 1024 * 1024;
 const LOG_KEEP = 10 * 1024 * 1024;
 const ID_RE = /^c-\d{8}-\d{4}$/;
+// Küp isteği: sürücüdeki ITEM_RE ile aynı; en çok 24 öğe, üç ızgara çözünürlüğü
+const CUBE_ITEM_RE = /^(?:(a|b):)?(homo|lumo)([+-]\d{1,3})?$|^(?:(a|b):)?mo:(\d{1,5})$|^(density|spin|esp|esp_mapped)$/;
+const CUBE_GRIDS = new Set(['coarse', 'medium', 'fine']);
+const AUX_TIMEOUT_MS = 30 * 60 * 1000;
+const AUX_MAX = 2;
 
 const isValidId = (id) => typeof id === 'string' && ID_RE.test(id);
 
@@ -110,6 +115,8 @@ class JobQueue extends EventEmitter {
     this.dirs = new Map();         // id → mutlak klasör (çalışma alanı değişse de süren iş bulunur)
     this.initialized = new Set();  // açılışta yarıda kalanları işaretlenen tabanlar
     this.locks = new Map();        // id → durum yazımı zinciri (eşzamanlı yazımlar sıraya girer)
+    this.aux = new Map();          // id → süren yardımcı iş (küp üretimi) { child, timer }
+    this.auxTimeoutMs = o.auxTimeoutMs || AUX_TIMEOUT_MS;
   }
 
   baseDir() { return this.baseDirFn(); }
@@ -454,9 +461,106 @@ class JobQueue extends EventEmitter {
     rec.killTimer = setTimeout(() => { if (child.exitCode == null) sig('SIGKILL'); }, this.killGraceMs);
   }
 
+  /**
+   * Bitmiş bir hesabın kaydedilmiş dalga işlevinden hacim verisi (küp) üretir: sürücü --aux kipinde,
+   * iş klasöründe. Aynı hesapta aynı anda tek yardımcı iş, toplamda en çok AUX_MAX. İlerleme 'aux' olayıyla.
+   * Sonuç: {cubes: [{name, item, kind, label, min, max, grid, …}]}.
+   */
+  async runAux(id, req) {
+    if (!req || typeof req !== 'object') throw Object.assign(new Error('Küp isteği eksik'), { code: 'E_INPUT' });
+    const items = Array.isArray(req.items) ? req.items.map((x) => String(x).trim()).filter(Boolean) : [];
+    if (!items.length || items.length > 24 || !items.every((x) => CUBE_ITEM_RE.test(x))) throw Object.assign(new Error('Geçersiz küp isteği'), { code: 'E_INPUT' });
+    const grid = CUBE_GRIDS.has(req.grid) ? req.grid : 'medium';
+    const dir = this.dirOf(id);
+    // Yer, ilk beklemeden önce ayrılır: aynı hesaba gelen ikinci istek dosyaları ezmesin
+    if (this.aux.has(id)) throw Object.assign(new Error('Bu hesap için yüzey üretimi zaten sürüyor'), { code: 'E_BUSY' });
+    if (this.aux.size >= AUX_MAX) throw Object.assign(new Error('Aynı anda en çok iki yüzey üretimi yapılır'), { code: 'E_BUSY' });
+    const rec = { child: null, cancel: false, buf: '', err: '', error: null };
+    this.aux.set(id, rec);
+    try {
+      return await this._runAux(id, dir, items, grid, rec);
+    } finally {
+      if (this.aux.get(id) === rec) this.aux.delete(id);
+    }
+  }
+
+  async _runAux(id, dir, items, grid, rec) {
+    const st = await this._readJson(path.join(dir, 'state.json'));
+    if (!st) throw Object.assign(new Error('Hesap bulunamadı'), { code: 'E_INPUT' });
+    if (ACTIVE.has(st.status)) throw Object.assign(new Error('Hesap sürerken yüzey üretilemez'), { code: 'E_INPUT' });
+    try { await fsp.access(path.join(dir, 'wfn.h5')); } catch {
+      throw Object.assign(new Error('Bu hesapta kaydedilmiş dalga işlevi yok'), { code: 'E_INPUT', hint: 'Yüzeyler HF ve DFT hesaplarından üretilir' });
+    }
+    if (rec.cancel) throw Object.assign(new Error('Yüzey üretimi iptal edildi'), { code: 'E_CANCEL' });
+    const reqName = 'aux-cubes.json';
+    const reqPath = path.join(dir, reqName);
+    const resPath = path.join(dir, 'aux-cubes.result.json');
+    const r = this.resources();
+    await fsp.rm(resPath, { force: true });
+    await fsp.writeFile(reqPath, JSON.stringify({ schema: 1, kind: 'cubes', items, grid, wavefunction: 'wfn.h5', resources: { threads: r.threads, memMB: r.memMB } }), 'utf8');
+    const cmd = this.command(reqPath, { aux: true });
+    if (!cmd) throw Object.assign(new Error('Hesap motorları kurulu değil'), { code: 'E_ENGINE' });
+    const [exe, args, extraEnv] = cmd;
+    const env = { ...process.env, ...(extraEnv || {}), PYTHONUNBUFFERED: '1' };
+    delete env.PYTHONPATH;
+    delete env.PYTHONHOME;
+    if (r.tempDir) env.PYSCF_TMPDIR = r.tempDir;
+    return new Promise((resolve, reject) => {
+      let child;
+      try {
+        child = this.spawnFn(exe, args, { cwd: dir, env, windowsHide: true, detached: this.platform !== 'win32', stdio: ['ignore', 'pipe', 'pipe'] });
+      } catch (e) {
+        reject(Object.assign(new Error('Yüzey süreci başlatılamadı'), { code: 'E_ENGINE', detail: String(e.message || e) }));
+        return;
+      }
+      rec.child = child;
+      if (rec.cancel) this._kill(rec);
+      rec.timer = setTimeout(() => { rec.cancel = true; rec.timeout = true; this._kill(rec); }, this.auxTimeoutMs);
+      child.stdout.setEncoding('utf8');
+      child.stdout.on('data', (chunk) => {
+        rec.buf += chunk;
+        let i;
+        while ((i = rec.buf.indexOf('\n')) >= 0) {
+          const line = rec.buf.slice(0, i).trim();
+          rec.buf = rec.buf.slice(i + 1);
+          if (!line.startsWith('{')) continue;
+          let ev;
+          try { ev = JSON.parse(line); } catch { continue; }
+          if (!ev || typeof ev.ev !== 'string') continue;
+          if (ev.ev === 'error') rec.error = ev;
+          if (ev.ev === 'cube' || ev.ev === 'status' || ev.ev === 'file') this.emit('aux', { id, ev });
+        }
+      });
+      child.stderr.setEncoding('utf8');
+      child.stderr.on('data', (t) => { rec.err = (rec.err + t).slice(-8000); });
+      child.on('error', (e) => { rec.error = { code: 'E_ENGINE', msg: 'Yüzey süreci başlatılamadı', detail: String(e.message || e) }; });
+      child.on('close', async (code) => {
+        clearTimeout(rec.timer);
+        if (rec.killTimer) clearTimeout(rec.killTimer);
+        if (rec.cancel) {
+          reject(Object.assign(new Error(rec.timeout ? 'Yüzey üretimi zaman aşımına uğradı' : 'Yüzey üretimi iptal edildi'), { code: rec.timeout ? 'E_TIMEOUT' : 'E_CANCEL' }));
+          return;
+        }
+        const out = await this._readJson(resPath);
+        if (code === 0 && out && out.ok) { resolve({ cubes: out.cubes || [] }); return; }
+        const e = rec.error || { code: 'E_INTERNAL', msg: 'Yüzey üretilemedi' };
+        reject(Object.assign(new Error(e.msg || 'Yüzey üretilemedi'), { code: e.code || 'E_INTERNAL', hint: e.hint, detail: rec.err.slice(-1500) }));
+      });
+    });
+  }
+
+  cancelAux(id) {
+    const rec = this.aux.get(id);
+    if (!rec) return false;
+    rec.cancel = true;
+    if (rec.child) this._kill(rec);
+    return true;
+  }
+
   /** Uygulama kapanırken: bekleyenleri bırak (açılışta kuyruğa döner), sürenleri iptal et. */
   async shutdown({ waitMs = 6000 } = {}) {
     const recs = [...this.running.values()];
+    for (const a of this.aux.values()) { a.cancel = true; if (a.child) this._kill(a); }
     for (const r of recs) { r.cancel = true; this._kill(r); }
     const t0 = Date.now();
     while (this.running.size && Date.now() - t0 < waitMs) await new Promise((r) => setTimeout(r, 50));
@@ -541,6 +645,7 @@ class JobQueue extends EventEmitter {
     if (typeof name !== 'string' || !/^[\w.-]{1,120}$/.test(name) || name.startsWith('.')) throw Object.assign(new Error('Geçersiz dosya adı'), { code: 'E_INPUT' });
     const p = path.join(this.dirOf(id), name);
     const st = await fsp.stat(p);
+    maxBytes = Math.min(Math.max(1, Number(maxBytes) || 0), 512 * 1024 * 1024); // arayüzden gelen sınır en çok 512 MB
     if (st.size > maxBytes) {
       if (name === 'log.txt') { // günlükte son kısım yeterli
         const fd = await fsp.open(p, 'r');
@@ -560,6 +665,10 @@ class JobQueue extends EventEmitter {
       await this.cancel(id);
       const t0 = Date.now();
       while (this.running.has(id) && Date.now() - t0 < 8000) await new Promise((r) => setTimeout(r, 50));
+    }
+    if (this.cancelAux(id)) {
+      const t0 = Date.now();
+      while (this.aux.has(id) && Date.now() - t0 < 8000) await new Promise((r) => setTimeout(r, 50));
     }
     const dir = this.dirOf(id);
     await fsp.rm(dir, { recursive: true, force: true });

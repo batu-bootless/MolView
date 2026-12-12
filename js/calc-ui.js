@@ -13,6 +13,7 @@
   const R = () => M3D.CalcResults;
   const U = () => M3D.QMUnits;
   const V = () => M3D.CalcVib;
+  const EL = () => M3D.CalcElec;
   const VIB_FRAMES = 24; // titreşim animasyonunda bir dönemdeki kare
 
   const LS_SETUP = 'molview.calc.setup';
@@ -144,6 +145,45 @@
         h('label', { class: 'calc-check wide', 'data-show': 'freq-ab' }, ramanChk, h('span', { text: 'Raman aktivitelerini de hesapla (kutuplanabilirlik türevleri; süreyi uzatır)' })),
         field('İzotoplar', isoIn, { wide: true, title: 'Atom numarası ya da element : kütle numarası, virgülle. Boşsa her element en bol izotopuyla.' })));
 
+    // Elektronik yapı özellikleri (HF/DFT)
+    const propChecks = new Map();
+    const propGroups = new Map();
+    for (const p of D().PROPERTIES) {
+      if (!propGroups.has(p.group)) propGroups.set(p.group, h('fieldset', { class: 'calc-propgroup' }, h('legend', { text: p.group })));
+      const cb = h('input', { type: 'checkbox', 'data-prop': p.key });
+      propChecks.set(p.key, cb);
+      propGroups.get(p.group).append(h('label', { class: 'calc-check', title: p.desc }, cb, h('span', { text: p.label })));
+    }
+    const espDipChk = h('input', { type: 'checkbox', id: 'calc-esp-dip' });
+    const cubesChk = h('input', { type: 'checkbox', id: 'calc-cubes' });
+    const cubeGridSel = sel('calc-cube-grid', { aria: 'Hacim verisi ızgarası' });
+    cubeGridSel.append(...D().CUBE_GRIDS.map((g) => opt(g.key, g.label)));
+    const fieldIn = h('input', { type: 'text', id: 'calc-field', maxlength: '80', placeholder: 'x, y, z — ör. 0, 0, 0.001', 'aria-label': 'Dış elektrik alanı (au)', spellcheck: 'false', autocomplete: 'off' });
+    const propBox = h('details', { class: 'calc-adv calc-props', id: 'calc-props', 'data-show': 'ab' },
+      h('summary', { text: 'Özellikler' }),
+      h('p', { class: 'calc-desc muted', text: 'Mulliken ve Löwdin yükleri her hesapta bulunur. Seçilenler zincirin son adımında, son geometride hesaplanır.' }),
+      ...propGroups.values(),
+      h('label', { class: 'calc-check wide', 'data-show': 'esp-props' }, espDipChk, h('span', { text: 'ESP yüklerini hesaplanan dipol momentine kısıtla' })),
+      h('label', { class: 'calc-check wide', title: 'Yüzeyler sonuç ekranında istendiğinde de üretilebilir' }, cubesChk, h('span', { text: 'HOMO, LUMO, yoğunluk ve ESP hacim verilerini hesapla birlikte üret' })),
+      field('Hacim verisi ızgarası', cubeGridSel, { show: 'cubes' }),
+      field('Dış elektrik alanı (au)', fieldIn, { wide: true, title: 'Sabit dış elektrik alanı: x, y, z bileşenleri, atomik birim (1 au = 5,142·10¹¹ V/m). Boş: alan yok. Büyüklük en çok 0,05 au.' }));
+    // Kutuplanabilirlik ve kararlılık
+    const betaChk = h('input', { type: 'checkbox', id: 'calc-beta' });
+    const gammaChk = h('input', { type: 'checkbox', id: 'calc-gamma' });
+    const wavesIn = h('input', { type: 'text', id: 'calc-waves', maxlength: '200', placeholder: 'ör. 1064, 532', 'aria-label': 'Dinamik kutuplanabilirlik dalga boyları (nm)', spellcheck: 'false', autocomplete: 'off' });
+    const polarBox = h('details', { class: 'calc-adv', id: 'calc-polar', open: true, 'data-show': 'polar' },
+      h('summary', { text: 'Kutuplanabilirlik' }),
+      h('p', { class: 'calc-desc muted', text: 'Statik α analitik yanıt denklemiyle hesaplanır. β, HF\'de analitik; DFT\'de ve γ ile birlikte sonlu alanla (altı ek yanıt hesabı).' }),
+      h('label', { class: 'calc-check wide' }, betaChk, h('span', { text: 'Birinci hiperkutuplanabilirlik (β)' })),
+      h('label', { class: 'calc-check wide' }, gammaChk, h('span', { text: 'İkinci hiperkutuplanabilirlik (γ)' })),
+      field('Dinamik α için dalga boyları (nm)', wavesIn, { wide: true, title: 'Virgülle en çok 12 değer, 100–100 000 nm' }));
+    const stabExtChk = h('input', { type: 'checkbox', id: 'calc-stab-ext' });
+    const stabFollowChk = h('input', { type: 'checkbox', id: 'calc-stab-follow' });
+    const stableBox = h('details', { class: 'calc-adv', id: 'calc-stable', open: true, 'data-show': 'stable' },
+      h('summary', { text: 'Kararlılık analizi' }),
+      h('label', { class: 'calc-check wide' }, stabExtChk, h('span', { text: 'Dış kararlılığı da sına (kısıtlı → kısıtsız çözüm)' })),
+      h('label', { class: 'calc-check wide' }, stabFollowChk, h('span', { text: 'Kararsızsa daha düşük enerjili çözüme geç; özellikleri o çözümle hesapla' })));
+
     const msgs = h('div', { class: 'calc-msgs', role: 'status', 'aria-live': 'polite' });
     const estLine = h('p', { class: 'calc-est', id: 'calc-est' });
     const notice = h('div', { class: 'calc-notice', hidden: true });
@@ -190,6 +230,9 @@
         field('En çok döngü', maxcIn, { show: 'opt' })),
       h('label', { class: 'calc-check', 'data-show': 'sp' }, forcesChk, h('span', { text: 'Atomlara etkiyen kuvvetleri de hesapla' })),
       freqBox,
+      polarBox,
+      stableBox,
+      propBox,
       adv,
       msgs,
       estLine,
@@ -318,6 +361,8 @@
         freq: fq, 'freq-ab': fq && ab, qrrho: fq && !!model.qrrho,
         'solv-list': !!sm.list, 'solv-eps': !!sm.customEps && sv.eps != null,
         'fscale-hint': !!hint && (Number(model.freqScale) !== hint.freq || Number(model.zpeScale ?? model.freqScale) !== hint.zpe),
+        polar: model.jobType === 'polar', stable: model.jobType === 'stable', cubes: ab && !!model.cubes,
+        'esp-props': ab && Array.isArray(model.props) && model.props.some((k) => k === 'mk' || k === 'chelpg' || k === 'resp'),
       };
       for (const n of form.querySelectorAll('[data-show]')) n.hidden = !show[n.dataset.show];
       adv.hidden = !(ab || fam === 'tb');
@@ -366,6 +411,17 @@
       for (const o of hessSel.options) o.disabled = o.value === 'analytic' && (!ab || S().hasSolvent(model));
       hessSel.value = model.hessian || 'auto';
       if (doc.activeElement !== isoIn) isoIn.value = model.isotopes || '';
+      const props = Array.isArray(model.props) ? model.props : D().DEFAULT_PROPERTIES;
+      for (const [k, cb] of propChecks) cb.checked = props.includes(k);
+      espDipChk.checked = !!model.espDipole;
+      cubesChk.checked = !!model.cubes;
+      cubeGridSel.value = model.cubeGrid || 'medium';
+      if (doc.activeElement !== fieldIn) fieldIn.value = model.field || '';
+      betaChk.checked = !!model.polarBeta;
+      gammaChk.checked = !!model.polarGamma;
+      if (doc.activeElement !== wavesIn) wavesIn.value = model.polarWaves || '';
+      stabExtChk.checked = model.stableExternal !== false;
+      stabFollowChk.checked = model.stableFollow !== false;
       if (hint) {
         fscaleHint.textContent = `Önerilen ölçek: ${U().fmt(hint.freq, 4)} (ZPE ${U().fmt(hint.zpe, 4)})`;
         fscaleHint.title = `${hint.label || ''} için ${hint.ref}`.trim();
@@ -437,6 +493,16 @@
       else if (t === ramanChk) model.raman = ramanChk.checked;
       else if (t === hessSel) model.hessian = hessSel.value;
       else if (t === isoIn) model.isotopes = isoIn.value.trim();
+      else if (t.dataset && t.dataset.prop && propChecks.get(t.dataset.prop) === t) model.props = [...propChecks].filter(([, cb]) => cb.checked).map(([k]) => k);
+      else if (t === espDipChk) model.espDipole = espDipChk.checked;
+      else if (t === cubesChk) model.cubes = cubesChk.checked;
+      else if (t === cubeGridSel) model.cubeGrid = cubeGridSel.value;
+      else if (t === fieldIn) model.field = fieldIn.value.trim();
+      else if (t === betaChk) model.polarBeta = betaChk.checked;
+      else if (t === gammaChk) model.polarGamma = gammaChk.checked;
+      else if (t === wavesIn) model.polarWaves = wavesIn.value.trim();
+      else if (t === stabExtChk) model.stableExternal = stabExtChk.checked;
+      else if (t === stabFollowChk) model.stableFollow = stabFollowChk.checked;
       else return false;
       return true;
     }
@@ -669,6 +735,123 @@
     let loop = LS.get(LS_VIEW, {}).loop !== false;
     let shownKey = '';
     let liveFollow = true;
+    let drawnAtoms = null;
+
+    /* ---------- Sahne katmanları: yüzeyler, yük renkleri/etiketleri, dipol oku, H-bağları ---------- */
+    const scene = (() => {
+      const empty = () => ({ surfaces: [], charges: null, dipole: null, hbonds: null });
+      let want = empty();
+      const vols = new Map(); // anahtar → {text, vd, id} (son kullanılan sonda)
+      const VOL_MAX = 8;
+      let volId = 0;
+      let surf = new Map(); // imza → [şekil]
+      let extra = []; // dipol oku, H-bağı silindirleri
+      let labels = [];
+      let colored = false;
+      let dirty = false;
+      const P = (p) => ({ x: p[0], y: p[1], z: p[2] });
+      const A3 = (a) => ({ x: a[1], y: a[2], z: a[3] });
+      function volume(key, text) {
+        let e = vols.get(key);
+        if (e && e.text === text) { vols.delete(key); vols.set(key, e); return e; }
+        e = { text, vd: new root.$3Dmol.VolumeData(text, 'cube'), id: ++volId };
+        vols.set(key, e);
+        while (vols.size > VOL_MAX) vols.delete(vols.keys().next().value);
+        return e;
+      }
+      function build(s, A, M) {
+        const iso = Math.abs(Number(s.iso)) || 0.02;
+        const base = { opacity: s.style === 'transparent' ? Math.max(0.05, Math.min(1, Number(s.opacity) || 0.6)) : 1, wireframe: s.style === 'wire' };
+        const out = [];
+        if (M) out.push(v.addIsosurface(A.vd, { ...base, isoval: iso, voldata: M.vd, volscheme: new root.$3Dmol.Gradient.RWB(-s.map.range, s.map.range) }));
+        else {
+          out.push(v.addIsosurface(A.vd, { ...base, isoval: iso, color: s.colorPos }));
+          if (s.signed) out.push(v.addIsosurface(A.vd, { ...base, isoval: -iso, color: s.colorNeg }));
+        }
+        return out;
+      }
+      function surfaces() {
+        const next = new Map();
+        for (const s of want.surfaces || []) {
+          if (!s || !s.text) continue;
+          try {
+            const A = volume(s.key, s.text);
+            const M = s.map && s.map.text ? volume(s.map.key, s.map.text) : null;
+            const sig = [s.key, A.id, M ? M.id : '', s.iso, s.style, s.opacity, s.colorPos, s.colorNeg, s.signed ? 1 : 0, M ? s.map.range : ''].join('|');
+            if (surf.has(sig)) { next.set(sig, surf.get(sig)); surf.delete(sig); } else next.set(sig, build(s, A, M));
+          } catch (e) {
+            if (root.console) root.console.warn('Yüzey çizilemedi:', e);
+          }
+        }
+        for (const shapes of surf.values()) for (const sh of shapes) v.removeShape(sh);
+        surf = next;
+      }
+      function atomLayers() {
+        for (const sh of extra) v.removeShape(sh);
+        for (const l of labels) v.removeLabel(l);
+        extra = [];
+        labels = [];
+        const atoms = drawnAtoms || [];
+        if (!atoms.length) return;
+        const ch = want.charges;
+        if (colored) { v.setStyle({}, STYLE); colored = false; }
+        if (ch && Array.isArray(ch.colors)) {
+          ch.colors.forEach((c, i) => { if (c && i < atoms.length) v.setStyle({ index: i }, { stick: { radius: STYLE.stick.radius, color: c }, sphere: { scale: STYLE.sphere.scale, color: c } }); });
+          colored = true;
+        }
+        if (ch && Array.isArray(ch.labels)) {
+          ch.labels.forEach((t, i) => {
+            if (t == null || i >= atoms.length) return;
+            labels.push(v.addLabel(String(t), { position: A3(atoms[i]), fontSize: 11, fontColor: '#111827', backgroundColor: '#ffffff', backgroundOpacity: 0.8, borderThickness: 0, inFront: true, alignment: 'center', showBackground: true }));
+          });
+        }
+        const dp = want.dipole && EL() ? EL().dipoleArrow(atoms, want.dipole.mu) : null;
+        if (dp) {
+          extra.push(v.addArrow({ start: P(dp.start), end: P(dp.end), radius: 0.07, radiusRatio: 2.2, mid: 0.78, color: '#7c3aed' }));
+          labels.push(v.addLabel(`μ = ${U().fmt(dp.total, 2)} D`, { position: P(dp.end), fontSize: 12, fontColor: '#5b21b6', backgroundColor: '#ffffff', backgroundOpacity: 0.85, borderThickness: 0, inFront: true, showBackground: true }));
+        }
+        if (want.hbonds && want.hbonds.on && EL()) {
+          for (const b of EL().hbonds(atoms)) {
+            const H = atoms[b.h];
+            const X = atoms[b.a];
+            extra.push(v.addCylinder({ start: A3(H), end: A3(X), radius: 0.035, color: '#0891b2', dashed: true, dashLength: 0.16, gapLength: 0.12, fromCap: 1, toCap: 1 }));
+            labels.push(v.addLabel(`${U().fmt(b.dist, 2)} Å`, { position: { x: (H[1] + X[1]) / 2, y: (H[2] + X[2]) / 2, z: (H[3] + X[3]) / 2 }, fontSize: 10, fontColor: '#0e7490', backgroundColor: '#ffffff', backgroundOpacity: 0.7, borderThickness: 0, inFront: true, showBackground: true }));
+          }
+        }
+      }
+      const api = {
+        set(key, val) { if (key in want) want[key] = val; },
+        get: (key) => want[key],
+        /** Katmanları görüntüleyiciye uygular (titreşim animasyonu sürerken bekler). */
+        apply() {
+          if (!ensureViewer() || vib.active) { dirty = true; return; }
+          dirty = false;
+          surfaces();
+          atomLayers();
+          v.render();
+        },
+        /** Başka bir hesaba geçildi: bütün katmanlar kalkar. */
+        clear() { want = empty(); if (v && !vib.active) api.apply(); else dirty = true; },
+        /** Görüntüleyici şekilleri toptan sildi (titreşim): kayıtlar düşer, sonraki çizimde yeniden kurulur. */
+        invalidate() {
+          surf = new Map();
+          extra = [];
+          if (v) for (const l of labels) v.removeLabel(l);
+          labels = [];
+          colored = false;
+          dirty = true;
+        },
+        /** draw() sonrası: model yeniden kuruldu, renk/etiket/ok yeniden uygulanır. */
+        afterDraw() {
+          colored = false;
+          if (dirty) { dirty = false; surfaces(); }
+          atomLayers();
+        },
+        pngURI: () => (v ? v.pngURI() : null),
+        state: () => ({ surfaces: (want.surfaces || []).map((x) => ({ key: x.key, kind: x.kind, iso: x.iso, style: x.style, map: !!x.map })), shapes: [...surf.values()].reduce((n, a) => n + a.length, 0), labels: labels.length, extra: extra.length, colored }),
+      };
+      return api;
+    })();
 
     function ensureViewer() {
       if (v || !els.viewer || !root.$3Dmol) return v;
@@ -678,10 +861,12 @@
     function draw(atoms, { zoom = false } = {}) {
       if (!ensureViewer()) return;
       v.removeAllModels();
-      if (atoms && atoms.length) {
+      drawnAtoms = atoms && atoms.length ? atoms : null;
+      if (drawnAtoms) {
         v.addModel(R().toXYZ(atoms), 'xyz');
         v.setStyle({}, STYLE);
       }
+      scene.afterDraw();
       if (zoom) v.zoomTo();
       v.render();
     }
@@ -709,7 +894,7 @@
 
     function setFrames(list, { index = null, zoom = false, key = '' } = {}) {
       stopPlay();
-      if (vib.active) { vib.active = false; if (v) { v.stopAnimate(); v.removeAllShapes(); } }
+      if (vib.active) { vib.active = false; if (v) { v.stopAnimate(); v.removeAllShapes(); scene.invalidate(); } }
       frames = list || [];
       if (!frames.length) { syncPlayer(); return; }
       fi = index == null ? frames.length - 1 : Math.max(0, Math.min(frames.length - 1, index));
@@ -790,6 +975,7 @@
         v.stopAnimate();
         v.removeAllModels();
         v.removeAllShapes();
+        scene.invalidate();
         const amp = Number(o.amplitude) || 0.25;
         const fr = V().vibFrames(atoms, mode, { amplitude: amp, frames: VIB_FRAMES });
         v.addModelsAsFrames(fr.map((f) => R().toXYZ(f, '')).join(''), 'xyz');
@@ -809,7 +995,7 @@
       stop() {
         if (!vib.active) return;
         vib.active = false;
-        if (v) { v.stopAnimate(); v.removeAllShapes(); }
+        if (v) { v.stopAnimate(); v.removeAllShapes(); scene.invalidate(); }
         if (frames.length) draw(frames[fi].atoms); else draw([]);
         syncPlayer();
       },
@@ -886,7 +1072,29 @@
       saveBytes: (bytes, name, ext, filterName) => (ctx.saveOutput ? ctx.saveOutput({ name, bytes, filterName, ext }) : null),
       vib,
       toast,
+      scene,
+      svgToPNG,
+      reportOrbital: (rec, item, iso) => action('reportOrbital', rec, { item, iso }),
     });
+
+    /** SVG metnini PNG veri adresine çevirir (beyaz zemin, ×2). */
+    function svgToPNG(svg, w = 640, hh = 480) {
+      return new Promise((resolve, reject) => {
+        const img = new root.Image();
+        img.onload = () => {
+          const c = doc.createElement('canvas');
+          c.width = Math.round(w * 2);
+          c.height = Math.round(hh * 2);
+          const g = c.getContext('2d');
+          g.fillStyle = '#ffffff';
+          g.fillRect(0, 0, c.width, c.height);
+          g.drawImage(img, 0, 0, c.width, c.height);
+          resolve(c.toDataURL('image/png'));
+        };
+        img.onerror = () => reject(new Error('Çizim görüntüye çevrilemedi'));
+        img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+      });
+    }
 
     async function save(data, name, kind) {
       if (!ctx.saveOutput) return;
@@ -955,6 +1163,12 @@
           appendReport(V().modesBlock(rec, (extra && extra.scale) || 1), 'Titreşim tablosu');
         } else if (kind === 'reportSpectrum') {
           appendReport(V().spectrumBlock(rec, extra.png, extra.kind), extra.kind === 'raman' ? 'Raman spektrumu' : 'IR spektrumu');
+        } else if (kind === 'reportOrbital') {
+          if (vib.active) vib.stop();
+          scene.apply();
+          appendReport(EL().orbitalBlock(rec, { item: extra.item, iso: extra.iso, pngDataUrl: scene.pngURI() }), 'Orbital görüntüsü');
+        } else if (kind === 'reportCharges') {
+          appendReport(EL().chargesBlock(rec, Array.isArray(extra) ? extra : extra && extra.keys), 'Yük tablosu');
         }
       } catch (e) {
         toast(String((e && e.message) || e), 'error');
@@ -1349,6 +1563,8 @@
               syncPlayer();
             }
           }
+        } else if (m.kind === 'aux') {
+          if (m.id === currentId && results.auxEvent) results.auxEvent(m.id, m.ev);
         } else if (m.kind === 'update' && m.row) {
           const prev = rows.get(m.row.id);
           rows.set(m.row.id, { ...(prev || {}), ...m.row });
@@ -1642,7 +1858,8 @@
           if (t) model = S().applyTemplate(model, t);
         }
         for (const k of ['jobType', 'method', 'xc', 'disp', 'basis', 'charge', 'mult', 'convergence', 'maxcycles', 'ref', 'forces', 'grid', 'df', 'guess', 'etemp',
-          'temperature', 'pressure', 'qrrho', 'qrrhoEnthalpy', 'freq0', 'raman', 'freqScale', 'zpeScale', 'symmetryNumber', 'hessian', 'isotopes']) if (p[k] !== undefined) model[k] = p[k];
+          'temperature', 'pressure', 'qrrho', 'qrrhoEnthalpy', 'freq0', 'raman', 'freqScale', 'zpeScale', 'symmetryNumber', 'hessian', 'isotopes',
+          'props', 'cubes', 'cubeGrid', 'espDipole', 'field', 'polarBeta', 'polarGamma', 'polarWaves', 'stableExternal', 'stableFollow']) if (p[k] !== undefined) model[k] = Array.isArray(p[k]) ? p[k].slice() : p[k];
         if (p.scf) model.scf = { ...model.scf, ...p.scf };
         if (p.solvent) model.solvent = { model: 'none', name: 'water', eps: null, ...model.solvent, ...(p.solvent.eps === undefined ? { eps: null } : {}), ...p.solvent };
         if (model.method === 'dft' && !model.xc) model.xc = 'b3lyp';
@@ -1661,6 +1878,8 @@
       frames: () => ({ count: frames.length, index: fi, playing, vib: vib.active, vibLabel: vib.label }),
       results: () => results,
       displace: (rec, o) => displaceAndRun(rec, o),
+      scene: () => scene.state(),
+      showOrbital: (item) => results.showOrbital(item),
       openReaction: (rec) => openReaction(rec || results.current()),
       go,
       togglePlay,

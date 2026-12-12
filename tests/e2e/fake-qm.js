@@ -2,6 +2,7 @@
 /*
  * Sahte hesap sürücüsü (yalnızca testlerde). Gerçek sürücüyle aynı sözleşme:
  *   node fake-qm.js <iş-dizini>/job.json
+ *   node fake-qm.js --aux <iş-dizini>/aux-cubes.json   (bitmiş hesaptan küp: analitik küçük ızgaralar)
  *   stdout: JSON satırları (start/scf/opt/warn/done/error), dosyalar: result.json, final.xyz, traj.xyz
  *
  * Davranış ortam değişkenleriyle ayarlanır:
@@ -19,7 +20,8 @@ const path = require('node:path');
 const { spawn } = require('node:child_process');
 const TH = require('../../js/thermo.js');
 
-const jobPath = process.argv[2];
+const AUX = process.argv[2] === '--aux';
+const jobPath = AUX ? process.argv[3] : process.argv[2];
 const dir = path.dirname(jobPath);
 const job = JSON.parse(fs.readFileSync(jobPath, 'utf8'));
 const DELAY = Number(process.env.MOLVIEW_QM_FAKE_DELAY || 25);
@@ -146,6 +148,141 @@ function fakeFreq(atoms, step, E) {
   return out;
 }
 
+/** F4 özellikleri (oyuncak değerler; şekil gerçek sürücüyle aynı). */
+function fakeProps(atoms, want, charge) {
+  const n = atoms.length;
+  const base = atoms.map((a) => QTOY[a[0]] || 0);
+  const shift = (charge - base.reduce((s, x) => s + x, 0)) / n;
+  const scheme = (f) => base.map((q) => +(f * q + shift * (1 - f) + shift * f).toFixed(6));
+  const charges = { mulliken: scheme(1), lowdin: scheme(0.75) };
+  const F = { hirshfeld: 0.45, cm5: 0.8, npa: 1.1, iao: 0.85, mk: 0.95, chelpg: 0.94, resp: 0.93 };
+  for (const k of Object.keys(F)) if (want.has(k)) charges[k] = scheme(F[k]);
+  const out = { charges };
+  const pairs = [];
+  for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) {
+    const d = Math.hypot(atoms[i][1] - atoms[j][1], atoms[i][2] - atoms[j][2], atoms[i][3] - atoms[j][3]);
+    if (d < 1.2 * ((RCOV[atoms[i][0]] || 0.75) + (RCOV[atoms[j][0]] || 0.75))) pairs.push([i, j, +(0.95 - 0.1 * (d - 1)).toFixed(4)]);
+  }
+  const valence = (list) => atoms.map((_, a) => +list.reduce((s, [i, j, b]) => s + (i === a || j === a ? b : 0), 0).toFixed(4));
+  if (want.has('mayer') || want.has('wiberg')) {
+    out.bond_orders = {};
+    out.valence = {};
+    if (want.has('mayer')) { out.bond_orders.mayer = pairs; out.valence.mayer = valence(pairs); }
+    if (want.has('wiberg')) { const w = pairs.map(([i, j, b]) => [i, j, +(b + 0.004).toFixed(4)]); out.bond_orders.wiberg = w; out.valence.wiberg = valence(w); }
+  }
+  const esp = ['mk', 'chelpg', 'resp'].filter((k) => want.has(k));
+  if (esp.length) out.esp_fit = Object.fromEntries(esp.map((k) => [k, { npoints: k === 'chelpg' ? 3956 : 337, rrms: 0.114, rms_au: 0.00267, dipole_D: [0, 0, -1.84], dipole_constrained: false }]));
+  if (want.has('multipoles')) {
+    out.multipoles = {
+      origin: 'nuclear_charge_center', origin_ang: [0, 0, 0],
+      dipole: { D: [0, 0, 1.85], au: [0, 0, 0.7278], total_D: 1.85 },
+      quadrupole: { cartesian: { xx: -7.2, xy: 0, xz: 0, yy: -4.1, yz: 0, zz: -6.0 }, traceless: { xx: -2.19, xy: 0, xz: 0, yy: 2.48, yz: 0, zz: -0.29 }, principal: [-2.19, -0.29, 2.48] },
+      octupole: { cartesian: { xxx: 0, xxy: 0, xxz: -0.38, xyy: 0, xyz: 0, xzz: 0, yyy: 0, yyz: -1.4, yzz: 0, zzz: -1.45 } },
+      hexadecapole: { cartesian: { xxxx: -5.1, xxxy: 0, xxxz: 0, xxyy: -1.9, xxyz: 0, xxzz: -1.7, xyyy: 0, xyyz: 0, xyzz: 0, xzzz: 0, yyyy: -6.3, yyyz: 0, yyzz: -1.8, yzzz: 0, zzzz: -5.4 } },
+    };
+  }
+  if (want.has('ibo')) {
+    const orbitals = pairs.map(([i, j]) => ({ kind: 'bond', atoms: [i, j], spin: 'ab', eps_Eh: -0.9, contrib: [[i, 0.62], [j, 0.38]] }));
+    const lp = atoms.map((a) => ({ O: 2, N: 1, F: 3, Cl: 3, S: 2 }[a[0]] || 0));
+    lp.forEach((k, a) => { for (let t = 0; t < k; t++) orbitals.push({ kind: 'lone', atoms: [a], spin: 'ab', eps_Eh: -0.6, contrib: [[a, 1]] }); });
+    out.ibo = { orbitals, truncated: false, bonds: pairs.map(([i, j]) => [i, j, 1]), lone_pairs: lp.map(Number), counts: { core: 0, lone: lp.reduce((s, x) => s + x, 0), bond: pairs.length, multi: 0 } };
+  }
+  if (want.has('volume')) out.volume = { iso_au: 0.001, bohr3: 174.3, bohr3_err: 1.7, ang3: 25.83, ang3_err: 0.25, cm3_mol: 15.56, cm3_mol_err: 0.15, points: 200000, seed: 12345, onsager_radius_ang: 2.33 };
+  if (want.has('cdft')) {
+    const fp = atoms.map((_, i) => +(1 / n + 0.05 * Math.cos(i)).toFixed(4));
+    const fm = atoms.map((_, i) => +(1 / n - 0.05 * Math.cos(i)).toFixed(4));
+    out.cdft = {
+      method: 'delta_scf', IP_eV: 10.85, E_cation_Eh: -75.61, EA_eV: -5.55, E_anion_Eh: -75.81, mu_eV: -2.65, chi_eV: 2.65, eta_eV: 16.4, S_per_eV: 0.061, omega_eV: 0.214,
+      fukui: { f_plus: fp, f_minus: fm, f_zero: fp.map((x, i) => +((x + fm[i]) / 2).toFixed(4)), dual: fp.map((x, i) => +(x - fm[i]).toFixed(4)), omega_local_eV: fp.map((x) => +(0.214 * x).toFixed(4)), charges: 'hirshfeld' },
+      koopmans: { IP_eV: 13.54, EA_eV: -5.84 },
+    };
+  }
+  return out;
+}
+
+function fakePolar(o) {
+  const t = [[2.68, 0, 0], [0, 6.82, 0], [0, 0, 4.91]];
+  const iso = (t[0][0] + t[1][1] + t[2][2]) / 3;
+  const AU_ANG3 = 0.14818471;
+  const alpha = { tensor_au: t, iso_au: iso, aniso_au: 3.59, principal_au: [2.68, 4.91, 6.82], iso_ang3: iso * AU_ANG3, aniso_ang3: 3.59 * AU_ANG3 };
+  const out = { alpha, method: { alpha: 'analytic' }, field_step_au: 0.002 };
+  const wl = Array.isArray(o.wavelengths_nm) ? o.wavelengths_nm : [];
+  if (wl.length) out.alpha_dynamic = wl.map((nm) => { const k = 1 + 0.0035 * (1064 / nm) ** 2; return { wavelength_nm: nm, omega_Eh: 45.5634 / nm, tensor_au: t.map((r) => r.map((x) => x * k)), iso_au: iso * k, aniso_au: 3.59 * k, principal_au: [2.68 * k, 4.91 * k, 6.82 * k], iso_ang3: iso * k * AU_ANG3, aniso_ang3: 3.59 * k * AU_ANG3 }; });
+  if (o.beta) { out.method.beta = 'analytic'; out.beta = { tensor_au: [[[0, 0, 0.63], [0, 0, 0], [0.63, 0, 0]], [[0, 0, 0], [0, 0, 9.1], [0, 9.1, 0]], [[0.63, 0, 0], [0, 9.1, 0], [0, 0, 8.3]]], vector_au: [0, 0, 18.0], total_au: 18.0, total_esu30: 0.1555, parallel_au: 10.8, parallel_esu30: 0.0933 }; }
+  if (o.gamma) { out.method.gamma = 'finite_field'; out.gamma = { iijj_au: [[60, 30, 35], [30, 160, 50], [35, 50, 110]], average_au: 109.4, average_esu36: 0.0551 }; }
+  return out;
+}
+
+/** Analitik küp: atom merkezli Gauss toplamları (orbitalde işaretli p benzeri). */
+function cubeValues(kind, idx, atoms, pts) {
+  const v = new Float64Array(pts.length);
+  const c = atoms.map((a) => [a[1] * ANG, a[2] * ANG, a[3] * ANG, Z[a[0]] || 6]);
+  for (let p = 0; p < pts.length; p++) {
+    const [x, y, z] = pts[p];
+    let s = 0;
+    let rho = 0;
+    for (let k = 0; k < c.length; k++) {
+      const dx = x - c[k][0]; const dy = y - c[k][1]; const dz = z - c[k][2];
+      const r2 = dx * dx + dy * dy + dz * dz;
+      const g = Math.exp(-0.9 * r2);
+      rho += 0.35 * c[k][3] * g;
+      if (kind === 'orbital') s += (k % 2 ? -1 : 1) * (idx % 2 ? dz : dx + 0.3 * dy) * g * 0.6;
+      if (kind === 'esp') s += (QTOY[atoms[k][0]] || 0.05) / Math.max(0.3, Math.sqrt(r2));
+    }
+    if (kind === 'density') v[p] = rho;
+    else if (kind === 'spin') v[p] = 0.2 * rho * Math.cos(z);
+    else if (kind === 'esp_mapped') v[p] = rho > 1e-4 && rho < 1e-2 ? 0.05 * Math.tanh(z - 0.2 * x) : 0;
+    else v[p] = s;
+  }
+  return v;
+}
+
+async function runAuxFake() {
+  const req = job;
+  if (req.kind !== 'cubes') { emit('error', { code: 'E_UNSUP', msg: 'Bilinmeyen yardımcı iş' }); process.exit(1); }
+  if (process.env.MOLVIEW_QM_FAKE_FAIL) { emit('error', { code: process.env.MOLVIEW_QM_FAKE_FAIL, msg: 'Sahte küp hatası' }); process.exit(1); }
+  const xyz = fs.readFileSync(path.join(dir, 'final.xyz'), 'utf8').trim().split('\n').slice(2);
+  const atoms = xyz.map((l) => l.trim().split(/\s+/)).map((t) => [t[0], +t[1], +t[2], +t[3]]);
+  const res = JSON.parse(fs.readFileSync(path.join(dir, 'result.json'), 'utf8'));
+  const st = res.steps[res.steps.length - 1];
+  const orb = st.orbitals || {};
+  const homo = Number.isFinite(orb.homo) ? orb.homo : 0;
+  const h = { coarse: 0.6, medium: 0.45, fine: 0.35 }[req.grid] || 0.45;
+  const lo = [0, 1, 2].map((d) => Math.min(...atoms.map((a) => a[d + 1] * ANG)) - 4);
+  const hi = [0, 1, 2].map((d) => Math.max(...atoms.map((a) => a[d + 1] * ANG)) + 4);
+  const nn = lo.map((l, d) => Math.max(2, Math.ceil((hi[d] - l) / h) + 1));
+  const pts = [];
+  for (let i = 0; i < nn[0]; i++) for (let j = 0; j < nn[1]; j++) for (let k = 0; k < nn[2]; k++) pts.push([lo[0] + i * h, lo[1] + j * h, lo[2] + k * h]);
+  const cubes = [];
+  const items = req.items || [];
+  for (let q = 0; q < items.length; q++) {
+    const it = items[q];
+    emit('cube', { done: q + 1, total: items.length, what: 'grid' });
+    await sleep(DELAY);
+    const m = /^(?:(a|b):)?(homo|lumo)([+-]\d+)?$|^(?:(a|b):)?mo:(\d+)$/.exec(it);
+    const kind = m ? 'orbital' : it;
+    let idx = null;
+    if (m) idx = m[5] != null ? Number(m[5]) : (m[2] === 'homo' ? homo : homo + 1) + Number(m[3] || 0);
+    const vals = cubeValues(kind, idx || 0, atoms, pts);
+    const name = `cube-${it.replace(/:/g, '_').replace(/\+/g, 'p').replace(/-/g, 'm')}.cube`;
+    let txt = `MolView sahte\n${kind}\n${String(atoms.length).padStart(5)} ${lo.map((x) => x.toFixed(6)).join(' ')}\n`;
+    for (let d = 0; d < 3; d++) txt += `${String(nn[d]).padStart(5)} ${[0, 1, 2].map((e) => (e === d ? h : 0).toFixed(6)).join(' ')}\n`;
+    for (const a of atoms) txt += `${String(Z[a[0]] || 6).padStart(5)} ${(Z[a[0]] || 6).toFixed(6)} ${[a[1], a[2], a[3]].map((x) => (x * ANG).toFixed(6)).join(' ')}\n`;
+    const rows = [];
+    for (let i = 0; i < vals.length; i += 6) rows.push(Array.from(vals.slice(i, i + 6)).map((x) => x.toExponential(5)).join(' '));
+    fs.writeFileSync(path.join(dir, name), `${txt}${rows.join('\n')}\n`);
+    let mn = Infinity; let mx = -Infinity;
+    for (const x of vals) if (kind !== 'esp_mapped' || x !== 0) { if (x < mn) mn = x; if (x > mx) mx = x; }
+    const entry = { name, item: it, kind: kind === 'orbital' ? 'orbital' : kind, label: m ? it.toUpperCase() : it, min: mn, max: mx, grid: { origin_bohr: lo, spacing_bohr: h, n: nn } };
+    if (m) Object.assign(entry, { index: idx, spin: m[1] || m[4] || null, eps_Eh: -0.5 + 0.05 * idx, occ: idx <= homo ? 2 : 0 });
+    cubes.push(entry);
+    emit('file', { name, kind: 'cube' });
+  }
+  const out = { schema: 1, ok: true, kind: 'cubes', cubes };
+  fs.writeFileSync(jobPath.replace(/\.json$/, '.result.json'), JSON.stringify(out));
+  emit('aux', out);
+}
+
 function writeXyz(name, atoms, comment) {
   fs.writeFileSync(path.join(dir, name), `${atoms.length}\n${comment}\n${atoms.map((a) => `${a[0]} ${a[1].toFixed(8)} ${a[2].toFixed(8)} ${a[3].toFixed(8)}`).join('\n')}\n`, { flag: name === 'traj.xyz' ? 'a' : 'w' });
 }
@@ -213,12 +350,29 @@ async function main() {
       type: step.type, ok: true, level, method_label: methodLabel(level), natoms: atoms.length,
       charge: Number(job.molecule.charge || 0), mult: Number(job.molecule.mult || 1),
       energy: { total_Eh: E, scf_Eh: E + 0.0005, disp_Eh: -0.0005 },
-      orbitals: { restricted: true, homo: nocc - 1, eps_eV: eps, occ: eps.map((_, i) => (i < nocc ? 2 : 0)), homo_eV: eps[nocc - 1], lumo_eV: eps[nocc], gap_eV: eps[nocc] - eps[nocc - 1] },
+      orbitals: { spin: 'restricted', homo: nocc - 1, lumo: nocc, eps_Eh: eps.map((x) => x / 27.211386245988), occ: eps.map((_, i) => (i < nocc ? 2 : 0)), homo_eV: eps[nocc - 1], lumo_eV: eps[nocc], gap_eV: eps[nocc] - eps[nocc - 1] },
       dipole_D: [0, 0, 1.85], dipole_total_D: 1.85,
       charges: { mulliken: atoms.map((a) => (a[0] === 'H' ? 0.2 : -0.2)) },
       atoms, geometry: 'final.xyz', scf_cycles: 6, timing_s: (Date.now() - t0) / 1000,
     };
     if (step.type === 'opt') Object.assign(out, { converged: true, cycles, optimizer: 'internal', convergence: step.options && step.options.convergence || 'normal', trajectory: 'traj.xyz', opt_energies_Eh: energies });
+    const abinit = level && (level.method === 'hf' || level.method === 'dft');
+    const want = new Set((step.options && step.options.properties) || []);
+    Object.assign(out, fakeProps(atoms, want, Number(job.molecule.charge || 0)));
+    out.orbitals.character = Object.fromEntries(eps.map((_, i) => [String(i), { atoms: [[i % atoms.length, 0.7], [(i + 1) % atoms.length, 0.3]], l: i % 3 ? 'p' : 's', l_frac: [i % 3 ? 0.1 : 0.9, i % 3 ? 0.9 : 0.1, 0, 0] }]));
+    out.files = [{ name: 'final.xyz', kind: 'geometry' }];
+    if (abinit) {
+      fs.writeFileSync(path.join(dir, 'wfn.h5'), 'sahte dalga işlevi');
+      out.wavefunction_file = 'wfn.h5';
+      out.files.push({ name: 'wfn.h5', kind: 'wavefunction' });
+    }
+    if (step.type === 'polar') out.polarizability = fakePolar(step.options || {});
+    if (step.type === 'stable') {
+      const unstable = process.env.MOLVIEW_QM_FAKE_UNSTABLE === '1';
+      out.stability = unstable
+        ? { initial_Eh: E + 0.01, steps: [{ kind: 'external', ref: 'R→U', E_before: E + 0.01, E_after: E }], internal_stable: true, external_stable: false, final_Eh: E, reference: 'U', switched: 'R→U' }
+        : { initial_Eh: E, steps: [], internal_stable: true, external_stable: true, final_Eh: E, reference: 'R' };
+    }
     if (step.type === 'freq') {
       const total = 6 * atoms.length;
       for (let k = 1; k <= 4; k++) { emit('hess', { done: Math.round((k * total) / 4), total }); await sleep(DELAY / 2); }
@@ -238,4 +392,4 @@ async function main() {
   process.stderr.write('sahte motor: bitti\n');
 }
 
-main().catch((e) => { emit('error', { code: 'E_INTERNAL', msg: String(e && e.message) }); if (process.env.MOLVIEW_QM_FAKE_DEBUG) process.stderr.write(String(e && e.stack)); process.exit(3); });
+(AUX ? runAuxFake : main)().catch((e) => { emit('error', { code: 'E_INTERNAL', msg: String(e && e.message) }); if (process.env.MOLVIEW_QM_FAKE_DEBUG) process.stderr.write(String(e && e.stack)); process.exit(3); });

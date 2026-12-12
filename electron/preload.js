@@ -48,6 +48,8 @@ contextBridge.exposeInMainWorld('desktop', {
     remove: (id) => ipcRenderer.invoke('qm:delete', id),
     move: (id, dir) => ipcRenderer.invoke('qm:move', id, dir),
     readFile: (id, name, opts) => ipcRenderer.invoke('qm:readFile', id, name, opts || {}),
+    cubes: (id, req) => ipcRenderer.invoke('qm:cubes', id, req),
+    cancelCubes: (id) => ipcRenderer.invoke('qm:cancelCubes', id),
     saveFile: (id, name) => ipcRenderer.invoke('qm:saveFile', id, name),
     openFolder: (id) => ipcRenderer.invoke('qm:openFolder', id),
     status: () => ipcRenderer.invoke('qm:status'),

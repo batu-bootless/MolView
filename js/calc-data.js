@@ -157,6 +157,32 @@
     { key: 'opt', label: 'Geometri iyileştirme', desc: 'En düşük enerjili yakın geometriyi bulur', steps: ['opt'] },
     { key: 'optfreq', label: 'İyileştirme + frekans', desc: 'Geometriyi iyileştirir, ardından aynı düzeyde titreşim frekansları, IR/Raman ve termokimya', steps: ['opt', 'freq'] },
     { key: 'freq', label: 'Frekans', desc: 'Verilen geometride titreşim frekansları, IR/Raman ve termokimya (geometri aynı düzeyde iyileştirilmiş olmalı)', steps: ['freq'] },
+    { key: 'polar', label: 'Kutuplanabilirlik', desc: 'Statik ve dinamik kutuplanabilirlik (α), isteğe bağlı birinci ve ikinci hiperkutuplanabilirlik (β, γ); yalnız HF ve DFT', steps: ['polar'], abOnly: true },
+    { key: 'stable', label: 'Kararlılık analizi', desc: 'SCF çözümünün iç ve dış (R → U) kararlılığını sınar; kararsızsa daha düşük enerjili çözüme geçer; yalnız HF ve DFT', steps: ['stable'], abOnly: true },
+  ];
+  /** Ek özellikler (yalnız HF ve DFT). Mulliken ve Löwdin yükleri her zaman hesaplanır. */
+  const PROPERTIES = [
+    { key: 'hirshfeld', group: 'Yükler', label: 'Hirshfeld', desc: 'Serbest atom yoğunluklarıyla paylaştırma' },
+    { key: 'cm5', group: 'Yükler', label: 'CM5', desc: 'Hirshfeld yüklerinin deneysel dipollere göre düzeltilmiş hali; temel sete az duyarlı' },
+    { key: 'npa', group: 'Yükler', label: 'Doğal (NPA)', desc: 'Doğal atom orbitallerinden doğal nüfus analizi' },
+    { key: 'iao', group: 'Yükler', label: 'IAO', desc: 'Kendine özgü atom orbitallerine göre yükler' },
+    { key: 'mk', group: 'Elektrostatik potansiyelden yükler', label: 'Merz–Kollman (MK)', desc: 'Molekül çevresindeki kabuklarda ESP uydurma' },
+    { key: 'chelpg', group: 'Elektrostatik potansiyelden yükler', label: 'CHelpG', desc: 'Düzgün ızgarada ESP uydurma' },
+    { key: 'resp', group: 'Elektrostatik potansiyelden yükler', label: 'RESP', desc: 'Kısıtlı (hiperbolik ceza) ESP uydurma; kuvvet alanı parametrelemesinde kullanılır' },
+    { key: 'mayer', group: 'Bağlar', label: 'Mayer bağ dereceleri', desc: 'Varsayılan olarak hesaplanır' },
+    { key: 'wiberg', group: 'Bağlar', label: 'Wiberg bağ dereceleri', desc: 'Doğal atom orbitali tabanında' },
+    { key: 'ibo', group: 'Bağlar', label: 'Bağ ve yalın çift analizi (IBO)', desc: 'Yerelleştirilmiş orbitallerle bağlar, yalın çiftler ve çok merkezli bağlar' },
+    { key: 'multipoles', group: 'Elektrik', label: 'Çok kutuplar', desc: 'Dipol, kuadrupol, oktupol, heksadekapol; varsayılan olarak hesaplanır' },
+    { key: 'orbital_character', group: 'Elektrik', label: 'Orbital karakteri', desc: 'Her orbitalin atom ve açısal momentum katkıları; varsayılan olarak hesaplanır' },
+    { key: 'volume', group: 'Elektrik', label: 'Moleküler hacim', desc: '0,001 au yoğunluk eş-yüzeyinin içi (Monte Carlo)' },
+    { key: 'cdft', group: 'Elektrik', label: 'Kavramsal DFT', desc: 'İyonlaşma enerjisi, elektron ilgisi, sertlik, elektrofilisite ve Fukui işlevleri; iki ek hesap gerektirir' },
+  ];
+  const PROPERTY = Object.fromEntries(PROPERTIES.map((p) => [p.key, p]));
+  const DEFAULT_PROPERTIES = ['mayer', 'multipoles', 'orbital_character'];
+  const CUBE_GRIDS = [
+    { key: 'coarse', label: 'Kaba (0,40 bohr)' },
+    { key: 'medium', label: 'Orta (0,25 bohr)' },
+    { key: 'fine', label: 'İnce (0,15 bohr)' },
   ];
   const JOB = Object.fromEntries(JOB_TYPES.map((j) => [j.key, j]));
   const OPT_CONV = [
@@ -268,7 +294,7 @@
     SYMBOLS, Z, COVER, LANTH,
     METHODS, METHOD, FUNCTIONALS, FUNCTIONAL, RUNGS, BUILTIN_NOTE, DISPERSION, DISP_LABEL,
     BASES, BASIS, basisMissing, basisFunctions, basisHasEcp, methodMissing,
-    JOB_TYPES, JOB, OPT_CONV, OPT_CRITERIA, SCF_CONV, REFERENCES, GUESSES, ERRORS, TEMPLATES,
+    JOB_TYPES, JOB, PROPERTIES, PROPERTY, DEFAULT_PROPERTIES, CUBE_GRIDS, OPT_CONV, OPT_CRITERIA, SCF_CONV, REFERENCES, GUESSES, ERRORS, TEMPLATES,
     HESSIANS, FREQ_SCALES, freqScaleFor, SOLVENT_MODELS, SOLVENT_MODEL, solventsFor,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = M3D.CalcData;
