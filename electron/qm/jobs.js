@@ -215,6 +215,10 @@ class JobQueue extends EventEmitter {
       resources: { threads: res.threads, memMB: res.memMB },
     };
     if (spec.resumedFrom) job.resumedFrom = spec.resumedFrom;
+    // Arayüzün kurulum modeli (yeniden açma ve süre tahmini için); sürücü okumaz
+    if (spec.setup && typeof spec.setup === 'object') {
+      try { const t = JSON.stringify(spec.setup); if (t.length <= 8000) job.setup = JSON.parse(t); } catch { /* yoksay */ }
+    }
     await this._writeJson(path.join(dir, 'job.json'), job);
     const counts = {};
     for (const a of job.molecule.atoms) counts[a[0]] = (counts[a[0]] || 0) + 1;
@@ -252,8 +256,8 @@ class JobQueue extends EventEmitter {
         status: 'error', finishedAt: new Date().toISOString(),
         error: { code: 'E_ENGINE', msg: 'Hesap motorları kurulu değil', hint: 'Ayarlar › Hesap motorları bölümünden kurun' },
       });
-      this.emit('finished', { id, status: 'error' });
       await this._writeIndex();
+      this.emit('finished', { id, status: 'error' });
       this._pump();
       return;
     }
@@ -275,6 +279,7 @@ class JobQueue extends EventEmitter {
       this._closeFds(rec);
       this.running.delete(id);
       await this._setState(id, { status: 'error', finishedAt: new Date().toISOString(), error: { code: 'E_ENGINE', msg: 'Hesap süreci başlatılamadı', detail: String(e.message || e) } });
+      await this._writeIndex();
       this.emit('finished', { id, status: 'error' });
       this._pump();
       return;
@@ -370,8 +375,8 @@ class JobQueue extends EventEmitter {
       status, finishedAt: new Date().toISOString(), error, summary: summarize(result), live: null, pid: null, exitCode: code,
       label: (summarize(result) || {}).label || undefined,
     });
-    this.emit('finished', { id: rec.id, status, error });
     await this._writeIndex();
+    this.emit('finished', { id: rec.id, status, error });
     this._pump();
   }
 
@@ -381,8 +386,8 @@ class JobQueue extends EventEmitter {
     if (qi >= 0) {
       this.queue.splice(qi, 1);
       await this._setState(id, { status: 'cancelled', finishedAt: new Date().toISOString() });
-      this.emit('finished', { id, status: 'cancelled' });
       await this._writeIndex();
+      this.emit('finished', { id, status: 'cancelled' });
       return true;
     }
     const rec = this.running.get(id);
@@ -450,7 +455,15 @@ class JobQueue extends EventEmitter {
     return rows;
   }
 
-  async _writeIndex() {
+  /** index.json yazımları sıraya girer: her yazım öncekinin bitmesini bekler ve o anki durumları okur
+   *  (eşzamanlı iki yazımdan eskisinin yenisinin üstüne yazması böylece önlenir). */
+  _writeIndex() {
+    const run = () => this._writeIndexNow();
+    this._indexChain = (this._indexChain || Promise.resolve()).then(run, run);
+    return this._indexChain;
+  }
+
+  async _writeIndexNow() {
     try {
       const base = this.baseDir();
       await fsp.mkdir(base, { recursive: true });
@@ -547,6 +560,7 @@ class JobQueue extends EventEmitter {
       steps: remaining,
       label: g.state.label,
       jobType: g.state.jobType,
+      setup: g.job.setup,
       resumedFrom: id,
       force: true,
     });

@@ -13,7 +13,8 @@ on:
       - engines/environment.yml
       - engines/prune.txt
       - engines/PACK_VERSION
-      - engines/tools/**
+      - engines/tools/pack_prune.py
+      - engines/tools/collect_licenses.py
       - .github/workflows/engines.yml
 
 permissions:
