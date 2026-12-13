@@ -83,6 +83,84 @@
     };
   }
 
+  /**
+   * OCL, mol dosyasını okurken atomları yeniden sıralayabilir (H'ler sona). Okunan molekülün her atomunu girdi
+   * dosyasındaki sırasına eşler (öğe + koordinat). Döner: ocl dizini → girdi dizini.
+   */
+  function inputOrder(mol, molblock) {
+    const L = String(molblock).replace(/\r/g, '').split('\n');
+    const na = parseInt((L[3] || '').slice(0, 3), 10) || 0;
+    const src = [];
+    if (/V3000/.test(L[3] || '')) {
+      let on = false;
+      for (const l of L) {
+        if (/BEGIN ATOM/.test(l)) { on = true; continue; }
+        if (/END ATOM/.test(l)) break;
+        if (on) { const f = l.replace(/^M {2}V30 /, '').trim().split(/\s+/); src.push([+f[2], +f[3], +f[4]]); }
+      }
+    } else {
+      for (let k = 0; k < na; k++) { const l = L[4 + k] || ''; src.push([+l.slice(0, 10), +l.slice(10, 20), +l.slice(20, 30)]); }
+    }
+    const n = mol.getAllAtoms();
+    const used = new Set();
+    const map = new Array(n).fill(-1);
+    for (let i = 0; i < n; i++) {
+      const x = mol.getAtomX(i), y = mol.getAtomY(i), z = mol.getAtomZ(i);
+      let best = -1, bd = Infinity;
+      for (let j = 0; j < src.length; j++) {
+        if (used.has(j)) continue;
+        // OCL mol dosyasının y ve z eksenlerini ters çevirerek okur
+        const d = Math.hypot(x - src[j][0], -y - src[j][1], -z - src[j][2]);
+        if (d < bd) { bd = d; best = j; }
+      }
+      if (best < 0 || bd > 1e-2) return null;
+      used.add(best);
+      map[i] = best;
+    }
+    return map;
+  }
+
+  /**
+   * Koordinatları koruyarak MMFF94s+ en küçükleme (3B kurucu "Temizle"). Konformer yeniden üretilmez.
+   * Döner: { coords: [[x,y,z]] (girdi sırasıyla), energy, energy0 } — enerjiler kcal/mol.
+   */
+  function minimize3D(OCL, molblock, { maxIts = 4000 } = {}) {
+    const mol = OCL.Molecule.fromMolfile(String(molblock));
+    const map = inputOrder(mol, molblock);
+    if (!map) throw new Error('Atom sırası eşlenemedi.');
+    let ff;
+    try {
+      ff = new OCL.ForceFieldMMFF94(mol, OCL.ForceFieldMMFF94.MMFF94SPLUS, {});
+    } catch {
+      throw new Error('Kuvvet alanında bu yapının bazı atomları için parametre yok (ör. metal).');
+    }
+    const energy0 = ff.getTotalEnergy();
+    ff.minimise({ maxIts });
+    const energy = ff.getTotalEnergy();
+    const coords = new Array(mol.getAllAtoms());
+    for (let i = 0; i < mol.getAllAtoms(); i++) coords[map[i]] = [mol.getAtomX(i), -mol.getAtomY(i), -mol.getAtomZ(i)];
+    return { coords, energy, energy0 };
+  }
+
+  /** CIP etiketleri: stereo merkezleri (R/S) ve ikili bağlar (E/Z), girdi atom sırasıyla. */
+  function stereoLabels(OCL, molblock) {
+    const mol = OCL.Molecule.fromMolfile(String(molblock));
+    const map = inputOrder(mol, molblock);
+    if (!map) throw new Error('Atom sırası eşlenemedi.');
+    mol.ensureHelperArrays(OCL.Molecule.cHelperCIP);
+    const atoms = [], bonds = [];
+    for (let i = 0; i < mol.getAtoms(); i++) {
+      const p = mol.getAtomCIPParity(i);
+      if (p === 1 || p === 2) atoms.push({ i: map[i], label: mol.isAtomParityPseudo && mol.isAtomParityPseudo(i) ? (p === 1 ? 'r' : 's') : p === 1 ? 'R' : 'S' });
+    }
+    for (let b = 0; b < mol.getBonds(); b++) {
+      const p = mol.getBondCIPParity(b);
+      if ((p === 1 || p === 2) && mol.getBondOrder(b) === 2) bonds.push({ a: map[mol.getBondAtom(0, b)], b: map[mol.getBondAtom(1, b)], label: p === 1 ? 'E' : 'Z' });
+    }
+    atoms.sort((x, y) => x.i - y.i);
+    return { atoms, bonds };
+  }
+
   /* ---------- RDKit ---------- */
 
   const FP_OPTS = JSON.stringify({ radius: 2, nBits: 2048 });
@@ -711,7 +789,7 @@
     };
   }
 
-  const ChemCore = { isMolblock, to3D, rdMol, descriptors, depict2D, queryMol, buildIndex, buildIndexChunked, identify, canonical, tanimoto, tanimotoBytes, substructure, similar, xlSubstructure, xlSimilar, matchAtoms, mcsMap, compileSmarts, profile, qedScore, aquaticAcute, predictHazard, buildPropTable, propFilter, GENOTOX_ALERTS, FP_BYTES };
+  const ChemCore = { isMolblock, to3D, minimize3D, stereoLabels, inputOrder, rdMol, descriptors, depict2D, queryMol, buildIndex, buildIndexChunked, identify, canonical, tanimoto, tanimotoBytes, substructure, similar, xlSubstructure, xlSimilar, matchAtoms, mcsMap, compileSmarts, profile, qedScore, aquaticAcute, predictHazard, buildPropTable, propFilter, GENOTOX_ALERTS, FP_BYTES };
   root.ChemCore = ChemCore;
   if (typeof module !== 'undefined' && module.exports) module.exports = ChemCore;
 })(typeof self !== 'undefined' ? self : globalThis);

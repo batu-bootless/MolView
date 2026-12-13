@@ -392,12 +392,14 @@ class JobQueue extends EventEmitter {
       return;
     }
     rec.child = child;
-    await this._setState(id, { status: 'running', pid: child.pid });
+    // Dinleyiciler await'ten önce: süreç hemen biterse ya da başlatılamazsa olay kaçmasın
     child.stdout.setEncoding('utf8');
     child.stdout.on('data', (chunk) => this._onStdout(rec, chunk));
     child.stderr.on('data', (chunk) => this._onLog(rec, chunk));
     child.on('error', (e) => { rec.error = { code: 'E_ENGINE', msg: 'Hesap süreci başlatılamadı', detail: String(e.message || e) }; });
-    child.on('close', (code, signal) => { this._onExit(rec, code, signal).catch((e) => this.emit('log', String(e))); });
+    rec.started = this._setState(id, { status: 'running', pid: child.pid }).catch(() => {});
+    child.on('close', (code, signal) => { Promise.resolve(rec.started).then(() => this._onExit(rec, code, signal)).catch((e) => this.emit('log', String(e))); });
+    await rec.started;
   }
 
   _onStdout(rec, chunk) {
@@ -551,7 +553,6 @@ class JobQueue extends EventEmitter {
       return fail({ code: 'E_EXTERNAL', msg: 'Harici program başlatılamadı', detail: String(e.message || e) });
     }
     rec.child = child;
-    await this._setState(id, { status: 'running', pid: child.pid });
     child.stdout.on('data', (chunk) => {
       try { fs.writeSync(rec.outFd, chunk); } catch { /* yoksay */ }
       this._extText(rec, chunk.toString('utf8'));
@@ -560,7 +561,9 @@ class JobQueue extends EventEmitter {
     child.on('error', (e) => { rec.error = { code: 'E_EXTERNAL', msg: 'Harici program başlatılamadı', detail: String(e.message || e) }; });
     rec.poll = setInterval(() => this._extPoll(rec), this.extPollMs);
     if (rec.poll.unref) rec.poll.unref();
-    child.on('close', (code, signal) => { this._onExit(rec, code, signal).catch((e) => this.emit('log', String(e))); });
+    rec.started = this._setState(id, { status: 'running', pid: child.pid }).catch(() => {});
+    child.on('close', (code, signal) => { Promise.resolve(rec.started).then(() => this._onExit(rec, code, signal)).catch((e) => this.emit('log', String(e))); });
+    await rec.started;
     return undefined;
   }
 

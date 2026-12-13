@@ -236,6 +236,12 @@ const OPS = {
   async to3D({ input, title }) {
     return Core.to3D(await ocl(), input, { title });
   },
+  async minimize3D({ molblock, maxIts }) {
+    return Core.minimize3D(await ocl(), molblock, { maxIts });
+  },
+  async stereoLabels({ molblock }) {
+    return Core.stereoLabels(await ocl(), molblock);
+  },
   async ligandPdbqt({ input, title }) {
     // Ligand: SMILES ya da mol → temiz 3B konformer → PDBQT (burulma ağacı)
     const molblock = Core.to3D(await ocl(), input, { title }).molblock;
