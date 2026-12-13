@@ -359,7 +359,7 @@ async function offerPreviousWorkspace() {
     if ((await ws.list()).length) return;
     const ignored = new Set(((safety.readJsonSafeSync(WS_IGNORED_FILE()).data || {}).dirs || []).map((d) => String(d).toLowerCase()));
     const get = (k) => { try { return app.getPath(k); } catch { return ''; } };
-    const cands = safety.workspaceCandidates({ userData: app.getPath('userData'), installDir: installDir(), documents: get('documents'), desktop: get('desktop') });
+    const cands = safety.workspaceCandidates({ userData: app.getPath('userData'), installDir: installDir(), documents: get('documents'), desktop: get('desktop'), tempDir: os.tmpdir() });
     const found = safety.findWorkspaces(cands, { current: ws.dir, dataDir: WS_DATA_DIR }).filter((w) => !ignored.has(w.dir.toLowerCase()) && !inInstallDir(w.dir));
     if (!found.length) return;
     const best = found[0];
@@ -375,8 +375,23 @@ async function offerPreviousWorkspace() {
       detail: `${best.dir}\n${en ? `${best.projects}${best.projects >= 500 ? '+' : ''} projects` : `${best.projects}${best.projects >= 500 ? '+' : ''} proje`}${found.length > 1 ? `\n\n${en ? 'Others' : 'Diğerleri'}:\n${found.slice(1, 4).map((w) => `${w.dir} (${w.projects})`).join('\n')}` : ''}`,
     });
     if (r.response === 0) {
-      await saveSettings({ workspaceDir: best.dir });
-      logActivity({ type: 'workspace', action: 'restore', title: best.dir });
+      let dir = best.dir;
+      // Geçici bir yerdeyse (yarım kalmış güncelleme) önce kalıcı bir yere taşınır
+      if (safety.isTransientLocation(dir)) {
+        const base = installDir() || path.join(app.getPath('userData'), 'kurtarilan');
+        const target = safety.siblingDir(installDir() || path.join(base, 'x'), en ? 'MolView Workspace (recovered)' : 'MolView Çalışma Alanı (kurtarılan)');
+        if (target) {
+          try {
+            require('node:fs').renameSync(dir, target);
+          } catch {
+            require('node:fs').cpSync(dir, target, { recursive: true, errorOnExist: true });
+          }
+          log.info(`Kurtarılan çalışma alanı taşındı: ${dir} → ${target}`);
+          dir = target;
+        }
+      }
+      await saveSettings({ workspaceDir: dir });
+      logActivity({ type: 'workspace', action: 'restore', title: dir });
       if (win && !win.isDestroyed()) win.webContents.send('menu', 'workspace');
     } else if (r.response === 2) {
       const list = [...ignored, ...found.map((w) => w.dir.toLowerCase())];

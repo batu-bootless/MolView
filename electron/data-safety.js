@@ -236,18 +236,35 @@ function findWorkspaces(candidates, { current = '', dataDir = '.molview-data', f
   return [...found.values()].sort((a, b) => b.projects - a.projects);
 }
 
-/** Önceki çalışma alanı aranacak yerler. */
-function workspaceCandidates({ userData, installDir = null, documents = '', desktop = '', platform = process.platform, path = nodePath } = {}) {
+/**
+ * Önceki çalışma alanı aranacak yerler. Güncellemede eski kaldırıcı kurulum klasörünü önce geçici klasördeki
+ * ns*.tmp\old-install'a taşıyıp sonra siler; silme yarım kaldıysa veriler orada durabilir, onlar da aranır.
+ */
+function workspaceCandidates({ userData, installDir = null, documents = '', desktop = '', tempDir = '', platform = process.platform, path = nodePath, f = fs } = {}) {
   const list = [];
   if (userData) list.push(path.join(userData, 'workspace'));
   if (documents) list.push(documents);
   if (desktop) list.push(desktop);
+  const temps = [];
+  if (tempDir) temps.push(tempDir);
   if (installDir) {
-    list.push(path.dirname(path.resolve(installDir)));
-    list.push(path.parse(path.resolve(installDir)).root);
+    const parent = path.dirname(path.resolve(installDir));
+    const root = path.parse(path.resolve(installDir)).root;
+    list.push(parent, root);
+    for (const b of [...new Set([parent, root])]) temps.push(path.join(b, 'Guncelleme-MolView', 'gecici'), path.join(b, 'Gecici-MolView-kurulum'));
   }
   if (platform === 'win32' && userData) list.push(path.parse(path.resolve(userData)).root);
+  for (const t of temps) {
+    let ents = [];
+    try { ents = f.readdirSync(t, { withFileTypes: true }); } catch { continue; }
+    for (const e of ents.slice(0, 200)) if (e.isDirectory() && /^ns.*\.tmp$/i.test(e.name)) list.push(path.join(t, e.name, 'old-install'));
+  }
   return [...new Set(list)];
+}
+
+/** Kurulum/güncelleme sırasında kullanılan geçici bir yerde mi (oradan açılmadan önce güvenli yere taşınmalı)? */
+function isTransientLocation(dir) {
+  return /[\\/]old-install([\\/]|$)|[\\/]Korunan-MolView-verileri[^\\/]*([\\/]|$)/i.test(String(dir || ''));
 }
 
 module.exports = {
@@ -267,4 +284,5 @@ module.exports = {
   countProjects,
   findWorkspaces,
   workspaceCandidates,
+  isTransientLocation,
 };

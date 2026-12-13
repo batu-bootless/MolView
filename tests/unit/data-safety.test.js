@@ -138,3 +138,23 @@ test('çalışma alanı adayları: userData, belgeler, masaüstü, kurulum klas�
   const c = S.workspaceCandidates({ userData: 'C:\\Users\\k\\AppData\\Roaming\\MolView', installDir: 'D:\\Programlar\\MolView', documents: 'C:\\Users\\k\\Documents', desktop: '', platform: 'win32', path: win });
   assert.deepEqual(c, ['C:\\Users\\k\\AppData\\Roaming\\MolView\\workspace', 'C:\\Users\\k\\Documents', 'D:\\Programlar', 'D:\\', 'C:\\']);
 });
+
+test('yarım kalmış güncellemenin old-install klasörleri de aranır; geçici yer tanınır', () => {
+  const root = tmp();
+  const inst = path.join(root, 'MolView');
+  const oi = path.join(root, 'Guncelleme-MolView', 'gecici', 'nsa12.tmp', 'old-install');
+  const ws = path.join(oi, 'MolView Çalışma Alanı');
+  fs.mkdirSync(path.join(ws, '.molview-data'), { recursive: true });
+  fs.writeFileSync(path.join(ws, 'a.molview'), '{}');
+  fs.mkdirSync(path.join(root, 'Guncelleme-MolView', 'gecici', 'baska'), { recursive: true });
+  const c = S.workspaceCandidates({ userData: path.join(root, 'ud'), installDir: inst, platform: 'linux' });
+  assert.ok(c.includes(oi));
+  assert.ok(!c.some((d) => d.includes('baska')));
+  const found = S.findWorkspaces(c);
+  assert.deepEqual(found.map((w) => w.dir), [ws]);
+  assert.ok(S.isTransientLocation(ws));
+  assert.ok(S.isTransientLocation('D:\\Korunan-MolView-verileri-1234\\Projeler'));
+  assert.ok(!S.isTransientLocation('D:\\MolView Çalışma Alanı'));
+  assert.ok(!S.isTransientLocation('D:\\old-installer-notes'));
+  fs.rmSync(root, { recursive: true, force: true });
+});

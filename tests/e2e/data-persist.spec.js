@@ -139,4 +139,27 @@ describe('Veri koruma (güncellemede veriler kaybolmaz)', { timeout: 300000 }, (
     assert.equal((await ctx.win.evaluate(() => window.desktop.workspace.list())).length, 1);
     await stop(ctx);
   });
+
+  it('yarım kalmış güncellemenin geçici klasöründe kalan çalışma alanı kalıcı bir yere taşınarak açılır', async () => {
+    const userData = mkroot();
+    const base = mkroot();
+    const old = path.join(base, 'Guncelleme-MolView', 'gecici', 'nsq1.tmp', 'old-install', 'Projelerim');
+    const { Workspace } = require('../../electron/workspace');
+    await new Workspace(old).save({ name: 'Aspirin', text: JSON.stringify({ format: 'molview-project', version: 1, name: 'Aspirin', molecules: [] }) });
+    const ctx = await start({ userData, env: { MOLVIEW_FIND_WS: '1', MOLVIEW_FIND_WS_MS: '2500', MOLVIEW_INSTALL_DIR: path.join(base, 'MolView') } });
+    await ctx.app.evaluate(({ dialog }) => { dialog.showMessageBox = async () => ({ response: 0 }); });
+    await idle(ctx.win);
+    const t0 = Date.now();
+    let s;
+    while (Date.now() - t0 < 20000) {
+      s = await ctx.win.evaluate(() => window.desktop.getSettings());
+      if (s.workspaceDir) break;
+      await new Promise((r) => setTimeout(r, 300));
+    }
+    const target = path.join(base, 'MolView Çalışma Alanı (kurtarılan)');
+    assert.equal(path.resolve(s.workspaceDir), path.resolve(target));
+    assert.ok(!fs.existsSync(old), 'geçici klasörden taşındı');
+    assert.equal((await ctx.win.evaluate(() => window.desktop.workspace.list())).length, 1);
+    await stop(ctx);
+  });
 });
