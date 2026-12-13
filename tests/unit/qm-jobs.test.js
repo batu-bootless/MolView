@@ -290,3 +290,154 @@ test('küp üretimi (yardımcı iş): doğrulama, ilerleme, sonuç, tek iş sın
   await assert.rejects(p1, (e) => e.code === 'E_CANCEL');
   assert.ok(!slow.q.cancelAux(s.id));
 });
+
+/* ---------- İçe aktarma ve harici program (F5) ---------- */
+const { validateImport, splitArgs, formulaOf } = require('../../electron/qm/jobs');
+const IMP = require('../../js/qm-io/importer.js');
+const zlib = require('node:zlib');
+const FIX = path.join(__dirname, '..', 'fixtures', 'qm');
+const rdFix = (f) => { const b = fs.readFileSync(path.join(FIX, f)); return f.endsWith('.gz') ? zlib.gunzipSync(b).toString('utf8') : b.toString('utf8'); };
+const FAKE_EXT = path.join(__dirname, '..', 'e2e', 'fake-ext-qm.js');
+
+test('yardımcılar: komut kalıbı, formül, içe aktarma doğrulaması', () => {
+  assert.deepStrictEqual(splitArgs('{input}', 'girdi.gjf'), ['girdi.gjf']);
+  assert.deepStrictEqual(splitArgs('-q "{base}.log" {input}', 'girdi.gjf'), ['-q', 'girdi.log', 'girdi.gjf']);
+  assert.deepStrictEqual(splitArgs('--nproc 4', 'girdi.gjf'), ['--nproc', '4', 'girdi.gjf'], 'yer tutucu yoksa girdi sona eklenir');
+  assert.deepStrictEqual(splitArgs("'a b' {input}", 'x.gjf'), ['a b', 'x.gjf']);
+  assert.strictEqual(formulaOf([['H'], ['O'], ['C'], ['H'], ['N']]), 'CH2NO');
+  const r = IMP.toRecord('su.molden', rdFix('gto/water-631gs-5d.molden.gz'));
+  validateImport(r);
+  for (const bad of ['../x', 'job.json', 'state.json', '.gizli', 'a/b', 'x'.repeat(130), 'result.json']) {
+    assert.throws(() => validateImport({ ...r, files: { [bad]: 'x' } }), /dosya adı/i, bad);
+  }
+  assert.throws(() => validateImport({ ...r, files: { 'a.txt': 5 } }), /metin değil/);
+  assert.throws(() => validateImport({ ...r, result: { steps: [] } }), /sonuç/);
+  assert.throws(() => validateImport({ ...r, job: { molecule: { atoms: [] } } }), /atom/i);
+  assert.throws(() => validateImport(null), /eksik/);
+});
+
+test('içe aktarma: kayıt iş klasörüne yazılır, durum bitti, özet ve rozet alanı', async (t) => {
+  const { q, base } = setup(t);
+  const evs = [];
+  q.on('imported', (e) => evs.push(e));
+  const r = IMP.toRecord('dvb_gopt.out', rdFix('ext/g16/dvb_gopt.out.gz'));
+  const { id } = await q.importResult({ ...r, source: 'C:\\veri\\dvb_gopt.out' });
+  assert.ok(isValidId(id));
+  const g = await q.get(id);
+  assert.strictEqual(g.state.status, 'done');
+  assert.strictEqual(g.state.imported, 'external-log');
+  assert.strictEqual(g.state.source, 'dvb_gopt.out', 'yol değil yalnız dosya adı');
+  assert.strictEqual(g.state.formula, 'C10H10');
+  assert.ok(Number.isFinite(g.state.summary.energy));
+  assert.strictEqual(g.job.imported.kind, 'external-log');
+  assert.strictEqual(g.job.title, 'dvb_gopt', 'öntanımlı başlık kartı yerine dosya adı');
+  assert.ok(g.files.includes('traj.xyz') && g.files.includes('final.xyz'));
+  assert.ok(g.events.filter((e) => e.ev === 'opt').length > 3, 'iyileştirme döngüleri olay olarak');
+  assert.match(await q.readFile(id, 'log.txt'), /İçe aktarıldı: dvb_gopt\.out/);
+  assert.deepStrictEqual(evs.map((e) => e.id), [id]);
+  // Liste ve index.json
+  assert.ok((await q.list()).some((x) => x.id === id && x.imported === 'external-log'));
+  await waitFor(() => { try { return JSON.parse(fs.readFileSync(path.join(base, 'index.json'), 'utf8')).jobs.some((x) => x.id === id); } catch { return false; } });
+  // Sürdürme içe aktarılanda yoktur
+  await assert.rejects(q.resume(id), /sürdürülemez/);
+  // Hatalı çıktı: durum hata, sonuç yine okunur
+  const cut = rdFix('ext/g16/dvb_gopt.out.gz').split('\n');
+  const half = IMP.toRecord('yarim.log', cut.slice(0, Math.floor(cut.length * 0.6)).join('\n'));
+  const h = await q.importResult(half);
+  const gh = await q.get(h.id);
+  assert.strictEqual(gh.state.status, 'error');
+  assert.strictEqual(gh.state.error.code, 'E_EXTERNAL');
+});
+
+test('içe aktarma: hacim verisi yazma yalnız cube-*.cube ve bitmiş işte', async (t) => {
+  const { q } = setup(t);
+  const r = IMP.toRecord('su.wfn', rdFix('gto/water-631gs-5d.wfn.gz'));
+  const { id } = await q.importResult(r);
+  assert.ok((await q.get(id)).files.includes('orbitals.wfn'));
+  const cube = rdFix('gto/water-631gs-5d-homo.cube.gz');
+  assert.deepStrictEqual(await q.writeFile(id, 'cube-homo.cube', cube), { ok: true, name: 'cube-homo.cube' });
+  assert.strictEqual(await q.readFile(id, 'cube-homo.cube', { maxBytes: 50e6 }), cube);
+  for (const bad of ['result.json', 'cube-../x.cube', '../cube-a.cube', 'cube-a.txt', 'a.cube']) {
+    await assert.rejects(q.writeFile(id, bad, cube), /Yalnız hacim/, bad);
+  }
+  await assert.rejects(q.writeFile(id, 'cube-a.cube', ''), /geçersiz/);
+  await assert.rejects(q.writeFile('c-20990101-0001', 'cube-a.cube', cube), /bulunamadı/);
+});
+
+test('harici program: girdi yazılır, çıktı izlenir ve bitince sonuç olarak ayrıştırılır', async (t) => {
+  const ext = { path: process.execPath, args: `"${FAKE_EXT}" {input} "${path.join(FIX, 'ext/g16/dvb_gopt.out.gz')}" log 30` };
+  const { q } = setup(t);
+  q.external = () => ext;
+  q.extPollMs = 20;
+  const input = rdFix('ext/g16/dvb_gopt.gjf');
+  const live = [];
+  q.on('progress', (e) => { if (e.ev.ev === 'ext') live.push(e.ev); });
+  const { id } = await q.submit({ title: 'Divinilbenzen', molecule: { atoms: [['C', 0, 0, 0], ['H', 0, 0, 1.09]], charge: 0, mult: 1 }, steps: [{ type: 'external', level: { method: 'external' } }], jobType: 'external', external: { input } });
+  const fin = await finished(q, id);
+  assert.strictEqual(fin.status, 'done', JSON.stringify(fin.error));
+  const g = await q.get(id);
+  assert.ok(g.state.external);
+  assert.strictEqual(await q.readFile(id, 'girdi.gjf'), input.replace(/\r?\n/g, '\n'));
+  assert.ok(g.files.includes('girdi.log') && g.files.includes('result.json'));
+  assert.strictEqual(g.result.imported.kind, 'external-log');
+  assert.strictEqual(g.result.steps[0].type, 'opt');
+  assert.ok(g.events.some((e) => e.ev === 'opt'));
+  assert.ok(live.length >= 1 && Number.isFinite(live[live.length - 1].E), 'SCF enerjileri canlı izlenir');
+  const log = await q.readFile(id, 'log.txt');
+  assert.match(log, /\[harici program\]/);
+  assert.match(log, /SCF Done/);
+  // Yeniden çalıştırma aynı girdiyle yeni iş açar
+  const re = await q.resume(id);
+  await finished(q, re.id);
+  assert.strictEqual(await q.readFile(re.id, 'girdi.gjf'), input.replace(/\r?\n/g, '\n'));
+});
+
+test('harici program: standart çıktıya yazan program, hata, ayarsız ve iptal', async (t) => {
+  const { q } = setup(t);
+  q.extPollMs = 20;
+  const sub = () => q.submit({ title: 'Dış', molecule: WATER, steps: [{ type: 'external' }], external: { input: '#p hf/sto-3g\n\nsu\n\n0 1\nO 0 0 0\n\n' }, force: true });
+  // Ayarlanmamış
+  q.external = () => null;
+  let r = await sub();
+  let fin = await finished(q, r.id);
+  assert.strictEqual(fin.status, 'error');
+  assert.match(fin.error.msg, /ayarlanmamış/);
+  // Yol yok
+  q.external = () => ({ path: path.join(os.tmpdir(), 'yok-boyle-bir-program-xyz'), args: '{input}' });
+  r = await sub();
+  fin = await finished(q, r.id);
+  assert.match(fin.error.msg, /bulunamadı/);
+  // Standart çıktı (diğer kuantum programı çıktısı)
+  q.external = () => ({ path: process.execPath, args: `"${FAKE_EXT}" {input} "${path.join(FIX, 'ext/orca5/dvb_sp.out.gz')}" stdout 5` });
+  r = await sub();
+  fin = await finished(q, r.id);
+  assert.strictEqual(fin.status, 'done', JSON.stringify(fin.error));
+  const g = await q.get(r.id);
+  assert.strictEqual(g.result.imported.kind, 'external-out');
+  assert.ok(g.files.includes('stdout.txt'));
+  // Yarım çıktı ve sıfırdan farklı çıkış kodu → hata, sonuç yine yazılır
+  q.external = () => ({ path: process.execPath, args: `"${FAKE_EXT}" {input} "${path.join(FIX, 'ext/g16/dvb_gopt.out.gz')}" fail 5` });
+  r = await sub();
+  fin = await finished(q, r.id);
+  assert.strictEqual(fin.status, 'error');
+  assert.strictEqual(fin.error.code, 'E_EXTERNAL');
+  // İptal: süreç ağacı sonlanır
+  q.external = () => ({ path: process.execPath, args: `"${FAKE_EXT}" {input} x sleep` });
+  r = await sub();
+  const pid = await waitFor(async () => { const s = await q.get(r.id); return s.state.status === 'running' && q.running.get(r.id) && q.running.get(r.id).child && q.running.get(r.id).child.pid; });
+  const done = finished(q, r.id);
+  assert.ok(await q.cancel(r.id));
+  assert.strictEqual((await done).status, 'cancelled');
+  await waitFor(() => !alive(pid), 6000);
+  // Boş girdi reddedilir ve klasör açılmaz
+  const before = (await q.list()).length;
+  await assert.rejects(q.submit({ title: 'x', molecule: WATER, steps: [{ type: 'external' }], external: { input: '  ' } }), /girdisi geçersiz/);
+  assert.strictEqual((await q.list()).length, before);
+});
+
+test('harici program: girdi metni girdi özetine girer', () => {
+  const base = { molecule: WATER, steps: [{ type: 'external' }] };
+  assert.strictEqual(inputHash(base), inputHash({ ...base, external: undefined }), 'normal işlerin özeti değişmez');
+  assert.notStrictEqual(inputHash({ ...base, external: { input: 'a' } }), inputHash({ ...base, external: { input: 'b' } }));
+  assert.strictEqual(inputHash({ ...base, external: { input: 'a\r\nb' } }), inputHash({ ...base, external: { input: 'a\nb' } }));
+});

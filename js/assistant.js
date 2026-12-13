@@ -61,6 +61,7 @@
     spektrum_goster: 'Spektrum gösteriliyor',
     orbital_goster: 'Orbital gösteriliyor',
     tepkime_enerjisi: 'Tepkime enerjisi hesaplanıyor',
+    hesap_disa_aktar: 'Hesap dışa aktarılıyor',
     kristal_yapi: 'Kristal yapısı getiriliyor',
     protein_analiz: 'Protein inceleniyor',
     tabloya_ekle: 'Tabloya ekleniyor',

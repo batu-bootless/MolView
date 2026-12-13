@@ -185,8 +185,11 @@
       delete patch.qmMemGB;
       delete patch.qmJobs;
       delete patch.qmTempDir;
+      delete patch.qmExtPath;
+      delete patch.qmExtArgs;
       return patch;
     }
+    patch.qmExtArgs = String(patch.qmExtArgs || '').trim() || '{input}';
     const gbVal = Number(String(patch.qmMemGB || '0').trim().replace(',', '.'));
     patch.qmMemMB = Number.isFinite(gbVal) && gbVal > 0 ? Math.round(gbVal * 1024) : 0;
     delete patch.qmMemGB;
@@ -229,6 +232,14 @@
     $('#eng-temp-clear').addEventListener('click', () => {
       $('#eng-temp').value = '';
     });
+    const qm = desktop && desktop.qm;
+    if ($('#eng-ext-choose') && qm && qm.chooseProgram) {
+      $('#eng-ext-choose').addEventListener('click', async () => {
+        const r = await qm.chooseProgram();
+        if (r && r.path) $('#eng-ext-path').value = r.path;
+      });
+      $('#eng-ext-clear').addEventListener('click', () => { $('#eng-ext-path').value = ''; });
+    }
     api.onProgress(onProgress);
     refresh().then((s) => {
       if (s && s.state === 'installing') sec.open = true;

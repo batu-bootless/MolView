@@ -642,6 +642,19 @@
           <button type="button" class="btn ghost small" id="eng-temp-clear">Varsayılan</button>
         </div>
       </div>
+      <fieldset class="eng-ext" id="eng-ext">
+        <legend>Harici kuantum programı</legend>
+        <span class="pa-note">Bu bilgisayarda kurulu, lisanslı bir kuantum programıyla hesap: girdi Hesap ekranında hazırlanır, program çalıştırılır, çıktısı okunup sonuçlarda gösterilir.</span>
+        <div class="pa-field"><span>Program</span>
+          <div class="ws-folder-row">
+            <input name="qmExtPath" id="eng-ext-path" type="text" spellcheck="false" autocomplete="off" placeholder="Ayarlanmamış" aria-label="Harici kuantum programının yolu">
+            <button type="button" class="btn ghost small" id="eng-ext-choose">Seç…</button>
+            <button type="button" class="btn ghost small" id="eng-ext-clear">Temizle</button>
+          </div>
+        </div>
+        <label class="pa-field">Komut kalıbı<input name="qmExtArgs" id="eng-ext-args" type="text" spellcheck="false" autocomplete="off" placeholder="{input}"></label>
+        <span class="pa-note">{input} girdi dosyasının adıdır (girdi.gjf), {base} uzantısızıdır. Program hesap klasöründe çalışır; çıktısını girdi.log, girdi.out ya da standart çıktıya yazmalıdır.</span>
+      </fieldset>
     </details>
     <details class="settings-company">
       <summary>Şirket bilgileri <span class="muted">(rapor ve GBF taslaklarında kullanılır)</span></summary>
@@ -1116,6 +1129,20 @@
 <script src="js/gif.js"></script>
 <script src="js/calc-vib.js"></script>
 <script src="js/cube.js"></script>
+<script src="js/gto.js"></script>
+<script src="js/cube-gen.js"></script>
+<script src="js/qm-io/zmat.js"></script>
+<script src="js/qm-io/route-map.js"></script>
+<script src="js/qm-io/gjf.js"></script>
+<script src="js/qm-io/glog.js"></script>
+<script src="js/qm-io/orca.js"></script>
+<script src="js/qm-io/molden.js"></script>
+<script src="js/qm-io/fchk.js"></script>
+<script src="js/qm-io/xyz.js"></script>
+<script src="js/qm-io/wfn.js"></script>
+<script src="js/qm-io/importer.js"></script>
+<script src="js/qm-io/convert.js"></script>
+<script src="js/qm-io/export.js"></script>
 <script src="js/calc-elec.js"></script>
 <script src="js/calc-results.js"></script>
 <script src="js/calc-ui.js"></script>

@@ -674,3 +674,310 @@ test('xyz: çok çerçeveli yörünge, yorumdaki enerji, gidiş-dönüş', () =>
   assert.throws(() => XYZ.parse('3\nx\nO 0 0 0\nH 0 0 1\n'), /atom bekleniyordu/);
   assert.throws(() => XYZ.parse('2\n\nO 0 0 0\nH 0 0 1\n3\n\nO 0 0 0\nH 0 0 1\nH 1 0 0\n'), /farklı/);
 });
+
+/* ---------- İçe aktarıcı: biçim tanıma ve kayıt ---------- */
+const IMP = require('../../js/qm-io/importer.js');
+
+test('içe aktarıcı: biçimler içerikten tanınır (uzantı yanıltsa da)', () => {
+  const cases = [
+    ['ext/g16/dvb_gopt.out.gz', 'external-log'], ['ext/g16/water_mp2.log', 'external-log'], ['ext/g16/dvb_td.out.gz', 'external-log'],
+    ['ext/orca5/dvb_ir.out.gz', 'external-out'], ['ext/orca5/water_ccsd.out.gz', 'external-out'],
+    ['ext/fchk/dvb_ir.fchk.gz', 'external-fchk'], ['gto/water-631gs-5d.molden.gz', 'molden'], ['gto/water-631gs-5d.wfn.gz', 'wfn'],
+    ['gto/water-631gs-5d-homo.cube.gz', 'cube'], ['ext/g16/dvb_gopt.gjf', 'gjf'], ['ext/g16/water_mp2.com', 'gjf'],
+  ];
+  for (const [f, kind] of cases) {
+    const name = path.basename(f).replace(/\.gz$/, '');
+    assert.equal(IMP.detect(name, rd(f)).kind, kind, f);
+    assert.equal(IMP.detect('dosya.txt', rd(f)).kind, kind, `${f} (uzantısız)`);
+  }
+  assert.equal(IMP.detect('su.xyz', '3\nsu\nO 0 0 0.1173\nH 0 0.7572 -0.4692\nH 0 -0.7572 -0.4692\n').kind, 'xyz');
+  assert.equal(IMP.detect('a.log', 'merhaba dünya'), null);
+  assert.equal(IMP.detect('a.log', ''), null);
+  assert.ok(IMP.EXTENSIONS.includes('fchk') && IMP.EXTENSIONS.includes('cube'));
+  // Arayüz etiketlerinde program adı yok
+  for (const l of [...Object.values(IMP.LABELS), ...Object.values(IMP.LABELS_EN)]) assert.doesNotMatch(l, /gaussian|orca|pyscf|molden format/i);
+});
+
+test('içe aktarıcı: orbital dosyası → kayıt (orbitaller, yük, yüzey kaynağı) ve yerel küp eşleşmesi', async () => {
+  const text = rd('gto/water-631gs-5d.molden.gz');
+  const r = IMP.toRecord('su-5d.molden', text);
+  const st = r.result.steps[0];
+  assert.equal(r.kind, 'molden');
+  assert.equal(r.job.title, 'su-5d');
+  assert.equal(r.job.molecule.charge, 0);
+  assert.equal(r.job.molecule.mult, 1);
+  assert.equal(st.orbitals.spin, 'restricted');
+  assert.equal(st.orbitals.homo, 4);
+  assert.equal(st.orbitals_file, 'orbitals.molden');
+  assert.deepEqual(IMP.wavefunctionSource(r.result), { name: 'orbitals.molden', kind: 'molden' });
+  assert.equal(r.files['orbitals.molden'], text.replace(/\r/g, ''));
+  const ref = JSON.parse(rd('gto/water-631gs-5d.json.gz'));
+  const homoEps = ref.mo_energy ? ref.mo_energy[4] : null;
+  if (homoEps != null) assert.ok(Math.abs(st.orbitals.eps_Eh[4] - homoEps) < 1e-8);
+  // Kaydedilen orbital dosyasından üretilen HOMO küpü motorun küpüyle aynı
+  const src = CG.fromWavefunction(MOLDEN.toWavefunction(MOLDEN.parse(r.files['orbitals.molden'])));
+  const cubes = CUBE.parse(rd('gto/water-631gs-5d-homo.cube.gz'));
+  const sp = cubes.axes[0][0];
+  const g = await CG.generate(src, ['homo'], { spacing: sp, worker: false });
+  const mine = CUBE.parse(g.texts.get('cube-homo.cube'));
+  assert.deepEqual(mine.n, cubes.n);
+  let worst = 0;
+  for (let i = 0; i < mine.data.length; i++) worst = Math.max(worst, Math.abs(Math.abs(mine.data[i]) - Math.abs(cubes.data[i])) / (Math.abs(cubes.data[i]) + 1e-6));
+  assert.ok(worst < 2e-4, `en kötü göreli fark ${worst}`);
+});
+
+test('içe aktarıcı: .wfn, hacim verisi, xyz ve ara dosya kayıtları', () => {
+  const w = IMP.toRecord('su.wfn', rd('gto/water-631gs-5d.wfn.gz'));
+  const ws = w.result.steps[0];
+  assert.equal(w.kind, 'wfn');
+  assert.equal(w.job.title, 'su', 'öntanımlı başlık yerine dosya adı');
+  assert.equal(ws.orbitals.occupied_only, true);
+  assert.equal(ws.orbitals.lumo, -1);
+  assert.equal(ws.nelectron, 10);
+  assert.equal(w.job.molecule.charge, 0);
+  assert.equal(ws.energy, undefined, 'dosyadaki sıfır enerji gösterilmez');
+  const w2 = IMP.toRecord('su2.wfn', WFN.write(MOLDEN.toWavefunction(MOLDEN.parse(rd('gto/water-631gs-5d.molden.gz'))), { energy: -76.0107465, title: 'Su' }));
+  assert.ok(Math.abs(w2.result.steps[0].energy.total_Eh + 76.0107465) < 1e-9);
+  assert.ok(w2.result.steps[0].virial > 1.9 && w2.result.steps[0].virial < 2.1);
+  assert.equal(w2.job.title, 'Su');
+  assert.deepEqual(IMP.wavefunctionSource(w.result), { name: 'orbitals.wfn', kind: 'wfn' });
+  assert.match(w.notes[0], /dolu orbital/);
+  // Hacim verisi: tür açıklamadan, dosya cube-<öğe>.cube adıyla
+  const c = IMP.toRecord('su-homo.cube', rd('gto/water-631gs-5d-homo.cube.gz'));
+  assert.equal(c.result.steps[0].cubes[0].name, 'cube-homo.cube');
+  assert.equal(c.result.steps[0].cubes[0].kind, 'orbital');
+  assert.ok(c.files['cube-homo.cube']);
+  assert.equal(c.job.molecule.atoms.length, 3);
+  assert.ok(Math.abs(c.job.molecule.atoms[0][3] - 0.1173) < 1e-3);
+  const d = IMP.toRecord('su-d.cube', rd('gto/water-631gs-5d-density.cube.gz'));
+  assert.equal(d.result.steps[0].cubes[0].item, 'density');
+  // xyz yörüngesi
+  const x = IMP.toRecord('yol.xyz', '3\nE=-76.1\nO 0 0 0\nH 0 0.76 -0.47\nH 0 -0.76 -0.47\n3\nE=-76.2\nO 0 0 0.01\nH 0 0.75 -0.47\nH 0 -0.75 -0.47\n');
+  assert.equal(x.result.steps[0].frames, 2);
+  assert.ok(x.files['traj.xyz']);
+  // Ara dosya: orbital dosyası üretilir, yüzey kaynağı olur
+  const f = IMP.toRecord('dvb.fchk', rd('ext/fchk/dvb_sp.fchk.gz'));
+  assert.equal(f.kind, 'external-fchk');
+  assert.ok(f.files['orbitals.molden']);
+  assert.deepEqual(IMP.wavefunctionSource(f.result), { name: 'orbitals.molden', kind: 'molden' });
+  assert.equal(f.result.imported.source, 'dvb.fchk');
+  assert.equal(f.wavefunction, undefined, 'büyük ara nesne kayda girmez');
+  // Girdi dosyası sonuç değildir; tanınmayan biçim hata verir
+  assert.throws(() => IMP.toRecord('a.gjf', rd('ext/g16/dvb_sp.gjf')), /kurulum/);
+  assert.throws(() => IMP.toRecord('a.txt', 'merhaba'), (e) => e.code === 'E_FORMAT');
+});
+
+/* ---------- Biçim dönüştürücü ---------- */
+const CONV = require('../../js/qm-io/convert.js');
+const WATER = [['O', 0, 0, 0.1173], ['H', 0, 0.7572, -0.4692], ['H', 0, -0.7572, -0.4692]];
+// Benzen (düzlemsel, C–C 1.39 Å, C–H 1.09 Å)
+const BENZENE = (() => {
+  const a = [];
+  for (let i = 0; i < 6; i++) { const t = (i * Math.PI) / 3; a.push(['C', 1.39 * Math.cos(t), 1.39 * Math.sin(t), 0]); }
+  for (let i = 0; i < 6; i++) { const t = (i * Math.PI) / 3; a.push(['H', 2.48 * Math.cos(t), 2.48 * Math.sin(t), 0]); }
+  return a;
+})();
+const maxDev = (A, B) => Math.max(...A.map((a, i) => Math.hypot(a[1] - B[i][1], a[2] - B[i][2], a[3] - B[i][3])));
+
+test('dönüştürücü: her biçim yazılıp geri okunduğunda geometri korunur', () => {
+  const mol = { atoms: BENZENE, charge: 0, mult: 1, title: 'Benzen' };
+  // Yazılan ondalık sayısına göre sınır: xyz 8, Z-matris 6 (iç koordinat), mol 4, pdb 3 basamak
+  const tol = { xyz: 1e-7, zmat: 1e-4, gjf: 1e-5, 'gjf-zmat': 1e-4, mol: 1e-4, sdf: 1e-4, pdb: 1e-3 };
+  for (const fmt of Object.keys(CONV.FORMATS)) {
+    const w = CONV.write(fmt, mol);
+    assert.equal(w.ext, CONV.FORMATS[fmt].ext, fmt);
+    const r = CONV.read(`benzen.${w.ext}`, w.text);
+    assert.equal(r.atoms.length, 12, fmt);
+    assert.deepEqual(r.atoms.map((a) => a[0]), BENZENE.map((a) => a[0]), fmt);
+    // Z-matris yönelimi değiştirir: atomlar arası uzaklıklar karşılaştırılır
+    const dev = /zmat/.test(fmt) ? ZM.maxDistanceError(r.atoms, BENZENE) : maxDev(r.atoms, BENZENE);
+    assert.ok(dev < tol[fmt], `${fmt}: sapma ${dev}`);
+  }
+});
+
+test('dönüştürücü: mol ve sdf bağları kovalent yarıçaplardan, yük M  CHG satırıyla', () => {
+  const w = CONV.write('mol', { atoms: BENZENE, title: 'Benzen' });
+  const L = w.text.split('\n');
+  assert.equal(L[3], ' 12 12  0  0  0  0  0  0  0  0999 V2000');
+  assert.equal(CONV.bondsOf(BENZENE).length, 12);
+  assert.equal(CONV.bondsOf(WATER).length, 2);
+  // H–H (1.51 Å) bağ sayılmaz; O–H sayılır
+  assert.deepEqual(CONV.bondsOf(WATER), [[0, 1], [0, 2]]);
+  // Hidronyum: +1 yük gidiş-dönüş
+  const h3o = [['O', 0, 0, 0], ['H', 0.97, 0, 0], ['H', -0.48, 0.84, 0], ['H', -0.48, -0.84, 0]];
+  const m = CONV.write('mol', { atoms: h3o, charge: 1 });
+  assert.match(m.text, /^M {2}CHG {2}1 {3}1 {3}1$/m);
+  assert.equal(CONV.read('h3o.mol', m.text).charge, 1);
+  // sdf: birden çok kayıtta ilki
+  const sdf = CONV.write('sdf', { atoms: WATER, title: 'su' }).text + CONV.write('sdf', { atoms: BENZENE, title: 'b' }).text;
+  assert.equal(CONV.read('x.sdf', sdf).atoms.length, 3);
+  // Atom bloğundaki yük kodu (3 = +1), M  CHG yoksa
+  const old = ['amonyum', '', '', '  1  0  0  0  0  0  0  0  0  0999 V2000', '    0.0000    0.0000    0.0000 N   0  3  0  0  0  0  0  0  0  0  0  0', 'M  END'].join('\n');
+  assert.equal(CONV.read('a.mol', old).charge, 1);
+  // Uzantısız mol de tanınır
+  assert.equal(CONV.read('dosya', w.text).from, 'mol');
+});
+
+test('dönüştürücü: pdb öğe sütunu, atom adı ve CONECT', () => {
+  const t = CONV.write('pdb', { atoms: [['Cl', 0, 0, 0], ['C', 1.77, 0, 0]], title: 'x' }).text;
+  const L = t.split('\n').filter((l) => l.startsWith('HETATM'));
+  // Sütunlar: ad 13–16, x 31–38, öğe 77–78
+  assert.equal(L[0].slice(12, 16), 'Cl1 ');
+  assert.equal(L[1].slice(12, 16), ' C1 ');
+  assert.equal(L[1].slice(30, 38), '   1.770');
+  assert.equal(L[0].slice(76, 78), 'CL');
+  assert.equal(L[1].length, 78);
+  assert.match(t, /^CONECT {4}1 {4}2$/m);
+  // Öğe sütunu olmayan satır: adın ilk iki sütunu
+  const bare = 'ATOM      1  CA  ALA A   1      11.104   6.134  -6.504\nATOM      2 FE   HEM A   2       1.000   2.000   3.000\n';
+  assert.deepEqual(CONV.read('p.pdb', bare).atoms.map((a) => a[0]), ['C', 'Fe']);
+});
+
+test('dönüştürücü: harici girdi, çıktı, ara dosya ve Z-matristen geometri', () => {
+  const g = CONV.read('dvb_gopt.gjf', rd('ext/g16/dvb_gopt.gjf'));
+  assert.equal(g.from, 'gjf');
+  assert.equal(g.atoms.length, 20);
+  assert.equal(g.charge, 0);
+  assert.equal(g.mult, 1);
+  // Son iyileşmiş geometri; bağımsız ayrıştırıcı (1.8.1) atomcoords[-1]: ilk atom (0.269445, 1.410118, 0), son atom (2.364759, 0.813041, 0)
+  const o = CONV.read('dvb_gopt.out', rd('ext/g16/dvb_gopt.out.gz'));
+  assert.equal(o.from, 'external-log');
+  assert.equal(o.atoms.length, 20);
+  assert.ok(maxDev([o.atoms[0], o.atoms[19]], [['C', 0.269445, 1.410118, 0], ['H', 2.364759, 0.813041, 0]]) < 1e-6);
+  const f = CONV.read('dvb_ir.fchk', rd('ext/fchk/dvb_ir.fchk.gz'));
+  assert.equal(f.from, 'external-fchk');
+  assert.equal(f.atoms.length, 20);
+  // Z-matris uzantılı ve uzantısız
+  const z = ZM.write(WATER, { variables: true });
+  for (const name of ['su.zmat', 'su']) {
+    const r = CONV.read(name, z);
+    assert.equal(r.from, 'zmat', name);
+    assert.ok(ZM.maxDistanceError(r.atoms, WATER) < 1e-5, name);
+  }
+  // Çok çerçeveli xyz: son kare
+  const traj = XYZ.write([{ atoms: WATER, comment: 'a' }, { atoms: WATER.map((a) => [a[0], a[1], a[2], a[3] + 1]), comment: 'b' }]);
+  const t = CONV.read('yol.xyz', traj);
+  assert.equal(t.frames, 2);
+  assert.ok(Math.abs(t.atoms[0][3] - 1.1173) < 1e-9);
+  assert.equal(t.title, 'b');
+});
+
+test('dönüştürücü: harici girdi yazımında kurulum ve uyarılar; hatalı girdiler', () => {
+  const w = CONV.write('gjf', { atoms: WATER, charge: 0, mult: 1, title: 'su' });
+  assert.match(w.text, /^#.*hf\/sto-3g/im);
+  assert.ok(w.notes.some((n) => /örnektir/.test(n)));
+  const model = { method: 'dft', xc: 'b3lyp', basis: 'def2-svp', disp: 'd3bj', jobType: 'opt', ref: 'auto' };
+  const w2 = CONV.write('gjf-zmat', { atoms: WATER, charge: -1, mult: 2, title: 'su' }, { model });
+  assert.ok(!w2.notes.some((n) => /örnektir/.test(n)));
+  const p = GJF.parse(w2.text).jobs[0];
+  assert.equal(p.charge, -1);
+  assert.equal(p.mult, 2);
+  assert.equal(p.zmatrix, true);
+  assert.match(p.routeText, /opt/i);
+  assert.match(p.routeText, /b3lyp/i);
+  assert.ok(ZM.maxDistanceError(p.atoms, WATER) < 1e-5);
+  assert.throws(() => CONV.write('docx', { atoms: WATER }), /Bilinmeyen biçim/);
+  assert.throws(() => CONV.read('a.txt', 'merhaba dünya'), (e) => e.code === 'E_FORMAT');
+  assert.throws(() => CONV.read('a.pdb', 'REMARK yok\nEND\n'), (e) => e.code === 'E_FORMAT');
+  assert.throws(() => CONV.read('a.mol', 'x\n\n\n  a  b\n'), /sayım satırı/);
+  // Arayüzde gösterilen biçim adlarında program adı yok
+  for (const f of Object.values(CONV.FORMATS)) assert.doesNotMatch(f.label, /gaussian|orca|pyscf/i);
+});
+
+/* ---------- Hesap kaydını dışa aktarma ---------- */
+const EXP = require('../../js/qm-io/export.js');
+const recOf = (name, text) => {
+  const r = IMP.toRecord(name, text);
+  return { rec: { state: { title: 'dvb', jobType: r.result.steps.map((s) => s.type).join('+') }, job: r.job, result: r.result, files: Object.keys(r.files) }, files: r.files };
+};
+
+test('dışa aktarma: ara dosya → kayıt → ara dosya gidiş-dönüşünde alanlar korunur', async () => {
+  const src = rd('ext/fchk/dvb_ir.fchk.gz');
+  const { rec, files } = recOf('dvb_ir.fchk', src);
+  const keys = EXP.options(rec).map((o) => o.key);
+  for (const k of ['gjf', 'xyz', 'zmat', 'mol', 'sdf', 'pdb', 'molden', 'fchk', 'wfn']) assert.ok(keys.includes(k), k);
+  const io = { readText: async (n) => files[n] };
+  const out = await EXP.build(rec, 'fchk', io);
+  assert.equal(out.name, 'dvb.fchk');
+  const A = Object.fromEntries(FCHK.parse(src).fields);
+  const B = Object.fromEntries(FCHK.parse(out.text).fields);
+  const close = (x, y, tol, what) => {
+    assert.equal(x.length, y.length, what);
+    let mx = 0;
+    for (let i = 0; i < x.length; i++) mx = Math.max(mx, Math.abs(x[i] - y[i]));
+    assert.ok(mx < tol, `${what}: ${mx}`);
+  };
+  for (const f of ['Number of atoms', 'Charge', 'Multiplicity', 'Number of electrons', 'Number of basis functions']) assert.equal(B[f], A[f], f);
+  assert.ok(Math.abs(B['Total Energy'] - A['Total Energy']) < 1e-9);
+  close(B['Current cartesian coordinates'], A['Current cartesian coordinates'], 1e-6, 'koordinatlar');
+  close(B['Alpha Orbital Energies'], A['Alpha Orbital Energies'], 1e-6, 'orbital enerjileri');
+  close(B['Alpha MO coefficients'], A['Alpha MO coefficients'], 1e-6, 'MO katsayıları');
+  close(B['Total SCF Density'], A['Total SCF Density'], 1e-5, 'yoğunluk');
+  close(B['Cartesian Force Constants'], A['Cartesian Force Constants'], 1e-8, 'kuvvet sabitleri');
+  close(B['Mulliken Charges'], A['Mulliken Charges'], 1e-6, 'Mulliken yükleri');
+  // Yeniden okunan dosyanın kuvvet sabitlerinden çözülen frekanslar özgün dosyanınkilerle aynı
+  const f1 = IMP.toRecord('geri.fchk', out.text).result.steps[0].freqs_cm;
+  const f0 = rec.result.steps[0].freqs_cm;
+  close(f1, f0, 1e-3, 'frekanslar');
+  // .wfn ve orbital dosyası da okunabilir
+  const w = await EXP.build(rec, 'wfn', io);
+  assert.equal(IMP.detect('x.wfn', w.text).kind, 'wfn');
+  assert.equal(IMP.toRecord('x.wfn', w.text).job.molecule.atoms.length, 20);
+  const m = await EXP.build(rec, 'molden', io);
+  assert.equal(m.text, files['orbitals.molden']);
+});
+
+test('dışa aktarma: harici girdi kurulum modeliyle; yörünge, küp ve Hessian dosyası', async () => {
+  const W = { result: { steps: [{ type: 'opt', atoms: WATER, energy: { total_Eh: -76.1 } }, { type: 'freq', atoms: WATER }] }, job: { molecule: { atoms: WATER, charge: 0, mult: 1 } }, state: { title: 'Su / deneme', jobType: 'optfreq' }, files: ['cube-homo.cube', 'hessian.npy', 'log.txt'] };
+  const model = { method: 'dft', xc: 'b3lyp', basis: 'def2-svp', disp: 'd3bj', jobType: 'optfreq', ref: 'auto' };
+  const g = await EXP.build(W, 'gjf', { model, readText: async () => '' });
+  assert.equal(g.name, 'Su_-_deneme.gjf');
+  assert.match(g.text, /^%chk=Su_-_deneme\.chk$/m);
+  assert.match(g.text, /opt/i);
+  assert.match(g.text, /freq/i);
+  assert.ok(!g.notes.some((n) => /örnektir/.test(n)));
+  const gz = await EXP.build(W, 'gjf', { model, zmatrix: true, readText: async () => '' });
+  assert.equal(GJF.parse(gz.text).jobs[0].zmatrix, true);
+  // Seçenekler: dalga fonksiyonu dosyası yok → orbital biçimleri yok; küp var
+  const keys = EXP.options(W, { frames: [{ atoms: WATER }, { atoms: WATER }] }).map((o) => o.key);
+  assert.ok(keys.includes('traj') && keys.includes('cube:cube-homo.cube'));
+  assert.ok(!keys.includes('fchk') && !keys.includes('molden'));
+  const c = await EXP.build(W, 'cube:cube-homo.cube', { readText: async (n) => `küp ${n}` });
+  assert.equal(c.name, 'Su_-_deneme-homo.cube');
+  assert.equal(c.text, 'küp cube-homo.cube');
+  const tr = await EXP.build(W, 'traj', { frames: [{ atoms: WATER, label: 'a' }, { atoms: WATER, label: 'b' }] });
+  assert.equal(XYZ.parse(tr.text).frames.length, 2);
+  await assert.rejects(EXP.build(W, 'fchk', { readText: async () => '' }), /dalga fonksiyonu/);
+  await assert.rejects(EXP.build(W, 'traj', { frames: [] }), /yörünge/);
+  await assert.rejects(EXP.build({ result: { steps: [] }, job: {} }, 'xyz', {}), /geometri yok/);
+});
+
+test('dışa aktarma: ara dosyaya hessian.npy kuvvet sabitleri alt üçgen olarak yazılır', async () => {
+  const src = rd('ext/fchk/dvb_ir.fchk.gz');
+  const { rec, files } = recOf('dvb_ir.fchk', src);
+  const lower = rec.result.steps[0].hessian_lower;
+  const dim = 60;
+  // Kendi hesabımız gibi: kuvvet sabitleri adımda değil, hesap klasöründe (N, N, 3, 3) dizisi olarak
+  const H4 = new Float64Array(dim * dim);
+  let k = 0;
+  const sq = (i, j) => { const A = Math.floor(i / 3); const B = Math.floor(j / 3); return ((A * 20 + B) * 3 + (i % 3)) * 3 + (j % 3); };
+  for (let i = 0; i < dim; i++) for (let j = 0; j <= i; j++) { H4[sq(i, j)] = lower[k]; H4[sq(j, i)] = lower[k]; k++; }
+  const hdr = "{'descr': '<f8', 'fortran_order': False, 'shape': (20, 20, 3, 3), }";
+  const pad = 64 - ((10 + hdr.length + 1) % 64);
+  const head = Buffer.from(`${hdr}${' '.repeat(pad)}\n`, 'latin1');
+  const pre = Buffer.alloc(10);
+  pre[0] = 0x93; pre.write('NUMPY', 1, 'latin1'); pre[6] = 1; pre[7] = 0; pre.writeUInt16LE(head.length, 8);
+  const npy = Buffer.concat([pre, head, Buffer.from(H4.buffer)]).toString('base64');
+  const step = { ...rec.result.steps[0] };
+  delete step.hessian_lower;
+  const own = { ...rec, result: { ...rec.result, steps: [step] }, files: [...rec.files, 'hessian.npy'] };
+  const out = await EXP.build(own, 'fchk', { readText: async (n) => files[n], readBinary: async () => npy });
+  const B = FCHK.parse(out.text).fields.get('Cartesian Force Constants');
+  assert.equal(B.length, lower.length);
+  assert.ok(B.every((v, i) => Math.abs(v - lower[i]) < 1e-9 * Math.max(1, Math.abs(lower[i]))));
+  // Başka geometride hesaplanmış kuvvet sabitleri yazılmaz
+  const moved = { ...own, result: { steps: [{ ...step, type: 'opt' }, { type: 'freq', atoms: step.atoms.map((a) => [a[0], a[1] + 0.1, a[2], a[3]]) }] } };
+  const o2 = await EXP.build(moved, 'fchk', { readText: async (n) => files[n], readBinary: async () => npy });
+  assert.equal(FCHK.parse(o2.text).fields.get('Cartesian Force Constants'), undefined);
+  assert.ok(o2.notes.some((n) => /başka bir geometride/.test(n)));
+});

@@ -55,6 +55,8 @@
     let mol = null; // {atoms:[[El,x,y,z]], charge, mult, title}
     let molKey = '';
     let engineReady = false;
+    let extAvailable = false; // Ayarlar'da harici kuantum programı tanımlı mı
+    let useExt = false;
     let resources = { threads: 4, memMB: 4000 };
     let userTemplates = [];
     let rows = new Map(); // id → liste satırı
@@ -189,6 +191,9 @@
     const notice = h('div', { class: 'calc-notice', hidden: true });
     const inputBtn = h('button', { type: 'button', class: 'btn ghost', text: 'Girdiyi gör', title: 'Gönderilecek işin özetini ve tanımını göster', onclick: () => showInput() });
     const runBtn = h('button', { type: 'button', class: 'btn primary', id: 'calc-run', text: 'Başlat', title: 'Hesabı başlat (Ctrl+Enter)', onclick: () => submit() });
+    const extChk = h('input', { type: 'checkbox', id: 'calc-ext', onchange: () => { useExt = extChk.checked; check(); } });
+    const extRow = h('label', { class: 'calc-check wide calc-ext-row', hidden: true, title: 'Kurulumdan girdi dosyası yazılır, Ayarlar › Hesap motorları\'nda tanımlanan programla çalıştırılır; çıktı bitince içe aktarılır' },
+      extChk, h('span', { text: 'Harici kuantum programıyla çalıştır' }));
 
     const adv = h('details', { class: 'calc-adv', id: 'calc-adv' },
       h('summary', { text: 'Gelişmiş' }),
@@ -237,6 +242,7 @@
       msgs,
       estLine,
       notice,
+      extRow,
       h('div', { class: 'calc-actions' }, inputBtn, runBtn));
     side.textContent = '';
     side.append(form);
@@ -572,9 +578,18 @@
       const est = mol && !v.errors.length ? S().estimate(model, mol, { threads: resources.threads, memMB: resources.memMB, scale: timingScale() }) : null;
       estLine.textContent = est ? `Tahmini: ${S().estimateText(est)}${est.outOfCore ? ' · bellek sınırında disk kullanılır' : ''}` : '';
       estLine.title = est ? `Süre aralığı ${U().duration(est.low)} – ${U().duration(est.high)}; ${resources.threads} iş parçacığıyla. Geçmiş hesaplar biriktikçe tahmin iyileşir.` : '';
-      const blocked = !qm || !engineReady;
-      runBtn.disabled = blocked || !!v.errors.length;
-      runBtn.title = !qm ? 'Hesap masaüstü uygulamasında çalışır' : !engineReady ? 'Önce Ayarlar › Hesap motorları\'ndan motor paketini kurun' : v.errors.length ? v.errors[0].msg : 'Hesabı başlat (Ctrl+Enter)';
+      const ext = useExt && extAvailable;
+      let extBad = 0;
+      if (ext && mol && !v.errors.length) {
+        const xi = extInput();
+        extBad = xi.unsupported.length;
+        for (const u of xi.unsupported) msgs.append(h('div', { class: 'calc-msg bad' }, h('span', { text: `Harici girdiye yazılamıyor: ${u.msg}` })));
+        for (const n of xi.notes) msgs.append(h('div', { class: 'calc-msg warn' }, h('span', { text: n })));
+      }
+      const blocked = !qm || (!engineReady && !ext);
+      runBtn.disabled = blocked || !!v.errors.length || extBad > 0;
+      runBtn.textContent = ext ? 'Harici programla başlat' : 'Başlat';
+      runBtn.title = !qm ? 'Hesap masaüstü uygulamasında çalışır' : blocked ? 'Önce Ayarlar › Hesap motorları\'ndan motor paketini kurun' : v.errors.length ? v.errors[0].msg : extBad ? 'Kurulumdaki bazı seçimler harici girdiye yazılamıyor' : 'Hesabı başlat (Ctrl+Enter)';
       renderNotice();
       return v;
     }
@@ -1057,9 +1072,86 @@
       });
     }
 
+    /* ---------- İçe aktarılan hesaplar: yerel yüzey üretimi ---------- */
+    // Tarayıcı önizlemesinde içe aktarılan kayıtlar bellekte tutulur (kimlik → {rec, files: Map(ad → metin)}).
+    const memRecs = new Map();
+    const wfnCache = new Map(); // kimlik → CubeGen kaynağı
+    const recCache = new Map(); // kimlik → kayıt (içe aktarılmış mı sorusu için)
+    const isImported = (rec) => !!(rec && ((rec.result && rec.result.driver === 'import') || (rec.state && rec.state.imported)));
+    async function recordOf(id) {
+      if (memRecs.has(id)) return memRecs.get(id).rec;
+      if (recCache.has(id)) return recCache.get(id);
+      const cur = results.current();
+      let rec = cur && cur.state && cur.state.id === id ? cur : null;
+      if (!rec && qm) rec = await qm.get(id).catch(() => null);
+      if (rec && !rec.error && rec.state && FINISHED.has(rec.state.status)) recCache.set(id, rec);
+      return rec && !rec.error ? rec : null;
+    }
+    async function readText(id, name, maxBytes) {
+      const m = memRecs.get(id);
+      if (m) {
+        if (!m.files.has(name)) throw new Error('Dosya bulunamadı');
+        return m.files.get(name);
+      }
+      const t = await qm.readFile(id, name, { maxBytes });
+      if (t && typeof t === 'object' && t.error) throw new Error(t.error);
+      return t;
+    }
+    async function localSource(id, rec) {
+      if (wfnCache.has(id)) return wfnCache.get(id);
+      const ws = M3D.QmImport && M3D.QmImport.wavefunctionSource(rec.result);
+      if (!ws) throw Object.assign(new Error('Bu hesapta dalga fonksiyonu dosyası yok'), { code: 'E_INPUT' });
+      const text = await readText(id, ws.name, 400 * 1024 * 1024);
+      const CG = M3D.CubeGen;
+      const src = ws.kind === 'wfn' ? CG.fromWfnFile(M3D.Wfn.parse(text)) : CG.fromWavefunction(M3D.Molden.toWavefunction(M3D.Molden.parse(text)));
+      wfnCache.set(id, src);
+      return src;
+    }
+    async function localCubes(id, rec, req) {
+      const src = await localSource(id, rec);
+      const title = String((rec.state && (rec.state.title || rec.state.formula)) || 'MolView');
+      const out = await M3D.CubeGen.generate(src, (req && req.items) || [], {
+        quality: (req && req.grid) || 'medium',
+        title,
+        onProgress: (f) => results.auxEvent(id, { ev: 'cube', done: Math.round(f * 100), total: 100 }),
+      });
+      for (const c of out.cubes) {
+        const text = out.texts.get(c.name);
+        const m = memRecs.get(id);
+        if (m) { m.files.set(c.name, text); continue; }
+        const w = await qm.writeFile(id, c.name, text);
+        if (w && w.error) throw new Error(w.error);
+      }
+      return { cubes: out.cubes };
+    }
+    /** Sonuç ekranına verilen iş kuyruğu: içe aktarılan kayıtların küpleri bu bilgisayarda üretilir. */
+    const qmx = {
+      ...(qm || {}),
+      async readFile(id, name, o) {
+        if (memRecs.has(id)) {
+          const m = memRecs.get(id);
+          if (!m.files.has(name)) return { error: 'Dosya bulunamadı' };
+          return m.files.get(name);
+        }
+        if (!qm) return { error: 'Dosya okunamıyor' };
+        return qm.readFile(id, name, o);
+      },
+      async cubes(id, req) {
+        const rec = await recordOf(id);
+        if (isImported(rec)) return localCubes(id, rec, req);
+        if (!qm || !qm.cubes) throw new Error('Yüzeyler masaüstü uygulamasında üretilir');
+        return qm.cubes(id, req);
+      },
+      async cancelCubes(id) {
+        if (M3D.CubeGen && M3D.CubeGen.cancel()) return { ok: true };
+        return qm && qm.cancelCubes ? qm.cancelCubes(id) : { ok: false };
+      },
+    };
+
     /* ---------- Sonuçlar ---------- */
     const results = R().create(els.results, {
-      qm,
+      // Tarayıcıda yalnız bellekteki (içe aktarılmış) kayıt gösterilirken dosya okunabilir
+      get qm() { return qm || memRecs.has(currentId) ? qmx : null; },
       desktop: !!qm,
       unit: LS.get(LS_VIEW, {}).unit || 'kcal/mol',
       onUnit: (u) => LS.set(LS_VIEW, { ...LS.get(LS_VIEW, {}), unit: u }),
@@ -1146,6 +1238,8 @@
           const r = await qm.resume(id);
           if (r && r.error) toast(r.error, 'error');
           else if (r && r.id) { toast('Hesap son geometriden sürdürülüyor.', 'info'); await refreshList(); open(r.id); }
+        } else if (kind === 'export') {
+          await showExport(rec);
         } else if (kind === 'setup') {
           loadSetup(rec);
         } else if (kind === 'folder' && qm) {
@@ -1254,6 +1348,9 @@
       if (o.maxcycles) s.maxcycles = o.maxcycles;
       if (o.forces) s.forces = true;
       if (o.etemp != null) s.etemp = o.etemp;
+      // İçe aktarılan dosyalarda yöntem bilinmeyebilir ("external"): kurulumdaki seçim korunur
+      if (!D().METHOD[s.method]) delete s.method;
+      if (!D().JOB[s.jobType]) delete s.jobType;
       return s;
     }
 
@@ -1411,12 +1508,26 @@
     }
 
     /* ---------- Gönderme ---------- */
+    /** Kurulumdan harici program girdisi (.gjf): yöntem, iş türü, molekül, kaynaklar. */
+    function extInput() {
+      if (!mol || !M3D.Gjf) return { text: '', notes: [], unsupported: [{ key: '', msg: 'Molekül yok' }] };
+      return M3D.Gjf.write({
+        model, atoms: mol.atoms, title: mol.title || S().formula(mol.atoms.map((a) => a[0])), charge: mol.charge, mult: mol.mult,
+        chk: 'girdi.chk', nproc: resources.threads, memMB: resources.memMB,
+      });
+    }
     async function submit({ force = false } = {}) {
       const val = check();
       if (!qm) { toast('Hesap masaüstü uygulamasında çalışır.', 'error'); return null; }
-      if (!engineReady) { toast('Önce Ayarlar › Hesap motorları\'ndan motor paketini kurun.', 'error'); return null; }
+      const ext = useExt && extAvailable;
+      if (!engineReady && !ext) { toast('Önce Ayarlar › Hesap motorları\'ndan motor paketini kurun.', 'error'); return null; }
       if (val.errors.length) { toast(val.errors[0].msg, 'error'); return null; }
       const spec = S().buildSpec(model, mol, { force });
+      if (ext) {
+        const xi = extInput();
+        if (xi.unsupported.length) { toast(`Harici girdiye yazılamıyor: ${xi.unsupported[0].msg}`, 'error'); return null; }
+        spec.external = { input: xi.text };
+      }
       runBtn.disabled = true;
       try {
         const r = await qm.submit(spec);
@@ -1485,6 +1596,8 @@
       stripHead.textContent = '';
       stripHead.append(h('h3', { class: 'calc-h', text: 'İşler' }),
         h('span', { class: 'muted', text: all.length ? `${all.length} hesap${running ? ` · ${running} sürüyor` : ''}${queued ? ` · ${queued} sırada` : ''}` : '' }));
+      stripHead.append(h('button', { type: 'button', class: 'btn ghost small', id: 'calc-import', text: 'İçe aktar…', title: 'Harici hesap çıktısı, orbital, hacim verisi ya da girdi dosyası', onclick: () => importFile() }));
+      stripHead.append(h('button', { type: 'button', class: 'btn ghost small', id: 'calc-convert', text: 'Dönüştür…', title: 'Geometri dosyasını başka bir biçime çevir (xyz, Z-matris, mol, sdf, pdb, harici program girdisi)', onclick: () => showConvert() }));
       if (all.length > STRIP_MAX && ctx.openWorkspace) stripHead.append(h('button', { type: 'button', class: 'btn ghost small', text: 'Tümü (Çalışma Alanı)', onclick: () => ctx.openWorkspace('calcs') }));
       stripList.textContent = '';
       if (!list.length) {
@@ -1505,7 +1618,9 @@
       const main = h('button', { type: 'button', class: 'calc-job-main', title: 'Sonucu aç', onclick: openIt },
         h('span', { class: `calc-badge ${st.cls}`, text: st.label }),
         h('b', { class: 'calc-job-title', text: r.title || r.formula || r.id }),
-        h('span', { class: 'calc-job-label muted', text: [r.label, R().JOB_LABEL[r.jobType] || r.jobType].filter(Boolean).join(' · ') }));
+        r.imported ? h('span', { class: 'calc-badge info calc-imp-badge', text: 'İçe aktarıldı', title: r.source ? `Kaynak dosya: ${r.source}` : null }) : null,
+        r.external ? h('span', { class: 'calc-badge info calc-imp-badge', text: 'Harici program' }) : null,
+        h('span', { class: 'calc-job-label muted', text: [r.label, R().jobLabel(r.jobType)].filter(Boolean).join(' · ') }));
       row.append(main);
       const info = h('span', { class: 'calc-job-info muted' });
       if (r.status === 'running' || r.status === 'preparing') info.textContent = [elapsed(r), progressText(r)].filter(Boolean).join(' · ');
@@ -1554,7 +1669,9 @@
       try {
         const s = await qm.status();
         engineReady = !!(s && s.ready);
-      } catch { engineReady = false; }
+        extAvailable = !!(s && s.external);
+      } catch { engineReady = false; extAvailable = false; }
+      extRow.hidden = !extAvailable;
       if (desktop.engines && desktop.engines.status) {
         try { const es = await desktop.engines.status(); if (es && es.resources) resources = es.resources; } catch { /* yoksay */ }
       }
@@ -1653,8 +1770,17 @@
       const lines = inputSummary(val);
       const spec = mol ? S().buildSpec(model, mol) : null;
       const json = spec ? JSON.stringify({ title: spec.title, molecule: spec.molecule, steps: spec.steps }, null, 2) : '';
+      const xi = mol ? extInput() : null;
+      const gjfName = `${String((mol && mol.title) || 'girdi').replace(/[\\/:*?"<>|\r\n\t]+/g, '-').replace(/\s+/g, '_').slice(0, 80) || 'girdi'}.gjf`;
       const views = {
         summary: () => h('table', { class: 'calc-table' }, h('tbody', {}, lines.map(([k, val2]) => h('tr', {}, h('th', { text: k }), h('td', { text: val2 }))))),
+        gjf: () => {
+          if (!xi) return h('p', { class: 'muted', text: 'Molekül yok.' });
+          const pv = previewPane();
+          const notes = [...xi.unsupported.map((u) => `Harici girdiye yazılamadı: ${u.msg}`), ...xi.notes];
+          pv.show({ name: gjfName, ext: 'gjf', text: xi.text, filterName: 'Harici kuantum programı girdisi', notes }, { title: (mol && mol.title) || '', format: 'gjf' });
+          return h('div', {}, h('p', { class: 'muted', text: 'Kurulumun harici kuantum programı için eşdeğer girdisi. Yöntem, iş türü, çözücü ve kaynaklar anahtar kelime satırına çevrilir.' }), pv.el);
+        },
         json: () => h('div', {}, h('pre', { class: 'calc-log-text mono', tabindex: '0', text: json || 'Molekül yok.' }),
           h('button', { type: 'button', class: 'btn ghost small', text: 'Kopyala', onclick: async (e) => {
             try { await root.navigator.clipboard.writeText(json); e.target.textContent = 'Kopyalandı'; } catch { toast('Kopyalanamadı.', 'error'); }
@@ -1663,7 +1789,7 @@
       let cur = 'summary';
       const renderD = () => {
         tabsEl.textContent = '';
-        for (const [k, l] of [['summary', 'İş özeti'], ['json', 'İş tanımı']]) {
+        for (const [k, l] of [['summary', 'İş özeti'], ['json', 'İş tanımı'], ['gjf', 'Harici program girdisi']]) {
           tabsEl.append(h('button', { type: 'button', role: 'tab', 'aria-selected': String(k === cur), class: k === cur ? 'on' : '', text: l, onclick: () => { cur = k; renderD(); } }));
         }
         body.textContent = '';
@@ -1675,6 +1801,321 @@
       (els.pane || doc.body).append(dlg);
       dlg.showModal();
     }
+    /* ---------- Harici dosyaları içe aktarma ---------- */
+    const IMP = () => M3D.QmImport;
+    const EL_SYM = (a) => String(a[0]);
+    function importedToast(kindLabel, notes) {
+      const extra = Array.isArray(notes) && notes.length ? ` ${notes[0]}` : '';
+      toast(`${kindLabel || 'Dosya'} içe aktarıldı.${extra}`, 'info');
+    }
+    /**
+     * Harici hesap çıktısını ya da hacim/orbital dosyasını içe aktarır; girdi dosyası (.gjf/.com) kuruluma yüklenir.
+     * file verilmezse masaüstünde dosya penceresi, tarayıcıda dosya seçici açılır.
+     */
+    async function importFile(file) {
+      if (!file && qm && qm.importFile) {
+        const r = await qm.importFile().catch((e) => ({ error: String((e && e.message) || e) }));
+        if (!r || r.canceled) return null;
+        if (r.error) { toast(`İçe aktarılamadı: ${r.error}`, 'error'); return null; }
+        if (r.kind === 'gjf') return loadGjf(r.name, r.text);
+        await refreshList();
+        await open(r.id);
+        importedToast(r.label, r.notes);
+        return r;
+      }
+      if (!file) { pickFile(); return null; }
+      return importText(file.name, file.text);
+    }
+    function pickFile() {
+      const inp = h('input', { type: 'file', accept: IMP().EXTENSIONS.map((e) => `.${e}`).join(','), hidden: true });
+      inp.addEventListener('change', async () => {
+        const f = inp.files && inp.files[0];
+        inp.remove();
+        if (!f) return;
+        if (f.size > 512 * 1024 * 1024) { toast('Dosya çok büyük (en çok 512 MB).', 'error'); return; }
+        try { await importText(f.name, await f.text()); } catch (e) { toast(`İçe aktarılamadı: ${(e && e.message) || e}`, 'error'); }
+      });
+      (els.pane || doc.body).append(inp);
+      inp.click();
+    }
+    async function importText(name, text) {
+      const d = IMP().detect(name, text);
+      if (!d) { toast('Dosya biçimi tanınmadı.', 'error'); return null; }
+      if (d.kind === 'gjf') return loadGjf(name, text);
+      let r;
+      try { r = IMP().toRecord(name, text, { kind: d.kind }); } catch (e) { toast(`İçe aktarılamadı: ${(e && e.message) || e}`, 'error'); return null; }
+      if (qm && qm.importRecord) {
+        const out = await qm.importRecord({ ...r, source: name }).catch((e) => ({ error: String((e && e.message) || e) }));
+        if (!out || out.error) { toast(`İçe aktarılamadı: ${(out && out.error) || ''}`, 'error'); return null; }
+        await refreshList();
+        await open(out.id);
+        importedToast(r.label, r.notes);
+        return { ...out, kind: r.kind, label: r.label, notes: r.notes };
+      }
+      // Tarayıcı önizlemesi: kayıt yalnız bu oturumda, bellekte tutulur
+      const id = `m-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+      const now = new Date().toISOString();
+      const atoms = r.job.molecule.atoms;
+      const ok = r.result.ok !== false;
+      const last = r.result.steps[r.result.steps.length - 1] || {};
+      const e = (last.energy && last.energy.total_Eh) ?? null;
+      const state = {
+        id, status: ok ? 'done' : 'error', title: r.job.title || name, label: last.method_label || r.label || '',
+        jobType: r.result.steps.map((s) => s && s.type).filter(Boolean).join('+') || 'sp',
+        createdAt: now, finishedAt: now, natoms: atoms.length, formula: S().formula(atoms.map(EL_SYM)),
+        imported: r.kind, source: name, summary: { energy: typeof e === 'number' ? e : null, label: last.method_label || '', steps: r.result.steps.length },
+        error: ok ? null : (r.result.error || { code: 'E_EXTERNAL', msg: 'Harici hesap hatayla sonlanmış' }),
+      };
+      const files = new Map(Object.entries(r.files || {}));
+      files.set('log.txt', [`İçe aktarıldı: ${name} · ${now}`, ...(r.notes || []).map((n) => `· ${n}`)].join('\n') + '\n');
+      const rec = {
+        state, job: { ...r.job, id, imported: { kind: r.kind, source: name, at: now } }, result: { ...r.result, imported: { ...(r.result.imported || {}), kind: r.kind, source: name } },
+        events: r.events || [], files: [...files.keys()],
+      };
+      memRecs.set(id, { rec, files });
+      openRecord(rec);
+      importedToast(r.label, r.notes);
+      return { id, kind: r.kind, label: r.label, notes: r.notes };
+    }
+
+    /** Girdi dosyası (.gjf/.com): yöntem, iş türü, yük/çokluk ve molekül kuruluma alınır; desteklenmeyenler raporlanır. */
+    function loadGjf(name, text) {
+      let p;
+      try { p = M3D.Gjf.parse(text); } catch (e) { toast(`Girdi dosyası okunamadı: ${(e && e.message) || e}`, 'error'); return null; }
+      const sum = M3D.Gjf.summarize(p);
+      const j = p.jobs[0];
+      model = S().applyTemplate(model, { setup: { ...sum.patch } });
+      const title = j.title && !/^(title card required|no ?title|untitled|title)$/i.test(j.title.trim()) ? j.title.trim().slice(0, 120) : String(name || '').replace(/\.[^.]+$/, '');
+      const hasAtoms = Array.isArray(j.atoms) && j.atoms.length > 0;
+      if (hasAtoms) setMolecule({ atoms: j.atoms }, { charge: j.charge || 0, mult: j.mult || 1, title });
+      else if (mol) { mol.charge = j.charge ?? mol.charge; mol.mult = j.mult ?? mol.mult; model.charge = mol.charge; model.mult = mol.mult; renderMol(); }
+      changed();
+      if (hasAtoms) { currentId = null; results.clear(); showSetupMolecule(); renderStrip(); }
+      const notes = [...sum.notes];
+      if (!hasAtoms) notes.unshift('Dosyada molekül yok (geometri başka bir dosyadan okunuyor); kurulumdaki molekül korundu.');
+      if (sum.jobs > 1) notes.unshift(`Dosyada ${sum.jobs} ardışık iş var; kuruluma ilki alındı.`);
+      showGjfReport(name, sum, notes);
+      return { kind: 'gjf', name, natoms: hasAtoms ? j.atoms.length : 0, unsupported: sum.unsupported.length, notes: notes.length };
+    }
+    function showGjfReport(name, sum, notes) {
+      const dlg = h('dialog', { class: 'calc-input-dlg calc-gjf-dlg', 'aria-label': 'Girdi dosyası yüklendi' });
+      const close = () => { dlg.close(); dlg.remove(); };
+      const head = h('div', { class: 'calc-dlg-head' }, h('h3', { text: 'Girdi dosyası kuruluma yüklendi' }), h('button', { type: 'button', class: 'btn ghost small', text: 'Kapat', onclick: close }));
+      const body = h('div', { class: 'calc-dlg-body' });
+      const rowsT = [
+        ['Dosya', String(name || '')],
+        ['Anahtar kelimeler', sum.route || '—'],
+        ['Başlık', sum.title || '—'],
+        ['Yük / çokluk', `${sum.charge ?? 0} / ${sum.mult ?? 1}`],
+        ['Atom', String(sum.natoms || 0) + (sum.zmatrix ? ' (Z-matris)' : '')],
+      ];
+      body.append(h('table', { class: 'calc-table' }, h('tbody', {}, rowsT.map(([k, v]) => h('tr', {}, h('th', { text: k }), h('td', { class: k === 'Anahtar kelimeler' ? 'mono' : null, text: v }))))));
+      if (sum.unsupported.length) {
+        body.append(h('h4', { text: 'Kuruluma alınamayanlar' }),
+          h('ul', { class: 'calc-gjf-list bad' }, sum.unsupported.map((u) => h('li', {}, h('b', { class: 'mono', text: u.key }), ` — ${u.msg}`))));
+      } else body.append(h('p', { class: 'calc-msg good', text: 'Bütün anahtar kelimeler kuruluma alındı.' }));
+      if (notes.length) body.append(h('h4', { text: 'Notlar' }), h('ul', { class: 'calc-gjf-list' }, notes.map((n) => h('li', { text: n }))));
+      body.append(h('p', { class: 'muted', text: 'Kurulumu gözden geçirip Başlat\'a basın.' }));
+      dlg.append(head, body);
+      dlg.addEventListener('close', () => dlg.remove());
+      (els.pane || doc.body).append(dlg);
+      dlg.showModal();
+    }
+
+    /* ---------- Dışa aktarma ve biçim dönüştürme ---------- */
+    const EXP = () => M3D.QmExport;
+    const CONV = () => M3D.QmConvert;
+    // textarea çeviri dışında (i18n SKIP): yer tutucu elle çevrilir
+  const tx = (v) => (M3D.I18N && M3D.I18N.lang === 'en' ? M3D.I18N.t(v) : v);
+  const fmtSize = (n) => (n < 1024 * 1024 ? `${Math.max(1, Math.round(n / 1024))} KB` : `${U().fmt(n / 1048576, 1)} MB`);
+    /** Hesabın kurulumu (harici girdi için); yöntem kurulum modeline çevrilemiyorsa null. */
+    function modelOfRec(rec) {
+      const job = (rec && rec.job) || {};
+      const setup = job.setup || setupFromJob(job, rec && rec.state);
+      if (!setup || !setup.method) return null;
+      const m = S().applyTemplate(S().defaultModel(), { setup });
+      m.charge = job.molecule ? job.molecule.charge || 0 : 0;
+      m.mult = job.molecule ? job.molecule.mult || 1 : 1;
+      return m;
+    }
+    /** Metni kullanıcının seçtiği dosyaya yazar; vazgeçilirse null. */
+    async function saveText(out, meta) {
+      if (qm && qm.exportText) {
+        const r = await qm.exportText(out.name, out.text, [{ name: out.filterName || 'Metin', extensions: [out.ext] }], meta || null);
+        if (r && r.error) throw new Error(r.error);
+        return r && !r.canceled ? r : null;
+      }
+      if (ctx.saveOutput) { await ctx.saveOutput({ name: out.name, text: out.text, filterName: out.filterName || 'Metin', ext: out.ext }); return { ok: true }; }
+      throw new Error('Bu ortamda dosya kaydedilemiyor');
+    }
+    /** Önizleme, notlar, Kopyala ve Kaydet düğmeli ortak pencere gövdesi. */
+    function previewPane(onSaved) {
+      const info = h('p', { class: 'muted calc-exp-info', 'aria-live': 'polite' });
+      const notesEl = h('ul', { class: 'calc-gjf-list' });
+      const pre = h('pre', { class: 'calc-log-text mono calc-exp-pre', tabindex: '0', 'aria-label': 'Önizleme' });
+      let cur = null;
+      const copyBtn = h('button', { type: 'button', class: 'btn ghost small', text: 'Kopyala', disabled: true, onclick: async () => {
+        if (!cur) return;
+        try { await root.navigator.clipboard.writeText(cur.out.text); copyBtn.textContent = 'Kopyalandı'; } catch { toast('Kopyalanamadı.', 'error'); }
+      } });
+      const saveBtn = h('button', { type: 'button', class: 'btn primary small', text: 'Kaydet…', disabled: true, onclick: async () => {
+        if (!cur) return;
+        try {
+          const r = await saveText(cur.out, cur.meta);
+          if (r) { toast(`${cur.out.name} kaydedildi.`, 'info'); if (onSaved) onSaved(cur.out); }
+        } catch (e) { toast(`Kaydedilemedi: ${(e && e.message) || e}`, 'error'); }
+      } });
+      const actions = h('div', { class: 'calc-actions' }, copyBtn, saveBtn);
+      return {
+        el: h('div', { class: 'calc-exp-preview' }, info, notesEl, pre, actions),
+        busy() { cur = null; info.textContent = 'Hazırlanıyor…'; notesEl.textContent = ''; pre.textContent = ''; copyBtn.disabled = saveBtn.disabled = true; copyBtn.textContent = 'Kopyala'; },
+        show(out, meta) {
+          cur = { out, meta };
+          info.textContent = `${out.name} · ${fmtSize(out.text.length)}`;
+          notesEl.textContent = '';
+          for (const n of out.notes || []) notesEl.append(h('li', { text: n }));
+          pre.textContent = out.text.length > 8000 ? `${out.text.slice(0, 8000)}\n…` : out.text;
+          copyBtn.disabled = saveBtn.disabled = false;
+        },
+        fail(msg) { cur = null; info.textContent = ''; pre.textContent = ''; notesEl.textContent = ''; notesEl.append(h('li', { class: 'bad', text: msg })); copyBtn.disabled = saveBtn.disabled = true; },
+      };
+    }
+    function modalShell(cls, title, extraHead) {
+      const dlg = h('dialog', { class: `calc-input-dlg ${cls}`, 'aria-label': title });
+      const close = () => { dlg.close(); dlg.remove(); };
+      const head = h('div', { class: 'calc-dlg-head' }, h('h3', { text: title }), h('div', { class: 'calc-dlg-tools' }, extraHead || null, h('button', { type: 'button', class: 'btn ghost small', text: 'Kapat', onclick: close })));
+      const body = h('div', { class: 'calc-dlg-body' });
+      dlg.append(head, body);
+      dlg.addEventListener('close', () => dlg.remove());
+      return { dlg, body, close, open() { (els.pane || doc.body).append(dlg); dlg.showModal(); } };
+    }
+
+    const EXPORT_GROUP = { input: 'Harici program', geom: 'Geometri', wfn: 'Dalga fonksiyonu', cube: 'Hacim verisi' };
+    /** Hesap kaydını başka biçimlere dışa aktarma penceresi. */
+    async function showExport(rec, preset) {
+      if (!rec || !rec.state || !EXP()) return null;
+      const id = rec.state.id;
+      const frames = framesFromRec(rec);
+      const list = EXP().options(rec, { frames });
+      if (!list.length) { toast('Bu hesapta dışa aktarılacak veri yok.', 'error'); return null; }
+      const io = {
+        readText: (n) => readText(id, n, 512 * 1024 * 1024),
+        readBinary: qm && !memRecs.has(id) ? async (n) => {
+          const t = await qm.readFile(id, n, { encoding: 'base64', maxBytes: 400 * 1024 * 1024 });
+          if (t && typeof t === 'object' && t.error) throw new Error(t.error);
+          return t;
+        } : null,
+        model: modelOfRec(rec), frames, zmatrix: false,
+      };
+      const m = modalShell('calc-exp-dlg', 'Dışa aktar');
+      const sel = h('select', { id: 'calc-exp-fmt', 'aria-label': 'Biçim', onchange: () => run() });
+      for (const g of Object.keys(EXPORT_GROUP)) {
+        const items = list.filter((o) => o.group === g);
+        if (items.length) sel.append(h('optgroup', { label: EXPORT_GROUP[g] }, items.map((o) => opt(o.key, o.label))));
+      }
+      const pick = preset && list.find((o) => o.key === preset || o.ext === preset || (preset === 'cube' && o.group === 'cube'));
+      sel.value = pick ? pick.key : list[0].key;
+      const zm = h('input', { type: 'checkbox', id: 'calc-exp-zmat', onchange: () => { io.zmatrix = zm.checked; run(); } });
+      const zRow = h('label', { class: 'calc-check' }, zm, ' Z-matris olarak yaz');
+      const pv = previewPane();
+      m.body.append(h('div', { class: 'calc-exp-row' }, h('label', { for: 'calc-exp-fmt', text: 'Biçim' }), sel, zRow), pv.el);
+      let seq = 0;
+      async function run() {
+        const key = sel.value;
+        zRow.hidden = key !== 'gjf';
+        const my = ++seq;
+        pv.busy();
+        try {
+          const out = await EXP().build(rec, key, io);
+          if (my === seq) pv.show(out, { id, title: rec.state.title || rec.state.formula || '', format: key.split(':')[0] });
+        } catch (e) {
+          if (my === seq) pv.fail(`Hazırlanamadı: ${(e && e.message) || e}`);
+        }
+      }
+      m.open();
+      await run();
+      return { formats: list.map((o) => o.key), selected: sel.value };
+    }
+    /** Mol aracı: dışa aktarma penceresini istenen biçimle açar. */
+    async function exportCurrent(fmt) {
+      const rec = results.current();
+      if (!rec || !rec.state) return { error: 'Açık hesap yok; önce Hesap ekranında bir hesap açın.' };
+      const r = await showExport(rec, fmt);
+      return r ? { opened: true, ...r } : { error: 'Bu hesapta dışa aktarılacak veri yok.' };
+    }
+
+    /** Biçim dönüştürücü: bir dosyanın geometrisini başka biçimde yazar; isteğe bağlı kuruluma alır. */
+    function showConvert() {
+      if (!CONV()) return;
+      const m = modalShell('calc-conv-dlg', 'Biçim dönüştürücü');
+      const src = { name: '', text: '' };
+      let read = null;
+      const fileInp = h('input', { type: 'file', id: 'calc-conv-file', accept: '.xyz,.zmat,.zmt,.gjf,.com,.gjc,.log,.out,.fchk,.fch,.molden,.wfn,.cube,.cub,.mol,.sdf,.sd,.pdb,.ent,.txt' });
+      const ta = h('textarea', { id: 'calc-conv-text', class: 'mono calc-conv-text', rows: '7', spellcheck: 'false', 'aria-label': 'Dosya içeriği', placeholder: tx('Dosya seçin ya da içeriği buraya yapıştırın (xyz, Z-matris, mol, pdb, harici program girdisi veya çıktısı…)') });
+      const nameInp = h('input', { type: 'text', id: 'calc-conv-name', class: 'calc-conv-name', value: 'yapi.xyz', 'aria-label': 'Dosya adı (biçimi uzantı belirler)' });
+      const status = h('p', { class: 'calc-msg', role: 'status', 'aria-live': 'polite' });
+      const toSel = h('select', { id: 'calc-conv-to', 'aria-label': 'Hedef biçim', onchange: () => convert() }, Object.entries(CONV().FORMATS).map(([k, f]) => opt(k, f.label)));
+      const pv = previewPane();
+      const useBtn = h('button', { type: 'button', class: 'btn ghost small', id: 'calc-conv-use', text: 'Kuruluma al', disabled: true, title: 'Okunan geometriyi Hesap kurulumuna molekül olarak yükle', onclick: () => {
+        if (!read) return;
+        setMolecule({ atoms: read.atoms }, { charge: read.charge || 0, mult: read.mult || 1, title: read.title });
+        changed();
+        currentId = null; results.clear(); showSetupMolecule(); renderStrip();
+        toast('Geometri kuruluma yüklendi.', 'info');
+      } });
+      fileInp.addEventListener('change', async () => {
+        const f = fileInp.files && fileInp.files[0];
+        if (!f) return;
+        if (f.size > 256 * 1024 * 1024) { status.textContent = 'Dosya çok büyük (en çok 256 MB).'; status.className = 'calc-msg bad'; return; }
+        src.name = f.name;
+        src.text = await f.text();
+        nameInp.value = f.name;
+        ta.value = src.text.length > 200000 ? '' : src.text;
+        ta.placeholder = src.text.length > 200000 ? tx(`${f.name} (${fmtSize(src.text.length)}) yüklendi; içerik gösterilmiyor.`) : ta.placeholder;
+        parse();
+      });
+      let tmr = 0;
+      ta.addEventListener('input', () => { src.text = ta.value; src.name = nameInp.value; clearTimeout(tmr); tmr = setTimeout(parse, 250); });
+      nameInp.addEventListener('change', () => { src.name = nameInp.value; parse(); });
+      function parse() {
+        read = null;
+        useBtn.disabled = true;
+        if (!src.text.trim()) { status.textContent = ''; pv.fail('Önce bir dosya seçin ya da içerik yapıştırın.'); return; }
+        try {
+          read = CONV().read(src.name || nameInp.value, src.text);
+          const el = S().formula(read.atoms.map((a) => a[0]));
+          status.className = 'calc-msg good';
+          status.textContent = `${read.atoms.length} atom · ${el} · yük ${read.charge}${read.mult ? ` · çokluk ${read.mult}` : ''}${read.frames > 1 ? ` · ${read.frames} karenin sonuncusu` : ''}`;
+          useBtn.disabled = false;
+          convert();
+        } catch (e) {
+          status.className = 'calc-msg bad';
+          status.textContent = `Okunamadı: ${(e && e.message) || e}`;
+          pv.fail('Geometri okunamadı.');
+        }
+      }
+      function convert() {
+        if (!read) return;
+        try {
+          const fmt = toSel.value;
+          const out = CONV().write(fmt, read, fmt.startsWith('gjf') ? { model: { ...model, charge: read.charge, mult: read.mult || 1 } } : {});
+          const base = (src.name || nameInp.value || 'yapi').replace(/^.*[\\/]/, '').replace(/\.[^.]+$/, '') || 'yapi';
+          const notes = [...out.notes];
+          if (fmt.startsWith('gjf')) notes.unshift('Yöntem ve iş türü Hesap kurulumundan alındı');
+          pv.show({ name: `${base}.${out.ext}`, ext: out.ext, text: out.text, filterName: CONV().FORMATS[fmt].label, notes }, { title: base, format: fmt });
+        } catch (e) { pv.fail(`Dönüştürülemedi: ${(e && e.message) || e}`); }
+      }
+      m.body.append(
+        h('div', { class: 'calc-exp-row' }, h('label', { for: 'calc-conv-file', text: 'Kaynak' }), fileInp),
+        h('div', { class: 'calc-exp-row' }, h('label', { for: 'calc-conv-name', text: 'Ad' }), nameInp),
+        ta, status,
+        h('div', { class: 'calc-exp-row' }, h('label', { for: 'calc-conv-to', text: 'Hedef' }), toSel, useBtn),
+        pv.el);
+      m.open();
+      pv.fail('Önce bir dosya seçin ya da içerik yapıştırın.');
+      return { formats: Object.keys(CONV().FORMATS) };
+    }
+
     /* ---------- Tepkime termokimyası ---------- */
     async function openReaction(rec0) {
       const cands = [...rows.values()].filter((r) => r.status === 'done')
@@ -1914,6 +2355,13 @@
       showOrbital: (item) => results.showOrbital(item),
       setMolecule: (m, o) => { setMolecule(m, o || {}); return { natoms: mol.atoms.length, charge: mol.charge, mult: mol.mult }; },
       openReaction: (rec) => openReaction(rec || results.current()),
+      importFile: (file) => importFile(file),
+      refreshStatus: () => refreshStatus(),
+      extInput: () => extInput(),
+      loadGjf: (name, text) => loadGjf(name, text),
+      showExport: (rec, fmt) => showExport(rec || results.current(), fmt),
+      exportCurrent: (fmt) => exportCurrent(fmt),
+      showConvert: () => showConvert(),
       go,
       togglePlay,
     };

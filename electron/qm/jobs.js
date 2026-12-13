@@ -44,7 +44,9 @@ function inputHash(job) {
     if (typeof v === 'number') return Math.round(v * 1e6) / 1e6;
     return v;
   };
-  return crypto.createHash('sha256').update(JSON.stringify(canon({ molecule: job.molecule, steps: job.steps }))).digest('hex');
+  // Harici program işinde girdi metni de özete girer (aynı molekül, farklı girdi = farklı hesap)
+  const ext = job.external && typeof job.external.input === 'string' ? job.external.input.replace(/\r/g, '') : undefined;
+  return crypto.createHash('sha256').update(JSON.stringify(canon({ molecule: job.molecule, steps: job.steps, ext }))).digest('hex');
 }
 
 /** Sonuçtan liste satırı için kısa özet. */
@@ -91,6 +93,56 @@ function validateJob(spec) {
   for (const s of spec.steps) if (!s || typeof s.type !== 'string') throw err('Adım türü eksik');
 }
 
+const RESERVED = new Set(['job.json', 'state.json', 'progress.jsonl', 'log.txt', 'result.json', 'index.json', 'aux-cubes.json', 'aux-cubes.result.json']);
+const FILE_RE = /^[\w.-]{1,120}$/;
+const IMPORT_MAX = 512 * 1024 * 1024; // içe aktarılan dosyaların toplamı
+const CUBE_FILE_RE = /^cube-[\w.-]{1,100}\.cube$/;
+const EXT_INPUT = 'girdi.gjf';
+const EXT_OUTPUTS = ['girdi.log', 'girdi.out', 'stdout.txt'];
+
+function formulaOf(atoms) {
+  const counts = {};
+  for (const a of atoms) counts[a[0]] = (counts[a[0]] || 0) + 1;
+  const order = Object.keys(counts).sort((a, b) => (a === 'C' ? -1 : b === 'C' ? 1 : a === 'H' ? -1 : b === 'H' ? 1 : a.localeCompare(b)));
+  return order.map((s) => s + (counts[s] > 1 ? counts[s] : '')).join('');
+}
+
+/** İçe aktarılacak kaydın denetimi: iş tanımı, sonuç, olaylar ve dosya adları/boyutları. */
+function validateImport(rec) {
+  const err = (msg) => Object.assign(new Error(msg), { code: 'E_INPUT' });
+  if (!rec || typeof rec !== 'object') throw err('İçe aktarılacak kayıt eksik');
+  const { job, result } = rec;
+  if (!job || typeof job !== 'object' || !job.molecule) throw err('İçe aktarılan kayıtta molekül yok');
+  validateJob({ molecule: job.molecule, steps: Array.isArray(job.steps) && job.steps.length ? job.steps : [{ type: 'sp' }] });
+  if (!result || typeof result !== 'object' || !Array.isArray(result.steps) || !result.steps.length || result.steps.length > 200) throw err('İçe aktarılan sonuç geçersiz');
+  if (rec.events != null && (!Array.isArray(rec.events) || rec.events.length > 200000)) throw err('İlerleme olayları geçersiz');
+  const files = rec.files || {};
+  if (typeof files !== 'object' || Array.isArray(files)) throw err('Dosya listesi geçersiz');
+  let total = 0;
+  for (const [name, text] of Object.entries(files)) {
+    if (!FILE_RE.test(name) || name.startsWith('.') || RESERVED.has(name) || name.endsWith('.tmp')) throw err(`Geçersiz dosya adı: ${String(name).slice(0, 60)}`);
+    if (typeof text !== 'string') throw err(`Dosya içeriği metin değil: ${name}`);
+    total += Buffer.byteLength(text);
+    if (total > IMPORT_MAX) throw err('İçe aktarılan dosyalar çok büyük');
+  }
+}
+
+/** Komut kalıbını argümanlara böler (tırnaklı parçalar korunur); {input} ve {base} yer tutucuları. */
+function splitArgs(tpl, input) {
+  const out = [];
+  const re = /"([^"]*)"|'([^']*)'|(\S+)/g;
+  let m;
+  const base = input.replace(/\.[^.]+$/, '');
+  let had = false;
+  while ((m = re.exec(String(tpl || ''))) !== null) {
+    const raw = m[1] != null ? m[1] : m[2] != null ? m[2] : m[3];
+    if (/\{input\}/.test(raw)) had = true;
+    out.push(raw.replace(/\{input\}/g, input).replace(/\{base\}/g, base));
+  }
+  if (!had) out.push(input);
+  return out;
+}
+
 class JobQueue extends EventEmitter {
   /**
    * @param {object} o
@@ -117,6 +169,14 @@ class JobQueue extends EventEmitter {
     this.locks = new Map();        // id → durum yazımı zinciri (eşzamanlı yazımlar sıraya girer)
     this.aux = new Map();          // id → süren yardımcı iş (küp üretimi) { child, timer }
     this.auxTimeoutMs = o.auxTimeoutMs || AUX_TIMEOUT_MS;
+    this.external = o.external || (() => null); // harici program: () => {path, args} | null
+    this.importer = o.importer || null;         // dış çıktı ayrıştırıcı (js/qm-io/importer.js)
+    this.extPollMs = o.extPollMs || 1500;
+  }
+
+  _importer() {
+    if (!this.importer) this.importer = require('../../js/qm-io/importer.js');
+    return this.importer;
   }
 
   baseDir() { return this.baseDirFn(); }
@@ -175,6 +235,7 @@ class JobQueue extends EventEmitter {
       natoms: st.natoms || 0, formula: st.formula || '', error: st.error || null, summary: st.summary || null,
       live: st.live || null, resumedFrom: st.resumedFrom || null, hash: st.hash || '', createdBy: st.createdBy || '',
       queuePos: st.status === 'queued' ? this.queue.indexOf(st.id) : -1,
+      imported: st.imported || null, source: st.source || '', external: !!st.external,
     };
   }
 
@@ -233,6 +294,10 @@ class JobQueue extends EventEmitter {
    */
   async submit(spec) {
     validateJob(spec);
+    if (spec.external) {
+      const text = typeof spec.external.input === 'string' ? spec.external.input : '';
+      if (!text.trim() || text.length > 4 * 1024 * 1024) throw Object.assign(new Error('Harici program girdisi geçersiz'), { code: 'E_INPUT' });
+    }
     await this.init();
     const hash = inputHash(spec);
     if (!spec.force) {
@@ -251,18 +316,21 @@ class JobQueue extends EventEmitter {
       resources: { threads: res.threads, memMB: res.memMB },
     };
     if (spec.resumedFrom) job.resumedFrom = spec.resumedFrom;
+    if (spec.external) {
+      const text = spec.external.input;
+      await fsp.writeFile(path.join(dir, EXT_INPUT), text.replace(/\r?\n/g, '\n'), 'utf8');
+      job.external = { input: EXT_INPUT };
+    }
     // Arayüzün kurulum modeli (yeniden açma ve süre tahmini için); sürücü okumaz
     if (spec.setup && typeof spec.setup === 'object') {
       try { const t = JSON.stringify(spec.setup); if (t.length <= 8000) job.setup = JSON.parse(t); } catch { /* yoksay */ }
     }
     await this._writeJson(path.join(dir, 'job.json'), job);
-    const counts = {};
-    for (const a of job.molecule.atoms) counts[a[0]] = (counts[a[0]] || 0) + 1;
-    const order = Object.keys(counts).sort((a, b) => (a === 'C' ? -1 : b === 'C' ? 1 : a === 'H' ? -1 : b === 'H' ? 1 : a.localeCompare(b)));
-    const formula = order.map((s) => s + (counts[s] > 1 ? counts[s] : '')).join('');
+    const formula = formulaOf(job.molecule.atoms);
     await this._setState(id, {
       status: 'queued', title: job.title, label: String(spec.label || ''), jobType: String(spec.jobType || spec.steps.map((s) => s.type).join('+')),
       createdAt: now, natoms: job.molecule.atoms.length, formula, hash, resumedFrom: spec.resumedFrom || null, createdBy: job.createdBy,
+      external: job.external ? true : undefined,
     });
     this.queue.push(id);
     this.emit('submitted', { id, title: job.title, label: spec.label || '' });
@@ -285,6 +353,9 @@ class JobQueue extends EventEmitter {
     this.running.set(id, rec);
     await this._setState(id, { status: 'preparing', startedAt: new Date().toISOString() });
     const jobPath = path.join(dir, 'job.json');
+    const job = await this._readJson(jobPath);
+    rec.external = !!(job && job.external);
+    if (rec.external) return this._startExternal(rec, job);
     const cmd = this.command(jobPath);
     if (!cmd) {
       this.running.delete(id);
@@ -353,6 +424,7 @@ class JobQueue extends EventEmitter {
     else if (ev.ev === 'scf') Object.assign(l, { scf: ev.iter, E: l.cycle ? l.E : ev.E });
     else if (ev.ev === 'error') rec.error = { code: ev.code, msg: ev.msg, hint: ev.hint || null, detail: ev.detail || null };
     else if (ev.ev === 'warn') l.warnings = (l.warnings || 0) + 1;
+    else if (ev.ev === 'ext') Object.assign(l, { cycle: ev.n, E: ev.E });
     if (rec.done) return;
     const now = Date.now();
     const flush = () => {
@@ -396,12 +468,13 @@ class JobQueue extends EventEmitter {
   }
 
   _closeFds(rec) {
-    for (const k of ['logFd', 'progFd']) {
+    for (const k of ['logFd', 'progFd', 'outFd']) {
       if (rec[k] != null) { try { fs.closeSync(rec[k]); } catch { /* yoksay */ } rec[k] = null; }
     }
   }
 
   async _onExit(rec, code, signal) {
+    if (rec.external) return this._onExitExternal(rec, code, signal);
     if (rec.buf.trim()) this._onStdout(rec, '\n');
     rec.done = true;
     if (rec.liveTimer) { clearTimeout(rec.liveTimer); rec.liveTimer = null; }
@@ -426,6 +499,242 @@ class JobQueue extends EventEmitter {
     await this._writeIndex();
     this.emit('finished', { id: rec.id, status, error });
     this._pump();
+  }
+
+  /* ---------- Harici kuantum programı ----------
+   * Girdi (girdi.gjf) iş klasörüne yazılır; program, Ayarlar'daki yol ve komut kalıbıyla, kabuk kullanılmadan
+   * iş klasöründe çalıştırılır. Standart çıktı stdout.txt'ye, programın çıktı dosyası ve standart çıktı günlüğe
+   * akar. Bitince çıktı (girdi.log, girdi.out ya da stdout.txt) ayrıştırılıp sonuç olarak yazılır; girdi.fchk
+   * varsa orbitaller ondan alınır (yüzeyler için).
+   */
+  async _startExternal(rec, job) {
+    const id = rec.id;
+    const dir = rec.dir;
+    const fail = async (error) => {
+      this.running.delete(id);
+      await this._setState(id, { status: 'error', finishedAt: new Date().toISOString(), error });
+      await this._writeIndex();
+      this.emit('finished', { id, status: 'error', error });
+      this._pump();
+    };
+    const ext = this.external();
+    if (!ext || !ext.path) {
+      return fail({ code: 'E_EXTERNAL', msg: 'Harici kuantum programı ayarlanmamış', hint: 'Ayarlar › Hesap motorları › Harici kuantum programı bölümünden programın yolunu seçin' });
+    }
+    try { await fsp.access(ext.path); } catch {
+      return fail({ code: 'E_EXTERNAL', msg: 'Harici kuantum programı bulunamadı', hint: 'Ayarlar\'daki program yolunu denetleyin', detail: ext.path });
+    }
+    let exe = ext.path;
+    let args = splitArgs(ext.args || '{input}', (job.external && job.external.input) || EXT_INPUT);
+    const opts = { cwd: dir, env: { ...process.env, ...(ext.env || {}) }, windowsHide: true, detached: this.platform !== 'win32', stdio: ['ignore', 'pipe', 'pipe'] };
+    if (this.platform === 'win32' && /\.(bat|cmd)$/i.test(exe)) {
+      // Toplu iş dosyaları yalnız komut yorumlayıcısıyla çalışır; metakarakterli kalıp reddedilir
+      if ([exe, ...args].some((a) => /["&|<>^%!\r\n]/.test(a))) return fail({ code: 'E_EXTERNAL', msg: 'Komut kalıbında izin verilmeyen karakter var', hint: '& | < > ^ % ! " karakterleri kullanılamaz' });
+      args = ['/d', '/s', '/c', `"${[exe, ...args].map((a) => `"${a}"`).join(' ')}"`];
+      exe = process.env.ComSpec || 'cmd.exe';
+      opts.windowsVerbatimArguments = true;
+    }
+    const logPath = path.join(dir, 'log.txt');
+    rec.logFd = fs.openSync(logPath, 'a');
+    rec.progFd = fs.openSync(path.join(dir, 'progress.jsonl'), 'a');
+    rec.outFd = fs.openSync(path.join(dir, 'stdout.txt'), 'a');
+    rec.tail = new Map(); // dosya → okunan bayt
+    rec.extN = 0;
+    rec.extScan = '';
+    try { rec.logBytes = fs.fstatSync(rec.logFd).size; } catch { rec.logBytes = 0; }
+    this._onLog(rec, `[harici program] ${path.basename(ext.path)} ${args.join(' ')}\n`);
+    let child;
+    try {
+      child = this.spawnFn(exe, args, opts);
+    } catch (e) {
+      this._closeFds(rec);
+      return fail({ code: 'E_EXTERNAL', msg: 'Harici program başlatılamadı', detail: String(e.message || e) });
+    }
+    rec.child = child;
+    await this._setState(id, { status: 'running', pid: child.pid });
+    child.stdout.on('data', (chunk) => {
+      try { fs.writeSync(rec.outFd, chunk); } catch { /* yoksay */ }
+      this._extText(rec, chunk.toString('utf8'));
+    });
+    child.stderr.on('data', (chunk) => this._onLog(rec, chunk));
+    child.on('error', (e) => { rec.error = { code: 'E_EXTERNAL', msg: 'Harici program başlatılamadı', detail: String(e.message || e) }; });
+    rec.poll = setInterval(() => this._extPoll(rec), this.extPollMs);
+    if (rec.poll.unref) rec.poll.unref();
+    child.on('close', (code, signal) => { this._onExit(rec, code, signal).catch((e) => this.emit('log', String(e))); });
+    return undefined;
+  }
+
+  /** Programın çıktı dosyasının yeni kısmı günlüğe; SCF enerjileri canlı duruma. */
+  _extPoll(rec) {
+    for (const name of ['girdi.log', 'girdi.out']) {
+      const p = path.join(rec.dir, name);
+      let size;
+      try { size = fs.statSync(p).size; } catch { continue; }
+      const from = rec.tail.get(name) || 0;
+      if (size <= from) continue;
+      const len = Math.min(size - from, 4 * 1024 * 1024);
+      const buf = Buffer.alloc(len);
+      try {
+        const fd = fs.openSync(p, 'r');
+        try { fs.readSync(fd, buf, 0, len, from); } finally { fs.closeSync(fd); }
+      } catch { continue; }
+      rec.tail.set(name, from + len);
+      this._extText(rec, buf.toString('utf8'));
+    }
+  }
+
+  _extText(rec, t) {
+    this._onLog(rec, t);
+    const s = rec.extScan + t;
+    const re = /SCF Done:\s+E\(\S+\)\s+=\s+(-?\d+\.\d+)|FINAL SINGLE POINT ENERGY\s+(-?\d+\.\d+)/g;
+    let m;
+    let last = null;
+    while ((m = re.exec(s)) !== null) { rec.extN += 1; last = Number(m[1] || m[2]); }
+    rec.extScan = s.slice(-200);
+    if (last != null) {
+      const ev = { ev: 'ext', n: rec.extN, E: last };
+      this._live(rec, ev);
+      this.emit('progress', { id: rec.id, ev });
+    }
+  }
+
+  async _onExitExternal(rec, code, signal) {
+    rec.done = true;
+    if (rec.poll) clearInterval(rec.poll);
+    if (rec.liveTimer) { clearTimeout(rec.liveTimer); rec.liveTimer = null; }
+    if (rec.killTimer) clearTimeout(rec.killTimer);
+    try { this._extPoll(rec); } catch { /* yoksay */ }
+    if (rec.outFd != null) { try { fs.closeSync(rec.outFd); } catch { /* yoksay */ } rec.outFd = null; }
+    let status;
+    let error = null;
+    let result = null;
+    if (rec.cancel) {
+      status = 'cancelled';
+    } else {
+      try {
+        result = await this._importExternalOutput(rec);
+      } catch (e) {
+        error = { code: e.code || 'E_EXTERNAL', msg: e.message || 'Harici programın çıktısı okunamadı', detail: e.detail || null };
+      }
+      if (result && result.ok) status = 'done';
+      else {
+        status = 'error';
+        if (!error) {
+          error = (result && result.error) || rec.error
+            || { code: 'E_EXTERNAL', msg: `Harici program hatayla sonlandı (${signal || code})`, hint: 'Ayrıntı için Günlük sekmesine bakın' };
+        }
+      }
+    }
+    this._closeFds(rec);
+    this.running.delete(rec.id);
+    await this._setState(rec.id, {
+      status, finishedAt: new Date().toISOString(), error, summary: summarize(result), live: null, pid: null, exitCode: code,
+      label: (summarize(result) || {}).label || undefined,
+    });
+    await this._writeIndex();
+    this.emit('finished', { id: rec.id, status, error });
+    this._pump();
+  }
+
+  async _importExternalOutput(rec) {
+    const imp = this._importer();
+    let found = null;
+    for (const name of EXT_OUTPUTS) {
+      let text;
+      try { text = await fsp.readFile(path.join(rec.dir, name), 'utf8'); } catch { continue; }
+      const d = imp.detect(name, text);
+      if (d && (d.kind === 'external-log' || d.kind === 'external-out')) { found = { name, text, kind: d.kind }; break; }
+    }
+    if (!found) throw Object.assign(new Error('Harici programın çıktısı bulunamadı ya da tanınmadı'), { code: 'E_EXTERNAL', detail: `Aranan: ${EXT_OUTPUTS.join(', ')}` });
+    const job = await this._readJson(path.join(rec.dir, 'job.json'));
+    const r = imp.toRecord(found.name, found.text, { kind: found.kind, title: (job && job.title) || '' });
+    // Ara dosya varsa orbitaller (yüzey üretimi için) son adıma eklenir
+    try {
+      const ftext = await fsp.readFile(path.join(rec.dir, 'girdi.fchk'), 'utf8');
+      const fr = imp.toRecord('girdi.fchk', ftext, { kind: 'external-fchk' });
+      const last = r.result.steps[r.result.steps.length - 1];
+      const fs0 = fr.result.steps[0];
+      if (fr.files['orbitals.molden'] && last && fs0 && last.natoms === fs0.natoms) {
+        r.files['orbitals.molden'] = fr.files['orbitals.molden'];
+        last.orbitals_file = 'orbitals.molden';
+        if (!last.orbitals && fs0.orbitals) last.orbitals = fs0.orbitals;
+      }
+    } catch { /* ara dosya yok */ }
+    await this._writeRecordFiles(rec.dir, r);
+    for (const n of r.notes || []) this._onLog(rec, `[içe aktarma] ${n}\n`);
+    return r.result;
+  }
+
+  /** Kaydın sonuç, olay ve ek dosyalarını iş klasörüne yazar. */
+  async _writeRecordFiles(dir, r) {
+    for (const [name, text] of Object.entries(r.files || {})) {
+      if (!FILE_RE.test(name) || name.startsWith('.') || RESERVED.has(name)) continue;
+      await fsp.writeFile(path.join(dir, name), text, 'utf8');
+    }
+    if (Array.isArray(r.events) && r.events.length) {
+      await fsp.appendFile(path.join(dir, 'progress.jsonl'), r.events.map((e) => JSON.stringify(e)).join('\n') + '\n', 'utf8');
+    }
+    await this._writeJson(path.join(dir, 'result.json'), r.result);
+  }
+
+  /**
+   * Dışarıda yapılmış bir hesabın sonucunu yeni iş olarak kaydeder: {job, result, events, files, kind, source, notes}.
+   * Durum doğrudan "bitti" (çıktı hatayla bitmişse "hata") olur; iş kuyruğa girmez.
+   */
+  async importResult(rec) {
+    validateImport(rec);
+    await this.init();
+    const id = await this._newId();
+    const dir = path.join(this.baseDir(), id);
+    this.dirs.set(id, dir);
+    const now = new Date().toISOString();
+    const kind = String(rec.kind || (rec.result.imported && rec.result.imported.kind) || 'external').slice(0, 40);
+    const source = String(rec.source || (rec.result.imported && rec.result.imported.source) || '').replace(/^.*[\\/]/, '').slice(0, 160);
+    const m = rec.job.molecule;
+    const job = {
+      schema: 1, id, title: String(rec.job.title || source || 'İçe aktarılan hesap').slice(0, 200), createdBy: this.user(), app: this.app, createdAt: now,
+      molecule: { atoms: m.atoms.map((a) => [String(a[0]), Number(a[1]), Number(a[2]), Number(a[3])]), charge: Number(m.charge || 0), mult: Number(m.mult || 1), units: 'angstrom' },
+      steps: Array.isArray(rec.job.steps) && rec.job.steps.length ? rec.job.steps.slice(0, 50) : [{ type: rec.result.steps[0].type || 'sp' }],
+      imported: { kind, source, at: now },
+    };
+    const result = { ...rec.result, imported: { ...(rec.result.imported || {}), kind, source } };
+    try {
+      await this._writeJson(path.join(dir, 'job.json'), job);
+      await this._writeRecordFiles(dir, { result, events: rec.events || [], files: rec.files || {} });
+      const notes = Array.isArray(rec.notes) ? rec.notes.map((x) => String(x).slice(0, 500)).slice(0, 50) : [];
+      await fsp.writeFile(path.join(dir, 'log.txt'), [`İçe aktarıldı: ${source || '(adsız)'} · ${now}`, ...notes.map((n) => `· ${n}`)].join('\n') + '\n', 'utf8');
+    } catch (e) {
+      await fsp.rm(dir, { recursive: true, force: true }).catch(() => {});
+      this.dirs.delete(id);
+      throw e;
+    }
+    const sum = summarize(result);
+    const ok = result.ok !== false;
+    const jobType = String(rec.jobType || result.steps.map((s) => s && s.type).filter(Boolean).join('+') || 'sp').slice(0, 80);
+    await this._setState(id, {
+      status: ok ? 'done' : 'error', title: job.title, label: (sum && sum.label) || String(rec.label || ''), jobType,
+      createdAt: now, finishedAt: now, natoms: job.molecule.atoms.length, formula: formulaOf(job.molecule.atoms), hash: inputHash(job),
+      createdBy: job.createdBy, imported: kind, source, summary: sum,
+      error: ok ? null : (result.error || { code: 'E_EXTERNAL', msg: 'Harici hesap hatayla sonlanmış' }),
+    });
+    this.emit('imported', { id, title: job.title, kind, source });
+    await this._writeIndex();
+    return { id };
+  }
+
+  /** Arayüzde üretilen hacim verisini (yalnız cube-*.cube) iş klasörüne yazar. */
+  async writeFile(id, name, text) {
+    if (typeof name !== 'string' || !CUBE_FILE_RE.test(name)) throw Object.assign(new Error('Yalnız hacim verisi dosyaları yazılabilir'), { code: 'E_INPUT' });
+    if (typeof text !== 'string' || !text || text.length > 400 * 1024 * 1024) throw Object.assign(new Error('Dosya içeriği geçersiz'), { code: 'E_INPUT' });
+    const dir = this.dirOf(id);
+    const st = await this._readJson(path.join(dir, 'state.json'));
+    if (!st) throw Object.assign(new Error('Hesap bulunamadı'), { code: 'E_INPUT' });
+    if (ACTIVE.has(st.status)) throw Object.assign(new Error('Hesap sürerken dosya yazılamaz'), { code: 'E_INPUT' });
+    const p = path.join(dir, name);
+    const tmp = `${p}.${process.pid}.tmp`;
+    await fsp.writeFile(tmp, text, 'utf8');
+    await fsp.rename(tmp, p);
+    return { ok: true, name };
   }
 
   /** İptal: bekleyen iş kuyruktan çıkar, süren işin süreç ağacı sonlandırılır. */
@@ -683,6 +992,12 @@ class JobQueue extends EventEmitter {
     const g = await this.get(id);
     if (!g || !g.job) throw Object.assign(new Error('Hesap bulunamadı'), { code: 'E_INPUT' });
     if (ACTIVE.has(g.state.status)) throw Object.assign(new Error('Hesap zaten sürüyor'), { code: 'E_INPUT' });
+    if (g.job.imported) throw Object.assign(new Error('İçe aktarılan hesap sürdürülemez'), { code: 'E_INPUT' });
+    if (g.job.external) {
+      // Harici program: aynı girdiyle yeniden çalıştırılır
+      const input = await fsp.readFile(path.join(g.dir, g.job.external.input || EXT_INPUT), 'utf8');
+      return this.submit({ title: g.job.title.replace(/ \(yeniden\)$/, '') + ' (yeniden)', molecule: g.job.molecule, steps: g.job.steps, label: g.state.label, jobType: g.state.jobType, external: { input }, resumedFrom: id, force: true });
+    }
     let atoms = null;
     const steps = (g.result && g.result.steps) || [];
     const lastStep = steps[steps.length - 1];
@@ -717,4 +1032,4 @@ class JobQueue extends EventEmitter {
   }
 }
 
-module.exports = { JobQueue, inputHash, summarize, validateJob, isValidId, STATES };
+module.exports = { JobQueue, inputHash, summarize, validateJob, validateImport, splitArgs, formulaOf, isValidId, STATES };

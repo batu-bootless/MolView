@@ -252,6 +252,11 @@ const TOOLS = [
     },
   },
   {
+    name: 'hesap_disa_aktar',
+    description: 'Açık ya da kimliği verilen hesabın dışa aktarma penceresini istenen biçim seçili olarak açar; kaydetmeyi kullanıcı yapar. Biçimler: gjf (harici program girdisi), xyz, zmat, mol, sdf, pdb, yörünge, molden (orbital dosyası), fchk (ara dosya), wfn, cube (hacim verisi).',
+    params: { type: 'object', properties: { bicim: S('gjf, xyz, zmat, mol, sdf, pdb, yörünge, molden, fchk, wfn ya da cube; ilk uygun biçim için boş'), id: S('Hesap kimliği; açık hesap için boş') } },
+  },
+  {
     name: 'kristal_yapi',
     description: 'Açık molekülün deneysel kristal yapısını getirip açar.',
     params: { type: 'object', properties: {} },

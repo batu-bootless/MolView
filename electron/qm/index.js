@@ -53,6 +53,10 @@ function register({ ipcMain, app, shell, dialog, getWin, getSettings, getWorkspa
     resources: () => engines.resources(getSettings()),
     app: app && app.getVersion ? app.getVersion() : '',
     user: () => (getSettings().userName || ''),
+    external: () => {
+      const st = getSettings();
+      return st.qmExtPath ? { path: st.qmExtPath, args: st.qmExtArgs || '{input}' } : null;
+    },
   });
 
   const send = (ch, payload) => {
@@ -73,6 +77,7 @@ function register({ ipcMain, app, shell, dialog, getWin, getSettings, getWorkspa
   queue.on('aux', ({ id, ev }) => send('qm-progress', { kind: 'aux', id, ev }));
   queue.on('removed', ({ id }) => send('qm-progress', { kind: 'removed', id }));
   queue.on('log', (t) => log && log.warn && log.warn(`[hesap] ${t}`));
+  queue.on('imported', ({ id, title, kind, source }) => logActivity && logActivity({ type: 'calc', action: 'import', title, detail: source || kind, ref: { calc: id } }));
   queue.on('submitted', ({ id, title, label }) => logActivity && logActivity({ type: 'calc', action: 'submit', title, detail: label, ref: { calc: id } }));
   queue.on('finished', async ({ id, status, error }) => {
     lastScf.delete(id);
@@ -135,9 +140,59 @@ function register({ ipcMain, app, shell, dialog, getWin, getSettings, getWorkspa
     await require('node:fs/promises').writeFile(r.filePath, Buffer.from(text, 'base64'));
     return { path: r.filePath };
   }));
+  // İçe aktarma: arayüz dosyayı ayrıştırır (js/qm-io/importer.js); kuyruk denetler ve iş klasörüne yazar
+  ipcMain.handle('qm:import', wrap((rec) => queue.importResult(rec)));
+  // Dosyadan içe aktarma (ana süreçte ayrıştırma): Dosya menüsü ve büyük dosyalar için
+  ipcMain.handle('qm:importFile', wrap(async () => {
+    let p = null;
+    {
+      const r = await dialog.showOpenDialog(getWin(), {
+        title: 'Harici hesap çıktısını içe aktar', properties: ['openFile'],
+        filters: [
+          { name: 'Hesap dosyaları', extensions: require('../../js/qm-io/importer.js').EXTENSIONS },
+          { name: 'Tüm dosyalar', extensions: ['*'] },
+        ],
+      });
+      if (r.canceled || !r.filePaths || !r.filePaths[0]) return { canceled: true };
+      p = r.filePaths[0];
+    }
+    const st = await fs.stat(p);
+    if (st.size > 512 * 1024 * 1024) throw Object.assign(new Error('Dosya çok büyük (en çok 512 MB)'), { code: 'E_SIZE' });
+    const text = await fs.readFile(p, 'utf8');
+    const imp = require('../../js/qm-io/importer.js');
+    const name = path.basename(p);
+    const d = imp.detect(name, text);
+    if (!d) throw Object.assign(new Error('Dosya biçimi tanınmadı'), { code: 'E_FORMAT' });
+    if (d.kind === 'gjf') return { kind: 'gjf', name, text };
+    const r = imp.toRecord(name, text);
+    const out = await queue.importResult({ ...r, source: name });
+    return { ...out, kind: r.kind, label: r.label, notes: r.notes };
+  }));
+  ipcMain.handle('qm:writeFile', wrap((id, name, text) => queue.writeFile(idOk(id), name, text)));
+  ipcMain.handle('qm:chooseProgram', wrap(async () => {
+    const r = await dialog.showOpenDialog(getWin(), { title: 'Harici kuantum programını seçin', properties: ['openFile'] });
+    if (r.canceled || !r.filePaths || !r.filePaths[0]) return { canceled: true };
+    return { path: r.filePaths[0] };
+  }));
+  // Dışa aktarma: arayüzde üretilen metni kullanıcının seçtiği yere yazar
+  ipcMain.handle('qm:exportText', wrap(async (defaultName, text, filters, meta) => {
+    if (typeof text !== 'string' || text.length > 512 * 1024 * 1024) throw Object.assign(new Error('Geçersiz içerik'), { code: 'E_INPUT' });
+    const safe = String(defaultName || 'hesap.txt').replace(/[\\/:*?"<>|]+/g, '-').slice(0, 160);
+    const flt = Array.isArray(filters) ? filters.slice(0, 6).filter((f) => f && typeof f.name === 'string' && Array.isArray(f.extensions))
+      .map((f) => ({ name: f.name.slice(0, 80), extensions: f.extensions.slice(0, 6).map((e) => String(e).replace(/[^A-Za-z0-9]/g, '').slice(0, 10)).filter(Boolean) })) : undefined;
+    const r = await dialog.showSaveDialog(getWin(), { defaultPath: safe, filters: flt && flt.length ? flt : undefined });
+    if (r.canceled || !r.filePath) return { canceled: true };
+    await fs.writeFile(r.filePath, text, 'utf8');
+    // İşlem geçmişi: hangi hesap hangi biçimde dışa aktarıldı (yalnız dosya adı; tam yol yazılmaz)
+    if (logActivity && meta && typeof meta === 'object') {
+      const id = typeof meta.id === 'string' && /^[A-Za-z0-9._-]{1,80}$/.test(meta.id) ? meta.id : null;
+      logActivity({ type: 'calc', action: 'export', title: String(meta.title || '').slice(0, 160), detail: `${String(meta.format || '').slice(0, 40)} · ${path.basename(r.filePath)}`, ref: id ? { calc: id } : undefined });
+    }
+    return { path: r.filePath };
+  }));
   ipcMain.handle('qm:status', wrap(async () => {
     const m = engines.getManager();
-    return { ready: !!fake || !!(m && m.pythonPath()), running: queue.runningCount(), queued: queue.queue.length };
+    return { ready: !!fake || !!(m && m.pythonPath()), running: queue.runningCount(), queued: queue.queue.length, external: !!getSettings().qmExtPath };
   }));
   queue.init().catch(() => {});
   return queue;

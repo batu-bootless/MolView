@@ -205,8 +205,13 @@
     const sets = orbitalSets(orbStep && orbStep.orbitals);
     const level = (orbStep || geo || {}).level || {};
     const method = String(level.method || '').toLowerCase();
-    const abinit = method === 'hf' || method === 'dft';
-    const wfn = steps(res).some((s) => s.wavefunction_file) || (Array.isArray(rec.files) && rec.files.includes('wfn.h5'));
+    // İçe aktarılan sonuçta yüzeyler dosyanın kendi dalga fonksiyonundan (orbital dosyası ya da .wfn) burada üretilir
+    const imported = res.driver === 'import';
+    const localWfn = imported && steps(res).some((s) => s.orbitals_file || s.wfn_file);
+    const importedCubes = imported && steps(res).some((s) => Array.isArray(s.cubes) && s.cubes.length);
+    const abinit = method === 'hf' || method === 'dft' || localWfn || importedCubes;
+    const wfn = steps(res).some((s) => s.wavefunction_file) || (Array.isArray(rec.files) && rec.files.includes('wfn.h5')) || localWfn;
+    const occupiedOnly = imported && !!(orbStep && orbStep.orbitals && orbStep.orbitals.occupied_only);
     // Aynı geometride hesaplanmış adımların yük şemaları, bağ dereceleri ve ESP uydurmaları birleşir
     // (ör. tek nokta + kutuplanabilirlik + kararlılık zinciri); aynı anahtarda son adım geçerlidir.
     const same = steps(res).filter((s) => sameGeometry(s.atoms, atoms));
@@ -216,7 +221,7 @@
     for (const s of steps(res)) for (const c of s.cubes || []) if (!cubes.some((x) => x.name === c.name)) cubes.push(c);
     const s2 = pick('s2');
     const out = {
-      atoms, symbols: atoms ? atoms.map((a) => a[0]) : [], sets, abinit, wavefunction: !!wfn,
+      atoms, symbols: atoms ? atoms.map((a) => a[0]) : [], sets, abinit, wavefunction: !!wfn, imported, localWfn, occupiedOnly,
       openShell: sets.length > 1, methodLabel: (orbStep || geo || {}).method_label || '',
       charges, spinDensity: pick('spin_density'), bonds: merged('bond_orders'), valence: merged('valence'),
       espFit: merged('esp_fit'), ibo: pick('ibo'), multipoles: pick('multipoles'),
@@ -489,12 +494,16 @@
     for (const s of ed.sets) {
       const pre = s.spin ? `${s.spin}:` : '';
       const sp = s.spin ? (s.spin === 'a' ? 'α ' : 'β ') : '';
-      for (const it of ['homo-1', 'homo', 'lumo', 'lumo+1']) out.push({ item: `${pre}${it}`, label: `${sp}${it.toUpperCase().replace('-', '−')}`, kind: 'orbital' });
+      const its = ed.occupiedOnly ? ['homo-2', 'homo-1', 'homo'] : ['homo-1', 'homo', 'lumo', 'lumo+1'];
+      for (const it of its) out.push({ item: `${pre}${it}`, label: `${sp}${it.toUpperCase().replace('-', '−')}`, kind: 'orbital' });
     }
     out.push({ item: 'density', label: 'Elektron yoğunluğu', kind: 'density' });
     if (ed.openShell) out.push({ item: 'spin', label: 'Spin yoğunluğu', kind: 'spin' });
-    out.push({ item: 'esp', label: 'Elektrostatik potansiyel', kind: 'esp' });
-    out.push({ item: 'esp_mapped', label: 'Yoğunluk yüzeyinde ESP (harita)', kind: 'esp_mapped' });
+    // Elektrostatik potansiyel çekirdek ve iki elektronlu integraller ister: yalnız hesap motoruyla
+    if (!ed.localWfn) {
+      out.push({ item: 'esp', label: 'Elektrostatik potansiyel', kind: 'esp' });
+      out.push({ item: 'esp_mapped', label: 'Yoğunluk yüzeyinde ESP (harita)', kind: 'esp_mapped' });
+    }
     return out;
   }
 
@@ -795,7 +804,9 @@
       });
       box.append(sec(h, 'Hacim verisi üret'), checks,
         h('div', { class: 'calc-row' }, h('label', { class: 'calc-unit' }, 'Ek orbitaller ', custom), h('label', { class: 'calc-unit' }, 'Izgara ', grid), go),
-        h('p', { class: 'calc-note muted', text: 'Küpler kaydedilmiş dalga işlevinden üretilir ve hesap klasöründe saklanır. İnce ızgara büyük moleküllerde dakikalar sürebilir.' }));
+        h('p', { class: 'calc-note muted', text: ed.localWfn
+          ? 'Küpler içe aktarılan dosyadaki dalga fonksiyonundan bu bilgisayarda üretilir ve hesap klasöründe saklanır. Elektrostatik potansiyel için hesabı hesap motoruyla yeniden yapın.'
+          : 'Küpler kaydedilmiş dalga işlevinden üretilir ve hesap klasöründe saklanır. İnce ızgara büyük moleküllerde dakikalar sürebilir.' }));
     } else if (!env.cubes) {
       box.append(h('p', { class: 'calc-note muted', text: 'Yüzey üretimi masaüstü uygulamasında çalışır.' }));
     } else if (!ed.wavefunction) {

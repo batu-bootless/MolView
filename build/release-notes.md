@@ -56,6 +56,17 @@
 - Rapor › Ekle › Veri blokları: **Orbital görüntüsü** (sahnedeki orbital yüzeyinin görüntüsüyle) ve **Yük tablosu**.
 - Mol bir hesabın orbitalini (ör. HOMO−1, LUMO+2, beta HOMO) Hesap ekranında gösterip enerjisini ve atom katkılarını özetleyebiliyor; hesap kurarken yük yöntemlerini, kutuplanabilirlik ve kararlılık işlerini ve hacim verisi üretimini seçebiliyor.
 
+**Harici dosyalarla birlikte çalışma**
+- Hesap ekranında **İçe aktar…**: harici kuantum programı çıktısı (.log/.out), biçimlendirilmiş ara dosya (.fchk), orbital dosyası (.molden), dalga fonksiyonu dosyası (.wfn), hacim verisi (.cube), diğer kuantum programı çıktısı ve çok kareli xyz yörüngesi. İçe aktarılan hesap kendi hesaplarımız gibi gösteriliyor ve **İçe aktarıldı** rozeti taşıyor: özet, iyileştirme adımları, titreşimler ve spektrumlar, termokimya, orbitaller, yükler, uyarılmış durumlar ve günlük. Orbital ve yoğunluk yüzeyleri dosyadaki dalga fonksiyonundan bilgisayarın kendisinde üretiliyor; motor paketi gerekmiyor.
+- Harici kuantum programı girdisi (.gjf/.com) kurulum paneline yükleniyor: yöntem, temel set, iş türü, çözücü, yük, çokluk, Kartezyen ya da Z-matris geometri. Karşılığı olmayan anahtar sözcükler tek tek bildiriliyor.
+- **Dışa aktar…** (sonuç başlığında): harici program girdisi (Kartezyen ya da Z-matrisli), biçimlendirilmiş ara dosya (enerji, yükler, dipol ve varsa kuvvet sabitleriyle), orbital dosyası, dalga fonksiyonu dosyası, hacim verileri ve son geometri ya da yörünge (xyz). Kaydetmeden önce önizleme ve kopyalama; her dışa aktarma işlem geçmişine yazılıyor.
+- **Girdiyi gör** penceresinde yeni **Harici program girdisi** sekmesi: kurulumdaki hesabın eşdeğer girdi dosyası.
+- **Biçim dönüştürücü** (Dosya menüsü ve Hesap ekranı): xyz, Z-matris, mol/sdf (V2000 ve V3000), pdb, harici program girdisi ve çıktısı arasında dönüştürme; yük ve çokluk korunuyor, bağlar kovalent yarıçaplardan kuruluyor. Okunan yapı tek tıkla kuruluma alınabiliyor.
+
+**Harici kuantum programı**
+- Ayarlar › Hesap motorları'nda kendi kuantum programınızın yolu ve komut kalıbı (ör. `{input}`) tanımlanabiliyor. "Harici program" ile başlatılan hesapta girdi dosyası yazılıyor, program çalıştırılıyor, çıktının son satırları günlükte izleniyor, iş bitince çıktı ayrıştırılıp sonuç ekranında gösteriliyor. İptal ve işlem geçmişi öteki hesaplardaki gibi çalışıyor.
+- Mol bir hesabı istenen biçimde dışa aktarabiliyor.
+
 ## MolView 0.42.0
 
 **Yeni Hesap ekranı**

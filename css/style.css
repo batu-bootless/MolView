@@ -906,6 +906,25 @@ html[lang='en'] .rp-doc hr.rp-pagebreak::after { content: 'Page break'; }
 .calc-badge.warn { color: var(--warn); background: color-mix(in srgb, var(--warn) 10%, #fff); border-color: color-mix(in srgb, var(--warn) 30%, #fff); }
 .calc-badge.run { color: var(--accent); background: color-mix(in srgb, var(--accent) 9%, #fff); border-color: color-mix(in srgb, var(--accent) 30%, #fff); }
 .calc-badge.wait, .calc-badge.muted { color: var(--muted); background: var(--ink-1); border-color: var(--line); }
+.calc-badge.info { color: var(--text); background: var(--ink-1); border-color: var(--line); font-weight: 500; }
+.calc-imp-badge { margin-left: 4px; }
+.calc-res-src { font-size: 12px; margin-top: 2px; overflow-wrap: anywhere; }
+.calc-gjf-dlg h4 { margin: 12px 0 4px; font-size: 13px; }
+.calc-gjf-list { margin: 0; padding-left: 18px; font-size: 12.5px; line-height: 1.5; }
+.calc-gjf-list.bad li { color: var(--bad); }
+.calc-gjf-list b { font-weight: 600; }
+.calc-gjf-list li.bad { color: var(--bad); }
+.calc-dlg-tools { display: flex; align-items: center; gap: 6px; }
+.calc-exp-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0 0 8px; font-size: 12.5px; }
+.calc-exp-row > label:first-child { min-width: 56px; color: var(--muted); }
+.calc-exp-row select { min-width: 0; flex: 1 1 260px; max-width: 100%; }
+.calc-exp-row .calc-check { flex: 0 0 auto; }
+.calc-exp-preview { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.calc-exp-info { margin: 0; font-size: 12px; }
+.calc-exp-pre { max-height: 300px; white-space: pre; overflow: auto; }
+.calc-exp-preview .calc-actions { justify-content: flex-end; }
+.calc-conv-text { width: 100%; box-sizing: border-box; resize: vertical; font: 11.5px/1.45 var(--font-mono); border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 6px 8px; margin: 0 0 6px; }
+.calc-conv-name { flex: 1 1 200px; min-width: 0; }
 .calc-tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--line); margin: 8px 0 10px; }
 .calc-tabs:empty { display: none; }
 .calc-tabs button { border: 0; background: none; padding: 6px 10px; font-size: 12.5px; color: var(--muted); border-bottom: 2px solid transparent; margin-bottom: -1px; }
@@ -1328,6 +1347,9 @@ details.card[open] > summary { margin-bottom: 14px; }
 .settings-engines .eng-confirm { font-size: 12.5px; }
 .settings-engines .btn.danger { color: var(--bad); }
 .settings-engines .eng-res .pa-field { flex: 1; min-width: 0; }
+.settings-engines .eng-ext { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px 10px; margin: 12px 0 0; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.settings-engines .eng-ext legend { font-weight: 600; font-size: 12.5px; padding: 0 4px; }
+.settings-engines .eng-ext .ws-folder-row input { flex: 1; min-width: 0; }
 .settings-engines .eng-res select, .settings-engines .eng-res input { width: 100%; min-width: 0; box-sizing: border-box; }
 
 .logo-row img { max-height: 40px; max-width: 120px; border: 1px solid var(--line); border-radius: 4px; background: #fff; }

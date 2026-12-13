@@ -92,7 +92,7 @@ function menuAction(action) {
 const MENU_EN = {
   Dosya: 'File', 'Çalışma alanı…': 'Workspace…', 'Aç (yapı dosyası ya da proje)…': 'Open (structure file or project)…', 'Molekül ara': 'Search molecule',
   'Projeyi kaydet': 'Save project', 'Projeyi farklı kaydet…': 'Save project as…', 'Dışa aktar (PNG, STL, GLB, PDF)…': 'Export (PNG, STL, GLB, PDF)…',
-  'PDF raporu…': 'PDF report…', 'Görüntüyü PNG olarak kaydet…': 'Save image as PNG…', 'Yapıyı dışa aktar…': 'Export structure…',
+  'Harici hesap dosyasını içe aktar…': 'Import external calculation file…', 'Biçim dönüştürücü…': 'Format converter…', 'PDF raporu…': 'PDF report…', 'Görüntüyü PNG olarak kaydet…': 'Save image as PNG…', 'Yapıyı dışa aktar…': 'Export structure…',
   Kapat: 'Close', Çıkış: 'Exit', Düzen: 'Edit', 'Geri al': 'Undo', Yinele: 'Redo', Kes: 'Cut', Kopyala: 'Copy', Yapıştır: 'Paste',
   'Tümünü seç': 'Select all', 'Ayarlar…': 'Settings…', Görünüm: 'View', '3B görünüm': '3D view', '2B formül': '2D formula',
   '3B + 2B yan yana': '3D + 2D side by side', 'Çizim tahtası': 'Drawing board', 'Hesap': 'Calculation', 'Görünümü sıfırla': 'Reset view',
@@ -116,6 +116,8 @@ function menuTemplate() {
         { type: 'separator' },
         { label: L('Aç (yapı dosyası ya da proje)…'), accelerator: 'CmdOrCtrl+O', click: menuAction('open') },
         { label: L('Molekül ara'), accelerator: 'CmdOrCtrl+F', click: menuAction('focus-search') },
+        { label: L('Harici hesap dosyasını içe aktar…'), click: menuAction('calc-import') },
+        { label: L('Biçim dönüştürücü…'), click: menuAction('calc-convert') },
         { type: 'separator' },
         { label: L('Projeyi kaydet'), accelerator: 'CmdOrCtrl+S', click: menuAction('save-project') },
         { label: L('Projeyi farklı kaydet…'), accelerator: 'CmdOrCtrl+Shift+S', click: menuAction('save-project-as') },
@@ -234,6 +236,8 @@ const SETTINGS_DEFAULTS = {
   qmMemMB: 0, // hesap bellek sınırı MB (0: kendiliğinden, RAM'in yarısı, en çok 32 GB)
   qmJobs: 1, // aynı anda çalışan hesap sayısı (1–4)
   qmTempDir: '', // boş: hesap klasörü içinde
+  qmExtPath: '', // harici kuantum programının yürütülebilir dosyası (boş: ayarlanmamış)
+  qmExtArgs: '{input}', // komut kalıbı; {input} girdi dosyası, {base} uzantısız adı
 };
 const SETTINGS_FILE = () => path.join(app.getPath('userData'), 'settings.json');
 let settings = { ...SETTINGS_DEFAULTS };
@@ -260,6 +264,8 @@ async function saveSettings(patch) {
   next.qmThreads = Math.max(0, Math.min(256, Math.floor(next.qmThreads) || 0));
   next.qmMemMB = Math.max(0, Math.min(4 * 1024 * 1024, Math.floor(next.qmMemMB) || 0));
   next.qmJobs = Math.max(1, Math.min(4, Math.floor(next.qmJobs) || 1));
+  next.qmExtPath = String(next.qmExtPath || '').slice(0, 1000);
+  next.qmExtArgs = String(next.qmExtArgs || '').replace(/[\r\n]+/g, ' ').slice(0, 500) || '{input}';
   const langChanged = next.language !== settings.language;
   settings = next;
   await fs.mkdir(path.dirname(SETTINGS_FILE()), { recursive: true });
@@ -577,6 +583,7 @@ ipcMain.handle('file:open', async () => {
     properties: ['openFile'],
     filters: [
       { name: 'Molekül yapı dosyaları', extensions: OPENABLE },
+      { name: 'Kuantum hesap dosyaları', extensions: ['log', 'out', 'fchk', 'fch', 'molden', 'wfn', 'cube', 'cub', 'gjf', 'com', 'gjc'] },
       { name: 'Tüm dosyalar', extensions: ['*'] },
     ],
   });

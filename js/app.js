@@ -234,6 +234,13 @@
   async function showText(name, text, filePath = null) {
     try {
       if (isProjectFile(name)) return openProject(text, filePath, name);
+      // Kuantum hesap dosyaları (çıktı, ara dosya, orbital, hacim verisi, girdi) Hesap ekranına alınır
+      const qk = M3D.QmImport && M3D.calcCtl && /\.(log|out|fchk|fch|molden|wfn|cube|cub|gjf|com|gjc)$/i.test(String(name || '')) ? M3D.QmImport.detect(name, text) : null;
+      if (qk && qk.kind !== 'xyz') {
+        setView('calc');
+        await M3D.calcCtl.importFile({ name, text });
+        return;
+      }
       await showEntry(Sources.fromText(name, text));
     } catch (e) {
       toast(e.message || 'Dosya okunamadı.', 'error');
@@ -3455,6 +3462,36 @@
         return out;
       },
 
+      async hesap_disa_aktar({ bicim, id } = {}) {
+        const ctl = M3D.calcCtl;
+        const X = M3D.QmExport;
+        if (!ctl || !X) return { hata: 'Hesap ekranı bu sürümde yüklenemedi.' };
+        const ALIAS = [
+          [/^(gjf|com|gjc|girdi|harici)/, 'gjf'], [/^(xyz|kartezyen)/, 'xyz'], [/^(zmat|zmt|z-?matris)/, 'zmat'], [/^mol$|^mdl/, 'mol'], [/^(sdf|sd)$/, 'sdf'],
+          [/^(pdb|ent)$/, 'pdb'], [/^(molden|orbital)/, 'molden'], [/^(fchk|fch|ara)/, 'fchk'], [/^wfn|^dalga/, 'wfn'], [/^(cube|cub|küp|kup|hacim)/, 'cube'], [/^(y[öo]r[üu]nge|traj)/, 'traj'],
+        ];
+        const raw = String(bicim || '').trim().toLowerCase().replace(/^\./, '');
+        const hit = raw ? ALIAS.find(([re]) => re.test(raw)) : null;
+        if (raw && !hit) return { hata: 'Biçim tanınmadı. Örnekler: gjf, xyz, zmat, mol, sdf, pdb, yörünge, molden, fchk, wfn, cube.' };
+        setView('calc');
+        const cid = String(id || '').trim();
+        if (cid) {
+          if (!desktop || !desktop.qm) return { hata: 'Kimlikle açma yalnızca masaüstü uygulamasında çalışır.' };
+          if (!(await ctl.open(cid))) return { hata: 'Hesap bulunamadı.' };
+        }
+        const r = await ctl.exportCurrent(hit ? hit[1] : '');
+        if (r.error) return { hata: r.error };
+        const cur = ctl.current();
+        const lab = (k) => (k.startsWith('cube:') ? `Hacim verisi: ${k.slice(5)}` : X.LABEL[k] || k);
+        const out = {
+          kimlik: cur && cur.state ? cur.state.id : '', baslik: cur && cur.state ? cur.state.title || '' : '',
+          secili: lab(r.selected), uygun_bicimler: r.formats.map(lab),
+          durum: 'Dışa aktarma penceresi açıldı; kullanıcı önizlemeyi görüp Kaydet ile dosyayı seçer.',
+        };
+        if (hit && r.selected.split(':')[0] !== (hit[1] === 'cube' ? 'cube' : hit[1])) out.not = 'İstenen biçim bu hesapta üretilemiyor; ilk uygun biçim seçildi.';
+        return out;
+      },
+
       async tepkime_enerjisi({ girenler, urunler, molar_standart } = {}) {
         if (!M3D.CalcVib) return { hata: 'Hesap ekranı bu sürümde yüklenemedi.' };
         if (!desktop || !desktop.qm) return { hata: 'Hesaplar yalnızca masaüstü uygulamasında çalışır.' };
@@ -5252,7 +5289,7 @@
 
   /* ---------- Ayarlar ---------- */
   const SETTINGS_KEY = 'molview.settings';
-  const SETTINGS_DEFAULTS = { language: 'tr', smallRep: 'ballstick', macroRep: 'cartoon', background: '#ffffff', showH: true, startup: 'Kafein', online: true, checkUpdates: true, xl: true, compName: '', compAddr: '', compPhone: '', compEmail: '', compEmergency: '114', compLogo: '', workspaceDir: '', workspaceOnStart: true, docPattern: 'MV-{YYYY}-{NNNN}', userName: '', qmThreads: 0, qmMemMB: 0, qmJobs: 1, qmTempDir: '' };
+  const SETTINGS_DEFAULTS = { language: 'tr', smallRep: 'ballstick', macroRep: 'cartoon', background: '#ffffff', showH: true, startup: 'Kafein', online: true, checkUpdates: true, xl: true, compName: '', compAddr: '', compPhone: '', compEmail: '', compEmergency: '114', compLogo: '', workspaceDir: '', workspaceOnStart: true, docPattern: 'MV-{YYYY}-{NNNN}', userName: '', qmThreads: 0, qmMemMB: 0, qmJobs: 1, qmTempDir: '', qmExtPath: '', qmExtArgs: '{input}' };
   let settings = { ...SETTINGS_DEFAULTS };
   const settingsDialog = $('#settings-dialog');
   const settingsForm = $('#settings-form');
@@ -5339,6 +5376,7 @@
     }
     settingsDialog.close();
     if (!applySettings()) return;
+    if (M3D.calcCtl && M3D.calcCtl.refreshStatus) M3D.calcCtl.refreshStatus(); // harici program tanımı değişmiş olabilir
     if (settings.xl && !M3D.XL) loadXL();
     toast(!settings.xl && M3D.XL ? 'Ayarlar kaydedildi. Genişletilmiş kütüphane uygulama yeniden açılınca kapanır.' : 'Ayarlar kaydedildi.');
   }
@@ -5431,6 +5469,8 @@
       'view-split': () => setView('split'),
       'view-draw': () => setView('draw'),
       'view-calc': () => setView('calc'),
+      'calc-import': () => { setView('calc'); if (M3D.calcCtl) M3D.calcCtl.importFile(); },
+      'calc-convert': () => { setView('calc'); if (M3D.calcCtl) M3D.calcCtl.showConvert(); },
       workspace: () => M3D.Workspace && M3D.Workspace.open && M3D.Workspace.open(),
       'save-project': () => saveProject(false),
       'save-project-as': () => saveProject(true),

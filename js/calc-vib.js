@@ -48,6 +48,19 @@
   }
 
   /** Frekans sonucu: çizim ve yeniden hesap için gereken her şey. */
+  /** İçe aktarılan ara dosyadaki Kartezyen kuvvet sabitleri (alt üçgen, Eₕ/bohr²); boyut tutmazsa null. */
+  function hessLower(st, n) {
+    const v = st && st.hessian_lower;
+    const dim = 3 * n;
+    return Array.isArray(v) && n > 0 && v.length === (dim * (dim + 1)) / 2 && v.every(Number.isFinite) ? v : null;
+  }
+  function lowerToSquare(v, dim) {
+    const data = new Float64Array(dim * dim);
+    let k = 0;
+    for (let i = 0; i < dim; i++) for (let j = 0; j <= i; j++) { data[i * dim + j] = v[k]; data[j * dim + i] = v[k]; k++; }
+    return { shape: [dim, dim], data };
+  }
+
   function extractFreq(rec) {
     const st = freqStep(rec && rec.result);
     if (!st) return null;
@@ -84,7 +97,8 @@
       label: st.method_label || '',
       level: st.level || null,
       energy: st.energy || {},
-      has: { modes: names.has('modes.json'), hessian: names.has('hessian.npy'), apt: names.has('apt.npy') },
+      has: { modes: names.has('modes.json'), hessian: names.has('hessian.npy') || hessLower(st, n) != null, apt: names.has('apt.npy') },
+      hessianLower: names.has('hessian.npy') ? null : hessLower(st, n),
     };
   }
 
@@ -796,8 +810,12 @@
 
     async function ensureBin() {
       if (ts.bin) return ts.bin;
-      if (!env.loadBinary || !fd.has.hessian) throw new Error(fd.has.hessian ? 'Hessian dosyası okunamadı' : 'Bu hesapta Hessian dosyası yok; izotop için yeni hesap gerekir');
       if (fd.n > TH().MAX_ATOMS_JS) throw new Error(`${TH().MAX_ATOMS_JS} atomdan büyük yapılarda izotop değişikliği için yeni hesap gerekir`);
+      if (fd.hessianLower) { // içe aktarılan ara dosyanın kuvvet sabitleri (alt üçgen)
+        ts.bin = { hessian: lowerToSquare(fd.hessianLower, 3 * fd.n), apt: null };
+        return ts.bin;
+      }
+      if (!env.loadBinary || !fd.has.hessian) throw new Error(fd.has.hessian ? 'Hessian dosyası okunamadı' : 'Bu hesapta Hessian dosyası yok; izotop için yeni hesap gerekir');
       ts.loading = true;
       status.textContent = 'Hessian yükleniyor…';
       try {

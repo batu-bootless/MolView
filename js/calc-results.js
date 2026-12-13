@@ -26,6 +26,37 @@
   // Önceden biçimlenmiş metinler (<pre>) sözlükle çevrilmez: dil burada seçilir
   const T = (tr, en) => (M3D.I18N && M3D.I18N.lang === 'en' ? en : tr);
   const JOB_LABEL_EN = { sp: 'Single-point energy', opt: 'Geometry optimization', optfreq: 'Optimization + frequencies', freq: 'Frequencies', polar: 'Polarizability', stable: 'Stability analysis' };
+  // İçe aktarılan ve harici hesaplarda adım türleri "+" ile birleşir (ör. opt+freq)
+  const STEP_LABEL = { sp: 'Tek nokta', opt: 'İyileştirme', freq: 'Frekans', td: 'Uyarılmış durumlar', nmr: 'NMR', scan: 'Tarama', irc: 'Tepkime yolu', polar: 'Kutuplanabilirlik', stable: 'Kararlılık', external: 'Harici program', cubes: 'Hacim verisi' };
+  const STEP_LABEL_EN = { sp: 'Single point', opt: 'Optimization', freq: 'Frequencies', td: 'Excited states', nmr: 'NMR', scan: 'Scan', irc: 'Reaction path', polar: 'Polarizability', stable: 'Stability', external: 'External program', cubes: 'Volume data' };
+  const isEn = () => !!(M3D.I18N && M3D.I18N.lang === 'en');
+  /** İş türü etiketi; birleşik türler ("opt+freq") adım adlarından kurulur. */
+  const jobLabel = (jt) => {
+    if (!jt) return '';
+    const en = isEn();
+    const one = (en ? JOB_LABEL_EN : JOB_LABEL)[jt];
+    if (one) return one;
+    const L = en ? STEP_LABEL_EN : STEP_LABEL;
+    return String(jt).split('+').map((x) => L[x] || x).join(' + ');
+  };
+  const IMPORT_KIND = {
+    'external-log': 'Harici kuantum programı çıktısı', 'external-out': 'Diğer kuantum programı çıktısı', 'external-fchk': 'Biçimlendirilmiş ara dosya',
+    molden: 'Orbital dosyası', wfn: 'Dalga fonksiyonu dosyası', cube: 'Hacim verisi', xyz: 'Çok çerçeveli koordinat dosyası',
+  };
+  const IMPORT_KIND_EN = {
+    'external-log': 'External quantum chemistry program output', 'external-out': 'Other quantum chemistry program output', 'external-fchk': 'Formatted checkpoint file',
+    molden: 'Orbital file', wfn: 'Wavefunction file', cube: 'Volume data', xyz: 'Multi-frame coordinate file',
+  };
+  /** İçe aktarılan kayıt: {kind, label, source} ya da null. */
+  function importedOf(rec) {
+    if (!rec || (rec.job && rec.job.external)) return null; // harici programla bu bilgisayarda çalıştırılan iş
+    const r = rec.result || {};
+    const s = rec.state || {};
+    if (r.driver !== 'import' && !s.imported && !(rec.job && rec.job.imported)) return null;
+    const im = r.imported || (rec.job && rec.job.imported) || {};
+    const kind = im.kind || (typeof s.imported === 'string' ? s.imported : '');
+    return { kind, label: (isEn() ? IMPORT_KIND_EN : IMPORT_KIND)[kind] || '', source: im.source || s.source || '' };
+  }
   const KCAL = 627.5094740631;
 
   /* ---------- Saf veri işlevleri ---------- */
@@ -184,7 +215,12 @@
     const rows = [];
     const label = (st && st.method_label) || s.label;
     if (label) rows.push(['Yöntem', label]);
-    rows.push(['İş türü', JOB_LABEL[s.jobType] || s.jobType || '—']);
+    rows.push(['İş türü', jobLabel(s.jobType) || '—']);
+    const imp = importedOf(rec);
+    if (imp) {
+      if (imp.label) rows.push(['Biçim', imp.label]);
+      if (imp.source) rows.push(['Kaynak dosya', imp.source]);
+    } else if (job.external) rows.push(['Çalıştırma', 'Harici kuantum programı (bu bilgisayarda)']);
     if (job.molecule) rows.push(['Yük · çokluk', `${job.molecule.charge || 0} · ${job.molecule.mult || 1}`]);
     if (s.formula) rows.push(['Formül', `${s.formula} (${s.natoms} atom)`]);
     if (st && Number.isFinite(st.nelectron)) rows.push(['Elektron sayısı', String(st.nelectron)]);
@@ -215,7 +251,9 @@
     if (Number.isFinite(t0) && Number.isFinite(t1)) rows.push(['Süre', U().duration((t1 - t0) / 1000)]);
     else if (rec && rec.result && Number.isFinite(rec.result.timing_s)) rows.push(['Süre', U().duration(rec.result.timing_s)]);
     if (job.resources) rows.push(['Kaynak', `${job.resources.threads} iş parçacığı · ${U().fmt(job.resources.memMB / 1024, 1)} GB bellek`]);
-    if (s.createdAt) rows.push(['Gönderildi', fmtDate(s.createdAt) + (s.createdBy ? ` · ${s.createdBy}` : '')]);
+    if (s.createdAt) rows.push([imp ? 'İçe aktarıldı' : 'Gönderildi', fmtDate(s.createdAt) + (s.createdBy ? ` · ${s.createdBy}` : '')]);
+    const notes = imp && rec.result && rec.result.imported && Array.isArray(rec.result.imported.notes) ? rec.result.imported.notes : [];
+    for (const n of notes.slice(0, 10)) rows.push(['Not', String(n)]);
     if (s.resumedFrom) rows.push(['Sürdürülen hesap', s.resumedFrom]);
     return rows;
   }
@@ -401,9 +439,13 @@
       const s = rec.state || {};
       const st = STATUS[s.status] || { label: s.status, cls: 'muted' };
       const badge = h('span', { class: `calc-badge ${st.cls}`, text: st.label });
-      const title = h('div', { class: 'calc-res-title' }, h('b', { text: s.title || s.formula || 'Hesap' }), badge);
-      const sub = h('div', { class: 'calc-res-sub muted', text: [s.label, JOB_LABEL[s.jobType] || s.jobType].filter(Boolean).join(' · ') });
+      const imp = importedOf(rec);
+      const title = h('div', { class: 'calc-res-title' }, h('b', { text: s.title || s.formula || 'Hesap' }), badge,
+        imp ? h('span', { class: 'calc-badge info calc-imp-badge', text: 'İçe aktarıldı', title: imp.source ? T(`Kaynak dosya: ${imp.source}`, `Source file: ${imp.source}`) : null }) : null,
+        rec.job && rec.job.external ? h('span', { class: 'calc-badge info calc-imp-badge', text: 'Harici program' }) : null);
+      const sub = h('div', { class: 'calc-res-sub muted', text: [s.label, jobLabel(s.jobType)].filter(Boolean).join(' · ') });
       head.append(title, sub);
+      if (imp && imp.source) head.append(h('div', { class: 'calc-res-src muted', text: `${imp.label || T('Kaynak', 'Source')}: ${imp.source}` }));
       if (s.status === 'running' || s.status === 'preparing') {
         const live = s.live || {};
         const parts = [];
@@ -422,7 +464,8 @@
       }
       if (s.status === 'done') act.append(btn('Projeye kaydet', 'project', { title: 'Hesap özetini açık projeye ekle' }));
       if (s.status === 'done') act.append(btn('Rapora ekle', 'report', { title: 'Hesap özetini rapora blok olarak ekle' }));
-      if (canResume(rec)) act.append(btn('Sürdür', 'resume', { title: 'Son geometriden yeni bir hesap olarak devam et' }));
+      if (canResume(rec) && !imp) act.append(btn('Sürdür', 'resume', { title: rec.job && rec.job.external ? 'Aynı girdiyle harici programı yeniden çalıştır' : 'Son geometriden yeni bir hesap olarak devam et' }));
+      if (s.status === 'done' || (imp && finalAtoms(rec))) act.append(btn('Dışa aktar…', 'export', { title: 'Geometri, harici program girdisi, orbital, ara dosya ya da hacim verisi olarak kaydet' }));
       act.append(btn('Kurulumu yükle', 'setup', { title: 'Bu hesabın ayarlarını soldaki kuruluma yükle' }));
       if (ctx.desktop) act.append(btn('Klasörü aç', 'folder', { title: 'Hesap dosyalarının klasörünü aç' }));
       head.append(act);
@@ -846,6 +889,7 @@
   const api = {
     create, extractOpt, extractScf, extractCriteria, extractSummary, extractInfo, extractWarnings, extractError,
     canResume, finalAtoms, toXYZ, lastStep, stepOf, solventText, STATUS, JOB_LABEL, JOB_LABEL_EN,
+    jobLabel, importedOf, IMPORT_KIND,
   };
   M3D.CalcResults = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
