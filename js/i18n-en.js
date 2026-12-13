@@ -1512,7 +1512,7 @@
     "Enerji (eV)": "Energy (eV)", "Spektruma git": "Go to spectrum",
     "Yatay eksen": "Horizontal axis", "Enerji farkı": "Energy gap",
     "Dikey uyarılma enerjileri, osilatör ve rotasyonel şiddetler (UV-Vis, ECD), doğal geçiş orbitalleri; isteğe bağlı uyarılmış durum iyileştirmesi (emisyon) ve konik kesişim; yalnız HF ve DFT": "Vertical excitation energies, oscillator and rotatory strengths (UV-Vis, ECD), natural transition orbitals; optional excited-state optimization (emission) and conical intersection; HF and DFT only", "CAM-B3LYP/def2-SVPD · SMD su · 20 durum": "CAM-B3LYP/def2-SVPD · SMD water · 20 states",
-    "CAM-B3LYP/def2-SVPD · 30 durum · rotasyonel şiddetler": "CAM-B3LYP/def2-SVPD · 30 states · rotatory strengths", "Floresan (S1 iyileştirme)": "Fluorescence (S1 optimization)",
+    "CAM-B3LYP/def2-SVPD · 30 durum · rotasyonel şiddetler": "CAM-B3LYP/def2-SVPD · 30 states · rotatory strengths", "Floresan (S1 iyileştirme)": "Fluorescence (S1 optimization)", "UV-Vis spektrumu · CAM-B3LYP/def2-SVPD · SMD su · 20 durum": "UV-Vis spectrum · CAM-B3LYP/def2-SVPD · SMD water · 20 states", "ECD spektrumu · CAM-B3LYP/def2-SVPD · 30 durum · rotasyonel şiddetler": "ECD spectrum · CAM-B3LYP/def2-SVPD · 30 states · rotatory strengths", "Floresan (S1 iyileştirme) · CAM-B3LYP/def2-SVP · TDA · dikey emisyon, Stokes kayması": "Fluorescence (S1 optimization) · CAM-B3LYP/def2-SVP · TDA · vertical emission, Stokes shift",
     "CAM-B3LYP/def2-SVP · TDA · dikey emisyon, Stokes kayması": "CAM-B3LYP/def2-SVP · TDA · vertical emission, Stokes shift",
     /* F7: tepkime yolları ve dinamik */
     'Atom(lar)ı dondur': 'Freeze atom(s)', 'Atom numarası girilmedi': 'No atom numbers entered', 'değer sayı olmalı': 'the value must be a number',
