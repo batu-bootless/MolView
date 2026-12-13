@@ -248,6 +248,7 @@
       this.hlShapes = [];
       this.ixShapes = [];
       this.overlays = [];
+      this.tags = null;
 
       this.model = v.addModel(entry.data, entry.format, { keepH: true });
       const atoms = (this.atoms = this.model.selectedAtoms({}));
@@ -425,6 +426,12 @@
       if (this.highlight && ['rep', 'showH'].some(changed)) this.drawHighlight();
       if (changed('showH')) this.overlays.forEach((ov) => this.styleOverlay(ov));
       this.v.render();
+    }
+
+    /** Atom/bağ etiketleri: [{i, j?, text}] (null: kaldır) */
+    setTags(tags) {
+      this.tags = tags && tags.length ? tags : null;
+      this.applyLabels();
     }
 
     /* ----- Vurgulama: yapı araması eşleşen atomları yarı saydam mor kabukla gösterir ----- */
@@ -804,6 +811,15 @@
       }
       if (truncated && this.cb.onNotice) {
         this.cb.onNotice(`Okunabilirlik için yalnızca ilk ${MAX_LABELS} etiket gösteriliyor.`);
+      }
+
+      // Kurucu etiketleri (R/S, E/Z): atom dizinine bağlı, düzenleme sonrası yeniden verilir
+      for (const t of this.tags || []) {
+        const a = this.atoms[t.i];
+        const b = t.j != null ? this.atoms[t.j] : null;
+        if (!a) continue;
+        const pos = b ? mid(pt(a), pt(b)) : pt(a);
+        v.addLabel(t.text, { ...base, fontSize: 12, backgroundColor: '#7c3aed', backgroundOpacity: 0.88, position: pos }, undefined, true);
       }
 
       for (const m of this.measure.items) {

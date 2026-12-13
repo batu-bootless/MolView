@@ -67,6 +67,21 @@
 - Ayarlar › Hesap motorları'nda kendi kuantum programınızın yolu ve komut kalıbı (ör. `{input}`) tanımlanabiliyor. "Harici program" ile başlatılan hesapta girdi dosyası yazılıyor, program çalıştırılıyor, çıktının son satırları günlükte izleniyor, iş bitince çıktı ayrıştırılıp sonuç ekranında gösteriliyor. İptal ve işlem geçmişi öteki hesaplardaki gibi çalışıyor.
 - Mol bir hesabı istenen biçimde dışa aktarabiliyor.
 
+**3B kurucu (Düzenle kartı)**
+- 3B sahnede **Düzenle kipi**: sahnede en çok dört atom seçilerek atom ekleme (uygun geometride), öğe değiştirme, silme, bağ derecesi (tek, ikili, üçlü, bağı kaldır), hidrojen ekleme ve silme. Sık kullanılan öğeler ve tam periyodik tablo.
+- **Parça kütüphanesi**: 130'u aşkın hazır parça (fonksiyonel gruplar, halkalar, amino asitler, nükleozitler, ligandlar, çözücüler); seçili atoma çakışmasız ve doğru yönde bağlanıyor. Seçili hidrojenden kendi parçanızı kaydedebiliyorsunuz.
+- **İç koordinatlar**: iki, üç ya da dört atom seçildiğinde uzaklık, açı ve dihedral okunup değiştirilebiliyor; yalnızca son seçilen atomun tarafı hareket ediyor.
+- **Koordinat tabloları**: Kartezyen, Z-matris (değişkenli) ve bağlantı tablosu düzenlenip uygulanabiliyor.
+- Kuvvet alanıyla yerinde **temizleme** (MMFF94s+, enerji değişimi gösteriliyor), **ayna görüntüsü** (enantiyomer), sahnede **R/S ve E/Z etiketleri**.
+- **Açık çözücü**: molekülün çevresine istenen sayıda çözücü molekülü çakışmasız yerleştiriliyor.
+- Protein yapı dosyalarında **kalıntı adı** değiştirme.
+- Geri al / yinele (Ctrl+Z, Ctrl+Y); düzenlenen yapı projeye kaydediliyor.
+
+**Simetri**
+- **Nokta grubu** tespiti (C1'den Ih'ye, doğrusal moleküller dahil), üç tolerans düzeyi, işlem sayısı ve en büyük sapma.
+- **Simetrileştirme**: yapı bulunan nokta grubuna tam olarak oturtuluyor.
+- Titreşim tablosunda modların **simetri etiketleri** (indirgenemez gösterimler) ve termokimyada simetri sayısı.
+
 ## MolView 0.42.0
 
 **Yeni Hesap ekranı**

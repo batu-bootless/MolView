@@ -173,6 +173,27 @@
     return { title: m0.title || '', atoms, bonds };
   }
 
+  /** deleteAtoms + eski→yeni dizin eşlemi (silinenler eşlemde yok) */
+  function deleteAtomsMap(m0, list) {
+    const del = new Set([].concat(list));
+    const map = new Map();
+    let n = 0;
+    m0.atoms.forEach((_, i) => { if (!del.has(i)) map.set(i, n++); });
+    return { model: deleteAtoms(m0, [...del]), map };
+  }
+
+  /**
+   * Listedeki ağır atomların hidrojenlerini değerliğe göre yeniden kurar (bağ derecesi ya da öğe değişince).
+   * Döner: {model, map} — map eski ağır atom dizinlerini yeni dizinlere eşler.
+   */
+  function fixHydrogens(m0, list) {
+    const heavy = [].concat(list).filter((i) => m0.atoms[i] && m0.atoms[i].el !== 'H');
+    const hs = [];
+    for (const i of heavy) for (const k of neighbors(m0, i)) if (m0.atoms[k].el === 'H' && neighbors(m0, k).length === 1) hs.push(k);
+    const { model, map } = deleteAtomsMap(m0, hs);
+    return { model: addHydrogens(model, heavy.map((i) => map.get(i))), map };
+  }
+
   /** Öğe değiştir; bağ uzunlukları yeni öğeye uyarlanır (uç atomsa) */
   function setElement(m0, i, el) {
     const m = clone(m0);
@@ -607,7 +628,7 @@
 
   M3D.Build = {
     VALENCE, empty, clone, neighbors, bondIndex, implicitH, freeDirection, bondLength,
-    addAtom, deleteAtoms, setElement, setBondOrder, setCharge, addHydrogens, removeHydrogens,
+    addAtom, deleteAtoms, deleteAtomsMap, fixHydrogens, setElement, setBondOrder, setCharge, addHydrogens, removeHydrogens,
     side, movable, distance, angle, dihedral, setDistance, setAngle, setDihedral, mirror,
     attachFragment, addMolecule, solvate, fromMolblock, toMolblock, fromAtoms, toXYZ, formula, netCharge, valenceIssues, history,
   };

@@ -258,3 +258,16 @@ test('parça kütüphanesi: her parça benzene bağlanır, değerlik tam ve çak
   }
   assert.ok(n >= 120, `parça sayısı ${n}`);
 });
+
+test('fixHydrogens: bağ derecesi artınca fazla H gider (etan → eten), dizin eşlemi doğru', () => {
+  let m = B.addAtom(B.empty(), -1, 'C').model;
+  m = B.addAtom(m, 0, 'C').model;
+  m = B.addHydrogens(m);
+  assert.equal(B.formula(m), 'C2H6');
+  const { model, map } = B.fixHydrogens(B.setBondOrder(m, 0, 1, 2), [0, 1]);
+  assert.equal(B.formula(model), 'C2H4');
+  assert.equal(map.get(0), 0);
+  assert.equal(map.get(1), 1);
+  assert.deepEqual(B.valenceIssues(model), []);
+  near(B.angle(model, B.neighbors(model, 0).find((k) => model.atoms[k].el === 'H'), 0, 1), 120, 0.5);
+});

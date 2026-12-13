@@ -61,7 +61,10 @@ async function waitForTitle(win, text, timeout = 60000) {
 }
 
 async function idle(win) {
-  await win.waitForFunction(() => document.querySelector('#loading').hidden, null, { timeout: 90000 });
+  // #loading HTML'de gizli başlar; betikler (sayfa sonunda) çalışmadan önce de gizli görünür.
+  // Bu yüzden uygulama betiğinin kurulumunu bitirmesi (M3D.calcCtl, app.js'in son adımlarından) de beklenir.
+  await win.waitForFunction(() => document.readyState === 'complete' && window.M3D && M3D.project && M3D.calcCtl &&
+    document.querySelector('#loading').hidden, null, { timeout: 90000 });
 }
 
 async function search(win, query) {

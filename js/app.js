@@ -102,6 +102,14 @@
     toast: (m, k) => toast(m, k),
     save: (name, text, ext, filterName) => saveOutput({ name, text, ext, filterName }),
   });
+  if (M3D.BuilderUI) {
+    M3D.BuilderUI.init({
+      viewer,
+      getCurrent: () => current,
+      apply: (entry) => show(entry, null),
+      toast: (m, k) => toast(m, k),
+    });
+  }
 
   function createViewer() {
     const probe = document.createElement('canvas');
@@ -123,6 +131,8 @@
       }
     },
     onPick: (atom) => {
+      // Düzenle kipinde tıklama atom seçer
+      if (M3D.BuilderUI && M3D.BuilderUI.picked(atom)) return;
       // Sahnedeki ek yapıların atomları dizide işaretlenmez
       if (viewer.model && atom.model === viewer.model.getID()) M3D.ProteinPanel.picked(atom);
     },
@@ -339,6 +349,7 @@
     }
     applyPendingHighlight();
     renderScene();
+    if (M3D.BuilderUI) M3D.BuilderUI.update(current);
     if (project.path || project.id) markDirty(); // bağlı projede yeni yapı yüklemek değişikliktir
     else syncTitle();
   }

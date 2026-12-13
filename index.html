@@ -502,6 +502,100 @@
       <button type="button" id="measure-clear" class="link-btn" hidden>Tüm ölçümleri sil</button>
     </details>
 
+    <details class="card build-card" id="build-card">
+      <summary>Düzenle</summary>
+      <div class="build-top">
+        <button type="button" id="build-toggle" class="btn primary sm" aria-pressed="false">Düzenle kipini aç</button>
+        <button type="button" id="build-new" class="btn ghost sm">Boş sahne</button>
+        <span class="build-undo">
+          <button type="button" id="build-undo" class="icon-btn sm" aria-label="Geri al" title="Geri al (Ctrl+Z)" disabled>↶</button>
+          <button type="button" id="build-redo" class="icon-btn sm" aria-label="Yinele" title="Yinele (Ctrl+Y)" disabled>↷</button>
+        </span>
+      </div>
+      <div id="build-body" hidden>
+        <p class="pa-note" id="build-sel">Seçim yok. Sahnede atomlara tıklayarak en çok dört atom seçin.</p>
+        <div class="build-sec">
+          <div class="build-label">Element</div>
+          <div class="build-elements" id="build-elements" role="group" aria-label="Element">
+            <button type="button" data-el="C" class="on">C</button><button type="button" data-el="H">H</button><button type="button" data-el="N">N</button><button type="button" data-el="O">O</button><button type="button" data-el="F">F</button><button type="button" data-el="Cl">Cl</button><button type="button" data-el="Br">Br</button><button type="button" data-el="I">I</button><button type="button" data-el="S">S</button><button type="button" data-el="P">P</button><button type="button" id="build-pt" aria-label="Periyodik tablo" title="Periyodik tablo">⋯</button>
+          </div>
+          <div class="build-row">
+            <button type="button" class="btn ghost sm" id="build-add">Atom ekle</button>
+            <button type="button" class="btn ghost sm" id="build-setel">Öğeyi değiştir</button>
+            <button type="button" class="btn ghost sm" id="build-del">Sil</button>
+          </div>
+          <p class="pa-note">Seçili ağır atoma bağlanır (bir hidrojenin yerini alır); seçili hidrojenin yerine geçer. Hidrojenler değerliğe göre tamamlanır.</p>
+        </div>
+        <div class="build-sec">
+          <div class="build-label">Bağ (iki atom seçili)</div>
+          <div class="seg-grid four" id="build-bond">
+            <button type="button" data-o="1">Tek</button><button type="button" data-o="2">İkili</button><button type="button" data-o="3">Üçlü</button><button type="button" data-o="0">Bağı kaldır</button>
+          </div>
+        </div>
+        <div class="build-sec">
+          <div class="build-label">Parça</div>
+          <div class="build-row">
+            <select id="build-frag" class="select" aria-label="Parça"></select>
+            <button type="button" class="btn ghost sm" id="build-frag-add">Ekle</button>
+          </div>
+          <div class="build-row">
+            <button type="button" class="link-btn" id="build-frag-save">Seçili hidrojenden parça olarak kaydet</button>
+            <button type="button" class="link-btn" id="build-frag-del" hidden>Bu parçayı sil</button>
+          </div>
+        </div>
+        <div class="build-sec" id="build-ic" hidden>
+          <div class="build-label" id="build-ic-label">Uzaklık (Å)</div>
+          <div class="build-row">
+            <input type="number" id="build-ic-val" class="text-input" step="0.01" aria-label="Değer">
+            <button type="button" class="btn ghost sm" id="build-ic-set">Uygula</button>
+          </div>
+          <p class="pa-note">Son seçilen atomun tarafı hareket eder; halkadaki bağlarda yalnızca o atom ve hidrojenleri.</p>
+        </div>
+        <div class="build-sec">
+          <div class="build-label">Yapı</div>
+          <div class="build-row wrap">
+            <button type="button" class="btn ghost sm" id="build-addh">H ekle</button>
+            <button type="button" class="btn ghost sm" id="build-remh">H sil</button>
+            <button type="button" class="btn ghost sm" id="build-clean" title="Kuvvet alanıyla temizle (MMFF94s+)">Temizle</button>
+            <button type="button" class="btn ghost sm" id="build-mirror">Ayna görüntüsü</button>
+            <button type="button" class="btn ghost sm" id="build-tables">Koordinat tabloları…</button>
+          </div>
+          <label class="check"><input type="checkbox" id="build-stereo"> R/S ve E/Z etiketlerini göster</label>
+          <p class="pa-note" id="build-status" aria-live="polite"></p>
+        </div>
+        <div class="build-sec">
+          <div class="build-label">Açık çözücü</div>
+          <div class="build-row">
+            <select id="build-solv" class="select" aria-label="Çözücü"></select>
+            <input type="number" id="build-solv-n" class="text-input num" min="1" max="200" value="10" aria-label="Molekül sayısı">
+            <button type="button" class="btn ghost sm" id="build-solv-add">Ekle</button>
+          </div>
+        </div>
+        <div class="build-sec" id="build-res" hidden>
+          <div class="build-label">Kalıntı adı</div>
+          <div class="build-row">
+            <input type="text" id="build-res-name" class="text-input" maxlength="3" aria-label="Kalıntı adı">
+            <button type="button" class="btn ghost sm" id="build-res-set">Değiştir</button>
+          </div>
+        </div>
+      </div>
+    </details>
+
+    <details class="card" id="sym-card">
+      <summary>Simetri</summary>
+      <div class="sym-head"><span class="muted">Nokta grubu</span> <b id="sym-group">—</b> <span class="muted" id="sym-detail"></span></div>
+      <div class="build-row">
+        <select id="sym-tol" class="select" aria-label="Tolerans">
+          <option value="0.3">Gevşek (0,3 Å)</option>
+          <option value="0.1" selected>Normal (0,1 Å)</option>
+          <option value="0.02">Sıkı (0,02 Å)</option>
+        </select>
+        <button type="button" class="btn ghost sm" id="sym-detect">Bul</button>
+        <button type="button" class="btn ghost sm" id="sym-apply">Simetrileştir</button>
+      </div>
+      <p class="pa-note" id="sym-note"></p>
+    </details>
+
     <details class="card notes-card" id="notes-card">
       <summary>Notlar <span class="scene-count" id="notes-count"></span></summary>
       <textarea id="notes" rows="6" placeholder="Bu çalışma hakkında notlarınız. Proje dosyasıyla (.molview) birlikte kaydedilir ve PDF raporuna eklenir." aria-label="Proje notları"></textarea>
@@ -727,6 +821,28 @@
   <div class="shot-actions" style="margin-top:8px">
     <button type="button" id="dock-ligand-add" class="btn primary">Kullan</button>
     <button type="button" class="btn ghost" data-close-dialog>Vazgeç</button>
+  </div>
+</dialog>
+
+<dialog id="pt-dialog" class="export-dialog pt-dialog" aria-labelledby="pt-title">
+  <h2 id="pt-title">Periyodik tablo</h2>
+  <div id="pt-grid" class="pt-grid" role="group" aria-label="Elementler"></div>
+  <div class="shot-actions"><button type="button" class="btn ghost" data-close-dialog>Kapat</button></div>
+</dialog>
+
+<dialog id="coord-dialog" class="export-dialog coord-dialog" aria-labelledby="coord-title">
+  <h2 id="coord-title">Koordinat tabloları</h2>
+  <div class="seg-grid three" id="coord-tabs" role="tablist">
+    <button type="button" role="tab" data-ct="cart" aria-pressed="true">Kartezyen</button>
+    <button type="button" role="tab" data-ct="zmat" aria-pressed="false">Z-matris</button>
+    <button type="button" role="tab" data-ct="conn" aria-pressed="false">Bağlantılar</button>
+  </div>
+  <p class="pa-note" id="coord-help"></p>
+  <textarea id="coord-text" class="code-area" rows="16" spellcheck="false" aria-label="Koordinatlar"></textarea>
+  <p class="pa-note err" id="coord-err" hidden></p>
+  <div class="shot-actions">
+    <button type="button" class="btn primary" id="coord-apply">Uygula</button>
+    <button type="button" class="btn ghost" data-close-dialog>Kapat</button>
   </div>
 </dialog>
 
@@ -1126,6 +1242,9 @@
 <script src="js/data/isotopes.js"></script>
 <script src="js/thermo.js"></script>
 <script src="js/symmetry.js"></script>
+<script src="js/data/fragments.js"></script>
+<script src="js/builder3d.js"></script>
+<script src="js/builder-ui.js"></script>
 <script src="js/spectrum.js"></script>
 <script src="js/gif.js"></script>
 <script src="js/calc-vib.js"></script>
