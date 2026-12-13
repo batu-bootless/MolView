@@ -1,6 +1,6 @@
 """Geometri iyileştirme (minimum). Küçük ve orta sistemlerde iç koordinatlı iyileştirici,
 büyük sistemlerde (ya da istenirse) motorun kendi iyileştiricisi kullanılır."""
-from .. import engines, optimizer, progress
+from .. import constraints as C, engines, optimizer, progress
 from ..errors import QMError
 from ..job import task
 from ..level import TIGHT_BINDING
@@ -19,7 +19,9 @@ def optimize(ctx, step, mol):
     maxcycles = max(1, min(2000, int(opts.get('maxcycles') or 200)))
     which = opts.get('optimizer') or 'auto'
     n = len(mol.symbols)
-    native = which == 'native' or (which == 'auto' and n > NATIVE_ABOVE)
+    fixed = C.parse(opts.get('constraints'), n)
+    ctext = C.to_text(fixed) if fixed else opts.get('constraints_text')
+    native = which == 'native' or (which == 'auto' and n > NATIVE_ABOVE and not ctext)
     if native and level['method'] in TIGHT_BINDING:
         opts['engine'] = 'binary'  # kütüphane arabiriminin kendi iyileştiricisi yok
     eng = engines.make(ctx, level, mol, step.get('solvent'), opts)
@@ -31,13 +33,16 @@ def optimize(ctx, step, mol):
             converged, final, cycles, energies = optimizer.run_native(eng, ctx, mol, conv, maxcycles, traj)
         else:
             converged, final, cycles, energies = optimizer.run_internal(
-                eng, ctx, mol, conv, maxcycles, constraints=opts.get('constraints_text'), traj=traj)
+                eng, ctx, mol, conv, maxcycles, constraints=ctext, traj=traj)
         mol = mol.with_coords(final.tolist())
         # Son geometrideki özellikler (motor son adımı zaten hesapladıysa aynı geometride yeniden hesap ucuzdur)
         eng.energy_gradient(mol.coords, need_grad=False)
         res = {'converged': bool(converged), 'cycles': int(cycles), 'optimizer': 'native' if native else 'internal',
                'convergence': conv, 'trajectory': traj.name, 'opt_energies_Eh': energies,
                'files': [{'name': traj.name, 'kind': 'trajectory'}]}
+        if fixed:
+            res['constraints'] = [{**c, 'final': C.measure(final, c['type'], c['atoms']) if c['type'] not in ('atom', 'xyz') else None}
+                                  for c in fixed]
         progress.emit('file', name=traj.name, kind='trajectory')
         collect(eng, ctx, mol, level, res)
     finally:

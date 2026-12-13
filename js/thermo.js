@@ -661,6 +661,149 @@
     return out;
   }
 
+
+  /* ---------- Engelli dönücü (Pitzer–Gwinn) ---------- */
+  /** Küçük doğrusal sistem çözücüsü (kısmi pivotlu Gauss). */
+  function solveLin(A, b) {
+    const n = b.length;
+    const M = A.map((r, i) => [...r, b[i]]);
+    for (let c = 0; c < n; c++) {
+      let p = c;
+      for (let r = c + 1; r < n; r++) if (Math.abs(M[r][c]) > Math.abs(M[p][c])) p = r;
+      if (Math.abs(M[p][c]) < 1e-300) throw new Error('Tekil sistem');
+      [M[c], M[p]] = [M[p], M[c]];
+      for (let r = 0; r < n; r++) {
+        if (r === c) continue;
+        const f = M[r][c] / M[c][c];
+        for (let k = c; k <= n; k++) M[r][k] -= f * M[c][k];
+      }
+    }
+    return M.map((r, i) => r[n] / r[i]);
+  }
+
+  /**
+   * Burulma potansiyelinin periyodik Fourier uydurması. phiDeg: açılar (°), V: enerjiler (herhangi bir birim).
+   * Tarama tam turun (360°) bir tam bölenini kapsamalıdır (ör. 120° ya da 360°); uç noktalar aynı açıya denk gelirse biri atılır.
+   * @returns {{m, order, coef, V(φ°), d2(φ°), min, max}} m: potansiyelin tekrar katı (360/kapsam)
+   */
+  function torsionFit(phiDeg, V, { order } = {}) {
+    const pts = phiDeg.map((p, i) => [Number(p), Number(V[i])]).filter(([p, v]) => Number.isFinite(p) && Number.isFinite(v));
+    if (pts.length < 3) throw new Error('Burulma potansiyeli için en az 3 nokta gerekir');
+    const lo = Math.min(...pts.map((q) => q[0]));
+    const hi = Math.max(...pts.map((q) => q[0]));
+    const span = hi - lo;
+    const m = Math.round(360 / span);
+    if (!(m >= 1) || Math.abs(span - 360 / m) > 2) throw new Error('Tarama tam turun bir tam bölenini kapsamalı (ör. 120°, 180° ya da 360°)');
+    const per = 360 / m;
+    const uniq = [];
+    for (const [p, v] of pts) {
+      const ph = ((p - lo) % per + per) % per;
+      if (!uniq.some((u) => Math.abs(u[0] - ph) < 1e-6 || Math.abs(Math.abs(u[0] - ph) - per) < 1e-6)) uniq.push([ph + lo, v]);
+    }
+    const K = Math.max(1, Math.min(order || 8, Math.floor((uniq.length - 1) / 2)));
+    const basis = (phi) => {
+      const t = (phi * Math.PI / 180) * m;
+      const row = [1];
+      for (let k = 1; k <= K; k++) row.push(Math.cos(k * t), Math.sin(k * t));
+      return row;
+    };
+    const nb = 2 * K + 1;
+    const A = Array.from({ length: nb }, () => new Array(nb).fill(0));
+    const b = new Array(nb).fill(0);
+    for (const [p, v] of uniq) {
+      const r = basis(p);
+      for (let i = 0; i < nb; i++) { b[i] += r[i] * v; for (let j = 0; j < nb; j++) A[i][j] += r[i] * r[j]; }
+    }
+    for (let i = 1; i < nb; i++) A[i][i] += 1e-12;
+    const coef = solveLin(A, b);
+    const Vf = (phi) => basis(phi).reduce((s, x, i) => s + x * coef[i], 0);
+    const d2 = (phi) => {
+      const t = (phi * Math.PI / 180) * m;
+      let s = 0;
+      for (let k = 1; k <= K; k++) s -= (k * m) ** 2 * (coef[2 * k - 1] * Math.cos(k * t) + coef[2 * k] * Math.sin(k * t));
+      return s; // V''(φ) (birim/rad²)
+    };
+    let min = { phi: lo, V: Infinity };
+    let max = { phi: lo, V: -Infinity };
+    for (let i = 0; i < 3600; i++) {
+      const ph = i / 10;
+      const v = Vf(ph);
+      if (v < min.V) min = { phi: ph, V: v };
+      if (v > max.V) max = { phi: ph, V: v };
+    }
+    return { m, order: K, coef, V: Vf, d2, min, max, points: uniq.length };
+  }
+
+  /** Eksen çevresinde dönen üst grubun indirgenmiş eylemsizlik momenti I(2,1) (amu·Å²). top: dönen atomların sıraları, axis: [b, c]. */
+  function reducedInertia(masses, coordsAng, top, axis) {
+    const [ib, ic] = axis;
+    const pb = coordsAng[ib];
+    const pc = coordsAng[ic];
+    const u = [pc[0] - pb[0], pc[1] - pb[1], pc[2] - pb[2]];
+    const L = Math.hypot(...u);
+    if (!(L > 1e-6)) throw new Error('Dönme ekseni tanımsız');
+    const e = u.map((x) => x / L);
+    const perp2 = (p) => {
+      const d = [p[0] - pb[0], p[1] - pb[1], p[2] - pb[2]];
+      const t = d[0] * e[0] + d[1] * e[1] + d[2] * e[2];
+      return d[0] ** 2 + d[1] ** 2 + d[2] ** 2 - t * t;
+    };
+    const inTop = new Set(top);
+    let I1 = 0;
+    let I2 = 0;
+    coordsAng.forEach((p, i) => { const v = masses[i] * perp2(p); if (inTop.has(i)) I1 += v; else I2 += v; });
+    if (!(I1 > 0) || !(I2 > 0)) throw new Error('Dönen grup ya da gövde boş');
+    return { I: (I1 * I2) / (I1 + I2), Itop: I1, Ibody: I2 };
+  }
+
+  /**
+   * Pitzer–Gwinn engelli dönücü düzeltmesi: burulma modunun kuantum harmonik katkısı, klasik engelli dönücü / klasik
+   * harmonik oranıyla çarpılır (Pitzer & Gwinn 1942; Truhlar 1991, J. Comput. Chem. 12, 266).
+   * fit: torsionFit sonucu (V Eh cinsinden), I: indirgenmiş eylemsizlik momenti (amu·Å²), sigma: iç dönme simetri sayısı
+   * (varsayılan fit.m), nuCm: harmonik frekans (verilmezse potansiyelin en düşük noktasındaki eğrilikten).
+   * @returns farklar (Eh, Eh/K): {dU, dH, dS, dG, dCv, nuCm, ratio, free, harmonic, barrierEh, sigma}
+   */
+  function hinderedRotor(fit, I, { T = 298.15, sigma, nuCm } = {}) {
+    if (!(T > 0)) throw new Error('Sıcaklık sıfırdan büyük olmalı');
+    const sg = sigma || fit.m;
+    const Ikg = I * AMU * 1e-20;
+    const EhJ = HARTREE_J;
+    const k2 = fit.d2(fit.min.phi) * EhJ; // J/rad²
+    let nu = nuCm;
+    if (!(nu > 0)) {
+      if (!(k2 > 0)) throw new Error('Potansiyelin en düşük noktasında eğrilik pozitif değil');
+      nu = Math.sqrt(k2 / Ikg) / (2 * Math.PI) / (LIGHT * 100);
+    }
+    const nuHz = nu * LIGHT * 100;
+    const N = 1440;
+    const lnRatio = (t) => {
+      const kT = BOLTZMANN * t;
+      let integ = 0;
+      for (let i = 0; i < N; i++) integ += Math.exp(-(fit.V(i * 360 / N) - fit.min.V) * EhJ / kT);
+      integ *= 2 * Math.PI / N;
+      const qhr = Math.sqrt(2 * Math.PI * Ikg * kT) / PLANCK * integ / sg;
+      const qho = kT / (PLANCK * nuHz);
+      return Math.log(qhr / qho);
+    };
+    const R = BOLTZMANN / HARTREE_J;
+    const dT = Math.max(1e-3, T * 1e-4);
+    const f0 = lnRatio(T);
+    const fp = lnRatio(T + dT);
+    const fm = lnRatio(T - dT);
+    const d1 = (fp - fm) / (2 * dT);
+    const dd = (fp - 2 * f0 + fm) / (dT * dT);
+    const dU = R * T * T * d1;
+    const dS = R * f0 + dU / T;
+    const dG = -R * T * f0;
+    const dCv = R * (2 * T * d1 + T * T * dd);
+    // Karşılaştırma: serbest dönücü ve harmonik osilatör (kuantum) entropileri
+    const x = PLANCK * nuHz / (BOLTZMANN * T);
+    const sHO = R * (x / (Math.exp(x) - 1) - Math.log(1 - Math.exp(-x)));
+    const qFree = Math.sqrt(2 * Math.PI * Ikg * BOLTZMANN * T) / PLANCK * 2 * Math.PI / sg;
+    const sFree = R * (Math.log(qFree) + 0.5);
+    return { dU, dH: dU, dS, dG, dCv, nuCm: nu, ratio: Math.exp(f0), sigma: sg, barrierEh: fit.max.V - fit.min.V, S_ho: sHO, S_free: sFree, S_hr: sHO + dS, T };
+  }
+
   // ---- Birimler (mol başına) ----
   const perMol = {
     kcal: (eh) => eh * HARTREE_KCAL,
@@ -673,7 +816,7 @@
     CONST: { PLANCK, BOLTZMANN, AVOGADRO, LIGHT, AMU, HARTREE_J, BOHR_ANG, BOHR_M, ATM, CAL, AU2CM, IR_KMMOL, HARTREE_KCAL },
     LINDEP, ROT_ATOM_GHZ, LINEAR_TOL, BAV_DEFAULT, FREQ0_DEFAULT, MAX_ATOMS_JS,
     eigh, parseNpy, inertia, rotationalConstantsGHz, rotorType, trVectors, asMatrix, harmonic, irIntensities,
-    symmetryNumber, thermo, massesFor, perMol,
+    symmetryNumber, thermo, massesFor, perMol, torsionFit, reducedInertia, hinderedRotor,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = M3D.Thermo;
 })(typeof window !== 'undefined' ? window : globalThis);

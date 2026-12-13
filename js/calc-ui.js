@@ -14,6 +14,7 @@
   const U = () => M3D.QMUnits;
   const V = () => M3D.CalcVib;
   const EL = () => M3D.CalcElec;
+  const PA = () => M3D.CalcPaths;
   const VIB_FRAMES = 24; // titreşim animasyonunda bir dönemdeki kare
 
   const LS_SETUP = 'molview.calc.setup';
@@ -186,6 +187,27 @@
       h('label', { class: 'calc-check wide' }, stabExtChk, h('span', { text: 'Dış kararlılığı da sına (kısıtlı → kısıtsız çözüm)' })),
       h('label', { class: 'calc-check wide' }, stabFollowChk, h('span', { text: 'Kararsızsa daha düşük enerjili çözüme geç; özellikleri o çözümle hesapla' })));
 
+    // Tepkime yolları ve dinamik: kısıtlar, tarama, geçiş durumu, bant, IRC, MD alanları
+    let picked = []; // 3B görüntüde seçilen atomlar (0'dan), en çok 4
+    const pathsUI = PA().buildSetup({
+      h, opt,
+      model: () => model,
+      changed: () => changed(),
+      mol: () => mol,
+      selection: () => picked.slice(),
+      toast: (m, k) => toast(m, k),
+      candidates: () => [...rows.values()].filter((r) => r.status === 'done')
+        .sort((a, b) => String(b.finishedAt || '').localeCompare(String(a.finishedAt || '')))
+        .slice(0, 60).map((r) => ({ id: r.id, label: [r.title || r.formula || r.id, r.label, R().JOB_LABEL[r.jobType] || r.jobType].filter(Boolean).join(' · ') })),
+      loadAtoms: async (id) => {
+        const cur = results.current && results.current();
+        const r = cur && cur.state && cur.state.id === id ? cur : qm ? await qm.get(id) : null;
+        return r ? R().finalAtoms(r) : null;
+      },
+      pickFile: () => pickStructureFile(),
+    });
+    const pathsBox = pathsUI.el;
+
     const msgs = h('div', { class: 'calc-msgs', role: 'status', 'aria-live': 'polite' });
     const estLine = h('p', { class: 'calc-est', id: 'calc-est' });
     const notice = h('div', { class: 'calc-notice', hidden: true });
@@ -237,6 +259,7 @@
       freqBox,
       polarBox,
       stableBox,
+      pathsBox,
       propBox,
       adv,
       msgs,
@@ -363,7 +386,7 @@
       const sm = D().SOLVENT_MODEL[sv.model] || {};
       const hint = fq ? D().freqScaleFor(model) : null;
       const show = {
-        ab, dft: model.method === 'dft', tb: fam === 'tb', opt: S().hasOpt(model.jobType), sp: model.jobType === 'sp', 'xc-custom': custom,
+        ab, dft: model.method === 'dft', tb: fam === 'tb', opt: S().hasOpt(model.jobType) || ['ts', 'neb'].includes(model.jobType) || (model.jobType === 'scan' && model.scanMode !== 'rigid'), sp: model.jobType === 'sp', 'xc-custom': custom,
         freq: fq, 'freq-ab': fq && ab, qrrho: fq && !!model.qrrho,
         'solv-list': !!sm.list, 'solv-eps': !!sm.customEps && sv.eps != null,
         'fscale-hint': !!hint && (Number(model.freqScale) !== hint.freq || Number(model.zpeScale ?? model.freqScale) !== hint.zpe),
@@ -428,6 +451,7 @@
       if (doc.activeElement !== wavesIn) wavesIn.value = model.polarWaves || '';
       stabExtChk.checked = model.stableExternal !== false;
       stabFollowChk.checked = model.stableFollow !== false;
+      pathsUI.sync();
       if (hint) {
         fscaleHint.textContent = `Önerilen ölçek: ${U().fmt(hint.freq, 4)} (ZPE ${U().fmt(hint.zpe, 4)})`;
         fscaleHint.title = `${hint.label || ''} için ${hint.ref}`.trim();
@@ -656,6 +680,7 @@
       const key = `${m.title || ''}|${m.atoms.length}|${m.atoms.slice(0, 4).map((a) => `${a.elem}${(+a.x).toFixed(3)}`).join(',')}`;
       if (!force && key === molKey) return false;
       molKey = key;
+      clearPicks();
       mol = S().fromAtoms(m.atoms, { charge: m.charge || 0, title: m.title || '' });
       model.charge = mol.charge;
       model.mult = mol.mult;
@@ -669,6 +694,7 @@
     function setMolecule(m, { charge, mult, title } = {}) {
       mol = { atoms: m.atoms.map((a) => [a[0], +a[1], +a[2], +a[3]]), charge: charge ?? m.charge ?? 0, mult: mult ?? m.mult ?? 1, title: title || m.title || '' };
       molKey = `job|${mol.title}|${mol.atoms.length}`;
+      clearPicks();
       model.charge = mol.charge;
       model.mult = mol.mult;
       renderMol();
@@ -880,11 +906,49 @@
       if (drawnAtoms) {
         v.addModel(R().toXYZ(atoms), 'xyz');
         v.setStyle({}, STYLE);
+        v.setClickable({}, true, (atom) => togglePick(atom.index));
       }
       scene.afterDraw();
+      paintPicks();
       if (zoom) v.zoomTo();
       v.render();
     }
+    /* Atom seçimi (kısıt ve tarama koordinatları için): tıklanan atomlar sırayla, en çok 4 */
+    let pickLabels = [];
+    function togglePick(i) {
+      if (!Number.isInteger(i) || !drawnAtoms || !mol || drawnAtoms.length !== mol.atoms.length) return;
+      const k = picked.indexOf(i);
+      if (k >= 0) picked.splice(k, 1);
+      else { picked.push(i); if (picked.length > 4) picked.shift(); }
+      paintPicks();
+      v.render();
+      const sel = picked.map((j) => `${mol.atoms[j][0]}${j + 1}`).join(' – ');
+      plCaption.textContent = picked.length ? `Seçili atomlar: ${sel}${picked.length > 1 ? ` · ${pickMeasure()}` : ''}` : '';
+    }
+    function pickMeasure() {
+      const kind = ({ 2: 'distance', 3: 'angle', 4: 'dihedral' })[picked.length];
+      if (!kind) return '';
+      const val = PA().measure(mol.atoms, kind, picked);
+      return `${PA().KIND_LABEL[kind]} ${U().fmt(val, kind === 'distance' ? 3 : 1)} ${PA().UNIT[kind]}`;
+    }
+    function paintPicks() {
+      if (!v) return;
+      for (const l of pickLabels) v.removeLabel(l);
+      pickLabels = [];
+      if (!drawnAtoms || !mol || drawnAtoms.length !== mol.atoms.length) return;
+      picked = picked.filter((i) => i < drawnAtoms.length);
+      picked.forEach((i, n) => {
+        const a = drawnAtoms[i];
+        v.setStyle({ index: i }, { stick: { radius: STYLE.stick.radius, colorscheme: 'Jmol' }, sphere: { scale: 0.36, color: '#f59e0b' } });
+        pickLabels.push(v.addLabel(`${n + 1}: ${a[0]}${i + 1}`, { position: { x: a[1], y: a[2], z: a[3] }, fontSize: 11, fontColor: '#92400e', backgroundColor: '#fffbeb', backgroundOpacity: 0.9, borderThickness: 0, inFront: true, showBackground: true }));
+      });
+    }
+    function clearPicks() {
+      if (!picked.length) return;
+      picked = [];
+      if (v && drawnAtoms) { v.setStyle({}, STYLE); scene.afterDraw(); paintPicks(); v.render(); }
+    }
+
     const frameBtn = (label, title, fn) => h('button', { type: 'button', class: 'btn ghost small calc-pl-btn', title, 'aria-label': title, text: label, onclick: fn });
     const plFirst = frameBtn('⏮', 'İlk kare', () => go(0));
     const plPrev = frameBtn('◂', 'Önceki kare (←)', () => go(fi - 1));
@@ -1159,6 +1223,7 @@
         const i = frames.findIndex((f) => f.atoms === atoms);
         if (i >= 0) { stopPlay(); fi = i; liveFollow = fi === frames.length - 1; draw(atoms); syncPlayer(); } else { draw(atoms); plCaption.textContent = label || ''; }
       },
+      setFrames: (list, index) => setFrames(list, { index }),
       onAction: (kind, rec, extra) => action(kind, rec, extra),
       saveOutput: (data, name, kind) => save(data, name, kind),
       saveBytes: (bytes, name, ext, filterName) => (ctx.saveOutput ? ctx.saveOutput({ name, bytes, filterName, ext }) : null),
@@ -1261,6 +1326,20 @@
           if (vib.active) vib.stop();
           scene.apply();
           appendReport(EL().orbitalBlock(rec, { item: extra.item, iso: extra.iso, pngDataUrl: scene.pngURI() }), 'Orbital görüntüsü');
+        } else if (kind === 'startTS') {
+          await chainJob(rec, 'ts', extra.atoms, extra.title);
+        } else if (kind === 'startIRC') {
+          await chainJob(rec, 'irc', R().finalAtoms(rec), 'geçiş durumu');
+        } else if (kind === 'endsFreq') {
+          for (const [k, a] of (extra.ends || []).entries()) await chainJob(rec, 'optfreq', a, k === 0 ? 'yol başı' : 'yol sonu', { open: false });
+          await refreshList();
+        } else if (kind === 'sceneAtoms') {
+          if (!ctx.showStructure) return;
+          const title = `${rec.state.title || rec.state.formula || 'Hesap'} (${extra.title})`;
+          await ctx.showStructure(title, R().toXYZ(extra.atoms, title), { charge: rec.job && rec.job.molecule ? rec.job.molecule.charge : 0 });
+          toast('Yapı ana sahneye yüklendi.', 'info');
+        } else if (kind === 'diagram') {
+          await openDiagram(rec);
         } else if (kind === 'reportCharges') {
           appendReport(EL().chargesBlock(rec, Array.isArray(extra) ? extra : extra && extra.keys), 'Yük tablosu');
         }
@@ -1295,6 +1374,51 @@
       if (r && r.id) await open(r.id);
       return r;
     }
+    /** Aynı kurulumla (yöntem, temel set, çözücü) başka bir iş türü: tarama tepesinden TS, TS'den IRC, uçlardan opt+freq. */
+    async function chainJob(rec, jobType, atoms, what, { open: doOpen = true } = {}) {
+      if (!qm) { toast('Hesap masaüstü uygulamasında çalışır.', 'error'); return null; }
+      if (!atoms || !atoms.length) throw new Error('Geometri bulunamadı');
+      const job = rec.job || {};
+      const setup = job.setup || setupFromJob(job, rec.state);
+      const m2 = S().applyTemplate(S().defaultModel(), { setup });
+      m2.jobType = jobType;
+      m2.charge = job.molecule ? job.molecule.charge || 0 : 0;
+      m2.mult = job.molecule ? job.molecule.mult || 1 : 1;
+      m2.isotopes = isotopesOfJob(job);
+      if (jobType !== 'scan') { m2.scanCoords = []; }
+      if (jobType === 'ts' || jobType === 'irc' || jobType === 'optfreq') m2.constraints = [];
+      const title = `${rec.state.title || rec.state.formula || 'Hesap'} · ${what}`;
+      const mol2 = { atoms: atoms.map((a) => [a[0], +a[1], +a[2], +a[3]]), charge: m2.charge, mult: m2.mult, title };
+      const val = S().validate(m2, mol2);
+      if (val.errors.length) throw new Error(val.errors[0].msg);
+      const r = await qm.submit(S().buildSpec(m2, mol2, { force: true }));
+      if (r && r.error) throw new Error(r.error);
+      toast(`${D().JOB[jobType].label} işi başladı (${what}).`, 'info');
+      if (doOpen) { await refreshList(); if (r && r.id) await open(r.id); }
+      return r;
+    }
+
+    /** Dosyadan yapı (xyz, mol, sdf) — iki uçtan geçiş durumunda ürün ya da tahmin için. */
+    function pickStructureFile() {
+      return new Promise((resolve) => {
+        const inp = h('input', { type: 'file', accept: '.xyz,.mol,.sdf', hidden: true });
+        inp.addEventListener('change', async () => {
+          const f = inp.files && inp.files[0];
+          inp.remove();
+          if (!f) { resolve(null); return; }
+          try {
+            const text = await f.text();
+            let atoms;
+            if (/\.xyz$/i.test(f.name)) atoms = M3D.Xyz.parse(text).frames.slice(-1)[0].atoms;
+            else atoms = M3D.Build.fromMolblock(text).atoms.map((a) => [a.el, a.x, a.y, a.z]);
+            resolve({ atoms, title: f.name });
+          } catch (e) { toast(`Dosya okunamadı: ${String((e && e.message) || e)}`, 'error'); resolve(null); }
+        });
+        doc.body.append(inp);
+        inp.click();
+      });
+    }
+
     function isotopesOfJob(job) {
       const fs = (job.steps || []).find((x) => x.type === 'freq');
       const iso = fs && fs.options && fs.options.isotopes;
@@ -2117,6 +2241,111 @@
     }
 
     /* ---------- Tepkime termokimyası ---------- */
+    /** Tepkime enerji diyagramı: bitmiş hesaplardan seviyeler (girdi, ara ürün, geçiş durumu, ürün). */
+    async function openDiagram(rec0) {
+      const cands = [...rows.values()].filter((r) => r.status === 'done')
+        .sort((a, b) => String(a.finishedAt || '').localeCompare(String(b.finishedAt || '')));
+      const known = new Set(cands.map((r) => r.id));
+      for (const p of projectRecs) if (!known.has(p.id) && p.status === 'done') cands.push({ ...recordToRec(p).state, fromProject: true });
+      if (!cands.length) { toast('Diyagram için bitmiş hesap yok.', 'error'); return null; }
+      const cache = new Map();
+      async function sp(id) {
+        if (cache.has(id)) return cache.get(id);
+        let r = null;
+        const cur = results.current();
+        if (cur && cur.state && cur.state.id === id) r = cur;
+        else if (qm && rows.has(id)) r = await qm.get(id).catch(() => null);
+        if (!r) { const p = projectRecs.find((x) => x.id === id); if (p) r = recordToRec(p); }
+        const x = r && !r.error ? V().speciesOf(r) : null;
+        if (x) x.isTS = !!(x.thermo && x.thermo.imag === 1) || ['ts', 'neb'].includes(r.state.jobType || (r.job && r.job.jobType));
+        cache.set(id, x);
+        return x;
+      }
+      const levels = [];
+      const first = rec0 && rec0.state && rec0.state.status === 'done' ? rec0.state.id : cands[0].id;
+      levels.push({ id: first, label: 'Girenler', kind: null });
+      let qty = 'G';
+      let unit = results.unit ? results.unit() : 'kcal/mol';
+      let svg = '';
+      const dlg = h('dialog', { class: 'calc-input-dlg calc-diagram-dlg', 'aria-label': 'Tepkime enerji diyagramı' });
+      const close = () => { dlg.close(); dlg.remove(); };
+      const list = h('div', { class: 'calc-diag-list' });
+      const view = h('div', { class: 'calc-diag-view', role: 'img', 'aria-label': 'Diyagram önizlemesi' });
+      const note = h('p', { class: 'calc-note', 'aria-live': 'polite' });
+      const titleIn = h('input', { type: 'text', value: '', placeholder: 'Başlık (isteğe bağlı)', 'aria-label': 'Diyagram başlığı', oninput: () => paint() });
+      const qSel = h('select', { 'aria-label': 'Nicelik', onchange: () => { qty = qSel.value; paint(); } },
+        opt('E', 'ΔE (elektronik)'), opt('E0', 'ΔE₀ (ZPE dahil)'), opt('H', 'ΔH'), opt('G', 'ΔG'));
+      qSel.value = qty;
+      const uSel = h('select', { 'aria-label': 'Birim', onchange: () => { unit = uSel.value; paint(); } }, U().UNITS.filter((x) => x !== 'cm⁻¹').map((x) => opt(x, x === 'Eh' ? 'Eₕ' : x)));
+      uSel.value = unit === 'cm⁻¹' ? 'kcal/mol' : unit;
+      unit = uSel.value;
+      const candLabel = (c) => [c.title || c.formula || c.id, c.label, R().JOB_LABEL[c.jobType] || c.jobType].filter(Boolean).join(' · ');
+      function rowsUI() {
+        list.textContent = '';
+        levels.forEach((lv, k) => {
+          const cs = h('select', { 'aria-label': `${k + 1}. seviyenin hesabı`, onchange: () => { lv.id = cs.value; paint(); } }, cands.map((c) => opt(c.id, candLabel(c))));
+          cs.value = lv.id;
+          const li = h('input', { type: 'text', value: lv.label, 'aria-label': `${k + 1}. seviyenin etiketi`, oninput: () => { lv.label = li.value; paint(); } });
+          const ks = h('select', { 'aria-label': `${k + 1}. seviyenin türü`, onchange: () => { lv.kind = ks.value || null; paint(); } }, opt('', 'Kendiliğinden'), opt('min', 'Minimum'), opt('ts', 'Geçiş durumu'));
+          ks.value = lv.kind || '';
+          const up = h('button', { type: 'button', class: 'btn ghost small', text: '↑', title: 'Yukarı', 'aria-label': 'Yukarı taşı', disabled: k === 0, onclick: () => { levels.splice(k - 1, 0, levels.splice(k, 1)[0]); rowsUI(); paint(); } });
+          const del = h('button', { type: 'button', class: 'btn ghost small', text: '✕', title: 'Kaldır', 'aria-label': 'Seviyeyi kaldır', disabled: levels.length < 2, onclick: () => { levels.splice(k, 1); rowsUI(); paint(); } });
+          list.append(h('div', { class: 'calc-diag-row' }, h('span', { class: 'muted', text: `${k + 1}.` }), cs, li, ks, up, del));
+        });
+        list.append(h('button', { type: 'button', class: 'btn ghost small', text: '+ Seviye ekle', onclick: () => {
+          const used = new Set(levels.map((l) => l.id));
+          const next = cands.find((c) => !used.has(c.id)) || cands[0];
+          levels.push({ id: next.id, label: levels.length === 1 ? 'Geçiş durumu' : levels.length === 2 ? 'Ürünler' : `Ara ürün ${levels.length - 1}`, kind: null });
+          rowsUI();
+          paint();
+        } }));
+      }
+      async function paint() {
+        const sps = await Promise.all(levels.map((l) => sp(l.id)));
+        const val = (x) => {
+          if (!x) return null;
+          if (qty === 'E') return x.E0;
+          if (!x.thermo) return null;
+          return qty === 'E0' ? x.thermo.E_0K : qty === 'H' ? x.thermo.H : x.thermo.G;
+        };
+        const miss = sps.map((x, k) => (val(x) == null ? k + 1 : null)).filter(Boolean);
+        note.className = 'calc-note';
+        note.textContent = '';
+        if (miss.length) {
+          note.className = 'calc-msg warn';
+          note.textContent = `${miss.join(', ')}. seviyede ${qty === 'E' ? 'enerji' : 'frekans (termokimya) sonucu'} yok; ${qty === 'E' ? '' : 'ΔE seçin ya da '}bu seviyeyi değiştirin.`;
+        }
+        const v0 = val(sps[0]);
+        const L = levels.map((l, k) => ({ label: l.label || `${k + 1}`, kind: l.kind || (sps[k] && sps[k].isTS ? 'ts' : 'min'), value: v0 == null || val(sps[k]) == null ? NaN : U().fromEh(val(sps[k]) - v0, unit) }));
+        const labels = sps.map((x) => (x ? x.label : '')).filter(Boolean);
+        if (!miss.length && new Set(labels).size > 1) { note.className = 'calc-msg warn'; note.textContent = 'Seviyeler farklı yöntem ya da temel setle hesaplanmış; enerjiler karşılaştırılamaz.'; }
+        const qname = { E: 'ΔE', E0: 'ΔE₀', H: 'ΔH', G: 'ΔG' }[qty];
+        svg = PA().diagramSVG(L, { unit: unit === 'Eh' ? 'Eₕ' : unit, title: titleIn.value.trim(), quantity: qname, decimals: unit === 'Eh' ? 5 : 1 });
+        view.innerHTML = svg;
+      }
+      const esc2 = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+      dlg.append(
+        h('div', { class: 'calc-dlg-head' }, h('h3', { text: 'Tepkime enerji diyagramı' }), h('button', { type: 'button', class: 'btn ghost small', text: 'Kapat', onclick: close })),
+        list,
+        h('div', { class: 'calc-inline wrap' }, h('label', { class: 'calc-pl-opt' }, h('span', { text: 'Nicelik' }), qSel), h('label', { class: 'calc-pl-opt' }, h('span', { text: 'Birim' }), uSel), titleIn),
+        note, view,
+        h('div', { class: 'calc-actions wrap' },
+          h('button', { type: 'button', class: 'btn ghost', text: 'SVG kaydet', onclick: () => save(svg, 'enerji-diyagrami.svg', 'text') }),
+          h('button', { type: 'button', class: 'btn ghost', text: 'PNG kaydet', onclick: async () => save(await svgToPNG(svg, 720, 420), 'enerji-diyagrami.png', 'dataurl') }),
+          h('button', { type: 'button', class: 'btn primary', text: 'Rapora ekle', onclick: async () => {
+            const png = await svgToPNG(svg, 720, 420);
+            const src = (await Promise.all(levels.map((l) => sp(l.id)))).map((x, k) => (x ? `${esc2(levels[k].label)}: ${esc2(x.title)} (${esc2(x.label)})` : '')).filter(Boolean).join('; ');
+            appendReport(`<h2>${esc2(titleIn.value.trim() || 'Tepkime enerji diyagramı')}</h2><p><img src="${png}" alt="Tepkime enerji diyagramı" style="max-width:100%"></p><p class="rp-meta">${src}</p><p><br></p>`, 'Enerji diyagramı');
+          } })),
+        h('p', { class: 'calc-note muted', text: 'Seviyeler ilk seviyeye göre çizilir. Geçiş durumları (tek sanal frekanslı hesaplar) kendiliğinden ‡ ile işaretlenir; ΔG‡ en yüksek geçiş durumu ile ilk seviye arasındaki farktır. Bütün hesaplar aynı yöntemle yapılmalıdır.' }));
+      dlg.addEventListener('close', () => dlg.remove());
+      (els.pane || doc.body).append(dlg);
+      dlg.showModal();
+      rowsUI();
+      await paint();
+      return dlg;
+    }
+
     async function openReaction(rec0) {
       const cands = [...rows.values()].filter((r) => r.status === 'done')
         .sort((a, b) => String(b.finishedAt || '').localeCompare(String(a.finishedAt || '')));
@@ -2332,7 +2561,7 @@
         }
         for (const k of ['jobType', 'method', 'xc', 'disp', 'basis', 'charge', 'mult', 'convergence', 'maxcycles', 'ref', 'forces', 'grid', 'df', 'guess', 'etemp',
           'temperature', 'pressure', 'qrrho', 'qrrhoEnthalpy', 'freq0', 'raman', 'freqScale', 'zpeScale', 'symmetryNumber', 'hessian', 'isotopes',
-          'props', 'cubes', 'cubeGrid', 'espDipole', 'field', 'polarBeta', 'polarGamma', 'polarWaves', 'stableExternal', 'stableFollow']) if (p[k] !== undefined) model[k] = Array.isArray(p[k]) ? p[k].slice() : p[k];
+          'props', 'cubes', 'cubeGrid', 'espDipole', 'field', 'polarBeta', 'polarGamma', 'polarWaves', 'stableExternal', 'stableFollow', ...PA().SETUP_KEYS]) if (p[k] !== undefined) model[k] = Array.isArray(p[k]) ? JSON.parse(JSON.stringify(p[k])) : p[k];
         if (p.scf) model.scf = { ...model.scf, ...p.scf };
         if (p.solvent) model.solvent = { model: 'none', name: 'water', eps: null, ...model.solvent, ...(p.solvent.eps === undefined ? { eps: null } : {}), ...p.solvent };
         if (model.method === 'dft' && !model.xc) model.xc = 'b3lyp';
@@ -2355,6 +2584,7 @@
       showOrbital: (item) => results.showOrbital(item),
       setMolecule: (m, o) => { setMolecule(m, o || {}); return { natoms: mol.atoms.length, charge: mol.charge, mult: mol.mult }; },
       openReaction: (rec) => openReaction(rec || results.current()),
+      openDiagram: (rec) => openDiagram(rec || results.current()),
       importFile: (file) => importFile(file),
       refreshStatus: () => refreshStatus(),
       extInput: () => extInput(),

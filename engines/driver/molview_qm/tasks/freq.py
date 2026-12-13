@@ -75,7 +75,7 @@ def frequencies(ctx, step, mol):
         res['force_max'] = gmax
         collect(eng, ctx, mol, level, res, gas_reference=False)
         warnings = res.setdefault('warnings', [])
-        if grms > STATIONARY[0] or gmax > STATIONARY[1]:
+        if (grms > STATIONARY[0] or gmax > STATIONARY[1]) and not opts.get('project_gradient'):
             w = {'code': 'W_NONSTATIONARY',
                  'msg': f'Frekanslar durağan olmayan bir noktada hesaplandı (rms kuvvet {grms:.2e} Eh/Bohr); '
                         'sonuçlar yaklaşıktır, önce geometriyi iyileştirin'}
@@ -106,7 +106,10 @@ def frequencies(ctx, step, mol):
         if reason and level['method'] in AB_INITIO:
             res['hessian_note'] = reason
 
-        vib = harmonic(mol.coords, h, masses)
+        project_grad = bool(opts.get('project_gradient'))
+        vib = harmonic(mol.coords, h, masses, gradient=np.asarray(g) if project_grad else None)
+        if project_grad:
+            res['projected_gradient'] = True
         freqs = vib['freqs_cm']
         ir = ir_intensities(vib['norm_mode'], apt) if apt is not None else None
         if ir is None:

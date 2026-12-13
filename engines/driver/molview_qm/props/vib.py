@@ -77,7 +77,7 @@ def as_matrix(hess):
     return 0.5 * (h + h.T)
 
 
-def harmonic(coords_ang, hess, masses, project=True):
+def harmonic(coords_ang, hess, masses, project=True, gradient=None):
     """Harmonik çözümleme.
 
     coords_ang: (N,3) Å; hess: Eh/Bohr²; masses: amu.
@@ -87,6 +87,8 @@ def harmonic(coords_ang, hess, masses, project=True):
                  (Bohr / (Bohr·amu½)); IR ve Raman türevleri bununla alınır
       modes      (nmode, N, 3) — birim uzunluğa normalleştirilmiş kartezyen yer değiştirme (gösterim)
       reduced_mass_amu, force_const_mdyn (mdyn/Å), rotor, rot_const_ghz, n_imag
+    gradient (N,3 Eh/Bohr) verilirse kütle ağırlıklı gradyan yönü de izdüşümle çıkarılır (tepkime
+    yolu boyunca yansıtılmış frekanslar; Miller–Handy–Adams 1980): bir mod daha az kalır.
     """
     x = np.asarray(coords_ang, dtype=float).reshape(-1, 3) / BOHR_ANG
     m = np.asarray(masses, dtype=float)
@@ -106,6 +108,10 @@ def harmonic(coords_ang, hess, masses, project=True):
         }
     if project:
         tr = np.vstack(_tr_vectors(m, x, rtype))
+        if gradient is not None:
+            gm = np.asarray(gradient, dtype=float).ravel() * w
+            if np.linalg.norm(gm) > 1e-10:
+                tr = np.vstack([tr, gm / np.linalg.norm(gm)])
         q, _ = np.linalg.qr(tr.T)
         p = np.eye(3 * n) - q @ q.T
         pw, pv = np.linalg.eigh(p)

@@ -12,6 +12,7 @@
   const D = () => M3D.CalcData;
   const V = () => M3D.CalcVib || (typeof require === 'function' ? require('./calc-vib.js') : null);
   const E = () => M3D.CalcElec || (typeof require === 'function' ? require('./calc-elec.js') : null);
+  const PA = () => M3D.CalcPaths || (typeof require === 'function' ? require('./calc-paths.js') : null);
 
   const STATUS = {
     queued: { label: 'Sırada', cls: 'wait' },
@@ -22,13 +23,13 @@
     cancelled: { label: 'İptal edildi', cls: 'muted' },
     interrupted: { label: 'Yarıda kaldı', cls: 'warn' },
   };
-  const JOB_LABEL = { sp: 'Tek nokta enerji', opt: 'Geometri iyileştirme', optfreq: 'İyileştirme + frekans', freq: 'Frekans', polar: 'Kutuplanabilirlik', stable: 'Kararlılık analizi' };
+  const JOB_LABEL = { sp: 'Tek nokta enerji', opt: 'Geometri iyileştirme', optfreq: 'İyileştirme + frekans', freq: 'Frekans', polar: 'Kutuplanabilirlik', stable: 'Kararlılık analizi', scan: 'Tarama', ts: 'Geçiş durumu', neb: 'İki uçtan geçiş durumu', irc: 'Tepkime yolu (IRC)', md: 'Moleküler dinamik' };
   // Önceden biçimlenmiş metinler (<pre>) sözlükle çevrilmez: dil burada seçilir
   const T = (tr, en) => (M3D.I18N && M3D.I18N.lang === 'en' ? en : tr);
-  const JOB_LABEL_EN = { sp: 'Single-point energy', opt: 'Geometry optimization', optfreq: 'Optimization + frequencies', freq: 'Frequencies', polar: 'Polarizability', stable: 'Stability analysis' };
+  const JOB_LABEL_EN = { sp: 'Single-point energy', opt: 'Geometry optimization', optfreq: 'Optimization + frequencies', freq: 'Frequencies', polar: 'Polarizability', stable: 'Stability analysis', scan: 'Scan', ts: 'Transition state', neb: 'Two-ended transition state', irc: 'Reaction path (IRC)', md: 'Molecular dynamics' };
   // İçe aktarılan ve harici hesaplarda adım türleri "+" ile birleşir (ör. opt+freq)
-  const STEP_LABEL = { sp: 'Tek nokta', opt: 'İyileştirme', freq: 'Frekans', td: 'Uyarılmış durumlar', nmr: 'NMR', scan: 'Tarama', irc: 'Tepkime yolu', polar: 'Kutuplanabilirlik', stable: 'Kararlılık', external: 'Harici program', cubes: 'Hacim verisi' };
-  const STEP_LABEL_EN = { sp: 'Single point', opt: 'Optimization', freq: 'Frequencies', td: 'Excited states', nmr: 'NMR', scan: 'Scan', irc: 'Reaction path', polar: 'Polarizability', stable: 'Stability', external: 'External program', cubes: 'Volume data' };
+  const STEP_LABEL = { sp: 'Tek nokta', opt: 'İyileştirme', freq: 'Frekans', td: 'Uyarılmış durumlar', nmr: 'NMR', scan: 'Tarama', irc: 'Tepkime yolu', ts: 'Geçiş durumu', neb: 'Bant', md: 'Dinamik', polar: 'Kutuplanabilirlik', stable: 'Kararlılık', external: 'Harici program', cubes: 'Hacim verisi' };
+  const STEP_LABEL_EN = { sp: 'Single point', opt: 'Optimization', freq: 'Frequencies', td: 'Excited states', nmr: 'NMR', scan: 'Scan', irc: 'Reaction path', ts: 'Transition state', neb: 'Band', md: 'Dynamics', polar: 'Polarizability', stable: 'Stability', external: 'External program', cubes: 'Volume data' };
   const isEn = () => !!(M3D.I18N && M3D.I18N.lang === 'en');
   /** İş türü etiketi; birleşik türler ("opt+freq") adım adlarından kurulur. */
   const jobLabel = (jt) => {
@@ -365,6 +366,7 @@
       { key: 'surf', label: 'Yüzeyler' },
       { key: 'charges', label: 'Yükler ve bağlar' },
       { key: 'elec', label: 'Elektrik' },
+      { key: 'path', label: 'Yol' },
       { key: 'vib', label: 'Titreşimler' },
       { key: 'thermo', label: 'Termokimya' },
       { key: 'log', label: 'Günlük' },
@@ -401,8 +403,20 @@
       if (t.key === 'charges') { const ed = elecData(); return !!(ed && ed.hasCharges); }
       if (t.key === 'elec') { const ed = elecData(); return !!(ed && ed.hasElectric); }
       if (t.key === 'vib' || t.key === 'thermo') return !!freqData();
+      if (t.key === 'path') return !!pathData();
       return true;
     }
+
+    let pdCache = null;
+    function pathData() {
+      if (!rec || !PA()) return null;
+      const key = `${rec.state && rec.state.id}|${(rec.events || []).length}|${rec.result ? 1 : 0}`;
+      if (pdCache && pdCache.key === key && pdCache.result === rec.result) return pdCache.pd;
+      const pd = PA().extractPath(rec);
+      pdCache = { key, result: rec.result, pd };
+      return pd;
+    }
+    const tabLabel = (t) => (t.key === 'path' && pathData() ? PA().PATH_LABEL[pathData().kind] : t.label);
 
     function renderTabs() {
       tabs.textContent = '';
@@ -412,7 +426,7 @@
       for (const t of avail) {
         const b = h('button', {
           type: 'button', role: 'tab', id: `calc-tab-${t.key}`, 'aria-selected': String(t.key === tab), 'aria-controls': 'calc-res-body',
-          tabindex: t.key === tab ? '0' : '-1', class: t.key === tab ? 'on' : '', text: t.label,
+          tabindex: t.key === tab ? '0' : '-1', class: t.key === tab ? 'on' : '', text: tabLabel(t),
           onclick: () => { tab = t.key; render(); },
         });
         b.dataset.tab = t.key;
@@ -741,6 +755,23 @@
       return box;
     }
 
+    function renderPathTab() {
+      const box = h('div', { class: 'calc-path-tab' });
+      const id = rec.state.id;
+      if (!tabState.has(id)) tabState.set(id, {});
+      PA().renderPath(box, {
+        h, rec, path: pathData(), st: tabState.get(id), unit,
+        onFrame: (atoms, label) => { if (ctx.onFrame) ctx.onFrame(atoms, label); },
+        setFrames: (list, index) => { if (ctx.setFrames) ctx.setFrames(list, index); },
+        addPlot: (p) => { if (!extraPlots.includes(p)) extraPlots.push(p); },
+        saveOutput: ctx.saveOutput, toast: ctx.toast || (() => {}),
+        onAction: (kind, extra) => ctx.onAction && ctx.onAction(kind, rec, extra),
+        readFile: ctx.qm ? (name) => ctx.qm.readFile(id, name, { maxBytes: 400 * 1024 * 1024 }) : null,
+        rerender: render,
+      });
+      return box;
+    }
+
     function renderVibTab() {
       const box = h('div', { class: 'calc-vib-tab' });
       V().renderVib(box, vibEnv());
@@ -765,6 +796,7 @@
       if (tab === 'summary') body.append(renderSummary());
       else if (tab === 'steps') body.append(renderSteps());
       else if (tab === 'orb' || tab === 'surf' || tab === 'charges' || tab === 'elec') body.append(renderElecTab(tab));
+      else if (tab === 'path') body.append(renderPathTab());
       else if (tab === 'vib') body.append(renderVibTab());
       else if (tab === 'thermo') body.append(renderThermoTab());
       else if (tab === 'log') { body.append(renderLog()); loadLog(false); }

@@ -56,8 +56,12 @@ class Trajectory:
 
 
 def run_internal(engine, ctx, mol, conv='normal', maxcycles=200, constraints=None, transition=False,
-                 hessian=None, traj=None):
-    """İç koordinatlı iyileştirici. Dönüş: (converged, son koordinatlar Å, döngü sayısı, enerjiler)."""
+                 hessian=None, traj=None, irc=False, irc_direction='both', irc_step=None, out=None, emit=True):
+    """İç koordinatlı iyileştirici. Dönüş: (converged, son koordinatlar Å, döngü sayısı, enerjiler).
+
+    hessian: None | 'first' | 'each' | (3N×3N dizi, Eh/Bohr²) — dizi verilirse dosyaya yazılıp okunur.
+    irc=True: tepkime yolu (iki yön); out sözlüğüne 'path' (Å kareleri) ve 'path_E' (Eh) yazılır.
+    emit=False: 'opt' olayları yayınlanmaz (tarama gibi üst görevler kendi olaylarını yayınlar)."""
     import geometric
     import geometric.molecule
     from geometric.errors import GeomOptNotConvergedError
@@ -78,7 +82,8 @@ def run_internal(engine, ctx, mol, conv='normal', maxcycles=200, constraints=Non
                 'grms': met['grms'] < thr[1], 'gmax': met['gmax'] < thr[2],
                 'drms': 'drms' in met and met['drms'] < thr[3], 'dmax': 'dmax' in met and met['dmax'] < thr[4],
             }
-            progress.emit('opt', cycle=state['cycle'], E=e, dE=de, converged=flags, xyz=x.round(6).tolist(), **met)
+            if emit:
+                progress.emit('opt', cycle=state['cycle'], E=e, dE=de, converged=flags, xyz=x.round(6).tolist(), **met)
             if traj:
                 traj.add(x, f"cycle {state['cycle']} E={e:.10f}")
             state['e_prev'], state['x_prev'], state['last_x'] = e, x, x
@@ -88,6 +93,8 @@ def run_internal(engine, ctx, mol, conv='normal', maxcycles=200, constraints=Non
     gm = geometric.molecule.Molecule()
     gm.elem = list(mol.symbols)
     gm.xyzs = [np.asarray(mol.coords, dtype=float)]
+    if irc:
+        gm.build_topology()  # IRC kurulumu parça (molekül) sayısını bağlantılardan okur
     eng = _Engine(gm)
 
     tmp = ctx.path('opt.tmp')
@@ -96,17 +103,28 @@ def run_internal(engine, ctx, mol, conv='normal', maxcycles=200, constraints=Non
     cfg = os.path.join(os.path.dirname(geometric.__file__), 'config', 'logConsole.ini')
     kw = dict(customengine=eng, input=os.path.join(tmp, 'opt'), maxiter=int(maxcycles),
               convergence_set=OPT_CONV[conv], logIni=cfg, transition=bool(transition))
+    if irc:
+        kw.update(irc=True, irc_direction=irc_direction)
+        if irc_step:
+            kw['trust'] = float(irc_step)
     if constraints:
         cpath = os.path.join(tmp, 'constraints.txt')
         with open(cpath, 'w', encoding='utf-8') as f:
             f.write(constraints)
         kw['constraints'] = cpath
-    if hessian:
+    if isinstance(hessian, np.ndarray):
+        hpath = os.path.join(tmp, 'hessian.txt')
+        np.savetxt(hpath, hessian)
+        kw['hessian'] = 'file:' + hpath
+    elif hessian:
         kw['hessian'] = hessian
     converged = True
     try:
         res = geometric.optimize.run_optimizer(**kw)
         final = np.asarray(res.xyzs[-1], dtype=float)
+        if out is not None:
+            out['path'] = [np.asarray(xx, dtype=float) for xx in res.xyzs]
+            out['path_E'] = [float(e) for e in getattr(res, 'qm_energies', [])]
     except GeomOptNotConvergedError:
         converged = False
         final = state['last_x']

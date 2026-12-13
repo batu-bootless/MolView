@@ -150,3 +150,53 @@ test('mol başına birimler', () => {
   // R = kB/Eh (Eh/K) → 1.98720 cal/mol/K
   close(T.perMol.calMolK(T.CONST.BOLTZMANN / T.CONST.HARTREE_J), 1.987204259, 1e-8, 0, 'R');
 });
+
+/* ---------- Engelli dönücü (Pitzer–Gwinn) ---------- */
+const KCAL = 1 / 627.5094740631;
+const cosPot = (V0, n, step) => {
+  const phi = [];
+  const V = [];
+  for (let p = 0; p <= 360 / n + 1e-9; p += step) { phi.push(p); V.push(V0 / 2 * (1 - Math.cos(n * p * Math.PI / 180))); }
+  return { phi, V };
+};
+
+test('torsionFit: üç katlı kosinüs potansiyeli tam olarak geri elde edilir', () => {
+  const { phi, V } = cosPot(2.9 * KCAL, 3, 10);
+  const f = T.torsionFit(phi, V);
+  assert.equal(f.m, 3);
+  for (const p of [5, 37, 61, 200, 333]) close(f.V(p), 2.9 * KCAL / 2 * (1 - Math.cos(3 * p * Math.PI / 180)), 0, 1e-12, `V(${p})`);
+  close(f.max.V - f.min.V, 2.9 * KCAL, 1e-6, 0, 'engel');
+  // V'' en düşük noktada = V0·n²/2
+  close(f.d2(0), 2.9 * KCAL * 9 / 2, 1e-9, 0, 'eğrilik');
+  assert.throws(() => T.torsionFit([0, 50, 100], [0, 1, 0]), /tam bölenini/);
+});
+
+test('hinderedRotor: yüksek engelde harmonik, sıfır engelde serbest dönücü sınırı', () => {
+  const I = 1.6;
+  // Yüksek engel (50 kcal/mol): oran = e^(−a)·I0(a)·√(2πa) → 1 + 1/(8a) + 9/(128a²), a = V0/2kT (Bessel açılımı)
+  const hi = cosPot(50 * KCAL, 3, 5);
+  const rh = T.hinderedRotor(T.torsionFit(hi.phi, hi.V), I, { T: 298.15 });
+  const a = 50 * KCAL * T.CONST.HARTREE_J / (2 * T.CONST.BOLTZMANN * 298.15);
+  close(rh.ratio, 1 + 1 / (8 * a) + 9 / (128 * a * a), 2e-6, 0, 'oran');
+  assert.ok(Math.abs(T.perMol.calMolK(rh.dS)) < 0.02, `ΔS ${T.perMol.calMolK(rh.dS)}`);
+  assert.ok(Math.abs(T.perMol.kcal(rh.dG)) < 0.01);
+  // Çok küçük engel ve çok düşük frekans: S_hr → serbest dönücü entropisi; ΔCv → R/2 − R
+  const lo = cosPot(1e-9 * KCAL, 3, 10);
+  const rf = T.hinderedRotor(T.torsionFit(lo.phi, lo.V), I, { T: 298.15, nuCm: 0.5 });
+  close(rf.S_hr, rf.S_free, 2e-4, 0, 'serbest sınır');
+  const R = T.CONST.BOLTZMANN / T.CONST.HARTREE_J;
+  close(rf.dCv, -R / 2, 0, 1e-3 * R, 'ısı sığası');
+  // Etan benzeri (2,9 kcal/mol): harmonik ile serbest arasında
+  const et = cosPot(2.9 * KCAL, 3, 10);
+  const re = T.hinderedRotor(T.torsionFit(et.phi, et.V), I, { T: 298.15 });
+  assert.ok(re.S_hr > re.S_ho && re.S_hr < re.S_free, JSON.stringify(re));
+  assert.ok(re.nuCm > 250 && re.nuCm < 330, `ν ${re.nuCm}`); // deney (etan burulma) 289 cm⁻¹
+  assert.equal(re.sigma, 3);
+});
+
+test('reducedInertia: simetrik iki uçta I(2,1) = I/2', () => {
+  const x = [[0, 0, 0.75], [0, 0, -0.75], [1, 0, 1], [-1, 0, -1]];
+  const r = T.reducedInertia([12, 12, 1, 1], x, [0, 2], [1, 0]);
+  close(r.Itop, 1, 1e-12, 0, 'üst');
+  close(r.I, 0.5, 1e-12, 0, 'indirgenmiş');
+});

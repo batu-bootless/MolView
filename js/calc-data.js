@@ -157,6 +157,11 @@
     { key: 'opt', label: 'Geometri iyileştirme', desc: 'En düşük enerjili yakın geometriyi bulur', steps: ['opt'] },
     { key: 'optfreq', label: 'İyileştirme + frekans', desc: 'Geometriyi iyileştirir, ardından aynı düzeyde titreşim frekansları, IR/Raman ve termokimya', steps: ['opt', 'freq'] },
     { key: 'freq', label: 'Frekans', desc: 'Verilen geometride titreşim frekansları, IR/Raman ve termokimya (geometri aynı düzeyde iyileştirilmiş olmalı)', steps: ['freq'] },
+    { key: 'scan', label: 'Tarama', desc: 'Seçilen uzaklık, açı ya da dihedral (bir ya da iki koordinat) adım adım değiştirilir; rijit ya da her noktada gevşek iyileştirmeli enerji yüzeyi', steps: ['scan'] },
+    { key: 'ts', label: 'Geçiş durumu', desc: 'Hessian ile birinci dereceden eyer noktası araması, ardından aynı düzeyde frekans (tam bir sanal frekans beklenir)', steps: ['ts', 'freq'] },
+    { key: 'neb', label: 'İki uçtan geçiş durumu', desc: 'Girdi ve ürün yapıları arasında tırmanan görüntülü elastik bant, en yüksek görüntüden geçiş durumu inceltme ve frekans; isteğe bağlı geçiş durumu tahminiyle üç uçlu', steps: ['neb', 'ts', 'freq'] },
+    { key: 'irc', label: 'Tepkime yolu (IRC)', desc: 'Geçiş durumundan iki yöne kütle ağırlıklı en dik iniş yolu; uçlar iyileştirilir, isteğe bağlı yol boyunca yansıtılmış frekanslar', steps: ['irc'] },
+    { key: 'md', label: 'Moleküler dinamik', desc: 'Born–Oppenheimer moleküler dinamiği (hız Verlet); NVE ya da termostatlı NVT, sıcaklık ve enerji grafikleri, yörünge', steps: ['md'] },
     { key: 'polar', label: 'Kutuplanabilirlik', desc: 'Statik ve dinamik kutuplanabilirlik (α), isteğe bağlı birinci ve ikinci hiperkutuplanabilirlik (β, γ); yalnız HF ve DFT', steps: ['polar'], abOnly: true },
     { key: 'stable', label: 'Kararlılık analizi', desc: 'SCF çözümünün iç ve dış (R → U) kararlılığını sınar; kararsızsa daha düşük enerjili çözüme geçer; yalnız HF ve DFT', steps: ['stable'], abOnly: true },
   ];

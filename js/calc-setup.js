@@ -4,7 +4,7 @@
  * Arayüzden bağımsızdır (DOM kullanmaz); birim testleri doğrudan bu modülü sınar.
  *
  * Model alanları:
- *   jobType  'sp' | 'opt' | 'optfreq' | 'freq'
+ *   jobType  CalcData.JOB_TYPES anahtarı ('sp' | 'opt' | 'optfreq' | 'freq' | 'scan' | 'ts' | 'neb' | 'irc' | 'md' | …)
  *   method   CalcData.METHODS anahtarı
  *   xc, disp, basis, ref       HF/DFT için
  *   charge, mult
@@ -16,12 +16,14 @@
  *   temperature (K), pressure (atm), qrrho, qrrhoEnthalpy, freq0 (cm⁻¹)   termokimya
  *   raman, freqScale, zpeScale (null → freqScale), symmetryNumber (null → kendiliğinden), hessian
  *   isotopes                   "2:2, H:2" biçiminde izotop seçimi (atom no ya da element : kütle numarası)
+ *   constraints, scan*, ts*, neb*, irc*, md*   tepkime yolları ve dinamik (CalcPaths.defaults)
  */
 (function (root) {
   'use strict';
   const M3D = (root.M3D = root.M3D || {});
   const D = () => M3D.CalcData || (typeof require === 'function' ? require('./calc-data.js') : null);
   const ISO = () => M3D.ISOTOPES || (typeof require === 'function' ? require('./data/isotopes.js') : null);
+  const P = () => M3D.CalcPaths || (typeof require === 'function' ? require('./calc-paths.js') : null);
   const SOLV = () => M3D.SOLVENTS || (typeof require === 'function' ? require('./data/solvents.js') : null);
 
   const AB = new Set(['hf', 'dft']);
@@ -57,6 +59,7 @@
       isotopes: '',
       props: ['mayer', 'multipoles', 'orbital_character'], cubes: false, cubeGrid: 'medium', espDipole: false, field: '',
       polarBeta: false, polarGamma: false, polarWaves: '', stableExternal: true, stableFollow: true,
+      ...P().defaults(),
     };
   }
 
@@ -311,6 +314,10 @@
     validateElec(model, { errors, warnings, natoms, nbf: res.nbf, shell: res.shell });
     validateSolvent(model, { errors, warnings });
 
+    const pv = P().validate(model, mol);
+    errors.push(...pv.errors);
+    warnings.push(...pv.warnings);
+
     // Çakışan atomlar (büyük yapılarda ızgara ile)
     const clash = findClash(atoms);
     if (clash) warnings.push({ code: 'W_CLASH', msg: `${clash[0] + 1}. ve ${clash[1] + 1}. atomlar ${clash[2].toFixed(2)} Å ile çok yakın; yapıyı denetleyin` });
@@ -499,6 +506,7 @@
       total = c.fixed + scaled * 1.35 + (cycles - 1) * (c.cyc + 0.95 * scaled);
     }
     if (hasFreq(model.jobType)) total += freqCost(model, atoms.length, c, scaled);
+    total += P().cost(model, atoms.length, { grad: c.cyc + 1.0 * scaled, hess: freqCost({ ...model, raman: false }, atoms.length, c, scaled), sp: c.cyc + scaled });
     const sv = solventOf(model);
     if (sv) total *= isAb(model.method) ? (sv.model === 'smd' ? 1.3 : 1.2) : 1.1;
     // Bu bilgisayardaki geçmiş hesaplardan ölçek (açılış süresi hariç bütün hesap kısmına)
@@ -651,6 +659,7 @@
       const f = parseField(model.field);
       if (!f.error && f.vec) o.field = f.vec;
     }
+    Object.assign(o, P().stepOptions(model, type, mol));
     return o;
   }
 
@@ -727,7 +736,8 @@
   /* ---------- Şablonlar ---------- */
   const SETUP_KEYS = ['jobType', 'method', 'xc', 'disp', 'basis', 'ref', 'convergence', 'maxcycles', 'scf', 'grid', 'df', 'guess', 'etemp', 'forces',
     'solvent', 'temperature', 'pressure', 'qrrho', 'qrrhoEnthalpy', 'freq0', 'raman', 'freqScale', 'zpeScale', 'symmetryNumber', 'hessian',
-    'props', 'cubes', 'cubeGrid', 'espDipole', 'field', 'polarBeta', 'polarGamma', 'polarWaves', 'stableExternal', 'stableFollow'];
+    'props', 'cubes', 'cubeGrid', 'espDipole', 'field', 'polarBeta', 'polarGamma', 'polarWaves', 'stableExternal', 'stableFollow',
+    ...P().SETUP_KEYS];
   const OBJ_KEYS = new Set(['scf', 'solvent']);
 
   /** Şablona yazılacak alanlar (yük, çokluk ve molekül şablona girmez). */
@@ -794,6 +804,14 @@
     if (d.CUBE_GRIDS.some((g) => g.key === s.cubeGrid)) setup.cubeGrid = s.cubeGrid;
     if (typeof s.field === 'string' && s.field.length < 80 && !parseField(s.field).error) setup.field = s.field;
     if (typeof s.polarWaves === 'string' && s.polarWaves.length < 200 && !parseWavelengths(s.polarWaves).errors.length) setup.polarWaves = s.polarWaves;
+    // Tepkime yolu ve dinamik ayarları (yapıya özgü kısıtlar, koordinatlar ve ürün şablona girmez)
+    const pd = P().defaults();
+    for (const k of P().SETUP_KEYS) {
+      if (P().STRUCTURE_KEYS.includes(k) || s[k] === undefined) continue;
+      if (typeof pd[k] === 'number' && Number.isFinite(s[k])) setup[k] = s[k];
+      else if (typeof pd[k] === 'boolean' && typeof s[k] === 'boolean') setup[k] = s[k];
+      else if (typeof pd[k] === 'string' && typeof s[k] === 'string' && /^[a-z]{1,20}$/.test(s[k])) setup[k] = s[k];
+    }
     if (s.scf && typeof s.scf === 'object') {
       setup.scf = {
         conv: d.SCF_CONV.some((c) => c.key === s.scf.conv) ? s.scf.conv : 'normal',

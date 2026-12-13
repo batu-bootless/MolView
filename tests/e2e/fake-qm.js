@@ -287,6 +287,100 @@ function writeXyz(name, atoms, comment) {
   fs.writeFileSync(path.join(dir, name), `${atoms.length}\n${comment}\n${atoms.map((a) => `${a[0]} ${a[1].toFixed(8)} ${a[2].toFixed(8)} ${a[3].toFixed(8)}`).join('\n')}\n`, { flag: name === 'traj.xyz' ? 'a' : 'w' });
 }
 
+/* F7: tarama, tepkime yolu, bant ve dinamik için sahte sonuçlar (gerçek sürücünün alan adlarıyla) */
+const KCAL = 627.509474;
+function writeFrames(name, frames, sym, comments) {
+  fs.writeFileSync(path.join(dir, name), frames.map((f, k) => `${f.length}\n${comments[k]}\n${f.map((p, i) => `${sym[i]} ${p[0].toFixed(8)} ${p[1].toFixed(8)} ${p[2].toFixed(8)}`).join('\n')}\n`).join(''));
+}
+async function fakePath(step, atoms, base) {
+  const sym = atoms.map((a) => a[0]);
+  const xyz0 = atoms.map((a) => a.slice(1));
+  const o = step.options || {};
+  const shift = (f) => xyz0.map((p, k) => [p[0] + f * Math.cos(k), p[1] + f * Math.sin(k), p[2]]);
+  if (step.type === 'scan') {
+    const axes = (o.coordinates || []).map((c) => {
+      const start = c.start != null ? c.start : 1;
+      const pts = c.points || 5;
+      return { type: c.type, atoms: c.atoms, start, end: c.end, points: pts, values: Array.from({ length: pts }, (_, i) => start + ((c.end - start) * i) / (pts - 1)) };
+    });
+    const n1 = axes[0].points;
+    const n2 = axes[1] ? axes[1].points : 1;
+    const E = [];
+    const order = [];
+    const frames = [];
+    const total = n1 * n2;
+    for (let i = 0; i < n1; i++) {
+      E.push([]);
+      for (let j = 0; j < n2; j++) {
+        const x = i / Math.max(1, n1 - 1);
+        const y = j / Math.max(1, n2 - 1);
+        const e = base + 0.008 * Math.sin(Math.PI * x) + 0.004 * Math.sin(Math.PI * y) * (n2 > 1 ? 1 : 0);
+        E[i].push(e);
+        order.push([i, j]);
+        const f = shift(0.05 * x + 0.03 * y);
+        frames.push(f);
+        emit('scan', { point: order.length, total, i, j, E: e, values: [axes[0].values[i]].concat(axes[1] ? [axes[1].values[j]] : []), converged: true, xyz: f });
+        await sleep(DELAY / 4);
+      }
+    }
+    const flat = E.flat();
+    const e0 = Math.min(...flat);
+    const iMax = flat.indexOf(Math.max(...flat));
+    writeFrames('scan.xyz', frames, sym, order.map(([i, j]) => `scan ${i} ${j}`));
+    return { scan: {
+      mode: o.mode || 'relaxed', axes, energies_Eh: E, rel_kcal: E.map((r) => r.map((v) => (v - e0) * KCAL)), order,
+      measured: order.map(([i, j]) => ({ i, j, values: [axes[0].values[i]].concat(axes[1] ? [axes[1].values[j]] : []) })),
+      converged: order.map(() => true), min: [0, 0], max: order[iMax], barrier_kcal: (Math.max(...flat) - e0) * KCAL, trajectory: 'scan.xyz',
+    }, files: [{ name: 'scan.xyz', kind: 'trajectory' }], atoms: frames[0].map((p, k) => [sym[k], ...p]) };
+  }
+  if (step.type === 'irc') {
+    const n = 11;
+    const its = 5;
+    const s = Array.from({ length: n }, (_, k) => (k - its) * 0.3);
+    const pe = s.map((v) => base + 0.02 * Math.exp(-v * v) - 0.002 * v);
+    const frames = s.map((v) => shift(0.04 * v));
+    for (let k = 0; k < n; k++) { emit('irc', { point: k + 1, total: n, E: pe[k], dE_kcal: (pe[k] - pe[its]) * KCAL, xyz: frames[k] }); await sleep(DELAY / 4); }
+    writeFrames('irc.xyz', frames, sym, s.map((v, k) => `irc ${k + 1} s=${v.toFixed(4)}`));
+    const endOf = (k) => ({ converged: true, E_Eh: pe[k] - 0.001, xyz: frames[k].map((p, i) => [sym[i], ...p]) });
+    return { irc: {
+      direction: o.direction || 'both', points: n, ts_index: its, s_amu_bohr: s, energies_Eh: pe, rel_kcal: pe.map((e) => (e - pe[its]) * KCAL),
+      trajectory: 'irc.xyz', ends: { first: endOf(0), last: endOf(n - 1) },
+      barrier_forward_kcal: (pe[its] - pe[0] + 0.001) * KCAL, barrier_reverse_kcal: (pe[its] - pe[n - 1] + 0.001) * KCAL, reaction_kcal: (pe[n - 1] - pe[0]) * KCAL,
+      ts_freq_cm: -1180.4, ts_imaginary: 1,
+      path_freqs: o.path_freqs ? [0, its, n - 1].map((k) => ({ index: k, s: s[k], freqs_cm: k === its ? [-1180.4, 410.2, 1650.7] : [395.1, 1601.3, 3720.9], rotor: 'nonlinear', projected: k !== its })) : [],
+    }, converged: true, files: [{ name: 'irc.xyz', kind: 'trajectory' }] };
+  }
+  if (step.type === 'md') {
+    const nfr = 21;
+    const rec = { t_fs: [], T_K: [], Epot_Eh: [], Ekin_Eh: [], Etot_Eh: [], rmsd_ang: [] };
+    const frames = [];
+    const T0 = o.temperature || 298.15;
+    const dt = o.timestep_fs || 0.5;
+    const time = o.time_fs || 1000;
+    for (let k = 0; k < nfr; k++) {
+      const t = (time * k) / (nfr - 1);
+      const T = T0 * (1 + 0.1 * Math.sin(k));
+      const ek = 0.0014 * (T / 300);
+      const ep = base + 0.001 * Math.cos(k);
+      const f = shift(0.02 * Math.sin(k));
+      Object.entries({ t_fs: t, T_K: T, Epot_Eh: ep, Ekin_Eh: ek, Etot_Eh: ep + ek, rmsd_ang: 0.02 * Math.abs(Math.sin(k)) }).forEach(([key, v]) => rec[key].push(v));
+      frames.push(f);
+      emit('md', { step: Math.round(t / dt), total: Math.round(time / dt), t_fs: t, T, Epot: ep, Ekin: ek, Etot: ep + ek, rmsd: rec.rmsd_ang[k], xyz: f });
+      await sleep(DELAY / 6);
+    }
+    writeFrames('md.xyz', frames, sym, rec.t_fs.map((t) => `t=${t} fs`));
+    const half = Math.floor(nfr / 2);
+    const tail = rec.T_K.slice(half);
+    const mean = tail.reduce((a, b) => a + b, 0) / tail.length;
+    return { md: {
+      ...rec, thermostat: o.thermostat || 'csvr', timestep_fs: dt, time_fs: time, steps: Math.round(time / dt), save_every: o.save_every || 10,
+      target_T: T0, tau_fs: o.tau_fs || 100, seed: o.seed != null ? o.seed : 42, ndof: 3 * atoms.length - 6, trajectory: 'md.xyz',
+      mean_T: mean, std_T: Math.sqrt(tail.reduce((a, b) => a + (b - mean) ** 2, 0) / tail.length), drift_Eh_ps: 2e-6,
+    }, files: [{ name: 'md.xyz', kind: 'trajectory' }] };
+  }
+  return null;
+}
+
 async function main() {
   emit('start', { step: 0, nsteps: job.steps.length, type: job.steps[0].type, phase: 'init' });
   if (process.env.MOLVIEW_QM_FAKE_CHILD === '1') {
@@ -373,6 +467,16 @@ async function main() {
         ? { initial_Eh: E + 0.01, steps: [{ kind: 'external', ref: 'R→U', E_before: E + 0.01, E_after: E }], internal_stable: true, external_stable: false, final_Eh: E, reference: 'U', switched: 'R→U' }
         : { initial_Eh: E, steps: [], internal_stable: true, external_stable: true, final_Eh: E, reference: 'R' };
     }
+    if (['scan', 'irc', 'md'].includes(step.type)) {
+      const pr = await fakePath(step, atoms, E);
+      const extraFiles = pr.files;
+      if (pr.atoms) atoms = pr.atoms;
+      delete pr.files;
+      delete pr.atoms;
+      Object.assign(out, pr);
+      out.files.push(...extraFiles);
+    }
+    if (step.type === 'ts') Object.assign(out, { converged: true, cycles: 4, optimizer: 'internal', trajectory: 'traj.xyz' });
     if (step.type === 'freq') {
       const total = 6 * atoms.length;
       for (let k = 1; k <= 4; k++) { emit('hess', { done: Math.round((k * total) / 4), total }); await sleep(DELAY / 2); }

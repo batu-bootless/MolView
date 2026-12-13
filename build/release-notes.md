@@ -82,6 +82,16 @@
 - **Simetrileştirme**: yapı bulunan nokta grubuna tam olarak oturtuluyor.
 - Titreşim tablosunda modların **simetri etiketleri** (indirgenemez gösterimler) ve termokimyada simetri sayısı.
 
+**Tepkime yolları ve dinamik**
+- **Kısıtlı iyileştirme**: 3B görüntüde atomlara tıklayarak atom, uzaklık, açı ya da dihedral dondurma; istenirse hedef değere getirme.
+- **Tarama**: bir ya da iki koordinatın rijit ya da gevşek taraması; 1B enerji eğrisi, 2B ısı haritası (PNG/CSV), noktaya tıklayınca geometri ve tepeden geçiş durumu araması.
+- **Geçiş durumu**: Hessian ile eyer noktası araması ve kendiliğinden frekans; tam olarak bir sanal frekans denetimi.
+- **İki uçtan geçiş durumu**: girdi ile ürün (isteğe bağlı geçiş durumu tahminiyle üç uçlu) arasında tırmanan görüntülü elastik bant, en yüksek görüntüden inceltme.
+- **Tepkime yolu (IRC)**: iki yöne en dik iniş, uçların iyileştirilmesi, ileri/geri engel ve yol boyunca yansıtılmış frekanslar.
+- **Engelli dönücü**: dihedral taramasından Pitzer–Gwinn düzeltmesi (ΔH, ΔS, ΔG, ΔCv).
+- **Moleküler dinamik**: hız Verlet; termostatsız, Berendsen ya da stokastik yeniden ölçekleme; sıcaklık, enerji ve RMSD grafikleri, yörünge oynatıcı.
+- **Tepkime enerji diyagramı**: bitmiş hesaplardan girenler, geçiş durumları ve ürünler; ΔE/ΔE₀/ΔH/ΔG, SVG/PNG kaydetme ve rapora ekleme.
+
 ## MolView 0.42.0
 
 **Yeni Hesap ekranı**
