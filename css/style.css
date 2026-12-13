@@ -29,6 +29,7 @@
   --radius-sm: 7px;
   --left-w: 272px;
   --right-w: 348px;
+  --right-col: var(--right-w); /* sağ kutunun sütunu: gizliyken 0 (body.info-collapsed) */
   --gap: 12px;            /* kutular arası ve kenar boşluğu (ayrı, yüzen kutu görünümü) */
   --app-bg: #e9edf3;      /* kutuların üzerinde durduğu sakin zemin */
   color-scheme: light;
@@ -56,7 +57,7 @@ button:disabled { cursor: not-allowed; opacity: 0.38; }
   display: grid;
   height: 100%;
   background: var(--app-bg);
-  grid-template-columns: var(--left-w) minmax(0, 1fr) var(--right-w);
+  grid-template-columns: var(--left-w) minmax(0, 1fr) var(--right-col);
   grid-template-rows: auto minmax(0, 1fr);
   grid-template-areas:
     'top top top'
@@ -346,7 +347,7 @@ body.lib-collapsed .view-switch { left: 56px; }
 .lib-hint { color: var(--muted); font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 48%; }
 
 /* ---------- Sahne ---------- */
-.stage { position: relative; min-width: 0; min-height: 0; overflow: hidden; background: var(--ink-0); container: stage / inline-size; }
+.stage { position: relative; min-width: 0; min-height: 0; overflow: hidden; background: var(--ink-0); }
 .viewer { position: absolute; inset: 0; }
 .stage.measuring .viewer { cursor: crosshair; }
 .stage:fullscreen { background: var(--ink-0); }
@@ -484,9 +485,8 @@ body.lib-collapsed .view-switch { left: 56px; }
 .drop-overlay .muted { font: 400 13px var(--font-mono); }
 
 /* ---------- 3B / 2B görünüm ---------- */
-/* Görünüm düğmeleri sahnenin üst şeridinde (54px) tek satır durur; altındaki bölmeler
-   bu şeridi boş bırakır. Sahne çok darsa satır kırılıp içeriğin üstüne taşmak yerine
-   yana kayar. */
+/* Görünüm düğmeleri tek satırdır; sahne (kutular daraltılınca) bu satırdan darsa satır kırılıp
+   içeriğin üstüne taşmak yerine yana kayar. */
 .view-switch {
   position: absolute;
   top: 12px;
@@ -529,21 +529,17 @@ body.lib-collapsed .view-switch { left: 56px; }
 }
 .stage[data-view='2d'] .formula-pane,
 .stage[data-view='split'] .formula-pane { display: flex; }
-.stage:is([data-view='2d'], [data-view='split']) .formula-pane { padding-top: 54px; }
+.stage[data-view='2d'] .formula-pane { padding-top: 54px; }
 .stage[data-view='2d'] :is(.viewer, .toolbar, .legend, .measure-hint, .hover-tip) { visibility: hidden; }
-.stage[data-view='split'] .viewer { right: 46%; }
-.stage[data-view='split'] .toolbar { top: 58px; right: calc(46% + 12px); } /* görünüm şeridinin altında */
-.stage[data-view='split'] .formula-pane { left: 54%; border-left: 1px solid var(--line); }
-.stage[data-view='split'] .measure-hint { left: 27%; }
+.stage { --split-r: 46%; } /* 3B + 2B'de 2B bölmesinin payı; kenar sürüklenince js/resize.js değiştirir */
+.stage[data-view='split'] .viewer { right: var(--split-r); }
+.stage[data-view='split'] .toolbar { right: calc(var(--split-r) + 12px); }
+.stage[data-view='split'] .formula-pane { left: calc(100% - var(--split-r)); border-left: 1px solid var(--line); }
+.stage[data-view='split'] .measure-hint { left: calc((100% - var(--split-r)) / 2); }
 /* Görünüm düğmeleri grubu yer kaplıyorsa (app.js fitViewSwitch) araç çubuğu ve 3B + 2B formül çubuğu bir sıra aşağıda */
 .stage.vs-tools-low .toolbar { top: 58px; }
 .stage.vs-tools-low .measure-hint { top: 104px; }
 .stage.vs-pane-low[data-view='split'] .formula-pane { padding-top: 54px; }
-
-/* Dar sahnede 3B araç çubuğu görünüm düğmelerinin yanına sığmaz: ikinci satıra iner */
-@container stage (max-width: 680px) {
-  .toolbar { top: 58px; }
-}
 
 /* Toplu analiz tablosu */
 .table-pane { position: absolute; inset: 0; display: none; flex-direction: column; background: var(--ink-1); z-index: 3; }
@@ -731,7 +727,7 @@ body.lib-collapsed .view-switch { left: 56px; }
 .rp-sheet.m-narrow { padding: 12.7mm; }
 .rp-sheet.m-wide { padding: 25.4mm; }
 .rp-sheet.is-land { width: 297mm; min-height: 210mm; }
-.rp-side { flex: 0 0 300px; display: flex; flex-direction: column; min-height: 0; border-left: 1px solid var(--line); background: var(--ink-2); }
+.rp-side { flex: 0 0 var(--rp-side-w, 300px); display: flex; flex-direction: column; min-height: 0; border-left: 1px solid var(--line); background: var(--ink-2); }
 .rp-side[hidden] { display: none; }
 .rp-side-head { display: flex; align-items: center; justify-content: space-between; padding: 8px 10px 8px 14px; border-bottom: 1px solid var(--line); }
 .rp-side-head h3 { margin: 0; font: 600 13.5px var(--font-display); }
@@ -822,7 +818,7 @@ html[lang='en'] .rp-doc hr.rp-pagebreak::after { content: 'Page break'; }
 .dock-pane { position: absolute; inset: 0; display: none; z-index: 3; background: var(--ink-1); }
 .stage[data-view='dock'] .dock-pane { display: flex; }
 .stage[data-view='dock'] :is(.viewer, .toolbar, .legend, .measure-hint, .hover-tip, .formula-pane) { visibility: hidden; }
-.dock-side { width: 340px; flex: 0 0 340px; overflow-y: auto; padding: 54px 14px 14px; border-right: 1px solid var(--line); background: var(--ink-2); display: flex; flex-direction: column; gap: 14px; }
+.dock-side { width: var(--dock-side-w, 340px); flex: 0 0 var(--dock-side-w, 340px); overflow-y: auto; padding: 54px 14px 14px; border-right: 1px solid var(--line); background: var(--ink-2); display: flex; flex-direction: column; gap: 14px; }
 .dock-viewer { position: relative; flex: 1; min-width: 0; background: #0b1020; }
 .dock-group h3 { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 0 0 6px; }
 .dock-row { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -850,8 +846,9 @@ html[lang='en'] .rp-doc hr.rp-pagebreak::after { content: 'Page break'; }
 .calc-pane {
   position: absolute; inset: 0; display: none; z-index: 3; background: var(--ink-1);
   padding-top: 52px;
-  grid-template-columns: minmax(280px, 320px) minmax(0, 1fr) minmax(320px, 400px);
-  grid-template-rows: minmax(0, 1fr) auto;
+  /* Sütun/satır boyutları kenarlar sürüklenince js/resize.js değişkenleriyle gelir; gizli bölmenin izi 0 */
+  grid-template-columns: var(--calc-side-col, var(--calc-side, minmax(280px, 320px))) minmax(0, 1fr) var(--calc-res-col, var(--calc-res, minmax(320px, 400px)));
+  grid-template-rows: minmax(0, 1fr) var(--calc-jobs-row, auto);
   grid-template-areas: 'side center res' 'jobs jobs jobs';
 }
 .stage[data-view='calc'] .calc-pane { display: grid; }
@@ -861,7 +858,7 @@ html[lang='en'] .rp-doc hr.rp-pagebreak::after { content: 'Page break'; }
 .calc-viewer { position: relative; flex: 1; min-height: 160px; background: #fff; outline: none; }
 .calc-viewer:focus-visible { box-shadow: inset 0 0 0 2px var(--accent); }
 .calc-results { grid-area: res; min-width: 0; min-height: 0; overflow-y: auto; border-left: 1px solid var(--line); background: var(--ink-2); padding: 4px 14px 14px; }
-.calc-jobs { grid-area: jobs; border-top: 1px solid var(--line); background: var(--ink-2); max-height: 190px; overflow-y: auto; padding: 6px 14px 8px; }
+.calc-jobs { grid-area: jobs; border-top: 1px solid var(--line); background: var(--ink-2); height: var(--calc-jobs, auto); max-height: var(--calc-jobs-max, 190px); overflow-y: auto; padding: 6px 14px 8px; }
 .calc-h { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 8px 0 6px; font-weight: 600; }
 .calc-form { display: flex; flex-direction: column; gap: 8px; }
 .calc-field { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
@@ -1108,7 +1105,7 @@ div.calc-job.on { background: color-mix(in srgb, var(--accent) 8%, #fff); }
 .plot-tip { position: absolute; pointer-events: none; background: #16202f; color: #fff; font-size: 11.5px; padding: 4px 7px; border-radius: 5px; white-space: nowrap; z-index: 2; font-variant-numeric: tabular-nums; }
 .plot-empty { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); font-size: 12.5px; }
 /* Sahne genişliğine göre (kütüphane ve bilgi panelleri açıkken sahne dardır): calc-ui.js sınıfı koyar */
-.calc-pane.w-md { grid-template-columns: minmax(260px, 290px) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) minmax(0, 1.1fr) auto; grid-template-areas: 'side center' 'side res' 'jobs jobs'; }
+.calc-pane.w-md { grid-template-columns: var(--calc-side-col, var(--calc-side, minmax(260px, 290px))) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) var(--calc-res-row, var(--calc-res-h, minmax(0, 1.1fr))) var(--calc-jobs-row, auto); grid-template-areas: 'side center' 'side res' 'jobs jobs'; }
 .calc-pane.w-md .calc-results { border-left: 0; border-top: 1px solid var(--line); }
 .stage[data-view='calc'] .calc-pane.w-sm { display: block; overflow-y: auto; }
 .calc-pane.w-sm .calc-side, .calc-pane.w-sm .calc-results { border: 0; overflow: visible; }
@@ -1589,7 +1586,7 @@ details.card[open] > summary { margin-bottom: 14px; }
   }
   .stage { transition: margin-left 0.24s ease; }
   .view-switch { transition: left 0.24s ease; }
-  body.lib-collapsed .app { grid-template-columns: 0 minmax(0, 1fr) var(--right-w); }
+  body.lib-collapsed .app { grid-template-columns: 0 minmax(0, 1fr) var(--right-col); }
   body.lib-collapsed .panel-left {
     transform: translateX(calc(-100% - var(--gap)));
     opacity: 0;
@@ -1630,7 +1627,7 @@ kbd {
 /* ---------- Orta genişlik: kütüphane çekmeceye taşınır ---------- */
 @media (max-width: 1180px) {
   .app {
-    grid-template-columns: minmax(0, 1fr) var(--right-w);
+    grid-template-columns: minmax(0, 1fr) var(--right-col);
     grid-template-areas: 'top top' 'stage right';
   }
   .lib-reopen { display: inline-flex; } /* çekmeceyi açan düğme sahnede */
@@ -1678,7 +1675,7 @@ kbd {
   .stage[data-view='split'] { height: auto; }
   .stage[data-view='split'] .viewer { position: relative; inset: auto; right: auto; height: 50svh; min-height: 300px; }
   .stage[data-view='split'] .toolbar { right: 12px; }
-  .stage[data-view='split'] .formula-pane { position: relative; left: auto; border-left: 0; border-top: 1px solid var(--line); min-height: 50svh; padding-top: 0; }
+  .stage[data-view='split'] .formula-pane { position: relative; left: auto; border-left: 0; border-top: 1px solid var(--line); min-height: 50svh; }
   .stage[data-view='2d'] { height: auto; min-height: 62svh; }
   .stage[data-view='2d'] .formula-pane { position: relative; min-height: 62svh; }
   .view-switch button { padding: 0 9px; }
@@ -2168,7 +2165,7 @@ button.ws-report-chip:hover { background: #e9e1fa; border-color: #cdbcf0; }
 .pr-head-t { flex: 1 1 260px; min-width: 0; }
 .pr-head-t h2 { margin: 0; font: 650 18px/1.2 var(--font-display); }
 .pr-head-t p { margin: 2px 0 0; font-size: 12.5px; color: var(--muted); }
-.pr-body { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: minmax(230px, 290px) minmax(0, 1fr); gap: 12px; padding: 0 12px 12px; }
+.pr-body { position: relative; flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: var(--pr-side-col, var(--pr-side, minmax(230px, 290px))) minmax(0, 1fr); gap: 12px; padding: 0 12px 12px; }
 .pr-side, .pr-main { min-height: 0; background: var(--ink-2); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: 0 1px 2px rgb(22 32 47 / 0.06); }
 .pr-side { display: flex; flex-direction: column; overflow: hidden; }
 .pr-side-tools { display: flex; gap: 6px; padding: 10px 10px 6px; }
@@ -2576,3 +2573,91 @@ dl.calc-kv dd { margin: 0; font-variant-numeric: tabular-nums; }
 .calc-diag-row select, .calc-diag-row input { min-width: 0; width: 100%; }
 .calc-diag-view { border: 1px solid var(--line); border-radius: var(--radius-sm); background: #fff; padding: 6px; overflow-x: auto; }
 .calc-diag-view svg { display: block; max-width: 100%; height: auto; }
+
+/* ---------- Kutu kenarları: sürükleyerek boyutlandırma (js/resize.js) ----------
+   Her kutunun kenarı pencere kenarı gibi tutulup sürüklenir; sonuna kadar sürüklenen kutu gizlenir.
+   Tutamak sakin kalır: ince çizgi yalnızca üzerine gelince, odakta ve sürüklerken görünür. */
+.rz { position: relative; z-index: 8; flex: none; outline: none; touch-action: none; -webkit-user-select: none; user-select: none; }
+.rz[data-axis='x'] { width: 10px; cursor: col-resize; }
+.rz[data-axis='y'] { height: 10px; cursor: row-resize; }
+.rz::after { content: ''; position: absolute; border-radius: 2px; background: var(--accent); opacity: 0; pointer-events: none; transition: opacity 0.12s ease 0.1s; }
+.rz[data-axis='x']::after { top: 0; bottom: 0; left: 50%; width: 2px; margin-left: -1px; }
+.rz[data-axis='y']::after { left: 0; right: 0; top: 50%; height: 2px; margin-top: -1px; }
+.rz:hover::after { opacity: 0.5; }
+.rz:focus-visible::after, .rz.rz-active::after { opacity: 1; transition-delay: 0s; }
+/* Gizli kutunun kenarı: kısa bir tutamak hep görünür (tıklayınca ya da dışarı sürükleyince kutu geri gelir) */
+.rz.rz-hidden::before { content: ''; position: absolute; border-radius: 3px; background: var(--muted); opacity: 0.4; pointer-events: none; transition: opacity 0.12s ease; }
+.rz.rz-hidden[data-axis='x']::before { top: 50%; left: 50%; width: 4px; height: 44px; margin: -22px 0 0 -2px; }
+.rz.rz-hidden[data-axis='y']::before { top: 50%; left: 50%; width: 44px; height: 4px; margin: -2px 0 0 -22px; }
+.rz.rz-hidden:hover::before, .rz.rz-hidden:focus-visible::before { opacity: 0.85; }
+body.rz-dragging-x, body.rz-dragging-x * { cursor: col-resize !important; }
+body.rz-dragging-y, body.rz-dragging-y * { cursor: row-resize !important; }
+body.rz-dragging * { -webkit-user-select: none !important; user-select: none !important; transition: none !important; }
+body.rz-dragging iframe { pointer-events: none; }
+
+/* Uygulama kutuları: kütüphane | sahne | bilgi — tutamak kutular arasındaki boşlukta */
+.rz-app { width: var(--gap) !important; z-index: 9; }
+.rz-left { grid-area: stage; justify-self: start; margin-left: calc(var(--gap) / -2); }
+.rz-right { grid-area: right; justify-self: start; margin-left: calc(var(--gap) / -2); }
+body.lib-collapsed .rz-left { margin-left: 0; }
+/* Bilgi kutusu gizli: sütunu kapanır, sahne sağa kadar uzar, tutamak pencerenin sağ kenarında kalır */
+body.info-collapsed { --right-col: 0px; }
+body.info-collapsed .panel-right { display: none; }
+body.info-collapsed .stage { margin-right: var(--gap); }
+body.info-collapsed .rz-right { margin-left: calc(var(--gap) * -1); }
+
+/* 3B + 2B: bölmeler arasındaki kenar (sonuna kadar sürüklenince yalnız 3B ya da yalnız 2B kalır) */
+.rz-split { position: absolute; top: 0; bottom: 0; left: calc(100% - var(--split-r)); margin-left: -5px; z-index: 4; display: none; }
+.stage[data-view='split'] .rz-split, .rz-split.rz-active { display: block; }
+.stage:not([data-view='split']) .rz-split::after { opacity: 0; }
+
+/* Kenetlenme ayar sütunu */
+.rz-dock { margin: 0 -8px 0 -2px; }
+.dock-pane.side-hidden .dock-side { display: none; }
+.dock-pane.side-hidden .rz-dock { margin: 0 -10px 0 0; }
+
+/* Hesap ekranı: tutamaklar ızgara alanlarının kenarına mutlak yerleşir (ızgara düzenini etkilemez) */
+.calc-pane > .rz { position: absolute; }
+.calc-pane > .rz[data-axis='x'] { top: 0; bottom: 0; }
+.calc-pane > .rz[data-axis='y'] { left: 0; right: 0; }
+.rz-calc-side { grid-area: side; right: -8px; }
+.rz-calc-res { grid-area: res; left: -8px; }
+.rz-calc-resh { grid-area: res; top: -5px; display: none; }
+.rz-calc-jobs { grid-area: jobs; top: -5px; }
+.calc-pane.w-md .rz-calc-res { display: none; }
+.calc-pane.w-md .rz-calc-resh { display: block; }
+.calc-pane.w-sm > .rz { display: none; }
+.calc-pane.side-hidden { --calc-side-col: 0px; }
+.calc-pane.side-hidden .calc-side { display: none; }
+.calc-pane.side-hidden .rz-calc-side { right: -10px; }
+.calc-pane.res-hidden { --calc-res-col: 0px; --calc-res-row: 0px; }
+.calc-pane.res-hidden .calc-results { display: none; }
+.calc-pane.res-hidden .rz-calc-res { left: -10px; }
+.calc-pane.res-hidden .rz-calc-resh { top: -10px; }
+.calc-pane.jobs-hidden { --calc-jobs-row: 0px; }
+.calc-pane.jobs-hidden .calc-jobs { display: none; }
+.calc-pane.jobs-hidden .rz-calc-jobs { top: -10px; }
+
+/* Rapor yan paneli (gizlenince panelin kendi kapatması çalışır; tutamak da gizlenir) */
+.rz-rp { margin: 0 -2px 0 -8px; }
+.rz-rp.rz-hidden { display: none; }
+
+/* Protokol listesi: tutamak liste ile içerik arasındaki boşlukta */
+.rz-pr { position: absolute; grid-column: 1 / 2; grid-row: 1 / 2; top: 0; bottom: 0; right: -11px; } /* iki çizgi de açık: "auto" mutlak öğede kabın kenarı demektir */
+.protocol-pane.side-hidden { --pr-side-col: 0px; }
+.protocol-pane.side-hidden .pr-side { display: none; }
+.protocol-pane.side-hidden .pr-main { grid-column: 2; }
+
+@media (max-width: 1180px) {
+  .rz-left { display: none; } /* kütüphane kayan çekmecedir */
+}
+@media (max-width: 900px) {
+  .rz-pr { display: none; }
+  .protocol-pane.side-hidden .pr-side { display: flex; }
+  .protocol-pane.side-hidden .pr-main { grid-column: auto; }
+}
+@media (max-width: 760px) {
+  .rz-app, .rz-split { display: none; } /* telefonda kutular alt alta: genişlik ayarı yok */
+  body.info-collapsed .panel-right { display: flex; }
+  body.info-collapsed .stage { margin-right: max(var(--gap), env(safe-area-inset-right, 0px)); }
+}

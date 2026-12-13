@@ -1309,6 +1309,9 @@
   }
   if (viewSwitchEl) viewSwitchEl.addEventListener('transitionend', fitViewSwitch); // kütüphane gizlenince sola kayar
 
+  // Kutu kenarları sürüklenerek boyutlandırılır; sonuna kadar sürüklenen kutu gizlenir (js/resize.js)
+  if (M3D.Resize) M3D.Resize.init({ setView, getView: () => els.stage.dataset.view, onLayout: fitViewSwitch });
+
   async function loadMol(entry) {
     let text = null;
     try {

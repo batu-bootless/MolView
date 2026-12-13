@@ -2524,7 +2524,13 @@
       if (!pane || !pane.getBoundingClientRect) return;
       const w = pane.getBoundingClientRect().width;
       if (!w) return;
-      const md = w < 1080;
+      // Sütunlar kenarından sürüklenip genişletildiyse (js/resize.js) üç sütun için daha geniş alan gerekir
+      const col = (name, def, hiddenCls) => {
+        if (pane.classList.contains(hiddenCls)) return 0;
+        const x = parseFloat(pane.style.getPropertyValue(name));
+        return Number.isFinite(x) ? x : def;
+      };
+      const md = w < Math.max(1080, col('--calc-side', 320, 'side-hidden') + col('--calc-res', 400, 'res-hidden') + 360);
       const sm = w < 640;
       if (pane.classList.contains('w-md') !== (md && !sm) || pane.classList.contains('w-sm') !== sm) {
         pane.classList.toggle('w-md', md && !sm);
@@ -2533,6 +2539,7 @@
       }
     }
     if (els.pane && typeof root.ResizeObserver === 'function') new root.ResizeObserver(fitLayout).observe(els.pane);
+    if (els.pane) els.pane.addEventListener('rz-change', fitLayout);
 
     /* ---------- Başlangıç ---------- */
     fillStatic();

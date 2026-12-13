@@ -8,6 +8,20 @@
   const M3D = (root.M3D = root.M3D || {});
 
   const exact = {
+    /* --- Kutu kenarları (sürükleyerek boyutlandırma) --- */
+    "Sürükleyerek boyutlandırın; sonuna kadar sürükleyince gizlenir. Çift tıklayınca varsayılan boyut.": "Drag to resize; drag all the way to hide. Double-click for the default size.",
+    "Gizli kutu: göstermek için tıklayın ya da dışarı sürükleyin.": "Hidden box: click or drag outward to show it.",
+    "Sürükleyerek bölmeleri ayarlayın; sonuna kadar sürükleyince bir bölme gizlenir. Çift tıklayınca varsayılan.": "Drag to adjust the panes; drag all the way to hide one. Double-click for the default.",
+    "Kütüphane kutusunun kenarı": "Library box edge",
+    "Bilgi kutusunun kenarı": "Info box edge",
+    "3B ve 2B bölmeleri arasındaki kenar": "Edge between the 3D and 2D panes",
+    "Kenetlenme ayar sütununun kenarı": "Docking settings column edge",
+    "Hesap kurulum sütununun kenarı": "Calculation setup column edge",
+    "Hesap sonuç sütununun kenarı": "Calculation results column edge",
+    "Hesap sonuçlarının üst kenarı": "Calculation results top edge",
+    "Hesap işleri listesinin üst kenarı": "Calculation jobs list top edge",
+    "Rapor yan panelinin kenarı": "Report side panel edge",
+    "Protokol listesinin kenarı": "Protocol list edge",
     /* --- 3B kurucu ve simetri --- */
     "Kimya motoru bu ortamda kullanılamıyor.": "The chemistry engine is not available in this environment.",
     "3B kurucu": "3D builder",

@@ -1,3 +1,16 @@
+## MolView 0.44.0
+
+**Kutular pencere gibi boyutlandırılıyor**
+- Kütüphane, sahne ve sağdaki bilgi kutularının kenarı tutulup sürüklenerek genişletilip daraltılabiliyor. Kenarın üzerine gelince ince bir çizgi beliriyor.
+- Bir kutu sonuna kadar sürüklenince gizleniyor; sahne boşalan yeri alıyor. Gizli kutunun kenarında kısa bir tutamak kalıyor: tıklayınca ya da dışarı sürükleyince kutu son boyutuyla geri geliyor.
+- Aynı kenarlar ekranların içinde de var: 3B + 2B bölmeleri arası (sonuna kadar sürüklenince yalnız 3B ya da yalnız 2B kalıyor), Hesap ekranının kurulum ve sonuç sütunları ile işler listesi, Kenetlenme ayar sütunu, rapor yan paneli ve protokol listesi.
+- Kenara çift tıklayınca kutu varsayılan boyutuna dönüyor. Klavyeyle de ayarlanabiliyor: kenar odaktayken ok tuşları boyutlandırıyor, Enter gizleyip gösteriyor.
+- Boyutlar ve gizli kutular bir sonraki açılışta da aynı kalıyor.
+- "Mol" penceresi açılınca gizli bilgi kutusu kendiliğinden geri geliyor.
+
+**Hesap motoru**
+- Kuantum kimya motor paketi 0.43.1'den beri kurulumla birlikte geliyor ve ilk açılışta kendiliğinden hazırlanıyor; bu sürümde de öyle.
+
 ## MolView 0.43.1
 
 **Hesap motorları artık kurulumla birlikte geliyor**
