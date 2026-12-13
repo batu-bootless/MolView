@@ -74,7 +74,10 @@ test('mod tablosu, spektrum çizgileri ve dışa aktarma', () => {
   assert.deepEqual(V.sticksFor(fd2, 'ir').map((s) => s.i), [1, 2]);
   const csv = V.modesCSV(fd, 1).trim().split('\n');
   assert.equal(csv.length, 4);
-  assert.match(csv[0], /^mod,frekans_cm-1/);
+  assert.match(csv[0], /^mod,simetri,frekans_cm-1/);
+  // su C2v: Γ_vib = 2A1 + B2 (molekül düzlemi yz)
+  assert.deepEqual(V.modeRows(fd, 1).map((r) => r.sym), ['A1', 'A1', 'B2']);
+  assert.deepEqual(csv.slice(1).map((l) => l.split(',')[1]), ['A1', 'A1', 'B2']);
   const xyz = V.modeXYZ(fd, 1, { frames: 10 }).trim().split('\n');
   assert.equal(xyz.length, 10 * 5);
 });

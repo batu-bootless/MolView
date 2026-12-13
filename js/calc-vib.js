@@ -90,7 +90,7 @@
       rotor: st.rotor || (th && th.rotor) || '',
       hessian: st.hessian || '',
       hessianNote: st.hessian_note || '',
-      pointGroup: th && th.point_group ? th.point_group : '',
+      pointGroup: th && th.point_group ? th.point_group : st.point_group || '',
       symAuto: th && Number.isFinite(th.sym_number_auto) ? th.sym_number_auto : null,
       solvent: st.solvent || null,
       solvation: st.solvation || null,
@@ -100,6 +100,32 @@
       has: { modes: names.has('modes.json'), hessian: names.has('hessian.npy') || hessLower(st, n) != null, apt: names.has('apt.npy') },
       hessianLower: names.has('hessian.npy') ? null : hessLower(st, n),
     };
+  }
+
+  /* Simetri: nokta grubu ve mod etiketleri (dosyada yazılıysa o, yoksa geometri ve modlardan) */
+  const SYMC = new WeakMap();
+  const SYM = () => M3D.Symmetry || (typeof require === 'function' ? require('./symmetry.js') : null);
+  const prettyIrrep = (x) => {
+    const t = String(x || '').trim();
+    return t ? t.charAt(0).toUpperCase() + t.slice(1).toLowerCase() : '';
+  };
+  function symOf(fd) {
+    if (!fd || !fd.step) return null;
+    if (SYMC.has(fd.step)) return SYMC.get(fd.step);
+    let out = { group: '', labels: null };
+    try {
+      const fileSyms = Array.isArray(fd.step.mode_symmetry) && fd.step.mode_symmetry.length === fd.freqs.length ? fd.step.mode_symmetry.map(prettyIrrep) : null;
+      const S = SYM();
+      if (S && fd.n <= 150) {
+        const info = S.detect(fd.atoms);
+        out.group = info.group;
+        if (fileSyms) out.labels = fileSyms;
+        else if (fd.modes && fd.n <= 80) out.labels = S.modeLabels(fd.atoms, fd.modes, fd.freqs, { info });
+      } else if (fileSyms) out.labels = fileSyms;
+    } catch { out = { group: '', labels: null }; }
+    if (out.labels && !out.labels.some(Boolean)) out.labels = null;
+    SYMC.set(fd.step, out);
+    return out;
   }
 
   /** Mod tablosu satırları. */
@@ -115,6 +141,7 @@
       depol: fd.depol ? fd.depol[i] : null,
       mu: fd.redMass ? fd.redMass[i] : null,
       k: fd.forceConst ? fd.forceConst[i] : null,
+      sym: (symOf(fd) && symOf(fd).labels && symOf(fd).labels[i]) || '',
       imag: f < IMAG_CUT,
     }));
   }
@@ -166,10 +193,10 @@
 
   /** Mod tablosu CSV (ondalık nokta). */
   function modesCSV(fd, scale = 1) {
-    const head = ['mod', 'frekans_cm-1', 'olcekli_cm-1', 'IR_km/mol', 'Raman_A4/amu', 'depolarizasyon', 'indirgenmis_kutle_amu', 'kuvvet_sabiti_mdyn/A'];
+    const head = ['mod', 'simetri', 'frekans_cm-1', 'olcekli_cm-1', 'IR_km/mol', 'Raman_A4/amu', 'depolarizasyon', 'indirgenmis_kutle_amu', 'kuvvet_sabiti_mdyn/A'];
     const rows = [head.join(',')];
     for (const r of modeRows(fd, scale)) {
-      rows.push([r.no, r.freq, +r.scaled.toFixed(4), r.ir ?? '', r.raman ?? '', r.depol ?? '', r.mu ?? '', r.k ?? ''].join(','));
+      rows.push([r.no, r.sym, r.freq, +r.scaled.toFixed(4), r.ir ?? '', r.raman ?? '', r.depol ?? '', r.mu ?? '', r.k ?? ''].join(','));
     }
     return `${rows.join('\n')}\n`;
   }
@@ -186,13 +213,20 @@
   }
 
   /** Sürücünün kullandığı termokimya ayarları (sekmenin başlangıç değerleri). */
+  /** Hesap simetri sayısı vermemişse (ör. içe aktarılan sonuç) geometriden bulunan nokta grubunun σ'sı */
+  function autoSigma(fd) {
+    const g = symOf(fd);
+    const TH = M3D.Thermo || (typeof require === 'function' ? require('./thermo.js') : null);
+    return g && g.group && TH ? TH.symmetryNumber(g.group) : null;
+  }
+
   function defaultSettings(fd) {
     const o = fd.options || {};
     const th = fd.thermo || {};
     return {
       temperature: Number(o.temperature ?? th.T ?? 298.15),
       pressure: Number(o.pressure_atm ?? th.P_atm ?? 1),
-      symNumber: Number(th.sym_number ?? fd.symAuto ?? 1),
+      symNumber: Number(th.sym_number ?? fd.symAuto ?? autoSigma(fd) ?? 1),
       qrrho: !!(o.qrrho ?? th.qrrho),
       qrrhoEnthalpy: !!(o.qrrho_enthalpy ?? th.qrrho_enthalpy),
       freq0: Number(o.freq0 ?? th.freq0 ?? 100),
@@ -539,8 +573,9 @@
     const hasR = !!fd.raman;
     const hasIR = !!fd.ir;
     const scaled = vs.scale !== 1;
+    const hasSym = rows.some((r) => r.sym);
     const thead = h('thead', {}, h('tr', {},
-      h('th', { text: '#' }), h('th', { class: 'num', text: 'Frekans (cm⁻¹)' }), scaled ? h('th', { class: 'num', text: 'Ölçekli' }) : null,
+      h('th', { text: '#' }), hasSym ? h('th', { text: 'Simetri', title: 'İndirgenemez gösterim (nokta grubunun karakter tablosundan)' }) : null, h('th', { class: 'num', text: 'Frekans (cm⁻¹)' }), scaled ? h('th', { class: 'num', text: 'Ölçekli' }) : null,
       hasIR ? h('th', { class: 'num', text: 'IR (km/mol)' }) : null,
       hasR ? h('th', { class: 'num', text: 'Raman (Å⁴/amu)' }) : null, hasR ? h('th', { class: 'num', text: 'Dep.' }) : null,
       h('th', { class: 'num', text: 'μ (amu)' }), h('th', { class: 'num', text: 'k (mdyn/Å)' })));
@@ -549,6 +584,7 @@
     for (const r of rows) {
       const tr = h('tr', { class: `${r.imag ? 'imag' : ''}${vs.mode === r.i ? ' on' : ''}`, tabindex: '0', 'data-mode': String(r.i), 'aria-selected': String(vs.mode === r.i), onclick: () => selectMode(r.i, true) },
         h('td', { text: String(r.no) }),
+        hasSym ? h('td', { class: 'calc-irrep', text: r.sym || '—' }) : null,
         h('td', { class: 'num', text: r.imag ? `${fmt(-r.freq, 2)}i` : fmt(r.freq, 2) }),
         scaled ? h('td', { class: 'num muted', text: r.imag ? '' : fmt(r.scaled, 1) }) : null,
         hasIR ? h('td', { class: 'num' }, h('span', { class: 'calc-bar', style: `--w:${Math.round(100 * Math.min(1, (r.ir || 0) / maxIR))}%` }), fmt(r.ir, 2)) : null,
@@ -567,7 +603,8 @@
       const next = Math.max(0, Math.min(rows.length - 1, cur + (e.key === 'ArrowDown' ? 1 : -1)));
       selectMode(next, true, true);
     });
-    const tinfo = [`${rows.length} mod`, fd.hessian === 'analytic' ? 'analitik Hessian' : fd.hessian === 'numeric' ? 'sayısal Hessian' : '', fd.pointGroup ? `nokta grubu ${fd.pointGroup}` : '']
+    const pg = fd.pointGroup || (symOf(fd) && symOf(fd).group) || '';
+    const tinfo = [`${rows.length} mod`, fd.hessian === 'analytic' ? 'analitik Hessian' : fd.hessian === 'numeric' ? 'sayısal Hessian' : '', pg ? `nokta grubu ${pg}` : '']
       .filter(Boolean).join(' · ');
     cards.append(h('div', { class: 'calc-sec-head' }, h('h4', { text: 'Titreşim modları' }), h('span', { class: 'muted', text: tinfo })),
       rows.length ? h('div', { class: 'calc-modes-wrap' }, table) : h('p', { class: 'muted', text: 'Tek atomda titreşim modu yoktur.' }));
@@ -784,7 +821,8 @@
     });
     const unitSel = h('select', { 'aria-label': 'Enerji birimi' }, ['kcal/mol', 'kJ/mol', 'Eh'].map((u) => h('option', { value: u, selected: ts.unit === u, text: u === 'Eh' ? 'Eₕ' : u })));
     unitSel.addEventListener('change', () => { ts.unit = unitSel.value; paint(); });
-    const sigmaNote = fd.pointGroup ? `nokta grubu ${fd.pointGroup} → ${fd.symAuto}` : '';
+    const pgAuto = fd.pointGroup || (symOf(fd) && symOf(fd).group) || '';
+    const sigmaNote = pgAuto ? `nokta grubu ${pgAuto} → ${fd.symAuto ?? autoSigma(fd)}` : '';
     const form = h('div', { class: 'calc-thermo-form' },
       h('div', { class: 'calc-grid3' },
         numField('Sıcaklık (K)', 'temperature', { min: '1', max: '10000', step: '0.01' }),
@@ -914,10 +952,12 @@
     const fd = extractFreq(rec);
     if (!fd) return '';
     const title = (rec.state && (rec.state.title || rec.state.formula)) || '';
-    const rows = modeRows(fd, scale).map((r) => `<tr><td>${r.no}</td><td>${esc(r.imag ? `${fmt(-r.freq, 2)}i` : fmt(r.freq, 2))}</td>${scale !== 1 ? `<td>${esc(r.imag ? '' : fmt(r.scaled, 1))}</td>` : ''}${fd.ir ? `<td>${esc(fmt(r.ir, 2))}</td>` : ''}${fd.raman ? `<td>${esc(r.raman == null ? '—' : fmt(r.raman, 2))}</td>` : ''}<td>${esc(fmt(r.mu, 3))}</td></tr>`).join('');
+    const rs = modeRows(fd, scale);
+    const hasSym = rs.some((r) => r.sym);
+    const rows = rs.map((r) => `<tr><td>${r.no}</td>${hasSym ? `<td>${esc(r.sym || '—')}</td>` : ''}<td>${esc(r.imag ? `${fmt(-r.freq, 2)}i` : fmt(r.freq, 2))}</td>${scale !== 1 ? `<td>${esc(r.imag ? '' : fmt(r.scaled, 1))}</td>` : ''}${fd.ir ? `<td>${esc(fmt(r.ir, 2))}</td>` : ''}${fd.raman ? `<td>${esc(r.raman == null ? '—' : fmt(r.raman, 2))}</td>` : ''}<td>${esc(fmt(r.mu, 3))}</td></tr>`).join('');
     return `<h2>${esc('Titreşim tablosu')}: ${esc(title)}</h2>`
       + `<p class="rp-meta">${esc([fd.label, `${fd.freqs.length} mod`, fd.imaginary ? `${fd.imaginary} sanal` : 'sanal frekans yok', scale !== 1 ? `ölçek ${fmt(scale, 4)}` : '', rec.state && rec.state.id ? `hesap ${rec.state.id}` : ''].filter(Boolean).join(' · '))}</p>`
-      + `<table class="rp-kv"><thead><tr><th>#</th><th>cm⁻¹</th>${scale !== 1 ? '<th>ölçekli</th>' : ''}${fd.ir ? '<th>IR (km/mol)</th>' : ''}${fd.raman ? '<th>Raman (Å⁴/amu)</th>' : ''}<th>μ (amu)</th></tr></thead><tbody>${rows}</tbody></table>`
+      + `<table class="rp-kv"><thead><tr><th>#</th>${hasSym ? '<th>Simetri</th>' : ''}<th>cm⁻¹</th>${scale !== 1 ? '<th>ölçekli</th>' : ''}${fd.ir ? '<th>IR (km/mol)</th>' : ''}${fd.raman ? '<th>Raman (Å⁴/amu)</th>' : ''}<th>μ (amu)</th></tr></thead><tbody>${rows}</tbody></table>`
       + '<p><br></p>';
   }
 

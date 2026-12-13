@@ -230,7 +230,7 @@
     return { text, ext: F.ext, notes };
   }
 
-  const api = { read, write, bondsOf, FORMATS, readMol, readPdb };
+  const api = { read, write, bondsOf, FORMATS, readMol, readPdb, rcov, EL };
   M3D.QmConvert = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof self !== 'undefined' ? self : typeof window !== 'undefined' ? window : globalThis);

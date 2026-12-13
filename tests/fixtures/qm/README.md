@@ -31,3 +31,5 @@ karşılaştırılır. Küresel kapalı kabuk örnekleri için motorun ilkel aç
 ## Diğer dosyalar
 
 `freq_*`, `thermo_fixture.json`, `water-*` vb. MolView'un kendi hesap sürücüsünün çıktılarıdır (F3–F4 testleri).
+
+`sym_modes.json`: H₂O, NH₃, CH₄, BF₃, benzen, SF₆ ve çapraz etan için HF/STO-3G normal modları (simetrik, iyileştirilmemiş geometrilerde; MolView'un kuantum motoruyla hesaplandı). Simetri etiketi testinde mod dağılımları ders kitabı değerleriyle karşılaştırılır.
