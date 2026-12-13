@@ -17,3 +17,6 @@ electron/ai/default-key.json
 __pycache__/
 *.pyc
 _sina/
+
+# örnek kuantum çıktıları (test verisi)
+!tests/fixtures/qm/**/*.log
