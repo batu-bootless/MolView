@@ -1,3 +1,13 @@
+## MolView 0.44.1
+
+**Güncellemede verileriniz korunuyor**
+- Kurulum klasörüne konan klasör ve dosyalar (ör. orada açılmış bir çalışma alanı) artık güncellemede silinmiyor. Eski sürüm kaldırılmadan önce kurulum klasörünün yanına taşınıyor, yeni sürüm kurulunca geri konuyor. Uygulama kaldırılırsa da silinmiyor, kurulum klasörünün yanındaki MolView-kullanici-verileri klasöründe kalıyor.
+- Çalışma alanı ya da model klasörü kurulum klasörünün içindeyse ilk açılışta kurulum klasörünün yanına taşınıyor (aynı sürücüde, anında) ve nereye taşındığı bildiriliyor. Kurulum klasörü artık çalışma, model ya da geçici klasör olarak seçilemiyor, çünkü her güncellemede silinip yeniden yazılıyor.
+- Ayar dosyası yedekli yazılıyor. Güncelleme sırasında yarım kalırsa ayarlar ve çalışma alanı yolu sıfırlanmıyor, yedekten okunuyor.
+- Son açılanlar, rapor şablonları, kullanıcı parçaları, hesap ayarları ve kutu yerleşimi kullanıcı klasörüne de yedekleniyor. Bunlar kaybolursa bir sonraki açılışta yedekten geri geliyor.
+- Güncellemeden önce bekleyen bütün kayıtlar diske yazılıyor. Kurulum programı da uygulamayı zorla kapatmadan önce kendiliğinden kapanmasını birkaç saniye bekliyor.
+- Çalışma alanı boş açılırsa bilinen yerlerde (kurulum klasörünün yanı, sürücü kökü, Belgeler, Masaüstü) önceki MolView çalışma alanları aranıyor. Bulunursa açılması öneriliyor.
+
 ## MolView 0.44.0
 
 **Kutular pencere gibi boyutlandırılıyor**

@@ -29,6 +29,7 @@ const { pathToFileURL } = require('node:url');
 const log = require('electron-log/main');
 const { Workspace, isValidId: validWsId, templateList: wsTemplates, DATA_DIR: WS_DATA_DIR } = require('./workspace');
 const { ActivityLog, projectSaveEvent } = require('./activity');
+const safety = require('./data-safety');
 
 const APP_ROOT = path.join(__dirname, '..');
 const SCHEME = 'molview';
@@ -243,11 +244,12 @@ const SETTINGS_FILE = () => path.join(app.getPath('userData'), 'settings.json');
 let settings = { ...SETTINGS_DEFAULTS };
 
 function loadSettings() {
-  try {
-    const raw = require('node:fs').readFileSync(SETTINGS_FILE(), 'utf8');
-    settings = { ...SETTINGS_DEFAULTS, ...JSON.parse(raw) };
-  } catch {
-    settings = { ...SETTINGS_DEFAULTS };
+  // Asıl dosya bozuksa (yarım yazılmış) .yedek kullanılır: çalışma alanı yolu ve ayarlar sıfırlanmasın
+  const { data, from } = safety.readJsonSafeSync(SETTINGS_FILE());
+  settings = { ...SETTINGS_DEFAULTS, ...(data || {}) };
+  if (from === 'backup') {
+    log.warn('settings.json okunamadı; yedekten (settings.json.yedek) geri yüklendi');
+    try { safety.writeJsonSafeSync(SETTINGS_FILE(), settings); } catch { /* yoksay */ }
   }
   // Test: genişletilmiş kütüphaneyi (3M) yalnızca onu sınayan pakette yükle; diğer E2E paketleri
   // her açılışta 3M yüklemesin (zayıf CI sunucusunda açılış yavaşlamasın). Gerçek uygulama görmez.
@@ -268,13 +270,121 @@ async function saveSettings(patch) {
   next.qmExtArgs = String(next.qmExtArgs || '').replace(/[\r\n]+/g, ' ').slice(0, 500) || '{input}';
   const langChanged = next.language !== settings.language;
   settings = next;
-  await fs.mkdir(path.dirname(SETTINGS_FILE()), { recursive: true });
-  await fs.writeFile(SETTINGS_FILE(), JSON.stringify(settings, null, 2), 'utf8');
+  // Geçici dosyaya yazılıp yerine konur, aynısı .yedek olarak da saklanır (yarım kalan yazım ayarları silmesin)
+  safety.writeJsonSafeSync(SETTINGS_FILE(), settings);
   if (langChanged) {
     Menu.setApplicationMenu(buildMenu());
     if (win) win.webContents.send('menu-bar', menuBarLabels());
   }
   return settings;
+}
+
+/* ---------- Veri güvenliği (bkz. data-safety.js) ---------- */
+// Kurulum klasörü (Windows): güncelleme eski sürümü kaldırırken bu klasörü bütünüyle siler
+const installDir = () => safety.currentInstallDir(app);
+const inInstallDir = (dir) => !!dir && !!installDir() && safety.isInside(dir, installDir());
+const installDirWarning = () => (isEn()
+  ? 'This folder is inside the folder MolView is installed in. That folder is deleted and rewritten on every update, so data there would be lost. Choose another folder.'
+  : 'Bu klasör MolView’in kurulu olduğu klasörün içinde. O klasör her güncellemede silinip yeniden yazılır; içindeki veriler kaybolur. Başka bir klasör seçin.');
+let rescued = null; // açılışta kurulum klasöründen dışarı taşınan klasörler (kullanıcıya bildirilir)
+
+// Ayarlardaki çalışma alanı / model / geçici klasör kurulum klasörünün içindeyse dışarı taşınır
+function rescueDataFromInstallDir() {
+  const inst = installDir();
+  if (!inst) return;
+  const r = safety.rescueFromInstallDir(settings, inst);
+  if (Object.keys(r.patch).length) {
+    settings = { ...settings, ...r.patch };
+    try { safety.writeJsonSafeSync(SETTINGS_FILE(), settings); } catch (e) { log.warn('Ayarlar yazılamadı:', e && e.message); }
+  }
+  for (const m of r.moved) log.warn(`Kurulum klasöründeki veri dışarı taşındı (${m.key}): ${m.from} → ${m.to}`);
+  for (const f of r.failed) log.warn(`Kurulum klasöründeki veri taşınamadı (${f.key}): ${f.from} ${f.error || ''}`);
+  if (r.moved.length || r.failed.length) rescued = r;
+}
+
+function reportRescued() {
+  if (!rescued || !win || process.env.MOLVIEW_TEST) return;
+  const en = isEn();
+  const name = (k) => ({ workspaceDir: en ? 'Workspace' : 'Çalışma alanı', aiModelsDir: en ? 'AI models' : 'Yapay zekâ modelleri' }[k] || k);
+  const lines = [
+    ...rescued.moved.map((m) => `${name(m.key)}: ${m.from} → ${m.to}`),
+    ...rescued.failed.map((f) => `${name(f.key)}: ${f.from} (${en ? 'could not be moved, move it yourself' : 'taşınamadı, lütfen kendiniz taşıyın'})`),
+  ];
+  const anyFailed = rescued.failed.length > 0;
+  rescued = null;
+  dialog.showMessageBox(win, {
+    type: anyFailed ? 'warning' : 'info',
+    title: en ? 'Your data was moved to a safe place' : 'Verileriniz güvenli bir yere taşındı',
+    message: en ? 'These folders were inside the MolView installation folder, which is deleted on every update:' : 'Bu klasörler, her güncellemede silinen MolView kurulum klasörünün içindeydi:',
+    detail: `${lines.join('\n')}\n\n${en ? 'They now live outside the installation folder and are kept across updates.' : 'Artık kurulum klasörünün dışında duruyorlar ve güncellemelerde korunurlar.'}`,
+  }).catch(() => {});
+}
+
+// Arayüz deposunun (localStorage) yedeği: önyükleme betiği (preload) açılışta eksik kayıtları buradan geri yazar
+const STORE_BACKUP_FILE = () => path.join(app.getPath('userData'), 'arayuz-deposu.json');
+ipcMain.on('store:backup-read', (e) => {
+  try { e.returnValue = safety.cleanStore(safety.readJsonSafeSync(STORE_BACKUP_FILE()).data); } catch { e.returnValue = {}; }
+});
+function writeStoreBackup(snap) {
+  const clean = safety.cleanStore(snap);
+  if (!Object.keys(clean).length) return; // boş depo dolu yedeğin üzerine yazılmaz
+  try { safety.writeJsonSafeSync(STORE_BACKUP_FILE(), clean); } catch (err) { log.warn('Arayüz deposu yedeklenemedi:', err && err.message); }
+}
+ipcMain.on('store:backup-write', (e, snap) => {
+  if (!win || win.isDestroyed() || e.sender !== win.webContents) return;
+  writeStoreBackup(snap);
+});
+const STORE_SNAPSHOT_JS = `(() => { const o = {}; try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.startsWith(${JSON.stringify(safety.STORE_PREFIX)})) o[k] = localStorage.getItem(k); } } catch (e) { /* yoksay */ } return o; })()`;
+// Güncellemeden hemen önce: depo yedeklenir ve bekleyen yazımlar diske işlenir
+async function secureStoreNow() {
+  if (win && !win.isDestroyed()) {
+    try {
+      const snap = await Promise.race([win.webContents.executeJavaScript(STORE_SNAPSHOT_JS, false), new Promise((r) => setTimeout(() => r(null), 3000))]);
+      if (snap) writeStoreBackup(snap);
+    } catch { /* yoksay */ }
+  }
+  flushStorage();
+}
+function flushStorage() {
+  try { require('electron').session.defaultSession.flushStorageData(); } catch { /* yoksay */ }
+}
+
+// Çalışma alanı boş açıldıysa (ör. ayarlar sıfırlandıysa) bilinen yerlerde önceki çalışma alanı aranır
+const WS_IGNORED_FILE = () => path.join(app.getPath('userData'), 'sorulmayan-calisma-alanlari.json');
+async function offerPreviousWorkspace() {
+  if (process.env.MOLVIEW_TEST && !process.env.MOLVIEW_FIND_WS) return;
+  if (!win || win.isDestroyed()) return;
+  try {
+    const ws = getWorkspace();
+    if ((await ws.list()).length) return;
+    const ignored = new Set(((safety.readJsonSafeSync(WS_IGNORED_FILE()).data || {}).dirs || []).map((d) => String(d).toLowerCase()));
+    const get = (k) => { try { return app.getPath(k); } catch { return ''; } };
+    const cands = safety.workspaceCandidates({ userData: app.getPath('userData'), installDir: installDir(), documents: get('documents'), desktop: get('desktop') });
+    const found = safety.findWorkspaces(cands, { current: ws.dir, dataDir: WS_DATA_DIR }).filter((w) => !ignored.has(w.dir.toLowerCase()) && !inInstallDir(w.dir));
+    if (!found.length) return;
+    const best = found[0];
+    log.info(`Önceki çalışma alanı bulundu: ${best.dir} (${best.projects} proje)`);
+    const en = isEn();
+    const r = await dialog.showMessageBox(win, {
+      type: 'question',
+      buttons: en ? ['Open this workspace', 'Not now', 'Don’t ask again'] : ['Bu çalışma alanını aç', 'Şimdi değil', 'Bir daha sorma'],
+      defaultId: 0,
+      cancelId: 1,
+      title: en ? 'Previous workspace found' : 'Önceki çalışma alanı bulundu',
+      message: en ? 'Your current workspace is empty, but an earlier MolView workspace was found:' : 'Şu anki çalışma alanınız boş, ama daha önceki bir MolView çalışma alanı bulundu:',
+      detail: `${best.dir}\n${en ? `${best.projects}${best.projects >= 500 ? '+' : ''} projects` : `${best.projects}${best.projects >= 500 ? '+' : ''} proje`}${found.length > 1 ? `\n\n${en ? 'Others' : 'Diğerleri'}:\n${found.slice(1, 4).map((w) => `${w.dir} (${w.projects})`).join('\n')}` : ''}`,
+    });
+    if (r.response === 0) {
+      await saveSettings({ workspaceDir: best.dir });
+      logActivity({ type: 'workspace', action: 'restore', title: best.dir });
+      if (win && !win.isDestroyed()) win.webContents.send('menu', 'workspace');
+    } else if (r.response === 2) {
+      const list = [...ignored, ...found.map((w) => w.dir.toLowerCase())];
+      safety.writeJsonSafeSync(WS_IGNORED_FILE(), { dirs: [...new Set(list)].slice(-50) });
+    }
+  } catch (e) {
+    log.warn('Önceki çalışma alanı aranamadı:', e && e.message);
+  }
 }
 
 /* ---------- Hata bildirimi ve güncelleme ---------- */
@@ -445,6 +555,8 @@ function checkForUpdates(manual) {
         forceClose = true;
         // Yapay zekâ motoru (kurulum klasöründeki node.exe) dosyaları kilitlemesin: kurulumdan önce kapanır
         await ai.shutdown().catch(() => {});
+        // Arayüz deposu yedeklenir ve diske işlenir: kurulum programı uygulamayı zorla kapatsa da veri kaybolmasın
+        await secureStoreNow();
         useUpdateTemp();
         updater.quitAndInstall();
       }
@@ -527,6 +639,8 @@ function createWindow() {
     win.maximize();
     win.show();
     closeSplash();
+    setTimeout(reportRescued, 1500);
+    setTimeout(offerPreviousWorkspace, Number(process.env.MOLVIEW_FIND_WS_MS) || 5000);
   });
   win.on('closed', () => (win = null));
   win.on('close', (e) => {
@@ -845,6 +959,10 @@ ipcMain.handle('workspace:setDir', async () => {
   });
   if (r.canceled || !r.filePaths[0]) return null;
   let dir = r.filePaths[0];
+  if (inInstallDir(dir)) {
+    await dialog.showMessageBox(win, { type: 'warning', title: isEn() ? 'Workspace folder' : 'Çalışma klasörü', message: installDirWarning() });
+    return null;
+  }
   let entries = [];
   try { entries = (await fs.readdir(dir)).filter((n) => !n.startsWith('.')); } catch { entries = []; }
   const isWorkspace = await fs.stat(path.join(dir, WS_DATA_DIR)).then(() => true, () => false);
@@ -959,6 +1077,7 @@ if (process.argv.includes('--mol-denetle')) {
 
   app.whenReady().then(() => {
     loadSettings();
+    rescueDataFromInstallDir();
     log.info(`MolView ${app.getVersion()} başladı · Electron ${process.versions.electron} · ${process.platform} ${os.release()}`);
     nativeTheme.themeSource = 'light'; // menüler ve diyaloglar da açık temada
     protocol.handle(SCHEME, async (req) => {
@@ -995,6 +1114,8 @@ if (process.argv.includes('--mol-denetle')) {
   app.on('window-all-closed', () => {
     if (process.platform !== 'darwin') app.quit();
   });
+  // Arayüz deposunda bekleyen yazımlar kapanışta diske işlenir
+  app.on('before-quit', flushStorage);
   // Süren hesap süreçleri uygulamayla birlikte sonlanır (ayrı süreç grubu kendiliğinden ölmez)
   app.on('will-quit', () => { if (qmJobs && qmJobs.runningCount()) qmJobs.shutdown({ waitMs: 0 }); });
 }

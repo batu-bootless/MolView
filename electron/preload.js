@@ -11,6 +11,42 @@ function subscribe(channel, cb) {
   return () => ipcRenderer.removeListener(channel, handler);
 }
 
+// Arayüz deposunun (localStorage: son açılanlar, rapor şablonları, kullanıcı parçaları, yerleşim…) yedeği.
+// Depo silinir ya da bozulursa (ör. güncelleme sırasında zorla kapanma) eksik kayıtlar açılışta userData'daki
+// yedekten geri yazılır; var olan kayıtlara dokunulmaz. Değişiklikler birkaç saniyede bir ve kapanışta yedeklenir.
+(() => {
+  const PREFIX = 'molview.';
+  let ls = null;
+  try { ls = window.localStorage; } catch { return; }
+  if (!ls) return;
+  try {
+    const saved = ipcRenderer.sendSync('store:backup-read');
+    if (saved && typeof saved === 'object') {
+      for (const k of Object.keys(saved)) {
+        if (!k.startsWith(PREFIX) || typeof saved[k] !== 'string') continue;
+        try { if (ls.getItem(k) == null) ls.setItem(k, saved[k]); } catch { /* depo dolu */ }
+      }
+    }
+  } catch { /* yedek yok */ }
+  let last = '';
+  const push = () => {
+    try {
+      const o = {};
+      for (let i = 0; i < ls.length; i++) {
+        const k = ls.key(i);
+        if (k && k.startsWith(PREFIX)) o[k] = ls.getItem(k);
+      }
+      const text = JSON.stringify(o);
+      if (text === last || text === '{}') return;
+      last = text;
+      ipcRenderer.send('store:backup-write', o);
+    } catch { /* yoksay */ }
+  };
+  setTimeout(push, Number(process.env.MOLVIEW_STORE_BACKUP_MS) || 4000);
+  setInterval(push, Number(process.env.MOLVIEW_STORE_BACKUP_MS) || 15000);
+  window.addEventListener('pagehide', push);
+})();
+
 contextBridge.exposeInMainWorld('desktop', {
   isDesktop: true,
   openFile: () => ipcRenderer.invoke('file:open'),

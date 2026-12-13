@@ -632,6 +632,9 @@ function register({ ipcMain, app, utilityProcess, net, dialog, shell, safeStorag
       if (r.canceled || !r.filePaths[0]) return null;
       dir = r.filePaths[0];
       if (!writableDir(dir)) throw new Error('Bu klasöre yazılamıyor; başka bir klasör seçin.');
+      // Kurulum klasörü her güncellemede silinip yeniden yazılır: modeller oraya konamaz
+      const safety = require('../data-safety');
+      if (safety.isInside(dir, safety.currentInstallDir(app))) throw new Error('Bu klasör MolView’in kurulu olduğu klasörün içinde ve her güncellemede silinir; başka bir klasör seçin.');
     }
     const before = path.resolve(modelsDir());
     await setSettings({ aiModelsDir: dir });

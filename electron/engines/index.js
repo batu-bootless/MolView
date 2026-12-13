@@ -192,6 +192,13 @@ function register({ ipcMain, app, net, dialog, shell, getWin, getSettings, log }
   ipcMain.handle('engines:choose-temp', async () => {
     const r = await dialog.showOpenDialog(getWin(), { properties: ['openDirectory', 'createDirectory'] });
     if (r.canceled || !r.filePaths.length) return null;
+    // Kurulum klasörü her güncellemede silinip yeniden yazılır: geçici klasör oraya konamaz
+    const safety = require('../data-safety');
+    if (safety.isInside(r.filePaths[0], safety.currentInstallDir(app))) {
+      const en = getSettings && getSettings().language === 'en';
+      await dialog.showMessageBox(getWin(), { type: 'warning', message: en ? 'This folder is inside the MolView installation folder, which is deleted on every update. Choose another folder.' : 'Bu klasör MolView’in kurulu olduğu klasörün içinde ve her güncellemede silinir. Başka bir klasör seçin.' });
+      return null;
+    }
     return r.filePaths[0];
   });
 
