@@ -10,13 +10,13 @@ const ROOT = path.join(__dirname, '..', '..');
 const ELECTRON = require(path.join(ROOT, 'node_modules/electron'));
 const IGNORED_CONSOLE = /GL Driver|GPU stall|Autofill|DevTools/;
 
-async function launch({ offline = false, args = [], userData: keep = null, xl = false } = {}) {
+async function launch({ offline = false, args = [], userData: keep = null, xl = false, env: extraEnv = {} } = {}) {
   // Her çalıştırma temiz bir kullanıcı veri klasörüyle başlar (son açılanlar, ayarlar, tek örnek kilidi);
   // userData verilirse o klasör kullanılır ve silinmez (yeniden başlatma testleri)
   // xl=false (varsayılan): genişletilmiş kütüphane (3M) yüklenmez — açılış hızlı, CI'da kaynak dostu.
   // Yalnızca genişletilmiş kütüphaneyi sınayan paket xl:true geçer.
   const userData = keep || fs.mkdtempSync(path.join(os.tmpdir(), 'molview-userdata-'));
-  const env = { ...process.env, MOLVIEW_TEST: '1', MOLVIEW_USER_DATA: userData };
+  const env = { ...process.env, MOLVIEW_TEST: '1', MOLVIEW_USER_DATA: userData, ...extraEnv };
   if (!xl) env.MOLVIEW_NO_XL = '1';
   // Yavaş/yüklü CI makinelerinde Electron bazen başlatmada takılır; geçici başlatma
   // hatalarında bir kez daha denenir ki bütün paket boşuna kırmızıya düşmesin.
@@ -61,7 +61,10 @@ async function waitForTitle(win, text, timeout = 60000) {
 }
 
 async function idle(win) {
-  await win.waitForFunction(() => document.querySelector('#loading').hidden, null, { timeout: 90000 });
+  // #loading HTML'de gizli başlar; betikler (sayfa sonunda) çalışmadan önce de gizli görünür.
+  // Bu yüzden uygulama betiğinin kurulumunu bitirmesi (M3D.calcCtl, app.js'in son adımlarından) de beklenir.
+  await win.waitForFunction(() => document.readyState === 'complete' && window.M3D && M3D.project && M3D.calcCtl &&
+    document.querySelector('#loading').hidden, null, { timeout: 90000 });
 }
 
 async function search(win, query) {

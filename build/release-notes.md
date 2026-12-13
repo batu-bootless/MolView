@@ -1,3 +1,652 @@
+## MolView 0.43.1
+
+**Hesap motorları artık kurulumla birlikte geliyor**
+- Kuantum kimya motor paketi Windows ve Mac kurulum dosyalarının içinde. Ayrıca indirmeye gerek yok: uygulama ilk açıldığında paketi kendiliğinden doğruluyor, çalışma klasörüne açıyor ve kısa bir sınama hesabıyla denetliyor.
+- Bu hazırlık yalnızca ilk açılışta bir kez yapılıyor ve birkaç dakika sürebiliyor; bu sırada Hesap ekranında ve Ayarlar › Hesap motorları'nda ilerleme görünüyor. Hazırlık bitince hesaplar hemen başlatılabiliyor.
+- Hazırlık iki kez başarısız olursa yeniden denenmiyor; paket Ayarlar › Hesap motorları'ndan elle kurulabiliyor ya da onarılabiliyor.
+- Kurulum dosyaları bu nedenle yaklaşık 200–250 MB büyüdü.
+
+## MolView 0.43.0
+
+**Titreşim frekansları**
+- Hesap ekranına iki yeni iş türü: **Frekans** ve **İyileştirme + frekans**. HF ve DFT'de Hessian analitik, öteki yöntemlerde ve örtük çözücülü hesaplarda analitik gradyanların sayısal türeviyle hesaplanıyor.
+- IR yoğunlukları (km/mol) her yöntemde; HF ve DFT'de istenirse Raman aktiviteleri ve depolarizasyon oranları.
+- Frekans durağan olmayan bir geometride hesaplanırsa uyarı çıkıyor.
+
+**Titreşimler sekmesi**
+- Mod tablosu: frekans, IR, Raman, indirgenmiş kütle ve kuvvet sabiti. Satıra tıklayınca ya da ↑/↓ ile mod 3B görünümde canlandırılıyor; genlik, hız ve yer değiştirme okları ayarlanabiliyor.
+- Canlandırma **GIF** ya da **WebM** olarak kaydedilebiliyor; mod tablosu CSV olarak dışa aktarılabiliyor.
+- IR ve Raman spektrumu: Lorentz/Gauss genişletme, yarı yükseklik genişliği, frekans ölçek çarpanı (yöntem ve temel sete göre önerilen değerle). Tepeye tıklayınca ilgili mod canlanıyor.
+- **Deneysel spektrum** üst üste çizilebiliyor: JCAMP-DX (sıkıştırılmış biçimler dahil) ve CSV/TXT dosyaları; virgüllü ondalık ve noktalı virgüllü sütunlar tanınıyor, µm ya da nm eksenli dosyalar cm⁻¹'e çevriliyor.
+
+**Sanal frekans**
+- Sanal frekans bulunursa uyarı kartı çıkıyor. **Moddan it ve yeniden iyileştir** geometriyi sanal mod boyunca ±0,1 Å itip yeni bir iyileştirme + frekans hesabı açıyor.
+
+**Termokimya sekmesi**
+- Sıfır nokta enerjisi, iç enerji, entalpi, entropi, Gibbs serbest enerjisi ve ısı kapasitesi; öteleme, dönme, titreşim ve elektronik katkılarıyla.
+- Sıcaklık, basınç, izotop seçimi (ör. H:2 ile döteryum), frekans ve ZPE ölçek çarpanları, simetri sayısı ve yarı-RRHO düzeltmesi (entropi ve isteğe bağlı entalpi) değiştirilince sonuçlar anında yeniden hesaplanıyor; hesabı yeniden çalıştırmak gerekmiyor. 1 M standart durum dönüşümü de gösteriliyor.
+- **Tepkime termokimyası**: bitmiş hesaplardan girenler ve ürünler seçiliyor (katsayılarla); ΔE, ΔE₀, ΔH ve ΔG hesaplanıyor, denklemin atom ve yük denkliği denetleniyor.
+
+**Örtük çözücü**
+- HF ve DFT için IEF-PCM, C-PCM, SMD ve ddCOSMO; GFN yöntemleri için ALPB ve GBSA; PM7 ailesi için COSMO.
+- 179 çözücü Türkçe adlarıyla ve dielektrik sabitleriyle; listede arama yapılabiliyor. Seçilen yönteme uymayan model önerilen düzeltmeyle bildiriliyor.
+- Çözücülü hesaplarda aynı geometride gaz fazı enerjisi de hesaplanıp çözünme serbest enerjisi gösteriliyor.
+
+**Şablonlar, rapor ve Mol**
+- Yeni şablonlar: İyileştirme + frekans (B3LYP-D3(BJ)/def2-SVP), Çözücüde iyileştirme + frekans (SMD su), Hızlı frekans (GFN2).
+- Rapor › Ekle › Veri blokları: **Termokimya tablosu**, **Titreşim tablosu** ve **Spektrum**; Termokimya ve Titreşimler sekmelerindeki **Rapora ekle** düğmeleri de aynı blokları koyuyor. Bloklar hesap kimliğini taşıyor.
+- Mol artık çözücü ve sıcaklıkla hesap kurabiliyor, bir hesabın IR/Raman spektrumunu açıp en şiddetli tepeleri özetleyebiliyor ve seçilen hesaplardan tepkime enerjilerini (ΔE, ΔH, ΔG) hesaplayabiliyor.
+
+**Orbitaller sekmesi**
+- α ve β orbitalleri için seviye diyagramı: dolu ve boş düzeyler, HOMO/LUMO vurgusu, dejenere düzeylerin gruplanması, HOMO–LUMO aralığı. Bir düzeye tıklayınca orbital 3B görünümde artı ve eksi fazlı eş-yüzeyiyle çiziliyor.
+- Her orbitalin en büyük atom katkıları (s/p/d karakteriyle) listeleniyor.
+
+**Yüzeyler sekmesi**
+- Orbital, elektron yoğunluğu, spin yoğunluğu ve elektrostatik potansiyel (ESP) hacim verileri; ızgara kaba, orta ya da ince. Bitmiş bir hesaptan istenen yüzey birkaç saniyede üretiliyor, hesabı yeniden çalıştırmak gerekmiyor.
+- Eş-değer, katı/saydam/tel kafes görünüm, saydamlık ve faz renkleri ayarlanabiliyor.
+- **ESP haritalı yoğunluk yüzeyi** renk çubuğuyla (kcal/mol), ölçek sınırları ayarlanabiliyor.
+- Hacim verisi aritmetiği: fark, toplam ve ölçekleme (ör. HOMO − LUMO ya da iki hesabın yoğunluk farkı).
+- **2B kontur kesiti**: üç atomdan ya da bir eksenden geçen düzlem, kayma ve düzey sayısı; PNG ya da SVG olarak kaydediliyor.
+
+**Yükler ve bağlar sekmesi**
+- Atom yükleri: Mulliken, Löwdin, Hirshfeld, CM5, doğal nüfus analizi (NPA), içsel atom orbitalleri (IAO), Merz–Kollman (MK), CHelpG ve RESP; ESP uydurmalarında uydurma kalitesi ve uydurulan dipol.
+- Bağ dereceleri: Mayer ve Wiberg. İçsel bağ orbitalleriyle bağ, yalın çift ve π orbitali listesi.
+- Yükler sahnede etiket ve renk ölçeğiyle gösteriliyor; hidrojen bağları (D–H···A uzaklık ve açısıyla) listelenip sahnede işaretlenebiliyor. Yük ve bağ tabloları CSV olarak dışa aktarılabiliyor.
+
+**Elektrik sekmesi ve yeni iş türleri**
+- Dipol, kuadrupol ve oktupol momentleri; dipol oku sahnede.
+- **Kutuplanabilirlik**: statik ve istenen dalga boylarında dinamik α (asal değerler, ortalama ve anizotropi), statik birinci hiperkutuplanabilirlik β.
+- **Kararlılık analizi**: SCF çözümünün iç ve dış kararlılığı denetleniyor; kararsızsa kararlı çözüme geçiliyor, gerekirse kısıtlı referanstan kısıtsız referansa.
+- Sabit dış elektrik alanı; moleküler hacim (0,001 au yoğunluk yüzeyi, hata payıyla); kavramsal DFT tanımlayıcıları (dikey iyonlaşma enerjisi ve elektron ilgisi, kimyasal potansiyel, sertlik, elektrofilisite, yoğunlaştırılmış Fukui fonksiyonları).
+- Açık kabuklu hesaplarda ⟨S²⟩, beklenen değeri ve spin kirlenmesi uyarısı.
+
+**Rapor ve Mol**
+- Rapor › Ekle › Veri blokları: **Orbital görüntüsü** (sahnedeki orbital yüzeyinin görüntüsüyle) ve **Yük tablosu**.
+- Mol bir hesabın orbitalini (ör. HOMO−1, LUMO+2, beta HOMO) Hesap ekranında gösterip enerjisini ve atom katkılarını özetleyebiliyor; hesap kurarken yük yöntemlerini, kutuplanabilirlik ve kararlılık işlerini ve hacim verisi üretimini seçebiliyor.
+
+**Harici dosyalarla birlikte çalışma**
+- Hesap ekranında **İçe aktar…**: harici kuantum programı çıktısı (.log/.out), biçimlendirilmiş ara dosya (.fchk), orbital dosyası (.molden), dalga fonksiyonu dosyası (.wfn), hacim verisi (.cube), diğer kuantum programı çıktısı ve çok kareli xyz yörüngesi. İçe aktarılan hesap kendi hesaplarımız gibi gösteriliyor ve **İçe aktarıldı** rozeti taşıyor: özet, iyileştirme adımları, titreşimler ve spektrumlar, termokimya, orbitaller, yükler, uyarılmış durumlar ve günlük. Orbital ve yoğunluk yüzeyleri dosyadaki dalga fonksiyonundan bilgisayarın kendisinde üretiliyor; motor paketi gerekmiyor.
+- Harici kuantum programı girdisi (.gjf/.com) kurulum paneline yükleniyor: yöntem, temel set, iş türü, çözücü, yük, çokluk, Kartezyen ya da Z-matris geometri. Karşılığı olmayan anahtar sözcükler tek tek bildiriliyor.
+- **Dışa aktar…** (sonuç başlığında): harici program girdisi (Kartezyen ya da Z-matrisli), biçimlendirilmiş ara dosya (enerji, yükler, dipol ve varsa kuvvet sabitleriyle), orbital dosyası, dalga fonksiyonu dosyası, hacim verileri ve son geometri ya da yörünge (xyz). Kaydetmeden önce önizleme ve kopyalama; her dışa aktarma işlem geçmişine yazılıyor.
+- **Girdiyi gör** penceresinde yeni **Harici program girdisi** sekmesi: kurulumdaki hesabın eşdeğer girdi dosyası.
+- **Biçim dönüştürücü** (Dosya menüsü ve Hesap ekranı): xyz, Z-matris, mol/sdf (V2000 ve V3000), pdb, harici program girdisi ve çıktısı arasında dönüştürme; yük ve çokluk korunuyor, bağlar kovalent yarıçaplardan kuruluyor. Okunan yapı tek tıkla kuruluma alınabiliyor.
+
+**Harici kuantum programı**
+- Ayarlar › Hesap motorları'nda kendi kuantum programınızın yolu ve komut kalıbı (ör. `{input}`) tanımlanabiliyor. "Harici program" ile başlatılan hesapta girdi dosyası yazılıyor, program çalıştırılıyor, çıktının son satırları günlükte izleniyor, iş bitince çıktı ayrıştırılıp sonuç ekranında gösteriliyor. İptal ve işlem geçmişi öteki hesaplardaki gibi çalışıyor.
+- Mol bir hesabı istenen biçimde dışa aktarabiliyor.
+
+**3B kurucu (Düzenle kartı)**
+- 3B sahnede **Düzenle kipi**: sahnede en çok dört atom seçilerek atom ekleme (uygun geometride), öğe değiştirme, silme, bağ derecesi (tek, ikili, üçlü, bağı kaldır), hidrojen ekleme ve silme. Sık kullanılan öğeler ve tam periyodik tablo.
+- **Parça kütüphanesi**: 130'u aşkın hazır parça (fonksiyonel gruplar, halkalar, amino asitler, nükleozitler, ligandlar, çözücüler); seçili atoma çakışmasız ve doğru yönde bağlanıyor. Seçili hidrojenden kendi parçanızı kaydedebiliyorsunuz.
+- **İç koordinatlar**: iki, üç ya da dört atom seçildiğinde uzaklık, açı ve dihedral okunup değiştirilebiliyor; yalnızca son seçilen atomun tarafı hareket ediyor.
+- **Koordinat tabloları**: Kartezyen, Z-matris (değişkenli) ve bağlantı tablosu düzenlenip uygulanabiliyor.
+- Kuvvet alanıyla yerinde **temizleme** (MMFF94s+, enerji değişimi gösteriliyor), **ayna görüntüsü** (enantiyomer), sahnede **R/S ve E/Z etiketleri**.
+- **Açık çözücü**: molekülün çevresine istenen sayıda çözücü molekülü çakışmasız yerleştiriliyor.
+- Protein yapı dosyalarında **kalıntı adı** değiştirme.
+- Geri al / yinele (Ctrl+Z, Ctrl+Y); düzenlenen yapı projeye kaydediliyor.
+
+**Simetri**
+- **Nokta grubu** tespiti (C1'den Ih'ye, doğrusal moleküller dahil), üç tolerans düzeyi, işlem sayısı ve en büyük sapma.
+- **Simetrileştirme**: yapı bulunan nokta grubuna tam olarak oturtuluyor.
+- Titreşim tablosunda modların **simetri etiketleri** (indirgenemez gösterimler) ve termokimyada simetri sayısı.
+
+**Tepkime yolları ve dinamik**
+- **Kısıtlı iyileştirme**: 3B görüntüde atomlara tıklayarak atom, uzaklık, açı ya da dihedral dondurma; istenirse hedef değere getirme.
+- **Tarama**: bir ya da iki koordinatın rijit ya da gevşek taraması; 1B enerji eğrisi, 2B ısı haritası (PNG/CSV), noktaya tıklayınca geometri ve tepeden geçiş durumu araması.
+- **Geçiş durumu**: Hessian ile eyer noktası araması ve kendiliğinden frekans; tam olarak bir sanal frekans denetimi.
+- **İki uçtan geçiş durumu**: girdi ile ürün (isteğe bağlı geçiş durumu tahminiyle üç uçlu) arasında tırmanan görüntülü elastik bant, en yüksek görüntüden inceltme.
+- **Tepkime yolu (IRC)**: iki yöne en dik iniş, uçların iyileştirilmesi, ileri/geri engel ve yol boyunca yansıtılmış frekanslar.
+- **Engelli dönücü**: dihedral taramasından Pitzer–Gwinn düzeltmesi (ΔH, ΔS, ΔG, ΔCv).
+- **Moleküler dinamik**: hız Verlet; termostatsız, Berendsen ya da stokastik yeniden ölçekleme; sıcaklık, enerji ve RMSD grafikleri, yörünge oynatıcı.
+- **Tepkime enerji diyagramı**: bitmiş hesaplardan girenler, geçiş durumları ve ürünler; ΔE/ΔE₀/ΔH/ΔG, SVG/PNG kaydetme ve rapora ekleme.
+
+**Uyarılmış durumlar ve elektronik spektroskopi**
+- Yeni iş türü **Uyarılmış durumlar**: TDDFT ve TDA (Hartree–Fock ile TDHF ve CIS), tekli, üçlü ya da ikisi birden, en çok 50 durum; küçük moleküllerde yüksek doğruluklu EOM-CCSD, ADC(2) ve ADC(3). Açık kabukta durumlar kısıtsız hesaplanıyor.
+- Çözücüde dikey uyarılmalar dengesiz çözmeyle (yalnız optik dielektrik yanıt) veriliyor.
+- **UV-Vis spektrumu** (osilatör şiddetlerinden molar soğurma katsayısı) ve **ECD spektrumu** (hız ve uzunluk ayarında rotasyonel şiddetler); dalga boyu ya da enerji ekseni, çizgi genişliği, deneysel spektrumla üst üste çizim, PNG/SVG/CSV kaydetme.
+- **Durum tablosu**: enerji, dalga boyu, osilatör ve rotasyonel şiddet, baskın orbital geçişleri (H → L biçiminde, yüzdeleriyle); spektrumdaki çizgiye tıklayınca durum seçiliyor.
+- **Doğal geçiş orbitalleri** (delik ve parçacık yüzeyleri), **fark yoğunluğu** (Δρ) ve **geçiş yoğunluğu** sahnede tek tıkla gösteriliyor; eş-değer ayarlanabiliyor.
+- **Uyarılmış durum iyileştirmesi**: durum her adımda örtüşmeyle izleniyor; sonuçta dikey emisyon, Stokes kayması ve adyabatik uyarılma enerjisi.
+- **Konik kesişim**: iki durum arasında en düşük enerjili kesişim araması.
+- Hazır şablonlar: UV-Vis spektrumu (çözücülü), ECD spektrumu, floresan.
+
+## MolView 0.42.0
+
+**Yeni Hesap ekranı**
+- Üst çubuktaki görünüm düğmelerine **Hesap** eklendi (kısayol **Ctrl+5**). Açık molekül kendiliğinden alınıyor; molekül kartındaki **Hesap ekranında aç** da aynı yere götürüyor.
+- **Tek nokta enerji** ve **Geometri iyileştirme**; yöntemler: GFN-FF, GFN2, GFN1, PM7, PM6, PM6-D3H4, AM1, PM3, RM1, Hartree–Fock ve DFT (25 fonksiyonel, istenirse herhangi bir fonksiyonel adı).
+- 25 temel set (STO-3G'den def2-QZVP'ye, aug-cc-pVTZ dahil); ağır elementlerde def2 ailesi çekirdek potansiyelini kendiliğinden ekliyor. Dispersiyon: D3(0), D3(BJ), D4.
+- Başlatmadan önce denetim: yük ve çokluk uyumu, temel setin her elementi kapsayıp kapsamadığı, yöntem için boyut sınırları. Sorun varsa **Başlat** kapalı kalıyor ve nedeni altında yazıyor; çoğu sorun için tek tıkla düzeltme düğmesi var.
+- Tahmini süre, bellek ve temel fonksiyon sayısı kurulum değiştikçe güncelleniyor.
+- **Gelişmiş** bölümü: SCF ve iyileştirme yakınsama ölçütleri, en çok döngü, seviye kaydırma, ikinci derece SCF, DFT ızgarası, yoğunluk uydurma, ilk tahmin, referans (R/U/RO), iş parçacığı ve bellek.
+- **Girdiyi gör**: hesabın okunur özeti, gönderilmeden önce.
+
+**Canlı izleme ve sonuçlar**
+- Hesap sürerken döngü, enerji ve SCF ilerlemesi canlı görünüyor; iyileştirmede geometri 3B görünümde adım adım değişiyor.
+- **Özet**: toplam enerji (Eₕ, kcal/mol, kJ/mol, eV), HOMO, LUMO, aralık, dipol momenti, uyarılar ve hesap bilgileri.
+- **Adımlar**: enerji grafiği (noktaya tıklayınca o geometri), SCF grafiği ve yakınsama ölçütleri tablosu. Grafikler PNG, SVG ve CSV olarak kaydedilebiliyor.
+- Kare oynatıcı: önceki / sonraki / oynat, hız ve döngü (Boşluk ve ←/→ tuşlarıyla da).
+- **Günlük**: hesabın canlı günlüğü ve iş özeti.
+- **Sahneye al** iyileşmiş yapıyı ana 3B sahneye ekliyor; **Projeye kaydet** hesabı proje dosyasına yazıyor; **Rapora ekle** hesap özetini rapora blok olarak koyuyor (Rapor › Ekle › **Hesap özeti** de var).
+
+**İş kuyruğu**
+- Hesaplar sıraya giriyor; aynı anda çalışacak hesap sayısı Ayarlar'dan seçiliyor. Sıradaki iş yukarı/aşağı taşınabiliyor.
+- **İptal** hesabı hemen durduruyor, dosyalar korunuyor. **Sürdür** yarıda kalan ya da iptal edilen iyileştirmeyi son geometriden devam ettiriyor.
+- Uygulama hesap sürerken kapanırsa iş kaybolmuyor; açılışta "yarıda kaldı" olarak görünüyor ve sürdürülebiliyor.
+- Aynı molekül ve ayarla ikinci kez başlatınca uyarı çıkıyor; istenirse yine de başlatılabiliyor.
+- Hata olursa Türkçe açıklama ve önerilen çözümler gösteriliyor.
+
+**Şablonlar**
+- Hazır şablonlar: Hızlı ön iyileştirme, Standart iyileştirme, Doğru tek nokta enerji, Oluşum ısısı, Büyük yapı ön temizliği.
+- Kendi kurulumunuzu şablon olarak kaydedip silebilirsiniz.
+
+**Çalışma Alanı ve geçmiş**
+- Çalışma Alanı'nda yeni **Hesaplar** sekmesi: arama, durum / yöntem / tarih süzgeçleri, toplu silme; tıklayınca hesap Hesap ekranında açılıyor.
+- Hesap gönderme, bitiş, hata ve iptal İşlem geçmişine yazılıyor.
+
+**Mol ile hesap**
+- Mol'e "su molekülünü B3LYP/def2-SVP ile iyileştir" gibi bir istekle hesap kurdurabilirsiniz; Mol kurulumu doldurur ve başlatmadan önce onayınızı ister. Süren hesapları ve sonuçları da özetleyebilir.
+
+## MolView 0.41.0
+
+**Hesap motorları**
+- **Ayarlar › Hesap motorları** bölümünden kuantum kimya hesap motorlarını tek tıkla kurabilirsiniz. Paket Windows, Mac (Apple işlemcili ve Intel) ve Linux için hazır; indirme yaklaşık 180–230 MB, kurulu boyut yaklaşık 1 GB.
+- Kurulum sırasında ilerleme, hız ve kalan süre görünüyor; **Durdur** ile kesilen indirme sonra kaldığı yerden sürüyor.
+- İndirilen paket doğrulanıyor ve kurulum bittiğinde motorlar kısa bir deneme hesabıyla sınanıyor. Yarım kalan kurulum hiçbir zaman "hazır" görünmüyor.
+- Hesaplar tamamen bu bilgisayarda çalışıyor; hiçbir veri internete gönderilmiyor.
+- İnternete bağlı olmayan bilgisayarlar için **Paket dosyasından kur…**: paket dosyasını başka bir bilgisayardan getirip doğrudan kurabilirsiniz.
+- Hesaplarda kullanılacak iş parçacığı sayısı, bellek sınırı, aynı anda çalışacak hesap sayısı ve geçici dosya klasörü aynı bölümden ayarlanıyor.
+- **Kaldır** motorları diskten siliyor; hesap sonuçlarınız yerinde kalıyor.
+
+**Mac'te de "Geometriyi iyileştir"**
+- Hesap motorları kuruluysa molekül kartındaki **Geometriyi iyileştir** Mac'te de çalışıyor.
+
+## MolView 0.40.1
+
+**Mac'te menüler pencerenin sol üstünde**
+- Mac sürümünde **Dosya**, **Düzen**, **Görünüm** ve **Yardım** menüleri artık Windows'taki gibi pencerenin sol üstünde yan yana duruyor. Bir menü adına tıklayınca o menü hemen altında açılıyor.
+- Menü adları arasında ok tuşlarıyla gezebilir, **Enter** ya da **Aşağı ok** ile menüyü açabilirsiniz.
+- Aynı menüler ekranın en üstündeki Mac menü çubuğunda da yerinde duruyor; kısayollar (⌘S, ⌘O, ⌘1…) değişmedi.
+- Arayüz dili İngilizceye geçince menü adları da çevriliyor.
+
+**Düzeltme**
+- Mol modeli indirilirken **Durdur** indirmenin ilk anında basılırsa bazen dakikalarca etki etmiyordu; artık her zaman hemen duruyor.
+
+## MolView 0.40.0
+
+**Rapor ve Protokol üst çubukta**
+- **Rapor** ve **Protokol** düğmeleri artık üst çubukta, **Çalışma Alanı** düğmesinin hemen yanında.
+- Açık ekranın düğmesine yeniden basınca çalıştığınız görünüme (3B, çizim, tablo…) geri dönüyorsunuz.
+
+**Çalışma Alanı: her şey tek yerde**
+- Çalışma Alanı penceresinin üstünde dört sekme var: **Projeler**, **Raporlar**, **Protokoller**, **Geçmiş**. Sekme adlarının yanında kaç kayıt olduğu yazıyor.
+- **Raporlar:** Bütün projelerin raporları proje kartları gibi tek listede. Her kartta rapor adı, durumu, revizyonu, bağlı olduğu proje ve klasör görünüyor. Ada, projeye ya da belge numarasına göre arayabilir, duruma göre süzebilirsiniz. **Aç** projeyi açıp doğrudan o raporu düzenleyicide gösteriyor; **Projeyi aç** projenin rapor sayfasına gidiyor.
+- **Protokoller:** Protokoller kategori, adım ilerlemesi ve durumuyla (Hazır, Sürüyor, Tamamlandı) listeleniyor. Karttan protokole geçebilir ya da **Yeni protokol** ile boş bir protokol açabilirsiniz.
+
+**İşlem geçmişi ve etkinlik takvimi**
+- **Geçmiş** sekmesi uygulamada yaptığınız işlemleri tarih ve saatleriyle gösteriyor:
+  - projeler ve klasörler (oluşturma, kaydetme, açma, taşıma, silme…),
+  - raporlar (oluşturma, durum değişikliği, sürüm geri yükleme, belge ekleme),
+  - protokoller (başlatma, tamamlama, rapora aktarma, Mol değişiklikleri),
+  - açılan moleküller ve dosyalar, kenetlenme ve tablo işlemleri,
+  - dışa aktarılan dosyalar ve Mol'e sorulan sorular.
+- Üstte yılın **etkinlik takvimi** var. Her kare bir gün; renk koyulaştıkça o gün daha çok işlem yapılmış. Bir güne tıklayınca yalnızca o günün işlemleri listeleniyor.
+- Takvimin yanında **Bugün**, **Bu hafta**, **Kesintisiz seri** ve **En yoğun gün** özetleri görünüyor. Birden fazla yılın kaydı varsa yıl seçilebiliyor.
+- Liste günlere göre gruplanıyor. Türe göre (Projeler, Raporlar, Protokoller, Moleküller, Dışa aktarma, Mol) süzebilir ve metinle arayabilirsiniz.
+- Bir işleme tıklayınca ilgili yere gidiyorsunuz: projeyi, raporu ya da protokolü açıyor, molekülü yeniden yüklüyor.
+- Bir proje açıkken yapılan rapor, protokol ve molekül işlemleri o projeye bağlanıyor.
+- Kayıtlar çalışma klasörünüzde saklanıyor (`.molview-data/activity`, aylık dosyalar) ve bilgisayarınızdan dışarı çıkmıyor. Ayarlarda kullanıcı adınız yazılıysa her işlemin yanında kimin yaptığı görünüyor.
+
+**Düzeltme**
+- Ayarlarda çalışma klasörü olarak içi dolu bir klasör seçildiğinde "alt klasör oluştur / bu klasörü kullan" sorusu yerine hata çıkıyordu; düzeltildi.
+
+## MolView 0.39.0
+
+**Mac sürümü**
+- MolView artık Mac'te de çalışıyor. Bu sayfada Mac için iki kurulum dosyası var:
+  - **MolView-0.39.0-mac-arm64.dmg**: Apple işlemcili Mac'ler (M1, M2, M3, M4…).
+  - **MolView-0.39.0-mac-x64.dmg**: Intel işlemcili Mac'ler.
+  - Hangisinin size uygun olduğunu Apple menüsü › **Bu Mac Hakkında** penceresindeki "Yonga" ya da "İşlemci" satırından görebilirsiniz.
+- **Kurulum:** .dmg dosyasını açın, MolView'i **Uygulamalar** klasörüne sürükleyin.
+- **İlk açılış:** Uygulama henüz Apple onaylı bir geliştirici imzası taşımıyor, bu yüzden Mac ilk açılışta uyarı veriyor. Bu ayarı bir kez yapmanız yeterli:
+  - Uyarıyı kapatın.
+  - **Sistem Ayarları › Gizlilik ve Güvenlik** bölümünün altındaki **Yine de Aç** düğmesine basın ve onaylayın.
+  - "MolView hasarlı" uyarısı çıkarsa Terminal'de şu komutu bir kez çalıştırın: `xattr -cr /Applications/MolView.app`
+- **Güncellemeler:** Yeni sürüm çıkınca MolView haber veriyor; **İndir** düğmesi sürüm sayfasını açıyor. Yeni .dmg dosyasındaki MolView'i eskisinin üzerine sürüklemeniz yeterli. Projeleriniz ve ayarlarınız korunuyor.
+- **Mac'te olmayan özellik:** kuantum hesap (geometri iyileştirme) şimdilik yalnızca Windows'ta var. Mol dahil diğer bütün özellikler Mac'te de çalışıyor.
+
+**Windows**
+- Kurulum dosyası küçüldü. Yapay zekâ motorunun çalışma ortamı pakete iki kez giriyordu; artık bir kez giriyor.
+
+## MolView 0.38.1
+
+**Mol ile protokol artık sohbet penceresinde**
+- Protokol yazdırma ayrı bir kutuda değil, doğrudan Mol sohbetinde yapılıyor.
+- Protokoller listesindeki **Mol ile protokol yaz** düğmesi Mol penceresini açıyor ve sohbet kutusuna "Şu iş için adım adım protokol yaz: " yazıyor. İşi tamamlayıp Enter'a basmanız yeterli.
+- Elinizdeki prosedür metnini de sohbete yapıştırabilirsiniz. Mol metne sadık kalarak adımlara ayırıyor, metinde olmayan adım eklemiyor.
+- Mol menüsündeki **Miktarları ölçekle** ve **Bu protokol hakkında sor** da sohbet kutusuna başlangıç metnini yazıyor; hedefi ya da soruyu orada tamamlıyorsunuz.
+- Güvenlik denetimi, eksikleri tamamlama, çeviri, kayıt değerlendirmesi ve **Bu adımı Mol'e sor** eskisi gibi doğrudan sohbete gidiyor.
+
+## MolView 0.38.0
+
+**Protokollerde Mol**
+- **Mol ile protokol yaz:** Protokoller listesindeki yeni düğmeyle bir kutu açılıyor. İki yolu var:
+  - Kısa bir tarif yazın (ör. "250 mL 0,5 M NaCl çözeltisi hazırla"). Mol miktarları hesaplıyor, kimyasalların tehlikelerine bakıyor ve süreli, uyarılı bir protokol yazıyor.
+  - Elinizdeki prosedür metnini (makale, SOP, eski protokol) yapıştırın. Mol metni adımlara ayırıyor; bekleme sürelerini zamanlayıcıya, tehlikeleri dikkat notuna çeviriyor. Metinde olmayan adım eklemiyor.
+- **Mol menüsü:** açık protokolün araç çubuğunda yeni bir menü var.
+  - **Güvenlik denetimi:** maddelerin tehlikeleri ve birlikte kullanım uyumsuzlukları denetleniyor; eksik uyarılar ilgili adımlara ekleniyor.
+  - **Miktarları ölçekle:** hedef yazılıyor (ör. "500 mL", "2 katı"); bütün miktarlar yeniden hesaplanıyor.
+  - **Eksikleri tamamla:** eksik adımlar (kalibrasyon, kör deneme, temizlik, atık, etiketleme), belirsiz miktar ve koşullar düzeltiliyor.
+  - **İngilizce kopya:** protokolün çevirisi yeni bir protokol olarak kaydediliyor.
+  - **Uygulama kaydını değerlendir:** adım süreleri planlananla karşılaştırılıyor, gözlemler yorumlanıyor ve rapor için değerlendirme taslağı yazılıyor.
+  - **Bu protokol hakkında sor:** Mol protokolü okuyup soruyu yanıtlıyor.
+- **Bu adımı Mol'e sor:** çalışırken sıradaki adımın altındaki düğme. Mol o adımda nelere dikkat edileceğini, sık yapılan hataları ve doğru gittiğinin nasıl kontrol edileceğini kısaca anlatıyor.
+
+**Geri alınabilir değişiklikler**
+- Mol bir protokolü değiştirince üstte bir bilgi şeridi çıkıyor: ne değiştiği yazıyor ("2 adım değişti, 1 eklendi"), değişen adımlar ve uyarılar mor kenarla gösteriliyor.
+- **Geri al** ile protokol tek tıkla önceki hâline dönüyor. **Tamam** ile değişiklik kalıyor.
+- Yarım kalan çalıştırmada tamamlanan adımlar, Mol düzenlese de tamamlanmış olarak kalıyor.
+
+**Mol'ün yeni protokol araçları**
+- Var olan protokolü düzenleme: adım, miktar, süre ve malzeme değişikliği.
+- Adımlara güvenlik uyarısı ekleme. Aynı uyarı ikinci kez eklenmiyor.
+- Uygulama kaydını okuma: başlangıç ve bitiş, her adımda geçen ve planlanan süre, gözlemler, belirgin sapmalar.
+- Mol açık protokolü ve sıradaki adımı biliyor; soru sorarken protokol adını yazmak gerekmiyor.
+- Protokol ekranındaki öneri düğmeleri açık protokole göre değişiyor: güvenlik denetimi ve ölçekleme ya da bitmiş çalıştırmanın değerlendirmesi.
+
+**Düzeltme**
+- Protokol araç çubuğu dar pencerede iki satıra inince **Dışa aktar** menüsü kenarda kesiliyordu. Düğmeler artık sağa yaslı kalıyor.
+
+## MolView 0.37.0
+
+**Yeni: Protokoller ekranı**
+- Görünüm düğmelerine **Protokol** eklendi. Laboratuvar işlemleri burada adım adım yazılıyor, saklanıyor ve çalıştırılıyor.
+- **10 hazır protokol** ile geliyor: katıdan çözelti hazırlama, stoktan seyreltme, asit-baz titrasyonu, yeniden kristallendirme, sıvı-sıvı ekstraksiyon, ince tabaka kromatografisi, geri soğutucuda kaynatma, besiyeri hazırlama ve otoklav, pH metre kalibrasyonu, kimyasal dökülmeye müdahale. Hepsi düzenlenebiliyor; silinenler "Hazır protokoller" ile geri getirilebiliyor.
+- Sol listede arama ve kategori süzgeci var. Her satırda adım sayısı, yarım kalan çalıştırmanın ilerlemesi ve "çalışıyor" bilgisi görünüyor.
+
+**Adım adım çalıştırma**
+- **Çalıştır** ile saat başlıyor; sıradaki adım **Şimdi** etiketiyle öne çıkıyor ve **Adımı tamamla** ile ilerleniyor. Tamamlanan adımlar saatiyle birlikte katlanıyor. Saat duraklatılabiliyor, duraklamalar süreye eklenmiyor.
+- Her adıma **gözlem** yazılabiliyor (Enter ile). Gözlemler ve tamamlanma saatleri kayda geçiyor.
+- Yarım kalan çalıştırma uygulama kapansa da korunuyor; açınca kaldığı yerden devam ediliyor.
+- **Zamanlayıcılar:** süreli adımlarda zamanlayıcı başlatılıp duraklatılabiliyor. Başka bir ekrana geçince sağ altta kalan süreyi gösteren küçük bir gösterge çıkıyor; tıklanınca protokole dönülüyor. Süre dolunca sesli uyarı ve bildirim veriliyor, **Sustur** ile susturuluyor.
+
+**Tezgâh modu**
+- Eldivenle, uzaktan okunacak biçimde tam ekran çalışma: tek adım, büyük yazı, büyük düğmeler.
+- Klavye kısayolları: **Enter / Boşluk** adımı tamamlar, **←** geri alır, **T** zamanlayıcıyı başlatır, **N** gözlem kutusuna geçer, **R** adımı sesli okur, **Esc** çıkar.
+- **Sesli oku** açıkken her adım (dikkat notları ve süresiyle birlikte) okunuyor. Bilgisayarda Türkçe ses yoksa nasıl ekleneceği gösteriliyor.
+
+**Düzenleme**
+- Protokol adı, amacı, kategorisi ve malzeme listesi düzenleniyor. Adımlar taşınabiliyor, çoğaltılabiliyor, silinebiliyor ve **bölümlere** (ör. Hazırlık, Ölçüm) ayrılabiliyor.
+- Adımlara blok eklenebiliyor: **zamanlayıcı, kronometre, yapılacak iş, not, dikkat, tablo, madde** (3B açma ve güvenlik kartına tek tıkla geçiş) ve **uygulama bağlantısı** (hesaplayıcılar, güvenlik kartı, karışım sınıflandırması, tablo, raporlar, çizim tahtası).
+
+**Çıktılar**
+- **PDF:** şirket adı, hazırlayan, malzemeler, adımlar ve imza satırlarıyla yazdırılabilir protokol.
+- **Uygulama kaydını rapora aktar:** başlangıç-bitiş saati, çalışma süresi, uygulayan, her adımın tamamlanma saati ve gözlemleriyle bir kayıt projenin **Raporlar** bölümüne ekleniyor; orada düzenlenip PDF/Word alınabiliyor.
+- Metni kopyalama ve **.molprotokol** paylaşım dosyası; başka bir bilgisayarda **İçe aktar…** ile açılıyor.
+
+**Mol ile protokol**
+- "0,1 M NaOH çözeltisi hazırlamak için protokol yaz" denince Mol adımları, süreleri ve dikkat notlarıyla bir protokol yazıp Protokoller ekranında açıyor.
+- Mol kayıtlı protokolleri listeleyip okuyabiliyor, istenen protokolü açıp çalıştırmayı başlatabiliyor. Protokol menüsündeki "Mol'e sor" ile açık protokol güvenlik ve eksik adımlar açısından gözden geçirtilebiliyor.
+
+**Düzeltme**
+- Sahnenin içinde herhangi bir yere tıklamak açık görünümü (çizim, kenetlenme, rapor) gereksiz yere yeniden hazırlıyordu; giderildi.
+
+## MolView 0.36.0
+
+**Raporda Mol**
+- Rapor düzenleyicinin şeridinde yeni bir **Mol** sekmesi var. Metin seçip (ya da imleci bir paragrafa koyup) **Düzelt, Kısalt, Genişlet, Resmîleştir, Özetle** düğmelerine basınca Mol önerisini yazmaya başlıyor; yazdıkça önerinin oluştuğu görülüyor.
+- Öneri hazır olunca **Değiştir** (seçimin yerine koyar), **Altına ekle** ya da **Kopyala** seçilebiliyor. İstenirse yazma işlemi **Durdur** ile kesiliyor. "Değiştir" ile yapılan değişiklik geri al (Ctrl+Z) ile geri alınabiliyor.
+- **Çeviri:** seçili metin tek tıkla İngilizceye ya da Türkçeye çevriliyor; kimya ve mevzuat terimleri doğru karşılıklarıyla kullanılıyor.
+- **Alanları doldur:** şablondan açılan raporlardaki köşeli parantezli alanlar ([…]) ve bilgi tablolarındaki boş hücreler, açık yapı, özellikler, güvenlik bilgisi ve proje bilgilerinden doldurulabiliyor. Mol emin olmadığı alanı boş bırakıyor ve hangilerinin kaldığını söylüyor. İncelemedeki ya da onaylı raporlar değiştirilmiyor.
+- Mol penceresindeki yeni **Sohbeti rapora aktar** düğmesi bütün soru-yanıtları tarihli bir "çalışma notu" olarak rapora ekliyor.
+
+**Çok adımlı görevler**
+- Mol artık "Bu moleküle benzeyen 5 maddeyi bul, güvenlik özetlerini karşılaştır ve rapor taslağı yaz" gibi istekleri adım adım, her adımın sonucunu bir sonrakinde kullanarak yapıyor ve sonunda yapılanları özetliyor.
+- **Toplu güvenlik özeti:** 30 maddeye kadar uyarı kelimesi, tehlike işaretleri, H kodları, SVHC / Ek XVII / KMÜT durumu ve UN numarası tek tabloda veriliyor. Kaydı bulunmayan maddeler ayrıca belirtiliyor.
+- Mol penceresindeki öneri düğmeleri artık duruma göre değişiyor: açık molekül, protein, projedeki raporlar ve çalışma alanına göre en uygun işler öneriliyor.
+- İnternetli kipte tek soruda yapılabilecek adım sayısı artırıldı.
+
+**Akıllı arama ve özet**
+- **Özelliğe göre arama:** "Kütlesi 150–300 g/mol, logP 1–3 arası, karboksilik asit grubu taşıyan molekülleri bul" gibi isteklerde kütüphane mol kütlesi, logP, TPSA ve H-bağı verici/alıcı sayısına göre taranıyor; istenirse bir alt yapıyla birlikte. Sonuçlar kütleye göre sıralanıyor. İlk arama birkaç saniye sürüyor, sonrakiler anında.
+- **Çalışma alanı özeti:** "Son 7 günde neler değişti, incelemede bekleyen ne var?" sorusuna projelerin durum sayıları, son değişen projeler, incelemede bekleyenler ve rapor sayılarıyla yanıt veriliyor.
+- Hafif model seviyelerinde rapor alanlarını doldurma ve toplu güvenlik özeti de kullanılabiliyor.
+
+## MolView 0.35.0
+
+**Güvenlik ve mevzuat belgeleri projeye kaydediliyor**
+- Güvenlik ve mevzuat kartında hazırlanan **uygunluk raporu, GBF taslağı (PDF ya da Word) ve etiket**, dosya olarak kaydedilirken projenin **Raporlar** bölümüne de ekleniyor. Bu belgeler orada açılıp düzenlenebiliyor, sürüm geçmişi tutuluyor ve PDF/Word olarak yeniden alınabiliyor.
+- Proje aynı anda **çalışma alanına da kaydediliyor**. Proje henüz çalışma alanında değilse seçili klasöre belge numarasıyla ekleniyor; araya pencere açılmıyor.
+- Aynı belge yeniden üretilince Raporlar'da yinelenmiyor, taslak rapor güncelleniyor. İncelemedeki ya da onaylanmış bir rapor değiştirilmiyor; yeni rapor açılıyor.
+- Karışım GBF'si de açık bir proje varsa aynı şekilde kaydediliyor.
+
+**Mol'e 9 yeni araç daha**
+- **Molekül karşılaştırma:** "Aspirin, parasetamol ve ibuprofeni karşılaştır" denince kütle, logP, TPSA, H-bağı ve Lipinski değerleri yan yana tablo hâlinde veriliyor.
+- **Derişim çevirme:** M, mM, µM, g/L, mg/mL, mg/L, µg/mL, ppm, ppb, %w/v ve %w/w arasında çeviri yapıyor. Molar birimlerde mol kütlesi, kütle/kütle birimlerinde çözelti yoğunluğu hesaba katılıyor.
+- **Kuantum hesap:** açık molekülde enerji, HOMO, LUMO, HOMO–LUMO aralığı ve dipol momenti hesaplanıyor.
+- **Kristal yapı:** açık molekülün deneysel kristal yapısı getirilip açılıyor.
+- **Protein analizi:** açık proteinin zincirleri, ligandları ve Ramachandran özeti veriliyor; ligand bağlanma cebindeki kalıntılar mesafe ve etkileşim türüyle listeleniyor.
+- **Tabloya ekleme:** verilen maddeler Tablo ekranına ekleniyor ve toplu hesap yapılıyor.
+- **Karışım GBF'si:** bileşenler ve yüzdelerle karışım önce sınıflandırılıyor, sonra GBF taslağı hazırlanıyor.
+- **Proje notu:** tarihli not ekleniyor.
+- **Rapor oluşturma:** analiz, Ar-Ge, kalite kontrol ya da mevzuat şablonundan yeni rapor açılıyor.
+- Hafif model seviyelerinde (8K bağlam) Mol, yanıt kalitesi ve hızı düşmesin diye en sık kullanılan 20 araçla çalışıyor. Daha güçlü seviyelerde ve internetli kipte bütün araçlar kullanılabiliyor.
+
+## MolView 0.34.0
+
+**Mol uygulamada çok daha fazlasını yapabiliyor (14 yeni araç)**
+- **Benzer molekül arama:** "Bu moleküle benzeyen maddeleri bul" denince kütüphanedeki en benzer 10 madde benzerlik puanıyla listeleniyor.
+- **Alt yapı arama:** "karboksilik asit", "ester", "fenol", "nitro", "halojen" gibi grup adlarıyla ya da SMILES/SMARTS yazımıyla, o yapıyı içeren maddeler bulunuyor.
+- **Kütle spektrumu:** monoizotopik kütle, [M+H]⁺, [M+Na]⁺, [M–H]⁻ gibi iyonların m/z değerleri ve izotop deseni. Ad, formül ya da açık yapıyla çalışıyor.
+- **Depolama uyumluluğu:** "Hidrojen peroksit ile aseton aynı dolapta durur mu?" gibi sorularda uyumsuz çiftler önem derecesi ve nedeniyle yazılıyor.
+- **Görünüm ayarı:** "Çubuk yap, yüzeyi göster, arka planı siyah yap, hidrojenleri gizle" gibi komutlarla 3B görünüm değişiyor. Tek renk (#rrggbb) de verilebiliyor.
+- **Ekran değiştirme:** 3B, 2B, yan yana, çizim, tablo, kenetlenme ve rapor ekranları arasında geçiş.
+- **Sahneye ekleme ve çakıştırma:** "Teofilini yanına ekle ve çakıştır" denince ikinci molekül sahneye ekleniyor, üst üste getiriliyor ve RMSD sonucu söyleniyor.
+- **GBF ve etiket:** açık madde için GBF taslağı (PDF/Word) ve GHS/CLP ambalaj etiketi hazırlanıyor.
+- **Dışa aktarma:** görüntü (PNG) ya da molekül raporu (PDF).
+- **Proje işlemleri:** projeyi kaydetme; çalışma alanındaki bir projeyi ad, belge no ya da madde adıyla açma; madde, CAS (doğruluğu denetlenir), kod, sorumlu, açıklama ve etiket bilgilerini güncelleme. Onaylanmış projelerin bilgileri değiştirilmiyor.
+- Mol, uygulamada bir şeyi değiştiren işlemleri yalnızca siz istediğinizde yapıyor ve ne yaptığını tek cümleyle söylüyor.
+- Genişletilmiş kütüphane henüz hazır değilken de hesap araçları temel kütüphanedeki maddeleri adıyla bulabiliyor.
+
+## MolView 0.33.0
+
+**İnternetli kip için hazır anahtar desteği**
+- MolView'a internetli kip için **hazır erişim anahtarı** desteği eklendi. Hazır anahtar sonraki bir güncellemeyle etkinleşecek; o zamana kadar internetli kip için Mol ayarlarından kendi ücretsiz anahtarınızı girin.
+- Hazır anahtar etkinleşince model kurulu değilken Mol'ün kurulum ekranındaki "İnternetli kipe geç" bağlantısı tek tıkla sohbeti açacak.
+- İsteyen Mol ayarları → İnternetli (hızlı) bölümünden **kendi ücretsiz anahtarını** girebiliyor; o andan sonra kendi anahtarı kullanılıyor. "Hazır anahtara dön" ile yeniden hazır anahtara geçilebiliyor.
+- Hazır anahtar tüm kullanıcılar arasında paylaşıldığı için yoğun saatlerde kullanım sınırına takılabilir. Böyle bir durumda kendi ücretsiz anahtarınızı girmeniz önerilir.
+- Varsayılan kip yine İnternetsiz (gizli). İnternetli kipte soruların hizmetin sunucularına gönderildiğini unutmayın.
+
+## MolView 0.32.3
+
+**Uygulama içinden güncelleme baştan sona kendiliğinden**
+- "Yeniden başlat ve güncelle" dendiğinde MolView kapanıyor, kurulum penceresinde ilerleme görünüyor ve kurulum bitince MolView **kendiliğinden yeniden açılıyor**. Artık "Son" düğmesine basmak gerekmiyor.
+- Güncelleme onay iletisi ne olacağını açıkça yazıyor: kapanış, kurulum, yeniden açılış (1–2 dakika). Projeler ve ayarlar korunuyor.
+- 0.32.1 ve sonrasından yapılan güncellemelerde kurulum programı kendisini kapatmıyor ve eski sürüm sorunsuz kaldırılıyor (0.32.1'deki düzeltme).
+
+## MolView 0.32.2
+
+**İnternetli kipte yanıtlar çok daha hızlı**
+- "Hızlı" kipte modelin yanıttan önceki uzun "düşünme" adımı kapatıldı. Yanıt doğrudan başlıyor; araç kullanan sorularda her tur saniyeler kısalıyor. "Derin düşünme" açıkken düşünme adımı yine kullanılıyor.
+- Mol paneli açılınca modellerin ne kadar sürede yanıt verdiği arka planda ölçülüyor. O an en hızlı yanıt veren model seçiliyor; her yanıtta ölçüm güncelleniyor. Yoğun ya da yanıt vermeyen model kendiliğinden geriye düşüyor.
+
+**İnternetsiz kip: çökmeye karşı koruma**
+- Model yüklenirken ekran kartı sürücüsü ya da ekran kartı belleği yüzünden motor çökerse Mol kendiliğinden işlemciyle yeniden başlıyor ve bu kararı hatırlıyor. Önceden aynı çökme her açılışta yineleniyordu.
+- Model ekran kartına sığmazsa işlemciye geçiliyor.
+- Bellek yetmediğinde İngilizce hata yerine ne yapılacağını söyleyen Türkçe bir ileti çıkıyor.
+
+**Kurulum**
+- 0.32.1 kurulumunun bitişinde "MolView'u çalıştır" ile açılan uygulama, silinmiş bir geçici klasörü kullanmaya çalışabiliyordu. Bu düzeltildi.
+
+## MolView 0.32.1
+
+**Uygulama içinden güncellemede kapanma sorunu giderildi**
+- MolView C: dışındaki bir sürücüye (örneğin D:) kuruluysa, uygulama içinden güncelleme sırasında kurulum programı kendini kapatabiliyordu. Bu durumda eski sürüm silinmiş, yenisi kurulmamış oluyordu. Neden: güncelleme klasörünün adı kurulum klasörünün adıyla başlıyordu ve kurulum programı "açık MolView" ararken kendisini de kapatıyordu.
+- Kurulum programı artık yalnızca gerçekten kurulum klasörünün **içinde** çalışan MolView'u kapatıyor, kendisine dokunmuyor.
+- Güncelleme klasörünün adı değişti (`Guncelleme-MolView`). Eski klasör ilk açılışta kendiliğinden temizleniyor.
+- Eski sürüm kaldırılırken geçici dosyalar kurulumun yapıldığı sürücüde tutuluyor; bu, kaldırma adımını hızlandırıyor ve yarıda kalmasını önlüyor.
+- Güncellemeye geçmeden önce Mol'ün yerel motoru düzgünce kapatılıyor; dosyalar kilitli kalmıyor.
+- **Güncelleme yarıda kaldıysa:** Bu sürümün kurulum dosyasını **İndirilenler** klasörüne indirip çalıştırın ve aynı klasöre kurun. Projeleriniz, ayarlarınız ve indirdiğiniz modeller korunur.
+
+## MolView 0.32.0
+
+**Mol artık internetli de çalışabiliyor: ücretsiz ve hızlı**
+- Mol ayarlarında iki çalışma biçimi var: **İnternetsiz (gizli)** ve **İnternetli (hızlı)**.
+- İnternetli kip **ücretsiz** bulut modellerini kullanıyor. Yanıtlar bilgisayarın gücünden bağımsız olarak hızlı geliyor; model indirmek de gerekmiyor.
+- Kullanmak için bir kez **ücretsiz erişim anahtarı** gerekiyor: Mol ayarları → İnternetli (hızlı) → "Ücretsiz anahtar al…". Anahtarı yapıştırıp Kaydet'e basın. Anahtar denetlenip bu bilgisayarda, Windows'un şifrelemesiyle saklanıyor; ayar dosyasına yazılmıyor.
+- Model kurulu değilse Mol'ün kurulum ekranında "İnternetli kipe geç" bağlantısı çıkıyor.
+- Molekül arama, güvenlik bilgisi, hesaplar, belge araması gibi araçlar yine **bu bilgisayarda** çalışıyor. Hizmete yalnızca sonuçları gidiyor.
+- Bir model hizmette bulunamazsa ya da yanıt vermezse Mol kendiliğinden sıradaki modele geçiyor. Çalışan modeli hatırlıyor.
+- "Derin düşünme" açıkken daha güçlü, akıl yürüten modeller kullanılıyor.
+- **Gizlilik:** İnternetli kipte sorularınız, açık yapı ve proje bilgisi ile araç sonuçları hizmetin sunucularına gönderiliyor. Gizli işler için İnternetsiz kipe geçmeniz yeterli. Varsayılan kip İnternetsiz.
+- Hizmet ve modellerin kullanım koşulları Lisanslar ve kaynaklar penceresinde yer alıyor.
+
+## MolView 0.31.2
+
+**Mol'ün açılışta hazırlanması saniyelere indi**
+- Mol, kurallarını ve araç tanımlarını ilk kez işledikten sonra bu sonucu bilgisayara kaydediyor. Sonraki açılışlarda bu adım yaklaşık 0 saniye sürüyor; önceden her açılışta baştan işleniyordu.
+- Model, MolView açılır açılmaz **arka planda** yükleniyor. Mol penceresini açtığınızda genellikle hazır oluyor. Boş bellek azsa bu yapılmıyor; kullanılmazsa 30 dakika sonra bellekten çıkıyor.
+
+**Ekran kartı mı işlemci mi? Artık ölçülüyor**
+- Ana karttaki ya da zayıf ekran kartları modeli işlemciden **daha yavaş** çalıştırabiliyor. Mol ilk açılışta ikisinde kısa bir hız ölçümü yapıyor, hızlı olanı seçip hatırlıyor.
+- Mol'ün işlem önceliği bir kademe yükseltildi. Windows'un pencere arkasındaki işlemleri yavaş çekirdeklere itmesi azalıyor.
+
+**Yanıt hızı görünüyor**
+- Her yanıtın altında süre, **üretim hızı (belirteç/sn)** ve çalıştığı yer (**işlemci** ya da **ekran kartı**) yazıyor. Hâlâ yavaşsa bu satırı bize iletmeniz yeterli.
+
+## MolView 0.31.1
+
+**Bilgisayarda olan model yeniden indirilmiyor**
+- **Kurulum programı:** Yeni sürümü elle kurduğunuzda kurulum, modelleri yeniden indirmeyi öneriyordu. Artık önce bilgisayarda hangi modellerin olduğuna bakıyor:
+  - **Hafif** (ya da başka bir sohbet modeli) zaten varsa yeni model indirilmez.
+  - Yalnızca eksik olan sorulur (ör. sadece Belge araması).
+  - Hepsi varsa hiçbir şey sorulmaz.
+- **Uygulama açılışı:** Kurulumda "Sonra indir" denmiş bir model, bilgisayarda zaten bir sohbet modeli varsa arka planda indirilmez.
+- **Model daha çok yerde aranıyor:**
+  - kurulum klasörünün yanındaki ve sürücü kökündeki **MolView-modeller** klasörleri,
+  - eski model klasörü,
+  - **İndirilenler** klasörü.
+  - Adı değişmiş model dosyası da (ör. "… (1).gguf") boyutundan tanınır.
+  - Bulunan model model klasörüne taşınır. Aynı sürücüdeyse bu anında olur, kopyalanmaz.
+- Model yine de görünmezse: Mol → **Modelleri yönet** → **İçe aktar** ile dosyayı seçin.
+
+## MolView 0.31.0
+
+**Mol artık saniyeler içinde yanıt veriyor**
+- **Hızlı kipte düşünme kapalı:** Önceden Mol her soruda yazmaya başlamadan önce uzun süre "düşünüyordu". Hızlı kipte bu adım kaldırıldı; yanıt hemen yazılmaya başlar. Ayrıntılı akıl yürütme isterseniz **Derin** kipi seçin.
+- **İlk soru beklemesi bitti:** Mol'ün kuralları ve araç tanımları artık model yüklenir yüklenmez, siz soru yazmadan önce hazırlanıyor. Bu sırada durum satırında kısa bir süre **"Hazırlanıyor…"** görünür.
+- **Zayıf ekran kartında işlemci:** Ana karta gömülü ya da belleği az olan ekran kartları modeli işlemciden daha yavaş çalıştırıyordu. Böyle bir kart algılanırsa Mol kendiliğinden işlemciyi kullanır.
+- **Daha kısa, öz yanıtlar:** Mol artık en fazla 120 kelimelik ya da kısa bir tabloyla yanıtlıyor; ayrıntıyı yalnızca isterseniz veriyor.
+- **Uydurma yok:** Güvenlik, GHS, mevzuat, kütle ve formül sorularında Mol yazmaya başlamadan önce kayıtlara bakıyor. Kayıtta olmayan değeri yazmıyor.
+
+**Yeni seviye: Çok hızlı model (1,3 GB)**
+- Ekran kartı olmayan bilgisayarlar için. Hafif modelden yaklaşık 2 kat daha hızlı.
+- 6 GB bellek yeterli. Otomatik seçimde ekran kartı yoksa ya da zayıfsa bu seviye önerilir.
+- Kurulum programı artık **Çok hızlı model** ve **Belge araması**nı öneriyor (yaklaşık 1,9 GB).
+- Var olan kurulumda: Mol → **Modelleri yönet** → **Çok hızlı** → **İndir**. Sonra Mol ayarlarında **Seviye**yi **Çok hızlı** ya da **Otomatik** yapın.
+
+Ölçüm (4 çekirdekli, ekran kartsız test bilgisayarı):
+
+| | Önce | Şimdi |
+|---|---|---|
+| Hafif model, tek soru | 65–84 sn | ilk harf 1–5 sn, tamamı 18–45 sn |
+| Çok hızlı model, tek soru | — | ilk harf 0,4–2 sn, tamamı 8–14 sn |
+
+**Sohbet geçmişi**
+- Her sohbet bu bilgisayarda kendiliğinden kaydedilir. Başlıktaki **geçmiş** düğmesiyle eski sohbetler listelenir.
+- Sohbetlerde **arama** yapılabilir: başlıkta ve iletilerin içinde arar.
+- Eski bir sohbeti açıp **kaldığınız yerden sürdürebilirsiniz**: Mol önceki konuşmayı hatırlar.
+- Sohbet **dışa aktarılabilir** (.md ya da .txt), tek tek **silinebilir** ya da tümü temizlenebilir.
+- **Yeni sohbet** düğmesiyle temiz bir sayfa açılır.
+
+**Sohbet penceresinde yeni özellikler**
+- **Yeniden yanıtla:** Son yanıtı beğenmezseniz Mol'e aynı soruyu yeniden yanıtlatın.
+- **Son soruyu düzenle:** Son sorunuzu düzeltip yeniden gönderin.
+- **Yanıt süresi:** Her yanıtın altında kaç saniyede yazıldığı görünür.
+
+## MolView 0.30.1
+
+**D:'ye kurulumda artık hiçbir şey C:'ye yazılmıyor**
+- **Kurulum programı:** Önceden uygulama paketi önce Windows'un geçici klasörüne (C:) açılıp sonra D:'ye kopyalanıyordu. D:'ye kurulsa bile C:'de birkaç GB boş yer gerekiyordu. Artık paket doğrudan kurulum sürücüsünde açılıyor; geçici klasör (`MolView-kurulum-gecici`) kurulum bitince siliniyor.
+- **Mol modelleri:** Modeller artık **her zaman** kurulum sürücüsündeki **MolView-modeller** klasörüne iniyor. C:'de daha önce inmiş bir model olsa bile yeni indirmeler C:'ye gitmiyor.
+  - C:'deki eski modeller yeniden indirilmez: kullanılmaya devam eder ve arka planda yeni klasöre **taşınır**, C:'de yer açılır.
+  - C:'deki yarım indirmeler silinir.
+
+**Model klasörünü siz seçin**
+- Mol penceresinde **Modelleri yönet** altında **Model klasörü** görünür. **Değiştir…** ile istediğiniz klasörü (başka bir sürücüyü de) seçebilirsiniz. **Varsayılan** ile kurulum sürücüsündeki klasöre dönebilirsiniz.
+- Klasör değişince inmiş modeller yeni klasöre kendiliğinden taşınır.
+- Kurulumdaki indirme penceresi, modellerin **nereye kaydedileceğini** gösterir.
+- Yer yetmezse ileti, model klasörünü başka bir sürücüye alabileceğinizi de söyler.
+
+Not: Tarayıcınız kurulum dosyasını (`MolView-Setup-….exe`) indirirken genellikle C:'deki **İndirilenler** klasörüne kaydeder. Bunu tarayıcının indirme ayarından değiştirebilirsiniz.
+
+## MolView 0.30.0
+
+**Mol modelleri kurulumla birlikte iniyor**
+- Yeni kurulumda kurulum programı, **Hafif model** ve **Belge araması** modellerinin de indirilmesini önerir (yaklaşık 3,2 GB).
+  - Evet derseniz küçük bir **"Mol yapay zekâ hazırlanıyor"** penceresi açılır; iki modelin ilerlemesi ve hızı görünür.
+  - İndirme bitince kurulum tamamlanır ve Mol hemen kullanılabilir. Ayrıca bir şey indirmeniz gerekmez.
+  - **Sonra indir** derseniz ya da bağlantı koparsa, MolView açıldığında indirme **arka planda, kaldığı yerden** kendiliğinden sürer.
+- Güncellemelerde bu soru sorulmaz.
+
+**İndirme artık donmuyor ve çok daha hızlı**
+- Model dosyaları artık **4 bağlantıyla, parça parça** iniyor. Denemelerde hız yaklaşık 3 kat arttı.
+- Bir bağlantı takılırsa yalnızca o parça yeniden istenir; diğerleri durmadan sürer.
+- Kopuşlarda yarım dosya baştan doğrulanmaz; "Doğrulanıyor" aşamasında uzun beklemeler bitti.
+- Bağlantı kaç kez koparsa kopsun indirme pes etmez. Yalnızca 5 dakika boyunca hiç veri gelmezse durur; yeniden **İndir** dendiğinde kaldığı yerden devam eder.
+- Uygulama kapansa bile ilerleme saklanır; önceki sürümlerde yarım kalan indirmeler de kaldığı yerden sürer.
+- **Disk dolarsa** indirme artık sonsuza dek takılı kalmaz. Hangi sürücüde ne kadar yer gerektiği yazılır. İndirme başlamadan önce de boş alan denetlenir.
+
+**Modeller kurulu olduğu sürücüde**
+- MolView D: gibi başka bir sürücüye kuruluysa modeller artık C:'ye değil, kurulum klasörünün yanındaki **MolView-modeller** klasörüne iner, örneğin `D:\MolView-modeller`.
+- C:'de yarım kalmış model indirmeleri silinir ve yer geri kazanılır. C:'ye daha önce tamamen inmiş bir model varsa yerinde kalır.
+
+### 0.29.2'deki yenilikler
+## MolView 0.29.2
+
+**Güncelleme: "yeterli alan yok" hatası düzeltildi**
+- MolView D: gibi başka bir sürücüye kurulu olsa da güncelleme C:'yi kullanıyordu. İndirilen kurulum dosyası ve kurulum sırasında açılan geçici dosyalar C:'ye yazılıyordu. Bu yüzden C: doluysa, D:'de yer olsa bile "yeterli alan yok" hatası çıkıyordu.
+- Artık güncelleme dosyaları **uygulamanın kurulu olduğu sürücüde** tutulur. Kurulum klasörünün yanında **MolView-guncelleme** klasörü açılır, örneğin `D:\MolView-guncelleme`. İndirme ve kurulumun geçici dosyaları buraya yazılır.
+- C:'de daha önce yarım kalmış güncelleme indirmesi varsa silinir ve o yer geri kazanılır.
+- **Boş alan denetimi:** İndirmeden önce sürücüdeki boş alan denetlenir. Yer yetmiyorsa hangi sürücüde ne kadar yer gerektiği açıkça yazılır. Dilerseniz yine de denenebilir.
+- İndirme sırasında disk dolarsa artık sessizce durmaz; nedenini anlatan bir uyarı çıkar.
+- **Not:** Bu düzeltme 0.29.2 kurulduktan sonraki güncellemelerde geçerlidir. 0.29.1'den 0.29.2'ye geçiş eski yöntemle C:'yi kullanır. C:'de yer yoksa 0.29.2 kurulum dosyasını sürümler sayfasından indirip çalıştırın. Kurulumda D:'deki mevcut klasörü seçin; projeleriniz ve ayarlarınız korunur.
+
+### 0.29.1'deki yenilikler
+## MolView 0.29.1
+
+**Mol: model indirme hatası düzeltildi**
+- İndirme sırasında görülen "İndirme başarısız: … reply was never sent" hatası giderildi. Sorun, bağlantı yarıda takıldığında (veri gelmeyi kesip açık kaldığında) indirmenin sonsuza dek beklemesiydi.
+- **Takılma bekçisi:** 45 saniye boyunca veri gelmezse bağlantı kesilir.
+- **Otomatik yeniden deneme:** Bağlantı koparsa ya da takılırsa indirme kendiliğinden ve **kaldığı yerden** sürer. En fazla 8 kez denenir, aralar giderek uzar. Bu sırada "Bağlantı koptu, kaldığı yerden yeniden deneniyor (1/8)…" yazısı görünür.
+- **Durdur** düğmesi bağlantı takılıyken de hemen çalışır. Yarım dosya saklanır; yeniden **İndir** dendiğinde kaldığı yerden devam eder.
+- İndirme artık arka planda yürür. Mol penceresini kapatıp açsanız da ilerleme kaybolmaz.
+
+### 0.29.0'daki yenilikler
+## MolView 0.29.0
+
+**Mol: bilgisayarınızda, internetsiz çalışan yapay zekâ**
+- Sağ alttaki logolu **Mol** düğmesine (ya da **Ctrl+J**) basın: sohbet penceresi sağdaki kutunun yerinde, kartlarla aynı boyut ve tarzda açılır. Kapattığınızda yapı bilgisi ve güvenlik kartları geri gelir.
+- **Tamamen yerel:** Model bu bilgisayarda çalışır; sorularınız, raporlarınız ve belgeleriniz hiçbir yere gönderilmez. Ücretsizdir, hesap ya da abonelik gerekmez. Modeller açık lisanslıdır (Apache-2.0).
+- **Üç seviye, otomatik öneri:** Mol bilgisayarınızın belleğine ve ekran kartına bakar ve uygun seviyeyi önerir.
+  - **Hafif**: 2,6 GB, 8 GB bellekle çalışır.
+  - **Dengeli**: 5,3 GB, 16 GB bellek önerilir.
+  - **Güçlü**: 20,6 GB, 32 GB bellek ya da güçlü bir ekran kartı ister.
+  - Ekran kartı varsa hızlandırma için kullanılır.
+- **Bir kez indirin ya da dosyadan içe aktarın:** Model uygulama içinden indirilir. İndirme yarıda kalırsa kaldığı yerden sürer ve dosya doğrulanır. İnternet erişimi olmayan bilgisayarlarda model dosyası bilgi işlemden alınıp **Dosyadan içe aktar** ile kurulur; yalnızca desteklenen ve doğrulanan modeller kabul edilir.
+- **Uygulama verisiyle yanıt verir:** Mol yanıtlarını uygulamanın kendi verisine dayandırır. Kullandığı her adım yanıtın üstünde küçük bir etiketle görünür. Erişebildiği veriler:
+  - açık yapı (ad, formül, kütle, CAS)
+  - kütüphanede molekül arama ve açma
+  - özellik hesabı ve ADMET tahmini
+  - **güvenlik ve mevzuat verisi** (H/P ifadeleri, işaretler)
+  - karışım sınıflandırması
+  - çözelti ve seyreltme hesapları
+  - açık rapor
+- **Rapor taslağı, onayınızla:** "Rapor için kısa bir güvenlik değerlendirmesi yaz" dediğinizde Mol bir **taslak kartı** gösterir. Taslak, siz **Rapora ekle** demeden rapora girmez. Her yanıtın altında **Kopyala** ve **Rapora ekle** düğmeleri vardır.
+- **Çalışma alanında belge araması, kaynaklarıyla:** Mol projelerinizdeki rapor ve notlarda arar. Yanıtta kullandığı belgeleri numaralı **kaynaklar** olarak listeler; kaynağa tıklayınca proje açılır. İsteğe bağlı **belge araması** modeli (0,6 GB) kurulursa eş anlamlı ve farklı ifadeleri de bulur; kurulmazsa anahtar sözcük araması kullanılır.
+- Sohbet penceresinde:
+  - ortada karşılama ve öneri kartları
+  - **Derin düşünme** seçeneği: karmaşık sorularda daha isabetli, ama daha yavaş
+  - düşünce sürecini açıp okuyabilme
+  - yanıtı **Durdur** ve **Yeni sohbet**
+  - ayarlar: seviye, ekran kartı kullanımı, belleği boşaltma, belge dizinini yenileme
+- Mol kapatıldıktan 10 dakika sonra model bellekten çıkar; bilgisayar yorulmaz. Model ayrı bir süreçte çalışır; belleği yetmezse ya da kapanırsa uygulama etkilenmez.
+
+Mol hata yapabilir; kritik bilgileri kaynağından doğrulayın. Tehlike ve mevzuat sorularında yanıtı her zaman uygulamanın kayıtlarından verir ve bulamadığında bunu söyler.
+
+### 0.28.0'daki yenilikler
+## MolView 0.28.0
+
+**Raporlar artık projenin altında: bir projede birden çok rapor ve şablon sayfaları galerisi**
+- Çalışma Alanı'nda bir projede **Aç** dediğinizde proje açılır ve **Rapor** görünümünde projenin raporları ile **bütün şablonlar sayfa olarak** gösterilir. Şablon sayfaları açık yapının 3B görüntüsü, 2B formülü, özellikleri ve proje bilgileri (belge no, hazırlayan, tarih) ile **doldurulmuş hâlde** önizlenir.
+- İstediğiniz sayfaya tıklayın: yeni rapor olarak açılır, ilk yönerge seçili gelir ve hemen yazmaya başlarsınız. **Kaydet** ile rapor **o projenin altına** kaydedilir.
+- **Düzenle** projenin son raporunu doğrudan düzenleyicide açar. Kartlarda ve listede projenin kaç raporu olduğu (**"2 rapor"**) görünür; Excel doküman listesine rapor adları da yazılır.
+- Galeride her rapor küçük sayfa önizlemesi, durum rozeti, revizyon ve tarihle bir kart olarak durur: **Düzenle · Çoğalt · Sil**.
+
+**Word'e benzer ayrıntılı şerit araç çubuğu**
+- **Dosya:** Kaydet, sürüm notuyla kaydet, kopya olarak kaydet, şablon olarak kaydet; PDF, Word ve web sayfası (.html) olarak dışa aktarma; belge özellikleri, sürüm geçmişi, otomatik kaydetme.
+- **Giriş:** Yapıştır/kes/kopyala, **biçim boyacısı**; **yazı tipi ve boyutu**, yazıyı büyüt/küçült, **büyük/küçük harf** (cümle düzeni, küçük, BÜYÜK, Her Sözcük Büyük), kalın/italik/altı çizili/üstü çizili, alt ve üst simge, **metin vurgu rengi** ve **yazı rengi** (renk paletiyle); madde işaretli ve numaralı listeler, girinti azalt/artır, sola/ortaya/sağa yasla ve iki yana yasla, **satır aralığı**; Normal · Başlık 1–3 · Alıntı stilleri; **Bul ve değiştir**, tümünü seç, geri al/yinele.
+- **Ekle:** Sayfa sonu, başlık bloğu, **içindekiler** (başlıklardan otomatik), **tablo ızgarası** (10 sütun × 8 satıra kadar), resim, yapı görüntüsü, özellik tablosu, proje bilgileri, güvenlik özeti, imza bloğu, tarih, saat, **simgeler** (±, °, µ, Å, ≤, ≥, →, α, β…), yatay çizgi.
+- **Tablo:** Üste/alta satır, sola/sağa sütun ekleme; satır, sütun ya da tabloyu silme; hücre birleştirme ve bölme; başlık satırı; **hücre gölgelendirme**; kenarlıkları göster/gizle.
+- **Düzen:** Dikey/yatay sayfa, dar/normal/geniş kenar boşluğu, sayfa sonu, satır aralığı. **Görünüm:** Yakınlaştırma (%50–200), sayfa genişliği, başlıklarla gezinme bölmesi, sözcük/karakter/sayfa istatistikleri.
+- Resme tıklayınca **Resim** sekmesi açılır: genişlik (%25–100), büyüt/küçült, hizalama, silme.
+- Klavye kısayolları: Ctrl+F bul, Ctrl+H değiştir, Ctrl+Enter sayfa sonu, Ctrl+] / Ctrl+[ yazı boyutu, Ctrl+E/R/J/L hizalama, tabloda Tab ile hücreler arası geçiş.
+
+**Ayrıntılı kaydetme**
+- **Kaydet (Ctrl+S):** Rapor projeyle birlikte çalışma alanına yazılır; proje henüz çalışma alanında değilse proje bilgileri penceresi açılır. Üst çubukta durum her an görünür: *Kaydedildi · 14:32*, *Kaydedilmemiş değişiklikler*, *Projeye kaydedilmedi*.
+- **Sürüm geçmişi:** Her kayıtta değişen rapor için bir sürüm (tarih, kaydeden, revizyon ve isteğe bağlı **sürüm notu**) saklanır; son 15 sürüm önizlenebilir ve **geri yüklenebilir**. Geri yüklemeden önceki hâl de sürüm olarak korunur.
+- **Belge özellikleri:** Rapor adı, durum (Taslak · İncelemede · Onaylandı · Arşiv), revizyon (**Yeni revizyon** ile bir artırma), hazırlayan, konu, anahtar sözcükler ve açıklama. Değişiklikler başlık bloğuna ve Word belgesinin özelliklerine yansır.
+- **Kopya olarak kaydet** aynı projede yeni bir rapor oluşturur; **Şablon olarak kaydet** düzeni "Şablonlarım" altında saklar (yapı görüntüleri, şablondan rapor oluşturulurken açık yapıdan yeniden üretilir).
+- **Otomatik kaydetme:** Kapalı ya da 1, 5, 10 dakikada bir (yazarken beklemez).
+- **Proje klasörüne doğrudan kaydet:** PDF ya da Word belgesini, kaydetme penceresi açılmadan projenin çalışma alanındaki klasörüne yazar (var olan dosyanın üzerine yazmaz).
+
+**Word ve PDF çıktısı**
+- Word belgesine yazı tipi, boyut, renk, vurgu, üstü çizili, girinti, satır aralığı, alıntı, sayfa sonu, hücre rengi, kenarlıksız tablo, iç içe listeler, **yatay sayfa ve kenar boşlukları** ile belge özellikleri (başlık, konu, yazar, anahtar sözcükler, revizyon, durum) aktarılır. Altbilgide belge no ve revizyon yer alır.
+- PDF seçilen sayfa yönü ve kenar boşluklarıyla, aynı altbilgiyle üretilir.
+
+Revizyon/onay kilidi, etkinlik geçmişi, ekler ve dossier paketi (ZIP) sonraki sürümlerde gelecek.
+
+### 0.27.0'daki yenilikler
+## MolView 0.27.0
+
+**Çalışma Alanı: şirket dosyalama düzenine uygun gerçek klasörler ve belge numarası**
+- Projeler artık diskte **gerçek klasörlerde**, okunur adlarla durur: `Müşteri A/Aspirin/MV-2026-0001 Aspirin.molview`. Klasörler Windows Gezgini'nde aynen görünür; yedekleme, paylaşılan sürücü ve şirket arşivi düzeniyle uyumludur.
+- **Belge numarası:** Her projeye otomatik ve benzersiz bir belge numarası verilir (varsayılan `MV-{YYYY}-{NNNN}`, sayaç her yıl baştan başlar). Desen **Ayarlar** bölümünden şirketinizin kodlamasına göre değiştirilebilir. Numara kartlarda, listede ve raporlarda görünür.
+- **Klasör ağacı:** Sol tarafta iç içe klasörler; üstte yol çubuğu; seçili klasörün alt klasörleri kutucuk olarak. Yeni klasör, yeniden adlandırma, boş klasörü silme, Gezginde açma; projeleri ve klasörleri **sürükle-bırak** ya da **Taşı…** penceresiyle taşıma.
+- **Hazır klasör şablonları:** Departmanlar (Ar-Ge, Kalite Kontrol, Mevzuat ve Uygunluk, Üretim, Arşiv) · Madde dossier'ı (KKDİK/REACH bölümleri) · Ar-Ge projesi · Müşteri · Kalite kontrol yılı (12 ay). Klasör adları arayüz diline göre Türkçe ya da İngilizce oluşturulur.
+- **Kart ve Liste görünümü:** Liste görünümünde belge no, ad, madde/CAS, durum, sorumlu, klasör ve değişiklik tarihi sütunları; tercih hatırlanır.
+- **Toplu işlemler:** Birden çok projeyi seçip tek seferde taşıyın, durumunu değiştirin ya da silin. Silinen projeler geri dönüşüm kutusuna gider.
+- **Doküman ana listesi (Excel):** Çalışma alanındaki (ya da seçili klasördeki) tüm projelerin belge no, ad, madde, CAS, iç kod, durum, sorumlu, etiket, rapor ve tarih bilgileriyle tek tıkla Excel listesi.
+- Gezginde yapılan taşıma, kopyalama ve yeniden adlandırmalar çalışma alanı açılınca otomatik uzlaştırılır; 0.26 düzenindeki projeler ilk açılışta okunur adlarla yeni düzene taşınır.
+
+**Yeni: Rapor editörü — proje raporu ve çalışma notu**
+3B sahnenin üstündeki görünüm düğmelerine **Rapor** eklendi. A4 sayfa üzerinde doğrudan yazıp düzenleyebileceğiniz bir rapor alanı açılır:
+- **Hazır şablonlar:** Analiz raporu · Ar-Ge çalışma notu · Kalite kontrol raporu · Mevzuat değerlendirmesi — ya da boş sayfa. Başlık bloğu (şirket adı ve logosu, belge no, revizyon, tarih, durum, hazırlayan, proje), açık yapının **3B görüntüsü ve 2B formülü**, özellik tablosu ve imza bloğu kendiliğinden doldurulur.
+- **Biçimlendirme:** Normal metin ve Başlık 1–3, kalın/italik/altı çizili, madde işaretli ve numaralı listeler, tablo (satır/sütun ekle-sil, hücreler arasında Tab ile gezinme), yatay çizgi, geri al/yinele, biçimi temizle.
+- **Ekle:** Başlık bloğu, yapı görüntüsü, özellik tablosu, güvenlik özeti (GHS piktogramları, uyarı kelimesi, H/P ifadeleri, mevzuat durumu), dossier bilgileri, imza bloğu (Hazırlayan · Kontrol eden · Onaylayan) ve tarih.
+- **PDF ve Word olarak kaydet:** PDF A4 düzeninde, altbilgide belge no ve revizyonla; Word (.docx) çıktısı başlık stilleri, tablolar, resimler, numaralı listeler ve "Sayfa X / Y" altbilgisiyle düzenlenebilir biçimde.
+- Rapor **proje dosyasının içinde** saklanır (Ctrl+S ile birlikte kaydedilir); raporu olan projeler çalışma alanında **Rapor** rozetiyle görünür. Başka yerden yapıştırılan içerik güvenlik için temizlenir.
+- **Ayarlar** bölümüne eklenen **Adınız soyadınız** alanı raporlarda "Hazırlayan" olarak kullanılır.
+
+**Çalışma Alanı penceresi uygulama penceresine sığar**
+- Çalışma Alanı artık ortada sabit boyutlu küçük bir kutu olarak değil, uygulama penceresini her kenardan küçük bir boşlukla dolduran geniş bir pencere olarak açılır; pencere büyütülüp küçültüldükçe onunla birlikte genişler. Geniş ekranlarda daha çok kart ve liste sütunu aynı anda görünür.
+
+**Düzeltmeler**
+- Ana pencere aşağı kaydırılınca sayfanın altında küçük bir Çalışma Alanı penceresi görünmesi düzeltildi: kapalı pencere artık yer kaplamaz ve ana pencere kaydırılamaz.
+- Dar pencerelerde üstteki görünüm düğmeleri (3B · 2B formül · 3B + 2B · …) 3B araç çubuğunun ve 3B + 2B görünümündeki formül düğmelerinin (Açık formül, Tam açık…) üstüne biniyor, bunlara tıklanamıyordu. Yer yetmediğinde bu çubuklar artık kendiliğinden bir sıra aşağı iner; hiçbir düğme örtülmez.
+
+Revizyon/onay kilidi, etkinlik geçmişi, ekler ve dossier paketi (ZIP) bir sonraki sürümde gelecek.
+
+### 0.26.1'deki yenilikler
+## MolView 0.26.1
+
+**Kütüphane kutusu gizlenip açıldığında eski hâliyle geri gelir**
+- Kütüphane gizlenip yeniden açıldığında kutu **bıraktığınız gibi** döner: liste aynı kaydırma konumunda, açtığınız bölümler açık, seçili sekme ve arama aynen yerinde. (Önceden yeniden açınca liste en başa dönüyordu.)
+- Kutu, kapanırken ve açılırken **aynı şekilde** sola doğru yumuşakça kayar; 3B sahne de bu sırada kesintisiz genişler ve daralır. Hareket azaltma tercihi açıksa geçiş anında olur.
+- Sekmeler ve **gizle** düğmesi kutunun üstüne sabitlendi: liste aşağı kaydırılmışken de kutu tek tıkla gizlenebilir.
+- Geniş ekranda gizlenip pencere daraltıldığında kütüphane çekmecesi sorunsuz açılır.
+
+### 0.26.0'daki yenilikler
+## MolView 0.26.0
+
+**Yeni: Çalışma Alanı — projeleriniz için profesyonel dosya ve dossier yönetimi**
+Projeler artık tek tek dosya olarak dağılmak yerine, uygulamanın yönettiği aranabilir bir **çalışma alanında** toplanır. Üst çubuktaki **Çalışma Alanı** düğmesi ya da **Dosya › Çalışma alanı… (Ctrl+Shift+O)** ile açılır:
+
+- **Proje kartları:** Her proje; molekülün küçük 3B önizlemesi, proje adı, madde adı ve CAS numarası, firma iç kodu, sorumlu kişi, son değişiklik tarihi ve etiketleriyle bir kart olarak görünür.
+- **Dossier bilgileri:** Her projeye **madde adı, CAS numarası, firma iç kodu, sorumlu kişi, durum, etiketler ve açıklama** girilebilir. Bilgiler proje dosyasının içinde saklanır; proje başka bir bilgisayara taşınsa da kaybolmaz.
+- **Durum takibi:** Taslak · İncelemede · Onaylandı · Arşiv — kartlarda renkli rozetle gösterilir.
+- **Arama, sıralama, süzme:** Ad, madde, CAS, iç kod, sorumlu ve etiketlerde anında arama; değişiklik tarihine, ada veya duruma göre sıralama; duruma göre süzme.
+- **Kart eylemleri:** Aç · Düzenle · Kopyala · Dışa aktar (.molview) · Klasörde göster · Sil (kart içinde onaylı).
+- **Yeni proje ve içe aktarma:** Açık yapıyı tek tıkla çalışma alanına kaydedin ya da mevcut `.molview` dosyalarını toplu olarak içe aktarın.
+- **Ctrl+S akıllı kaydeder:** Çalışma alanından açılan bir proje Ctrl+S ile doğrudan yerine kaydedilir (dosya penceresi açılmaz), önizlemesi de güncellenir. "Farklı kaydet" her zamanki gibi istediğiniz konuma kaydeder.
+- **Çalışma klasörü:** Varsayılan olarak uygulama verisinde tutulur; **Ayarlar** bölümünden konumu değiştirilebilir (ör. yedeklenen ya da paylaşılan bir klasör) ve klasör doğrudan açılabilir. Projeler klasörde sıradan `.molview` dosyalarıdır; klasöre dışarıdan eklenen ya da silinen dosyalar otomatik olarak uzlaştırılır.
+- **Açılışta:** Çalışma alanında proje varsa uygulama açılırken yönetici gösterilir (Ayarlar'dan kapatılabilir).
+
+Çalışma alanı masaüstü uygulamasına özeldir ve tümüyle çevrimdışı çalışır. Eski proje dosyaları sorunsuz açılmaya devam eder.
+
+**Arayüz: kütüphane gizleme düğmesi kütüphane kutusunda**
+Kütüphaneyi gizleme düğmesi üst çubuktan kaldırılıp kütüphane kutusunun içine, sekmelerin yanına taşındı. Kütüphane gizliyken 3B sahnenin sol üstünde küçük bir **Kütüphaneyi göster** düğmesi belirir (dar ekranlarda kütüphane çekmecesi de bu düğmeyle açılır). **Ctrl+L** kısayolu aynen çalışır.
+
+### 0.25.0'teki yenilikler
 ## MolView 0.25.0
 
 **Yeni: açılış ekranı**

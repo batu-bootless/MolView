@@ -8,5 +8,16 @@ vendor/rdkit/
 vendor/openchemlib/
 vendor/ketcher/
 vendor/xtb/
+vendor/node/
+vendor/engine/
 editor/node_modules/
 vendor/licenses.json
+electron/ai/default-key.json
+
+# Python
+__pycache__/
+*.pyc
+_sina/
+
+# örnek kuantum çıktıları (test verisi)
+!tests/fixtures/qm/**/*.log

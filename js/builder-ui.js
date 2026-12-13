@@ -1,0 +1,630 @@
+/* 3B kurucu arayüzü: sağ paneldeki "Düzenle" ve "Simetri" kartları, periyodik tablo ve koordinat tabloları.
+ * Çekirdek işlemler js/builder3d.js'de (M3D.Build), nokta grubu js/symmetry.js'de (M3D.Symmetry).
+ * app.js init({viewer, getCurrent, apply, toast}) ile bağlar; atom tıklamaları picked(atom) ile gelir.
+ */
+(function (root) {
+  'use strict';
+  const M3D = (root.M3D = root.M3D || {});
+  const $ = (s) => document.querySelector(s);
+  const T = (s) => (M3D.I18N && M3D.I18N.lang === 'en' ? M3D.I18N.t(s) : s);
+  const B = () => M3D.Build;
+  const nf = (v, d) => (M3D.I18N && M3D.I18N.lang === 'en' ? v.toFixed(d) : v.toFixed(d).replace('.', ','));
+  const USER_KEY = 'molview.userFragments';
+  const MAX_ATOMS = 2000;
+
+  const PT = [
+    'H', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', 'He',
+    'Li', 'Be', '', '', '', '', '', '', '', '', '', '', 'B', 'C', 'N', 'O', 'F', 'Ne',
+    'Na', 'Mg', '', '', '', '', '', '', '', '', '', '', 'Al', 'Si', 'P', 'S', 'Cl', 'Ar',
+    'K', 'Ca', 'Sc', 'Ti', 'V', 'Cr', 'Mn', 'Fe', 'Co', 'Ni', 'Cu', 'Zn', 'Ga', 'Ge', 'As', 'Se', 'Br', 'Kr',
+    'Rb', 'Sr', 'Y', 'Zr', 'Nb', 'Mo', 'Tc', 'Ru', 'Rh', 'Pd', 'Ag', 'Cd', 'In', 'Sn', 'Sb', 'Te', 'I', 'Xe',
+    'Cs', 'Ba', 'La', 'Hf', 'Ta', 'W', 'Re', 'Os', 'Ir', 'Pt', 'Au', 'Hg', 'Tl', 'Pb', 'Bi', 'Po', 'At', 'Rn',
+  ];
+
+  let ctx = null;
+  let editing = false;
+  let hist = null; // geri al yığını: küçük molekülde model, makromolekülde PDB metni
+  let token = 0; // kurucunun ürettiği girdileri tanımak için
+  let macro = false;
+  let sel = [];
+  let element = 'C';
+  let stereoOn = false;
+  let stereoSeq = 0;
+  let coordTab = 'cart';
+
+  /* ---------- model ↔ sahne ---------- */
+  function currentModel() {
+    if (hist && !macro) return hist.current;
+    const cur = ctx.getCurrent();
+    const v = ctx.viewer;
+    if (!cur || !v.model) return B().empty();
+    const e = cur.entry;
+    if (/^(sdf|mol)$/i.test(e.format || '') && /V[23]000/.test(String(e.data).split(/\r?\n/)[3] || '')) {
+      const m = B().fromMolblock(String(e.data).split(/^\$\$\$\$/m)[0]);
+      if (m.atoms.length === v.atoms.length) return { ...m, title: m.title || titleOf(cur) };
+    }
+    // Diğer biçimler: görüntüleyicinin atomları ve bağları (dizinler sahneyle aynı)
+    const m = B().empty(titleOf(cur));
+    for (const a of v.atoms) m.atoms.push({ el: normEl(a.elem), x: a.x, y: a.y, z: a.z, charge: a.formalCharge || 0 });
+    v.atoms.forEach((a, i) => {
+      (a.bonds || []).forEach((j, k) => { if (j > i) m.bonds.push({ a: i, b: j, o: (a.bondOrder && a.bondOrder[k]) || 1 }); });
+    });
+    return m;
+  }
+  const normEl = (e) => { const s = String(e || '').replace(/[^A-Za-z]/g, ''); return s.charAt(0).toUpperCase() + s.slice(1).toLowerCase(); };
+  const titleOf = (cur) => { const m = (cur && cur.entry && cur.entry.meta) || {}; return m.label || m.title || ''; };
+
+  function entryOf(m) {
+    let mb = B().toMolblock(m);
+    // Bütünüyle düzlemsel yapı, açılışta "2B çizim" sayılıp yeniden üretilmesin
+    if (m.atoms.length > 1 && m.atoms.every((a) => Math.abs(a.z) < 5e-5)) {
+      const mm = B().clone(m);
+      mm.atoms[0].z = 1e-4;
+      mb = B().toMolblock(mm);
+    }
+    return {
+      kind: 'small',
+      format: 'sdf',
+      data: `${mb}$$$$\n`,
+      meta: { source: T('3B kurucu'), title: m.title || T('Düzenlenen yapı'), label: m.title || T('Düzenlenen yapı'), builder: token, formula: B().formula(m) },
+    };
+  }
+
+  function render(m, { keepSel = false } = {}) {
+    const v = ctx.viewer;
+    let view = null;
+    try { view = v.v && v.model ? v.v.getView() : null; } catch { view = null; }
+    token += 1;
+    ctx.apply(entryOf(m));
+    if (view) { try { v.v.setView(view); v.v.render(); } catch { /* yoksay */ } }
+    if (!keepSel) sel = [];
+    sel = sel.filter((i) => i < m.atoms.length);
+    v.setHighlight(sel);
+    refreshStereo(m);
+    updateUI();
+    detectSym();
+  }
+
+  function commit(m, { keepSel = false, status = '' } = {}) {
+    if (!hist) hist = B().history(currentModel());
+    hist.push(m);
+    render(m, { keepSel });
+    setStatus(status);
+  }
+
+  /* ---------- seçim ---------- */
+  function picked(atom) {
+    if (!editing) return false;
+    const v = ctx.viewer;
+    if (!v.model || atom.model !== v.model.getID()) return true;
+    const i = atom.index;
+    const k = sel.indexOf(i);
+    if (k >= 0) sel.splice(k, 1);
+    else { sel.push(i); if (sel.length > 4) sel.shift(); }
+    v.setHighlight(sel);
+    updateUI();
+    return true;
+  }
+
+  function label(m, i) { return `${m.atoms[i].el}${i + 1}`; }
+
+  function updateUI() {
+    const m = macro ? null : (hist ? hist.current : null) || (editing ? currentModel() : null);
+    $('#build-undo').disabled = !(hist && hist.canUndo);
+    $('#build-redo').disabled = !(hist && hist.canRedo);
+    const selEl = $('#build-sel');
+    if (!editing) return;
+    if (macro) {
+      const v = ctx.viewer;
+      const a = sel.length ? v.atoms[sel[sel.length - 1]] : null;
+      $('#build-res').hidden = !a;
+      if (a) {
+        $('#build-res-name').value = (a.resn || '').trim();
+        selEl.textContent = `${T('Seçili kalıntı')}: ${(a.resn || '').trim()} ${a.resi}${a.chain ? `:${a.chain}` : ''}`;
+      } else selEl.textContent = T('Kalıntı adını değiştirmek için sahnede bir atoma tıklayın.');
+      return;
+    }
+    selEl.textContent = sel.length && m ? `${T('Seçili')}: ${sel.map((i) => label(m, i)).join(', ')}` : T('Seçim yok. Sahnede atomlara tıklayarak en çok dört atom seçin.');
+    const ic = $('#build-ic');
+    ic.hidden = !(sel.length >= 2 && m);
+    if (!ic.hidden) {
+      const [lab, step, val] = sel.length === 2 ? ['Uzaklık (Å)', 0.01, B().distance(m, sel[0], sel[1])]
+        : sel.length === 3 ? ['Açı (°)', 0.1, B().angle(m, sel[0], sel[1], sel[2])]
+          : ['Dihedral (°)', 0.1, B().dihedral(m, sel[0], sel[1], sel[2], sel[3])];
+      $('#build-ic-label').textContent = T(lab);
+      const inp = $('#build-ic-val');
+      inp.step = String(step);
+      if (document.activeElement !== inp) inp.value = val.toFixed(sel.length === 2 ? 3 : 2);
+    }
+  }
+
+  function setStatus(t) { $('#build-status').textContent = t || ''; }
+  function need(n, msg) {
+    if (sel.length !== n) { ctx.toast(T(msg), 'error'); return false; }
+    return true;
+  }
+
+  /* ---------- düzenleme işlemleri ---------- */
+  function addAtomOp() {
+    let m = currentModel();
+    const Bd = B();
+    if (!sel.length) {
+      const r = Bd.addAtom(m, -1, element);
+      const out = Bd.addHydrogens(r.model, [r.index]);
+      sel = [r.index];
+      return commit(out, { keepSel: true });
+    }
+    const i = sel[sel.length - 1];
+    if (m.atoms[i].el === 'H' && Bd.neighbors(m, i).length === 1) {
+      if (element === 'H') return;
+      m = Bd.setElement(m, i, element);
+      sel = [i];
+      return commit(Bd.addHydrogens(m, [i]), { keepSel: true });
+    }
+    if (element === 'H') { const r = Bd.addAtom(m, i, 'H'); sel = [r.index]; return commit(r.model, { keepSel: true }); }
+    const frag = { atoms: [[element, 0, 0, 0], ['H', -1, 0, 0]], bonds: [[0, 1, 1]], anchor: 0, leaving: 1 };
+    const r = Bd.attachFragment(m, i, frag);
+    const k = r.added[0];
+    sel = [k];
+    commit(Bd.addHydrogens(r.model, [k]), { keepSel: true });
+  }
+
+  function setElementOp() {
+    if (!sel.length) return ctx.toast(T('Önce bir ya da daha çok atom seçin.'), 'error');
+    let m = currentModel();
+    for (const i of sel) m = B().setElement(m, i, element);
+    const r = B().fixHydrogens(m, sel);
+    sel = sel.map((i) => r.map.get(i)).filter((i) => i != null);
+    commit(r.model, { keepSel: true });
+  }
+
+  function deleteOp() {
+    if (!sel.length) return ctx.toast(T('Önce silinecek atomları seçin.'), 'error');
+    const m = currentModel();
+    const del = new Set(sel);
+    // ağır atomla birlikte yalnızca ona bağlı uç hidrojenler gider
+    for (const i of sel) if (m.atoms[i].el !== 'H') for (const k of B().neighbors(m, i)) if (m.atoms[k].el === 'H' && B().neighbors(m, k).length === 1) del.add(k);
+    if (del.size >= m.atoms.length) return ctx.toast(T('Yapıda en az bir atom kalmalı.'), 'error');
+    commit(B().deleteAtoms(m, [...del]));
+  }
+
+  function bondOp(o) {
+    if (!need(2, 'Bağ için iki atom seçin.')) return;
+    const [a, b] = sel;
+    const m0 = currentModel();
+    if (o > 0 && B().bondIndex(m0, a, b) < 0 && B().distance(m0, a, b) > 3.5) return ctx.toast(T('Bu iki atom bağ kurmak için çok uzak.'), 'error');
+    const r = B().fixHydrogens(B().setBondOrder(m0, a, b, o), [a, b]);
+    sel = [r.map.get(a), r.map.get(b)].filter((i) => i != null);
+    commit(r.model, { keepSel: true });
+  }
+
+  function icOp() {
+    const val = Number(String($('#build-ic-val').value).replace(',', '.'));
+    if (!Number.isFinite(val)) return;
+    const m = currentModel();
+    const [i, j, k, l] = sel;
+    let out;
+    if (sel.length === 2) {
+      if (val < 0.3 || val > 20) return ctx.toast(T('Uzaklık 0,3–20 Å arasında olmalı.'), 'error');
+      out = B().setDistance(m, i, j, val);
+    } else if (sel.length === 3) {
+      if (val <= 0 || val >= 180) return ctx.toast(T('Açı 0–180° arasında olmalı.'), 'error');
+      out = B().setAngle(m, i, j, k, val);
+    } else if (sel.length === 4) out = B().setDihedral(m, i, j, k, l, val);
+    else return;
+    commit(out, { keepSel: true });
+  }
+
+  function hydrogensOp(add) {
+    const m = currentModel();
+    const heavy = sel.filter((i) => m.atoms[i].el !== 'H');
+    const list = heavy.length ? heavy : null;
+    if (add) return commit(B().addHydrogens(m, list || undefined));
+    const out = B().removeHydrogens(m, list || undefined);
+    if (!out.atoms.length) return;
+    commit(out);
+  }
+
+  async function cleanOp() {
+    const E = M3D.ChemEngine;
+    if (!E || !E.available || !E.available()) return ctx.toast(T('Kimya motoru bu ortamda kullanılamıyor.'), 'error');
+    const m = currentModel();
+    setStatus(T('Temizleniyor…'));
+    try {
+      const r = await E.minimize3D(B().toMolblock(m));
+      const out = B().clone(m);
+      r.coords.forEach((c, i) => { if (out.atoms[i]) { out.atoms[i].x = c[0]; out.atoms[i].y = c[1]; out.atoms[i].z = c[2]; } });
+      commit(out, { keepSel: true, status: `${T('Kuvvet alanı enerjisi')}: ${nf(r.energy0, 1)} → ${nf(r.energy, 1)} kcal/mol` });
+    } catch (e) {
+      setStatus('');
+      ctx.toast(e.message || T('Temizleme başarısız.'), 'error');
+    }
+  }
+
+  /* ---------- parçalar ---------- */
+  function userFragments() {
+    try { return JSON.parse(localStorage.getItem(USER_KEY) || '[]').filter((f) => f && Array.isArray(f.atoms)); } catch { return []; }
+  }
+  function saveUserFragments(list) {
+    try { localStorage.setItem(USER_KEY, JSON.stringify(list)); return true; } catch { return false; }
+  }
+  function allFragments() {
+    const groups = (M3D.FRAGMENTS || []).filter((g) => g.id !== 'solv');
+    const user = userFragments();
+    return user.length ? [...groups, { id: 'user', name: 'Benim parçalarım', en: 'My fragments', items: user }] : groups;
+  }
+  function findFrag(id) {
+    for (const g of [...allFragments(), ...(M3D.FRAGMENTS || [])]) for (const f of g.items) if (f.id === id) return f;
+    return null;
+  }
+  const fragName = (x) => (M3D.I18N && M3D.I18N.lang === 'en' && x.en ? x.en : x.name);
+  function fillFragments() {
+    const s = $('#build-frag');
+    const prev = s.value;
+    s.innerHTML = allFragments().map((g) => `<optgroup label="${esc(fragName(g))}">${g.items.map((f) => `<option value="${esc(f.id)}">${esc(fragName(f))}</option>`).join('')}</optgroup>`).join('');
+    if (prev && findFrag(prev)) s.value = prev;
+    const solv = (M3D.FRAGMENTS || []).find((g) => g.id === 'solv');
+    $('#build-solv').innerHTML = solv ? solv.items.map((f) => `<option value="${esc(f.id)}">${esc(fragName(f))}</option>`).join('') : '';
+    syncFragDel();
+  }
+  function syncFragDel() { $('#build-frag-del').hidden = !String($('#build-frag').value).startsWith('u-'); }
+  const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+  function fragOp() {
+    const f = findFrag($('#build-frag').value);
+    if (!f) return;
+    const m = currentModel();
+    if (sel.length === 1) {
+      const r = B().attachFragment(m, sel[0], f);
+      sel = [];
+      return commit(r.model, { status: `${fragName(f)} ${T('bağlandı')}.` });
+    }
+    const r = B().addMolecule(m, f);
+    commit(r.model, { status: `${fragName(f)} ${T('sahneye eklendi')}.` });
+  }
+
+  function fragSaveOp() {
+    const m = currentModel();
+    if (sel.length !== 1 || m.atoms[sel[0]].el !== 'H' || B().neighbors(m, sel[0]).length !== 1) {
+      return ctx.toast(T('Bağlanma noktası olacak tek bir hidrojen seçin.'), 'error');
+    }
+    const h = sel[0];
+    const user = userFragments();
+    const name = `${m.title || B().formula(m)} (${user.length + 1})`;
+    const f = {
+      id: `u-${Date.now().toString(36)}`, name, en: name,
+      atoms: m.atoms.map((a) => [a.el, +a.x.toFixed(4), +a.y.toFixed(4), +a.z.toFixed(4)]),
+      bonds: m.bonds.map((b) => [b.a, b.b, b.o]),
+      anchor: B().neighbors(m, h)[0], leaving: h,
+    };
+    if (m.atoms.some((a) => a.charge)) f.charges = m.atoms.map((a) => a.charge || 0);
+    user.push(f);
+    if (!saveUserFragments(user)) return ctx.toast(T('Parça kaydedilemedi.'), 'error');
+    fillFragments();
+    $('#build-frag').value = f.id;
+    syncFragDel();
+    setStatus(`${T('Parça kaydedildi')}: ${name}`);
+  }
+
+  function fragDelOp() {
+    const id = $('#build-frag').value;
+    saveUserFragments(userFragments().filter((f) => f.id !== id));
+    fillFragments();
+  }
+
+  function solvOp() {
+    const f = findFrag($('#build-solv').value);
+    const n = Math.max(1, Math.min(200, Math.round(Number($('#build-solv-n').value) || 0)));
+    if (!f) return;
+    const m = currentModel();
+    if (m.atoms.length + n * f.atoms.length > MAX_ATOMS) return ctx.toast(T('Çok fazla atom: daha az çözücü molekülü seçin.'), 'error');
+    const r = B().solvate(m, f, n, { seed: 7 + (hist ? hist.current.atoms.length : 0) });
+    commit(r.model, { status: `${r.placed}/${r.requested} ${T('çözücü molekülü yerleştirildi')}.` });
+  }
+
+  /* ---------- R/S, E/Z ---------- */
+  async function refreshStereo(m) {
+    const v = ctx.viewer;
+    const my = ++stereoSeq;
+    if (!stereoOn || macro || !m || !m.atoms.length) { v.setTags(null); return; }
+    const E = M3D.ChemEngine;
+    if (!E || !E.available || !E.available()) { v.setTags(null); return; }
+    try {
+      const r = await E.stereoLabels(B().toMolblock(m));
+      if (my !== stereoSeq) return;
+      const tags = [...r.atoms.map((a) => ({ i: a.i, text: a.label })), ...r.bonds.map((b) => ({ i: b.a, j: b.b, text: b.label }))];
+      v.setTags(tags);
+      setStatus(tags.length ? '' : T('Stereo merkezi ya da E/Z bağı yok.'));
+    } catch (e) {
+      if (my === stereoSeq) { v.setTags(null); setStatus(e.message || ''); }
+    }
+  }
+
+  /* ---------- kalıntı adı (makromolekül) ---------- */
+  function residueOp() {
+    const v = ctx.viewer;
+    const a = sel.length ? v.atoms[sel[sel.length - 1]] : null;
+    const name = String($('#build-res-name').value || '').trim().toUpperCase();
+    if (!a || !/^[A-Z0-9]{1,3}$/.test(name)) return ctx.toast(T('Kalıntı adı 1–3 harf ya da rakam olmalı.'), 'error');
+    const cur = ctx.getCurrent();
+    if (!cur || !/^pdb$/i.test(cur.entry.format || '')) return ctx.toast(T('Kalıntı adı yalnızca protein yapı dosyalarında değiştirilebilir.'), 'error');
+    if (!hist) hist = B().history(cur.entry.data);
+    const resi = String(a.resi).trim();
+    const chain = String(a.chain || '').trim();
+    let n = 0;
+    const text = String(cur.entry.data).split('\n').map((l) => {
+      if (!/^(ATOM {2}|HETATM)/.test(l)) return l;
+      if (l.slice(22, 26).trim() !== resi || l.slice(21, 22).trim() !== chain) return l;
+      n += 1;
+      return `${l.slice(0, 17)}${name.padStart(3)}${l.slice(20)}`;
+    }).join('\n');
+    if (!n) return;
+    hist.push(text);
+    applyMacro(text);
+    setStatus(`${n} ${T('atomun kalıntı adı değişti')}.`);
+  }
+  function applyMacro(text) {
+    const cur = ctx.getCurrent();
+    token += 1;
+    const e = { ...cur.entry, data: text, meta: { ...cur.entry.meta, builder: token } };
+    let view = null;
+    try { view = ctx.viewer.v.getView(); } catch { view = null; }
+    ctx.apply(e);
+    if (view) { try { ctx.viewer.v.setView(view); ctx.viewer.v.render(); } catch { /* yoksay */ } }
+    sel = [];
+    updateUI();
+  }
+
+  /* ---------- geri al ---------- */
+  function undoOp(redo) {
+    if (!hist) return;
+    const v = redo ? hist.redo() : hist.undo();
+    if (v == null) return;
+    if (macro) applyMacro(v);
+    else render(v);
+  }
+
+  /* ---------- kip ---------- */
+  function setEditing(on) {
+    const cur = ctx.getCurrent();
+    if (on && cur && cur.info && cur.info.isMacro && !/^pdb$/i.test(cur.entry.format || '')) {
+      ctx.toast(T('Bu büyük yapı düzenlenemez; yalnızca protein yapı dosyalarında kalıntı adları değiştirilebilir.'), 'error');
+      on = false;
+    }
+    if (on && cur && !cur.info.isMacro && ctx.viewer.atoms.length > MAX_ATOMS) {
+      ctx.toast(T('Düzenleme en çok 2000 atomlu yapılar içindir.'), 'error');
+      on = false;
+    }
+    editing = !!on;
+    const btn = $('#build-toggle');
+    btn.setAttribute('aria-pressed', String(editing));
+    btn.textContent = editing ? T('Düzenle kipini kapat') : T('Düzenle kipini aç');
+    $('#build-body').hidden = !editing;
+    document.body.classList.toggle('build-mode', editing);
+    if (editing) {
+      ctx.viewer.setMeasureMode(null);
+      document.querySelectorAll('#measure-tools button').forEach((b) => b.setAttribute('aria-pressed', 'false'));
+      macro = !!(cur && cur.info && cur.info.isMacro);
+      document.querySelectorAll('#build-body .build-sec').forEach((s) => { s.hidden = macro ? s.id !== 'build-res' : s.id === 'build-res' || (s.id === 'build-ic' && sel.length < 2); });
+      if (!cur) { hist = B().history(B().empty()); commit(methane()); }
+      fillFragments();
+    } else {
+      sel = [];
+      ctx.viewer.setHighlight([]);
+    }
+    updateUI();
+  }
+
+  function methane() {
+    const r = B().addAtom(B().empty(T('Yeni yapı')), -1, 'C');
+    return B().addHydrogens(r.model);
+  }
+
+  /** app.show() sonrası: kurucunun dışından yeni yapı geldiyse geçmişi sıfırla */
+  function update(cur) {
+    const mine = cur && cur.entry && cur.entry.meta && cur.entry.meta.builder === token && token > 0;
+    if (!mine) {
+      hist = null;
+      sel = [];
+      macro = !!(cur && cur.info && cur.info.isMacro);
+      if (editing) setEditing(true);
+      if (stereoOn && !macro) refreshStereo(currentModel());
+      detectSym();
+    }
+    updateUI();
+  }
+
+  /* ---------- periyodik tablo ---------- */
+  function buildPT() {
+    const g = $('#pt-grid');
+    if (g.childElementCount) return;
+    g.innerHTML = PT.map((e) => (e ? `<button type="button" data-el="${e}" title="${esc((M3D.CHEM && M3D.CHEM.ELEMENT_NAMES && M3D.CHEM.ELEMENT_NAMES[e]) || e)}">${e}</button>` : '<span></span>')).join('');
+  }
+  function chooseElement(el) {
+    element = el;
+    document.querySelectorAll('#build-elements [data-el]').forEach((b) => b.classList.toggle('on', b.dataset.el === el));
+    const ptBtn = $('#build-pt');
+    const inPalette = !!document.querySelector(`#build-elements [data-el="${el}"]`);
+    ptBtn.textContent = inPalette ? '⋯' : el;
+    ptBtn.classList.toggle('on', !inPalette);
+  }
+
+  /* ---------- koordinat tabloları ---------- */
+  const HELP = {
+    cart: 'Her satırda öğe ve x, y, z (Å). Atom sayısı değişmezse bağlar korunur; değişirse uzaklıklardan yeniden kurulur.',
+    zmat: 'Z-matris: öğe, bağ ortağı, uzaklık, açı ortağı, açı, dihedral ortağı, dihedral. Değişkenler kullanılabilir.',
+    conn: 'Her satırda atom1 atom2 bağ derecesi (1, 2, 3; 4 = aromatik). Numaralar 1\'den başlar.',
+  };
+  function coordText(m, tab) {
+    if (tab === 'cart') return m.atoms.map((a) => `${a.el.padEnd(3)}${a.x.toFixed(6).padStart(13)}${a.y.toFixed(6).padStart(13)}${a.z.toFixed(6).padStart(13)}`).join('\n');
+    if (tab === 'zmat') return M3D.ZMat ? M3D.ZMat.write(m.atoms.map((a) => [a.el, a.x, a.y, a.z]), { variables: false, digits: 4 }) : '';
+    return m.bonds.map((b) => `${String(b.a + 1).padStart(4)} ${String(b.b + 1).padStart(4)}  ${b.o}`).join('\n');
+  }
+  function showCoordTab(tab) {
+    coordTab = tab;
+    document.querySelectorAll('#coord-tabs [data-ct]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.ct === tab)));
+    $('#coord-help').textContent = T(HELP[tab]);
+    $('#coord-text').value = coordText(currentModel(), tab);
+    $('#coord-err').hidden = true;
+  }
+  function coordApply() {
+    const err = $('#coord-err');
+    err.hidden = true;
+    const m = currentModel();
+    const text = $('#coord-text').value;
+    try {
+      let out;
+      if (coordTab === 'conn') {
+        out = B().clone(m);
+        out.bonds = [];
+        const seen = new Set();
+        text.split(/\r?\n/).forEach((l, k) => {
+          const f = l.trim().split(/[\s,;]+/).filter(Boolean);
+          if (!f.length) return;
+          const [a, b, o = 1] = f.map(Number);
+          if (![a, b, o].every(Number.isInteger) || a < 1 || b < 1 || a > m.atoms.length || b > m.atoms.length || a === b || o < 1 || o > 4) throw new Error(`${T('Satır')} ${k + 1}: ${T('geçersiz bağ')}`);
+          const key = a < b ? `${a}-${b}` : `${b}-${a}`;
+          if (seen.has(key)) return;
+          seen.add(key);
+          out.bonds.push({ a: a - 1, b: b - 1, o });
+        });
+      } else {
+        let atoms;
+        if (coordTab === 'zmat') {
+          if (!M3D.ZMat) throw new Error('Z-matris okuyucusu yok');
+          const z = M3D.ZMat.parse(text);
+          atoms = z.atoms;
+        } else {
+          atoms = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean).map((l, k) => {
+            const f = l.split(/[\s,;]+/);
+            const xyz = f.slice(1, 4).map((v) => Number(v));
+            if (f.length < 4 || !xyz.every(Number.isFinite) || !/^[A-Za-z]{1,3}$/.test(f[0])) throw new Error(`${T('Satır')} ${k + 1}: ${T('öğe ve üç koordinat bekleniyor')}`);
+            return [normEl(f[0]), ...xyz];
+          });
+        }
+        if (!atoms.length) throw new Error(T('Atom yok.'));
+        if (atoms.length > MAX_ATOMS) throw new Error(T('Düzenleme en çok 2000 atomlu yapılar içindir.'));
+        const same = atoms.length === m.atoms.length && atoms.every((a, i) => a[0] === m.atoms[i].el);
+        if (same) {
+          out = B().clone(m);
+          atoms.forEach((a, i) => Object.assign(out.atoms[i], { x: +a[1], y: +a[2], z: +a[3] }));
+        } else out = { ...B().fromAtoms(atoms), title: m.title };
+      }
+      if (!hist) hist = B().history(m);
+      commit(out);
+      showCoordTab(coordTab);
+    } catch (e) {
+      err.textContent = e.message || String(e);
+      err.hidden = false;
+    }
+  }
+
+  /* ---------- simetri ---------- */
+  let symInfo = null;
+  function symAtoms() {
+    const cur = ctx.getCurrent();
+    if (!cur || !ctx.viewer.model || (cur.info && cur.info.isMacro)) return null;
+    if (ctx.viewer.atoms.length > 500) return null;
+    const m = currentModel();
+    return m.atoms.length ? m : null;
+  }
+  function detectSym() {
+    const S = M3D.Symmetry;
+    const card = $('#sym-card');
+    if (!S || !card) return;
+    symInfo = null;
+    const m = symAtoms();
+    const g = $('#sym-group');
+    const d = $('#sym-detail');
+    $('#sym-apply').disabled = !m;
+    if (!m) { g.textContent = '—'; d.textContent = ''; $('#sym-note').textContent = ctx.getCurrent() ? T('Nokta grubu 500 atoma kadar olan küçük moleküllerde bulunur.') : ''; return; }
+    try {
+      const tol = Number($('#sym-tol').value) || 0.1;
+      const r = S.detect(m.atoms.map((a) => [a.el, a.x, a.y, a.z]), { tol });
+      symInfo = { r, tol };
+      g.innerHTML = prettyGroup(r.group);
+      d.textContent = `· ${r.order != null ? `${r.order} ${T('işlem')}` : ''}${r.sigma ? ` · σ = ${r.sigma}` : ''}`;
+      const dev = S.deviation(m.atoms.map((a) => [a.el, a.x, a.y, a.z]), r);
+      $('#sym-note').textContent = Number.isFinite(dev) && dev > 1e-4 ? `${T('En büyük sapma')}: ${nf(dev, 4)} Å` : '';
+    } catch (e) {
+      g.textContent = '—';
+      d.textContent = '';
+      $('#sym-note').textContent = e.message || '';
+    }
+  }
+  function prettyGroup(gr) {
+    return esc(String(gr)).replace(/^([A-Z])(∞|\d+)?([a-z]+)?$/, (_, a, n, s) => `${a}${n ? `<sub>${n}${s || ''}</sub>` : s ? `<sub>${s}</sub>` : ''}`);
+  }
+  function symApply() {
+    const S = M3D.Symmetry;
+    const m = symAtoms();
+    if (!S || !m) return;
+    const tol = Number($('#sym-tol').value) || 0.1;
+    try {
+      const r = S.symmetrize(m.atoms.map((a) => [a.el, a.x, a.y, a.z]), { tol });
+      const out = B().clone(m);
+      r.atoms.forEach((a, i) => Object.assign(out.atoms[i], { x: a.x, y: a.y, z: a.z }));
+      if (!hist) hist = B().history(m);
+      commit(out, { keepSel: true });
+      $('#sym-note').textContent = `${T('Simetrileştirildi')}: ${prettyText(r.group)} · ${T('en büyük kayma')} ${nf(r.maxShift, 4)} Å`;
+    } catch (e) {
+      ctx.toast(e.message || T('Simetrileştirme başarısız.'), 'error');
+    }
+  }
+  const prettyText = (g) => String(g);
+
+  /* ---------- bağlama ---------- */
+  function init(o) {
+    ctx = o;
+    const on = (id, ev, fn) => { const el = $(id); if (el) el.addEventListener(ev, fn); };
+    on('#build-toggle', 'click', () => setEditing(!editing));
+    on('#build-new', 'click', () => { hist = B().history(B().empty()); macro = false; if (!editing) setEditing(true); commit(methane()); });
+    on('#build-undo', 'click', () => undoOp(false));
+    on('#build-redo', 'click', () => undoOp(true));
+    on('#build-elements', 'click', (e) => {
+      const b = e.target.closest('button');
+      if (!b) return;
+      if (b.id === 'build-pt') { buildPT(); $('#pt-dialog').showModal(); return; }
+      chooseElement(b.dataset.el);
+    });
+    on('#pt-grid', 'click', (e) => {
+      const b = e.target.closest('button[data-el]');
+      if (!b) return;
+      chooseElement(b.dataset.el);
+      $('#pt-dialog').close();
+    });
+    on('#build-add', 'click', addAtomOp);
+    on('#build-setel', 'click', setElementOp);
+    on('#build-del', 'click', deleteOp);
+    on('#build-bond', 'click', (e) => { const b = e.target.closest('button[data-o]'); if (b) bondOp(Number(b.dataset.o)); });
+    on('#build-frag-add', 'click', fragOp);
+    on('#build-frag', 'change', syncFragDel);
+    on('#build-frag-save', 'click', fragSaveOp);
+    on('#build-frag-del', 'click', fragDelOp);
+    on('#build-ic-set', 'click', icOp);
+    on('#build-ic-val', 'keydown', (e) => { if (e.key === 'Enter') icOp(); });
+    on('#build-addh', 'click', () => hydrogensOp(true));
+    on('#build-remh', 'click', () => hydrogensOp(false));
+    on('#build-clean', 'click', cleanOp);
+    on('#build-mirror', 'click', () => commit(B().mirror(currentModel()), { keepSel: true }));
+    on('#build-stereo', 'change', (e) => { stereoOn = e.target.checked; refreshStereo(macro ? null : currentModel()); });
+    on('#build-solv-add', 'click', solvOp);
+    on('#build-res-set', 'click', residueOp);
+    on('#build-tables', 'click', () => { showCoordTab('cart'); $('#coord-dialog').showModal(); });
+    on('#coord-tabs', 'click', (e) => { const b = e.target.closest('[data-ct]'); if (b) showCoordTab(b.dataset.ct); });
+    on('#coord-apply', 'click', coordApply);
+    on('#sym-detect', 'click', detectSym);
+    on('#sym-tol', 'change', detectSym);
+    on('#sym-apply', 'click', symApply);
+    on('#sym-card', 'toggle', () => { if ($('#sym-card').open) detectSym(); });
+    document.addEventListener('keydown', (e) => {
+      if (!editing || !(e.ctrlKey || e.metaKey)) return;
+      if (e.target.closest && e.target.closest('input, textarea, select, [contenteditable], dialog')) return;
+      const k = e.key.toLowerCase();
+      if (k === 'z' && !e.shiftKey) { e.preventDefault(); undoOp(false); } else if (k === 'y' || (k === 'z' && e.shiftKey)) { e.preventDefault(); undoOp(true); }
+    });
+    if (M3D.I18N && M3D.I18N.lang === 'en') fillFragments();
+  }
+
+  M3D.BuilderUI = { init, picked, update, get editing() { return editing; }, currentModel: () => currentModel(), _sel: () => sel.slice() };
+})(typeof window !== 'undefined' ? window : globalThis);

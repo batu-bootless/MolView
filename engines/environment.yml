@@ -1,0 +1,24 @@
+# MolView hesap motoru paketi — Ayarlar › Hesap motorları'ndan isteğe bağlı indirilen bileşen.
+# Her platformda micromamba ile kurulur, budanır (prune.txt), conda-pack ile paketlenir
+# (.github/workflows/engines.yml). Sürümler sabittir: bir sürümü değiştirince
+# engines/manifest.json'daki paket sürümü (packVersion) de bir artırılmalıdır.
+# Ek olarak pip ile: pyscf-properties (Apache-2.0), sabit commit — iş akışında kurulur.
+name: molview-engines
+channels:
+  - conda-forge
+dependencies:
+  - python=3.12
+  - numpy
+  - scipy
+  - h5py
+  - libblas=*=*openblas
+  - pyscf=2.15.1
+  - geometric=1.1.1
+  - tblite-python=0.8.0
+  - xtb=6.8.0
+  - mopac=23.2.6
+  - dftd3-python=1.7.0
+  - dftd4-python=4.3.1
+  - basis_set_exchange=0.12
+  - pip
+  - conda-pack=0.9.2

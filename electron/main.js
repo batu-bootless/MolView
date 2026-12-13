@@ -7,12 +7,28 @@
  *  - Güvenlik: contextIsolation + sandbox, dış bağlantılar varsayılan tarayıcıda açılır
  */
 'use strict';
-const { app, BrowserWindow, Menu, dialog, ipcMain, shell, protocol, net, nativeTheme } = require('electron');
+const { app, BrowserWindow, Menu, dialog, ipcMain, shell, protocol, net, nativeTheme, utilityProcess, safeStorage } = require('electron');
 const os = require('node:os');
 const path = require('node:path');
 const fs = require('node:fs/promises');
+
+// Geçici klasör yoksa (0.32.1 kurulumunun bitişinde açılan uygulama silinmiş bir klasörü gösteriyordu)
+// kullanıcının olağan geçici klasörüne dönülür
+if (process.platform === 'win32') {
+  try {
+    const fsSync = require('node:fs');
+    if (!fsSync.existsSync(os.tmpdir())) {
+      const d = path.join(process.env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local'), 'Temp');
+      fsSync.mkdirSync(d, { recursive: true });
+      process.env.TEMP = d;
+      process.env.TMP = d;
+    }
+  } catch { /* yoksay */ }
+}
 const { pathToFileURL } = require('node:url');
 const log = require('electron-log/main');
+const { Workspace, isValidId: validWsId, templateList: wsTemplates, DATA_DIR: WS_DATA_DIR } = require('./workspace');
+const { ActivityLog, projectSaveEvent } = require('./activity');
 
 const APP_ROOT = path.join(__dirname, '..');
 const SCHEME = 'molview';
@@ -74,12 +90,12 @@ function menuAction(action) {
 
 // Menü etiketleri: arayüz dili İngilizceyse çevrilir (arayüzün geri kalanı js/i18n.js ile)
 const MENU_EN = {
-  Dosya: 'File', 'Aç (yapı dosyası ya da proje)…': 'Open (structure file or project)…', 'Molekül ara': 'Search molecule',
+  Dosya: 'File', 'Çalışma alanı…': 'Workspace…', 'Aç (yapı dosyası ya da proje)…': 'Open (structure file or project)…', 'Molekül ara': 'Search molecule',
   'Projeyi kaydet': 'Save project', 'Projeyi farklı kaydet…': 'Save project as…', 'Dışa aktar (PNG, STL, GLB, PDF)…': 'Export (PNG, STL, GLB, PDF)…',
-  'PDF raporu…': 'PDF report…', 'Görüntüyü PNG olarak kaydet…': 'Save image as PNG…', 'Yapıyı dışa aktar…': 'Export structure…',
+  'Harici hesap dosyasını içe aktar…': 'Import external calculation file…', 'Biçim dönüştürücü…': 'Format converter…', 'PDF raporu…': 'PDF report…', 'Görüntüyü PNG olarak kaydet…': 'Save image as PNG…', 'Yapıyı dışa aktar…': 'Export structure…',
   Kapat: 'Close', Çıkış: 'Exit', Düzen: 'Edit', 'Geri al': 'Undo', Yinele: 'Redo', Kes: 'Cut', Kopyala: 'Copy', Yapıştır: 'Paste',
   'Tümünü seç': 'Select all', 'Ayarlar…': 'Settings…', Görünüm: 'View', '3B görünüm': '3D view', '2B formül': '2D formula',
-  '3B + 2B yan yana': '3D + 2D side by side', 'Çizim tahtası': 'Drawing board', 'Görünümü sıfırla': 'Reset view',
+  '3B + 2B yan yana': '3D + 2D side by side', 'Çizim tahtası': 'Drawing board', 'Hesap': 'Calculation', 'Görünümü sıfırla': 'Reset view',
   'Otomatik döndür': 'Auto-rotate', 'Kütüphane panelini göster/gizle': 'Show/hide library panel', 'Tam ekran': 'Full screen',
   'Arayüzü büyüt': 'Zoom in interface', 'Arayüzü küçült': 'Zoom out interface', 'Arayüz boyutunu sıfırla': 'Reset interface zoom',
   'Yeniden yükle': 'Reload', 'Geliştirici araçları': 'Developer tools', Yardım: 'Help', 'Klavye kısayolları': 'Keyboard shortcuts',
@@ -87,16 +103,21 @@ const MENU_EN = {
   'Hata bildir…': 'Report a problem…', 'MolView hakkında': 'About MolView',
 };
 const L = (tr) => (settings.language === 'en' && MENU_EN[tr]) || tr;
+const isEn = () => settings.language === 'en'; // ana süreçteki iletiler ve kayıt başlıkları için
 
-function buildMenu() {
+// Dosya / Düzen / Görünüm / Yardım menüleri: hem uygulama menüsü hem de Mac'teki pencere içi menü çubuğu bunu kullanır
+function menuTemplate() {
   const isMac = process.platform === 'darwin';
-  const template = [
-    ...(isMac ? [{ role: 'appMenu' }] : []),
+  return [
     {
       label: L('Dosya'),
       submenu: [
+        { label: L('Çalışma alanı…'), accelerator: 'CmdOrCtrl+Shift+O', click: menuAction('workspace') },
+        { type: 'separator' },
         { label: L('Aç (yapı dosyası ya da proje)…'), accelerator: 'CmdOrCtrl+O', click: menuAction('open') },
         { label: L('Molekül ara'), accelerator: 'CmdOrCtrl+F', click: menuAction('focus-search') },
+        { label: L('Harici hesap dosyasını içe aktar…'), click: menuAction('calc-import') },
+        { label: L('Biçim dönüştürücü…'), click: menuAction('calc-convert') },
         { type: 'separator' },
         { label: L('Projeyi kaydet'), accelerator: 'CmdOrCtrl+S', click: menuAction('save-project') },
         { label: L('Projeyi farklı kaydet…'), accelerator: 'CmdOrCtrl+Shift+S', click: menuAction('save-project-as') },
@@ -130,6 +151,7 @@ function buildMenu() {
         { label: L('2B formül'), accelerator: 'CmdOrCtrl+2', click: menuAction('view-2d') },
         { label: L('3B + 2B yan yana'), accelerator: 'CmdOrCtrl+3', click: menuAction('view-split') },
         { label: L('Çizim tahtası'), accelerator: 'CmdOrCtrl+4', click: menuAction('view-draw') },
+        { label: L('Hesap'), accelerator: 'CmdOrCtrl+5', click: menuAction('view-calc') },
         { type: 'separator' },
         { label: L('Görünümü sıfırla'), accelerator: 'Home', click: menuAction('reset') },
         { label: L('Otomatik döndür'), accelerator: 'CmdOrCtrl+D', click: menuAction('spin') },
@@ -170,8 +192,19 @@ function buildMenu() {
       ],
     },
   ];
-  return Menu.buildFromTemplate(template);
 }
+
+function buildMenu() {
+  const isMac = process.platform === 'darwin';
+  return Menu.buildFromTemplate([...(isMac ? [{ role: 'appMenu' }] : []), ...menuTemplate()]);
+}
+
+// Mac'te menüler ekranın üst kenarındaki sistem çubuğunda durur, pencerede görünmez. Windows'taki gibi
+// pencerenin sol üstünde de bulunsun diye arayüz aynı menüleri bir çubukta gösterir; tıklanınca yerel alt menü açılır.
+function inAppMenu() {
+  return process.platform === 'darwin' || process.env.MOLVIEW_INAPP_MENU === '1';
+}
+const menuBarLabels = () => (inAppMenu() ? menuTemplate().map((m) => m.label) : null);
 
 /* ---------- Ayarlar (userData/settings.json) ---------- */
 const SETTINGS_DEFAULTS = {
@@ -190,6 +223,21 @@ const SETTINGS_DEFAULTS = {
   compEmail: '',
   compEmergency: '114',
   compLogo: '', // data URL (şirket logosu)
+  workspaceDir: '', // boş: userData/workspace (çalışma alanı proje kütüphanesi)
+  workspaceOnStart: true, // açılışta çalışma alanı boş değilse yöneticiyi göster
+  docPattern: 'MV-{YYYY}-{NNNN}', // belge numarası deseni ({YYYY} yıl, {YY} kısa yıl, {NNNN} sıra)
+  userName: '', // raporlarda "Hazırlayan"
+  aiTier: '', // yerel asistan seviyesi: '' (otomatik) | 'cokhizli' | 'hafif' | 'dengeli' | 'guclu'
+  aiGpu: true, // ekran kartı varsa kullan
+  aiMode: 'hizli', // 'hizli' | 'derin' (derin düşünme)
+  aiBackend: 'yerel', // 'yerel' (internetsiz, bu bilgisayarda) | 'internet' (ücretsiz bulut model kataloğu, kullanıcının anahtarıyla)
+  aiModelsDir: '', // boş: kurulum sürücüsü (C: dışına kurulumda) ya da userData/models
+  qmThreads: 0, // hesap iş parçacığı (0: kendiliğinden, çekirdek − 1, en çok 8)
+  qmMemMB: 0, // hesap bellek sınırı MB (0: kendiliğinden, RAM'in yarısı, en çok 32 GB)
+  qmJobs: 1, // aynı anda çalışan hesap sayısı (1–4)
+  qmTempDir: '', // boş: hesap klasörü içinde
+  qmExtPath: '', // harici kuantum programının yürütülebilir dosyası (boş: ayarlanmamış)
+  qmExtArgs: '{input}', // komut kalıbı; {input} girdi dosyası, {base} uzantısız adı
 };
 const SETTINGS_FILE = () => path.join(app.getPath('userData'), 'settings.json');
 let settings = { ...SETTINGS_DEFAULTS };
@@ -210,11 +258,22 @@ async function saveSettings(patch) {
   const next = { ...settings };
   for (const [k, v] of Object.entries(patch || {})) if (k in SETTINGS_DEFAULTS && typeof v === typeof SETTINGS_DEFAULTS[k]) next[k] = v;
   if (!['tr', 'en'].includes(next.language)) next.language = 'tr';
+  if (!['', 'cokhizli', 'hafif', 'dengeli', 'guclu'].includes(next.aiTier)) next.aiTier = '';
+  if (!['hizli', 'derin'].includes(next.aiMode)) next.aiMode = 'hizli';
+  if (!['yerel', 'internet'].includes(next.aiBackend)) next.aiBackend = 'yerel';
+  next.qmThreads = Math.max(0, Math.min(256, Math.floor(next.qmThreads) || 0));
+  next.qmMemMB = Math.max(0, Math.min(4 * 1024 * 1024, Math.floor(next.qmMemMB) || 0));
+  next.qmJobs = Math.max(1, Math.min(4, Math.floor(next.qmJobs) || 1));
+  next.qmExtPath = String(next.qmExtPath || '').slice(0, 1000);
+  next.qmExtArgs = String(next.qmExtArgs || '').replace(/[\r\n]+/g, ' ').slice(0, 500) || '{input}';
   const langChanged = next.language !== settings.language;
   settings = next;
   await fs.mkdir(path.dirname(SETTINGS_FILE()), { recursive: true });
   await fs.writeFile(SETTINGS_FILE(), JSON.stringify(settings, null, 2), 'utf8');
-  if (langChanged) Menu.setApplicationMenu(buildMenu());
+  if (langChanged) {
+    Menu.setApplicationMenu(buildMenu());
+    if (win) win.webContents.send('menu-bar', menuBarLabels());
+  }
   return settings;
 }
 
@@ -233,12 +292,79 @@ function issueURL() {
   return `https://github.com/batu-bootless/MolView/issues/new?body=${encodeURIComponent(body)}`;
 }
 
+/* ---------- Güncelleme dosyalarının yeri (bkz. update-paths.js) ---------- */
+const { updateBaseDir, oldUpdateDirs, writableDir, freeBytes, requiredBytes, isNoSpace } = require('./update-paths');
+const driveOf = (p) => path.parse(path.resolve(p)).root;
+const localAppData = () => process.env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local');
+const gb = (n) => (n / 1024 ** 3).toFixed(1).replace('.', ',');
+
 let updater = null;
+let updateBase = null; // güncellemenin indirildiği/açıldığı klasörün kökü (null: varsayılan yerler)
+let updateTemp = null; // kurulum programının geçici klasörü
+function useUpdateTemp() {
+  if (!updateTemp || !writableDir(updateTemp)) return;
+  // Kurulum programı ana süreçten başlatılır ve ortam değişkenlerini devralır; NSIS geçici klasörü
+  // (paketin açıldığı yer) TMP/TEMP'ten gelir.
+  process.env.TMP = updateTemp;
+  process.env.TEMP = updateTemp;
+}
+// a > b ise pozitif (yalnızca x.y.z sayısal karşılaştırma)
+function cmpVersion(a, b) {
+  const pa = String(a).split('.').map((n) => parseInt(n, 10) || 0);
+  const pb = String(b).split('.').map((n) => parseInt(n, 10) || 0);
+  for (let i = 0; i < 3; i++) if ((pa[i] || 0) !== (pb[i] || 0)) return (pa[i] || 0) - (pb[i] || 0);
+  return 0;
+}
+
+// macOS: Apple geliştirici imzası olmayan uygulama kendini güncelleyemez. Yeni sürüm varsa
+// kullanıcıya bildirilir ve indirme sayfası tarayıcıda açılır.
+async function checkForUpdatesMac(manual) {
+  const isEn = settings.language === 'en';
+  const info = (message, detail = '') => win && dialog.showMessageBox(win, { type: 'info', title: isEn ? 'Updates' : 'Güncellemeler', message, detail });
+  const notify = (payload) => win && win.webContents.send('updater', payload);
+  const pub = ((require('../package.json').build || {}).publish || [])[0] || {};
+  if (manual) notify({ state: 'checking' });
+  try {
+    const res = await net.fetch(`https://api.github.com/repos/${pub.owner}/${pub.repo}/releases/latest`, {
+      headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'MolView' },
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const rel = await res.json();
+    const latest = String(rel.tag_name || '').replace(/^v/, '');
+    const hasMac = (rel.assets || []).some((a) => /-mac-.*\.dmg$/.test(a.name || ''));
+    if (latest && hasMac && cmpVersion(latest, app.getVersion()) > 0) {
+      const r = await dialog.showMessageBox(win, {
+        type: 'info',
+        buttons: isEn ? ['Download', 'Later'] : ['İndir', 'Sonra'],
+        defaultId: 0,
+        cancelId: 1,
+        title: isEn ? 'Update available' : 'Yeni sürüm var',
+        message: isEn ? `MolView ${latest} is available (you have ${app.getVersion()}).` : `MolView ${latest} yayınlandı (sizdeki: ${app.getVersion()}).`,
+        detail: isEn
+          ? 'The download page opens in your browser. Download the .dmg file for your Mac, open it and drag MolView into Applications (replace the old one). Your projects and settings are kept.'
+          : 'İndirme sayfası tarayıcıda açılır. Mac’inize uygun .dmg dosyasını indirip açın ve MolView’i Uygulamalar klasörüne sürükleyin (eskisinin yerine). Projeleriniz ve ayarlarınız korunur.',
+      });
+      if (r.response === 0 && /^https:\/\/github\.com\//.test(rel.html_url || '')) shell.openExternal(rel.html_url);
+    } else if (manual) {
+      info(isEn ? `MolView is up to date (${app.getVersion()}).` : `MolView güncel (${app.getVersion()}).`);
+    }
+  } catch (e) {
+    log.warn('Güncelleme denetlenemedi (macOS):', e && e.message);
+    if (manual) info(isEn ? 'Could not check for updates.' : 'Güncelleme denetlenemedi.', String((e && e.message) || e));
+  }
+}
+
 function checkForUpdates(manual) {
   const isEn = () => settings.language === 'en';
   const info = (message, detail = '') => win && dialog.showMessageBox(win, { type: 'info', title: isEn() ? 'Updates' : 'Güncellemeler', message, detail });
   const notify = (payload) => win && win.webContents.send('updater', payload);
+  const spaceDetail = (dir, need, free) => {
+    const drive = driveOf(dir).replace(/\\$/, '');
+    if (isEn()) return `Drive ${drive} has ${gb(free)} GB free${need ? `; about ${gb(need)} GB is needed to download and install the update` : ''}.\nFree up some space on ${drive} and check for updates again (Help menu).`;
+    return `${drive} sürücüsünde ${gb(free)} GB boş alan var${need ? `; güncellemeyi indirip kurmak için yaklaşık ${gb(need)} GB gerekiyor` : ''}.\n${drive} sürücüsünde biraz yer açıp güncellemeleri yeniden denetleyin (Yardım menüsü).`;
+  };
   if (!app.isPackaged || process.env.MOLVIEW_TEST) return manual && info(isEn() ? 'Updates are not checked in the development build.' : 'Geliştirme sürümünde güncelleme denetlenmez.');
+  if (process.platform === 'darwin') return checkForUpdatesMac(manual);
   if (process.env.PORTABLE_EXECUTABLE_DIR) {
     return manual && info(
       isEn() ? 'The portable version does not update itself.' : 'Taşınabilir sürüm kendini güncellemez.',
@@ -248,19 +374,59 @@ function checkForUpdates(manual) {
   if (!updater) {
     updater = require('electron-updater').autoUpdater;
     updater.logger = log;
-    updater.autoDownload = true;
+    // İndirme, boş alan denetlendikten sonra elle başlatılır (update-available).
+    updater.autoDownload = false;
     updater.autoInstallOnAppQuit = true;
     // Paketlenmiş büyük veri değiştiğinde parçalı (differential) indirme çok sayıda küçük istekle
     // çok yavaşlayıp takılabiliyor; tek parça tam indirme daha güvenilir.
     updater.disableDifferentialDownload = true;
-    updater.on('update-available', (i) => notify({ state: 'downloading', version: i.version }));
+    updateBase = updateBaseDir({ localAppData: localAppData() });
+    if (updateBase) {
+      // İndirme önbelleği: <updateBase>\molview-updater (varsayılanı %LOCALAPPDATA%).
+      Object.defineProperty(updater.app, 'baseCachePath', { configurable: true, get: () => updateBase });
+      updateTemp = path.join(updateBase, 'gecici');
+      log.info('Güncelleme klasörü:', updateBase);
+      // Daha önce C:'ye yarım kalmış indirme varsa yer açmak için silinir.
+      fs.rm(path.join(localAppData(), `${require('../package.json').name}-updater`), { recursive: true, force: true }).catch(() => {});
+      // Önceki sürümlerin güncelleme klasörü (adı kurulum klasörüyle başlıyordu, kurulum programı kendini kapatıyordu)
+      for (const d of oldUpdateDirs()) if (path.resolve(d) !== path.resolve(updateBase)) fs.rm(d, { recursive: true, force: true }).catch(() => {});
+      app.on('will-quit', useUpdateTemp);
+    }
+    const workDir = () => updateBase || localAppData();
+    updater.on('update-available', async (i) => {
+      const need = requiredBytes(i && i.files);
+      const free = need ? freeBytes(workDir()) : null;
+      if (free != null && free < need) {
+        log.warn(`Güncelleme için yer yetersiz: ${workDir()} boş ${free}, gerekli ${need}`);
+        const r = await dialog.showMessageBox(win, {
+          type: 'warning',
+          buttons: isEn() ? ['Try anyway', 'Cancel'] : ['Yine de dene', 'Vazgeç'],
+          defaultId: 1,
+          cancelId: 1,
+          title: isEn() ? 'Not enough space' : 'Yeterli alan yok',
+          message: isEn() ? `Not enough free space for MolView ${i.version}.` : `MolView ${i.version} için yeterli boş alan yok.`,
+          detail: spaceDetail(workDir(), need, free),
+        });
+        if (r.response !== 0) return notify({ state: 'idle' });
+      }
+      notify({ state: 'downloading', version: i.version });
+      updater.downloadUpdate().catch(() => {}); // hatalar 'error' olayıyla gelir
+    });
     updater.on('download-progress', (p) => notify({ state: 'progress', percent: Math.max(0, Math.min(100, Math.round((p && p.percent) || 0))) }));
     updater.on('update-not-available', () => {
       if (updater.manual) info(isEn() ? `MolView is up to date (${app.getVersion()}).` : `MolView güncel (${app.getVersion()}).`);
     });
     updater.on('error', (e) => {
-      log.warn('Güncelleme denetlenemedi:', e && e.message);
-      if (updater.manual) info(isEn() ? 'Could not check for updates.' : 'Güncelleme denetlenemedi.', String((e && e.message) || e));
+      const msg = String((e && e.message) || e);
+      log.warn('Güncelleme denetlenemedi:', msg);
+      if (isNoSpace(msg)) {
+        const free = freeBytes(workDir());
+        return info(
+          isEn() ? 'The update could not be downloaded: not enough disk space.' : 'Güncelleme indirilemedi: diskte yeterli alan yok.',
+          free != null ? spaceDetail(workDir(), 0, free) : '',
+        );
+      }
+      if (updater.manual) info(isEn() ? 'Could not check for updates.' : 'Güncelleme denetlenemedi.', msg);
     });
     updater.on('update-downloaded', async (i) => {
       notify({ state: 'ready', version: i.version });
@@ -271,10 +437,15 @@ function checkForUpdates(manual) {
         cancelId: 1,
         title: isEn() ? 'Update ready' : 'Güncelleme hazır',
         message: isEn() ? `MolView ${i.version} has been downloaded.` : `MolView ${i.version} indirildi.`,
-        detail: isEn() ? 'It will be installed when you restart (or the next time you close MolView).' : 'Yeniden başlattığınızda (ya da MolView’i bir sonraki kapatışınızda) kurulur.',
+        detail: isEn()
+          ? 'MolView will close, the update will be installed and MolView will open again by itself (this can take 1–2 minutes). Your projects and settings are kept. If you choose Later, it is installed the next time you close MolView.'
+          : 'MolView kapanır, güncelleme kurulur ve MolView kendiliğinden yeniden açılır (1–2 dakika sürebilir). Projeleriniz ve ayarlarınız korunur. "Sonra" derseniz MolView’i bir sonraki kapatışınızda kurulur.',
       });
       if (r.response === 0) {
         forceClose = true;
+        // Yapay zekâ motoru (kurulum klasöründeki node.exe) dosyaları kilitlemesin: kurulumdan önce kapanır
+        await ai.shutdown().catch(() => {});
+        useUpdateTemp();
         updater.quitAndInstall();
       }
     });
@@ -359,6 +530,21 @@ function createWindow() {
   });
   win.on('closed', () => (win = null));
   win.on('close', (e) => {
+    // Süren hesap: kapatmak hesabı iptal eder (arka planda çalışmaya devam desteklenmez)
+    if (!forceClose && qmJobs && qmJobs.runningCount() > 0 && !process.env.MOLVIEW_TEST) {
+      const en = isEn();
+      const r = dialog.showMessageBoxSync(win, {
+        type: 'warning',
+        buttons: en ? ['Cancel the calculation and close', 'Keep working'] : ['Hesabı iptal et ve kapat', 'Vazgeç'],
+        defaultId: 1,
+        cancelId: 1,
+        title: en ? 'Calculation running' : 'Hesap sürüyor',
+        message: en ? 'A calculation is still running.' : 'Süren bir hesap var.',
+        detail: en ? 'Closing MolView cancels it. Finished steps and the log are kept.' : 'MolView kapanırsa hesap iptal edilir. Biten adımlar ve günlük korunur.',
+      });
+      if (r === 1) { e.preventDefault(); return; }
+      qmJobs.shutdown({ waitMs: 3000 });
+    }
     if (!dirty || forceClose || process.env.MOLVIEW_TEST) return; // testlerde uyarı penceresi açılmaz
     const r = dialog.showMessageBoxSync(win, {
       type: 'warning',
@@ -397,6 +583,7 @@ ipcMain.handle('file:open', async () => {
     properties: ['openFile'],
     filters: [
       { name: 'Molekül yapı dosyaları', extensions: OPENABLE },
+      { name: 'Kuantum hesap dosyaları', extensions: ['log', 'out', 'fchk', 'fch', 'molden', 'wfn', 'cube', 'cub', 'gjf', 'com', 'gjc'] },
       { name: 'Tüm dosyalar', extensions: ['*'] },
     ],
   });
@@ -413,6 +600,18 @@ ipcMain.handle('file:write', async (_e, { filePath, text }) => {
   return filePath;
 });
 
+ipcMain.handle('menu:bar', () => menuBarLabels());
+ipcMain.handle('menu:popup', (e, { index, x, y } = {}) => {
+  const m = inAppMenu() && menuTemplate()[index];
+  if (!m) return null;
+  const items = m.submenu.filter((i) => i.type !== 'separator').map((i) => i.label);
+  if (process.env.MOLVIEW_TEST) return items; // testlerde yerel menü açılmaz, içeriği döner
+  const z = e.sender.getZoomFactor(); // arayüz büyütülmüşse konum pencere birimine çevrilir
+  const at = (v) => Math.max(0, Math.round((Number.isFinite(v) ? v : 0) * z));
+  return new Promise((resolve) => {
+    Menu.buildFromTemplate(m.submenu).popup({ window: BrowserWindow.fromWebContents(e.sender) || win, x: at(x), y: at(y), callback: () => resolve(items) });
+  });
+});
 ipcMain.handle('settings:get', () => settings);
 ipcMain.handle('settings:set', (_e, patch) => saveSettings(patch));
 
@@ -433,13 +632,52 @@ ipcMain.handle('app:close', () => {
 });
 
 // PDF rapor: HTML geçici dosyaya yazılır, görünmez pencerede açılır ve A4 PDF'e basılır
-ipcMain.handle('pdf:export', async (_e, { html, defaultName }) => {
-  const r = await dialog.showSaveDialog(win, {
-    title: 'PDF raporu kaydet',
-    defaultPath: path.join(app.getPath('documents'), defaultName || 'molview-rapor.pdf'),
-    filters: [{ name: 'PDF belgesi', extensions: ['pdf'] }],
-  });
-  if (r.canceled || !r.filePath) return null;
+// PDF altbilgisi: düz metin (en çok 160 karakter), HTML kaçışlı
+const footerText = (t) => String(typeof t === 'string' && t.trim() ? t : 'MolView raporu').slice(0, 160)
+  .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+// Rapor çıktıları: varsayılan klasör projenin çalışma alanındaki klasörüdür; "proje klasörüne kaydet"
+// (direct) iletişim kutusu açmadan yalnız o klasöre, yalnız .pdf/.docx/.html olarak ve üzerine yazmadan yazar.
+const DIRECT_EXT = new Set(['.pdf', '.docx', '.html']);
+const cleanName = (n, fallback) => path.basename(String(n || '')).replace(/[<>:"/\\|?*\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 150) || fallback;
+async function projectDir(wsId) {
+  if (typeof wsId !== 'string' || !wsId) return null;
+  try { return path.dirname(await getWorkspace().absPath(wsId)); } catch { return null; }
+}
+async function uniquePath(dir, name) {
+  const ext = path.extname(name);
+  const base = name.slice(0, name.length - ext.length);
+  let p = path.join(dir, name);
+  for (let i = 2; i < 1000; i++) {
+    try { await fs.access(p); } catch { return p; }
+    p = path.join(dir, `${base} (${i})${ext}`);
+  }
+  throw new Error('Uygun dosya adı bulunamadı');
+}
+async function targetPath({ defaultName, fallback, wsId, direct, title, filters }) {
+  const name = cleanName(defaultName, fallback);
+  const pdir = await projectDir(wsId);
+  if (direct) {
+    if (!pdir) throw new Error('Proje klasörü bulunamadı');
+    if (!DIRECT_EXT.has(path.extname(name).toLowerCase())) throw new Error('Bu dosya türü proje klasörüne doğrudan kaydedilemez');
+    return uniquePath(pdir, name);
+  }
+  const r = await dialog.showSaveDialog(win, { title, defaultPath: path.join(pdir || app.getPath('documents'), name), filters });
+  return r.canceled || !r.filePath ? null : r.filePath;
+}
+// Kenar boşlukları (mm): Dar · Normal · Geniş — rapor editöründeki sayfa yapısıyla aynı
+const PDF_MARGINS = { narrow: 12.7, normal: 18, wide: 25.4 };
+
+// Kaydedilen her dosya işlem geçmişine "dışa aktarma" olarak girer (PDF, Word, Excel, PNG, STL, SDF…)
+function exportEvent(filePath, wsId) {
+  const ext = path.extname(filePath).slice(1).toLowerCase().replace(/[^a-z0-9]/g, '') || 'dosya';
+  return { type: 'export', action: ext, title: path.basename(filePath), detail: path.dirname(filePath), ref: typeof wsId === 'string' && wsId ? { project: wsId } : undefined };
+}
+ipcMain.handle('pdf:export', async (_e, { html, defaultName, footer, page, wsId, direct }) => {
+  const filePath = await targetPath({ defaultName, fallback: 'molview-rapor.pdf', wsId, direct, title: 'PDF raporu kaydet', filters: [{ name: 'PDF belgesi', extensions: ['pdf'] }] });
+  if (!filePath) return null;
+  const pg = page && typeof page === 'object' ? page : {};
+  const mm = PDF_MARGINS[pg.margin] || null;
+  const inch = (v) => Math.round((v / 25.4) * 1000) / 1000;
   const tmp = path.join(os.tmpdir(), `molview-rapor-${process.pid}-${Date.now()}.html`);
   await fs.writeFile(tmp, String(html), 'utf8');
   const pdfWin = new BrowserWindow({
@@ -452,40 +690,42 @@ ipcMain.handle('pdf:export', async (_e, { html, defaultName }) => {
     await pdfWin.loadFile(tmp);
     const pdf = await pdfWin.webContents.printToPDF({
       pageSize: 'A4',
+      landscape: pg.orient === 'landscape',
       printBackground: true,
-      margins: { top: 0.5, bottom: 0.6, left: 0.5, right: 0.5 },
+      margins: mm ? { top: inch(mm), bottom: inch(mm + 4), left: inch(mm), right: inch(mm) } : { top: 0.5, bottom: 0.6, left: 0.5, right: 0.5 },
       displayHeaderFooter: true,
       headerTemplate: '<span></span>',
       footerTemplate:
         '<div style="width:100%;font:8px sans-serif;color:#888;padding:0 12mm;display:flex;justify-content:space-between">' +
-        '<span>MolView raporu</span><span><span class="pageNumber"></span> / <span class="totalPages"></span></span></div>',
+        `<span>${footerText(footer)}</span><span><span class="pageNumber"></span> / <span class="totalPages"></span></span></div>`,
     });
-    await fs.writeFile(r.filePath, pdf);
-    return r.filePath;
+    await fs.writeFile(filePath, pdf);
+    logActivity(exportEvent(filePath, wsId));
+    return filePath;
   } finally {
     pdfWin.destroy();
     fs.unlink(tmp).catch(() => {});
   }
 });
 
-ipcMain.handle('file:save', async (_e, { defaultName, text, dataUrl, bytes, filters, title }) => {
-  const r = await dialog.showSaveDialog(win, {
-    title: title || 'Kaydet',
-    defaultPath: path.join(app.getPath('documents'), defaultName || 'molekul'),
-    filters: filters || [{ name: 'Tüm dosyalar', extensions: ['*'] }],
-  });
-  if (r.canceled || !r.filePath) return null;
-  writable.add(r.filePath);
+ipcMain.handle('file:save', async (_e, { defaultName, text, dataUrl, bytes, filters, title, wsId, direct }) => {
+  const filePath = await targetPath({ defaultName, fallback: 'molekul', wsId, direct, title: title || 'Kaydet', filters: filters || [{ name: 'Tüm dosyalar', extensions: ['*'] }] });
+  if (!filePath) return null;
+  writable.add(filePath);
   if (bytes) {
-    await fs.writeFile(r.filePath, Buffer.from(bytes));
+    await fs.writeFile(filePath, Buffer.from(bytes));
   } else if (dataUrl) {
     const b64 = String(dataUrl).split(',')[1] || '';
-    await fs.writeFile(r.filePath, Buffer.from(b64, 'base64'));
+    await fs.writeFile(filePath, Buffer.from(b64, 'base64'));
   } else {
-    await fs.writeFile(r.filePath, String(text ?? ''), 'utf8');
+    await fs.writeFile(filePath, String(text ?? ''), 'utf8');
   }
-  return r.filePath;
+  logActivity(exportEvent(filePath, wsId));
+  return filePath;
 });
+
+// Rapor editöründeki "Yapıştır" düğmesi: odaktaki alana panodan yapıştırır (arayüz panoyu okuyamaz)
+ipcMain.handle('edit:paste', (e) => { e.sender.paste(); return true; });
 
 ipcMain.handle('file:pending', async () => {
   if (!pendingPath) return null;
@@ -506,11 +746,200 @@ ipcMain.handle('app:info', () => ({
   platform: process.platform,
 }));
 
-// Yarı-ampirik kuantum hesap (xtb) köprüsü
+/* ---------- Çalışma alanı (proje kütüphanesi; diskte gerçek klasörler) ---------- */
+let workspace = null;
+let workspaceDirCache = null;
+function resolveWorkspaceDir() {
+  return settings.workspaceDir || path.join(app.getPath('userData'), 'workspace');
+}
+function getWorkspace() {
+  const dir = resolveWorkspaceDir();
+  if (!workspace || workspaceDirCache !== dir) {
+    // Silinen proje/klasör çöp kutusuna gider (geri alınabilir); testlerde kalıcı silinir
+    const trash = process.env.MOLVIEW_TEST ? null : (p) => shell.trashItem(p);
+    workspace = new Workspace(dir, { docPattern: settings.docPattern, trash });
+    workspaceDirCache = dir;
+  }
+  workspace.setDocPattern(settings.docPattern);
+  return workspace;
+}
+const wsCall = (fn) => async (_e, ...args) => fn(getWorkspace(), ...args);
+
+/* ---------- İşlem geçmişi (çalışma klasöründe .molview-data/activity) ---------- */
+let activityLog = null;
+let activityDir = null;
+function getActivity() {
+  const dir = path.join(getWorkspace().dir, WS_DATA_DIR, 'activity');
+  if (!activityLog || activityDir !== dir) { activityLog = new ActivityLog(dir); activityDir = dir; }
+  return activityLog;
+}
+// Olayı yaz; açık pencereye bildir (geçmiş sekmesi açıksa yenilenir). Hata işlemi durdurmaz.
+async function logActivity(ev) {
+  try {
+    const e = await getActivity().append(ev, { user: settings.userName || '' });
+    if (e && win && !win.isDestroyed()) win.webContents.send('activity', e);
+    return e;
+  } catch (err) {
+    log.warn('İşlem geçmişi yazılamadı:', err && err.message);
+    return null;
+  }
+}
+ipcMain.handle('activity:log', (_e, ev) => logActivity(ev).then((e) => !!e));
+ipcMain.handle('activity:list', (_e, opts) => getActivity().list(opts && typeof opts === 'object' ? opts : {}));
+ipcMain.handle('activity:counts', (_e, year) => getActivity().counts(year));
+ipcMain.handle('activity:years', () => getActivity().years());
+// Çalışma alanı işlemi + geçmiş kaydı: önce işlem yapılır, başarılıysa olay yazılır
+const wsLogged = (fn, toEvent) => async (_e, ...args) => {
+  const ws = getWorkspace();
+  const before = toEvent.length > 2 ? await ws.list().catch(() => []) : null;
+  const out = await fn(ws, ...args);
+  const evs = [].concat(toEvent(out, args, before) || []);
+  for (const ev of evs.slice(0, 50)) logActivity(ev);
+  return out;
+};
+const recName = (list, id) => { const r = (list || []).find((x) => x.id === id); return r ? r.name : ''; };
+const folderTitle = (rel) => String(rel || '').split('/').filter(Boolean).pop() || (isEn() ? 'Workspace' : 'Çalışma alanı');
+
+ipcMain.handle('workspace:info', wsCall((ws) => ws.info()));
+ipcMain.handle('workspace:list', wsCall((ws) => ws.list()));
+ipcMain.handle('workspace:tree', wsCall((ws) => ws.tree()));
+ipcMain.handle('workspace:templates', (_e, lang) => wsTemplates(lang === 'en' ? 'en' : 'tr'));
+ipcMain.handle('workspace:read', wsCall((ws, id) => ws.read(id)));
+ipcMain.handle('workspace:thumb', async (_e, id) => {
+  if (!validWsId(id)) return null;
+  try {
+    const buf = await fs.readFile(getWorkspace().thumbPath(id));
+    return `data:image/png;base64,${buf.toString('base64')}`;
+  } catch { return null; }
+});
+ipcMain.handle('workspace:save', wsLogged((ws, opts) => ws.save(opts || {}), (rec, [opts]) => projectSaveEvent(rec, !(opts && opts.id))));
+ipcMain.handle('workspace:rename', wsLogged((ws, opts) => ws.rename(opts || {}), (rec) => ({ type: 'project', action: 'rename', title: rec && rec.name, ref: { project: rec && rec.id } })));
+ipcMain.handle('workspace:updateMeta', wsLogged((ws, opts) => ws.updateMeta(opts || {}), (rec) => ({ type: 'project', action: 'meta', title: rec && rec.name, detail: rec && rec.meta ? rec.meta.status : '', ref: { project: rec && rec.id } })));
+ipcMain.handle('workspace:duplicate', wsLogged((ws, id) => ws.duplicate(id), (rec) => ({ type: 'project', action: 'duplicate', title: rec && rec.name, ref: { project: rec && rec.id } })));
+ipcMain.handle('workspace:delete', wsLogged((ws, id) => ws.delete(id), (_o, [id], before) => ({ type: 'project', action: 'delete', title: recName(before, id) || id })));
+ipcMain.handle('workspace:moveProjects', wsLogged((ws, opts) => ws.moveProjects(opts && opts.ids, opts && opts.target),
+  (_o, [opts], before) => (Array.isArray(opts && opts.ids) ? opts.ids : []).map((id) => ({ type: 'project', action: 'move', title: recName(before, id), detail: folderTitle(opts.target), ref: { project: id } }))));
+ipcMain.handle('workspace:createFolder', wsLogged((ws, opts) => ws.createFolder(opts && opts.parent, opts && opts.name), (_o, [opts]) => ({ type: 'folder', action: 'create', title: opts && opts.name, detail: folderTitle(opts && opts.parent) })));
+ipcMain.handle('workspace:renameFolder', wsLogged((ws, opts) => ws.renameFolder(opts && opts.folder, opts && opts.name), (_o, [opts]) => ({ type: 'folder', action: 'rename', title: opts && opts.name, detail: folderTitle(opts && opts.folder) })));
+ipcMain.handle('workspace:moveFolder', wsLogged((ws, opts) => ws.moveFolder(opts && opts.folder, opts && opts.target), (_o, [opts]) => ({ type: 'folder', action: 'move', title: folderTitle(opts && opts.folder), detail: folderTitle(opts && opts.target) })));
+ipcMain.handle('workspace:deleteFolder', wsLogged((ws, folder) => ws.deleteFolder(folder), (_o, [folder]) => ({ type: 'folder', action: 'delete', title: folderTitle(folder) })));
+ipcMain.handle('workspace:applyTemplate', wsLogged((ws, opts) => ws.applyTemplate(opts && opts.parent, opts && opts.key, opts && opts.name, opts && opts.lang === 'en' ? 'en' : 'tr'),
+  (_o, [opts]) => ({ type: 'folder', action: 'template', title: (opts && opts.name) || '', detail: folderTitle(opts && opts.parent) })));
+ipcMain.handle('workspace:reveal', async (_e, id) => {
+  if (!validWsId(id)) return false;
+  try { shell.showItemInFolder(await getWorkspace().absPath(id)); return true; } catch { return false; }
+});
+ipcMain.handle('workspace:openFolder', async (_e, folder) => {
+  const abs = await getWorkspace().absFolder(folder || '');
+  return shell.openPath(abs);
+});
+ipcMain.handle('workspace:openDir', () => shell.openPath(getWorkspace().dir));
+
+// Klasör seçimi: boş değil ve çalışma alanı değilse (ör. "Belgeler"), içinde alt klasör önerilir;
+// aksi halde seçilen klasörün tüm alt klasörleri çalışma alanında görünürdü.
+ipcMain.handle('workspace:setDir', async () => {
+  const r = await dialog.showOpenDialog(win, {
+    title: 'Çalışma klasörü seç',
+    defaultPath: getWorkspace().dir,
+    properties: ['openDirectory', 'createDirectory'],
+  });
+  if (r.canceled || !r.filePaths[0]) return null;
+  let dir = r.filePaths[0];
+  let entries = [];
+  try { entries = (await fs.readdir(dir)).filter((n) => !n.startsWith('.')); } catch { entries = []; }
+  const isWorkspace = await fs.stat(path.join(dir, WS_DATA_DIR)).then(() => true, () => false);
+  if (entries.length && !isWorkspace) {
+    const en = isEn();
+    const sub = en ? 'MolView Workspace' : 'MolView Çalışma Alanı';
+    const c = await dialog.showMessageBox(win, {
+      type: 'question',
+      buttons: en ? ['Create subfolder', 'Use this folder', 'Cancel'] : ['Alt klasör oluştur', 'Bu klasörü kullan', 'Vazgeç'],
+      defaultId: 0,
+      cancelId: 2,
+      title: en ? 'Workspace folder' : 'Çalışma klasörü',
+      message: en ? 'This folder already contains other files.' : 'Bu klasörde başka dosyalar var.',
+      detail: en
+        ? `Every subfolder of the workspace folder appears as a project folder. Create the workspace in a "${sub}" subfolder?`
+        : `Çalışma klasörünün tüm alt klasörleri proje klasörü olarak görünür. Çalışma alanı "${sub}" adlı bir alt klasörde oluşturulsun mu?`,
+    });
+    if (c.response === 2) return null;
+    if (c.response === 0) {
+      dir = path.join(dir, sub);
+      await fs.mkdir(dir, { recursive: true });
+    }
+  }
+  await saveSettings({ workspaceDir: dir });
+  return getWorkspace().info();
+});
+
+// Dış .molview dosyalarını çalışma alanına (seçili klasöre) al
+ipcMain.handle('workspace:import', async (_e, folder) => {
+  const r = await dialog.showOpenDialog(win, {
+    title: 'Çalışma alanına proje al',
+    properties: ['openFile', 'multiSelections'],
+    filters: [{ name: 'MolView projesi', extensions: ['molview'] }],
+  });
+  if (r.canceled || !r.filePaths.length) return { count: 0 };
+  const ws = getWorkspace();
+  let count = 0;
+  for (const fp of r.filePaths) {
+    try {
+      const stat = await fs.stat(fp);
+      if (stat.size > MAX_FILE_BYTES) continue;
+      const text = await fs.readFile(fp, 'utf8');
+      const rec = await ws.importText(text, path.basename(fp).replace(/\.molview$/i, ''), folder || '');
+      count++;
+      logActivity({ type: 'project', action: 'import', title: (rec && rec.name) || path.basename(fp), ref: { project: rec && rec.id } });
+    } catch { /* bir dosya atlanır */ }
+  }
+  return { count };
+});
+
+// Hesap motorları (isteğe bağlı indirilen kuantum kimya paketi)
+require('./engines').register({ ipcMain, app, net, dialog, shell, getWin: () => win, getSettings: () => settings, log });
+
+// Hesap işleri (Hesap ekranı): kuyruk, iptal, sürdürme; iş klasörleri çalışma alanında
+const qmJobs = require('./qm').register({
+  ipcMain, app, shell, dialog, getWin: () => win, getSettings: () => settings,
+  getWorkspaceDir: () => getWorkspace().dir, logActivity, engines: require('./engines'), log,
+});
+
+// Yarı-ampirik kuantum hesap (xtb) köprüsü — paketle gelen ikili yoksa motor paketindeki kullanılır
 require('./xtb').register(ipcMain, app);
 
+// Laboratuvar protokolleri (userData/protokoller.json)
+require('./protocols').register({ ipcMain, app, dialog, getWin: () => win, log: (t) => log.warn(`[protokol] ${t}`) });
+
+// Yapay zekâ asistanı Mol: internetsiz (model bir kez indirilir ya da içe aktarılır) ya da internetli (kullanıcının anahtarıyla)
+const ai = require('./ai').register({
+  ipcMain, app, utilityProcess, net, dialog, shell, safeStorage, log,
+  getWin: () => win,
+  getSettings: () => settings,
+  setSettings: (patch) => saveSettings(patch),
+  getWorkspace,
+  wsDataDir: WS_DATA_DIR,
+});
+
 /* ---------- Yaşam döngüsü ---------- */
-if (!app.requestSingleInstanceLock()) {
+if (process.argv.includes('--mol-denetle')) {
+  // Kurulum programı: indirilecek Mol modeli var mı? Çıkış kodu: 0 yok, 1 Belge araması, 2 model, 3 ikisi
+  app.whenReady().then(() => {
+    loadSettings();
+    let code = 0;
+    try {
+      const need = ai.setupNeeded();
+      code = (need.includes('arama') ? 1 : 0) | (need.some((id) => id !== 'arama') ? 2 : 0);
+      log.info(`[asistan] kurulum denetimi: ${need.join(', ') || 'eksik yok'}`);
+    } catch (e) {
+      log.warn(`[asistan] kurulum denetimi: ${e.message}`);
+    }
+    app.exit(code);
+  });
+} else if (process.argv.includes('--mol-kurulum')) {
+  // Kurulum programı: Mol modellerini indirme penceresi (bkz. build/installer.nsh)
+  loadSettings(); // seçilen model klasörü
+  require('./ai/setup').runSetup({ app, BrowserWindow, ai, log, icon: path.join(APP_ROOT, 'build', 'icon.png') });
+} else if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
   app.on('second-instance', (_e, argv) => {
@@ -552,6 +981,12 @@ if (!app.requestSingleInstanceLock()) {
     createWindow();
     // Açılıştan biraz sonra sessizce güncelleme denetimi (yalnızca kurulum sürümü)
     if (settings.checkUpdates) setTimeout(() => checkForUpdates(false), 8000);
+    // Kurulumda seçilip inmemiş Mol modelleri arka planda kaldığı yerden sürer
+    setTimeout(() => {
+      ai.resumePending();
+      // Mol modelini arka planda yükle (taşıma/indirme başlamadıysa): pencere açılınca hazır olur
+      setTimeout(() => ai.warmInBackground(), 2000);
+    }, Number(process.env.MOLVIEW_AI_RESUME_MS) || 6000);
     app.on('activate', () => {
       if (BrowserWindow.getAllWindows().length === 0) createWindow();
     });
@@ -560,4 +995,6 @@ if (!app.requestSingleInstanceLock()) {
   app.on('window-all-closed', () => {
     if (process.platform !== 'darwin') app.quit();
   });
+  // Süren hesap süreçleri uygulamayla birlikte sonlanır (ayrı süreç grubu kendiliğinden ölmez)
+  app.on('will-quit', () => { if (qmJobs && qmJobs.runningCount()) qmJobs.shutdown({ waitMs: 0 }); });
 }

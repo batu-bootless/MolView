@@ -199,6 +199,7 @@
       sortKey = null;
       applyFilter();
       setStatus(`${num(rows.length, 0)} satır içe aktarıldı. “Özellikleri hesapla” ile ilaç benzerliği, uyarılar ve çözünürlük hesaplanır.`);
+      if (M3D.Activity && rows.length) M3D.Activity.log({ type: 'analysis', action: 'table', title: `${num(rows.length, 0)} molekül`, detail: 'Tablo' });
       enable();
     }
 

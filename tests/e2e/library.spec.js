@@ -55,5 +55,37 @@ describe('Kütüphane paneli', { timeout: 300000 }, () => {
     await waitForTitle(win, 'Kafein');
   });
 
+  it('kutu gizlenip yeniden açılınca eski hâliyle gelir (kaydırma, açık bölümler, sekme)', async () => {
+    const { app, win } = ctx;
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1440, 900));
+    await win.waitForFunction(() => innerWidth > 1180);
+    const cat = win.locator('.lib-cat').nth(1);
+    await cat.locator(':scope > summary').click();
+    await cat.locator('.lib-group').first().locator(':scope > summary').click();
+    await win.waitForFunction(() => {
+      const p = document.querySelector('#library-panel');
+      return p.scrollHeight > p.clientHeight + 400;
+    });
+    const before = await win.evaluate(() => {
+      const p = document.querySelector('#library-panel');
+      p.scrollTop = 400;
+      return { scroll: p.scrollTop, open: document.querySelectorAll('#library details[open]').length };
+    });
+    // Gizle düğmesi yapışık üst şeritte: kaydırılmış listede de görünür, tıklamak kaydırmayı bozmaz
+    await win.click('#toggle-library');
+    await win.waitForFunction(() => getComputedStyle(document.querySelector('#library-panel')).visibility === 'hidden');
+    assert.ok(await win.isVisible('#lib-reopen'));
+    await win.click('#lib-reopen');
+    await win.waitForFunction(() => document.querySelector('#library-panel').getBoundingClientRect().x > 0);
+    await win.waitForTimeout(300); // kayma bitsin
+    const after = await win.evaluate(() => {
+      const p = document.querySelector('#library-panel');
+      return { scroll: p.scrollTop, open: document.querySelectorAll('#library details[open]').length };
+    });
+    assert.deepEqual(after, before);
+    assert.equal(await win.getAttribute('#tab-library', 'aria-selected'), 'true');
+    await win.evaluate(() => { document.querySelector('#library-panel').scrollTop = 0; });
+  });
+
   it('konsolda hata yok', () => assert.deepEqual(ctx.errors, []));
 });

@@ -2,6 +2,8 @@
  * Kimya motoru (arayüz tarafı): js/chem-worker.js iş parçacığına söz (Promise) tabanlı erişim.
  *
  *   ChemEngine.to3D(smiles|molblock, title)   → { molblock, energy, conformers, ms }
+ *   ChemEngine.minimize3D(molblock)            → { coords, energy, energy0 } (koordinatı koruyan MMFF94s+)
+ *   ChemEngine.stereoLabels(molblock)          → { atoms:[{i,label}], bonds:[{a,b,label}] } (CIP)
  *   ChemEngine.depict2D(smiles|molblock)       → 2B mol dosyası
  *   ChemEngine.descriptors(smiles|molblock)    → { mw, logP, tpsa, hbd, hba, ... }
  *   ChemEngine.predict(smiles|molblock)        → { aquatic, bioaccum, genotox, admet, logS } (in silico tahmin)
@@ -20,7 +22,7 @@
   'use strict';
   const M3D = (root.M3D = root.M3D || {});
 
-  const TIMEOUT = { to3D: 60000, substructure: 90000, similar: 90000, identify: 120000, xlFind: 120000, xlSmiles: 60000, profileBatch: 120000, warm: 90000, ligandPdbqt: 60000, receptorPdbqt: 60000 };
+  const TIMEOUT = { to3D: 60000, minimize3D: 60000, stereoLabels: 30000, substructure: 90000, similar: 90000, propSearch: 120000, identify: 120000, xlFind: 120000, xlSmiles: 60000, profileBatch: 120000, warm: 90000, ligandPdbqt: 60000, receptorPdbqt: 60000 };
   let worker = null;
   let seq = 0;
   const pending = new Map();
@@ -80,11 +82,14 @@
     available,
     warm: (index = false) => call('warm', { index }),
     to3D: (input, title) => call('to3D', { input, title }),
+    minimize3D: (molblock, maxIts = 4000) => call('minimize3D', { molblock, maxIts }),
+    stereoLabels: (molblock) => call('stereoLabels', { molblock }),
     depict2D: (input) => call('depict2D', { input }),
     descriptors: (input) => call('descriptors', { input }),
     predict: (input) => call('predict', { input }),
     substructure: (query, max = 300) => call('substructure', { query, max }),
     similar: (input, { top = 20, min = 0.3 } = {}) => call('similar', { input, top, min }),
+    propSearch: (crit, { sub = '', max = 20 } = {}) => call('propSearch', { crit, sub, max }),
     matchAtoms: (molblock, query) => call('matchAtoms', { molblock, query }),
     identify: (input) => call('identify', { input }),
     canonical: (input) => call('canonical', { input }),

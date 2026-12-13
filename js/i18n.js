@@ -24,8 +24,9 @@
     '.lib-name', '.lib-hint', '.recent .chip', '.seq', '.smiles', '.iupac', '.formula', '.citation', '.desc p',
     '#info h2', '#info .subtitle', '.scene-name', '.pa-list', '#lic-body li', '.suggestions',
     '.fname', '.formula-figure figcaption b',
+    '.ws-name', '.ws-sub', '.ws-owner', '.ws-chip-mini', '.ws-tag', '.ws-date', '#ws-dir-path', '#ws-dir-note',
   ].join(',');
-  const ATTRS = ['title', 'placeholder', 'aria-label', 'alt'];
+  const ATTRS = ['title', 'placeholder', 'aria-label', 'alt', 'label'];
 
   let D = null; // { exact: Map, subs: [[RegExp, string|fn]] }
   function dict() {

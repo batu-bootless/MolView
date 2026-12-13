@@ -37,6 +37,18 @@
     </form>
 
     <div class="top-actions">
+      <button type="button" id="open-workspace" class="btn ghost" title="Çalışma alanı: projelerinizi yönetin (Ctrl+Shift+O)" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>
+        <span>Çalışma Alanı</span>
+      </button>
+      <button type="button" id="open-report" class="btn ghost top-view" data-view="report" aria-pressed="false" title="Proje raporu ve çalışma notu: yaz, düzenle, PDF ya da Word olarak kaydet">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3.5h7l4 4v12a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1v-15a1 1 0 0 1 1-1Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M9 12h6M9 15.5h6M13.5 3.5V8H18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span>Rapor</span>
+      </button>
+      <button type="button" id="open-protocol" class="btn ghost top-view" data-view="protocol" aria-pressed="false" title="Laboratuvar protokolleri: adım adım çalıştır, zamanlayıcı kur, kaydı rapora aktar">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 3.5h5M10.5 3.5v5.2L5.6 17.4A2 2 0 0 0 7.3 20.5h9.4a2 2 0 0 0 1.7-3.1l-4.9-8.7V3.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M7.8 14.5h8.4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+        <span>Protokol</span>
+      </button>
       <label class="btn ghost" for="file-input" id="open-file-btn" title="PDB, SDF, MOL, MOL2, XYZ veya CIF dosyası aç (Ctrl+O)">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19h16M12 4v11m0 0-4-4m4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" transform="rotate(180 12 11.5)"/></svg>
         <span>Dosya aç</span>
@@ -45,17 +57,18 @@
       <button type="button" id="open-settings" class="btn ghost icon-only" title="Ayarlar (Ctrl+,)" aria-label="Ayarlar">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15.2a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4Z" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M19.4 13.5a7.6 7.6 0 0 0 0-3l2-1.6-2-3.4-2.4 1a7.4 7.4 0 0 0-2.6-1.5L14 2.5h-4l-.4 2.5A7.4 7.4 0 0 0 7 6.5l-2.4-1-2 3.4 2 1.6a7.6 7.6 0 0 0 0 3l-2 1.6 2 3.4 2.4-1a7.4 7.4 0 0 0 2.6 1.5l.4 2.5h4l.4-2.5a7.4 7.4 0 0 0 2.6-1.5l2.4 1 2-3.4Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>
       </button>
-      <button type="button" id="toggle-library" class="btn ghost lib-toggle" title="Kütüphane panelini gizle/göster" aria-label="Kütüphane panelini gizle/göster">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M9 4v16" fill="none" stroke="currentColor" stroke-width="1.7"/></svg>
-        <span>Kütüphane</span>
-      </button>
     </div>
   </header>
 
   <aside class="panel panel-left" id="library-panel" aria-label="Kütüphane ve yapı araması">
-    <div class="panel-tabs" role="tablist" aria-label="Sol panel">
-      <button type="button" role="tab" id="tab-library" data-tab="library" aria-selected="true" aria-controls="pane-library">Kütüphane</button>
-      <button type="button" role="tab" id="tab-search" data-tab="search" aria-selected="false" aria-controls="pane-search">Yapı ara</button>
+    <div class="panel-top">
+      <div class="panel-tabs" role="tablist" aria-label="Sol panel">
+        <button type="button" role="tab" id="tab-library" data-tab="library" aria-selected="true" aria-controls="pane-library">Kütüphane</button>
+        <button type="button" role="tab" id="tab-search" data-tab="search" aria-selected="false" aria-controls="pane-search">Yapı ara</button>
+      </div>
+      <button type="button" id="toggle-library" class="lib-hide" title="Kütüphaneyi gizle (Ctrl+L)" aria-label="Kütüphaneyi gizle" aria-controls="library-panel">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M9.5 4.5v15M16 9.5 13.5 12l2.5 2.5"/></svg>
+      </button>
     </div>
 
     <div id="pane-library" role="tabpanel" aria-labelledby="tab-library">
@@ -98,6 +111,10 @@
   <main class="stage" id="stage" data-view="3d">
     <div id="viewer" class="viewer" aria-label="3B molekül görüntüleyici"></div>
 
+    <button type="button" id="lib-reopen" class="lib-reopen" title="Kütüphaneyi göster (Ctrl+L)" aria-label="Kütüphaneyi göster" aria-controls="library-panel">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M9.5 4.5v15M13.5 9.5 16 12l-2.5 2.5"/></svg>
+    </button>
+
     <div class="view-switch" role="group" aria-label="Görünüm türü">
       <button type="button" data-view="3d" aria-pressed="true">3B</button>
       <button type="button" data-view="2d" aria-pressed="false">2B formül</button>
@@ -105,7 +122,97 @@
       <button type="button" data-view="draw" aria-pressed="false" title="Molekül çizim tahtası">Çiz</button>
       <button type="button" data-view="table" aria-pressed="false" title="Toplu molekül analizi: CSV/Excel/SDF içe aktar, özellik hesapla, süz">Tablo</button>
       <button type="button" data-view="dock" aria-pressed="false" title="Moleküler kenetlenme: ligandı protein cebine yerleştir, bağlanma enerjisini kestir">Kenetlenme</button>
+      <button type="button" data-view="calc" aria-pressed="false" title="Kuantum kimya hesabı: tek nokta enerji, geometri iyileştirme, sonuçlar ve iş kuyruğu">Hesap</button>
     </div>
+
+    <!-- Laboratuvar protokolleri (içerik js/protocols.js ile çizilir) -->
+    <section id="protocol-pane" class="protocol-pane" aria-label="Protokoller" data-noi18n></section>
+
+    <section id="report-pane" class="report-pane" aria-label="Raporlar" data-mode="gallery">
+      <!-- Galeri: projenin raporları ve şablon sayfaları -->
+      <div class="rp-gallery" id="rp-gallery">
+        <div class="rp-g-head">
+          <span class="rp-vs-space" aria-hidden="true"></span>
+          <div class="rp-g-titles">
+            <h2>Raporlar</h2>
+            <p class="rp-g-proj" id="rp-g-proj" data-noi18n></p>
+          </div>
+          <span class="rp-g-count" id="rp-g-count" data-noi18n></span>
+        </div>
+        <section class="rp-g-sec" aria-labelledby="rp-g-mine-h">
+          <h3 id="rp-g-mine-h">Bu projenin raporları</h3>
+          <div class="rp-g-grid" id="rp-g-mine" role="list" data-noi18n></div>
+        </section>
+        <section class="rp-g-sec" aria-labelledby="rp-g-tpls-h">
+          <h3 id="rp-g-tpls-h">Yeni rapor — bir şablon sayfası seçin</h3>
+          <p class="rp-g-hint">Sayfalar açık yapı, özellikler ve proje bilgileriyle doldurulmuş olarak gösterilir. Tıkladığınız sayfa yeni rapor olarak açılır; Kaydet ile bu projenin altına kaydedilir.</p>
+          <div class="rp-g-grid" id="rp-g-tpls" role="list" data-noi18n></div>
+        </section>
+        <section class="rp-g-sec" id="rp-g-user-sec" aria-labelledby="rp-g-user-h" hidden>
+          <h3 id="rp-g-user-h">Şablonlarım</h3>
+          <div class="rp-g-grid" id="rp-g-user" role="list" data-noi18n></div>
+        </section>
+      </div>
+
+      <!-- Düzenleyici -->
+      <div class="rp-edit" id="rp-edit">
+        <div class="rp-topbar">
+          <span class="rp-vs-space" aria-hidden="true"></span>
+          <div class="rp-head-main">
+            <button type="button" class="btn ghost small rp-back" id="rp-back" title="Projenin raporlarına ve şablonlara dön">‹ Raporlar</button>
+            <input type="text" id="rp-name" class="rp-name" maxlength="140" aria-label="Rapor adı" title="Rapor adı" spellcheck="false" data-noi18n>
+            <span class="rp-savestate" id="rp-savestate" role="status" aria-live="polite" data-noi18n></span>
+          </div>
+          <div class="rp-head-actions">
+            <button type="button" id="rp-save" class="btn primary small" title="Raporu proje altında kaydet (Ctrl+S)">Kaydet</button>
+            <button type="button" id="rp-pdf" class="btn ghost small" title="Raporu PDF olarak kaydet">PDF</button>
+            <button type="button" id="rp-word" class="btn ghost small" title="Raporu Word (.docx) olarak kaydet">Word</button>
+          </div>
+        </div>
+        <div class="rp-ribbon" id="rp-ribbon" data-noi18n>
+          <div class="rp-tabs" id="rp-tabs" role="tablist" aria-label="Rapor araçları"></div>
+          <div class="rp-panel" id="rp-panel"></div>
+        </div>
+        <div class="rp-find" id="rp-find" role="search" hidden>
+          <button type="button" class="rp-btn" id="rp-find-toggle" title="Değiştir satırını aç/kapat" aria-label="Değiştir satırını aç/kapat">⇅</button>
+          <input type="search" id="rp-find-q" class="rp-find-in" placeholder="Bul…" aria-label="Aranacak metin" data-noi18n>
+          <span class="rp-find-count" id="rp-find-count" data-noi18n></span>
+          <button type="button" class="rp-btn" id="rp-find-prev" title="Önceki (Shift+Enter)" aria-label="Önceki">↑</button>
+          <button type="button" class="rp-btn" id="rp-find-next" title="Sonraki (Enter)" aria-label="Sonraki">↓</button>
+          <label class="rp-find-case"><input type="checkbox" id="rp-find-case"> Büyük/küçük harf duyarlı</label>
+          <span class="rp-find-rep">
+            <input type="text" id="rp-find-r" class="rp-find-in" placeholder="Yeni metin…" aria-label="Yerine konacak metin" data-noi18n>
+            <button type="button" class="btn ghost small" id="rp-find-one">Değiştir</button>
+            <button type="button" class="btn ghost small" id="rp-find-all">Tümünü değiştir</button>
+          </span>
+          <button type="button" class="rp-btn rp-find-x" id="rp-find-close" title="Kapat (Esc)" aria-label="Kapat">✕</button>
+        </div>
+        <div class="rp-molbox" id="rp-molbox" role="region" aria-live="polite" hidden data-noi18n>
+          <div class="rp-molbox-head"><strong id="rp-molbox-title"></strong>
+            <button type="button" class="btn ghost small" id="rp-molbox-stop"></button>
+            <button type="button" class="rp-btn" id="rp-molbox-close"></button></div>
+          <div class="rp-molbox-text" id="rp-molbox-text"></div>
+          <div class="rp-molbox-actions">
+            <button type="button" class="btn small" id="rp-molbox-replace"></button>
+            <button type="button" class="btn small" id="rp-molbox-below"></button>
+            <button type="button" class="btn ghost small" id="rp-molbox-copy"></button>
+          </div>
+        </div>
+        <div class="rp-body">
+          <div class="rp-scroll" id="rp-scroll">
+            <div class="rp-sheet m-normal" id="rp-sheet">
+              <div id="rp-editor" class="rp-editor rp-doc" contenteditable="true" spellcheck="true" role="textbox" aria-multiline="true" aria-label="Rapor metni" data-noi18n></div>
+            </div>
+          </div>
+          <aside class="rp-side" id="rp-side" hidden aria-labelledby="rp-side-title">
+            <div class="rp-side-head"><h3 id="rp-side-title" data-noi18n></h3><button type="button" class="rp-btn" id="rp-side-close" title="Kapat" aria-label="Kapat">✕</button></div>
+            <div class="rp-side-body" id="rp-side-body" data-noi18n></div>
+          </aside>
+        </div>
+      </div>
+      <div class="rp-pop" id="rp-pop" hidden data-noi18n></div>
+      <p class="rp-status" id="rp-status" role="status" aria-live="polite" data-noi18n></p>
+    </section>
 
     <section id="draw-pane" class="draw-pane" aria-label="Molekül çizim tahtası">
       <div class="draw-bar">
@@ -218,6 +325,17 @@
       <div class="dock-viewer" id="dock-viewer" aria-label="Kenetlenme 3B görünümü"></div>
     </section>
 
+    <!-- Hesap ekranı (içerik js/calc-ui.js ile çizilir) -->
+    <section id="calc-pane" class="calc-pane" aria-label="Hesap">
+      <div class="calc-side" id="calc-setup"></div>
+      <div class="calc-center" tabindex="-1">
+        <div class="calc-viewer" id="calc-viewer" tabindex="0" aria-label="Hesap 3B görünümü (Boşluk: oynat, ←/→: kare)"></div>
+        <div class="calc-player" id="calc-player" hidden></div>
+      </div>
+      <div class="calc-results" id="calc-results" aria-label="Sonuçlar"></div>
+      <div class="calc-jobs" id="calc-jobs" aria-label="İşler"></div>
+    </section>
+
     <div class="toolbar" role="toolbar" aria-label="Görüntüleyici araçları">
       <button type="button" class="icon-btn" id="btn-reset" title="Görünümü sıfırla (R)" aria-label="Görünümü sıfırla">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.4-5.7M4 4v4h4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
@@ -245,6 +363,7 @@
   </main>
 
   <aside class="panel panel-right" aria-label="Yapı bilgisi ve görünüm ayarları">
+    <section id="assistant" class="assistant" hidden aria-label="Mol"></section>
     <section class="card info-card" id="info" aria-live="polite"></section>
 
     <details class="card safety-card" id="safety-card" open hidden>
@@ -383,6 +502,100 @@
       <button type="button" id="measure-clear" class="link-btn" hidden>Tüm ölçümleri sil</button>
     </details>
 
+    <details class="card build-card" id="build-card">
+      <summary>Düzenle</summary>
+      <div class="build-top">
+        <button type="button" id="build-toggle" class="btn primary sm" aria-pressed="false">Düzenle kipini aç</button>
+        <button type="button" id="build-new" class="btn ghost sm">Boş sahne</button>
+        <span class="build-undo">
+          <button type="button" id="build-undo" class="icon-btn sm" aria-label="Geri al" title="Geri al (Ctrl+Z)" disabled>↶</button>
+          <button type="button" id="build-redo" class="icon-btn sm" aria-label="Yinele" title="Yinele (Ctrl+Y)" disabled>↷</button>
+        </span>
+      </div>
+      <div id="build-body" hidden>
+        <p class="pa-note" id="build-sel">Seçim yok. Sahnede atomlara tıklayarak en çok dört atom seçin.</p>
+        <div class="build-sec">
+          <div class="build-label">Element</div>
+          <div class="build-elements" id="build-elements" role="group" aria-label="Element">
+            <button type="button" data-el="C" class="on">C</button><button type="button" data-el="H">H</button><button type="button" data-el="N">N</button><button type="button" data-el="O">O</button><button type="button" data-el="F">F</button><button type="button" data-el="Cl">Cl</button><button type="button" data-el="Br">Br</button><button type="button" data-el="I">I</button><button type="button" data-el="S">S</button><button type="button" data-el="P">P</button><button type="button" id="build-pt" aria-label="Periyodik tablo" title="Periyodik tablo">⋯</button>
+          </div>
+          <div class="build-row">
+            <button type="button" class="btn ghost sm" id="build-add">Atom ekle</button>
+            <button type="button" class="btn ghost sm" id="build-setel">Öğeyi değiştir</button>
+            <button type="button" class="btn ghost sm" id="build-del">Sil</button>
+          </div>
+          <p class="pa-note">Seçili ağır atoma bağlanır (bir hidrojenin yerini alır); seçili hidrojenin yerine geçer. Hidrojenler değerliğe göre tamamlanır.</p>
+        </div>
+        <div class="build-sec">
+          <div class="build-label">Bağ (iki atom seçili)</div>
+          <div class="seg-grid four" id="build-bond">
+            <button type="button" data-o="1">Tek</button><button type="button" data-o="2">İkili</button><button type="button" data-o="3">Üçlü</button><button type="button" data-o="0">Bağı kaldır</button>
+          </div>
+        </div>
+        <div class="build-sec">
+          <div class="build-label">Parça</div>
+          <div class="build-row">
+            <select id="build-frag" class="select" aria-label="Parça"></select>
+            <button type="button" class="btn ghost sm" id="build-frag-add">Ekle</button>
+          </div>
+          <div class="build-row">
+            <button type="button" class="link-btn" id="build-frag-save">Seçili hidrojenden parça olarak kaydet</button>
+            <button type="button" class="link-btn" id="build-frag-del" hidden>Bu parçayı sil</button>
+          </div>
+        </div>
+        <div class="build-sec" id="build-ic" hidden>
+          <div class="build-label" id="build-ic-label">Uzaklık (Å)</div>
+          <div class="build-row">
+            <input type="number" id="build-ic-val" class="text-input" step="0.01" aria-label="Değer">
+            <button type="button" class="btn ghost sm" id="build-ic-set">Uygula</button>
+          </div>
+          <p class="pa-note">Son seçilen atomun tarafı hareket eder; halkadaki bağlarda yalnızca o atom ve hidrojenleri.</p>
+        </div>
+        <div class="build-sec">
+          <div class="build-label">Yapı</div>
+          <div class="build-row wrap">
+            <button type="button" class="btn ghost sm" id="build-addh">H ekle</button>
+            <button type="button" class="btn ghost sm" id="build-remh">H sil</button>
+            <button type="button" class="btn ghost sm" id="build-clean" title="Kuvvet alanıyla temizle (MMFF94s+)">Temizle</button>
+            <button type="button" class="btn ghost sm" id="build-mirror">Ayna görüntüsü</button>
+            <button type="button" class="btn ghost sm" id="build-tables">Koordinat tabloları…</button>
+          </div>
+          <label class="check"><input type="checkbox" id="build-stereo"> R/S ve E/Z etiketlerini göster</label>
+          <p class="pa-note" id="build-status" aria-live="polite"></p>
+        </div>
+        <div class="build-sec">
+          <div class="build-label">Açık çözücü</div>
+          <div class="build-row">
+            <select id="build-solv" class="select" aria-label="Çözücü"></select>
+            <input type="number" id="build-solv-n" class="text-input num" min="1" max="200" value="10" aria-label="Molekül sayısı">
+            <button type="button" class="btn ghost sm" id="build-solv-add">Ekle</button>
+          </div>
+        </div>
+        <div class="build-sec" id="build-res" hidden>
+          <div class="build-label">Kalıntı adı</div>
+          <div class="build-row">
+            <input type="text" id="build-res-name" class="text-input" maxlength="3" aria-label="Kalıntı adı">
+            <button type="button" class="btn ghost sm" id="build-res-set">Değiştir</button>
+          </div>
+        </div>
+      </div>
+    </details>
+
+    <details class="card" id="sym-card">
+      <summary>Simetri</summary>
+      <div class="sym-head"><span class="muted">Nokta grubu</span> <b id="sym-group">—</b> <span class="muted" id="sym-detail"></span></div>
+      <div class="build-row">
+        <select id="sym-tol" class="select" aria-label="Tolerans">
+          <option value="0.3">Gevşek (0,3 Å)</option>
+          <option value="0.1" selected>Normal (0,1 Å)</option>
+          <option value="0.02">Sıkı (0,02 Å)</option>
+        </select>
+        <button type="button" class="btn ghost sm" id="sym-detect">Bul</button>
+        <button type="button" class="btn ghost sm" id="sym-apply">Simetrileştir</button>
+      </div>
+      <p class="pa-note" id="sym-note"></p>
+    </details>
+
     <details class="card notes-card" id="notes-card">
       <summary>Notlar <span class="scene-count" id="notes-count"></span></summary>
       <textarea id="notes" rows="6" placeholder="Bu çalışma hakkında notlarınız. Proje dosyasıyla (.molview) birlikte kaydedilir ve PDF raporuna eklenir." aria-label="Proje notları"></textarea>
@@ -476,6 +689,67 @@
     <label class="check"><input type="checkbox" name="online"> Çevrimiçi kaynakları kullan (yapı veritabanları)</label>
     <label class="check"><input type="checkbox" name="xl"> Genişletilmiş kütüphaneyi yükle (1,16 milyon molekül; yaklaşık 300 MB bellek)</label>
     <label class="check"><input type="checkbox" name="checkUpdates"> Açılışta güncellemeleri denetle</label>
+    <div class="pa-field ws-settings-row" id="ws-settings-row" hidden>
+      <span>Çalışma klasörü</span>
+      <div class="ws-folder-row">
+        <input id="ws-dir-path" type="text" readonly spellcheck="false" aria-label="Çalışma klasörü yolu">
+        <button type="button" class="btn ghost small" id="ws-dir-change">Değiştir…</button>
+        <button type="button" class="btn ghost small" id="ws-dir-open">Klasörü aç</button>
+      </div>
+      <label class="check"><input type="checkbox" name="workspaceOnStart"> Açılışta çalışma alanını göster</label>
+      <label class="pa-field">Belge numarası deseni<input name="docPattern" type="text" spellcheck="false" placeholder="MV-{YYYY}-{NNNN}"></label>
+      <span class="pa-note">{YYYY} yıl, {YY} kısa yıl, {NNNN} sıra numarası (N sayısı kadar hane). Yeni projelere otomatik verilir.</span>
+    </div>
+    <label class="pa-field">Adınız soyadınız <span class="muted">(raporlarda "Hazırlayan")</span><input name="userName" type="text" spellcheck="false" autocomplete="name"></label>
+    <details class="settings-company settings-engines" id="eng-settings" hidden>
+      <summary>Hesap motorları <span class="muted" id="eng-summary-state"></span></summary>
+      <p class="pa-note">Kuantum kimya hesapları (geometri iyileştirme, titreşim, orbitaller, spektrumlar) için gereken motor paketi bir kez indirilir ve bu bilgisayarda çalışır. Hesaplar internete gönderilmez.</p>
+      <div class="eng-status" id="eng-status" role="status" aria-live="polite"></div>
+      <div class="eng-progress" id="eng-progress" hidden>
+        <div class="eng-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-label="Kurulum ilerlemesi"><span id="eng-bar-fill"></span></div>
+        <div class="eng-progress-text" id="eng-progress-text"></div>
+      </div>
+      <div class="eng-actions">
+        <button type="button" class="btn primary small" id="eng-install">Kur</button>
+        <button type="button" class="btn ghost small" id="eng-file" title="İnternete bağlı olmayan bilgisayarlar için: başka bir yerden getirilen paket dosyasından kurar">Paket dosyasından kur…</button>
+        <button type="button" class="btn ghost small" id="eng-cancel" hidden>Durdur</button>
+        <button type="button" class="btn ghost small" id="eng-open" hidden>Klasörü aç</button>
+        <button type="button" class="btn ghost small danger" id="eng-remove" hidden>Kaldır</button>
+      </div>
+      <div class="eng-confirm" id="eng-confirm" hidden>
+        <span>Hesap motorları bu bilgisayardan kaldırılsın mı? Hesap sonuçlarınız silinmez.</span>
+        <button type="button" class="btn ghost small danger" id="eng-remove-yes">Kaldır</button>
+        <button type="button" class="btn ghost small" id="eng-remove-no">Vazgeç</button>
+      </div>
+      <div class="field-row eng-res">
+        <label class="pa-field">İş parçacığı<input name="qmThreads" type="text" inputmode="numeric" id="eng-threads" spellcheck="false" autocomplete="off"></label>
+        <label class="pa-field">Bellek sınırı (GB)<input name="qmMemGB" type="text" inputmode="decimal" id="eng-mem" spellcheck="false" autocomplete="off"></label>
+        <label class="pa-field">Aynı anda hesap
+          <select name="qmJobs"><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option></select>
+        </label>
+      </div>
+      <span class="pa-note" id="eng-res-note">0 bırakılırsa kendiliğinden seçilir.</span>
+      <div class="pa-field"><span>Geçici dosya klasörü</span>
+        <div class="ws-folder-row">
+          <input name="qmTempDir" id="eng-temp" type="text" readonly spellcheck="false" placeholder="Hesap klasörü içinde (varsayılan)" aria-label="Geçici dosya klasörü">
+          <button type="button" class="btn ghost small" id="eng-temp-change">Seç…</button>
+          <button type="button" class="btn ghost small" id="eng-temp-clear">Varsayılan</button>
+        </div>
+      </div>
+      <fieldset class="eng-ext" id="eng-ext">
+        <legend>Harici kuantum programı</legend>
+        <span class="pa-note">Bu bilgisayarda kurulu, lisanslı bir kuantum programıyla hesap: girdi Hesap ekranında hazırlanır, program çalıştırılır, çıktısı okunup sonuçlarda gösterilir.</span>
+        <div class="pa-field"><span>Program</span>
+          <div class="ws-folder-row">
+            <input name="qmExtPath" id="eng-ext-path" type="text" spellcheck="false" autocomplete="off" placeholder="Ayarlanmamış" aria-label="Harici kuantum programının yolu">
+            <button type="button" class="btn ghost small" id="eng-ext-choose">Seç…</button>
+            <button type="button" class="btn ghost small" id="eng-ext-clear">Temizle</button>
+          </div>
+        </div>
+        <label class="pa-field">Komut kalıbı<input name="qmExtArgs" id="eng-ext-args" type="text" spellcheck="false" autocomplete="off" placeholder="{input}"></label>
+        <span class="pa-note">{input} girdi dosyasının adıdır (girdi.gjf), {base} uzantısızıdır. Program hesap klasöründe çalışır; çıktısını girdi.log, girdi.out ya da standart çıktıya yazmalıdır.</span>
+      </fieldset>
+    </details>
     <details class="settings-company">
       <summary>Şirket bilgileri <span class="muted">(rapor ve GBF taslaklarında kullanılır)</span></summary>
       <label class="pa-field">Şirket adı<input name="compName" type="text" spellcheck="false"></label>
@@ -550,6 +824,28 @@
   </div>
 </dialog>
 
+<dialog id="pt-dialog" class="export-dialog pt-dialog" aria-labelledby="pt-title">
+  <h2 id="pt-title">Periyodik tablo</h2>
+  <div id="pt-grid" class="pt-grid" role="group" aria-label="Elementler"></div>
+  <div class="shot-actions"><button type="button" class="btn ghost" data-close-dialog>Kapat</button></div>
+</dialog>
+
+<dialog id="coord-dialog" class="export-dialog coord-dialog" aria-labelledby="coord-title">
+  <h2 id="coord-title">Koordinat tabloları</h2>
+  <div class="seg-grid three" id="coord-tabs" role="tablist">
+    <button type="button" role="tab" data-ct="cart" aria-pressed="true">Kartezyen</button>
+    <button type="button" role="tab" data-ct="zmat" aria-pressed="false">Z-matris</button>
+    <button type="button" role="tab" data-ct="conn" aria-pressed="false">Bağlantılar</button>
+  </div>
+  <p class="pa-note" id="coord-help"></p>
+  <textarea id="coord-text" class="code-area" rows="16" spellcheck="false" aria-label="Koordinatlar"></textarea>
+  <p class="pa-note err" id="coord-err" hidden></p>
+  <div class="shot-actions">
+    <button type="button" class="btn primary" id="coord-apply">Uygula</button>
+    <button type="button" class="btn ghost" data-close-dialog>Kapat</button>
+  </div>
+</dialog>
+
 <dialog id="table-paste-dialog" class="export-dialog" aria-labelledby="tpaste-title">
   <h2 id="tpaste-title">Metinden molekül ekle</h2>
   <p class="pa-note">Her satıra bir SMILES, molekül adı ya da bileşik numarası yazın.</p>
@@ -619,6 +915,7 @@
   <h2 id="help-title">Klavye kısayolları</h2>
   <dl class="keys">
     <div><dt><kbd>Ctrl</kbd> <kbd>O</kbd></dt><dd>Yapı dosyası ya da proje aç</dd></div>
+    <div><dt><kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>O</kbd></dt><dd>Çalışma alanı (proje yöneticisi)</dd></div>
     <div><dt><kbd>Ctrl</kbd> <kbd>S</kbd></dt><dd>Projeyi kaydet (<kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>S</kbd>: farklı kaydet)</dd></div>
     <div><dt><kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>E</kbd></dt><dd>Dışa aktar: PNG, STL, GLB, PDF</dd></div>
     <div><dt><kbd>Ctrl</kbd> <kbd>P</kbd></dt><dd>PDF raporu</dd></div>
@@ -635,8 +932,283 @@
   <div class="shot-actions"><button type="button" id="help-close" class="btn ghost">Kapat</button></div>
 </dialog>
 
+<dialog id="workspace-dialog" class="export-dialog workspace-dialog" aria-labelledby="ws-title">
+  <div class="ws-head">
+    <h2 id="ws-title">Çalışma Alanı</h2>
+    <nav class="ws-tabs" role="tablist" aria-label="Çalışma alanı bölümleri">
+      <button type="button" role="tab" id="ws-tab-projects" data-wstab="projects" aria-selected="true" aria-controls="ws-pane-projects">Projeler <span class="ws-tab-n" id="ws-n-projects" data-noi18n></span></button>
+      <button type="button" role="tab" id="ws-tab-reports" data-wstab="reports" aria-selected="false" aria-controls="ws-pane-reports">Raporlar <span class="ws-tab-n" id="ws-n-reports" data-noi18n></span></button>
+      <button type="button" role="tab" id="ws-tab-protocols" data-wstab="protocols" aria-selected="false" aria-controls="ws-pane-protocols">Protokoller <span class="ws-tab-n" id="ws-n-protocols" data-noi18n></span></button>
+      <button type="button" role="tab" id="ws-tab-calcs" data-wstab="calcs" aria-selected="false" aria-controls="ws-pane-calcs">Hesaplar <span class="ws-tab-n" id="ws-n-calcs" data-noi18n></span></button>
+      <button type="button" role="tab" id="ws-tab-history" data-wstab="history" aria-selected="false" aria-controls="ws-pane-history">Geçmiş</button>
+    </nav>
+    <button type="button" id="ws-close" class="btn ghost small ws-x" aria-label="Kapat">✕</button>
+  </div>
+  <div class="ws-layout ws-pane" id="ws-pane-projects" role="tabpanel" aria-labelledby="ws-tab-projects">
+    <aside class="ws-side" aria-label="Klasörler">
+      <div class="ws-side-head">
+        <span class="ws-side-title">Klasörler</span>
+        <button type="button" id="ws-new-folder" class="ws-icon" title="Yeni klasör" aria-label="Yeni klasör"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 7.5a2 2 0 0 1 2-2h3.6l2 2h7.4a2 2 0 0 1 2 2v7.5a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2Z"/><path d="M12 10.5v5M9.5 13h5"/></svg></button>
+        <button type="button" id="ws-template" class="ws-icon" title="Şablondan klasör yapısı" aria-label="Şablondan klasör yapısı"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><path d="M16.5 13.5v6M13.5 16.5h6"/></svg></button>
+      </div>
+      <div id="ws-tree" class="ws-tree" role="tree" aria-label="Klasör ağacı"></div>
+    </aside>
+    <section class="ws-main" aria-label="Projeler">
+      <div class="ws-toolbar">
+        <div class="ws-search">
+          <input type="search" id="ws-search" placeholder="Ara: belge no, ad, madde, CAS, iç kod, etiket…" spellcheck="false" aria-label="Çalışma alanında ara">
+        </div>
+        <label class="ws-sel">Sırala
+          <select id="ws-sort">
+            <option value="modified">Değişiklik (yeni→eski)</option>
+            <option value="docNo">Belge no</option>
+            <option value="name">Ad (A→Z)</option>
+            <option value="status">Durum</option>
+          </select>
+        </label>
+        <label class="ws-sel">Süz
+          <select id="ws-filter">
+            <option value="">Tüm durumlar</option>
+            <option value="taslak">Taslak</option>
+            <option value="incelemede">İncelemede</option>
+            <option value="onaylandı">Onaylandı</option>
+            <option value="arşiv">Arşiv</option>
+          </select>
+        </label>
+        <div class="ws-viewtoggle" role="group" aria-label="Görünüm">
+          <button type="button" data-wsview="cards" aria-pressed="true" title="Kart görünümü">Kartlar</button>
+          <button type="button" data-wsview="list" aria-pressed="false" title="Liste (tablo) görünümü">Liste</button>
+        </div>
+        <div class="ws-tools-right">
+          <button type="button" id="ws-new" class="btn primary small">Yeni proje</button>
+          <button type="button" id="ws-import" class="btn ghost small">İçe aktar…</button>
+          <button type="button" id="ws-register" class="btn ghost small" title="Görünen projelerin doküman ana listesini Excel olarak kaydet">Doküman listesi (Excel)</button>
+        </div>
+      </div>
+      <div class="ws-crumbs-row">
+        <nav id="ws-crumbs" class="ws-crumbs" aria-label="Konum"></nav>
+        <div class="ws-folder-actions" id="ws-folder-actions">
+          <button type="button" class="btn ghost small" data-fact="rename">Yeniden adlandır</button>
+          <button type="button" class="btn ghost small" data-fact="delete">Klasörü sil</button>
+          <button type="button" class="btn ghost small" data-fact="open">Gezginde aç</button>
+          <span class="ws-fconfirm" hidden>
+            <span>Bu klasör silinsin mi?</span>
+            <button type="button" class="btn ghost small" data-fact="delete-no">Vazgeç</button>
+            <button type="button" class="btn primary small ws-danger-btn" data-fact="delete-yes">Sil</button>
+          </span>
+        </div>
+      </div>
+      <div id="ws-bulk" class="ws-bulk" hidden>
+        <strong id="ws-bulk-count">0 proje seçili</strong>
+        <button type="button" class="btn ghost small" data-bulk="move">Taşı…</button>
+        <label class="ws-sel">Durum
+          <select id="ws-bulk-status" aria-label="Seçili projelerin durumunu değiştir">
+            <option value="">Değiştir…</option>
+            <option value="taslak">Taslak</option>
+            <option value="incelemede">İncelemede</option>
+            <option value="onaylandı">Onaylandı</option>
+            <option value="arşiv">Arşiv</option>
+          </select>
+        </label>
+        <button type="button" class="btn ghost small ws-danger-text" data-bulk="delete">Sil</button>
+        <button type="button" class="btn ghost small" data-bulk="clear">Seçimi kaldır</button>
+        <span class="ws-bconfirm" hidden>
+          <span>Seçili projeler silinsin mi?</span>
+          <button type="button" class="btn ghost small" data-bulk="delete-no">Vazgeç</button>
+          <button type="button" class="btn primary small ws-danger-btn" data-bulk="delete-yes">Sil</button>
+        </span>
+      </div>
+      <div class="ws-body">
+        <div id="ws-subfolders" class="ws-subfolders" role="list" aria-label="Alt klasörler"></div>
+        <div id="ws-grid" class="ws-grid" role="list"></div>
+        <div id="ws-empty" class="ws-empty" hidden>
+          <p>Çalışma alanınız boş.</p>
+          <p class="muted">Bir molekül yükleyip “Yeni proje” ile kaydedin ya da bir “.molview” dosyasını “İçe aktar” ile ekleyin. Klasörleri soldan oluşturabilir, şirketinizin dosyalama düzenine uygun hazır şablonları kullanabilirsiniz.</p>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Raporlar: bütün projelerin raporları tek yerde -->
+  <section class="ws-pane ws-flat" id="ws-pane-reports" role="tabpanel" aria-labelledby="ws-tab-reports" hidden>
+    <div class="ws-toolbar">
+      <div class="ws-search"><input type="search" id="wsr-search" placeholder="Ara: rapor adı, proje, belge no…" spellcheck="false" aria-label="Raporlarda ara"></div>
+      <label class="ws-sel">Süz
+        <select id="wsr-filter">
+          <option value="">Tüm durumlar</option>
+          <option value="taslak">Taslak</option>
+          <option value="incelemede">İncelemede</option>
+          <option value="onaylandı">Onaylandı</option>
+          <option value="arşiv">Arşiv</option>
+        </select>
+      </label>
+      <div class="ws-tools-right">
+        <button type="button" id="wsr-new" class="btn primary small" title="Açık projeye yeni rapor ekler">Yeni rapor</button>
+      </div>
+    </div>
+    <div class="ws-body">
+      <div id="wsr-grid" class="ws-grid" role="list"></div>
+      <div id="wsr-empty" class="ws-empty" hidden>
+        <p>Henüz rapor yok.</p>
+        <p class="muted">Raporlar projelerin içinde saklanır. Bir projeyi açıp üst çubuktaki “Rapor” düğmesiyle rapor yazın ya da güvenlik kartından belge oluşturun; proje kaydedilince rapor burada görünür.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- Protokoller -->
+  <section class="ws-pane ws-flat" id="ws-pane-protocols" role="tabpanel" aria-labelledby="ws-tab-protocols" hidden>
+    <div class="ws-toolbar">
+      <div class="ws-search"><input type="search" id="wsp-search" placeholder="Ara: protokol adı, kategori…" spellcheck="false" aria-label="Protokollerde ara"></div>
+      <div class="ws-tools-right">
+        <button type="button" id="wsp-new" class="btn primary small">Yeni protokol</button>
+      </div>
+    </div>
+    <div class="ws-body">
+      <div id="wsp-grid" class="ws-grid" role="list"></div>
+      <div id="wsp-empty" class="ws-empty" hidden><p>Henüz protokol yok.</p></div>
+    </div>
+  </section>
+
+  <!-- Hesaplar: bu çalışma alanındaki bütün kuantum kimya hesapları -->
+  <section class="ws-pane ws-flat" id="ws-pane-calcs" role="tabpanel" aria-labelledby="ws-tab-calcs" hidden>
+    <div class="ws-toolbar">
+      <div class="ws-search"><input type="search" id="wsc-search" placeholder="Ara: başlık, formül, yöntem…" spellcheck="false" aria-label="Hesaplarda ara"></div>
+      <label class="ws-sel">Durum
+        <select id="wsc-status">
+          <option value="">Tümü</option>
+          <option value="active">Süren ve sıradaki</option>
+          <option value="done">Bitti</option>
+          <option value="error">Hata</option>
+          <option value="cancelled">İptal edildi</option>
+          <option value="interrupted">Yarıda kaldı</option>
+        </select>
+      </label>
+      <label class="ws-sel">Yöntem
+        <select id="wsc-method"><option value="">Tümü</option></select>
+      </label>
+      <label class="ws-sel">Tarih
+        <select id="wsc-date">
+          <option value="">Tümü</option>
+          <option value="1">Bugün</option>
+          <option value="7">Son 7 gün</option>
+          <option value="30">Son 30 gün</option>
+          <option value="365">Son bir yıl</option>
+        </select>
+      </label>
+      <div class="ws-tools-right">
+        <span id="wsc-bulk" class="wsc-bulk" hidden></span>
+        <button type="button" id="wsc-new" class="btn primary small">Yeni hesap</button>
+      </div>
+    </div>
+    <div class="ws-body">
+      <div id="wsc-list"></div>
+      <div id="wsc-empty" class="ws-empty" hidden><p>Henüz hesap yok. Hesap ekranından bir hesap başlatın.</p></div>
+    </div>
+  </section>
+
+  <!-- Geçmiş: etkinlik takvimi + bütün işlemler -->
+  <section class="ws-pane ws-flat" id="ws-pane-history" role="tabpanel" aria-labelledby="ws-tab-history" hidden>
+    <div class="ws-body wsh-body">
+      <div class="wsh-top">
+        <div class="wsh-cal-card">
+          <div class="wsh-cal-head">
+            <h3 id="wsh-total" class="wsh-total" data-noi18n></h3>
+            <label class="ws-sel wsh-year">Yıl <select id="wsh-year" aria-label="Yıl"></select></label>
+          </div>
+          <div class="wsh-cal-scroll" id="wsh-cal-scroll">
+            <div id="wsh-cal" class="wsh-cal" role="grid" aria-label="Etkinlik takvimi"></div>
+          </div>
+          <div class="wsh-cal-foot">
+            <p class="wsh-hint" id="wsh-hint">Her kare bir gün; renk koyulaştıkça o gün daha çok işlem var. Bir güne tıklayınca o günün işlemleri listelenir.</p>
+            <div class="wsh-legend" aria-hidden="true"><span>Az</span><i class="l0"></i><i class="l1"></i><i class="l2"></i><i class="l3"></i><i class="l4"></i><span>Çok</span></div>
+          </div>
+        </div>
+        <div class="wsh-stats" id="wsh-stats"></div>
+      </div>
+      <div class="wsh-filters">
+        <div class="wsh-chips" role="group" aria-label="İşlem türü" id="wsh-chips">
+          <button type="button" data-hf="" aria-pressed="true">Tümü</button>
+          <button type="button" data-hf="projects" aria-pressed="false">Projeler</button>
+          <button type="button" data-hf="reports" aria-pressed="false">Raporlar</button>
+          <button type="button" data-hf="protocols" aria-pressed="false">Protokoller</button>
+          <button type="button" data-hf="molecules" aria-pressed="false">Moleküller</button>
+          <button type="button" data-hf="exports" aria-pressed="false">Dışa aktarma</button>
+          <button type="button" data-hf="calcs" aria-pressed="false">Hesaplar</button>
+          <button type="button" data-hf="mol" aria-pressed="false">Mol</button>
+        </div>
+        <div class="ws-search wsh-search"><input type="search" id="wsh-search" placeholder="Geçmişte ara…" spellcheck="false" aria-label="Geçmişte ara"></div>
+      </div>
+      <div class="wsh-day" id="wsh-day" hidden></div>
+      <div id="wsh-list" class="wsh-list" aria-live="polite"></div>
+      <div class="wsh-more"><button type="button" id="wsh-more" class="btn ghost small" hidden>Daha eski işlemler</button></div>
+    </div>
+  </section>
+  <p class="pa-note ws-dir-note" id="ws-dir-note" data-noi18n></p>
+</dialog>
+
+<dialog id="ws-folder-dialog" class="export-dialog ws-small-dialog" aria-labelledby="wsf-title">
+  <h2 id="wsf-title">Yeni klasör</h2>
+  <form id="wsf-form" class="settings-form" autocomplete="off">
+    <p class="pa-note" id="wsf-where"></p>
+    <div id="wsf-templates" class="wsf-templates" role="radiogroup" aria-label="Klasör şablonu" hidden></div>
+    <label class="pa-field" id="wsf-name-field"><span id="wsf-name-label">Klasör adı</span><input id="wsf-name" type="text" spellcheck="false" maxlength="80"></label>
+    <p class="ws-form-error" id="wsf-error" role="alert" hidden></p>
+  </form>
+  <div class="shot-actions">
+    <button type="button" id="wsf-cancel" class="btn ghost">Vazgeç</button>
+    <button type="button" id="wsf-ok" class="btn primary">Oluştur</button>
+  </div>
+</dialog>
+
+<dialog id="ws-move-dialog" class="export-dialog ws-small-dialog" aria-labelledby="wsm-title">
+  <h2 id="wsm-title">Taşı</h2>
+  <p class="pa-note" id="wsm-note"></p>
+  <div id="wsm-tree" class="wsm-tree" role="listbox" aria-label="Hedef klasör"></div>
+  <div class="shot-actions">
+    <button type="button" id="wsm-cancel" class="btn ghost">Vazgeç</button>
+    <button type="button" id="wsm-ok" class="btn primary">Buraya taşı</button>
+  </div>
+</dialog>
+
+<dialog id="dossier-dialog" class="export-dialog dossier-dialog" aria-labelledby="dossier-title">
+  <h2 id="dossier-title">Proje bilgileri</h2>
+  <form id="dossier-form" class="settings-form" autocomplete="off">
+    <p class="pa-note dossier-where" id="dossier-where" data-noi18n hidden></p>
+    <label class="pa-field">Proje adı<input id="dossier-name" type="text" spellcheck="false" maxlength="200"></label>
+    <div class="field-row">
+      <label class="pa-field">Madde adı<input id="dossier-substance" type="text" spellcheck="false" maxlength="140"></label>
+      <label class="pa-field">CAS numarası<input id="dossier-cas" type="text" spellcheck="false" maxlength="20" placeholder="örn. 50-78-2"></label>
+    </div>
+    <div class="field-row">
+      <label class="pa-field">Firma iç kodu<input id="dossier-code" type="text" spellcheck="false" maxlength="60"></label>
+      <label class="pa-field">Sorumlu kişi<input id="dossier-owner" type="text" spellcheck="false" maxlength="80"></label>
+    </div>
+    <label class="pa-field">Durum
+      <select id="dossier-status">
+        <option value="taslak">Taslak</option>
+        <option value="incelemede">İncelemede</option>
+        <option value="onaylandı">Onaylandı</option>
+        <option value="arşiv">Arşiv</option>
+      </select>
+    </label>
+    <label class="pa-field"><span>Etiketler <span class="muted">(virgülle ayırın)</span></span><input id="dossier-tags" type="text" spellcheck="false" placeholder="örn. kanserojen, formülasyon, QC"></label>
+    <label class="pa-field">Açıklama<textarea id="dossier-description" rows="3" spellcheck="false" maxlength="2000"></textarea></label>
+  </form>
+  <div class="shot-actions">
+    <button type="button" id="dossier-cancel" class="btn ghost">Vazgeç</button>
+    <button type="button" id="dossier-save" class="btn primary">Kaydet</button>
+  </div>
+</dialog>
+
+<!-- Mol: bu bilgisayarda çalışan yapay zekâ (js/assistant.js). Sağ alttaki düğme, sağdaki kutunun yerinde sohbet penceresini açar. -->
+<button type="button" id="agent-fab" class="agent-fab" title="Mol: bu bilgisayarda çalışan yapay zekâ (Ctrl+J)" aria-expanded="false" aria-controls="assistant" hidden>
+  <svg class="mol-logo" viewBox="6 2 88 96" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="7.88" stroke-linecap="round" stroke-linejoin="round"><path d="M50 10 L84.6 30 L84.6 70 L50 90 L15.4 70 L15.4 30 Z"/><path d="M50 27.1 L69.8 38.6 L69.8 61.4 L50 72.9"/></svg>
+  <span>Mol</span>
+</button>
+
 <script src="js/i18n-en.js"></script>
 <script src="js/i18n.js"></script>
+<script src="js/menubar.js"></script>
 <script src="vendor/3Dmol-min.js"></script>
 <script src="js/data/library.js"></script>
 <script src="js/data/library-ext.js"></script>
@@ -660,8 +1232,50 @@
 <script src="js/formula2d.js"></script>
 <script src="js/draw.js"></script>
 <script src="js/qm.js"></script>
+<script src="js/engines-ui.js"></script>
+<script src="js/data/basis-table.js"></script>
+<script src="js/qm-units.js"></script>
+<script src="js/calc-data.js"></script>
+<script src="js/calc-paths.js"></script>
+<script src="js/calc-excited.js"></script>
+<script src="js/calc-setup.js"></script>
+<script src="js/plot.js"></script>
+<script src="js/data/solvents.js"></script>
+<script src="js/data/isotopes.js"></script>
+<script src="js/thermo.js"></script>
+<script src="js/symmetry.js"></script>
+<script src="js/data/fragments.js"></script>
+<script src="js/builder3d.js"></script>
+<script src="js/builder-ui.js"></script>
+<script src="js/spectrum.js"></script>
+<script src="js/gif.js"></script>
+<script src="js/calc-vib.js"></script>
+<script src="js/cube.js"></script>
+<script src="js/gto.js"></script>
+<script src="js/cube-gen.js"></script>
+<script src="js/qm-io/zmat.js"></script>
+<script src="js/qm-io/route-map.js"></script>
+<script src="js/qm-io/gjf.js"></script>
+<script src="js/qm-io/glog.js"></script>
+<script src="js/qm-io/orca.js"></script>
+<script src="js/qm-io/molden.js"></script>
+<script src="js/qm-io/fchk.js"></script>
+<script src="js/qm-io/xyz.js"></script>
+<script src="js/qm-io/wfn.js"></script>
+<script src="js/qm-io/importer.js"></script>
+<script src="js/qm-io/convert.js"></script>
+<script src="js/qm-io/export.js"></script>
+<script src="js/calc-elec.js"></script>
+<script src="js/calc-results.js"></script>
+<script src="js/calc-ui.js"></script>
 <script src="js/cod.js"></script>
 <script src="js/mixture.js"></script>
+<script src="js/activity.js"></script>
+<script src="js/workspace.js"></script>
+<script src="js/report.js"></script>
+<script src="js/protocol-core.js"></script>
+<script src="js/protocols.js"></script>
 <script src="js/app.js"></script>
+<script src="js/assistant.js"></script>
 </body>
 </html>

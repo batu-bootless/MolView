@@ -1,0 +1,18 @@
+# Paketten silinecek yollar (glob, paket köküne göre). Çalışmayı etkilemeyen geliştirici dosyaları.
+# engines.yml bunları conda-pack'ten önce siler; selftest ardından paketin hâlâ çalıştığını doğrular.
+include/**
+Library/include/**
+**/*.a
+**/*.lib.a
+share/doc/**
+share/man/**
+share/info/**
+share/gtk-doc/**
+Library/share/doc/**
+**/__pycache__/**
+**/site-packages/*/tests/**
+**/site-packages/*/test/**
+**/site-packages/pyscf/**/test/**
+**/site-packages/pyscf/**/tests/**
+**/site-packages/scipy/**/tests/**
+**/site-packages/numpy/**/tests/**

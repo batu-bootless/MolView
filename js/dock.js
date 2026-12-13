@@ -190,6 +190,10 @@
         state.result = result;
         state.selected = 0;
         setProgress(1, `${result.poses.length} poz bulundu`);
+        if (M3D.Activity) {
+          const best = result.poses[0] && result.poses[0].energy;
+          M3D.Activity.log({ type: 'analysis', action: 'dock', title: state.ligand.name, detail: `${result.poses.length} poz${best != null ? ` · ${Number(best).toFixed(1)} kcal/mol` : ''}` });
+        }
         renderPoses();
         drawScene(true);
       } catch (e) {
