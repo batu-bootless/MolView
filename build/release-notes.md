@@ -6,7 +6,7 @@
 - Ayar dosyası yedekli yazılıyor. Güncelleme sırasında yarım kalırsa ayarlar ve çalışma alanı yolu sıfırlanmıyor, yedekten okunuyor.
 - Son açılanlar, rapor şablonları, kullanıcı parçaları, hesap ayarları ve kutu yerleşimi kullanıcı klasörüne de yedekleniyor. Bunlar kaybolursa bir sonraki açılışta yedekten geri geliyor.
 - Güncellemeden önce bekleyen bütün kayıtlar diske yazılıyor. Kurulum programı da uygulamayı zorla kapatmadan önce kendiliğinden kapanmasını birkaç saniye bekliyor.
-- Çalışma alanı boş açılırsa bilinen yerlerde (kurulum klasörünün yanı, sürücü kökü, Belgeler, Masaüstü) önceki MolView çalışma alanları aranıyor. Bulunursa açılması öneriliyor.
+- Çalışma alanı boş açılırsa bilinen yerlerde önceki MolView çalışma alanları aranıyor: kurulum klasörünün yanı, sürücü kökü, Belgeler, Masaüstü ve yarım kalmış bir güncellemenin geçici klasörü. Bulunursa açılması öneriliyor. Geçici bir klasörde bulunduysa önce kalıcı bir yere taşınıyor.
 
 ## MolView 0.44.0
 
