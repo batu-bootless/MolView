@@ -76,5 +76,10 @@ jobs:
       - name: Öz sınama ve sürücü testleri
         if: steps.man.outputs.ok == 'true'
         run: |
-          ~/molview-motor/bin/python -I engines/driver/run.py --selftest --full
+          grep -m1 'model name' /proc/cpuinfo; grep -m1 -o 'avx512[a-z]*' /proc/cpuinfo | head -3 || true
+          if ! ~/molview-motor/bin/python -I -X faulthandler engines/driver/run.py --selftest --full; then
+            echo "::warning::öz sınama çöktü; OPENBLAS_CORETYPE=Haswell ile yeniden deneniyor (işlemci tanıma sınaması)"
+            OPENBLAS_CORETYPE=Haswell ~/molview-motor/bin/python -I -X faulthandler engines/driver/run.py --selftest --full && echo "Haswell ile geçti" || echo "Haswell ile de çöktü"
+            exit 1
+          fi
           ~/molview-motor/bin/python -I -X utf8 -m unittest discover -s engines/tests -v
