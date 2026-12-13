@@ -15,6 +15,7 @@
   const V = () => M3D.CalcVib;
   const EL = () => M3D.CalcElec;
   const PA = () => M3D.CalcPaths;
+  const XE = () => M3D.CalcExcited;
   const VIB_FRAMES = 24; // titreşim animasyonunda bir dönemdeki kare
 
   const LS_SETUP = 'molview.calc.setup';
@@ -207,6 +208,8 @@
       pickFile: () => pickStructureFile(),
     });
     const pathsBox = pathsUI.el;
+    // Uyarılmış durumlar
+    const tdUI = XE().buildSetup({ h, opt, model: () => model, changed: () => changed() });
 
     const msgs = h('div', { class: 'calc-msgs', role: 'status', 'aria-live': 'polite' });
     const estLine = h('p', { class: 'calc-est', id: 'calc-est' });
@@ -260,6 +263,7 @@
       polarBox,
       stableBox,
       pathsBox,
+      tdUI.el,
       propBox,
       adv,
       msgs,
@@ -386,11 +390,11 @@
       const sm = D().SOLVENT_MODEL[sv.model] || {};
       const hint = fq ? D().freqScaleFor(model) : null;
       const show = {
-        ab, dft: model.method === 'dft', tb: fam === 'tb', opt: S().hasOpt(model.jobType) || ['ts', 'neb'].includes(model.jobType) || (model.jobType === 'scan' && model.scanMode !== 'rigid'), sp: model.jobType === 'sp', 'xc-custom': custom,
+        ab, dft: model.method === 'dft', tb: fam === 'tb', opt: S().hasOpt(model.jobType) || ['ts', 'neb'].includes(model.jobType) || (model.jobType === 'scan' && model.scanMode !== 'rigid') || (model.jobType === 'td' && ['opt', 'meci'].includes(model.tdTarget)), sp: model.jobType === 'sp', 'xc-custom': custom,
         freq: fq, 'freq-ab': fq && ab, qrrho: fq && !!model.qrrho,
         'solv-list': !!sm.list, 'solv-eps': !!sm.customEps && sv.eps != null,
         'fscale-hint': !!hint && (Number(model.freqScale) !== hint.freq || Number(model.zpeScale ?? model.freqScale) !== hint.zpe),
-        polar: model.jobType === 'polar', stable: model.jobType === 'stable', cubes: ab && !!model.cubes,
+        polar: model.jobType === 'polar', stable: model.jobType === 'stable', td: model.jobType === 'td', cubes: ab && !!model.cubes,
         'esp-props': ab && Array.isArray(model.props) && model.props.some((k) => k === 'mk' || k === 'chelpg' || k === 'resp'),
       };
       for (const n of form.querySelectorAll('[data-show]')) n.hidden = !show[n.dataset.show];
@@ -452,6 +456,7 @@
       stabExtChk.checked = model.stableExternal !== false;
       stabFollowChk.checked = model.stableFollow !== false;
       pathsUI.sync();
+      tdUI.sync();
       if (hint) {
         fscaleHint.textContent = `Önerilen ölçek: ${U().fmt(hint.freq, 4)} (ZPE ${U().fmt(hint.zpe, 4)})`;
         fscaleHint.title = `${hint.label || ''} için ${hint.ref}`.trim();
@@ -2561,7 +2566,7 @@
         }
         for (const k of ['jobType', 'method', 'xc', 'disp', 'basis', 'charge', 'mult', 'convergence', 'maxcycles', 'ref', 'forces', 'grid', 'df', 'guess', 'etemp',
           'temperature', 'pressure', 'qrrho', 'qrrhoEnthalpy', 'freq0', 'raman', 'freqScale', 'zpeScale', 'symmetryNumber', 'hessian', 'isotopes',
-          'props', 'cubes', 'cubeGrid', 'espDipole', 'field', 'polarBeta', 'polarGamma', 'polarWaves', 'stableExternal', 'stableFollow', ...PA().SETUP_KEYS]) if (p[k] !== undefined) model[k] = Array.isArray(p[k]) ? JSON.parse(JSON.stringify(p[k])) : p[k];
+          'props', 'cubes', 'cubeGrid', 'espDipole', 'field', 'polarBeta', 'polarGamma', 'polarWaves', 'stableExternal', 'stableFollow', ...PA().SETUP_KEYS, ...XE().SETUP_KEYS]) if (p[k] !== undefined) model[k] = Array.isArray(p[k]) ? JSON.parse(JSON.stringify(p[k])) : p[k];
         if (p.scf) model.scf = { ...model.scf, ...p.scf };
         if (p.solvent) model.solvent = { model: 'none', name: 'water', eps: null, ...model.solvent, ...(p.solvent.eps === undefined ? { eps: null } : {}), ...p.solvent };
         if (model.method === 'dft' && !model.xc) model.xc = 'b3lyp';

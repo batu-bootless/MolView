@@ -2534,6 +2534,24 @@ body.build-mode #viewer canvas { cursor: crosshair; }
 .calc-cons-kind { font-weight: 600; min-width: 5.5em; }
 .calc-table-wrap { overflow-x: auto; max-width: 100%; }
 .calc-table.calc-kv th { text-align: left; font-weight: 500; color: var(--muted); }
+/* Uyarılmış durumlar */
+.calc-td-tab { display: flex; flex-direction: column; gap: 6px; }
+.calc-card { border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 8px 10px; margin: 4px 0 8px; background: color-mix(in srgb, var(--accent) 3%, #fff); }
+.calc-card h4 { margin: 0 0 6px; }
+dl.calc-kv { display: grid; grid-template-columns: minmax(0, max-content) minmax(0, 1fr); gap: 3px 12px; margin: 0; font-size: 12.5px; }
+dl.calc-kv dt { color: var(--muted); }
+dl.calc-kv dd { margin: 0; font-variant-numeric: tabular-nums; }
+.calc-warn { border: 1px solid color-mix(in srgb, var(--warn) 50%, var(--line)); background: color-mix(in srgb, var(--warn) 8%, #fff); color: #713f12; border-radius: var(--radius-sm); padding: 8px 10px; font-size: 12.5px; }
+.calc-td-plot { min-height: 240px; }
+.calc-td-table td.num, .calc-td-table th.num { text-align: right; font-variant-numeric: tabular-nums; }
+.calc-td-table tbody tr { cursor: pointer; }
+.calc-td-table tbody tr:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.calc-td-table tr.sel :is(th, td) { background: color-mix(in srgb, var(--accent) 9%, #fff); }
+.calc-td-table td .btn { margin: 0 2px 2px 0; }
+.calc-td-surf { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.calc-td-surf p { margin: 0; font-size: 12.5px; }
+.calc-td-sum .btn { margin-left: 4px; }
+.calc-td .calc-note { margin: 2px 0 6px; }
 .calc-heat { display: flex; flex-direction: column; gap: 6px; }
 .calc-heat canvas { width: 100%; max-width: 520px; aspect-ratio: 1.3; border: 1px solid var(--line); border-radius: var(--radius-sm); image-rendering: pixelated; cursor: crosshair; }
 .calc-heat canvas:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }

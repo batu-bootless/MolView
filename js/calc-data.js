@@ -162,6 +162,7 @@
     { key: 'neb', label: 'İki uçtan geçiş durumu', desc: 'Girdi ve ürün yapıları arasında tırmanan görüntülü elastik bant, en yüksek görüntüden geçiş durumu inceltme ve frekans; isteğe bağlı geçiş durumu tahminiyle üç uçlu', steps: ['neb', 'ts', 'freq'] },
     { key: 'irc', label: 'Tepkime yolu (IRC)', desc: 'Geçiş durumundan iki yöne kütle ağırlıklı en dik iniş yolu; uçlar iyileştirilir, isteğe bağlı yol boyunca yansıtılmış frekanslar', steps: ['irc'] },
     { key: 'md', label: 'Moleküler dinamik', desc: 'Born–Oppenheimer moleküler dinamiği (hız Verlet); NVE ya da termostatlı NVT, sıcaklık ve enerji grafikleri, yörünge', steps: ['md'] },
+    { key: 'td', label: 'Uyarılmış durumlar', desc: 'Dikey uyarılma enerjileri, osilatör ve rotasyonel şiddetler (UV-Vis, ECD), doğal geçiş orbitalleri; isteğe bağlı uyarılmış durum iyileştirmesi (emisyon) ve konik kesişim; yalnız HF ve DFT', steps: ['td'], abOnly: true },
     { key: 'polar', label: 'Kutuplanabilirlik', desc: 'Statik ve dinamik kutuplanabilirlik (α), isteğe bağlı birinci ve ikinci hiperkutuplanabilirlik (β, γ); yalnız HF ve DFT', steps: ['polar'], abOnly: true },
     { key: 'stable', label: 'Kararlılık analizi', desc: 'SCF çözümünün iç ve dış (R → U) kararlılığını sınar; kararsızsa daha düşük enerjili çözüme geçer; yalnız HF ve DFT', steps: ['stable'], abOnly: true },
   ];
@@ -292,6 +293,9 @@
     { id: 'solv-optfreq', name: 'Çözücüde iyileştirme + frekans', desc: 'B3LYP-D3(BJ)/def2-SVP · SMD su', builtin: true, setup: { jobType: 'optfreq', method: 'dft', xc: 'b3lyp', disp: 'd3bj', basis: 'def2-svp', convergence: 'tight', solvent: { model: 'smd', name: 'water' } } },
     { id: 'quick-freq', name: 'Hızlı frekans', desc: 'GFN2 · iyileştirme + frekans', builtin: true, setup: { jobType: 'optfreq', method: 'gfn2', convergence: 'tight' } },
     { id: 'hof', name: 'Oluşum ısısı', desc: 'PM7 · iyileştirme', builtin: true, setup: { jobType: 'opt', method: 'pm7', convergence: 'normal' } },
+    { id: 'uvvis', name: 'UV-Vis spektrumu', desc: 'CAM-B3LYP/def2-SVPD · SMD su · 20 durum', builtin: true, setup: { jobType: 'td', method: 'dft', xc: 'cam-b3lyp', disp: 'none', basis: 'def2-svpd', solvent: { model: 'smd', name: 'water' }, tdKind: 'tddft', tdStates: 20, tdSpin: 'singlet', tdTarget: 'vertical', tdNto: 5 } },
+    { id: 'ecd', name: 'ECD spektrumu', desc: 'CAM-B3LYP/def2-SVPD · 30 durum · rotasyonel şiddetler', builtin: true, setup: { jobType: 'td', method: 'dft', xc: 'cam-b3lyp', disp: 'none', basis: 'def2-svpd', tdKind: 'tddft', tdStates: 30, tdSpin: 'singlet', tdTarget: 'vertical', tdNto: 3 } },
+    { id: 'emission', name: 'Floresan (S1 iyileştirme)', desc: 'CAM-B3LYP/def2-SVP · TDA · dikey emisyon, Stokes kayması', builtin: true, setup: { jobType: 'td', method: 'dft', xc: 'cam-b3lyp', disp: 'none', basis: 'def2-svp', tdKind: 'tda', tdStates: 5, tdSpin: 'singlet', tdTarget: 'opt', tdOptRoot: 1, tdNto: 1, convergence: 'normal' } },
     { id: 'large-ff', name: 'Büyük yapı ön temizliği', desc: 'GFN-FF · binlerce atom', builtin: true, setup: { jobType: 'opt', method: 'gfnff', convergence: 'loose' } },
   ];
 

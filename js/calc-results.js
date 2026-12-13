@@ -13,6 +13,7 @@
   const V = () => M3D.CalcVib || (typeof require === 'function' ? require('./calc-vib.js') : null);
   const E = () => M3D.CalcElec || (typeof require === 'function' ? require('./calc-elec.js') : null);
   const PA = () => M3D.CalcPaths || (typeof require === 'function' ? require('./calc-paths.js') : null);
+  const XE = () => M3D.CalcExcited || (typeof require === 'function' ? require('./calc-excited.js') : null);
 
   const STATUS = {
     queued: { label: 'Sırada', cls: 'wait' },
@@ -23,10 +24,10 @@
     cancelled: { label: 'İptal edildi', cls: 'muted' },
     interrupted: { label: 'Yarıda kaldı', cls: 'warn' },
   };
-  const JOB_LABEL = { sp: 'Tek nokta enerji', opt: 'Geometri iyileştirme', optfreq: 'İyileştirme + frekans', freq: 'Frekans', polar: 'Kutuplanabilirlik', stable: 'Kararlılık analizi', scan: 'Tarama', ts: 'Geçiş durumu', neb: 'İki uçtan geçiş durumu', irc: 'Tepkime yolu (IRC)', md: 'Moleküler dinamik' };
+  const JOB_LABEL = { sp: 'Tek nokta enerji', opt: 'Geometri iyileştirme', optfreq: 'İyileştirme + frekans', freq: 'Frekans', polar: 'Kutuplanabilirlik', stable: 'Kararlılık analizi', scan: 'Tarama', ts: 'Geçiş durumu', neb: 'İki uçtan geçiş durumu', irc: 'Tepkime yolu (IRC)', md: 'Moleküler dinamik', td: 'Uyarılmış durumlar' };
   // Önceden biçimlenmiş metinler (<pre>) sözlükle çevrilmez: dil burada seçilir
   const T = (tr, en) => (M3D.I18N && M3D.I18N.lang === 'en' ? en : tr);
-  const JOB_LABEL_EN = { sp: 'Single-point energy', opt: 'Geometry optimization', optfreq: 'Optimization + frequencies', freq: 'Frequencies', polar: 'Polarizability', stable: 'Stability analysis', scan: 'Scan', ts: 'Transition state', neb: 'Two-ended transition state', irc: 'Reaction path (IRC)', md: 'Molecular dynamics' };
+  const JOB_LABEL_EN = { sp: 'Single-point energy', opt: 'Geometry optimization', optfreq: 'Optimization + frequencies', freq: 'Frequencies', polar: 'Polarizability', stable: 'Stability analysis', scan: 'Scan', ts: 'Transition state', neb: 'Two-ended transition state', irc: 'Reaction path (IRC)', md: 'Molecular dynamics', td: 'Excited states' };
   // İçe aktarılan ve harici hesaplarda adım türleri "+" ile birleşir (ör. opt+freq)
   const STEP_LABEL = { sp: 'Tek nokta', opt: 'İyileştirme', freq: 'Frekans', td: 'Uyarılmış durumlar', nmr: 'NMR', scan: 'Tarama', irc: 'Tepkime yolu', ts: 'Geçiş durumu', neb: 'Bant', md: 'Dinamik', polar: 'Kutuplanabilirlik', stable: 'Kararlılık', external: 'Harici program', cubes: 'Hacim verisi' };
   const STEP_LABEL_EN = { sp: 'Single point', opt: 'Optimization', freq: 'Frequencies', td: 'Excited states', nmr: 'NMR', scan: 'Scan', irc: 'Reaction path', ts: 'Transition state', neb: 'Band', md: 'Dynamics', polar: 'Polarizability', stable: 'Stability', external: 'External program', cubes: 'Volume data' };
@@ -367,6 +368,7 @@
       { key: 'charges', label: 'Yükler ve bağlar' },
       { key: 'elec', label: 'Elektrik' },
       { key: 'path', label: 'Yol' },
+      { key: 'td', label: 'Uyarılmış durumlar' },
       { key: 'vib', label: 'Titreşimler' },
       { key: 'thermo', label: 'Termokimya' },
       { key: 'log', label: 'Günlük' },
@@ -404,9 +406,19 @@
       if (t.key === 'elec') { const ed = elecData(); return !!(ed && ed.hasElectric); }
       if (t.key === 'vib' || t.key === 'thermo') return !!freqData();
       if (t.key === 'path') return !!pathData();
+      if (t.key === 'td') return !!tdData();
       return true;
     }
 
+    let tdCache = null;
+    function tdData() {
+      if (!rec || !XE()) return null;
+      const key = `${rec.state && rec.state.id}|${(rec.events || []).length}|${rec.result ? 1 : 0}`;
+      if (tdCache && tdCache.key === key && tdCache.result === rec.result) return tdCache.xd;
+      const xd = XE().extract(rec);
+      tdCache = { key, result: rec.result, xd };
+      return xd;
+    }
     let pdCache = null;
     function pathData() {
       if (!rec || !PA()) return null;
@@ -509,6 +521,11 @@
           h('b', { text: im.value > 1 ? `${im.value} sanal frekans` : '1 sanal frekans' }),
           h('p', { text: `${im.detail}. Yapı bir minimum değil; ayrıntı ve düzeltme için Titreşimler sekmesine bakın.` }),
           h('button', { type: 'button', class: 'btn ghost small', text: 'Titreşimlere git', onclick: () => { tab = 'vib'; render(); } })));
+      }
+      const xdS = tdData();
+      if (xdS && xdS.done && XE().summaryLine(xdS)) {
+        box.append(h('p', { class: 'calc-note calc-td-sum' }, h('b', { text: 'Uyarılmış durumlar: ' }), XE().summaryLine(xdS), ' ',
+          h('button', { type: 'button', class: 'btn ghost small', text: 'Spektruma git', onclick: () => { tab = 'td'; render(); } })));
       }
       if (rows.length) {
         const unitSel = h('select', { class: 'table-select', 'aria-label': 'Enerji birimi', onchange: (e) => { unit = e.target.value; if (ctx.onUnit) ctx.onUnit(unit); render(); } },
@@ -772,6 +789,16 @@
       return box;
     }
 
+    function renderTdTab() {
+      const box = h('div', { class: 'calc-td-tab' });
+      const env = elecEnv();
+      const xd = tdData();
+      const orb = xd && xd.step && xd.step.orbitals;
+      const homo = xd && xd.reference === 'R' && orb && Number.isInteger(orb.homo) ? orb.homo + 1 : null;
+      XE().renderExcited(box, { ...env, data: xd, homo, addPlot: (p) => { if (!extraPlots.includes(p)) extraPlots.push(p); } });
+      return box;
+    }
+
     function renderVibTab() {
       const box = h('div', { class: 'calc-vib-tab' });
       V().renderVib(box, vibEnv());
@@ -797,6 +824,7 @@
       else if (tab === 'steps') body.append(renderSteps());
       else if (tab === 'orb' || tab === 'surf' || tab === 'charges' || tab === 'elec') body.append(renderElecTab(tab));
       else if (tab === 'path') body.append(renderPathTab());
+      else if (tab === 'td') body.append(renderTdTab());
       else if (tab === 'vib') body.append(renderVibTab());
       else if (tab === 'thermo') body.append(renderThermoTab());
       else if (tab === 'log') { body.append(renderLog()); loadLog(false); }

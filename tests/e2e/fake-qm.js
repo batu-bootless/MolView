@@ -237,6 +237,84 @@ function cubeValues(kind, idx, atoms, pts) {
   return v;
 }
 
+/** Uyarılmış durumlar: gerçek sürücünün alan adlarıyla sahte durumlar, NTO ve yoğunluk küpleri. */
+async function fakeTd(step, atoms, nocc) {
+  const o = step.options || {};
+  const kind = o.kind || 'auto';
+  const corr = ['eom-ccsd', 'adc2', 'adc3'].includes(kind);
+  const n = Math.max(1, Math.min(50, Number(o.nstates) || 10));
+  const spin = o.spin || 'singlet';
+  const unr = Number(job.molecule.mult || 1) > 1;
+  const chiral = process.env.MOLVIEW_QM_FAKE_CHIRAL === '1';
+  const homo1 = nocc; // 1 tabanlı HOMO numarası
+  const mk = (label, sp, E, i) => {
+    const f = sp === 'triplet' ? 0 : i === 0 ? 0.0001 : Number((0.05 + 0.4 * ((i * 37) % 7) / 7).toFixed(4));
+    const s = { label, spin: sp, E_eV: E, nm: 1239.84198 / E, E_Eh: E / 27.211386245988, f, f_vel: sp === 'triplet' ? 0 : f * 0.92, tdm_au: [0, 0, Math.sqrt(f)] };
+    if (chiral && sp !== 'triplet') { s.R_velocity = (i % 2 ? -1 : 1) * (5 + 3 * i); s.R_length = s.R_velocity * 1.08; }
+    if (!corr) s.transitions = [{ from: homo1 - (i % 2), to: homo1 + 1 + Math.floor(i / 2), weight: 92 - i, ...(unr ? { spin: 'a' } : {}) }, { from: homo1 - 1, to: homo1 + 2, weight: 5, ...(unr ? { spin: 'b' } : {}) }];
+    else s.transitions = [];
+    return s;
+  };
+  const states = [];
+  const spins = unr ? ['unrestricted'] : spin === 'both' ? ['singlet', 'triplet'] : [spin];
+  for (const sp of spins) for (let i = 0; i < n; i++) {
+    const E = Number((3.9 + 0.55 * i - (sp === 'triplet' ? 0.6 : 0)).toFixed(4));
+    states.push(mk(`${sp === 'triplet' ? 'T' : sp === 'singlet' ? 'S' : 'E'}${i + 1}`, sp, E, i));
+  }
+  states.sort((a, b) => a.E_eV - b.E_eV);
+  for (const s of states) { emit('td', { state: s.label, E_eV: s.E_eV, f: s.f }); await sleep(DELAY / 3); }
+  const files = [];
+  const nto = [];
+  const cubes = [];
+  const writeOne = (name, kindC, sgn) => {
+    const h = 0.6;
+    const lo = [0, 1, 2].map((d) => Math.min(...atoms.map((a) => a[d + 1] * ANG)) - 3);
+    const hi = [0, 1, 2].map((d) => Math.max(...atoms.map((a) => a[d + 1] * ANG)) + 3);
+    const nn = lo.map((l, d) => Math.max(2, Math.ceil((hi[d] - l) / h) + 1));
+    const pts = [];
+    for (let i = 0; i < nn[0]; i++) for (let j = 0; j < nn[1]; j++) for (let k = 0; k < nn[2]; k++) pts.push([lo[0] + i * h, lo[1] + j * h, lo[2] + k * h]);
+    const vals = cubeValues('orbital', sgn, atoms, pts);
+    let txt = `MolView sahte\n${kindC}\n${String(atoms.length).padStart(5)} ${lo.map((x) => x.toFixed(6)).join(' ')}\n`;
+    for (let d = 0; d < 3; d++) txt += `${String(nn[d]).padStart(5)} ${[0, 1, 2].map((e) => (e === d ? h : 0).toFixed(6)).join(' ')}\n`;
+    for (const a of atoms) txt += `${String(Z[a[0]] || 6).padStart(5)} ${(Z[a[0]] || 6).toFixed(6)} ${[a[1], a[2], a[3]].map((x) => (x * ANG).toFixed(6)).join(' ')}\n`;
+    const rows = [];
+    for (let i = 0; i < vals.length; i += 6) rows.push(Array.from(vals.slice(i, i + 6)).map((x) => x.toExponential(5)).join(' '));
+    fs.writeFileSync(path.join(dir, name), `${txt}${rows.join('\n')}\n`);
+    files.push({ name, kind: 'cube' });
+    emit('file', { name, kind: 'cube' });
+  };
+  if (!corr) {
+    const tag = unr ? 'E' : 'S';
+    const ntoN = Math.min(Number(o.nto_states ?? 5), n);
+    for (let k = 1; k <= ntoN; k++) {
+      const label = `${tag}${k}`;
+      const name = `nto-${label}.molden`;
+      fs.writeFileSync(path.join(dir, name), '[Molden Format]\n');
+      files.push({ name, kind: 'orbitals' });
+      const c = { hole: `nto-${label}-hole.cube`, particle: `nto-${label}-particle.cube` };
+      writeOne(c.hole, 'NTO delik', 0);
+      writeOne(c.particle, 'NTO parcacik', 1);
+      nto.push({ state: label, name, weights: [0.93 - 0.01 * k, 0.05], cubes: c });
+    }
+    for (const k of o.density_states || []) {
+      writeOne(`td-diff-S${k}.cube`, 'fark yogunlugu', 1);
+      cubes.push({ state: k, kind: 'diff_density', name: `td-diff-S${k}.cube` });
+      if (!unr) { writeOne(`td-trans-S${k}.cube`, 'gecis yogunlugu', 0); cubes.push({ state: k, kind: 'transition_density', name: `td-trans-S${k}.cube` }); }
+    }
+  }
+  const label = { 'eom-ccsd': 'EOM-CCSD', adc2: 'ADC(2)', adc3: 'ADC(3)', tda: 'TDA', tddft: 'TDDFT', auto: 'TDDFT' }[kind] || 'TDDFT';
+  const excited = { kind: kind === 'auto' ? 'tddft' : kind, method_label: label, nstates: n, spin: unr ? 'unrestricted' : spin, reference: unr ? 'U' : 'R', nao: 24, solvent_nonequilibrium: !!(step.solvent && step.solvent.model && step.solvent.model !== 'none'), states, negative: false, nto, cubes };
+  let excited_opt = null;
+  if (o.opt_root) {
+    const s = states.find((x) => x.label === `S${o.opt_root}`) || states[0];
+    const em = s.E_eV - 0.62;
+    excited_opt = { kind: 'opt', root: o.opt_root, converged: true, cycles: 7, absorption_eV: s.E_eV, absorption_nm: 1239.84198 / s.E_eV, emission_eV: em, emission_nm: 1239.84198 / em, emission_f: 0.0123, stokes_eV: s.E_eV - em, stokes_cm: (s.E_eV - em) * 8065.543937, adiabatic_eV: s.E_eV - 0.3, trajectory: 'td-opt.xyz', state_swaps: 0 };
+  } else if (o.meci) {
+    excited_opt = { kind: 'meci', states: o.meci, converged: true, cycles: 9, gap_eV: 0.004, E_j_Eh: -113.7, trajectory: 'td-opt.xyz' };
+  }
+  return { excited, excited_opt, files };
+}
+
 async function runAuxFake() {
   const req = job;
   if (req.kind !== 'cubes') { emit('error', { code: 'E_UNSUP', msg: 'Bilinmeyen yardımcı iş' }); process.exit(1); }
@@ -475,6 +553,12 @@ async function main() {
       delete pr.atoms;
       Object.assign(out, pr);
       out.files.push(...extraFiles);
+    }
+    if (step.type === 'td') {
+      const td = await fakeTd(step, atoms, nocc);
+      out.excited = td.excited;
+      if (td.excited_opt) out.excited_opt = td.excited_opt;
+      out.files.push(...td.files);
     }
     if (step.type === 'ts') Object.assign(out, { converged: true, cycles: 4, optimizer: 'internal', trajectory: 'traj.xyz' });
     if (step.type === 'freq') {

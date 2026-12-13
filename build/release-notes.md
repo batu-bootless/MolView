@@ -92,6 +92,16 @@
 - **Moleküler dinamik**: hız Verlet; termostatsız, Berendsen ya da stokastik yeniden ölçekleme; sıcaklık, enerji ve RMSD grafikleri, yörünge oynatıcı.
 - **Tepkime enerji diyagramı**: bitmiş hesaplardan girenler, geçiş durumları ve ürünler; ΔE/ΔE₀/ΔH/ΔG, SVG/PNG kaydetme ve rapora ekleme.
 
+**Uyarılmış durumlar ve elektronik spektroskopi**
+- Yeni iş türü **Uyarılmış durumlar**: TDDFT ve TDA (Hartree–Fock ile TDHF ve CIS), tekli, üçlü ya da ikisi birden, en çok 50 durum; küçük moleküllerde yüksek doğruluklu EOM-CCSD, ADC(2) ve ADC(3). Açık kabukta durumlar kısıtsız hesaplanıyor.
+- Çözücüde dikey uyarılmalar dengesiz çözmeyle (yalnız optik dielektrik yanıt) veriliyor.
+- **UV-Vis spektrumu** (osilatör şiddetlerinden molar soğurma katsayısı) ve **ECD spektrumu** (hız ve uzunluk ayarında rotasyonel şiddetler); dalga boyu ya da enerji ekseni, çizgi genişliği, deneysel spektrumla üst üste çizim, PNG/SVG/CSV kaydetme.
+- **Durum tablosu**: enerji, dalga boyu, osilatör ve rotasyonel şiddet, baskın orbital geçişleri (H → L biçiminde, yüzdeleriyle); spektrumdaki çizgiye tıklayınca durum seçiliyor.
+- **Doğal geçiş orbitalleri** (delik ve parçacık yüzeyleri), **fark yoğunluğu** (Δρ) ve **geçiş yoğunluğu** sahnede tek tıkla gösteriliyor; eş-değer ayarlanabiliyor.
+- **Uyarılmış durum iyileştirmesi**: durum her adımda örtüşmeyle izleniyor; sonuçta dikey emisyon, Stokes kayması ve adyabatik uyarılma enerjisi.
+- **Konik kesişim**: iki durum arasında en düşük enerjili kesişim araması.
+- Hazır şablonlar: UV-Vis spektrumu (çözücülü), ECD spektrumu, floresan.
+
 ## MolView 0.42.0
 
 **Yeni Hesap ekranı**
