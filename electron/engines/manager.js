@@ -99,6 +99,7 @@ class EngineManager extends EventEmitter {
    * @param {string} [o.platform] [o.arch]
    * @param {string} [o.tar]         tar programı
    * @param {object} [o.log]
+   * @param {string|null} [o.bundled] uygulamayla gelen paket arşivi (kurulumla birlikte; ilk açılışta kendiliğinden kurulur)
    */
   constructor(o) {
     super();
@@ -117,6 +118,44 @@ class EngineManager extends EventEmitter {
     this.job = null; // { ac, phase, progress, child }
     this.capCache = null;
     this.lastError = null;
+    this.bundled = o.bundled || null;
+    this.autoRunning = false;
+  }
+
+  /** Uygulamayla gelen arşiv (varsa ve bu bilgisayarın paketiyse). */
+  bundledArchive() {
+    const a = this.asset();
+    if (!this.bundled || !a) return null;
+    try { return fs.statSync(this.bundled).size === a.size ? this.bundled : null; } catch { return null; }
+  }
+
+  /**
+   * İlk açılışta (ya da uygulama güncellemesi daha yeni bir paket getirdiğinde) uygulamayla gelen arşivden
+   * kendiliğinden kurar. Aynı arşiv iki kez başarısız olduysa yeniden denemez (Ayarlar'dan elle kurulabilir).
+   */
+  autoInstall() {
+    if (this.job || process.env.MOLVIEW_ENGINE_PYTHON) return { skipped: 'busy' };
+    const file = this.bundledArchive();
+    if (!file) return { skipped: 'nobundle' };
+    const st = this.status();
+    if (st.state === 'ready' && !st.updateAvailable) return { skipped: 'ready' };
+    const a = this.asset();
+    const mark = path.join(this.dir, '.otomatik-kurulum.json');
+    let prev = {};
+    try { prev = JSON.parse(fs.readFileSync(mark, 'utf8')) || {}; } catch { /* yok */ }
+    if (prev.sha256 === a.sha256 && prev.failures >= 2) return { skipped: 'failed' };
+    const r = this.install({ source: 'file', file, auto: true });
+    if (!r.started) return { skipped: 'busy' };
+    this.autoRunning = true;
+    this.once('end', (e) => {
+      this.autoRunning = false;
+      try {
+        fs.mkdirSync(this.dir, { recursive: true });
+        const failures = e && e.error ? (prev.sha256 === a.sha256 ? (prev.failures || 0) : 0) + 1 : 0;
+        fs.writeFileSync(mark, JSON.stringify({ sha256: a.sha256, failures, at: new Date().toISOString(), error: (e && e.error) || null }));
+      } catch { /* yoksay */ }
+    });
+    return { started: true, promise: r.promise };
   }
 
   plat() { return platformKey(this.platform, this.arch); }
@@ -200,7 +239,8 @@ class EngineManager extends EventEmitter {
       download: asset ? { size: asset.size, unpacked: asset.unpacked || null, file: asset.file } : null,
       installed: inst ? { version: inst.version, path: inst.dir, installedAt: inst.info.installedAt || null, size: inst.info.size || null } : null,
       external: !!process.env.MOLVIEW_ENGINE_PYTHON,
-      job: this.job ? { phase: this.job.phase, progress: this.job.progress || null } : null,
+      job: this.job ? { phase: this.job.phase, progress: this.job.progress || null, auto: !!this.job.auto } : null,
+      bundled: !!this.bundledArchive(),
       error: this.lastError,
     };
     if (this.job) out.state = 'installing';
@@ -261,12 +301,12 @@ class EngineManager extends EventEmitter {
    * Kurulumu başlatır (arka planda). source: 'net' (manifestteki adresten) | 'file' (elle getirilen arşiv).
    * İlerleme 'progress', sonuç 'end' olayıyla gelir: {ok} | {cancelled} | {error, code}.
    */
-  install({ source = 'net', file = null } = {}) {
+  install({ source = 'net', file = null, auto = false } = {}) {
     if (this.job) return { busy: true };
     const asset = this.asset();
     if (!asset) throw err('E_UNAVAILABLE', 'Bu bilgisayar için hesap motoru paketi yok.');
     const ac = new AbortController();
-    this.job = { ac, phase: 'start', progress: null, child: null };
+    this.job = { ac, phase: 'start', progress: null, child: null, auto };
     this.lastError = null;
     const work = path.join(this.dir, `.kurulum-${Date.now()}`);
     const p = (async () => {

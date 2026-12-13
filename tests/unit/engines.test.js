@@ -272,3 +272,46 @@ test('hızlı kuantum kartı: paketle gelen ikili yoksa motor paketindeki xtb ku
   assert.equal(childEnv.XTBPATH, pick.share);
   assert.equal(childEnv.PYTHONPATH, undefined);
 });
+
+test('uygulamayla gelen paket: ilk açılışta kendiliğinden kurulur, sonra atlanır', async (t) => {
+  const env = setup(t);
+  const buf = fakePack();
+  const file = path.join(env.root, 'gelen.tar.gz');
+  fs.writeFileSync(file, buf);
+  const m = mgr(env, manifestFor(buf), { bundled: file });
+  assert.equal(m.status().bundled, true);
+  const r = m.autoInstall();
+  assert.ok(r.started);
+  assert.equal(m.status().job.auto, true);
+  assert.deepEqual(await end(m), { ok: true });
+  assert.equal(m.status().state, 'ready');
+  assert.ok(fs.existsSync(file), 'uygulamayla gelen arşiv silinmemeli');
+  assert.deepEqual(m.autoInstall(), { skipped: 'ready' });
+  const mark = JSON.parse(fs.readFileSync(path.join(env.dir, '.otomatik-kurulum.json'), 'utf8'));
+  assert.equal(mark.failures, 0);
+});
+
+test('uygulamayla gelen paket: iki başarısızlıktan sonra yeniden denenmez; boyutu tutmayan arşiv yok sayılır', async (t) => {
+  const env = setup(t);
+  const buf = fakePack('fail');
+  const file = path.join(env.root, 'gelen.tar.gz');
+  fs.writeFileSync(file, buf);
+  const m = mgr(env, manifestFor(buf), { bundled: file });
+  for (let i = 0; i < 2; i++) {
+    assert.ok(m.autoInstall().started);
+    assert.equal((await end(m)).code, 'E_SELFTEST');
+  }
+  assert.deepEqual(m.autoInstall(), { skipped: 'failed' });
+  // elle kurulum yine de mümkün
+  assert.ok(m.install({ source: 'file', file }).started);
+  await end(m);
+
+  const env2 = setup(t);
+  const good = fakePack();
+  const f2 = path.join(env2.root, 'kisa.tar.gz');
+  fs.writeFileSync(f2, good.subarray(0, good.length - 10));
+  const m2 = mgr(env2, manifestFor(good), { bundled: f2 });
+  assert.equal(m2.status().bundled, false);
+  assert.deepEqual(m2.autoInstall(), { skipped: 'nobundle' });
+  assert.deepEqual(mgr(env2, manifestFor(good)).autoInstall(), { skipped: 'nobundle' });
+});

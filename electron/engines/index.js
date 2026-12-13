@@ -2,8 +2,9 @@
 /**
  * Hesap motorları — ana süreç bağlantısı.
  *
- * Motor paketi (Python + kuantum kimya bileşenleri) uygulamayla gelmez; Ayarlar'dan bir kez indirilir
- * ya da elle getirilen arşivden kurulur. Uygulama yalnızca hesap sürücüsünü (qm-driver) ve hangi paketin
+ * Motor paketi (Python + kuantum kimya bileşenleri) arşiv olarak uygulamayla gelir (resources/qm-engine) ve
+ * ilk açılışta kendiliğinden kullanıcı klasörüne kurulur. Arşiv yoksa Ayarlar'dan indirilir ya da elle
+ * getirilen arşivden kurulur. Uygulama yalnızca hesap sürücüsünü (qm-driver) ve hangi paketin
  * hangi adreste olduğunu söyleyen engines/manifest.json'ı taşır.
  *
  * Testler için ortam değişkenleri:
@@ -11,6 +12,7 @@
  *   MOLVIEW_ENGINES_MANIFEST  manifest yolu (varsayılan uygulama içindeki engines/manifest.json)
  *   MOLVIEW_ENGINES_FILE      "Paket dosyasından kur" seçim penceresi yerine bu dosya
  *   MOLVIEW_ENGINE_PYTHON     kurulu paket yerine bu Python (geliştirici)
+ *   MOLVIEW_ENGINES_BUNDLED   uygulamayla gelen arşiv yerine bu dosya (test)
  */
 const fs = require('node:fs');
 const os = require('node:os');
@@ -111,9 +113,14 @@ function register({ ipcMain, app, net, dialog, shell, getWin, getSettings, log }
   const fake = process.env.MOLVIEW_TEST && process.env.MOLVIEW_ENGINES_FAKE_DRIVER;
   const command = fake ? (kind, d) => (kind === 'unpack' ? null : [process.execPath, [fake, kind, d], { ELECTRON_RUN_AS_NODE: '1' }]) : null;
 
+  const asset = manifest && manifest.assets && manifest.assets[require('./manager').platformKey()];
+  const bundled = process.env.MOLVIEW_ENGINES_BUNDLED
+    || (app.isPackaged && asset ? path.join(process.resourcesPath, 'qm-engine', asset.file) : null);
+
   manager = new EngineManager({
     dir,
     manifest,
+    bundled,
     driverDir: driverDir(app),
     command,
     download: (url, dest, opts) => (/^file:/i.test(url) ? fileDownload(url, dest, opts) : downloadParallel(url, dest, opts)),
@@ -187,6 +194,16 @@ function register({ ipcMain, app, net, dialog, shell, getWin, getSettings, log }
     if (r.canceled || !r.filePaths.length) return null;
     return r.filePaths[0];
   });
+
+  // İlk açılışta uygulamayla gelen paketten kendiliğinden kurulum (pencere açıldıktan biraz sonra)
+  if (!(process.env.MOLVIEW_TEST && !process.env.MOLVIEW_ENGINES_BUNDLED)) {
+    Promise.resolve(app.whenReady()).then(() => setTimeout(() => {
+      try {
+        const r = manager.autoInstall();
+        if (r.started && log && log.info) log.info('[motor] uygulamayla gelen paket kuruluyor');
+      } catch (e) { if (log && log.warn) log.warn(`[motor] kendiliğinden kurulum başlamadı: ${e.message}`); }
+    }, Number(process.env.MOLVIEW_ENGINES_AUTO_DELAY || 4000)));
+  }
 
   return manager;
 }

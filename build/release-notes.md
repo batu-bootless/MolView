@@ -1,3 +1,11 @@
+## MolView 0.43.1
+
+**Hesap motorları artık kurulumla birlikte geliyor**
+- Kuantum kimya motor paketi Windows ve Mac kurulum dosyalarının içinde. Ayrıca indirmeye gerek yok: uygulama ilk açıldığında paketi kendiliğinden doğruluyor, çalışma klasörüne açıyor ve kısa bir sınama hesabıyla denetliyor.
+- Bu hazırlık yalnızca ilk açılışta bir kez yapılıyor ve birkaç dakika sürebiliyor; bu sırada Hesap ekranında ve Ayarlar › Hesap motorları'nda ilerleme görünüyor. Hazırlık bitince hesaplar hemen başlatılabiliyor.
+- Hazırlık iki kez başarısız olursa yeniden denenmiyor; paket Ayarlar › Hesap motorları'ndan elle kurulabiliyor ya da onarılabiliyor.
+- Kurulum dosyaları bu nedenle yaklaşık 200–250 MB büyüdü.
+
 ## MolView 0.43.0
 
 **Titreşim frekansları**

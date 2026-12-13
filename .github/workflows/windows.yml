@@ -43,6 +43,9 @@ jobs:
       - name: Yapay zekâ motoru çalışma ortamını (Node) indir
         run: npm run fetch:node -- --platform win
 
+      - name: Hesap motoru paketini indir ve doğrula
+        run: npm run fetch:engine -- --platform win-x64
+
       - name: Hazır internetli kip anahtarını yerleştir
         run: node tools/write_default_key.js
         env:
@@ -108,6 +111,11 @@ jobs:
           npm run fetch:node -- --platform mac --arch arm64
           npm run fetch:node -- --platform mac --arch x64
 
+      - name: Hesap motoru paketlerini indir ve doğrula
+        run: |
+          npm run fetch:engine -- --platform mac-arm64
+          npm run fetch:engine -- --platform mac-x64
+
       - name: Hazır internetli kip anahtarını yerleştir
         run: node tools/write_default_key.js
         env:
@@ -123,6 +131,7 @@ jobs:
           for a in mac-arm64 mac; do
             R="dist/$a/MolView.app/Contents/Resources"
             test -x "$R/node/node" || { echo "Eksik: $R/node/node"; exit 1; }
+            ls "$R"/qm-engine/*.tar.gz >/dev/null 2>&1 || { echo "Eksik: $R/qm-engine"; exit 1; }
           done
           test -d dist/mac/MolView.app/Contents/Resources/app.asar.unpacked/node_modules/@node-llama-cpp/mac-x64 \
             || echo "::warning::Intel paketinde x64 yapay zekâ kitaplığı yok"

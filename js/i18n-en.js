@@ -501,6 +501,8 @@
     'Önce Ayarlar › Hesap motorları\'ndan motor paketini kurun': 'First install the engine package from Settings › Calculation engines',
     'Önce Ayarlar › Hesap motorları\'ndan motor paketini kurun.': 'First install the engine package from Settings › Calculation engines.',
     'Hesap motorları bu bilgisayarda kurulu değil.': 'The calculation engines are not installed on this computer.',
+    'Uygulamayla gelen motor paketi kuruluyor (ilk açılışta bir kez). Pencereyi kapatabilirsiniz; kurulum arka planda sürer.': 'Installing the engine package that came with the app (once, on first launch). You can close this window; installation continues in the background.',
+    'Hesap motorları hazırlanıyor; kurulum bitince hesabı başlatabilirsiniz.': 'The calculation engines are being prepared; you can start the calculation when setup finishes.',
     'Ayarlar › Hesap motorları': 'Settings › Calculation engines',
     'Hesap girdisi': 'Calculation input',
     'İş özeti': 'Job summary',
@@ -1882,6 +1884,8 @@
     [/Bu adda bir klasör zaten var\./, 'A folder with this name already exists.'], [/Hedefte aynı adda bir klasör var\./, 'The target already has a folder with the same name.'],
     [/Klasör kendi içine taşınamaz\./, 'A folder cannot be moved into itself.'], [/Hedef klasör bulunamadı\./, 'Target folder not found.'],
     [/Proje bulunamadı \(taşınmış ya da silinmiş olabilir\)\./, 'Project not found (it may have been moved or deleted).'],
+    /* Uygulamayla gelen motor paketinin ilk açılışta kurulması */
+    [/^Hesap motorları hazırlanıyor \((.+)\)… Bu ilk açılışta bir kez yapılır, birkaç dakika sürebilir\.$/, (m, p) => `Preparing the calculation engines (${({ 'paket doğrulanıyor': 'verifying the package', 'dosyalar açılıyor': 'extracting files', 'yollar ayarlanıyor': 'setting paths', 'sınama hesabı yapılıyor': 'running a test calculation', indiriliyor: 'downloading', başlıyor: 'starting' })[p] || p})… This is done once on first launch and may take a few minutes.`],
     /* F8: uyarılmış durumlar (sayı içeren iletiler) */
     [/^(\d+) \(yakınsamadı\)$/, '$1 (not converged)'], [/^(\d+) durum hesaplandı…$/, '$1 states computed…'], [/^Durum sayısı 1–(\d+) olmalı$/, 'The number of states must be 1–$1'],
     [/^Geçersiz durum numarası: (.+)$/, 'Invalid state number: $1'], [/^(\d+)\. durum yok \((\d+)–(\d+)\)$/, 'state $1 does not exist ($2–$3)'],

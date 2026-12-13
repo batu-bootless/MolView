@@ -57,6 +57,7 @@
     let mol = null; // {atoms:[[El,x,y,z]], charge, mult, title}
     let molKey = '';
     let engineReady = false;
+    let engineJob = null; // motor paketi kuruluyorsa {phase}
     let extAvailable = false; // Ayarlar'da harici kuantum programı tanımlı mı
     let useExt = false;
     let resources = { threads: 4, memMB: 4000 };
@@ -658,6 +659,12 @@
       if (!qm) {
         notice.hidden = false;
         notice.append(h('p', { text: 'Hesap masaüstü uygulamasında çalışır. Bu önizlemede kurulumu hazırlayıp tahmini süreyi görebilirsiniz.' }));
+        return;
+      }
+      if (!engineReady && engineJob) {
+        notice.hidden = false;
+        const PH = { verify: 'paket doğrulanıyor', extract: 'dosyalar açılıyor', unpack: 'yollar ayarlanıyor', selftest: 'sınama hesabı yapılıyor', download: 'indiriliyor' };
+        notice.append(h('p', { role: 'status', text: `Hesap motorları hazırlanıyor (${PH[engineJob.phase] || 'başlıyor'})… Bu ilk açılışta bir kez yapılır, birkaç dakika sürebilir.` }));
         return;
       }
       if (!engineReady) {
@@ -1649,7 +1656,7 @@
       const val = check();
       if (!qm) { toast('Hesap masaüstü uygulamasında çalışır.', 'error'); return null; }
       const ext = useExt && extAvailable;
-      if (!engineReady && !ext) { toast('Önce Ayarlar › Hesap motorları\'ndan motor paketini kurun.', 'error'); return null; }
+      if (!engineReady && !ext) { toast(engineJob ? 'Hesap motorları hazırlanıyor; kurulum bitince hesabı başlatabilirsiniz.' : 'Önce Ayarlar › Hesap motorları\'ndan motor paketini kurun.', 'error'); return null; }
       if (val.errors.length) { toast(val.errors[0].msg, 'error'); return null; }
       const spec = S().buildSpec(model, mol, { force });
       if (ext) {
@@ -1800,6 +1807,9 @@
         engineReady = !!(s && s.ready);
         extAvailable = !!(s && s.external);
       } catch { engineReady = false; extAvailable = false; }
+      if (!engineReady && desktop.engines && desktop.engines.status) {
+        try { const es = await desktop.engines.status(); engineJob = es && es.job ? { phase: es.job.phase } : null; } catch { /* yoksay */ }
+      }
       extRow.hidden = !extAvailable;
       if (desktop.engines && desktop.engines.status) {
         try { const es = await desktop.engines.status(); if (es && es.resources) resources = es.resources; } catch { /* yoksay */ }
@@ -1872,7 +1882,13 @@
       return xyz.map((p, i) => [els0[i], +p[0], +p[1], +p[2]]);
     }
     if (desktop && desktop.engines && desktop.engines.onProgress) {
-      desktop.engines.onProgress((p) => { if (p && (p.state === 'ready' || p.state === 'none' || p.phase === 'done')) refreshStatus(); });
+      desktop.engines.onProgress((p) => {
+        if (!p) return;
+        if (p.phase === 'end' || p.state === 'ready' || p.state === 'none' || p.phase === 'done') { engineJob = null; refreshStatus(); return; }
+        const was = engineJob;
+        engineJob = { phase: p.phase, done: p.done, total: p.total };
+        if (!was || was.phase !== p.phase) renderNotice();
+      });
     }
 
     /* ---------- Klavye ---------- */

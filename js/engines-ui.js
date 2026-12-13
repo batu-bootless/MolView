@@ -72,7 +72,7 @@
     } else if (s.state === 'none' && s.download) {
       lines.push(`Kurulu değil. İndirme ${size(s.download.size)}${s.download.unpacked ? `, diskte yaklaşık ${size(s.download.unpacked)}` : ''}.`);
     } else if (s.state === 'installing') {
-      lines.push('Kuruluyor. Pencereyi kapatabilirsiniz; kurulum arka planda sürer.');
+      lines.push(s.job && s.job.auto ? 'Uygulamayla gelen motor paketi kuruluyor (ilk açılışta bir kez). Pencereyi kapatabilirsiniz; kurulum arka planda sürer.' : 'Kuruluyor. Pencereyi kapatabilirsiniz; kurulum arka planda sürer.');
     }
     if (s.error && s.state !== 'installing') lines.push(`<span class="eng-err">Son kurulum başarısız: ${esc(s.error.message)}</span>`);
     box.innerHTML = lines.join('<br>');
