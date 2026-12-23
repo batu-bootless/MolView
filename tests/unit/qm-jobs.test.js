@@ -146,6 +146,40 @@ test('iptal süreç ağacını sonlandırır, dosyalar korunur', async (t) => {
   assert.ok(g.files.includes('progress.jsonl') && g.files.includes('traj.xyz'), 'iptal edilen işin dosyaları kalır');
 });
 
+test('kapanış: boşalan yere yeni iş başlamaz, bekleyen kuyrukta kalır; yeniden açılınca sürer', async (t) => {
+  const { q } = setup(t, { env: { MOLVIEW_QM_FAKE_HANG: '1' } });
+  const lvl = (m) => [{ type: 'opt', level: { method: m } }];
+  const a = (await q.submit({ title: 'A', molecule: WATER, steps: lvl('gfn2') })).id;
+  const b = (await q.submit({ title: 'B', molecule: WATER, steps: lvl('pm7') })).id;
+  await waitFor(async () => (await q.get(a)).state.status === 'running');
+  await q.shutdown({ waitMs: 6000 });
+  assert.strictEqual(q.runningCount(), 0);
+  assert.strictEqual((await q.get(a)).state.status, 'cancelled');
+  assert.strictEqual((await q.get(b)).state.status, 'queued');
+  await new Promise((r) => setTimeout(r, 150));
+  assert.strictEqual(q.runningCount(), 0, 'kapanıştan sonra süreç başlamadı');
+  assert.deepStrictEqual(q.queue, [b]);
+  q.reopen();
+  await waitFor(async () => (await q.get(b)).state.status === 'running');
+});
+
+test('hazırlanırken iptal: süreç hiç başlatılmaz; kapanışta hazırlanan iş kuyruğa döner', async (t) => {
+  let spawned = 0;
+  const { q } = setup(t, { env: { MOLVIEW_QM_FAKE_HANG: '1' } });
+  const real = q.spawnFn;
+  q.spawnFn = (...x) => { spawned += 1; return real(...x); };
+  const { id } = await q.submit({ title: 'A', molecule: WATER, steps: [{ type: 'opt', level: GFN2 }] });
+  const fin = finished(q, id);
+  assert.ok(q.running.get(id) && !q.running.get(id).child, 'iş hazırlanıyor');
+  assert.ok(await q.cancel(id));
+  assert.strictEqual((await fin).status, 'cancelled');
+  assert.strictEqual((await q.get(id)).state.status, 'cancelled');
+  const b = (await q.submit({ title: 'B', molecule: WATER, steps: [{ type: 'opt', level: { method: 'pm7' } }] })).id;
+  await q.shutdown({ waitMs: 3000 });
+  await waitFor(async () => (await q.get(b)).state.status === 'queued');
+  assert.strictEqual(spawned, 0);
+});
+
 test('motor yoksa E_ENGINE; sürücü hatası koduyla iletilir', async (t) => {
   const { q } = setup(t, { command: () => null });
   const { id } = await q.submit({ title: 'Su', molecule: WATER, steps: [{ type: 'sp', level: GFN2 }] });

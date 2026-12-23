@@ -658,6 +658,8 @@ function createWindow() {
     setTimeout(offerPreviousWorkspace, Number(process.env.MOLVIEW_FIND_WS_MS) || 5000);
   });
   win.on('closed', () => (win = null));
+  if (qmJobs) qmJobs.reopen();
+  let stopJobs = false; // hesap ancak pencere gerçekten kapanırken durdurulur
   win.on('close', (e) => {
     // Süren hesap: kapatmak hesabı iptal eder (arka planda çalışmaya devam desteklenmez)
     if (!forceClose && qmJobs && qmJobs.runningCount() > 0 && !process.env.MOLVIEW_TEST) {
@@ -672,9 +674,12 @@ function createWindow() {
         detail: en ? 'Closing MolView cancels it. Finished steps and the log are kept.' : 'MolView kapanırsa hesap iptal edilir. Biten adımlar ve günlük korunur.',
       });
       if (r === 1) { e.preventDefault(); return; }
-      qmJobs.shutdown({ waitMs: 3000 });
+      stopJobs = true;
     }
-    if (!dirty || forceClose || process.env.MOLVIEW_TEST) return; // testlerde uyarı penceresi açılmaz
+    if (!dirty || forceClose || process.env.MOLVIEW_TEST) { // testlerde uyarı penceresi açılmaz
+      if (stopJobs) qmJobs.shutdown({ waitMs: 3000 });
+      return;
+    }
     const r = dialog.showMessageBoxSync(win, {
       type: 'warning',
       buttons: ['Kaydet', 'Kaydetme', 'İptal'],
@@ -684,8 +689,12 @@ function createWindow() {
       message: 'Projede kaydedilmemiş değişiklikler var.',
       detail: 'Kapatmadan önce kaydetmek ister misiniz? Kaydetmezseniz ölçümler, notlar ve sahnedeki yapılar kaybolur.',
     });
-    if (r === 1) return; // kaydetmeden kapat
+    if (r === 1) { // kaydetmeden kapat
+      if (stopJobs) qmJobs.shutdown({ waitMs: 3000 });
+      return;
+    }
     e.preventDefault();
+    if (r === 2) stopJobs = false;
     if (r === 0) win.webContents.send('menu', 'save-and-close');
   });
 

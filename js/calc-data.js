@@ -116,6 +116,11 @@
     { key: 'pcseg-2', label: 'pcseg-2', group: 'Kutuplanma tutarlı' },
     { key: 'pcsseg-1', label: 'pcSseg-1', group: 'Kutuplanma tutarlı', desc: 'NMR perdeleme hesapları için' },
     { key: 'pcsseg-2', label: 'pcSseg-2', group: 'Kutuplanma tutarlı' },
+    { key: 'pcj-1', label: 'pcJ-1', group: 'NMR ve EPR', desc: 'J eşleşmeleri için iyileştirilmiş' },
+    { key: 'pcj-2', label: 'pcJ-2', group: 'NMR ve EPR', desc: 'J eşleşmeleri; büyük' },
+    { key: 'iglo-ii', label: 'IGLO-II', group: 'NMR ve EPR', desc: 'Kayma, J ve EPR; orta boy' },
+    { key: 'iglo-iii', label: 'IGLO-III', group: 'NMR ve EPR', desc: 'Aşırı ince yapı ve J için önerilir' },
+    { key: 'aug-cc-pvtz-j', label: 'aug-cc-pVTZ-J', group: 'NMR ve EPR', desc: 'J ve aşırı ince yapı; büyük' },
     { key: 'lanl2dz', label: 'LANL2DZ', group: 'Etkin çekirdek potansiyelli', desc: 'Ağır elementlerde çekirdek potansiyeli' },
   ];
   const BASIS = Object.fromEntries(BASES.map((b) => [b.key, b]));
@@ -163,6 +168,8 @@
     { key: 'irc', label: 'Tepkime yolu (IRC)', desc: 'Geçiş durumundan iki yöne kütle ağırlıklı en dik iniş yolu; uçlar iyileştirilir, isteğe bağlı yol boyunca yansıtılmış frekanslar', steps: ['irc'] },
     { key: 'md', label: 'Moleküler dinamik', desc: 'Born–Oppenheimer moleküler dinamiği (hız Verlet); NVE ya da termostatlı NVT, sıcaklık ve enerji grafikleri, yörünge', steps: ['md'] },
     { key: 'td', label: 'Uyarılmış durumlar', desc: 'Dikey uyarılma enerjileri, osilatör ve rotasyonel şiddetler (UV-Vis, ECD), doğal geçiş orbitalleri; isteğe bağlı uyarılmış durum iyileştirmesi (emisyon) ve konik kesişim; yalnız HF ve DFT', steps: ['td'], abOnly: true },
+    { key: 'nmr', label: 'NMR', desc: 'GIAO perdeleme tensörleri ve kimyasal kaymalar, J eşleşmeleri, tam kuantum spin çözümüyle NMR spektrumu; isteğe bağlı NICS, manyetik duygunluk ve dört kutup eşleşmesi; yalnız HF ve DFT', steps: ['nmr'], abOnly: true },
+    { key: 'epr', label: 'EPR', desc: 'Radikallerde g tensörü ve aşırı ince yapı (A) tensörleri, çözelti ve toz EPR spektrumu; yalnız HF ve DFT', steps: ['epr'], abOnly: true },
     { key: 'polar', label: 'Kutuplanabilirlik', desc: 'Statik ve dinamik kutuplanabilirlik (α), isteğe bağlı birinci ve ikinci hiperkutuplanabilirlik (β, γ); yalnız HF ve DFT', steps: ['polar'], abOnly: true },
     { key: 'stable', label: 'Kararlılık analizi', desc: 'SCF çözümünün iç ve dış (R → U) kararlılığını sınar; kararsızsa daha düşük enerjili çözüme geçer; yalnız HF ve DFT', steps: ['stable'], abOnly: true },
   ];
@@ -296,6 +303,8 @@
     { id: 'uvvis', name: 'UV-Vis spektrumu', desc: 'CAM-B3LYP/def2-SVPD · SMD su · 20 durum', builtin: true, setup: { jobType: 'td', method: 'dft', xc: 'cam-b3lyp', disp: 'none', basis: 'def2-svpd', solvent: { model: 'smd', name: 'water' }, tdKind: 'tddft', tdStates: 20, tdSpin: 'singlet', tdTarget: 'vertical', tdNto: 5 } },
     { id: 'ecd', name: 'ECD spektrumu', desc: 'CAM-B3LYP/def2-SVPD · 30 durum · rotasyonel şiddetler', builtin: true, setup: { jobType: 'td', method: 'dft', xc: 'cam-b3lyp', disp: 'none', basis: 'def2-svpd', tdKind: 'tddft', tdStates: 30, tdSpin: 'singlet', tdTarget: 'vertical', tdNto: 3 } },
     { id: 'emission', name: 'Floresan (S1 iyileştirme)', desc: 'CAM-B3LYP/def2-SVP · TDA · dikey emisyon, Stokes kayması', builtin: true, setup: { jobType: 'td', method: 'dft', xc: 'cam-b3lyp', disp: 'none', basis: 'def2-svp', tdKind: 'tda', tdStates: 5, tdSpin: 'singlet', tdTarget: 'opt', tdOptRoot: 1, tdNto: 1, convergence: 'normal' } },
+    { id: 'nmr-hc', name: 'NMR spektrumu', desc: 'B3LYP/pcSseg-1 · ¹H, ¹³C kaymaları ve ¹H–¹H J', builtin: true, setup: { jobType: 'nmr', method: 'dft', xc: 'b3lyp', disp: 'none', basis: 'pcsseg-1', nmrJ: 'H', nmrJMode: 'full' } },
+    { id: 'epr-rad', name: 'EPR spektrumu', desc: 'B3LYP/IGLO-III · g ve A tensörleri', builtin: true, setup: { jobType: 'epr', method: 'dft', xc: 'b3lyp', disp: 'none', basis: 'iglo-iii', eprG: true, eprA: true } },
     { id: 'large-ff', name: 'Büyük yapı ön temizliği', desc: 'GFN-FF · binlerce atom', builtin: true, setup: { jobType: 'opt', method: 'gfnff', convergence: 'loose' } },
   ];
 

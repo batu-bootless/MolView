@@ -256,8 +256,10 @@ test('şablonlar: uygulama, kullanıcı şablonu temizliği, açıklama', () => 
   assert.equal(S.methodLabel(acc), 'ωB97X-D/def2-TZVP');
   assert.equal(acc.jobType, 'sp');
   for (const t of D.TEMPLATES) {
-    const m = S.applyTemplate(model(), t);
-    assert.deepEqual(S.validate(m, BENZENE).errors, [], t.id);
+    // EPR şablonu çiftleşmemiş elektron ister: radikal katyonla sınanır
+    const radical = t.setup.jobType === 'epr' ? { charge: 1, mult: 2 } : {};
+    const m = S.applyTemplate(model(radical), t);
+    assert.deepEqual(S.validate(m, { ...BENZENE, ...radical }).errors, [], t.id);
   }
   // Uyumsuz dispersiyon şablondan gelirse fonksiyonelin varsayılanına düşer
   assert.equal(S.applyTemplate(model(), { setup: { method: 'dft', xc: 'm06-2x', disp: 'd4', basis: 'def2-svp' } }).disp, 'd3zero');

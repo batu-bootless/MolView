@@ -1,3 +1,23 @@
+## MolView (sonraki sürüm)
+
+**NMR ve EPR hesapları**
+- Hesap ekranında iki yeni iş türü: NMR ve EPR (HF ve DFT). Hazır şablonları da var: "NMR spektrumu" ve "EPR spektrumu".
+- NMR: kimyasal kaymalar (GIAO), J eşleşmeleri (değme, spin–dipol ve yörünge terimleri ayrı ayrı), isteğe bağlı NICS, manyetik duygunluk ve dört kutup eşleşmesi. Çözücüde de hesaplanıyor (PCM, C-PCM, SMD).
+- NMR spektrumu gerçek spin çözümüyle çiziliyor: spektrometre frekansı, çizgi genişliği, CH₃ dönmesi, OH ve NH değişimi seçilebiliyor. Sinyal tablosunda çokluk ve J değerleri, altında makaleye konabilecek hazır satır var. Bir sinyale tıklayınca atomları 3B yapıda işaretleniyor; kaymalar yapının üzerine yazılabiliyor.
+- Kayma referansı (TMS ve diğer çekirdeklerin standartları) hesapla aynı düzeyde. Yaygın düzeylerde hazır geliyor, diğerlerinde ilk seferde hesaplanıp saklanıyor. İstenirse kendi referans değeriniz girilebiliyor.
+- ¹H ve ¹³C için yayımlanmış doğrusal ölçekleme de seçilebiliyor. Yalnız katsayıların uydurulduğu düzeylerde sunuluyor (ör. B3LYP/def2-TZVP ve SMD kloroform) ve kaynağı yanında yazıyor. ¹⁵N kaymaları sıvı NH₃ ölçeğinde de gösterilebiliyor.
+- EPR: g tensörü, aşırı ince yapı (A) tensörleri, çözelti ve toz spektrumu (L, S, X, Q, W bantları).
+- Deneysel NMR ya da EPR spektrumu (JCAMP-DX, CSV) hesaplananla üst üste çizilebiliyor. Tablolar CSV, grafikler PNG ve SVG olarak kaydediliyor.
+- J ve aşırı ince yapı için yeni temel setler: pcJ-1, pcJ-2, IGLO-II, IGLO-III, aug-cc-pVTZ-J.
+
+**Düzeltme: B3LYP ile üçlü uyarılmış durumlar**
+- 0.43.0 – 0.44.1 sürümlerinde kapalı kabuk moleküllerin B3LYP ile hesaplanan üçlü (triplet) uyarılma enerjileri fazla düşük çıkıyordu (denenen küçük moleküllerde 0,05–0,3 eV). Bu düzeltildi. R → U kararlılık analizi de aynı hatadan etkileniyordu. Tekli durumlar, toplam enerjiler, geometriler ve diğer fonksiyoneller etkilenmedi. B3LYP üçlü durum hesaplarınızı yenilemeniz önerilir.
+
+**Diğer düzeltmeler**
+- Sırada bekleyen hesap varken MolView kapatılırsa, sıradaki hesap arka planda başlayıp uygulama kapandıktan sonra da sürebiliyordu. Artık başlamıyor; bekleyen hesaplar sırada kalıyor ve bir sonraki açılışta sürüyor.
+- Hesap hazırlanırken verilen iptal artık yok sayılmıyor. Kapatma penceresinde "İptal" seçilirse süren hesap durdurulmuyor.
+- Görünüm düğmeleri bazı pencere genişliklerinde kısa bir an sahnedeki düğmelerin üstüne biniyordu; düzeltildi.
+
 ## MolView 0.44.1
 
 **Güncellemede verileriniz korunuyor**

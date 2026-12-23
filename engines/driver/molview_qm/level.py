@@ -153,6 +153,7 @@ def basis_label(b):
         '6-31g**': '6-31G(d,p)', '6-31g(d,p)': '6-31G(d,p)', '6-31+g(d,p)': '6-31+G(d,p)', '6-311g(d,p)': '6-311G(d,p)',
         '6-311g**': '6-311G(d,p)', '6-311+g(2d,p)': '6-311+G(2d,p)', '6-311++g(d,p)': '6-311++G(d,p)',
         '6-311++g**': '6-311++G(d,p)', 'lanl2dz': 'LANL2DZ',
+        'iglo-ii': 'IGLO-II', 'iglo-iii': 'IGLO-III', 'pcj-1': 'pcJ-1', 'pcj-2': 'pcJ-2',
     }
     if low in known:
         return known[low]

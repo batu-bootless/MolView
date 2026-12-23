@@ -25,6 +25,7 @@
   const ISO = () => M3D.ISOTOPES || (typeof require === 'function' ? require('./data/isotopes.js') : null);
   const P = () => M3D.CalcPaths || (typeof require === 'function' ? require('./calc-paths.js') : null);
   const X = () => M3D.CalcExcited || (typeof require === 'function' ? require('./calc-excited.js') : null);
+  const MG = () => M3D.CalcMagnetic || (typeof require === 'function' ? require('./calc-magnetic.js') : null);
   const SOLV = () => M3D.SOLVENTS || (typeof require === 'function' ? require('./data/solvents.js') : null);
 
   const AB = new Set(['hf', 'dft']);
@@ -62,6 +63,7 @@
       polarBeta: false, polarGamma: false, polarWaves: '', stableExternal: true, stableFollow: true,
       ...P().defaults(),
       ...X().defaults(),
+      ...MG().defaults(),
     };
   }
 
@@ -316,7 +318,7 @@
     validateElec(model, { errors, warnings, natoms, nbf: res.nbf, shell: res.shell });
     validateSolvent(model, { errors, warnings });
 
-    for (const ext of [P(), X()]) {
+    for (const ext of [P(), X(), MG()]) {
       const pv = ext.validate(model, mol);
       errors.push(...pv.errors);
       warnings.push(...pv.warnings);
@@ -512,6 +514,7 @@
     if (hasFreq(model.jobType)) total += freqCost(model, atoms.length, c, scaled);
     total += P().cost(model, atoms.length, { grad: c.cyc + 1.0 * scaled, hess: freqCost({ ...model, raman: false }, atoms.length, c, scaled), sp: c.cyc + scaled });
     total += X().cost(model, atoms.length, { grad: c.cyc + 1.0 * scaled, sp: c.cyc + scaled });
+    total += MG().cost(model, atoms.length, { sp: c.cyc + scaled }, { atoms });
     const sv = solventOf(model);
     if (sv) total *= isAb(model.method) ? (sv.model === 'smd' ? 1.3 : 1.2) : 1.1;
     // Bu bilgisayardaki geçmiş hesaplardan ölçek (açılış süresi hariç bütün hesap kısmına)
@@ -666,6 +669,7 @@
     }
     Object.assign(o, P().stepOptions(model, type, mol));
     Object.assign(o, X().stepOptions(model, type, mol));
+    Object.assign(o, MG().stepOptions(model, type));
     return o;
   }
 
@@ -743,7 +747,7 @@
   const SETUP_KEYS = ['jobType', 'method', 'xc', 'disp', 'basis', 'ref', 'convergence', 'maxcycles', 'scf', 'grid', 'df', 'guess', 'etemp', 'forces',
     'solvent', 'temperature', 'pressure', 'qrrho', 'qrrhoEnthalpy', 'freq0', 'raman', 'freqScale', 'zpeScale', 'symmetryNumber', 'hessian',
     'props', 'cubes', 'cubeGrid', 'espDipole', 'field', 'polarBeta', 'polarGamma', 'polarWaves', 'stableExternal', 'stableFollow',
-    ...P().SETUP_KEYS, ...X().SETUP_KEYS.filter((k) => !X().STRUCTURE_KEYS.includes(k))];
+    ...P().SETUP_KEYS, ...X().SETUP_KEYS.filter((k) => !X().STRUCTURE_KEYS.includes(k)), ...MG().SETUP_KEYS];
   const OBJ_KEYS = new Set(['scf', 'solvent']);
 
   /** Şablona yazılacak alanlar (yük, çokluk ve molekül şablona girmez). */
@@ -812,6 +816,7 @@
     if (typeof s.polarWaves === 'string' && s.polarWaves.length < 200 && !parseWavelengths(s.polarWaves).errors.length) setup.polarWaves = s.polarWaves;
     // Tepkime yolu ve dinamik ayarları (yapıya özgü kısıtlar, koordinatlar ve ürün şablona girmez)
     X().sanitize(s, setup);
+    MG().sanitize(s, setup);
     const pd = P().defaults();
     for (const k of P().SETUP_KEYS) {
       if (P().STRUCTURE_KEYS.includes(k) || s[k] === undefined) continue;

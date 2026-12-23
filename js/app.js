@@ -1275,6 +1275,7 @@
     if (v === 'calc' && M3D.calcCtl) M3D.calcCtl.activate();
     if (v === 'report' && M3D.Report) M3D.Report.activate();
     if (v === 'protocol' && M3D.Protocols) M3D.Protocols.activate();
+    fitViewSwitch(); // aynı karede: yavaş çizimde düğmeler araç çubuğunun üstünde görünmesin
     requestAnimationFrame(() => {
       fitViewSwitch();
       viewer.v.resize();

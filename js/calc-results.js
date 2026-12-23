@@ -15,6 +15,8 @@
   const PA = () => M3D.CalcPaths || (typeof require === 'function' ? require('./calc-paths.js') : null);
   const XE = () => M3D.CalcExcited || (typeof require === 'function' ? require('./calc-excited.js') : null);
 
+  const MG = () => M3D.CalcMagnetic || (typeof require === 'function' ? require('./calc-magnetic.js') : null);
+
   const STATUS = {
     queued: { label: 'Sırada', cls: 'wait' },
     preparing: { label: 'Hazırlanıyor', cls: 'run' },
@@ -24,13 +26,13 @@
     cancelled: { label: 'İptal edildi', cls: 'muted' },
     interrupted: { label: 'Yarıda kaldı', cls: 'warn' },
   };
-  const JOB_LABEL = { sp: 'Tek nokta enerji', opt: 'Geometri iyileştirme', optfreq: 'İyileştirme + frekans', freq: 'Frekans', polar: 'Kutuplanabilirlik', stable: 'Kararlılık analizi', scan: 'Tarama', ts: 'Geçiş durumu', neb: 'İki uçtan geçiş durumu', irc: 'Tepkime yolu (IRC)', md: 'Moleküler dinamik', td: 'Uyarılmış durumlar' };
+  const JOB_LABEL = { sp: 'Tek nokta enerji', opt: 'Geometri iyileştirme', optfreq: 'İyileştirme + frekans', freq: 'Frekans', polar: 'Kutuplanabilirlik', stable: 'Kararlılık analizi', scan: 'Tarama', ts: 'Geçiş durumu', neb: 'İki uçtan geçiş durumu', irc: 'Tepkime yolu (IRC)', md: 'Moleküler dinamik', td: 'Uyarılmış durumlar', nmr: 'NMR', epr: 'EPR' };
   // Önceden biçimlenmiş metinler (<pre>) sözlükle çevrilmez: dil burada seçilir
   const T = (tr, en) => (M3D.I18N && M3D.I18N.lang === 'en' ? en : tr);
-  const JOB_LABEL_EN = { sp: 'Single-point energy', opt: 'Geometry optimization', optfreq: 'Optimization + frequencies', freq: 'Frequencies', polar: 'Polarizability', stable: 'Stability analysis', scan: 'Scan', ts: 'Transition state', neb: 'Two-ended transition state', irc: 'Reaction path (IRC)', md: 'Molecular dynamics', td: 'Excited states' };
+  const JOB_LABEL_EN = { sp: 'Single-point energy', opt: 'Geometry optimization', optfreq: 'Optimization + frequencies', freq: 'Frequencies', polar: 'Polarizability', stable: 'Stability analysis', scan: 'Scan', ts: 'Transition state', neb: 'Two-ended transition state', irc: 'Reaction path (IRC)', md: 'Molecular dynamics', td: 'Excited states', nmr: 'NMR', epr: 'EPR' };
   // İçe aktarılan ve harici hesaplarda adım türleri "+" ile birleşir (ör. opt+freq)
-  const STEP_LABEL = { sp: 'Tek nokta', opt: 'İyileştirme', freq: 'Frekans', td: 'Uyarılmış durumlar', nmr: 'NMR', scan: 'Tarama', irc: 'Tepkime yolu', ts: 'Geçiş durumu', neb: 'Bant', md: 'Dinamik', polar: 'Kutuplanabilirlik', stable: 'Kararlılık', external: 'Harici program', cubes: 'Hacim verisi' };
-  const STEP_LABEL_EN = { sp: 'Single point', opt: 'Optimization', freq: 'Frequencies', td: 'Excited states', nmr: 'NMR', scan: 'Scan', irc: 'Reaction path', ts: 'Transition state', neb: 'Band', md: 'Dynamics', polar: 'Polarizability', stable: 'Stability', external: 'External program', cubes: 'Volume data' };
+  const STEP_LABEL = { sp: 'Tek nokta', opt: 'İyileştirme', freq: 'Frekans', td: 'Uyarılmış durumlar', nmr: 'NMR', epr: 'EPR', scan: 'Tarama', irc: 'Tepkime yolu', ts: 'Geçiş durumu', neb: 'Bant', md: 'Dinamik', polar: 'Kutuplanabilirlik', stable: 'Kararlılık', external: 'Harici program', cubes: 'Hacim verisi' };
+  const STEP_LABEL_EN = { sp: 'Single point', opt: 'Optimization', freq: 'Frequencies', td: 'Excited states', nmr: 'NMR', epr: 'EPR', scan: 'Scan', irc: 'Reaction path', ts: 'Transition state', neb: 'Band', md: 'Dynamics', polar: 'Polarizability', stable: 'Stability', external: 'External program', cubes: 'Volume data' };
   const isEn = () => !!(M3D.I18N && M3D.I18N.lang === 'en');
   /** İş türü etiketi; birleşik türler ("opt+freq") adım adlarından kurulur. */
   const jobLabel = (jt) => {
@@ -369,6 +371,7 @@
       { key: 'elec', label: 'Elektrik' },
       { key: 'path', label: 'Yol' },
       { key: 'td', label: 'Uyarılmış durumlar' },
+      { key: 'mag', label: 'NMR ve EPR' },
       { key: 'vib', label: 'Titreşimler' },
       { key: 'thermo', label: 'Termokimya' },
       { key: 'log', label: 'Günlük' },
@@ -407,9 +410,17 @@
       if (t.key === 'vib' || t.key === 'thermo') return !!freqData();
       if (t.key === 'path') return !!pathData();
       if (t.key === 'td') return !!tdData();
+      if (t.key === 'mag') return !!magData();
       return true;
     }
 
+    let mgCache = null;
+    function magData() {
+      if (!rec || !rec.result || !MG()) return null;
+      if (mgCache && mgCache.result === rec.result) return mgCache.xd;
+      mgCache = { result: rec.result, xd: MG().extract(rec) };
+      return mgCache.xd;
+    }
     let tdCache = null;
     function tdData() {
       if (!rec || !XE()) return null;
@@ -526,6 +537,11 @@
       if (xdS && xdS.done && XE().summaryLine(xdS)) {
         box.append(h('p', { class: 'calc-note calc-td-sum' }, h('b', { text: 'Uyarılmış durumlar: ' }), XE().summaryLine(xdS), ' ',
           h('button', { type: 'button', class: 'btn ghost small', text: 'Spektruma git', onclick: () => { tab = 'td'; render(); } })));
+      }
+      const xm = magData();
+      if (xm) {
+        box.append(h('p', { class: 'calc-note calc-td-sum' }, h('b', { text: xm.kind === 'nmr' ? 'NMR: ' : 'EPR: ' }), MG().summaryLine(xm), ' ',
+          h('button', { type: 'button', class: 'btn ghost small', text: 'Spektruma git', onclick: () => { tab = 'mag'; render(); } })));
       }
       if (rows.length) {
         const unitSel = h('select', { class: 'table-select', 'aria-label': 'Enerji birimi', onchange: (e) => { unit = e.target.value; if (ctx.onUnit) ctx.onUnit(unit); render(); } },
@@ -799,6 +815,12 @@
       return box;
     }
 
+    function renderMagTab() {
+      const box = h('div', { class: 'calc-td-tab calc-mag-tab' });
+      MG().render(box, { ...elecEnv(), data: magData(), addPlot: (p) => { if (!extraPlots.includes(p)) extraPlots.push(p); } });
+      return box;
+    }
+
     function renderVibTab() {
       const box = h('div', { class: 'calc-vib-tab' });
       V().renderVib(box, vibEnv());
@@ -825,6 +847,7 @@
       else if (tab === 'orb' || tab === 'surf' || tab === 'charges' || tab === 'elec') body.append(renderElecTab(tab));
       else if (tab === 'path') body.append(renderPathTab());
       else if (tab === 'td') body.append(renderTdTab());
+      else if (tab === 'mag') body.append(renderMagTab());
       else if (tab === 'vib') body.append(renderVibTab());
       else if (tab === 'thermo') body.append(renderThermoTab());
       else if (tab === 'log') { body.append(renderLog()); loadLog(false); }

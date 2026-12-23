@@ -44,7 +44,8 @@ function register({ ipcMain, app, shell, dialog, getWin, getSettings, getWorkspa
     const m = engines.getManager();
     const py = m && m.pythonPath();
     if (!py) return null;
-    return [py, ['-I', driverRun(), ...tail], {}];
+    // Hesaplar arasında yeniden kullanılan referanslar (NMR kayma ölçeği) çalışma alanında saklanır
+    return [py, ['-I', driverRun(), ...tail], { MOLVIEW_QM_CACHE: path.join(getWorkspaceDir(), '.molview-data', 'qm-cache') }];
   };
 
   queue = new JobQueue({

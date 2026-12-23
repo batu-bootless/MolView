@@ -11,7 +11,7 @@ import numpy as np
 
 from .. import basis as basis_mod
 from .. import disp as disp_mod
-from .. import progress
+from .. import progress, xcfix
 from ..errors import QMError
 from ..level import SCF_CONV, functional, xc_name
 from .base import Engine
@@ -26,6 +26,7 @@ class PySCFEngine(Engine):
 
     def __init__(self, ctx, level, mol, solvent=None, options=None):
         super().__init__(ctx, level, mol, solvent, options)
+        xcfix.install()
         self.basis, self.ecp = basis_mod.resolve(mol.symbols, level['basis'], level.get('ecp'), level.get('custom_basis'))
         ref = level.get('ref', 'auto')
         if ref == 'auto':

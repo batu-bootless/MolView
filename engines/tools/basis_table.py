@@ -16,7 +16,8 @@ from molview_qm.geom import SYMBOLS  # noqa: E402
 
 BASES = ['sto-3g', '3-21g', '6-31g', '6-31g(d)', '6-31g(d,p)', '6-31+g(d,p)', '6-311g(d,p)', '6-311+g(2d,p)',
          '6-311++g(d,p)', 'cc-pvdz', 'cc-pvtz', 'cc-pvqz', 'aug-cc-pvdz', 'aug-cc-pvtz', 'def2-svp', 'def2-svpd',
-         'def2-tzvp', 'def2-tzvpp', 'def2-tzvpd', 'def2-qzvp', 'pcseg-1', 'pcseg-2', 'pcsseg-1', 'pcsseg-2', 'lanl2dz']
+         'def2-tzvp', 'def2-tzvpp', 'def2-tzvpd', 'def2-qzvp', 'pcseg-1', 'pcseg-2', 'pcsseg-1', 'pcsseg-2',
+         'pcj-1', 'pcj-2', 'iglo-ii', 'iglo-iii', 'aug-cc-pvtz-j', 'lanl2dz']
 ZMAX = 86
 
 

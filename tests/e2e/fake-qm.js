@@ -237,6 +237,62 @@ function cubeValues(kind, idx, atoms, pts) {
   return v;
 }
 
+/** NMR: gerçek sürücünün alan adlarıyla; kayma element ve komşu heteroatoma göre, J bağ sayısına göre. */
+function fakeNmr(step, atoms) {
+  const o = step.options || {};
+  const REF = { H: [31.7, 0, 'Si(CH₃)₄', 'TMS'], C: [184.1, 0, 'Si(CH₃)₄', 'TMS'], N: [-130, 0, 'CH₃NO₂', 'CH₃NO₂'], O: [325, -36.1, 'H₂O (gaz)', 'H₂O (sıvı)'] };
+  const R = { H: 0.31, C: 0.76, N: 0.71, O: 0.66 };
+  const d = (i, j) => Math.hypot(...[1, 2, 3].map((k) => atoms[i][k] - atoms[j][k]));
+  const nb = atoms.map((a, i) => atoms.map((b, j) => j).filter((j) => j !== i && d(i, j) < 1.25 * ((R[a[0]] || 1) + (R[atoms[j][0]] || 1))));
+  const dist = (s, t) => { let f = [s]; const seen = new Set(f); for (let n = 0; n < 8; n++) { if (f.includes(t)) return n; f = f.flatMap((x) => nb[x]).filter((x) => !seen.has(x) && seen.add(x)); } return null; };
+  const near = (i) => nb[i].some((j) => 'ON'.includes(atoms[j][0]));
+  const delta = (i) => { const e = atoms[i][0]; if (e === 'H') return near(i) ? 2.6 : nb[i].some(near) ? 3.7 : 1.2; if (e === 'C') return near(i) ? 58 : 18; return e === 'O' ? 10 : -340; };
+  const shieldings = atoms.map((a, i) => {
+    const r = REF[a[0]] || [300, 0];
+    const iso = r[0] - delta(i) + r[1];
+    return { atom: i, el: a[0], iso, aniso: 9, span: 12, skew: 0.2, principal: [iso - 5, iso - 1, iso + 6], dia: iso + 40, para: -40, tensor: [[iso - 5, 0, 0], [0, iso - 1, 0], [0, 0, iso + 6]] };
+  });
+  const lv = step.level || {};
+  const sv = step.solvent && step.solvent.model !== 'none' ? `|${step.solvent.model}|${step.solvent.name}|` : '';
+  const nmr = { kind: 'giao', shieldings, level_key: `${lv.method === 'dft' ? lv.xc : 'hf'}/${lv.basis}${sv}`.toLowerCase() };
+  if (o.ref !== 'none') nmr.refs = Object.fromEntries([...new Set(atoms.map((a) => a[0]))].filter((e) => REF[e]).map((e) => [e, { sigma: REF[e][0], delta: REF[e][1], compound: REF[e][2], scale: REF[e][3], source: 'table' }]));
+  if (o.j) {
+    const set = (o.j_elements || ['H']).includes('all') ? null : o.j_elements || ['H'];
+    const idx = atoms.map((a, i) => i).filter((i) => !set || set.includes(atoms[i][0]));
+    nmr.couplings = [];
+    nmr.j_mode = o.j_mode || 'full';
+    for (let a = 0; a < idx.length; a++) for (let b = a + 1; b < idx.length; b++) {
+      const n = dist(idx[a], idx[b]);
+      const J = n === 1 ? 125 : n === 2 ? -11 : n === 3 ? 7 : 0.02;
+      nmr.couplings.push({ i: idx[a], j: idx[b], nbonds: n, label: 'x', J_Hz: J, K_SI: J / 12.012, parts_Hz: nmr.j_mode === 'fc' ? { fc: J } : { fc: J - 1, sd: 0.2, pso: 1.4, dso: -0.6 } });
+    }
+  }
+  if (o.nics) nmr.nics = [{ atoms: [0, 1, 2], label: 'CCO', center: [0, 0, 0], normal: [0, 0, 1], planarity_A: 0, nics0: -8.03, nics0_zz: -13.1, nics1: -10.21, nics1_zz: -29.27, nics1_faces: [-10.21, -10.21] }];
+  if (o.chi) nmr.magnetizability = { tensor_au: [[-7, 0, 0], [0, -7, 0], [0, 0, -7]], iso_au: -7, principal_au: [-7, -7, -7], iso_cgs: -33.27, aniso_cgs: -1.5 };
+  if (o.efg) nmr.efg = fakeEfg(atoms);
+  return nmr;
+}
+const fakeEfg = (atoms) => atoms.map((a, i) => ({ atom: i, el: a[0], isotope: { H: 2, O: 17, N: 14 }[a[0]] || null, CQ_MHz: { H: 0.2, O: 10.2, N: -4.1 }[a[0]] ?? null, eta: 0.75, Vzz_au: -1.5, principal_au: [0.2, 1.3, -1.5] }));
+function fakeEpr(step, atoms) {
+  const o = step.options || {};
+  const ge = 2.00231930436;
+  const S = (Number(job.molecule.mult || 2) - 1) / 2;
+  const epr = { S, spin_orbit: 'somf' };
+  if (o.g !== false) {
+    const pr = [2.0021, 2.0042, 2.0089];
+    epr.g = { tensor: [[pr[0], 0, 0], [0, pr[1], 0], [0, 0, pr[2]]], principal: pr, axes: [[1, 0, 0], [0, 1, 0], [0, 0, 1]], iso: (pr[0] + pr[1] + pr[2]) / 3, ge, shift_ppm: pr.map((x) => (x - ge) * 1e6), shift_iso_ppm: ((pr[0] + pr[1] + pr[2]) / 3 - ge) * 1e6, contrib_ppm: { oz: 2900, rmc: -200, gc: 50 } };
+  }
+  if (o.hfc !== false) {
+    const D = { H: [1, 0.5, 55], C: [13, 0.5, 90], N: [14, 1, 40], O: [17, 2.5, -40] };
+    epr.hfc = atoms.map((a, i) => {
+      const [iso, I, A] = D[a[0]] || [1, 0.5, 3];
+      return { atom: i, el: a[0], isotope: iso, I, iso_MHz: A, fc_MHz: A - 0.1, orb_iso_MHz: 0.1, dip_MHz: [-6, -2, 8], principal_MHz: [A - 6, A - 2, A + 8], tensor_MHz: [[A - 6, 0, 0], [0, A - 2, 0], [0, 0, A + 8]] };
+    });
+  }
+  if (o.efg) epr.efg = fakeEfg(atoms);
+  return epr;
+}
+
 /** Uyarılmış durumlar: gerçek sürücünün alan adlarıyla sahte durumlar, NTO ve yoğunluk küpleri. */
 async function fakeTd(step, atoms, nocc) {
   const o = step.options || {};
@@ -503,11 +559,11 @@ async function main() {
         const E = base - 0.01 * (1 - 1 / c);
         energies.push(E);
         const conv = c === n;
+        writeXyz('traj.xyz', xyz.map((p, k) => [atoms[k][0], ...p]), `cycle ${c} E=${E.toFixed(10)}`);
         emit('opt', {
           cycle: c, E, dE: c > 1 ? energies[c - 1] - energies[c - 2] : null, grms: 0.01 / c ** 2, gmax: 0.02 / c ** 2, drms: 0.01 / c, dmax: 0.02 / c,
           converged: { energy: conv, grms: conv, gmax: conv, drms: conv, dmax: conv }, xyz,
         });
-        writeXyz('traj.xyz', xyz.map((p, k) => [atoms[k][0], ...p]), `cycle ${c} E=${E.toFixed(10)}`);
         if (process.env.MOLVIEW_QM_FAKE_HANG === '1') await new Promise(() => setInterval(() => {}, 1 << 30)); // olay döngüsü boş kalmasın
         await sleep(DELAY);
       }
@@ -560,6 +616,8 @@ async function main() {
       if (td.excited_opt) out.excited_opt = td.excited_opt;
       out.files.push(...td.files);
     }
+    if (step.type === 'nmr') out.nmr = fakeNmr(step, atoms);
+    if (step.type === 'epr') out.epr = fakeEpr(step, atoms);
     if (step.type === 'ts') Object.assign(out, { converged: true, cycles: 4, optimizer: 'internal', trajectory: 'traj.xyz' });
     if (step.type === 'freq') {
       const total = 6 * atoms.length;

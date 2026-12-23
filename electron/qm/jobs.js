@@ -340,11 +340,26 @@ class JobQueue extends EventEmitter {
   }
 
   _pump() {
+    if (this.closing) return; // kapanışta boşalan yere yeni iş başlatılmaz (süreci kimse durdurmazdı)
     const max = Math.max(1, Math.min(4, this.resources().jobs || 1));
     while (this.running.size < max && this.queue.length) {
       const id = this.queue.shift();
       this._start(id).catch((e) => this.emit('log', `iş başlatılamadı ${id}: ${e && e.message}`));
     }
+  }
+
+  /** Süreç başlamadan durdurulan iş: iptalse biter, uygulama kapanıyorsa kuyrukta kalır (açılışta başlar). */
+  async _notStarted(rec) {
+    this.running.delete(rec.id);
+    if (this.closing) {
+      this.queue.unshift(rec.id);
+      await this._setState(rec.id, { status: 'queued', startedAt: null });
+      return;
+    }
+    await this._setState(rec.id, { status: 'cancelled', finishedAt: new Date().toISOString() });
+    await this._writeIndex();
+    this.emit('finished', { id: rec.id, status: 'cancelled' });
+    this._pump();
   }
 
   async _start(id) {
@@ -354,6 +369,7 @@ class JobQueue extends EventEmitter {
     await this._setState(id, { status: 'preparing', startedAt: new Date().toISOString() });
     const jobPath = path.join(dir, 'job.json');
     const job = await this._readJson(jobPath);
+    if (rec.cancel) return this._notStarted(rec);
     rec.external = !!(job && job.external);
     if (rec.external) return this._startExternal(rec, job);
     const cmd = this.command(jobPath);
@@ -526,6 +542,7 @@ class JobQueue extends EventEmitter {
     try { await fsp.access(ext.path); } catch {
       return fail({ code: 'E_EXTERNAL', msg: 'Harici kuantum programı bulunamadı', hint: 'Ayarlar\'daki program yolunu denetleyin', detail: ext.path });
     }
+    if (rec.cancel) return this._notStarted(rec);
     let exe = ext.path;
     let args = splitArgs(ext.args || '{input}', (job.external && job.external.input) || EXT_INPUT);
     const opts = { cwd: dir, env: { ...process.env, ...(ext.env || {}) }, windowsHide: true, detached: this.platform !== 'win32', stdio: ['ignore', 'pipe', 'pipe'] };
@@ -871,12 +888,20 @@ class JobQueue extends EventEmitter {
 
   /** Uygulama kapanırken: bekleyenleri bırak (açılışta kuyruğa döner), sürenleri iptal et. */
   async shutdown({ waitMs = 6000 } = {}) {
+    this.closing = true;
     const recs = [...this.running.values()];
     for (const a of this.aux.values()) { a.cancel = true; if (a.child) this._kill(a); }
     for (const r of recs) { r.cancel = true; this._kill(r); }
     const t0 = Date.now();
     while (this.running.size && Date.now() - t0 < waitMs) await new Promise((r) => setTimeout(r, 50));
     return recs.length;
+  }
+
+  /** Pencere yeniden açıldı (Mac'te uygulama kapanmaz): bekleyen işler sürer. */
+  reopen() {
+    if (!this.closing) return;
+    this.closing = false;
+    this._pump();
   }
 
   runningCount() { return this.running.size; }

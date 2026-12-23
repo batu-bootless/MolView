@@ -16,6 +16,7 @@
   const EL = () => M3D.CalcElec;
   const PA = () => M3D.CalcPaths;
   const XE = () => M3D.CalcExcited;
+  const MG = () => M3D.CalcMagnetic;
   const VIB_FRAMES = 24; // titreşim animasyonunda bir dönemdeki kare
 
   const LS_SETUP = 'molview.calc.setup';
@@ -211,6 +212,8 @@
     const pathsBox = pathsUI.el;
     // Uyarılmış durumlar
     const tdUI = XE().buildSetup({ h, opt, model: () => model, changed: () => changed() });
+    // NMR ve EPR
+    const magUI = MG().buildSetup({ h, opt, model: () => model, changed: () => changed() });
 
     const msgs = h('div', { class: 'calc-msgs', role: 'status', 'aria-live': 'polite' });
     const estLine = h('p', { class: 'calc-est', id: 'calc-est' });
@@ -265,6 +268,7 @@
       stableBox,
       pathsBox,
       tdUI.el,
+      ...magUI.els,
       propBox,
       adv,
       msgs,
@@ -395,7 +399,7 @@
         freq: fq, 'freq-ab': fq && ab, qrrho: fq && !!model.qrrho,
         'solv-list': !!sm.list, 'solv-eps': !!sm.customEps && sv.eps != null,
         'fscale-hint': !!hint && (Number(model.freqScale) !== hint.freq || Number(model.zpeScale ?? model.freqScale) !== hint.zpe),
-        polar: model.jobType === 'polar', stable: model.jobType === 'stable', td: model.jobType === 'td', cubes: ab && !!model.cubes,
+        polar: model.jobType === 'polar', stable: model.jobType === 'stable', td: model.jobType === 'td', nmr: model.jobType === 'nmr', epr: model.jobType === 'epr', cubes: ab && !!model.cubes,
         'esp-props': ab && Array.isArray(model.props) && model.props.some((k) => k === 'mk' || k === 'chelpg' || k === 'resp'),
       };
       for (const n of form.querySelectorAll('[data-show]')) n.hidden = !show[n.dataset.show];
@@ -458,6 +462,7 @@
       stabFollowChk.checked = model.stableFollow !== false;
       pathsUI.sync();
       tdUI.sync();
+      magUI.sync();
       if (hint) {
         fscaleHint.textContent = `Önerilen ölçek: ${U().fmt(hint.freq, 4)} (ZPE ${U().fmt(hint.zpe, 4)})`;
         fscaleHint.title = `${hint.label || ''} için ${hint.ref}`.trim();
@@ -792,7 +797,7 @@
 
     /* ---------- Sahne katmanları: yüzeyler, yük renkleri/etiketleri, dipol oku, H-bağları ---------- */
     const scene = (() => {
-      const empty = () => ({ surfaces: [], charges: null, dipole: null, hbonds: null });
+      const empty = () => ({ surfaces: [], charges: null, dipole: null, hbonds: null, marks: null });
       let want = empty();
       const vols = new Map(); // anahtar → {text, vd, id} (son kullanılan sonda)
       const VOL_MAX = 8;
@@ -863,6 +868,7 @@
           extra.push(v.addArrow({ start: P(dp.start), end: P(dp.end), radius: 0.07, radiusRatio: 2.2, mid: 0.78, color: '#7c3aed' }));
           labels.push(v.addLabel(`μ = ${U().fmt(dp.total, 2)} D`, { position: P(dp.end), fontSize: 12, fontColor: '#5b21b6', backgroundColor: '#ffffff', backgroundOpacity: 0.85, borderThickness: 0, inFront: true, showBackground: true }));
         }
+        for (const i of want.marks || []) if (atoms[i]) extra.push(v.addSphere({ center: A3(atoms[i]), radius: 0.55, color: '#f59e0b', opacity: 0.45 }));
         if (want.hbonds && want.hbonds.on && EL()) {
           for (const b of EL().hbonds(atoms)) {
             const H = atoms[b.h];
@@ -2589,7 +2595,7 @@
         }
         for (const k of ['jobType', 'method', 'xc', 'disp', 'basis', 'charge', 'mult', 'convergence', 'maxcycles', 'ref', 'forces', 'grid', 'df', 'guess', 'etemp',
           'temperature', 'pressure', 'qrrho', 'qrrhoEnthalpy', 'freq0', 'raman', 'freqScale', 'zpeScale', 'symmetryNumber', 'hessian', 'isotopes',
-          'props', 'cubes', 'cubeGrid', 'espDipole', 'field', 'polarBeta', 'polarGamma', 'polarWaves', 'stableExternal', 'stableFollow', ...PA().SETUP_KEYS, ...XE().SETUP_KEYS]) if (p[k] !== undefined) model[k] = Array.isArray(p[k]) ? JSON.parse(JSON.stringify(p[k])) : p[k];
+          'props', 'cubes', 'cubeGrid', 'espDipole', 'field', 'polarBeta', 'polarGamma', 'polarWaves', 'stableExternal', 'stableFollow', ...PA().SETUP_KEYS, ...XE().SETUP_KEYS, ...MG().SETUP_KEYS]) if (p[k] !== undefined) model[k] = Array.isArray(p[k]) ? JSON.parse(JSON.stringify(p[k])) : p[k];
         if (p.scf) model.scf = { ...model.scf, ...p.scf };
         if (p.solvent) model.solvent = { model: 'none', name: 'water', eps: null, ...model.solvent, ...(p.solvent.eps === undefined ? { eps: null } : {}), ...p.solvent };
         if (model.method === 'dft' && !model.xc) model.xc = 'b3lyp';
