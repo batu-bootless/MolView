@@ -236,6 +236,9 @@ const OPS = {
   async to3D({ input, title }) {
     return Core.to3D(await ocl(), input, { title });
   },
+  async conformers({ molblock, count }) {
+    return Core.conformers(await ocl(), molblock, { count });
+  },
   async minimize3D({ molblock, maxIts }) {
     return Core.minimize3D(await ocl(), molblock, { maxIts });
   },

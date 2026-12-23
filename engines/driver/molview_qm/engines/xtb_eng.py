@@ -60,9 +60,11 @@ class XtbEngine(Engine):
         env = child_env(self.ctx.threads)
         with open(self._p('out.txt'), 'wb') as out:
             p = subprocess.Popen(cmd, cwd=self.dir, stdout=out, stderr=subprocess.STDOUT, env=env)
+            wait = 0.01              # küçük moleküller milisaniyeler sürer; bekleme 0,25 sn'ye kadar uzar
             try:
                 while p.poll() is None:
-                    time.sleep(0.25)
+                    time.sleep(wait)
+                    wait = min(0.25, wait * 1.5)
                     if live:
                         live()
             except BaseException:

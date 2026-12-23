@@ -116,6 +116,20 @@
       return out;
     }
 
+    /** Gösterge yerleşimi (birden çok adlı seri): sığmayan adlar alt satıra geçer. → [{k, s, x, row}] */
+    function legend(w) {
+      const named = (o.series || []).map((s, k) => ({ s, k })).filter((q) => q.s.name);
+      if (named.length < 2) return [];
+      let x = PAD.l + 8; let row = 0;
+      return named.map(({ s, k }) => {
+        const len = 20 + s.name.length * 6.5;
+        if (x > PAD.l + 8 && x + len > w - PAD.r) { x = PAD.l + 8; row++; }
+        const q = { k, s, x, row };
+        x += len + 10;
+        return q;
+      });
+    }
+
     function compute(w, h) {
       const pts = data();
       let xlo = Infinity; let xhi = -Infinity; let ylo = Infinity; let yhi = -Infinity;
@@ -144,6 +158,8 @@
       }
       if (o.yMin != null && !o.yLog) ylo = Math.min(ylo, o.yMin);
       if (o.yMax != null && !o.yLog) yhi = o.yMax;
+      // Gösterge yazısı en yüksek pikin üstüne binmesin
+      else if (!o.yLog) { const lg = legend(w); if (lg.length) yhi += (yhi - ylo) * ((lg[lg.length - 1].row * 15 + 22) / Math.max(60, h - PAD.t - PAD.b)); }
       const xt = o.integerX ? intTicks(xlo, xhi) : niceTicks(xlo, xhi, Math.max(2, Math.floor((w - PAD.l - PAD.r) / 80)));
       const yt = o.yLog ? logTicks(ylo, yhi) : niceTicks(ylo, yhi, Math.max(2, Math.floor((h - PAD.t - PAD.b) / 42)));
       const pw = Math.max(10, w - PAD.l - PAD.r);
@@ -246,15 +262,10 @@
       mark(hl, false);
       if (hover && (!hl || hover.s !== hl.s || hover.i !== hl.i)) mark(hover, true);
       // Gösterge (birden çok seri)
-      const named = (o.series || []).filter((s) => s.name);
-      if (named.length > 1) {
-        let x = PAD.l + 8;
-        (o.series || []).forEach((s, k) => {
-          if (!s.name) return;
-          cmds.push({ t: 'line', x1: x, y1: PAD.t + 9, x2: x + 16, y2: PAD.t + 9, c: c.series(k, s), w: 2, dash: s.dash || null });
-          cmds.push({ t: 'text', x: x + 20, y: PAD.t + 9, s: s.name, c: c.text, a: 'start', b: 'middle' });
-          x += 30 + s.name.length * 6.5;
-        });
+      for (const { k, s, x, row } of legend(L.w)) {
+        const y = PAD.t + 9 + 15 * row;
+        cmds.push({ t: 'line', x1: x, y1: y, x2: x + 16, y2: y, c: c.series(k, s), w: 2, dash: s.dash || null });
+        cmds.push({ t: 'text', x: x + 20, y, s: s.name, c: c.text, a: 'start', b: 'middle' });
       }
       if (L.empty && o.emptyText) cmds.push({ t: 'text', x: PAD.l + L.pw / 2, y: PAD.t + L.ph / 2, s: o.emptyText, c: c.muted, a: 'middle', b: 'middle' });
       return cmds;

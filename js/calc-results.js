@@ -16,6 +16,7 @@
   const XE = () => M3D.CalcExcited || (typeof require === 'function' ? require('./calc-excited.js') : null);
 
   const MG = () => M3D.CalcMagnetic || (typeof require === 'function' ? require('./calc-magnetic.js') : null);
+  const CF = () => M3D.CalcConformers || (typeof require === 'function' ? require('./calc-conformers.js') : null);
 
   const STATUS = {
     queued: { label: 'Sırada', cls: 'wait' },
@@ -26,13 +27,13 @@
     cancelled: { label: 'İptal edildi', cls: 'muted' },
     interrupted: { label: 'Yarıda kaldı', cls: 'warn' },
   };
-  const JOB_LABEL = { sp: 'Tek nokta enerji', opt: 'Geometri iyileştirme', optfreq: 'İyileştirme + frekans', freq: 'Frekans', polar: 'Kutuplanabilirlik', stable: 'Kararlılık analizi', scan: 'Tarama', ts: 'Geçiş durumu', neb: 'İki uçtan geçiş durumu', irc: 'Tepkime yolu (IRC)', md: 'Moleküler dinamik', td: 'Uyarılmış durumlar', nmr: 'NMR', epr: 'EPR' };
+  const JOB_LABEL = { sp: 'Tek nokta enerji', opt: 'Geometri iyileştirme', optfreq: 'İyileştirme + frekans', freq: 'Frekans', polar: 'Kutuplanabilirlik', stable: 'Kararlılık analizi', scan: 'Tarama', ts: 'Geçiş durumu', neb: 'İki uçtan geçiş durumu', irc: 'Tepkime yolu (IRC)', md: 'Moleküler dinamik', td: 'Uyarılmış durumlar', nmr: 'NMR', epr: 'EPR', conformers: 'Konformer araması' };
   // Önceden biçimlenmiş metinler (<pre>) sözlükle çevrilmez: dil burada seçilir
   const T = (tr, en) => (M3D.I18N && M3D.I18N.lang === 'en' ? en : tr);
-  const JOB_LABEL_EN = { sp: 'Single-point energy', opt: 'Geometry optimization', optfreq: 'Optimization + frequencies', freq: 'Frequencies', polar: 'Polarizability', stable: 'Stability analysis', scan: 'Scan', ts: 'Transition state', neb: 'Two-ended transition state', irc: 'Reaction path (IRC)', md: 'Molecular dynamics', td: 'Excited states', nmr: 'NMR', epr: 'EPR' };
+  const JOB_LABEL_EN = { sp: 'Single-point energy', opt: 'Geometry optimization', optfreq: 'Optimization + frequencies', freq: 'Frequencies', polar: 'Polarizability', stable: 'Stability analysis', scan: 'Scan', ts: 'Transition state', neb: 'Two-ended transition state', irc: 'Reaction path (IRC)', md: 'Molecular dynamics', td: 'Excited states', nmr: 'NMR', epr: 'EPR', conformers: 'Conformer search' };
   // İçe aktarılan ve harici hesaplarda adım türleri "+" ile birleşir (ör. opt+freq)
-  const STEP_LABEL = { sp: 'Tek nokta', opt: 'İyileştirme', freq: 'Frekans', td: 'Uyarılmış durumlar', nmr: 'NMR', epr: 'EPR', scan: 'Tarama', irc: 'Tepkime yolu', ts: 'Geçiş durumu', neb: 'Bant', md: 'Dinamik', polar: 'Kutuplanabilirlik', stable: 'Kararlılık', external: 'Harici program', cubes: 'Hacim verisi' };
-  const STEP_LABEL_EN = { sp: 'Single point', opt: 'Optimization', freq: 'Frequencies', td: 'Excited states', nmr: 'NMR', epr: 'EPR', scan: 'Scan', irc: 'Reaction path', ts: 'Transition state', neb: 'Band', md: 'Dynamics', polar: 'Polarizability', stable: 'Stability', external: 'External program', cubes: 'Volume data' };
+  const STEP_LABEL = { sp: 'Tek nokta', opt: 'İyileştirme', freq: 'Frekans', td: 'Uyarılmış durumlar', nmr: 'NMR', epr: 'EPR', conformers: 'Konformer araması', scan: 'Tarama', irc: 'Tepkime yolu', ts: 'Geçiş durumu', neb: 'Bant', md: 'Dinamik', polar: 'Kutuplanabilirlik', stable: 'Kararlılık', external: 'Harici program', cubes: 'Hacim verisi' };
+  const STEP_LABEL_EN = { sp: 'Single point', opt: 'Optimization', freq: 'Frequencies', td: 'Excited states', nmr: 'NMR', epr: 'EPR', conformers: 'Conformer search', scan: 'Scan', irc: 'Reaction path', ts: 'Transition state', neb: 'Band', md: 'Dynamics', polar: 'Polarizability', stable: 'Stability', external: 'External program', cubes: 'Volume data' };
   const isEn = () => !!(M3D.I18N && M3D.I18N.lang === 'en');
   /** İş türü etiketi; birleşik türler ("opt+freq") adım adlarından kurulur. */
   const jobLabel = (jt) => {
@@ -372,6 +373,7 @@
       { key: 'path', label: 'Yol' },
       { key: 'td', label: 'Uyarılmış durumlar' },
       { key: 'mag', label: 'NMR ve EPR' },
+      { key: 'conf', label: 'Konformerler' },
       { key: 'vib', label: 'Titreşimler' },
       { key: 'thermo', label: 'Termokimya' },
       { key: 'log', label: 'Günlük' },
@@ -411,9 +413,17 @@
       if (t.key === 'path') return !!pathData();
       if (t.key === 'td') return !!tdData();
       if (t.key === 'mag') return !!magData();
+      if (t.key === 'conf') return !!confData();
       return true;
     }
 
+    let cfCache = null;
+    function confData() {
+      if (!rec || !rec.result || !CF()) return null;
+      if (cfCache && cfCache.result === rec.result) return cfCache.xd;
+      cfCache = { result: rec.result, xd: CF().extract(rec) };
+      return cfCache.xd;
+    }
     let mgCache = null;
     function magData() {
       if (!rec || !rec.result || !MG()) return null;
@@ -537,6 +547,11 @@
       if (xdS && xdS.done && XE().summaryLine(xdS)) {
         box.append(h('p', { class: 'calc-note calc-td-sum' }, h('b', { text: 'Uyarılmış durumlar: ' }), XE().summaryLine(xdS), ' ',
           h('button', { type: 'button', class: 'btn ghost small', text: 'Spektruma git', onclick: () => { tab = 'td'; render(); } })));
+      }
+      const xc = confData();
+      if (xc) {
+        box.append(h('p', { class: 'calc-note calc-td-sum' }, h('b', { text: 'Konformerler: ' }), CF().summaryLine(xc, unit), ' ',
+          h('button', { type: 'button', class: 'btn ghost small', text: 'Konformerlere git', onclick: () => { tab = 'conf'; render(); } })));
       }
       const xm = magData();
       if (xm) {
@@ -815,6 +830,16 @@
       return box;
     }
 
+    function renderConfTab() {
+      const box = h('div', { class: 'calc-td-tab calc-mag-tab calc-conf-tab' });
+      CF().render(box, {
+        ...elecEnv(), data: confData(), addPlot: (p) => { if (!extraPlots.includes(p)) extraPlots.push(p); },
+        onAction: (kind, extra) => ctx.onAction && ctx.onAction(kind, rec, extra),
+        onFrame: (atoms, label) => { if (ctx.onFrame) ctx.onFrame(atoms, label); },
+        setFrames: (list, index) => { if (ctx.setFrames) ctx.setFrames(list, index); },
+      });
+      return box;
+    }
     function renderMagTab() {
       const box = h('div', { class: 'calc-td-tab calc-mag-tab' });
       MG().render(box, { ...elecEnv(), data: magData(), addPlot: (p) => { if (!extraPlots.includes(p)) extraPlots.push(p); } });
@@ -848,6 +873,7 @@
       else if (tab === 'path') body.append(renderPathTab());
       else if (tab === 'td') body.append(renderTdTab());
       else if (tab === 'mag') body.append(renderMagTab());
+      else if (tab === 'conf') body.append(renderConfTab());
       else if (tab === 'vib') body.append(renderVibTab());
       else if (tab === 'thermo') body.append(renderThermoTab());
       else if (tab === 'log') { body.append(renderLog()); loadLog(false); }

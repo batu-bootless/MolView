@@ -2563,6 +2563,12 @@ dl.calc-kv dd { margin: 0; font-variant-numeric: tabular-nums; }
 .calc-td-surf p { margin: 0; font-size: 12.5px; }
 .calc-td-sum .btn { margin-left: 4px; }
 .calc-td .calc-note { margin: 2px 0 6px; }
+/* Konformer araması */
+.calc-conf-table :is(td, th).num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.calc-conf-bar { display: inline-block; height: 8px; margin-right: 6px; border-radius: 2px; background: var(--accent); vertical-align: middle; }
+.calc-conf-dot { display: inline-block; width: 10px; height: 10px; margin-left: 5px; border-radius: 50%; vertical-align: middle; }
+.calc-conf-stages .num { text-align: right; }
+.calc-conf-plot { min-height: 260px; }
 /* NMR ve EPR */
 .calc-mag .calc-note { margin: 2px 0 6px; }
 .calc-nmr-plot, .calc-epr-plot { min-height: 260px; }

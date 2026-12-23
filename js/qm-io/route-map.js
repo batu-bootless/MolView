@@ -411,6 +411,8 @@
       if (waves.length) { words.push('CPHF=RdFreq'); sections.push(waves.map((w) => `${w}nm`).join(' ')); }
     }
     if (jt === 'stable') words.push(m.stableFollow === false ? 'Stable' : 'Stable=Opt');
+    // Yazılamayan iş türü sessizce tek nokta hesabına dönüşmesin
+    if (!['sp', 'opt', 'optfreq', 'freq', 'polar', 'stable'].includes(jt)) unsupported.push({ key: jt, msg: 'Bu iş türü harici program girdisine yazılamıyor' });
     if (ab && m.method === 'dft' && m.disp && m.disp !== 'none') {
       const d = DISP_OUT[m.disp];
       if (d) words.push(`EmpiricalDispersion=${d}`);

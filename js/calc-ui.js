@@ -17,6 +17,7 @@
   const PA = () => M3D.CalcPaths;
   const XE = () => M3D.CalcExcited;
   const MG = () => M3D.CalcMagnetic;
+  const CF = () => M3D.CalcConformers;
   const VIB_FRAMES = 24; // titreşim animasyonunda bir dönemdeki kare
 
   const LS_SETUP = 'molview.calc.setup';
@@ -214,6 +215,7 @@
     const tdUI = XE().buildSetup({ h, opt, model: () => model, changed: () => changed() });
     // NMR ve EPR
     const magUI = MG().buildSetup({ h, opt, model: () => model, changed: () => changed() });
+    const confUI = CF().buildSetup({ h, opt, model: () => model, mol: () => mol, changed: () => changed() });
 
     const msgs = h('div', { class: 'calc-msgs', role: 'status', 'aria-live': 'polite' });
     const estLine = h('p', { class: 'calc-est', id: 'calc-est' });
@@ -269,6 +271,7 @@
       pathsBox,
       tdUI.el,
       ...magUI.els,
+      ...confUI.els,
       propBox,
       adv,
       msgs,
@@ -399,7 +402,7 @@
         freq: fq, 'freq-ab': fq && ab, qrrho: fq && !!model.qrrho,
         'solv-list': !!sm.list, 'solv-eps': !!sm.customEps && sv.eps != null,
         'fscale-hint': !!hint && (Number(model.freqScale) !== hint.freq || Number(model.zpeScale ?? model.freqScale) !== hint.zpe),
-        polar: model.jobType === 'polar', stable: model.jobType === 'stable', td: model.jobType === 'td', nmr: model.jobType === 'nmr', epr: model.jobType === 'epr', cubes: ab && !!model.cubes,
+        polar: model.jobType === 'polar', stable: model.jobType === 'stable', td: model.jobType === 'td', nmr: model.jobType === 'nmr', epr: model.jobType === 'epr', conformers: model.jobType === 'conformers', cubes: ab && !!model.cubes,
         'esp-props': ab && Array.isArray(model.props) && model.props.some((k) => k === 'mk' || k === 'chelpg' || k === 'resp'),
       };
       for (const n of form.querySelectorAll('[data-show]')) n.hidden = !show[n.dataset.show];
@@ -463,6 +466,7 @@
       pathsUI.sync();
       tdUI.sync();
       magUI.sync();
+      confUI.sync();
       if (hint) {
         fscaleHint.textContent = `Önerilen ölçek: ${U().fmt(hint.freq, 4)} (ZPE ${U().fmt(hint.zpe, 4)})`;
         fscaleHint.title = `${hint.label || ''} için ${hint.ref}`.trim();
@@ -797,7 +801,7 @@
 
     /* ---------- Sahne katmanları: yüzeyler, yük renkleri/etiketleri, dipol oku, H-bağları ---------- */
     const scene = (() => {
-      const empty = () => ({ surfaces: [], charges: null, dipole: null, hbonds: null, marks: null });
+      const empty = () => ({ surfaces: [], charges: null, dipole: null, hbonds: null, marks: null, overlay: null });
       let want = empty();
       const vols = new Map(); // anahtar → {text, vd, id} (son kullanılan sonda)
       const VOL_MAX = 8;
@@ -869,6 +873,11 @@
           labels.push(v.addLabel(`μ = ${U().fmt(dp.total, 2)} D`, { position: P(dp.end), fontSize: 12, fontColor: '#5b21b6', backgroundColor: '#ffffff', backgroundOpacity: 0.85, borderThickness: 0, inFront: true, showBackground: true }));
         }
         for (const i of want.marks || []) if (atoms[i]) extra.push(v.addSphere({ center: A3(atoms[i]), radius: 0.55, color: '#f59e0b', opacity: 0.45 }));
+        // Çakıştırılan konformerler: ince renkli çubuklar
+        for (const m of want.overlay || []) {
+          if (!m.xyz || m.xyz.length !== atoms.length) continue;
+          for (const [i, j] of m.bonds) extra.push(v.addCylinder({ start: P(m.xyz[i]), end: P(m.xyz[j]), radius: 0.07, color: m.color, fromCap: 2, toCap: 2 }));
+        }
         if (want.hbonds && want.hbonds.on && EL()) {
           for (const b of EL().hbonds(atoms)) {
             const H = atoms[b.h];
@@ -1672,6 +1681,10 @@
       }
       runBtn.disabled = true;
       try {
+        if (model.jobType === 'conformers' && model.cfChem !== false && !ext) {
+          const seeds = await CF().chemSeeds(mol);
+          if (seeds.length) spec.steps[0].options.seeds = seeds;
+        }
         const r = await qm.submit(spec);
         if (r && r.error) { toast(r.error, 'error'); return null; }
         if (r && r.duplicate) {
@@ -1712,7 +1725,8 @@
       const l = r.live || {};
       const parts = [];
       if (l.nsteps > 1) parts.push(`adım ${l.step + 1}/${l.nsteps}`);
-      if (l.cycle) parts.push(`döngü ${l.cycle}`);
+      if (l.conf) parts.push(`${CF().STAGE[l.conf.stage] || l.conf.stage} ${l.conf.done}/${l.conf.total}`);
+      else if (l.cycle) parts.push(`döngü ${l.cycle}`);
       else if (l.scf) parts.push(`SCF ${l.scf}`);
       return parts.join(' · ');
     }
@@ -2595,7 +2609,7 @@
         }
         for (const k of ['jobType', 'method', 'xc', 'disp', 'basis', 'charge', 'mult', 'convergence', 'maxcycles', 'ref', 'forces', 'grid', 'df', 'guess', 'etemp',
           'temperature', 'pressure', 'qrrho', 'qrrhoEnthalpy', 'freq0', 'raman', 'freqScale', 'zpeScale', 'symmetryNumber', 'hessian', 'isotopes',
-          'props', 'cubes', 'cubeGrid', 'espDipole', 'field', 'polarBeta', 'polarGamma', 'polarWaves', 'stableExternal', 'stableFollow', ...PA().SETUP_KEYS, ...XE().SETUP_KEYS, ...MG().SETUP_KEYS]) if (p[k] !== undefined) model[k] = Array.isArray(p[k]) ? JSON.parse(JSON.stringify(p[k])) : p[k];
+          'props', 'cubes', 'cubeGrid', 'espDipole', 'field', 'polarBeta', 'polarGamma', 'polarWaves', 'stableExternal', 'stableFollow', ...PA().SETUP_KEYS, ...XE().SETUP_KEYS, ...MG().SETUP_KEYS, ...CF().SETUP_KEYS]) if (p[k] !== undefined) model[k] = Array.isArray(p[k]) ? JSON.parse(JSON.stringify(p[k])) : p[k];
         if (p.scf) model.scf = { ...model.scf, ...p.scf };
         if (p.solvent) model.solvent = { model: 'none', name: 'water', eps: null, ...model.solvent, ...(p.solvent.eps === undefined ? { eps: null } : {}), ...p.solvent };
         if (model.method === 'dft' && !model.xc) model.xc = 'b3lyp';

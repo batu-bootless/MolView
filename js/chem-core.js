@@ -142,6 +142,31 @@
     return { coords, energy, energy0 };
   }
 
+  /**
+   * Konformer araması için başlangıç yapıları: girdinin stereokimyası korunarak üretilen konformerler (kısa MMFF94s+
+   * en küçükleme ile). Döner: { coords: [[[x,y,z]…]…] } — atomlar girdi sırasındadır.
+   */
+  function conformers(OCL, molblock, { count = 40, seed = 1, budgetMs = 20000 } = {}) {
+    const mol = OCL.Molecule.fromMolfile(String(molblock));
+    const map = inputOrder(mol, molblock);
+    if (!map) throw new Error('Atom sırası eşlenemedi.');
+    const n = mol.getAllAtoms();
+    const gen = new OCL.ConformerGenerator(seed);
+    const started = Date.now();
+    const out = [];
+    if (gen.initializeConformers(mol, { maxTorsionSets: count * 8 }) === false) return { coords: out };
+    while (out.length < count && Date.now() - started < budgetMs) {
+      const c = gen.getNextConformerAsMolecule(null);
+      if (!c) break;
+      if (c.getAllAtoms() !== n) break;
+      try { new OCL.ForceFieldMMFF94(c, OCL.ForceFieldMMFF94.MMFF94SPLUS, {}).minimise({ maxIts: 200 }); } catch { /* parametresi olmayan atom: olduğu gibi */ }
+      const x = new Array(n);
+      for (let i = 0; i < n; i++) x[map[i]] = [c.getAtomX(i), -c.getAtomY(i), -c.getAtomZ(i)];
+      if (x.every((p) => p && p.every(Number.isFinite))) out.push(x);
+    }
+    return { coords: out };
+  }
+
   /** CIP etiketleri: stereo merkezleri (R/S) ve ikili bağlar (E/Z), girdi atom sırasıyla. */
   function stereoLabels(OCL, molblock) {
     const mol = OCL.Molecule.fromMolfile(String(molblock));
@@ -789,7 +814,7 @@
     };
   }
 
-  const ChemCore = { isMolblock, to3D, minimize3D, stereoLabels, inputOrder, rdMol, descriptors, depict2D, queryMol, buildIndex, buildIndexChunked, identify, canonical, tanimoto, tanimotoBytes, substructure, similar, xlSubstructure, xlSimilar, matchAtoms, mcsMap, compileSmarts, profile, qedScore, aquaticAcute, predictHazard, buildPropTable, propFilter, GENOTOX_ALERTS, FP_BYTES };
+  const ChemCore = { isMolblock, to3D, minimize3D, conformers, stereoLabels, inputOrder, rdMol, descriptors, depict2D, queryMol, buildIndex, buildIndexChunked, identify, canonical, tanimoto, tanimotoBytes, substructure, similar, xlSubstructure, xlSimilar, matchAtoms, mcsMap, compileSmarts, profile, qedScore, aquaticAcute, predictHazard, buildPropTable, propFilter, GENOTOX_ALERTS, FP_BYTES };
   root.ChemCore = ChemCore;
   if (typeof module !== 'undefined' && module.exports) module.exports = ChemCore;
 })(typeof self !== 'undefined' ? self : globalThis);

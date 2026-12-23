@@ -36,11 +36,12 @@ const AUX_MAX = 2;
 
 const isValidId = (id) => typeof id === 'string' && ID_RE.test(id);
 
-/** Aynı hesabı tanımak için girdi özeti: molekül + adımlar (başlık ve kaynaklar hariç). */
+/** Aynı hesabı tanımak için girdi özeti: molekül + adımlar (başlık ve kaynaklar hariç). Konformer başlangıçları (seeds)
+ *  molekülden türetilir ve süre sınırına göre değişebilir: özete yalnız var/yok bilgisi girer. */
 function inputHash(job) {
   const canon = (v) => {
     if (Array.isArray(v)) return v.map(canon);
-    if (v && typeof v === 'object') return Object.keys(v).sort().reduce((o, k) => { o[k] = canon(v[k]); return o; }, {});
+    if (v && typeof v === 'object') return Object.keys(v).sort().reduce((o, k) => { o[k] = k === 'seeds' && Array.isArray(v[k]) ? v[k].length > 0 : canon(v[k]); return o; }, {});
     if (typeof v === 'number') return Math.round(v * 1e6) / 1e6;
     return v;
   };
@@ -437,9 +438,10 @@ class JobQueue extends EventEmitter {
   // Liste satırındaki canlı durum (adım, döngü, enerji); state.json en çok saniyede bir yazılır
   _live(rec, ev) {
     const l = rec.live || (rec.live = {});
-    if (ev.ev === 'start') Object.assign(l, { step: ev.step, nsteps: ev.nsteps, type: ev.type, cycle: null });
+    if (ev.ev === 'start') Object.assign(l, { step: ev.step, nsteps: ev.nsteps, type: ev.type, cycle: null, conf: null });
     else if (ev.ev === 'opt') Object.assign(l, { cycle: ev.cycle, E: ev.E });
     else if (ev.ev === 'scf') Object.assign(l, { scf: ev.iter, E: l.cycle ? l.E : ev.E });
+    else if (ev.ev === 'conf') Object.assign(l, { conf: { stage: ev.stage, done: ev.done, total: ev.total }, E: ev.E ?? l.E });
     else if (ev.ev === 'error') rec.error = { code: ev.code, msg: ev.msg, hint: ev.hint || null, detail: ev.detail || null };
     else if (ev.ev === 'warn') l.warnings = (l.warnings || 0) + 1;
     else if (ev.ev === 'ext') Object.assign(l, { cycle: ev.n, E: ev.E });

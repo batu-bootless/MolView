@@ -3,6 +3,7 @@
  *
  *   ChemEngine.to3D(smiles|molblock, title)   → { molblock, energy, conformers, ms }
  *   ChemEngine.minimize3D(molblock)            → { coords, energy, energy0 } (koordinatı koruyan MMFF94s+)
+ *   ChemEngine.conformers(molblock, count)     → { coords: [[[x,y,z]…]…] } (konformer araması başlangıçları)
  *   ChemEngine.stereoLabels(molblock)          → { atoms:[{i,label}], bonds:[{a,b,label}] } (CIP)
  *   ChemEngine.depict2D(smiles|molblock)       → 2B mol dosyası
  *   ChemEngine.descriptors(smiles|molblock)    → { mw, logP, tpsa, hbd, hba, ... }
@@ -22,7 +23,7 @@
   'use strict';
   const M3D = (root.M3D = root.M3D || {});
 
-  const TIMEOUT = { to3D: 60000, minimize3D: 60000, stereoLabels: 30000, substructure: 90000, similar: 90000, propSearch: 120000, identify: 120000, xlFind: 120000, xlSmiles: 60000, profileBatch: 120000, warm: 90000, ligandPdbqt: 60000, receptorPdbqt: 60000 };
+  const TIMEOUT = { to3D: 60000, conformers: 60000, minimize3D: 60000, stereoLabels: 30000, substructure: 90000, similar: 90000, propSearch: 120000, identify: 120000, xlFind: 120000, xlSmiles: 60000, profileBatch: 120000, warm: 90000, ligandPdbqt: 60000, receptorPdbqt: 60000 };
   let worker = null;
   let seq = 0;
   const pending = new Map();
@@ -82,6 +83,7 @@
     available,
     warm: (index = false) => call('warm', { index }),
     to3D: (input, title) => call('to3D', { input, title }),
+    conformers: (molblock, count = 40) => call('conformers', { molblock, count }),
     minimize3D: (molblock, maxIts = 4000) => call('minimize3D', { molblock, maxIts }),
     stereoLabels: (molblock) => call('stereoLabels', { molblock }),
     depict2D: (input) => call('depict2D', { input }),

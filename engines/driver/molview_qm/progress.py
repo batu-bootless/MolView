@@ -3,12 +3,14 @@
 Ana süreç satırları okuyup arayüze iletir (IPC qm-progress). Python'un kendi uyarıları ve
 motorların ekrana yazdıkları stderr'e yönlendirilir; stdout yalnızca olaylar içindir.
 """
+import contextlib
 import json
 import math
 import sys
 import time
 
 _out = sys.stdout
+_mute = 0
 _t0 = time.time()
 
 
@@ -27,7 +29,20 @@ def _clean(v):
     return v
 
 
+@contextlib.contextmanager
+def muted():
+    """Alt hesapların (konformer başına frekans gibi) olaylarını susturur; üst görev kendi olayını yayınlar."""
+    global _mute
+    _mute += 1
+    try:
+        yield
+    finally:
+        _mute -= 1
+
+
 def emit(ev, **fields):
+    if _mute:
+        return
     rec = {'ev': ev, 't': round(time.time() - _t0, 3)}
     rec.update(_clean(fields))
     _out.write(json.dumps(rec, ensure_ascii=False) + '\n')

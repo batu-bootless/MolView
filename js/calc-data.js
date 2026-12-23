@@ -170,6 +170,7 @@
     { key: 'td', label: 'Uyarılmış durumlar', desc: 'Dikey uyarılma enerjileri, osilatör ve rotasyonel şiddetler (UV-Vis, ECD), doğal geçiş orbitalleri; isteğe bağlı uyarılmış durum iyileştirmesi (emisyon) ve konik kesişim; yalnız HF ve DFT', steps: ['td'], abOnly: true },
     { key: 'nmr', label: 'NMR', desc: 'GIAO perdeleme tensörleri ve kimyasal kaymalar, J eşleşmeleri, tam kuantum spin çözümüyle NMR spektrumu; isteğe bağlı NICS, manyetik duygunluk ve dört kutup eşleşmesi; yalnız HF ve DFT', steps: ['nmr'], abOnly: true },
     { key: 'epr', label: 'EPR', desc: 'Radikallerde g tensörü ve aşırı ince yapı (A) tensörleri, çözelti ve toz EPR spektrumu; yalnız HF ve DFT', steps: ['epr'], abOnly: true },
+    { key: 'conformers', label: 'Konformer araması', desc: 'Dönebilir bağlar ve halka biçimleri taranır; kuvvet alanı, GFN2 ve istenirse seçilen düzeyle elenip sıralanır. Boltzmann payları, çakıştırma ve topluluk ortalamalı IR, Raman, UV-Vis, ECD, NMR', steps: ['conformers'] },
     { key: 'polar', label: 'Kutuplanabilirlik', desc: 'Statik ve dinamik kutuplanabilirlik (α), isteğe bağlı birinci ve ikinci hiperkutuplanabilirlik (β, γ); yalnız HF ve DFT', steps: ['polar'], abOnly: true },
     { key: 'stable', label: 'Kararlılık analizi', desc: 'SCF çözümünün iç ve dış (R → U) kararlılığını sınar; kararsızsa daha düşük enerjili çözüme geçer; yalnız HF ve DFT', steps: ['stable'], abOnly: true },
   ];
@@ -305,6 +306,8 @@
     { id: 'emission', name: 'Floresan (S1 iyileştirme)', desc: 'CAM-B3LYP/def2-SVP · TDA · dikey emisyon, Stokes kayması', builtin: true, setup: { jobType: 'td', method: 'dft', xc: 'cam-b3lyp', disp: 'none', basis: 'def2-svp', tdKind: 'tda', tdStates: 5, tdSpin: 'singlet', tdTarget: 'opt', tdOptRoot: 1, tdNto: 1, convergence: 'normal' } },
     { id: 'nmr-hc', name: 'NMR spektrumu', desc: 'B3LYP/pcSseg-1 · ¹H, ¹³C kaymaları ve ¹H–¹H J', builtin: true, setup: { jobType: 'nmr', method: 'dft', xc: 'b3lyp', disp: 'none', basis: 'pcsseg-1', nmrJ: 'H', nmrJMode: 'full' } },
     { id: 'epr-rad', name: 'EPR spektrumu', desc: 'B3LYP/IGLO-III · g ve A tensörleri', builtin: true, setup: { jobType: 'epr', method: 'dft', xc: 'b3lyp', disp: 'none', basis: 'iglo-iii', eprG: true, eprA: true } },
+    { id: 'conf-gfn2', name: 'Konformer araması', desc: 'GFN2 · kuvvet alanı ön elemesi, Boltzmann payları', builtin: true, setup: { jobType: 'conformers', method: 'gfn2' } },
+    { id: 'conf-dft', name: 'Konformerler (DFT)', desc: 'GFN2 taraması, B3LYP-D3(BJ)/def2-SVP sıralaması, serbest enerji', builtin: true, setup: { jobType: 'conformers', method: 'dft', xc: 'b3lyp', disp: 'd3bj', basis: 'def2-svp', cfRefine: 'opt', cfTop: 10, cfWeights: 'G' } },
     { id: 'large-ff', name: 'Büyük yapı ön temizliği', desc: 'GFN-FF · binlerce atom', builtin: true, setup: { jobType: 'opt', method: 'gfnff', convergence: 'loose' } },
   ];
 

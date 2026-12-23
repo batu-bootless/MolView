@@ -10,6 +10,13 @@
 - Deneysel NMR ya da EPR spektrumu (JCAMP-DX, CSV) hesaplananla üst üste çizilebiliyor. Tablolar CSV, grafikler PNG ve SVG olarak kaydediliyor.
 - J ve aşırı ince yapı için yeni temel setler: pcJ-1, pcJ-2, IGLO-II, IGLO-III, aug-cc-pVTZ-J.
 
+**Konformer araması ve topluluk spektrumları**
+- Hesap ekranında yeni iş türü: Konformer araması. Dönebilir bağlar ve halka biçimleri taranıyor; yapılar kuvvet alanı ve GFN2 ile eleniyor, istenirse en kararlıları HF, DFT ya da seçilen yöntemle yeniden hesaplanıyor. İki hazır şablonu var.
+- Aynı olan yapılar moleküler simetri hesaba katılarak ayıklanıyor; ayna eşi olan biçimler ağırlıkta iki kez sayılıyor. Arama sırasında bağ düzeni ya da stereokimyası değişen yapılar dışarıda bırakılıyor.
+- Konformerler sekmesi: ΔE, ΔG, pay, RMSD ve dihedral açıları. Satıra tıklayınca yapı değişiyor, seçilenler üst üste çizilebiliyor, biri tek tıkla ana sahneye alınıyor. Sıcaklık ve ağırlık türü (E ya da G) değişince paylar hemen yenileniyor.
+- Boltzmann ortalamalı IR, Raman, UV-Vis, ECD ve NMR spektrumları; istenirse tek tek konformerlerin katkısı da çiziliyor. NMR'da hızlı dönüşen hidrojenlerin kaymaları ve J değerleri birlikte ortalanıyor.
+- Bütün konformerler tek XYZ dosyasında, tablo CSV olarak kaydediliyor.
+
 **Düzeltme: B3LYP ile üçlü uyarılmış durumlar**
 - 0.43.0 – 0.44.1 sürümlerinde kapalı kabuk moleküllerin B3LYP ile hesaplanan üçlü (triplet) uyarılma enerjileri fazla düşük çıkıyordu (denenen küçük moleküllerde 0,05–0,3 eV). Bu düzeltildi. R → U kararlılık analizi de aynı hatadan etkileniyordu. Tekli durumlar, toplam enerjiler, geometriler ve diğer fonksiyoneller etkilenmedi. B3LYP üçlü durum hesaplarınızı yenilemeniz önerilir.
 

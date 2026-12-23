@@ -272,6 +272,47 @@ function fakeNmr(step, atoms) {
   if (o.efg) nmr.efg = fakeEfg(atoms);
   return nmr;
 }
+/** Konformer araması: girdi yapısı ve iki türevi; enerji, serbest enerji, IR, UV ve NMR verisi konformere göre değişir. */
+function fakeConformers(step, atoms) {
+  const o = step.options || {};
+  const Eh = 627.5094740631;
+  const dE = [0, 0.6, 1.9];
+  const dG = [0.2, 0, 1.5];
+  const g = [1, 2, 1];
+  const G = o.weights === 'G';
+  const n = Math.min(3, o.max_keep || 3);
+  const spec = o.spectra || [];
+  const last = atoms.length - 1;
+  const xyz = (k) => atoms.map((a, i) => [a[1], a[2] + (i === last ? 0.5 * k : 0), a[3] + (i === last ? 0.4 * k : 0)]);
+  const val = (k) => (G ? dG[k] : dE[k]);
+  const order = Array.from({ length: n }, (_, k) => k).sort((a, b) => val(a) - val(b));
+  const kT = 1.987204259e-3 * (o.temperature || 298.15);
+  const f = order.map((k) => g[k] * Math.exp(-(val(k) - val(order[0])) / kT));
+  const q = f.reduce((a, b) => a + b, 0);
+  const gmin = Math.min(...dG.slice(0, n));
+  const list = order.map((k, r) => {
+    const row = { id: r + 1, E_Eh: -10 + dE[k] / Eh, dE_kcal: dE[k], g: g[k], weight: f[r] / q, rmsd: r ? 0.4 + 0.3 * k : 0, hits: 4 - k, converged: true, dihedrals: [180 - 60 * k], xyz: xyz(k) };
+    if (o.freq) {
+      Object.assign(row, { G_Eh: -9.9 + dG[k] / Eh, dG_kcal: dG[k] - gmin, imaginary: 0 });
+      row.ir = { freqs_cm: [400 + 40 * k, 1100 + 60 * k, 3000 - 30 * k], ir_kmmol: [10, 60, 30], raman_activity: spec.includes('raman') ? [2, 5, 80] : null };
+    }
+    if (spec.includes('uv')) row.uv = [{ E_eV: 5 + 0.2 * k, f: 0.1, R: 4 }, { E_eV: 6.2 - 0.2 * k, f: 0.4, R: -6 }];
+    if (spec.includes('nmr')) {
+      const m = fakeNmr({ ...step, options: { j: !!o.nmr_j, j_elements: ['H'] } }, atoms);
+      row.nmr = { shieldings: m.shieldings.map((s) => ({ ...s, iso: s.iso - 0.5 * k, iso_avg: s.iso - 0.5 * k })), couplings: (m.couplings || []).map((c) => ({ ...c, J_avg: c.J_Hz })) };
+    }
+    return row;
+  });
+  const refs = fakeNmr({ ...step, options: {} }, atoms);
+  const lb = methodLabel(step.level);
+  const ab = ['hf', 'dft'].includes(step.level && step.level.method);
+  const st = (name, label, a, b, more = {}) => ({ name, label, in: a, failed: 0, broken: 0, stereo: 0, window: 0, duplicate: a - b, cut: 0, out: b, ...more });
+  const starts = 9 + (o.seeds || []).length;
+  return { list, file: 'conformers.xyz', temperature: o.temperature || 298.15, weights: G ? 'G' : 'E', ensemble: { mean_kcal: 0, dG_conf_kcal: -kT * Math.log(q), S_conf_cal: 1 },
+    rotors: [{ bond: [0, 1], atoms: [last, 0, 1, 2], kind: 'sp3-sp3', n: 3 }], rings: 0, mode: 'systematic', possible: 9, starts, seeds: (o.seeds || []).length, rmsd: o.rmsd, window: o.window, achiral: true,
+    stages: [st('ff', 'GFN-FF', starts, 5), st('tb', ab ? 'GFN2' : lb, 5, n), ...(ab ? [st('refine', lb, n, n, { mode: o.refine })] : [])],
+    freq_label: o.freq ? lb : null, spectra: spec.includes('uv') || spec.includes('nmr') ? { label: lb, n, coverage: 1, min_weight: 0.02 } : null, nmr: spec.includes('nmr') ? { refs: refs.refs, level_key: refs.level_key } : null };
+}
 const fakeEfg = (atoms) => atoms.map((a, i) => ({ atom: i, el: a[0], isotope: { H: 2, O: 17, N: 14 }[a[0]] || null, CQ_MHz: { H: 0.2, O: 10.2, N: -4.1 }[a[0]] ?? null, eta: 0.75, Vzz_au: -1.5, principal_au: [0.2, 1.3, -1.5] }));
 function fakeEpr(step, atoms) {
   const o = step.options || {};
@@ -618,6 +659,11 @@ async function main() {
     }
     if (step.type === 'nmr') out.nmr = fakeNmr(step, atoms);
     if (step.type === 'epr') out.epr = fakeEpr(step, atoms);
+    if (step.type === 'conformers') {
+      for (const stage of ['ff', 'tb']) for (let k = 0; k <= 4; k++) { emit('conf', { stage, done: k, total: 4, E: k ? -10 : null }); await sleep(DELAY); }
+      out.conformers = fakeConformers(step, atoms);
+      fs.writeFileSync(path.join(dir, 'conformers.xyz'), out.conformers.list.map((r) => `${atoms.length}\nkonformer ${r.id}\n${r.xyz.map((p, i) => `${atoms[i][0]} ${p.join(' ')}`).join('\n')}\n`).join(''));
+    }
     if (step.type === 'ts') Object.assign(out, { converged: true, cycles: 4, optimizer: 'internal', trajectory: 'traj.xyz' });
     if (step.type === 'freq') {
       const total = 6 * atoms.length;
