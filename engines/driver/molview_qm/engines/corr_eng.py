@@ -127,7 +127,7 @@ class CorrelatedEngine(PySCFEngine):
             ss, os_ = _ri_components(o)
             self._obj = o
             info['ri'] = True
-            info['auxbasis'] = _aux_name(o)
+            info['auxbasis'] = o.aux_name
         info.update(E_ss_Eh=ss, E_os_Eh=os_, E_mp2_corr_Eh=ss + os_)
         if self.method == 'scs-mp2':
             info['scs'] = {'os': SCS[0], 'ss': SCS[1]}
@@ -139,7 +139,12 @@ class CorrelatedEngine(PySCFEngine):
             from pyscf.mp.dfump2_native import DFUMP2 as cls
         else:
             from pyscf.mp.dfmp2_native import DFRMP2 as cls
-        o = cls(mf, frozen=nfc or None, auxbasis=self._auxbasis(mf.mol))
+        from .. import auxset
+        from ..fast.cc import auxiliary
+        aux = auxiliary(self.level['basis'], self.mol.symbols)
+        fit = aux[0] if aux else auxset.make(self.mol.symbols, self.basis, self.ecp, relativistic=True)
+        o = cls(mf, frozen=nfc or None, auxbasis={**fit, **{'GHOST-' + s: b for s, b in fit.items()}} if self.ghosts else fit)
+        o.aux_name = aux and aux[1]
         o.verbose = 3
         o.stdout = sys.stderr
         o.max_memory = self.ctx.mem_mb
@@ -338,12 +343,6 @@ def _ri_components(o):
         o.ps, o.pt = ps, pt
     o.e_corr = ss + os_
     return ss, os_
-
-
-def _aux_name(o):
-    a = getattr(o, 'auxmol', None)
-    b = getattr(a, 'basis', None)
-    return b if isinstance(b, str) else None
 
 
 def _t1_diagnostics(o):

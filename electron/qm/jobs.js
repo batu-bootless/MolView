@@ -56,7 +56,7 @@ function summarize(result) {
   const last = result.steps[result.steps.length - 1];
   const opt = result.steps.filter((s) => s && s.type === 'opt').pop() || last;
   // Bileşik enerji adımı da frekans ve termokimya taşır
-  const fq = result.steps.filter((s) => s && (s.type === 'freq' || s.type === 'composite')).pop() || null;
+  const fq = result.steps.filter((s) => s && ['freq', 'composite', 'vpt2', 'vibronic'].includes(s.type)).pop() || null;
   const e = last.energy || {};
   const o = last.orbitals || (opt.orbitals || {});
   const th = fq && fq.thermo ? fq.thermo : null;

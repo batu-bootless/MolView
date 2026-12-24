@@ -19,6 +19,7 @@
  *   constraints, scan*, ts*, neb*, irc*, md*   tepkime yolları ve dinamik (CalcPaths.defaults)
  *   corrFc, rel, basisText, cas*, frags, …     yüksek doğruluk (CalcCorr.defaults)
  *   pbcCell, pbcK, pbcBands, pbcDos, …         periyodik hesap (CalcPeriodic.defaults)
+ *   vpStep, vpMin, vbFinal, vbModel, …         anharmonik titreşim ve vibronik spektrum (CalcAnharm.defaults)
  */
 (function (root) {
   'use strict';
@@ -31,6 +32,7 @@
   const CF = () => M3D.CalcConformers || (typeof require === 'function' ? require('./calc-conformers.js') : null);
   const CR = () => M3D.CalcCorr || (typeof require === 'function' ? require('./calc-corr.js') : null);
   const LY = () => M3D.CalcLayers || (typeof require === 'function' ? require('./calc-layers.js') : null);
+  const AN = () => M3D.CalcAnharm || (typeof require === 'function' ? require('./calc-anharm.js') : null);
   const PB = () => M3D.CalcPeriodic || (typeof require === 'function' ? require('./calc-periodic.js') : null);
   const SOLV = () => M3D.SOLVENTS || (typeof require === 'function' ? require('./data/solvents.js') : null);
 
@@ -53,7 +55,7 @@
   const hasFreq = (jobType) => jobSteps(jobType).includes('freq');
   const hasOpt = (jobType) => jobSteps(jobType).includes('opt');
   /** Termokimya ayarlarını (sıcaklık, ölçek, simetri sayısı) kullanan işler. */
-  const hasThermo = (jobType) => hasFreq(jobType) || jobType === 'composite';
+  const hasThermo = (jobType) => hasFreq(jobType) || jobType === 'composite' || jobType === 'vpt2';
   /** Yöntemin çözücü modeli ailesi (CalcData.SOLVENT_MODELS families). */
   const solventFamily = (method) => (isAb(method) ? 'ab' : family(method));
 
@@ -75,6 +77,7 @@
       ...P().defaults(),
       ...X().defaults(),
       ...MG().defaults(),
+      ...AN().defaults(),
       ...CF().defaults(),
       ...CR().defaults(),
       ...LY().defaults(),
@@ -334,10 +337,11 @@
       }
     }
     if (hasThermo(model.jobType)) validateFreq(model, { errors, warnings, natoms, syms, nbf: res.nbf });
+    if (model.jobType === 'vibronic') for (const e of parseIsotopes(model.isotopes, syms).errors) errors.push({ code: 'E_INPUT', msg: `İzotop seçimi: ${e}` });
     validateElec(model, { errors, warnings, natoms, nbf: res.nbf, shell: res.shell });
     validateSolvent(model, { errors, warnings });
 
-    for (const ext of [P(), X(), MG(), CF()]) {
+    for (const ext of [P(), X(), MG(), CF(), AN()]) {
       const pv = ext.validate(model, mol);
       errors.push(...pv.errors);
       warnings.push(...pv.warnings);
@@ -366,8 +370,9 @@
     if (!D().HESSIANS.some((x) => x.key === (model.hessian || 'auto'))) errors.push({ code: 'E_INPUT', msg: 'Hessian yöntemi geçersiz' });
     if (model.hessian === 'analytic' && !isAb(model.method)) errors.push({ code: 'E_UNSUP', msg: 'Analitik Hessian yalnız HF ve DFT ile hesaplanır', fix: { hessian: 'auto' } });
     else if (model.hessian === 'analytic' && solventHessianNote(model)) errors.push({ code: 'E_UNSUP', msg: solventHessianNote(model), fix: { hessian: 'auto' } });
-    if (model.raman && !isAb(model.method)) errors.push({ code: 'E_UNSUP', msg: 'Raman aktiviteleri yalnız HF ve DFT ile hesaplanır', fix: { raman: false } });
-    if (model.raman && isAb(model.method) && nbf != null && nbf > RAMAN_NBF_WARN) warnings.push({ code: 'W_RAMAN', msg: `Raman için kutuplanabilirlik türevleri ${nbf} temel fonksiyonla uzun sürebilir` });
+    const raman = model.raman && model.jobType !== 'vpt2';
+    if (raman && !isAb(model.method)) errors.push({ code: 'E_UNSUP', msg: 'Raman aktiviteleri yalnız HF ve DFT ile hesaplanır', fix: { raman: false } });
+    if (raman && isAb(model.method) && nbf != null && nbf > RAMAN_NBF_WARN) warnings.push({ code: 'W_RAMAN', msg: `Raman için kutuplanabilirlik türevleri ${nbf} temel fonksiyonla uzun sürebilir` });
     const iso = parseIsotopes(model.isotopes, syms);
     for (const e of iso.errors) errors.push({ code: 'E_INPUT', msg: `İzotop seçimi: ${e}` });
     const numeric = model.hessian === 'numeric' || !isAb(model.method) || model.ref === 'ro' || (model.scf && Number(model.scf.smearing) > 0) || /-v$/.test(String(model.xc || '')) && model.method === 'dft';
@@ -549,6 +554,7 @@
     total += P().cost(model, atoms.length, { grad: c.cyc + 1.0 * grad, hess: freqCost({ ...model, raman: false }, atoms.length, c, grad), sp: c.cyc + scaled });
     total += X().cost(model, atoms.length, { grad: c.cyc + 1.0 * scaled, sp: c.cyc + scaled });
     total += MG().cost(model, atoms.length, { sp: c.cyc + scaled }, { atoms });
+    if (AN().JOBS.includes(model.jobType)) total += AN().cost(model, atoms.length, { sp: c.cyc + scaled, grad: c.cyc + 1.0 * grad, hess: freqCost({ ...model, raman: false }, atoms.length, c, grad) }, threads);
     total += CF().cost(model, atoms.length, { grad: c.cyc + 1.0 * scaled, sp: c.cyc + scaled, hess: model.jobType === 'conformers' ? freqCost({ ...model, raman: false }, atoms.length, c, scaled) : 0 }, { atoms }, threads);
     if (CR().JOBS.includes(model.jobType)) {
       const hess = model.jobType === 'composite' ? freqCost({ ...model, raman: false }, atoms.length, c, grad) : 0;
@@ -677,7 +683,7 @@
       o.maxcycles = clampInt(model.maxcycles, 1, 2000, 200);
     }
     if (type === 'sp' && model.forces) o.forces = true;
-    if (type === 'freq' || type === 'composite') {
+    if (type === 'freq' || type === 'composite' || type === 'vpt2') {
       o.temperature = clampNum(model.temperature, 1, 10000, 298.15);
       o.pressure = clampNum(model.pressure, 1e-6, 1e6, 1);
       if (model.qrrho) {
@@ -685,15 +691,15 @@
         o.qrrho_freq0 = clampNum(model.freq0, 1, 1000, 100);
         if (model.qrrhoEnthalpy) o.qrrho_enthalpy = true;
       }
-      o.freq_scale = clampNum(model.freqScale, 0.5, 1.5, 1);
-      if (model.zpeScale != null && model.zpeScale !== '') o.zpe_scale = clampNum(model.zpeScale, 0.5, 1.5, o.freq_scale);
+      if (type !== 'vpt2') o.freq_scale = clampNum(model.freqScale, 0.5, 1.5, 1); // anharmonik sonuç ölçeklenmez
+      if (type !== 'vpt2' && model.zpeScale != null && model.zpeScale !== '') o.zpe_scale = clampNum(model.zpeScale, 0.5, 1.5, o.freq_scale);
       if (model.symmetryNumber != null && model.symmetryNumber !== '') o.symmetry_number = clampInt(Number(model.symmetryNumber), 1, 120, 1);
       if (type === 'freq' && model.raman && isAb(model.method)) o.raman = true;
-      if (type === 'freq' && model.hessian && model.hessian !== 'auto') o.hessian = model.hessian;
-      if (type === 'freq' && mol) {
-        const iso = parseIsotopes(model.isotopes, mol.atoms.map((a) => a[0]));
-        if (!iso.errors.length && Object.keys(iso.map).length) o.isotopes = Object.fromEntries(Object.entries(iso.map).map(([k, v]) => [String(k), v]));
-      }
+      if (type !== 'composite' && model.hessian && model.hessian !== 'auto') o.hessian = model.hessian;
+    }
+    if (['freq', 'vpt2', 'vibronic'].includes(type) && mol) {
+      const iso = parseIsotopes(model.isotopes, mol.atoms.map((a) => a[0]));
+      if (!iso.errors.length && Object.keys(iso.map).length) o.isotopes = Object.fromEntries(Object.entries(iso.map).map(([k, v]) => [String(k), v]));
     }
     if (family(model.method) === 'tb') o.etemp = clampNum(model.etemp, 0, 50000, 300);
     if (type === 'polar') {
@@ -721,6 +727,7 @@
     Object.assign(o, X().stepOptions(model, type, mol));
     Object.assign(o, MG().stepOptions(model, type));
     Object.assign(o, CF().stepOptions(model, type));
+    Object.assign(o, AN().stepOptions(model, type));
     Object.assign(o, CR().stepOptions(model, type, mol));
     Object.assign(o, LY().stepOptions(model));
     return o;
@@ -801,7 +808,7 @@
   const SETUP_KEYS = ['jobType', 'method', 'xc', 'disp', 'basis', 'ref', 'convergence', 'maxcycles', 'scf', 'grid', 'df', 'guess', 'etemp', 'forces',
     'solvent', 'temperature', 'pressure', 'qrrho', 'qrrhoEnthalpy', 'freq0', 'raman', 'freqScale', 'zpeScale', 'symmetryNumber', 'hessian',
     'props', 'cubes', 'cubeGrid', 'espDipole', 'field', 'polarBeta', 'polarGamma', 'polarWaves', 'stableExternal', 'stableFollow',
-    ...P().SETUP_KEYS, ...X().SETUP_KEYS.filter((k) => !X().STRUCTURE_KEYS.includes(k)), ...MG().SETUP_KEYS, ...CF().SETUP_KEYS, ...CR().SETUP_KEYS, ...LY().SETUP_KEYS, ...PB().SETUP_KEYS];
+    ...P().SETUP_KEYS, ...X().SETUP_KEYS.filter((k) => !X().STRUCTURE_KEYS.includes(k)), ...MG().SETUP_KEYS, ...AN().SETUP_KEYS, ...CF().SETUP_KEYS, ...CR().SETUP_KEYS, ...LY().SETUP_KEYS, ...PB().SETUP_KEYS];
   const OBJ_KEYS = new Set(['scf', 'solvent']);
 
   /** Şablona yazılacak alanlar (yük, çokluk ve molekül şablona girmez). */
@@ -888,6 +895,7 @@
     X().sanitize(s, setup);
     MG().sanitize(s, setup);
     CF().sanitize(s, setup);
+    AN().sanitize(s, setup);
     CR().sanitize(s, setup);
     LY().sanitize(s, setup);
     PB().sanitize(s, setup);

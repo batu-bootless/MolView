@@ -52,6 +52,9 @@
     return Math.max(0, Math.min(8, -Math.floor(Math.log10(step) + 1e-9)));
   }
 
+  /** Tuvale ve SVG'ye yazılan metin (eksen adı, seri adı) sayfadaki gibi çevrilmez; burada çevrilir. */
+  const tr = (s) => (s && M3D.I18N && M3D.I18N.t ? M3D.I18N.t(s) : s);
+
   /** Dil biçimli sayı (tr: virgül, en: nokta); −0 yazılmaz. */
   function fmtNum(v, dec) {
     if (!Number.isFinite(v)) return '—';
@@ -122,7 +125,7 @@
       if (named.length < 2) return [];
       let x = PAD.l + 8; let row = 0;
       return named.map(({ s, k }) => {
-        const len = 20 + s.name.length * 6.5;
+        const len = 20 + tr(s.name).length * 6.5;
         if (x > PAD.l + 8 && x + len > w - PAD.r) { x = PAD.l + 8; row++; }
         const q = { k, s, x, row };
         x += len + 10;
@@ -214,8 +217,8 @@
       }
       cmds.push({ t: 'line', x1: PAD.l, y1: PAD.t + L.ph, x2: PAD.l + L.pw, y2: PAD.t + L.ph, c: c.muted, w: 1 });
       cmds.push({ t: 'line', x1: PAD.l, y1: PAD.t, x2: PAD.l, y2: PAD.t + L.ph, c: c.muted, w: 1 });
-      if (o.xLabel) cmds.push({ t: 'text', x: PAD.l + L.pw / 2, y: L.h - 4, s: o.xLabel, c: c.text, a: 'middle', b: 'bottom' });
-      if (o.yLabel) cmds.push({ t: 'text', x: 12, y: PAD.t + L.ph / 2, s: o.yLabel, c: c.text, a: 'middle', b: 'top', rot: -90 });
+      if (o.xLabel) cmds.push({ t: 'text', x: PAD.l + L.pw / 2, y: L.h - 4, s: tr(o.xLabel), c: c.text, a: 'middle', b: 'bottom' });
+      if (o.yLabel) cmds.push({ t: 'text', x: 12, y: PAD.t + L.ph / 2, s: tr(o.yLabel), c: c.text, a: 'middle', b: 'top', rot: -90 });
       // Seriler (çizim alanına kırpılır)
       cmds.push({ t: 'clip', x: PAD.l, y: PAD.t - 6, w: L.pw, h: L.ph + 6 });
       const base = o.yLog ? yt.lo : Math.max(yt.lo, Math.min(yt.hi, 0));
@@ -265,9 +268,9 @@
       for (const { k, s, x, row } of legend(L.w)) {
         const y = PAD.t + 9 + 15 * row;
         cmds.push({ t: 'line', x1: x, y1: y, x2: x + 16, y2: y, c: c.series(k, s), w: 2, dash: s.dash || null });
-        cmds.push({ t: 'text', x: x + 20, y, s: s.name, c: c.text, a: 'start', b: 'middle' });
+        cmds.push({ t: 'text', x: x + 20, y, s: tr(s.name), c: c.text, a: 'start', b: 'middle' });
       }
-      if (L.empty && o.emptyText) cmds.push({ t: 'text', x: PAD.l + L.pw / 2, y: PAD.t + L.ph / 2, s: o.emptyText, c: c.muted, a: 'middle', b: 'middle' });
+      if (L.empty && o.emptyText) cmds.push({ t: 'text', x: PAD.l + L.pw / 2, y: PAD.t + L.ph / 2, s: tr(o.emptyText), c: c.muted, a: 'middle', b: 'middle' });
       return cmds;
     }
 

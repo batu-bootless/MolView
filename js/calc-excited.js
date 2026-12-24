@@ -325,7 +325,7 @@
       try {
         const sp = SP().parseSpectrum(await f.text(), f.name);
         let x = Array.from(sp.x);
-        const xu = sp.xUnit || 'nm';
+        const xu = !sp.xUnit || sp.xGuessed ? SP().guessUnit(sp.x) : sp.xUnit;
         if (xu !== 'eV') x = x.map((v) => SP().convertX(v, xu, 'eV'));
         ts.exp = { name: sp.title || f.name, x, y: Array.from(SP().normalizeMax(sp.y)) };
         draw();

@@ -153,18 +153,11 @@ class PySCFEngine(Engine):
             mf.grids = g
 
     def _auxbasis(self, pmol):
-        """Yoğunluk uydurma yardımcı seti; None: motorun kendi seçimi (elemente göre düzgün katlı üsler).
-
-        Hayalet atomlarda çekirdek yükü 0 olduğundan motor yalnız s fonksiyonu üretir; parçanın enerjisi bütün
-        sisteminkiyle karşılaştırılabilsin diye hayalet atom, elementinin yardımcı setini alır."""
-        if not self.ghosts:
-            return None
-        from pyscf import gto
-        from pyscf.df import addons
-        real = gto.M(atom=[[s, (0.0, 0.0, 3.0 * i)] for i, s in enumerate(sorted(set(self.mol.symbols)))], basis=self.basis,
-                     ecp=self.ecp or {}, spin=None, verbose=0, cart=pmol.cart)
-        aux = addons.aug_etb(real)
-        return {**aux, **{'GHOST-' + s: b for s, b in aux.items()}}
+        """Yoğunluk uydurma yardımcı seti (auxset). Hayalet atom, elementinin setini alır: parçanın enerjisi bütün
+        sisteminkiyle aynı uydurmayla hesaplansın."""
+        from .. import auxset
+        aux = auxset.make(self.mol.symbols, self.basis, self.ecp, relativistic=self.level.get('rel') == 'x2c')
+        return {**aux, **{'GHOST-' + s: b for s, b in aux.items()}} if self.ghosts else aux
 
     def _attach_solvent(self, mf):
         sv = self.solv

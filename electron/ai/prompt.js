@@ -198,7 +198,7 @@ const TOOLS = [
     params: {
       type: 'object',
       properties: {
-        is_turu: S('tek nokta, iyileştirme, iyileştirme + frekans, frekans, kutuplanabilirlik, kararlılık, CASSCF, iyonlaşma, bileşik enerji, etkileşim enerjisi ya da kırık simetri; değiştirme yoksa boş'),
+        is_turu: S('tek nokta, iyileştirme, iyileştirme + frekans, frekans, kutuplanabilirlik, kararlılık, CASSCF, iyonlaşma, bileşik enerji, etkileşim enerjisi, kırık simetri, anharmonik titreşim ya da vibronik spektrum; değiştirme yoksa boş'),
         yontem: S('GFN-FF, GFN2, GFN1, PM7, PM6, AM1, PM3, RM1, HF ya da DFT; boş bırakılabilir'),
         fonksiyonel: S('DFT fonksiyoneli (ör. B3LYP, PBE0, ωB97X-D, M06-2X); yoksa boş'),
         temel_set: S('Temel set (ör. def2-SVP, def2-TZVP, 6-31G(d), cc-pVDZ); yoksa boş'),

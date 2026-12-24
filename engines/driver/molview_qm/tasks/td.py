@@ -20,7 +20,7 @@ F = ½(Eᵢ+Eⱼ) + σ ΔE²/(ΔE+α), σ = 3.5, α = 0.02 Eh.
 """
 import numpy as np
 
-from .. import engines, optimizer, progress
+from .. import engines, optimizer, pool, progress
 from ..errors import QMError
 from ..job import task
 from ..level import AB_INITIO
@@ -455,6 +455,46 @@ class ExcitedEngine:
 
     def close(self):
         self.base.close()
+
+
+class StateEngine(ExcitedEngine):
+    """Tek durumun enerji, gradyan ve taban–durum geçiş dipolü; durum, ilk hesaplanan geometridekiyle (sabit başvuru)
+    eşleştirilir, dipolün işareti de ona göre seçilir. Sayısal türevlerde ve süreç havuzunda kullanılır."""
+
+    def __init__(self, base, method, kind, root, nstates):
+        super().__init__(base, method, kind, root, nstates)
+        self.ref = None
+        self.ctx, self.level, self.mol, self.solvent, self.options = base.ctx, base.level, base.mol, None, base.options
+
+    def _track(self, td, mf, want):
+        self._tprev = self.ref if self.ref is not None else self._tden(td, want - 1, mf)
+        with progress.muted():
+            root = super()._track(td, mf, want)
+        if self.ref is None:
+            self.ref = self._tprev
+        s = mf.get_ovlp()
+        self.sign = -1.0 if float(((s @ self.ref @ s) * self._tden(td, root - 1, mf)).sum()) < 0 else 1.0
+        return root
+
+    def dipole_au(self):
+        """Geçiş dipolü (a.b.), başvurudaki işaretle."""
+        return self.sign * np.asarray(self.last['td'].transition_dipole(), float).reshape(-1, 3)[self.root - 1]
+
+    @property
+    def mf(self):
+        return self.base.mf
+
+    def describe(self):
+        d = pool.describe(self.base)
+        if d is None or self.ref is None:
+            return None
+        return dict(d, state={'method': self.method, 'kind': self.kind, 'root': self.root, 'nstates': self.nstates, 'ref': self.ref.tolist()})
+
+    @classmethod
+    def restore(cls, base, d):
+        e = cls(base, d['method'], d['kind'], d['root'], d['nstates'])
+        e.ref = np.array(d['ref'])
+        return e
 
 
 def _grad_level(level):

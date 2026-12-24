@@ -10,6 +10,7 @@ import os
 import shutil
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 
@@ -31,6 +32,10 @@ class _Worker:
         self.dir = ctx.path(f'pool.tmp/{k}')
         os.makedirs(self.dir, exist_ok=True)
         env = dict(os.environ, OMP_NUM_THREADS=str(threads), PYSCF_MAX_MEMORY=str(mem_mb))
+        # Kapatılan işçinin geçici dosyaları iş klasöründe kalmasın
+        base = env.get('PYSCF_TMPDIR')
+        self.tmp = tempfile.mkdtemp(prefix='molview-', dir=base) if base and os.path.isdir(base) and base != ctx.workdir else self.dir
+        env['PYSCF_TMPDIR'] = self.tmp
         for v in ('OPENBLAS_NUM_THREADS', 'MKL_NUM_THREADS', 'VECLIB_MAXIMUM_THREADS'):
             env[v] = '1'
         kw = {'creationflags': subprocess.CREATE_NO_WINDOW} if os.name == 'nt' else {}
@@ -64,6 +69,8 @@ class _Worker:
                 f()
             except (OSError, ValueError, subprocess.TimeoutExpired):
                 pass
+        if self.tmp != self.dir:
+            shutil.rmtree(self.tmp, ignore_errors=True)
 
 
 class Pool:
@@ -146,6 +153,8 @@ def size(ctx, mol, level, count, heavy=False):
 
 def describe(engine):
     """Motoru işçide yeniden kuracak tanım; kurulamayacak motorlarda (sarmalayıcı, parça) None."""
+    if hasattr(engine, 'describe'):
+        return engine.describe()
     if not getattr(engine, 'portable', False) or getattr(engine, 'ghosts', None):
         return None
     level = dict(engine.level)
@@ -222,14 +231,14 @@ def fan(ctx, mol, level, cmds, local, on_done=None, heavy=False, big=100):
     return out
 
 
-def gradients(engine, points, dipole=False, on_done=None):
-    """[(E, gradyan, dipol ya da None)] — ilk nokta ölçü alınır, kalanı kazançlıysa havuza dağıtılır."""
+def gradients(engine, points, dipole=False, on_done=None, grad=True):
+    """[(E, gradyan (grad=False: None), dipol ya da None)] — ilk nokta ölçü alınır, kalanı kazançlıysa havuza dağıtılır."""
     out = [None] * len(points)
 
     def one(k):
-        e, g = engine.energy_gradient(points[k], need_grad=True)
+        e, g = engine.energy_gradient(points[k], need_grad=grad)
         mu = engine.dipole_au() if dipole else None
-        out[k] = (float(e), np.asarray(g, dtype=float).reshape(-1, 3), None if mu is None else np.asarray(mu, dtype=float))
+        out[k] = (float(e), None if g is None else np.asarray(g, dtype=float).reshape(-1, 3), None if mu is None else np.asarray(mu, dtype=float))
         if on_done:
             on_done()
     t = time.time()
@@ -242,11 +251,11 @@ def gradients(engine, points, dipole=False, on_done=None):
         def done(k, r):
             if isinstance(r, QMError):
                 return
-            out[k + 2] = (r['E'], np.array(r['g'], dtype=float), None if r.get('mu') is None else np.array(r['mu'], dtype=float))
+            out[k + 2] = (r['E'], None if r['g'] is None else np.array(r['g'], dtype=float), None if r.get('mu') is None else np.array(r['mu'], dtype=float))
             if on_done:
                 on_done()
         try:
-            pool.map([{'cmd': 'grad', 'x': np.asarray(p).tolist(), 'mu': dipole} for p in points[2:]], done)
+            pool.map([{'cmd': 'grad', 'x': np.asarray(p).tolist(), 'mu': dipole, 'grad': grad} for p in points[2:]], done)
         except Broken:
             pass
         finally:
@@ -287,6 +296,9 @@ def worker_main():
             level = dict(init['level'], guess='auto') if init.get('chk') else init['level']
             opts = dict(init.get('options') or {}, properties=[], cubes=None, chk_name=f'chk{len(engs)}.h5')
             engs[tag] = engines.make(ctx, level, Molecule.from_job(init['molecule']), init.get('solvent'), opts)
+            if init.get('state'):
+                from .tasks.td import StateEngine
+                engs[tag] = StateEngine.restore(engs[tag], init['state'])
         return engs[tag]
 
     def run(m):
@@ -297,6 +309,10 @@ def worker_main():
             if m.get('tag') is not None and hasattr(eng, 'slim'):
                 eng.slim()
             return {'E': float(e), 'g': None if g is None else np.asarray(g).reshape(-1, 3).tolist(), 'mu': None if mu is None else np.asarray(mu).tolist()}
+        if m['cmd'] == 'hess':
+            from .tasks.vpt2 import hessian_at
+            h, apt = hessian_at(engine(None), np.array(m['x'], dtype=float), m['analytic'])
+            return {'h': h.tolist(), 'apt': None if apt is None else apt.tolist()}
         if m['cmd'] == 'opt':
             from . import engines, optimizer
             mol = Molecule.from_job(m['molecule'])

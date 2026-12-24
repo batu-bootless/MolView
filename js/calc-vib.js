@@ -26,12 +26,12 @@
 
   /* ---------- Saf veri işlevleri ---------- */
 
-  /** Son başarılı frekans adımı (bileşik enerji adımı da frekans ve termokimya taşır). */
+  /** Son başarılı frekans adımı (bileşik enerji, anharmonik ve vibronik adımlar da frekans ve termokimya taşır). */
   function freqStep(result) {
     const steps = (result && result.steps) || [];
     for (let i = steps.length - 1; i >= 0; i--) {
       const s = steps[i];
-      if (s && (s.type === 'freq' || s.type === 'composite') && s.ok !== false && Array.isArray(s.freqs_cm)) return s;
+      if (s && ['freq', 'composite', 'vpt2', 'vibronic'].includes(s.type) && s.ok !== false && Array.isArray(s.freqs_cm)) return s;
     }
     return null;
   }

@@ -15,6 +15,7 @@
   const PA = () => M3D.CalcPaths || (typeof require === 'function' ? require('./calc-paths.js') : null);
   const XE = () => M3D.CalcExcited || (typeof require === 'function' ? require('./calc-excited.js') : null);
 
+  const AN = () => M3D.CalcAnharm || (typeof require === 'function' ? require('./calc-anharm.js') : null);
   const MG = () => M3D.CalcMagnetic || (typeof require === 'function' ? require('./calc-magnetic.js') : null);
   const CR = () => M3D.CalcCorr || (typeof require === 'function' ? require('./calc-corr.js') : null);
   const LY = () => M3D.CalcLayers || (typeof require === 'function' ? require('./calc-layers.js') : null);
@@ -30,13 +31,13 @@
     cancelled: { label: 'İptal edildi', cls: 'muted' },
     interrupted: { label: 'Yarıda kaldı', cls: 'warn' },
   };
-  const JOB_LABEL = { pbc: 'Kristal (bant yapısı, DOS)', sp: 'Tek nokta enerji', opt: 'Geometri iyileştirme', optfreq: 'İyileştirme + frekans', freq: 'Frekans', polar: 'Kutuplanabilirlik', stable: 'Kararlılık analizi', scan: 'Tarama', ts: 'Geçiş durumu', neb: 'İki uçtan geçiş durumu', irc: 'Tepkime yolu (IRC)', md: 'Moleküler dinamik', td: 'Uyarılmış durumlar', nmr: 'NMR', epr: 'EPR', conformers: 'Konformer araması', ipea: 'İyonlaşma ve elektron ilgisi', casscf: 'CASSCF / NEVPT2', composite: 'Bileşik enerji (CBS)', bsse: 'Etkileşim enerjisi (BSSE)', bs: 'Kırık simetri (J)' };
+  const JOB_LABEL = { vpt2: 'Anharmonik titreşim', vibronic: 'Vibronik spektrum', pbc: 'Kristal (bant yapısı, DOS)', sp: 'Tek nokta enerji', opt: 'Geometri iyileştirme', optfreq: 'İyileştirme + frekans', freq: 'Frekans', polar: 'Kutuplanabilirlik', stable: 'Kararlılık analizi', scan: 'Tarama', ts: 'Geçiş durumu', neb: 'İki uçtan geçiş durumu', irc: 'Tepkime yolu (IRC)', md: 'Moleküler dinamik', td: 'Uyarılmış durumlar', nmr: 'NMR', epr: 'EPR', conformers: 'Konformer araması', ipea: 'İyonlaşma ve elektron ilgisi', casscf: 'CASSCF / NEVPT2', composite: 'Bileşik enerji (CBS)', bsse: 'Etkileşim enerjisi (BSSE)', bs: 'Kırık simetri (J)' };
   // Önceden biçimlenmiş metinler (<pre>) sözlükle çevrilmez: dil burada seçilir
   const T = (tr, en) => (M3D.I18N && M3D.I18N.lang === 'en' ? en : tr);
-  const JOB_LABEL_EN = { pbc: 'Crystal (band structure, DOS)', sp: 'Single-point energy', opt: 'Geometry optimization', optfreq: 'Optimization + frequencies', freq: 'Frequencies', polar: 'Polarizability', stable: 'Stability analysis', scan: 'Scan', ts: 'Transition state', neb: 'Two-ended transition state', irc: 'Reaction path (IRC)', md: 'Molecular dynamics', td: 'Excited states', nmr: 'NMR', epr: 'EPR', conformers: 'Conformer search', ipea: 'Ionization and electron affinity', casscf: 'CASSCF / NEVPT2', composite: 'Composite energy (CBS)', bsse: 'Interaction energy (BSSE)', bs: 'Broken symmetry (J)' };
+  const JOB_LABEL_EN = { vpt2: 'Anharmonic vibrations', vibronic: 'Vibronic spectrum', pbc: 'Crystal (band structure, DOS)', sp: 'Single-point energy', opt: 'Geometry optimization', optfreq: 'Optimization + frequencies', freq: 'Frequencies', polar: 'Polarizability', stable: 'Stability analysis', scan: 'Scan', ts: 'Transition state', neb: 'Two-ended transition state', irc: 'Reaction path (IRC)', md: 'Molecular dynamics', td: 'Excited states', nmr: 'NMR', epr: 'EPR', conformers: 'Conformer search', ipea: 'Ionization and electron affinity', casscf: 'CASSCF / NEVPT2', composite: 'Composite energy (CBS)', bsse: 'Interaction energy (BSSE)', bs: 'Broken symmetry (J)' };
   // İçe aktarılan ve harici hesaplarda adım türleri "+" ile birleşir (ör. opt+freq)
-  const STEP_LABEL = { pbc: 'Kristal', sp: 'Tek nokta', opt: 'İyileştirme', freq: 'Frekans', td: 'Uyarılmış durumlar', nmr: 'NMR', epr: 'EPR', conformers: 'Konformer araması', ipea: 'İyonlaşma', casscf: 'CASSCF', composite: 'Bileşik enerji', bsse: 'Etkileşim enerjisi', bs: 'Kırık simetri', scan: 'Tarama', irc: 'Tepkime yolu', ts: 'Geçiş durumu', neb: 'Bant', md: 'Dinamik', polar: 'Kutuplanabilirlik', stable: 'Kararlılık', external: 'Harici program', cubes: 'Hacim verisi' };
-  const STEP_LABEL_EN = { pbc: 'Crystal', sp: 'Single point', opt: 'Optimization', freq: 'Frequencies', td: 'Excited states', nmr: 'NMR', epr: 'EPR', conformers: 'Conformer search', ipea: 'Ionization', casscf: 'CASSCF', composite: 'Composite energy', bsse: 'Interaction energy', bs: 'Broken symmetry', scan: 'Scan', irc: 'Reaction path', ts: 'Transition state', neb: 'Band', md: 'Dynamics', polar: 'Polarizability', stable: 'Stability', external: 'External program', cubes: 'Volume data' };
+  const STEP_LABEL = { vpt2: 'Anharmonik', vibronic: 'Vibronik', pbc: 'Kristal', sp: 'Tek nokta', opt: 'İyileştirme', freq: 'Frekans', td: 'Uyarılmış durumlar', nmr: 'NMR', epr: 'EPR', conformers: 'Konformer araması', ipea: 'İyonlaşma', casscf: 'CASSCF', composite: 'Bileşik enerji', bsse: 'Etkileşim enerjisi', bs: 'Kırık simetri', scan: 'Tarama', irc: 'Tepkime yolu', ts: 'Geçiş durumu', neb: 'Bant', md: 'Dinamik', polar: 'Kutuplanabilirlik', stable: 'Kararlılık', external: 'Harici program', cubes: 'Hacim verisi' };
+  const STEP_LABEL_EN = { vpt2: 'Anharmonic', vibronic: 'Vibronic', pbc: 'Crystal', sp: 'Single point', opt: 'Optimization', freq: 'Frequencies', td: 'Excited states', nmr: 'NMR', epr: 'EPR', conformers: 'Conformer search', ipea: 'Ionization', casscf: 'CASSCF', composite: 'Composite energy', bsse: 'Interaction energy', bs: 'Broken symmetry', scan: 'Scan', irc: 'Reaction path', ts: 'Transition state', neb: 'Band', md: 'Dynamics', polar: 'Polarizability', stable: 'Stability', external: 'External program', cubes: 'Volume data' };
   const isEn = () => !!(M3D.I18N && M3D.I18N.lang === 'en');
   /** İş türü etiketi; birleşik türler ("opt+freq") adım adlarından kurulur. */
   const jobLabel = (jt) => {
@@ -78,7 +79,7 @@
 
   /** Belirli türdeki son adım. */
   /** Frekans ve termokimya taşıyan son adım (frekans ya da bileşik enerji). */
-  const freqStep = (result) => stepOf(result, 'freq') || stepOf(result, 'composite');
+  const freqStep = (result) => stepOf(result, 'freq') || stepOf(result, 'composite') || stepOf(result, 'vpt2') || stepOf(result, 'vibronic');
   function stepOf(result, type) {
     const steps = (result && result.steps) || [];
     for (let i = steps.length - 1; i >= 0; i--) if (steps[i] && steps[i].type === type) return steps[i];
@@ -385,6 +386,8 @@
       { key: 'td', label: 'Uyarılmış durumlar' },
       { key: 'mag', label: 'NMR ve EPR' },
       { key: 'conf', label: 'Konformerler' },
+      { key: 'anharm', label: 'Anharmonik' },
+      { key: 'vibronic', label: 'Vibronik' },
       { key: 'vib', label: 'Titreşimler' },
       { key: 'thermo', label: 'Termokimya' },
       { key: 'log', label: 'Günlük' },
@@ -424,6 +427,8 @@
       if (t.key === 'path') return !!pathData();
       if (t.key === 'td') return !!tdData();
       if (t.key === 'mag') return !!magData();
+      if (t.key === 'anharm') return !!(rec && AN() && AN().extractAnharm(rec));
+      if (t.key === 'vibronic') return !!(rec && AN() && AN().extractVibronic(rec));
       if (t.key === 'conf') return !!confData();
       if (t.key === 'corr') return !!corrData();
       if (t.key === 'pbc') return !!(rec && PB() && PB().extract(rec));
@@ -584,6 +589,12 @@
       if (xb) {
         box.append(h('p', { class: 'calc-note calc-td-sum' }, h('b', { text: 'Elektronik yapı: ' }), h('span', { text: PB().summaryLine(xb) }), ' ',
           h('button', { type: 'button', class: 'btn ghost small', text: 'Bantlara git', onclick: () => { tab = 'pbc'; render(); } })));
+      }
+      const an = AN() && AN().summaryLine(rec);
+      if (an) {
+        const which = AN().extractAnharm(rec) ? 'anharm' : 'vibronic';
+        box.append(h('p', { class: 'calc-note calc-td-sum' }, h('b', { text: which === 'anharm' ? 'Anharmonik titreşim: ' : 'Vibronik spektrum: ' }), an, ' ',
+          h('button', { type: 'button', class: 'btn ghost small', text: 'Ayrıntılara git', onclick: () => { tab = which; render(); } })));
       }
       const xm = magData();
       if (xm) {
@@ -899,6 +910,18 @@
       return box;
     }
 
+    function renderAnTab(kind) {
+      const box = h('div', { class: `calc-td-tab calc-mag-tab calc-${kind}-tab` });
+      const ev = vibEnv();
+      const env = {
+        ...ev, data: kind === 'anharm' ? AN().extractAnharm(rec) : AN().extractVibronic(rec),
+        loadFdModes: ev.loadModes ? async () => { const fd = ev.fd; if (fd && !fd.modes) fd.modes = V().normModes(await ev.loadModes(), fd.n); return fd && fd.modes; } : null,
+        readText: ctx.qm ? (name) => ctx.qm.readFile(rec.state.id, name, { maxBytes: 200 * 1024 * 1024 }) : null,
+      };
+      if (kind === 'anharm') AN().renderAnharm(box, env);
+      else AN().renderVibronic(box, env);
+      return box;
+    }
     function renderVibTab() {
       const box = h('div', { class: 'calc-vib-tab' });
       V().renderVib(box, vibEnv());
@@ -910,13 +933,14 @@
       return box;
     }
 
+    const VIB_TABS = new Set(['vib', 'anharm', 'vibronic']); // titreşim oynatan sekmeler
     let lastTab = null;
     function render() {
       renderHead();
       renderTabs();
       for (const p of extraPlots) { try { p.destroy(); } catch { /* çizilmemiş */ } }
       extraPlots = [];
-      if (lastTab === 'vib' && tab !== 'vib' && ctx.vib) ctx.vib.stop();
+      if (VIB_TABS.has(lastTab) && lastTab !== tab && ctx.vib) ctx.vib.stop();
       lastTab = tab;
       body.textContent = '';
       if (!rec) { body.append(empty); return; }
@@ -931,6 +955,7 @@
       else if (tab === 'pbc') { const box = h('div', { class: 'calc-td-tab calc-mag-tab calc-pbc-tab' }); body.append(box); PB().render(box, { ...elecEnv(), addPlot: (p) => { if (!extraPlots.includes(p)) extraPlots.push(p); } }, PB().extract(rec)); }
       else if (tab === 'corr') body.append(renderCorrTab());
       else if (tab === 'vib') body.append(renderVibTab());
+      else if (tab === 'anharm' || tab === 'vibronic') body.append(renderAnTab(tab));
       else if (tab === 'thermo') body.append(renderThermoTab());
       else if (tab === 'log') { body.append(renderLog()); loadLog(false); }
       syncLogTimer();

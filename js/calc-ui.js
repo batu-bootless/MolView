@@ -17,6 +17,7 @@
   const PA = () => M3D.CalcPaths;
   const XE = () => M3D.CalcExcited;
   const MG = () => M3D.CalcMagnetic;
+  const AN = () => M3D.CalcAnharm;
   const CF = () => M3D.CalcConformers;
   const CR = () => M3D.CalcCorr;
   const LY = () => M3D.CalcLayers;
@@ -145,8 +146,8 @@
       h('div', { class: 'calc-grid2' },
         field('Sıcaklık (K)', tempIn, { title: 'Termokimyanın hesaplandığı sıcaklık' }),
         field('Basınç (atm)', presIn, { title: 'Öteleme entropisinde kullanılan basınç' }),
-        field('Frekans ölçeği', fscaleIn, { title: 'Harmonik frekansları deneyle karşılaştırmak için çarpan (1 = ölçeksiz)' }),
-        field('ZPE ölçeği', zscaleIn, { title: 'Boş bırakılırsa frekans ölçeği kullanılır' }),
+        field('Frekans ölçeği', fscaleIn, { show: 'fscale', title: 'Harmonik frekansları deneyle karşılaştırmak için çarpan (1 = ölçeksiz)' }),
+        field('ZPE ölçeği', zscaleIn, { show: 'fscale', title: 'Boş bırakılırsa frekans ölçeği kullanılır' }),
         h('div', { class: 'calc-field wide', 'data-show': 'fscale-hint' }, fscaleHint),
         field('Simetri sayısı', symIn, { title: 'Dönme simetri sayısı σ; boş bırakılırsa nokta grubundan bulunur' }),
         field('Hessian', hessSel, { show: 'freq-step', title: 'Analitik ikinci türevler (HF/DFT) ya da gradyanların sonlu farkı' }),
@@ -219,6 +220,8 @@
     const tdUI = XE().buildSetup({ h, opt, model: () => model, changed: () => changed() });
     // NMR ve EPR
     const magUI = MG().buildSetup({ h, opt, model: () => model, changed: () => changed() });
+    // Anharmonik titreşim ve vibronik spektrum
+    const anUI = AN().buildSetup({ h, opt, model: () => model, changed: () => changed() });
     const confUI = CF().buildSetup({ h, opt, model: () => model, mol: () => mol, changed: () => changed() });
     // Yüksek doğruluk: temel set araçları, donmuş çekirdek, X2C, aktif uzay, parçalar, bileşik enerji
     const corrUI = CR().buildSetup({
@@ -298,6 +301,7 @@
       pathsBox,
       tdUI.el,
       ...magUI.els,
+      ...anUI.els,
       ...confUI.els,
       ...corrUI.jobEls,
       h('div', { class: 'calc-stack', 'data-show': 'mol' }, layUI.ptEl),
@@ -406,11 +410,13 @@
       dispSel.value = model.disp || 'none';
     }
 
+    // Ad ile açıklama tek metin düğümünde birleşir; çeviri parça parça yapılır
+    const tr = (s) => (M3D.I18N && M3D.I18N.t ? M3D.I18N.t(s) : s);
     function fillTemplates() {
       const cur = tplSel.value;
       tplSel.textContent = '';
       tplSel.append(opt('', '— Şablon seçin —'));
-      tplSel.append(h('optgroup', { label: 'Hazır şablonlar' }, D().TEMPLATES.map((t) => opt(t.id, `${t.name} · ${t.desc}`))));
+      tplSel.append(h('optgroup', { label: 'Hazır şablonlar' }, D().TEMPLATES.map((t) => opt(t.id, `${tr(t.name)} · ${tr(t.desc)}`))));
       if (userTemplates.length) tplSel.append(h('optgroup', { label: 'Şablonlarım' }, userTemplates.map((t) => opt(t.id, `${t.name} · ${S().templateDesc(t.setup)}`))));
       tplSel.value = [...tplSel.options].some((o) => o.value === cur) ? cur : '';
       tplDel.hidden = !tplSel.value.startsWith('u-');
@@ -425,6 +431,7 @@
       const custom = model.method === 'dft' && !D().FUNCTIONAL[xc];
       const fq = S().hasThermo(model.jobType);
       const fqStep = S().hasFreq(model.jobType);
+      const an = model.jobType === 'vpt2';
       const sv = model.solvent || { model: 'none' };
       const sm = D().SOLVENT_MODEL[sv.model] || {};
       const hint = fq ? D().freqScaleFor(model) : null;
@@ -432,10 +439,10 @@
       const lay = LY().on(model) || pbc;
       const show = {
         pbc, mol: !pbc, solv: !lay, ab, basis, props: ab && !pbc && !CR().NO_PROPS.includes(model.jobType), dft: model.method === 'dft', tb: fam === 'tb', opt: S().hasOpt(model.jobType) || (pbc && model.pbcRelax === 'atoms') || (model.jobType === 'casscf' && model.casOpt) || (model.jobType === 'bsse' && (model.bsseOpt || model.bsseRelax)) || (model.jobType === 'composite' && model.cbsOpt !== false) || ['ts', 'neb'].includes(model.jobType) || (model.jobType === 'scan' && model.scanMode !== 'rigid') || (model.jobType === 'td' && ['opt', 'meci'].includes(model.tdTarget)), sp: model.jobType === 'sp', 'xc-custom': custom,
-        freq: fq, 'freq-step': fqStep, 'freq-ab': fqStep && ab, qrrho: fq && !!model.qrrho,
+        freq: fq, 'freq-step': fqStep || an, fscale: !an, 'freq-ab': fqStep && ab, qrrho: fq && !!model.qrrho,
         'solv-list': !lay && !!sm.list, 'solv-eps': !lay && !!sm.customEps && sv.eps != null,
-        'fscale-hint': !!hint && (Number(model.freqScale) !== hint.freq || Number(model.zpeScale ?? model.freqScale) !== hint.zpe),
-        polar: model.jobType === 'polar', stable: model.jobType === 'stable', td: model.jobType === 'td', nmr: model.jobType === 'nmr', epr: model.jobType === 'epr', conformers: model.jobType === 'conformers', cubes: ab && !!model.cubes,
+        'fscale-hint': !an && !!hint && (Number(model.freqScale) !== hint.freq || Number(model.zpeScale ?? model.freqScale) !== hint.zpe),
+        polar: model.jobType === 'polar', stable: model.jobType === 'stable', td: model.jobType === 'td', vpt2: an, vibronic: model.jobType === 'vibronic', nmr: model.jobType === 'nmr', epr: model.jobType === 'epr', conformers: model.jobType === 'conformers', cubes: ab && !!model.cubes,
         'esp-props': ab && Array.isArray(model.props) && model.props.some((k) => k === 'mk' || k === 'chelpg' || k === 'resp'),
       };
       for (const n of form.querySelectorAll('[data-show]')) n.hidden = !show[n.dataset.show];
@@ -499,6 +506,7 @@
       pathsUI.sync();
       tdUI.sync();
       magUI.sync();
+      anUI.sync();
       confUI.sync();
       corrUI.sync();
       layUI.sync();
@@ -1570,7 +1578,7 @@
     }
 
     function isotopesOfJob(job) {
-      const fs = (job.steps || []).find((x) => x.type === 'freq');
+      const fs = (job.steps || []).find((x) => ['freq', 'vpt2', 'vibronic'].includes(x.type));
       const iso = fs && fs.options && fs.options.isotopes;
       return iso ? S().isotopesText(Object.fromEntries(Object.entries(iso).map(([k, val]) => [Number(k), Number(val)]))) : '';
     }
@@ -2654,7 +2662,7 @@
         if (model.symmetryNumber) th.push(`σ = ${model.symmetryNumber}`);
         if (model.qrrho) th.push(`yarı-RRHO (${model.freq0} cm⁻¹${model.qrrhoEnthalpy ? ', entalpide de' : ''})`);
         out.push(['Termokimya', th.join(' · ')]);
-        if (Number(model.freqScale) !== 1 || model.zpeScale != null) out.push(['Ölçek', `frekans ${U().fmt(Number(model.freqScale), 4)} · ZPE ${U().fmt(Number(model.zpeScale ?? model.freqScale), 4)}`]);
+        if (model.jobType !== 'vpt2' && (Number(model.freqScale) !== 1 || model.zpeScale != null)) out.push(['Ölçek', `frekans ${U().fmt(Number(model.freqScale), 4)} · ZPE ${U().fmt(Number(model.zpeScale ?? model.freqScale), 4)}`]);
         if (S().hasFreq(model.jobType)) out.push(['Hessian', S().numericHessian(model) ? 'Sayısal (gradyanların sonlu farkı)' : 'Analitik']);
         if (model.raman && S().isAb(model.method)) out.push(['Raman', 'Hesaplanır']);
         if (model.isotopes) out.push(['İzotoplar', model.isotopes]);
@@ -2739,7 +2747,7 @@
         }
         for (const k of ['jobType', 'method', 'xc', 'disp', 'basis', 'charge', 'mult', 'convergence', 'maxcycles', 'ref', 'forces', 'grid', 'df', 'guess', 'etemp',
           'temperature', 'pressure', 'qrrho', 'qrrhoEnthalpy', 'freq0', 'raman', 'freqScale', 'zpeScale', 'symmetryNumber', 'hessian', 'isotopes',
-          'props', 'cubes', 'cubeGrid', 'espDipole', 'field', 'polarBeta', 'polarGamma', 'polarWaves', 'stableExternal', 'stableFollow', ...PA().SETUP_KEYS, ...XE().SETUP_KEYS, ...MG().SETUP_KEYS, ...CF().SETUP_KEYS, ...CR().SETUP_KEYS, ...LY().SETUP_KEYS, ...PB().SETUP_KEYS]) if (p[k] !== undefined) model[k] = Array.isArray(p[k]) ? JSON.parse(JSON.stringify(p[k])) : p[k];
+          'props', 'cubes', 'cubeGrid', 'espDipole', 'field', 'polarBeta', 'polarGamma', 'polarWaves', 'stableExternal', 'stableFollow', ...PA().SETUP_KEYS, ...XE().SETUP_KEYS, ...MG().SETUP_KEYS, ...AN().SETUP_KEYS, ...CF().SETUP_KEYS, ...CR().SETUP_KEYS, ...LY().SETUP_KEYS, ...PB().SETUP_KEYS]) if (p[k] !== undefined) model[k] = Array.isArray(p[k]) ? JSON.parse(JSON.stringify(p[k])) : p[k];
         if (p.scf) model.scf = { ...model.scf, ...p.scf };
         if (p.solvent) model.solvent = { model: 'none', name: 'water', eps: null, ...model.solvent, ...(p.solvent.eps === undefined ? { eps: null } : {}), ...p.solvent };
         if (model.method === 'dft' && !model.xc) model.xc = 'b3lyp';

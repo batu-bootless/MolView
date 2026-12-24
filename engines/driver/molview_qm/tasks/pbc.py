@@ -209,6 +209,9 @@ class Model:
             e = QMError('E_SCF', f'SCF {s.cycles} döngüde yakınsamadı', hint='Doluluk genişletmesi ekleyin, k ağını sıklaştırın ya da döngü sayısını artırın')
             raise e
         self.rho = s.rho
+        lost = abs(float(s.rho[:, 0].sum()) * box.w - s.nelec)
+        if lost > 0.02 * max(1, len(st.symbols)):
+            raise QMError('E_SCF', f'Yoğunluk ızgarası elektron sayısını tutturamadı (fark {lost:.3f})', hint='Izgarayı "İnce" yapın')
         s.disp, s.disp_grad = self.dispersion(st)
         s.total = s.e_zero + s.disp if s.sigma > 0 else s.e_tot + s.disp
         return s

@@ -708,6 +708,15 @@ async function main() {
       for (let k = 1; k <= 4; k++) { emit('hess', { done: Math.round((k * total) / 4), total }); await sleep(DELAY / 2); }
       Object.assign(out, fakeFreq(atoms, step, E));
     }
+    if (step.type === 'vpt2' || step.type === 'vibronic') {
+      // Gerçek sürücü çıktıları (tests/fixtures/qm/vib-results.json): formaldehit; glioksal S1 ve su iyonlaşması
+      const VX = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'fixtures', 'qm', 'vib-results.json'), 'utf8'));
+      const { vibronic_file: file, ...fx } = step.type === 'vpt2' ? VX.h2co : step.options.final === 'charge' ? VX.water : VX.glyoxal;
+      for (let k = 1; k <= 4; k++) { emit('hess', { done: 3 * k, total: 12, kind: step.type === 'vpt2' ? 'vpt2' : 'ht' }); await sleep(DELAY / 2); }
+      Object.assign(out, fx);
+      fs.writeFileSync(path.join(dir, 'modes.json'), JSON.stringify({ schema: 1, natoms: fx.natoms, freqs_cm: fx.freqs_cm, modes: fx.modes }));
+      if (file) fs.writeFileSync(path.join(dir, 'vibronic.json'), JSON.stringify(file));
+    }
     if (step.solvent && step.solvent.model && step.solvent.model !== 'none') {
       const sv = step.solvent;
       out.solvent = { model: sv.model, label: { smd: 'SMD', pcm: 'IEF-PCM', cpcm: 'C-PCM', ddcosmo: 'ddCOSMO', alpb: 'ALPB', gbsa: 'GBSA', cosmo: 'COSMO' }[sv.model] || sv.model, name: sv.name || null, eps: sv.eps || 78.355 };

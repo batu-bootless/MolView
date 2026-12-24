@@ -3231,6 +3231,8 @@
           const k = norm(is_turu);
           const withFreq = /(frek|freq|termo|titres)/.test(k);
           const jt = /^(sp|teknokta|tekno?ktaenerji|enerji|singlepoint)/.test(k) ? 'sp'
+            : /^(anharmon|vpt2|ustton)/.test(k) ? 'vpt2'
+            : /^(vibron|franckcondon|huangrhys)/.test(k) ? 'vibronic'
             : /^(opt|iyilestir|optimiz|geometri)/.test(k) ? (withFreq ? 'optfreq' : 'opt')
               : /^(cas|nevpt|aktifuzay|cokbasvuru)/.test(k) ? 'casscf'
                 : /^(eom|iyonlasma|iyonizasyon|elektronilgi|ipea|fotoelektron)/.test(k) ? 'ipea'
@@ -3240,7 +3242,7 @@
               : /^(kutup|polar|alfa|alpha|hiperkutup)/.test(k) ? 'polar'
                 : /^(kararl|stab|scfkararl)/.test(k) ? 'stable'
                   : withFreq ? 'freq' : null;
-          if (!jt) return { hata: 'İş türü "tek nokta", "iyileştirme", "iyileştirme + frekans", "frekans", "kutuplanabilirlik", "kararlılık", "CASSCF", "iyonlaşma", "bileşik enerji", "etkileşim enerjisi" ya da "kırık simetri" olmalı.' };
+          if (!jt) return { hata: 'İş türü "tek nokta", "iyileştirme", "iyileştirme + frekans", "frekans", "kutuplanabilirlik", "kararlılık", "CASSCF", "iyonlaşma", "bileşik enerji", "etkileşim enerjisi", "anharmonik titreşim", "vibronik spektrum" ya da "kırık simetri" olmalı.' };
           patch.jobType = jt;
         }
         let xcFromMethod = null;
@@ -3404,7 +3406,7 @@
         const V = M3D.CalcVib;
         let cid = String(id || '').trim();
         if (!cid) {
-          const list = ((await desktop.qm.list()) || []).filter((r) => r.status === 'done' && ['optfreq', 'freq', 'composite'].includes(r.jobType));
+          const list = ((await desktop.qm.list()) || []).filter((r) => r.status === 'done' && ['optfreq', 'freq', 'composite', 'vpt2', 'vibronic'].includes(r.jobType));
           const last = list.sort((a, b) => String(b.finishedAt || '').localeCompare(String(a.finishedAt || '')))[0];
           if (!last) return { hata: 'Frekans hesabı yapılmış bitmiş bir hesap yok. hesap_kur ile "iyileştirme + frekans" kurulabilir.' };
           cid = last.id;

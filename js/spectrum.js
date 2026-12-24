@@ -168,6 +168,12 @@
     um: { label: 'µm' },
     eV: { label: 'eV' },
   };
+  /** Birimi yazılmamış elektronik spektrum ekseni: değer aralığından eV, nm ya da cm⁻¹. */
+  function guessUnit(x) {
+    let top = 0;
+    for (const v of x) if (Number.isFinite(v)) top = Math.max(top, v);
+    return top < 30 ? 'eV' : top < 2500 ? 'nm' : 'cm-1';
+  }
   /** Dalga sayısı / dalga boyu / enerji dönüşümü. */
   function convertX(v, from, to) {
     if (from === to) return v;
@@ -429,14 +435,16 @@
     }
     if (x.length < 2) throw new Error('CSV: en az iki sayısal satır gerekli');
     const hx = head ? head[0] : '';
-    let xUnit = /cm|wavenum|dalga say/i.test(hx) ? 'cm-1' : /\bnm\b|nanomet/i.test(hx) ? 'nm' : /\bev\b/i.test(hx) ? 'eV' : /µm|\bum\b|micro|mikro/i.test(hx) ? 'um' : 'cm-1';
+    let xUnit = /cm|wavenum|dalga say/i.test(hx) ? 'cm-1' : /\bnm\b|nanomet/i.test(hx) ? 'nm' : /\bev\b/i.test(hx) ? 'eV' : /µm|\bum\b|micro|mikro/i.test(hx) ? 'um' : '';
+    const xGuessed = !xUnit; // başlık birimi söylemiyor: dalga sayısı varsayılır
+    if (xGuessed) xUnit = 'cm-1';
     let xv = x;
     if (xUnit === 'um') {
       xv = x.map((v) => 1e4 / v);
       xUnit = 'cm-1';
     }
     const order = xv.map((_, i) => i).sort((p, q) => xv[p] - xv[q]);
-    return { title: '', x: order.map((i) => xv[i]), y: order.map((i) => y[i]), xUnit, yUnit: head ? head[1] : '', kind: 'unknown' };
+    return { title: '', x: order.map((i) => xv[i]), y: order.map((i) => y[i]), xUnit, yUnit: head ? head[1] : '', kind: 'unknown', xGuessed };
   }
 
   /** Dosya adına ya da içeriğe göre içe aktar. */
@@ -481,7 +489,7 @@
 
   M3D.Spectrum = {
     gauss, lorentz, pseudoVoigt, broaden, area, grid, nearestStick, peaks,
-    IR_EPS_PER_KMMOL, irEpsilon, ramanCrossSection, X_UNITS, convertX,
+    IR_EPS_PER_KMMOL, irEpsilon, ramanCrossSection, X_UNITS, convertX, guessUnit,
     decodeLine, parseJCAMP, parseCSV, parseSpectrum, normalizeMax, clip, toCSV,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = M3D.Spectrum;
