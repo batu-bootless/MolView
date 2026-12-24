@@ -6,6 +6,9 @@
     β_ijk = ∂α_ij/∂F_k (DFT çekirdeğinin üçüncü türevi gerekmez).
 γ (statik): analitik α'nın ikinci sonlu alan türevi, γ_iijj = ∂²α_ii/∂F_j²;
     ortalama γ = (1/5) Σ_ij γ_iijj (statik γ tam simetrik).
+Optik dönme [α]_λ (derece·cm³·dm⁻¹·g⁻¹): elektrik alana frekanslı yanıtın manyetik uyarıyla büzülmesi, GIAO ile
+    (başlangıç noktasından bağımsız; fast/resp.py). [α] = 1,3423×10⁻⁴ β ν̄² / M (β au, ν̄ cm⁻¹, M g/mol);
+    çözücünün kırılma indisi düzeltmesi (Lorentz çarpanı) eklenmez. Artı: ışığı saat yönünde çevirir (+).
 Taylor açılımı: μ(F) = μ0 + αF + ½βF² + (1/6)γF³.
 Birimler: atomik birim; α ayrıca Å³ (= 10⁻²⁴ esu), β 10⁻³⁰ esu, γ 10⁻³⁶ esu.
 """
@@ -23,6 +26,30 @@ BETA_ESU30 = 8.639418e-3                  # 1 au β = 8.6394e-33 esu = 8.6394e-3
 GAMMA_ESU36 = 5.0367e-4                   # 1 au γ = 5.0367e-40 esu = 5.0367e-4 × 10⁻³⁶ esu
 HC_NM_EH = 45.56335252767                 # λ (nm) = 45.5634 / ω (Eh)
 FIELD_STEP = 0.003                         # au
+ROT = 28800 * np.pi ** 2 * 6.02214076e23 * (BOHR_ANG * 1e-8) ** 4     # β (au) · ν̄² (cm⁻²) / M → [α]
+OR_LINES = [589.3, 578.0, 546.1, 435.8, 365.0]     # sodyum D ve cıva çizgileri (nm)
+
+
+def _waves(v, name='Dalga boyu', most=12):
+    v = v or []
+    if not isinstance(v, (list, tuple)) or len(v) > most:
+        raise QMError('E_INPUT', f'{name} listesi en çok {most} değer olmalı')
+    try:
+        v = [float(x) for x in v]
+    except (TypeError, ValueError) as e:
+        raise QMError('E_INPUT', f'{name} geçersiz') from e
+    if any(not 100.0 <= w <= 100000.0 for w in v):
+        raise QMError('E_INPUT', f'{name} 100–100000 nm aralığında olmalı')
+    return v
+
+
+def rotation_table(betas, waves, molar_mass):
+    out = []
+    for b, w in zip(betas, waves):
+        iso = float(np.trace(b) / 3)
+        spec = ROT * iso * (1e7 / w) ** 2 / molar_mass
+        out.append({'wavelength_nm': w, 'beta_au': iso, 'specific': spec, 'molar': spec * molar_mass / 100})
+    return out
 
 
 def alpha_summary(a):
@@ -50,6 +77,11 @@ def beta_summary(b, mu_au):
     return out
 
 
+def _molar_mass(mol):
+    from pyscf.data.elements import MASSES
+    return float(sum(MASSES[z] for z in mol.numbers))
+
+
 @task('polar')
 def polarizability(ctx, step, mol):
     level = prepare(ctx, step)
@@ -60,15 +92,12 @@ def polarizability(ctx, step, mol):
         raise QMError('E_UNSUP', 'Kutuplanabilirlik hesabında ayrıca dış alan verilemez')
     want_beta = bool(opts.get('beta'))
     want_gamma = bool(opts.get('gamma'))
-    waves = opts.get('wavelengths_nm') or []
-    if not isinstance(waves, (list, tuple)) or len(waves) > 12:
-        raise QMError('E_INPUT', 'Dalga boyu listesi en çok 12 değer olmalı')
-    try:
-        waves = [float(x) for x in waves]
-    except (TypeError, ValueError) as e:
-        raise QMError('E_INPUT', 'Dalga boyu geçersiz') from e
-    if any(not 100.0 <= w <= 100000.0 for w in waves):
-        raise QMError('E_INPUT', 'Dalga boyu 100–100000 nm aralığında olmalı')
+    waves = _waves(opts.get('wavelengths_nm'))
+    want_or = bool(opts.get('optrot'))
+    or_waves = (_waves(opts.get('or_wavelengths_nm'), 'Optik dönme dalga boyu') or OR_LINES) if want_or else []
+    if want_or:
+        from .nmr import check_level
+        check_level(level, 'Optik dönme')
     h = float(opts.get('field_step') or FIELD_STEP)
     if not 1e-4 <= h <= 0.01:
         raise QMError('E_INPUT', 'Sonlu alan adımı 0.0001–0.01 au aralığında olmalı')
@@ -93,6 +122,11 @@ def polarizability(ctx, step, mol):
                 a = eng.polarizability_freq_au(om)
                 dyn.append({'wavelength_nm': w, 'omega_Eh': om, **alpha_summary(a)})
             out['alpha_dynamic'] = dyn
+        if want_or:
+            progress.emit('status', msg='Optik dönme hesaplanıyor')
+            mass = _molar_mass(mol)
+            out['optrot'] = {'lines': rotation_table(eng.optical_rotation_au([HC_NM_EH / w for w in or_waves]), or_waves, mass),
+                             'molar_mass': mass, 'gauge': 'giao'}
         if want_beta or want_gamma:
             analytic_beta = want_beta and level['method'] == 'hf' and not want_gamma
             if analytic_beta:

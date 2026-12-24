@@ -30,7 +30,7 @@
     return {
       constraints: [],
       scanMode: 'relaxed', scanCoords: [],
-      tsHessian: 'first',
+      tsHessian: 'first', hessFrom: null, guessFrom: null,
       nebProduct: null, nebGuess: null, nebImages: 7, nebSpring: 0.1, nebClimbing: true,
       ircDirection: 'both', ircMaxpoints: 60, ircStep: 0.1, ircPathFreqs: 0,
       mdThermostat: 'csvr', mdTemp: 298.15, mdTime: 1000, mdStep: 0.5, mdTau: 100, mdSave: 10, mdSeed: 42, mdMts: true,
@@ -46,7 +46,7 @@
     return Math.max(1, Math.floor((m.method === 'hf' ? MTS_FS / 2 : MTS_FS) / num(m.mdStep, 0.5) + 1e-9));
   }
   /** Kullanıcı şablonuna girmeyen (yapıya özgü) alanlar. */
-  const STRUCTURE_KEYS = ['constraints', 'scanCoords', 'nebProduct', 'nebGuess'];
+  const STRUCTURE_KEYS = ['constraints', 'scanCoords', 'nebProduct', 'nebGuess', 'hessFrom', 'guessFrom'];
 
   /** "1 2 3", "1,2", "1-5 8" → 0 tabanlı sıralar. */
   function parseAtoms(text, n) {
@@ -509,7 +509,7 @@
 
     /* Geçiş durumu */
     const tsHess = h('select', { 'aria-label': 'Geçiş durumu Hessian\'ı', onchange: () => set('tsHessian', tsHess.value) },
-      opt('first', 'Başta bir kez hesapla'), opt('each', 'Her adımda yeniden hesapla (yavaş, zor durumlar için)'));
+      opt('first', 'Başta bir kez hesapla'), opt('each', 'Her adımda yeniden hesapla (yavaş, zor durumlar için)'), opt('previous', 'Önceki frekans hesabından'));
     const tsBox = h('div', { class: 'calc-sub', 'data-show': 'ts' },
       h('h4', { text: 'Geçiş durumu' }),
       fieldL('Hessian', tsHess, 'Geçiş durumu araması gerçek ikinci türevlerle başlar; başlangıç yapısında tam bir sanal frekans olmalıdır'),
@@ -607,7 +607,7 @@
       for (const n of el.querySelectorAll('[data-show]')) n.hidden = !show[n.dataset.show];
       if (show.cons) { renderCons(); if ((m.constraints || []).length) consBox.open = true; }
       if (show.scan) { scanMode.value = m.scanMode; renderScan(); }
-      tsHess.value = m.tsHessian === 'each' ? 'each' : 'first';
+      tsHess.value = ['each', 'previous'].includes(m.tsHessian) ? m.tsHessian : 'first';
       if (show.neb) {
         fillStructSel(prodSel, m.nebProduct, '— Ürün seçin —');
         fillStructSel(guessSel, m.nebGuess, '— Yok —');

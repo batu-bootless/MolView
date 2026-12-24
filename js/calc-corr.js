@@ -21,13 +21,16 @@
   const EH_EV = 27.211386245988;
 
   const isCorr = (m) => !!(D().METHOD[m] && D().METHOD[m].family === 'corr');
+  /** Çift melez fonksiyonel (melez DFT + ölçekli MP2) mi. */
+  const isDouble = (m) => !!(D().METHOD[m] && D().METHOD[m].dh);
   const isAb = (m) => m === 'hf' || m === 'dft';
   /** Temel set kullanan yöntem mi (HF, DFT ve korelasyonlu yöntemler). */
   const usesBasis = (m) => isAb(m) || isCorr(m);
   const hasGradient = (m) => !isCorr(m) || D().CORR_GRADIENT.includes(m);
 
   const MAX_ACTIVE = 16;
-  const NBF_LIMIT = { mp2: 1000, 'ri-mp2': 1000, 'scs-mp2': 1000, ccsd: 300, 'ccsd(t)': 300 };
+  const NBF_LIMIT = { ccsd: 300, 'ccsd(t)': 300 };
+  const NBF_LIMIT_MP2 = 1000; // MP2 ve çift melezler
   const NBF_LIMIT_FIT = 450; // uydurmalı bağlı küme (fittedCC)
   const EOM_LIMIT = 250;
   const JOBS = ['casscf', 'ipea', 'bsse', 'composite', 'bs'];
@@ -420,7 +423,8 @@
       const wantsGrad = GRAD_JOBS.includes(m.jobType) || (m.jobType === 'scan' && m.scanMode !== 'rigid') || (m.jobType === 'sp' && m.forces);
       if (wantsGrad && hasGradient(m.method) && m.solvent && m.solvent.model && m.solvent.model !== 'none') err('E_UNSUP', `${lab} kuvvetleri örtük çözücüde hesaplanmaz; geometriyi gaz fazında ya da DFT ile iyileştirin`, { solvent: { model: 'none' } });
       if (GRAD_JOBS.includes(m.jobType) || (m.jobType === 'scan' && m.scanMode !== 'rigid') || (m.jobType === 'bsse' && (m.bsseOpt || m.bsseRelax))) {
-        if (!hasGradient(m.method)) err('E_UNSUP', `${lab} ile atomlara etkiyen kuvvetler hesaplanmaz; bu iş için MP2 seçin ya da MP2 geometrisinde tek nokta yapın`, { method: 'mp2' });
+        if (isDouble(m.method)) err('E_UNSUP', `${lab} ile atomlara etkiyen kuvvetler hesaplanmaz; geometriyi DFT ile iyileştirip bu yöntemle tek nokta yapın`, { method: 'dft' });
+        else if (!hasGradient(m.method)) err('E_UNSUP', `${lab} ile atomlara etkiyen kuvvetler hesaplanmaz; bu iş için MP2 seçin ya da MP2 geometrisinde tek nokta yapın`, { method: 'mp2' });
         else if (m.method !== 'mp2' && atoms.length > 6) warn('W_SIZE', `${lab} gradyanları her adımda yeniden çözülür; ${atoms.length} atomda çok uzun sürebilir`);
       }
       if (m.jobType === 'conformers') err('E_UNSUP', 'Konformer araması korelasyonlu yöntemlerle yapılmaz; bulunan konformerlerin geometrisinde tek nokta hesaplayın', { method: 'gfn2' });
@@ -428,7 +432,7 @@
       if (m.ref === 'ro') err('E_UNSUP', `${lab} kısıtlı açık kabuk (RO) referansla hesaplanmaz`, { ref: 'u' });
       if (m.scf && Number(m.scf.smearing) > 0) err('E_UNSUP', 'Korelasyonlu yöntemler Fermi bulanıklaştırmasıyla kullanılamaz', { scf: { ...m.scf, smearing: 0 } });
       if (String(m.field || '').trim()) warn('W_FIELD', 'Dış elektrik alanı korelasyonlu yöntemlerde uygulanmaz');
-      const lim = fittedCC(m) ? NBF_LIMIT_FIT : NBF_LIMIT[m.method];
+      const lim = fittedCC(m) ? NBF_LIMIT_FIT : NBF_LIMIT[m.method] || NBF_LIMIT_MP2;
       if (nbf != null && nbf > lim) err('E_UNSUP', `${lab} en çok ${lim} temel fonksiyonla hesaplanır (bu molekülde ${nbf}); daha küçük bir temel set ya da ${m.method.startsWith('ccsd') ? 'RI-MP2' : 'DFT'} seçin`, { method: m.method.startsWith('ccsd') ? 'ri-mp2' : 'dft' });
       else if (nbf != null && m.method.startsWith('ccsd') && corrSeconds(m.method, nbf, { open: Number(m.mult) > 1, pairs: activePairs(m, mol), fitted: fittedCC(m) }) > 3600) warn('W_SIZE', `${lab} ${nbf} temel fonksiyonla saatler sürebilir ve çok bellek kullanabilir`);
       if (m.corrFc === 'custom' && !intIn(m.corrFcN, 0, 200)) err('E_INPUT', 'Donmuş orbital sayısı 0–200 aralığında tam sayı olmalı');
@@ -479,8 +483,8 @@
       const ccLim = (s) => (fittedCC({ ...m, method: s.method }, s.basis) ? NBF_LIMIT_FIT : NBF_LIMIT['ccsd(t)']);
       const cc = steps.find((s) => s.method === 'ccsd(t)' && s.nbf > ccLim(s));
       if (cc) err('E_UNSUP', `Bu tarifte CCSD(T) adımı ${cc.nbf} temel fonksiyon ister (en çok ${ccLim(cc)}); MP2 tabanlı tarifi seçin`, m.cbsScheme !== 'mp2-d' ? { cbsScheme: 'mp2-d' } : null);
-      const mp = steps.find((s) => s.method !== 'ccsd(t)' && s.nbf > NBF_LIMIT.mp2);
-      if (mp) err('E_UNSUP', `Bu tarif ${mp.nbf} temel fonksiyonlu bir adım gerektirir (en çok ${NBF_LIMIT.mp2})`);
+      const mp = steps.find((s) => s.method !== 'ccsd(t)' && s.nbf > NBF_LIMIT_MP2);
+      if (mp) err('E_UNSUP', `Bu tarif ${mp.nbf} temel fonksiyonlu bir adım gerektirir (en çok ${NBF_LIMIT_MP2})`);
       if (m.cbsAtoms !== false && (Number(m.charge) || 0) !== 0) warn('W_CBS_ATOM', 'Oluşum entalpisi yalnız yüksüz moleküllerde verilir');
       else if (m.cbsAtoms !== false && syms.some((s) => d.Z[s] > 18)) warn('W_CBS_ATOM', 'Oluşum entalpisi H–Ar elementleri için verilir');
       if (m.cbsOpt === false) warn('W_FREQ_GEOM', 'Geometri iyileştirilmeden kullanılacak; yapı bu düzeyde bir minimum olmalı');
@@ -565,12 +569,13 @@
     mp2: { t0: 0.6, n0: 114, p: 4.2, grad: 5 },
     'ri-mp2': { t0: 0.6, n0: 114, p: 3.2, grad: 5 },
     'scs-mp2': { t0: 0.6, n0: 114, p: 4.2, grad: 5 },
+    dh: { t0: 0.6, n0: 114, p: 3.2, grad: 5 }, // çift melezlerin MP2 kısmı
     ccsd: { t0: 5, n0: 114, p: 5, grad: 3 },
     'ccsd(t)': { t0: 6.5, n0: 114, p: 5.8, grad: 5 },
   };
   /** Korelasyon kısmının süresi (sn). */
   function corrSeconds(method, nbf, { threads = 4, open = false, pairs = null, fitted = false } = {}) {
-    const c = COST[method];
+    const c = COST[isDouble(method) ? 'dh' : method];
     if (!c || !nbf) return 0;
     if (fitted && pairs) {
       const nv = Math.max(1, nbf - pairs);
@@ -1259,8 +1264,8 @@
   }
 
   M3D.CalcCorr = {
-    JOBS, NO_PROPS, NO_FIELD, MAX_ACTIVE, NBF_LIMIT, EOM_LIMIT, CAS_SELECT, SCHEMES, SCHEME, TAB_LABEL, COST,
-    defaults, SETUP_KEYS, STRUCTURE_KEYS, isCorr, fittedCC, activePairs, usesBasis, hasGradient, levelExtras, stepOptions, validate, cost, corrSeconds, memMB, sanitize, resetStructure, fixTitle, inputRows,
+    JOBS, NO_PROPS, NO_FIELD, MAX_ACTIVE, NBF_LIMIT, NBF_LIMIT_MP2, EOM_LIMIT, CAS_SELECT, SCHEMES, SCHEME, TAB_LABEL, COST,
+    defaults, SETUP_KEYS, STRUCTURE_KEYS, isCorr, isDouble, fittedCC, activePairs, usesBasis, hasGradient, levelExtras, stepOptions, validate, cost, corrSeconds, memMB, sanitize, resetStructure, fixTitle, inputRows,
     parseBasisText, basisInfo, components, rangeText, fragmentsOf, parseOrbitals, parseLabels, parseWeights, determinants, spinStates, activeSize, compositeBasis, formulaOf,
     buildSetup, extract, summaryLine, summaryRows, occupationSVG, stateOccupations, strongly, photoelectron, render,
   };

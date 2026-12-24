@@ -13,7 +13,7 @@ from .. import basis as basis_mod
 from .. import disp as disp_mod
 from .. import progress, xcfix
 from ..errors import QMError
-from ..level import SCF_CONV, functional, xc_name
+from ..level import SCF_CONV, functional, scf_xc, xc_name
 from ..props import ptchg
 from .base import Engine
 
@@ -85,11 +85,12 @@ class PySCFEngine(Engine):
         from pyscf import dft, scf
         lv = {**self.level, 'df': True} if df else self.level
         s = lv['scf']
-        if lv['method'] != 'dft':  # HF ve HF referanslı korelasyonlu yöntemler
+        xc = scf_xc(lv)
+        if xc is None:  # HF ve HF referanslı korelasyonlu yöntemler
             mf = {'r': scf.RHF, 'u': scf.UHF, 'ro': scf.ROHF}[self.ref](pmol)
         else:
             mf = {'r': dft.RKS, 'u': dft.UKS, 'ro': dft.ROKS}[self.ref](pmol)
-            mf.xc = xc_name(lv['xc'])
+            mf.xc = xc
             mf.grids.level = lv['grid']
             if getattr(mf, 'nlc', None) is not None and mf._numint.libxc.is_nlc(mf.xc):
                 mf.nlcgrids.level = max(1, lv['grid'] - 2)
@@ -192,7 +193,7 @@ class PySCFEngine(Engine):
         Son yakınsama her zaman istenen düzeyde yapılır; burası yalnız iyi bir başlangıç yoğunluğu verir."""
         lv, s = self.level, self.level['scf']
         nao = mf.mol.nao_nr()
-        dft = lv['method'] == 'dft'
+        dft = scf_xc(lv) is not None
         exact = not lv.get('df')
         if s['smearing'] > 0 or s['soscf'] or s['levelshift'] or s['damp'] or lv['guess'] == 'mix' or self.field is not None:
             return dm0
@@ -279,9 +280,46 @@ class PySCFEngine(Engine):
             except Exception:  # noqa: BLE001 — okunamazsa olağan tahmin
                 if g == 'read':
                     progress.emit('warn', code='W_GUESS', msg='Önceki hesabın yoğunluğu okunamadı; olağan ilk tahmin kullanıldı')
+        if g == 'read':
+            dm = self._file_guess(mf)
+            if dm is not None:
+                return dm
         if g == 'mix':
             return self._mix_guess(mf)
         return None
+
+    def _file_guess(self, mf, name='start.h5'):
+        """Seçilen hesabın orbitalleri (start.h5): geometri taşınır, temel set farklıysa izdüşürülür."""
+        path = self.ctx.path(name)
+        if not os.path.isfile(path):
+            return None
+        try:
+            from pyscf import gto
+            from ..props.cubes import Wavefunction
+            w = Wavefunction.from_chk(path)
+            old, new = w.mol, mf.mol
+            if [old.atom_pure_symbol(i) for i in range(old.natm)] != [new.atom_pure_symbol(i) for i in range(new.natm)]:
+                raise ValueError('atomlar farklı')
+            old = old.set_geom_(new.atom_coords(), unit='Bohr', inplace=False)
+            cross = gto.intor_cross('int1e_ovlp', new, old)
+            s = new.intor_symmetric('int1e_ovlp')
+            pinv = np.linalg.pinv(s, rcond=1e-9, hermitian=True)
+            spins = [(c, o > 0.5) for c, o in zip(w.mo_coeff, w.mo_occ)] if w.unrestricted \
+                else [(w.mo_coeff, w.mo_occ > 0.5), (w.mo_coeff, w.mo_occ > 1.5)]
+            if [int(o.sum()) for _, o in spins] != list(new.nelec):
+                raise ValueError('elektron sayısı farklı')
+            dms = []
+            for c, o in spins:
+                c = pinv @ (cross @ c[:, o])
+                e, v = np.linalg.eigh(c.T @ s @ c)
+                if len(e) and e.min() < 1e-4:
+                    raise ValueError('izdüşüm tekil')
+                c = c @ (v / np.sqrt(e))
+                dms.append(c @ c.T)
+            return np.array(dms) if self.ref != 'r' else dms[0] + dms[1]
+        except Exception as e:  # noqa: BLE001 — okunamazsa olağan tahmin
+            progress.emit('warn', code='W_GUESS', msg='Seçilen hesabın orbitalleri kullanılamadı; olağan ilk tahminle başlandı', detail=str(e)[:200])
+            return None
 
     def _mix_guess(self, mf):
         """HOMO–LUMO karıştırma (α spin): kapalı kabuk simetrisini bozar, kırık simetri çözümüne götürür."""
@@ -689,6 +727,19 @@ class PySCFEngine(Engine):
     def polarizability_freq_au(self, omega):
         """Frekansa bağlı kutuplanabilirlik α(ω) (Bohr³); ω Eh cinsinden."""
         return self._alpha(float(omega))
+
+    def optical_rotation_au(self, omegas):
+        """β(ω) tensörleri (au): başlangıç noktasından bağımsız (GIAO) optik dönme yanıtı."""
+        from ..fast import cphf, resp
+        from ..props.magnetic import Magnetic
+        mf = self._base_mf()
+        try:
+            h1, s1 = Magnetic(mf).h10()
+            return resp.optical_rotation(mf, h1, s1, [float(w) for w in omegas])
+        except cphf.Unsupported as e:
+            if 'geçiş' in str(e):
+                raise QMError('E_INPUT', 'Dalga boylarından biri bir elektronik geçişle çakışıyor', hint='Soğurma bandından uzak bir dalga boyu seçin') from e
+            raise QMError('E_UNSUP', 'Bu düzeyde optik dönme hesaplanamıyor', hint='Yoğunluk uydurmasını (RI) açın; GGA ya da melez bir fonksiyonel seçin') from e
 
     def with_field(self, field, name='field.h5'):
         """Aynı geometride, dış alanlı ve sıkı yakınsamalı yeni motor; integraller ve ızgara paylaşılır."""

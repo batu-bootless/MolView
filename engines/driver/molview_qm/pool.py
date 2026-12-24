@@ -127,12 +127,12 @@ class Pool:
 
 def memory_mb(mol, level, heavy=False):
     """Bir işçinin gereksindiği bellek (MB): temel set sayısının küpüyle büyüyen üç merkezli tensör baskındır."""
-    from .level import BASIS_SET
+    from .level import BASIS_SET, scf_xc
     if level['method'] not in BASIS_SET:
         return 300.0
     n = basis_size(mol, level)
     x = 2.0 if any(s in str(level.get('xc') or '') for s in ('wb97', 'cam', 'lc-')) else 1.0
-    return 450.0 + 30e-6 * n ** 3 * x * (2.5 if heavy or level['method'] != 'dft' else 1.0)
+    return 450.0 + 30e-6 * n ** 3 * x * (2.5 if heavy or scf_xc(level) is None else 1.0)
 
 
 def basis_size(mol, level):

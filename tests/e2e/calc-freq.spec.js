@@ -245,6 +245,30 @@ describe('Hesap ekranı: frekans ve termokimya', { timeout: 300000 }, () => {
     assert.ok(bad.hata, JSON.stringify(bad));
   });
 
+  it('başlangıç Hessian\'ı: hesaplama aralığı ve bitmiş frekans hesabından alma', async () => {
+    const { win } = ctx;
+    await win.evaluate(() => M3D.calcCtl.setModel({ jobType: 'opt' }));
+    assert.ok(await win.locator('#calc-opt-hessian').isVisible());
+    await win.selectOption('#calc-opt-hessian', 'each');
+    await win.locator('#calc-opt-hessian-every').waitFor({ state: 'visible', timeout: 5000 });
+    await win.selectOption('#calc-opt-hessian', 'previous');
+    await win.locator('#calc-hess-from').waitFor({ state: 'visible', timeout: 5000 });
+    assert.ok(await win.locator('#calc-run').isDisabled(), 'kaynak seçilmeden başlatılamaz');
+    await win.selectOption('#calc-hess-from', jobId);
+    await win.waitForFunction(() => !document.querySelector('#calc-run').disabled, null, { timeout: 5000 });
+    const r = await win.evaluate(() => M3D.calcCtl.submit({ force: true }));
+    await waitStatus(win, r.id, 'done');
+    const job = await win.evaluate((i) => window.desktop.qm.get(i).then((x) => x.job), r.id);
+    assert.equal(job.hessianFrom, jobId);
+    assert.equal(job.steps[0].options.opt_hessian, 'previous');
+    // İlk tahmin: aynı molekülün bitmiş HF/DFT hesabı yoksa seçici bunu söyler ve hesap başlatılamaz
+    await win.evaluate(() => M3D.calcCtl.setModel({ optHessian: 'auto', method: 'hf', basis: 'sto-3g', guess: 'read' }));
+    await win.locator('#calc-guess-from').waitFor({ state: 'attached', timeout: 5000 });
+    assert.match(await win.locator('#calc-guess-from').textContent(), /bitmiş HF ya da DFT hesabı yok/);
+    assert.ok(await win.locator('#calc-run').isDisabled());
+    await win.evaluate((id) => { M3D.calcCtl.setModel({ guess: 'auto', method: 'gfn2', jobType: 'optfreq' }); return M3D.calcCtl.open(id); }, jobId);
+  });
+
   it('İngilizce arayüzde Titreşimler ve Termokimya sekmeleri ile çözücü seçici çevrilir', async () => {
     const { win } = ctx;
     await win.click('#open-settings');

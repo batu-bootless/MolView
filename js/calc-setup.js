@@ -64,7 +64,7 @@
       jobType: 'opt', method: 'gfn2',
       xc: 'b3lyp', disp: 'd3bj', basis: 'def2-svp', ref: 'auto',
       charge: 0, mult: 1,
-      convergence: 'normal', maxcycles: 200,
+      convergence: 'normal', maxcycles: 200, optHessian: 'auto', optHessianEvery: 5,
       scf: { conv: 'normal', maxcycle: 128, levelshift: 0, soscf: false, smearing: 0 },
       grid: 3, df: null, guess: 'auto',
       etemp: 300, forces: false,
@@ -73,7 +73,7 @@
       raman: false, vcd: false, freqScale: 1, zpeScale: null, symmetryNumber: null, hessian: 'auto',
       isotopes: '',
       props: ['mayer', 'multipoles', 'orbital_character'], cubes: false, cubeGrid: 'medium', espDipole: false, field: '',
-      polarBeta: false, polarGamma: false, polarWaves: '', stableExternal: true, stableFollow: true,
+      polarBeta: false, polarGamma: false, polarWaves: '', polarRot: false, polarRotWaves: '', stableExternal: true, stableFollow: true,
       ...P().defaults(),
       ...X().defaults(),
       ...MG().defaults(),
@@ -199,7 +199,7 @@
     else if (m.method === 'hf') name = 'HF';
     else name = (d.METHOD[m.method] || { label: String(m.method || '').toUpperCase() }).label;
     if (usesBasis(m.method)) {
-      if (isAb(m.method) && m.disp && m.disp !== 'none') name += '-' + (d.DISP_LABEL[m.disp] || m.disp);
+      if ((isAb(m.method) || CR().isDouble(m.method)) && m.disp && m.disp !== 'none') name += '-' + (d.DISP_LABEL[m.disp] || m.disp);
       if (m.ref === 'u' || m.ref === 'ro') name = m.ref.toUpperCase() + name;
       name += '/' + basisLabel(m.basis);
       if (String(m.basisText || '').trim()) name += ' (+özel)';
@@ -216,6 +216,7 @@
   /** Uygulanan dispersiyon: fonksiyonel izin vermiyorsa ilk izinli olana düşer. */
   function allowedDisp(m) {
     if (m.method === 'hf') return ['none', 'd3zero', 'd3bj', 'd4'];
+    if (CR().isDouble(m.method)) return D().METHOD[m.method].disp.slice();
     if (m.method !== 'dft') return ['none'];
     const f = D().FUNCTIONAL[m.xc];
     return f ? f.disp.slice() : ['none', 'd3zero', 'd3bj', 'd4'];
@@ -319,6 +320,9 @@
         errors.push({ code: 'E_INPUT', msg: `${f ? f.label : xc} için ${d.DISP_LABEL[model.disp] || model.disp} parametresi yok`, fix: { disp: ok.includes('d3bj') ? 'd3bj' : ok[0] } });
       }
     }
+    if (CR().isDouble(model.method) && model.disp && !meth.disp.includes(model.disp)) {
+      errors.push({ code: 'E_INPUT', msg: model.disp === 'none' ? `${meth.label} katsayıları ${d.DISP_LABEL[meth.defDisp]} dispersiyonuyla birlikte uydurulmuştur; dispersiyonsuz kullanılmaz` : `${meth.label} için ${d.DISP_LABEL[model.disp] || model.disp} parametresi yok`, fix: { disp: meth.defDisp } });
+    }
     if (usesBasis(model.method)) {
       if (model.ref === 'r' && res.shell === 'open') {
         errors.push({ code: 'E_MULT', msg: 'Açık kabukta kısıtlı (R) referans kullanılamaz; kısıtsız (U) ya da kısıtlı açık kabuk (RO) seçin', fix: { ref: 'u' } });
@@ -335,6 +339,16 @@
           ? { code: 'E_INPUT', msg: 'Tek atomun geometrisi iyileştirilemez; termokimya için Frekans seçin', fix: { jobType: 'freq' } }
           : { code: 'E_INPUT', msg: 'Tek atomun geometrisi iyileştirilemez; tek nokta enerji seçin', fix: { jobType: 'sp' } });
       }
+    }
+    if (usesPrevGuess(model)) {
+      const f = model.guessFrom;
+      if (!f || !f.id) errors.push({ code: 'E_INPUT', msg: 'İlk tahmin için bitmiş bir hesap seçin', fix: { guess: 'auto' } });
+      else if (f.formula && natoms && f.formula !== formula(syms)) errors.push({ code: 'E_INPUT', msg: 'İlk tahmin başka bir molekülden; atomları aynı olan bir hesap seçin', fix: { guess: 'auto' } });
+    }
+    if (usesPrevHessian(model)) {
+      const f = model.hessFrom;
+      if (!f || !f.id) errors.push({ code: 'E_INPUT', msg: 'Başlangıç Hessian\'ı için bitmiş bir frekans hesabı seçin' });
+      else if (f.formula && natoms && f.formula !== formula(syms)) errors.push({ code: 'E_INPUT', msg: 'Başlangıç Hessian\'ı başka bir molekülden; atomları aynı olan bir hesap seçin' });
     }
     if (hasThermo(model.jobType)) validateFreq(model, { errors, warnings, natoms, syms, nbf: res.nbf });
     if (model.jobType === 'vibronic') for (const e of parseIsotopes(model.isotopes, syms).errors) errors.push({ code: 'E_INPUT', msg: `İzotop seçimi: ${e}` });
@@ -386,13 +400,20 @@
   }
 
   function validateElec(model, { errors, warnings, natoms, nbf, shell }) {
-    const job = D().JOB[model.jobType];
+    const d = D();
+    const job = d.JOB[model.jobType];
     const ab = isAb(model.method);
     if (job && job.abOnly && !ab) errors.push({ code: 'E_UNSUP', msg: `${job.label} yalnız HF ve DFT ile yapılır`, fix: { method: 'dft' } });
     if (model.jobType === 'polar') {
       if (ab && model.ref === 'ro') errors.push({ code: 'E_UNSUP', msg: 'Kutuplanabilirlik RO referansta hesaplanamıyor', fix: { ref: 'u' } });
       const w = parseWavelengths(model.polarWaves);
       for (const e of w.errors) errors.push({ code: 'E_INPUT', msg: `Dalga boyları: ${e}` });
+      if (model.polarRot) {
+        for (const e of parseWavelengths(model.polarRotWaves).errors) errors.push({ code: 'E_INPUT', msg: `Optik dönme dalga boyları: ${e}` });
+        if (model.method === 'dft' && MG().META.has(model.xc)) errors.push({ code: 'E_UNSUP', msg: 'Optik dönme meta-GGA fonksiyonelleriyle hesaplanamaz; B3LYP ya da CAM-B3LYP seçin', fix: { xc: 'b3lyp', disp: 'none' } });
+        if (!/(aug-|\+|svpd|tzvpd|qzvpd)/.test(String(model.basis))) warnings.push({ code: 'W_OR_BASIS', msg: 'Optik dönme yayınık fonksiyonlara çok duyarlıdır; aug-cc-pVDZ ya da def2-SVPD gibi bir temel set önerilir' });
+        if (hasSolvent(model)) warnings.push({ code: 'W_OR_SOLV', msg: 'Çözücünün optik dönmeye etkisi yalnız yoğunluk ve orbitaller üzerinden gelir; yerel alan düzeltmesi uygulanmaz' });
+      }
       if ((model.polarGamma || (model.polarBeta && model.method !== 'hf')) && nbf != null && nbf > RAMAN_NBF_WARN) warnings.push({ code: 'W_SIZE', msg: `Hiperkutuplanabilirlik sonlu alanla altı ek yanıt hesabı gerektirir; ${nbf} temel fonksiyonla uzun sürebilir` });
       if (String(model.field || '').trim()) warnings.push({ code: 'W_FIELD', msg: 'Kutuplanabilirlik hesabında dış alan kullanılmaz' });
     }
@@ -484,14 +505,14 @@
     corr: { fixed: 0.1, t0: 0.5, n0: 114, p: 3.0, cyc: 0.03 }, // HF kısmı; korelasyon CalcCorr.corrSeconds
   };
 
-  /** Yoğunluk uydurma: null → kendiliğinden (DFT'de açık, HF'de kapalı; sürücünün varsayılanı). */
+  /** Yoğunluk uydurma: null → kendiliğinden (DFT ve çift melezlerde açık, HF'de kapalı; sürücünün varsayılanı). */
   function useDf(model) {
-    return model.df == null ? model.method === 'dft' : !!model.df;
+    return model.df == null ? model.method === 'dft' || CR().isDouble(model.method) : !!model.df;
   }
 
   function calKey(method) {
     if (method === 'hf') return 'hf';
-    if (method === 'dft') return 'dft';
+    if (method === 'dft' || CR().isDouble(method)) return 'dft';
     return family(method) || 'tb';
   }
 
@@ -543,7 +564,7 @@
     let grad = scaled; // enerji + gradyan (bir geometri)
     if (isCorr(model.method)) {
       const e = CR().corrSeconds(model.method, nbf, { threads, open, pairs: CR().activePairs(model, mol), fitted: CR().fittedCC(model) });
-      grad = hfScaled + e * CR().COST[model.method].grad;
+      grad = hfScaled + e * CR().COST[CR().isDouble(model.method) ? 'dh' : model.method].grad;
       scaled = hfScaled + e;
     }
     let total = c.fixed + (model.forces && model.jobType === 'sp' ? (isCorr(model.method) ? grad : scaled * 1.35) : scaled);
@@ -660,11 +681,11 @@
     const lv = {
       method: model.method,
       basis: String(model.basis).toLowerCase(),
-      disp: isCorr(model.method) ? 'none' : model.disp || 'none',
+      disp: isCorr(model.method) && !CR().isDouble(model.method) ? 'none' : model.disp || 'none',
       ref: model.ref || 'auto',
       df: useDf(model),
       grid: clampInt(model.grid, 0, 9, 3),
-      guess: model.guess || 'auto',
+      guess: model.guess === 'read' && !usesPrevGuess(model) ? 'auto' : model.guess || 'auto',
       scf: {
         conv: s.conv || 'normal',
         maxcycle: clampInt(s.maxcycle, 1, 1000, 128),
@@ -686,6 +707,10 @@
     if (type === 'opt') {
       o.convergence = model.convergence || 'normal';
       o.maxcycles = clampInt(model.maxcycles, 1, 2000, 200);
+      if (D().OPT_HESSIANS.some((x) => x.key === model.optHessian) && model.optHessian !== 'auto') {
+        o.opt_hessian = model.optHessian;
+        if (model.optHessian === 'each') o.opt_hessian_every = clampInt(model.optHessianEvery, 1, 50, 5);
+      }
     }
     if (type === 'sp' && model.forces) o.forces = true;
     if (type === 'freq' || type === 'composite' || type === 'vpt2') {
@@ -713,6 +738,11 @@
       if (model.polarGamma) o.gamma = true;
       const w = parseWavelengths(model.polarWaves);
       if (!w.errors.length && w.list.length) o.wavelengths_nm = w.list;
+      if (model.polarRot) {
+        o.optrot = true;
+        const r = parseWavelengths(model.polarRotWaves);
+        if (!r.errors.length && r.list.length) o.or_wavelengths_nm = r.list;
+      }
     }
     if (type === 'stable') {
       if (model.stableExternal === false) o.external = false;
@@ -797,8 +827,18 @@
       jobType: model.jobType,
       setup: jobSetup(model),
       ...(steps.some((s) => s.options.start === 'start.h5') ? { startFrom: model.casStart.id } : {}),
+      ...(usesPrevGuess(model) && model.guessFrom ? { startFrom: model.guessFrom.id } : {}),
+      ...(usesPrevHessian(model) && model.hessFrom ? { hessianFrom: model.hessFrom.id } : {}),
       ...(extra.force ? { force: true } : {}),
     };
+  }
+  /** İlk tahmin bitmiş bir hesabın orbitallerinden mi alınıyor (CASSCF kendi başlangıç orbitallerini kullanır). */
+  function usesPrevGuess(m) {
+    return m.guess === 'read' && CR().usesBasis(m.method) && !LY().on(m) && !PB().on(m) && !['casscf', 'ipea', 'composite', 'bs', 'conformers'].includes(m.jobType);
+  }
+  /** Başlangıç Hessian'ı bitmiş bir frekans hesabından mı alınıyor. */
+  function usesPrevHessian(m) {
+    return (hasOpt(m.jobType) && !LY().on(m) && !PB().on(m) && m.optHessian === 'previous') || (m.jobType === 'ts' && m.tsHessian === 'previous');
   }
 
   function clampInt(v, a, b, def) {
@@ -811,9 +851,9 @@
   }
 
   /* ---------- Şablonlar ---------- */
-  const SETUP_KEYS = ['jobType', 'method', 'xc', 'disp', 'basis', 'ref', 'convergence', 'maxcycles', 'scf', 'grid', 'df', 'guess', 'etemp', 'forces',
+  const SETUP_KEYS = ['jobType', 'method', 'xc', 'disp', 'basis', 'ref', 'convergence', 'maxcycles', 'optHessian', 'optHessianEvery', 'scf', 'grid', 'df', 'guess', 'etemp', 'forces',
     'solvent', 'temperature', 'pressure', 'qrrho', 'qrrhoEnthalpy', 'freq0', 'raman', 'vcd', 'freqScale', 'zpeScale', 'symmetryNumber', 'hessian',
-    'props', 'cubes', 'cubeGrid', 'espDipole', 'field', 'polarBeta', 'polarGamma', 'polarWaves', 'stableExternal', 'stableFollow',
+    'props', 'cubes', 'cubeGrid', 'espDipole', 'field', 'polarBeta', 'polarGamma', 'polarWaves', 'polarRot', 'polarRotWaves', 'stableExternal', 'stableFollow',
     ...P().SETUP_KEYS, ...X().SETUP_KEYS.filter((k) => !X().STRUCTURE_KEYS.includes(k)), ...MG().SETUP_KEYS, ...AN().SETUP_KEYS, ...CF().SETUP_KEYS, ...CR().SETUP_KEYS, ...LY().SETUP_KEYS, ...PB().SETUP_KEYS];
   const OBJ_KEYS = new Set(['scf', 'solvent']);
 
@@ -854,6 +894,7 @@
       else next[k] = s[k] !== undefined ? (Array.isArray(s[k]) ? s[k].slice() : s[k]) : Array.isArray(def[k]) ? def[k].slice() : def[k];
     }
     if (next.method === 'dft' && D().FUNCTIONAL[next.xc] && !allowedDisp(next).includes(next.disp)) next.disp = D().FUNCTIONAL[next.xc].defDisp;
+    if (CR().isDouble(next.method) && !allowedDisp(next).includes(next.disp)) next.disp = D().METHOD[next.method].defDisp;
     return next;
   }
 
@@ -874,6 +915,8 @@
     if (['auto', 'r', 'u', 'ro'].includes(s.ref)) setup.ref = s.ref;
     if (d.OPT_CRITERIA[s.convergence]) setup.convergence = s.convergence;
     if (Number.isInteger(s.maxcycles)) setup.maxcycles = clampInt(s.maxcycles, 1, 2000, 200);
+    if (d.OPT_HESSIANS.some((x) => x.key === s.optHessian)) setup.optHessian = s.optHessian;
+    if (Number.isInteger(s.optHessianEvery)) setup.optHessianEvery = clampInt(s.optHessianEvery, 1, 50, 5);
     if (Number.isInteger(s.grid)) setup.grid = clampInt(s.grid, 0, 9, 3);
     if (typeof s.df === 'boolean' || s.df === null) setup.df = s.df;
     if (typeof s.forces === 'boolean') setup.forces = s.forces;
@@ -893,10 +936,10 @@
     if (Number.isInteger(s.symmetryNumber) || s.symmetryNumber === null) setup.symmetryNumber = s.symmetryNumber === null ? null : clampInt(s.symmetryNumber, 1, 120, 1);
     if (d.HESSIANS.some((x) => x.key === s.hessian)) setup.hessian = s.hessian;
     if (Array.isArray(s.props)) setup.props = d.PROPERTIES.map((p) => p.key).filter((k) => s.props.includes(k));
-    for (const k of ['cubes', 'espDipole', 'polarBeta', 'polarGamma', 'stableExternal', 'stableFollow']) if (typeof s[k] === 'boolean') setup[k] = s[k];
+    for (const k of ['cubes', 'espDipole', 'polarBeta', 'polarGamma', 'polarRot', 'stableExternal', 'stableFollow']) if (typeof s[k] === 'boolean') setup[k] = s[k];
     if (d.CUBE_GRIDS.some((g) => g.key === s.cubeGrid)) setup.cubeGrid = s.cubeGrid;
     if (typeof s.field === 'string' && s.field.length < 80 && !parseField(s.field).error) setup.field = s.field;
-    if (typeof s.polarWaves === 'string' && s.polarWaves.length < 200 && !parseWavelengths(s.polarWaves).errors.length) setup.polarWaves = s.polarWaves;
+    for (const k of ['polarWaves', 'polarRotWaves']) if (typeof s[k] === 'string' && s[k].length < 200 && !parseWavelengths(s[k]).errors.length) setup[k] = s[k];
     // Tepkime yolu ve dinamik ayarları (yapıya özgü kısıtlar, koordinatlar ve ürün şablona girmez)
     X().sanitize(s, setup);
     MG().sanitize(s, setup);
@@ -934,7 +977,7 @@
 
   const api = {
     defaultModel, fromAtoms, electrons, formula, methodLabel, basisLabel, allowedDisp, validate, estimate, estimateText,
-    calibrate, optCycles, buildSpec, levelOf, optionsOf, pickSetup, setupOfJob, applyTemplate, cleanUserTemplate, templateDesc, isAb, isCorr, usesBasis, family,
+    calibrate, optCycles, buildSpec, usesPrevHessian, usesPrevGuess, levelOf, optionsOf, pickSetup, setupOfJob, applyTemplate, cleanUserTemplate, templateDesc, isAb, isCorr, usesBasis, family,
     NBF_WARN, NBF_MAX, CAL, STARTUP_S, useDf, jobSteps, hasFreq, hasOpt, hasThermo, solventFamily, solventOf, solventLabel,
     parseIsotopes, isotopesText, numericHessian, hasSolvent, solventHessianNote, SETUP_KEYS, parseField, parseWavelengths, propsOf, FIELD_MAX_AU,
   };

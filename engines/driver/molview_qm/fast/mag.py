@@ -103,6 +103,25 @@ def fock_giao(mf):
     return out
 
 
+def magnetic_rhs(op, cocc, cvir, eo, h1, s1=None):
+    """Sanal uyarının boş×dolu sağ tarafı ve dolu–dolu bölümü (−½s), spin başına."""
+    rhs, oo = [], []
+    for s, (co, cv, e) in enumerate(zip(cocc, cvir, eo)):
+        h = np.matmul(np.matmul(cv.T, h1[s]), co)
+        if s1 is not None:
+            sco = np.matmul(s1, co)
+            h = h - np.matmul(cv.T, sco) * e
+            oo.append(-.5 * np.matmul(co.T, sco))
+        else:
+            oo.append(np.zeros((len(h), co.shape[1], co.shape[1])))
+        rhs.append(h)
+    if s1 is not None and op.ks:
+        ax = [np.matmul(c, x) for c, x in zip(cocc, oo)]
+        vk = dfjk.jk_ao(op.with_df, cocc, ax, op.g, op.ks, [-x for x in ax], with_j=False)[1]
+        rhs = [r - np.matmul(cv.T, k) for r, cv, k in zip(rhs, cvir, vk)]
+    return rhs, oo
+
+
 class Responder:
     """Dışarıdan verilen h¹ için birinci mertebe orbitaller (boş×dolu). Üç merkezli tensörler bir kez kurulur."""
 
@@ -119,20 +138,7 @@ class Responder:
     def imaginary(self, h1, s1=None, tol=1e-6):
         """h1: spin başına (n, nao, nao) antisimetrik; s1 (n, nao, nao). → spin başına (n, nmo, dolu), dolu–dolu bölüm −½s."""
         op = self.op
-        rhs, oo = [], []
-        for s, (co, cv, e) in enumerate(zip(self.cocc, self.cvir, self.eo)):
-            h = np.matmul(np.matmul(cv.T, h1[s]), co)
-            if s1 is not None:
-                sco = np.matmul(s1, co)
-                h = h - np.matmul(cv.T, sco) * e
-                oo.append(-.5 * np.matmul(co.T, sco))
-            else:
-                oo.append(np.zeros((len(h), co.shape[1], co.shape[1])))
-            rhs.append(h)
-        if s1 is not None and op.ks:
-            ax = [np.matmul(c, x) for c, x in zip(self.cocc, oo)]
-            vk = dfjk.jk_ao(op.with_df, self.cocc, ax, op.g, op.ks, [-x for x in ax], with_j=False)[1]
-            rhs = [r - np.matmul(cv.T, k) for r, cv, k in zip(rhs, self.cvir, vk)]
+        rhs, oo = magnetic_rhs(op, self.cocc, self.cvir, self.eo, h1, s1)
 
         class Anti:
             @staticmethod

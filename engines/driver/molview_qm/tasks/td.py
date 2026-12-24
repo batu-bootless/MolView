@@ -56,6 +56,10 @@ def _opts(step):
     lim = MAX_STATES_CORR if kind in ('eom-ccsd', 'adc2', 'adc3') else MAX_STATES
     if not 1 <= n <= lim:
         raise QMError('E_INPUT', f'Durum sayısı 1 ile {lim} arasında olmalı')
+    if o.get('soc'):
+        if kind not in ('auto', 'tda'):
+            raise QMError('E_UNSUP', 'Spin–yörünge eşleşmesi TDA (HF ile CIS) durumlarıyla hesaplanır', hint='Uyarılmış durum yöntemi olarak TDA seçin')
+        kind, spin = 'tda', 'both'
     o.update(kind=kind, spin=spin, nstates=n)
     return o
 
@@ -605,6 +609,8 @@ def excited_states(ctx, step, mol):
         restricted = eng.ref == 'r'
         if eng.ref == 'ro':
             raise QMError('E_UNSUP', 'Uyarılmış durumlar RO referansta hesaplanmaz', hint='U referans seçin')
+        if o.get('soc') and not restricted:
+            raise QMError('E_UNSUP', 'Spin–yörünge eşleşmesi kapalı kabuk (kısıtlı) referans ister')
         spin = o['spin'] if restricted else 'unrestricted'
         if not restricted and o['spin'] == 'triplet':
             progress.emit('warn', code='W_TD_SPIN', msg='Açık kabukta durumlar spin karışık (U) hesaplanır; tekli/üçlü ayrımı yapılmaz')
@@ -647,6 +653,10 @@ def excited_states(ctx, step, mol):
         info['negative'] = sum(1 for s in states if s['E_Eh'] <= 0)
         if info['negative']:
             progress.emit('warn', code='W_TD_NEG', msg='Negatif uyarılma enerjisi: taban durum kararsız olabilir (kararlılık analizi yapın)')
+        if o.get('soc'):
+            progress.emit('status', msg='Spin–yörünge eşleşmesi hesaplanıyor')
+            from ..props import soc
+            info['soc'] = soc.run(mf, tds['singlet'], tds['triplet'])
         # NTO ve küpler (kısıtlı tekli TDA/TDDFT)
         files = res.setdefault('files', [])
         tds_s = tds.get('singlet')

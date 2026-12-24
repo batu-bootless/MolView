@@ -93,6 +93,7 @@ def run_internal(engine, ctx, mol, conv='normal', maxcycles=200, constraints=Non
             'grms': met['grms'] < thr[1], 'gmax': met['gmax'] < thr[2],
             'drms': 'drms' in met and met['drms'] < thr[3], 'dmax': 'dmax' in met and met['dmax'] < thr[4],
         }
+        state['flags'] = flags
         whole = expand(x) if expand else x
         if emit:
             progress.emit('opt', cycle=state['cycle'], E=e, dE=de, converged=flags, xyz=whole.round(6).tolist(), **met)
@@ -180,16 +181,21 @@ TS_TRUST = (0.05, 0.15)     # Å: ikinci türevler gerçek olduğundan geçiş d
 TS_ROUNDS = 8
 
 
-def run_ts(engine, ctx, mol, conv, maxcycles, hessian, renew, constraints=None, traj=None):
+def run_ts(engine, ctx, mol, conv, maxcycles, hessian, renew, constraints=None, traj=None, every=None, transition=True):
     """Geçiş durumu araması. Güncellenen Hessian bozulup arama yerinde saymaya başlarsa (son 4 döngüde rms gradyan
-    öncekilerin en iyisinin %70'ine inmediyse) ikinci türevler o geometride yeniden hesaplanır: renew(koordinat) → Hessian."""
-    def stalled(rms):
-        return len(rms) >= 7 and min(rms[-4:]) > 0.7 * min(rms[:-4])
+    öncekilerin en iyisinin %70'ine inmediyse) ikinci türevler o geometride yeniden hesaplanır: renew(koordinat) → Hessian.
+    every: ikinci türevler bu kadar döngüde bir yenilenir. transition=False: aynı düzen, enerji minimumu için."""
     state, x, known = {}, np.asarray(mol.coords, dtype=float), None
-    for k in range(TS_ROUNDS):
+
+    def stalled(rms):
+        if every:
+            return len(rms) >= every and not all(state['flags'].values())
+        return len(rms) >= 7 and min(rms[-4:]) > 0.7 * min(rms[:-4])
+    rounds = maxcycles if every else TS_ROUNDS
+    for k in range(rounds):
         left = maxcycles - state.get('cycle', 0)
-        ok, x, n, en = run_internal(engine, ctx, mol.with_coords(x.tolist()), conv, left, constraints, True, hessian, traj, known=known,
-                                    trust=TS_TRUST, stop=stalled if k < TS_ROUNDS - 1 else None, state=state)
+        ok, x, n, en = run_internal(engine, ctx, mol.with_coords(x.tolist()), conv, left, constraints, transition, hessian, traj, known=known,
+                                    trust=TS_TRUST if transition else None, stop=stalled if k < rounds - 1 else None, state=state)
         if ok or n >= maxcycles or 'last' not in state:
             break
         xk, e, g = state['last']

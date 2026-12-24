@@ -1,4 +1,4 @@
-"""Korelasyonlu yöntemler: MP2, RI-MP2, SCS-MP2, CCSD ve CCSD(T).
+"""Korelasyonlu yöntemler: MP2, RI-MP2, SCS-MP2, CCSD, CCSD(T) ve çift melez fonksiyoneller.
 
 Referans RHF (kapalı kabuk) ya da UHF'dir. Donmuş çekirdek varsayılandır ('auto': element başına yaygın
 çekirdek sayıları; ECP'nin yerini aldığı elektronlar düşülür). MP2, CCSD ve CCSD(T)'nin gradyanları
@@ -6,6 +6,9 @@ analitiktir; RI-MP2 ve SCS-MP2 yalnız enerji verir (SCS katsayıları 6/5 ve 1/
 9095 (2003)). Örtük çözücüde korelasyon, HF'nin tepki alanında kutuplanmış orbitalleriyle alınır.
 
 Yük, bağ mertebesi gibi analizler referans HF yoğunluğundandır; dipol korelasyonlu yoğunluktan verilir.
+
+Çift melezler (B2PLYP ve benzerleri; Grimme, J. Chem. Phys. 124, 034108 (2006)): SCF, tam değişim oranı yüksek melez
+fonksiyonelle yapılır; bu orbitallerden ölçekli RI-MP2 korelasyonu eklenir. Yalnız enerji verir; özellikler SCF yoğunluğundandır.
 """
 import sys
 
@@ -13,7 +16,7 @@ import numpy as np
 
 from .. import progress
 from ..errors import QMError
-from ..level import CORR_GRADIENT, METHOD_LABEL
+from ..level import CORR_GRADIENT, DOUBLE_HYBRID, METHOD_LABEL
 from .pyscf_eng import PySCFEngine
 
 SCS = (6.0 / 5.0, 1.0 / 3.0)   # karşıt spin, aynı spin çarpanları (Grimme)
@@ -27,6 +30,7 @@ class CorrelatedEngine(PySCFEngine):
     def __init__(self, ctx, level, mol, solvent=None, options=None):
         super().__init__(ctx, level, mol, solvent, options)
         self.method = level['method']
+        self.hybrid = DOUBLE_HYBRID.get(self.method)
         self.corr = None       # son geometrinin korelasyon özeti
         self._obj = None
         self._rdm = None
@@ -61,17 +65,17 @@ class CorrelatedEngine(PySCFEngine):
         nact = nel - 2 * nfc
         mo_occ = np.asarray(mf.mo_occ)
         nmo = mo_occ.shape[-1]
-        info = {'method': METHOD_LABEL[self.method], 'reference': 'UHF' if self.ref == 'u' else 'RHF', 'frozen': nfc,
+        info = {'method': METHOD_LABEL[self.method], 'reference': ('U' if self.ref == 'u' else 'R') + ('KS' if self.hybrid else 'HF'), 'frozen': nfc,
                 'nel': int(nact), 'nmo': int(nmo), 'E_ref_Eh': self.e_scf}
         self._obj = None
         if nact < 2 or nmo <= (nel + 1) // 2:
             # Tek değerlik elektronu (H atomu) ya da boş orbital yok: korelasyon enerjisi sıfır
             info['E_corr_Eh'] = 0.0
             self.corr = info
-            self.e_total = self.e_scf
+            self.e_total = self.e_scf + self.e_disp + self.e_cds
             return self.e_total, (self._hf_gradient() if need_grad else None)
         try:
-            if self.method in ('mp2', 'ri-mp2', 'scs-mp2'):
+            if self.hybrid or self.method in ('mp2', 'ri-mp2', 'scs-mp2'):
                 e = self._mp2(mf, nfc, info)
             else:
                 e = None if need_grad else self._fast_ccsd(mf, nfc, info)
@@ -80,7 +84,7 @@ class CorrelatedEngine(PySCFEngine):
             raise QMError('E_MEM', detail=ex) from ex
         info['E_corr_Eh'] = float(e)
         self.corr = info
-        self.e_total = self.e_scf + float(e)
+        self.e_total = self.e_scf + self.e_disp + self.e_cds + float(e)
         grad = None
         if need_grad:
             try:
@@ -93,7 +97,7 @@ class CorrelatedEngine(PySCFEngine):
         lab = METHOD_LABEL[self.method]
         if self.method not in CORR_GRADIENT:
             raise QMError('E_UNSUP', f'{lab} yalnız enerji verir; kuvvet ve iyileştirme sunulmaz',
-                          hint='İyileştirme ve frekans için MP2 seçin, sonra bu yöntemle tek nokta hesaplayın')
+                          hint='İyileştirme ve frekans için MP2 ya da DFT seçin, sonra bu yöntemle tek nokta hesaplayın')
         if self.solv:
             raise QMError('E_UNSUP', f'{lab} gradyanı çözücüde sunulmuyor',
                           hint='Geometriyi gaz fazında ya da DFT ile iyileştirin; çözücüde tek nokta hesaplayın')
@@ -129,9 +133,10 @@ class CorrelatedEngine(PySCFEngine):
             info['ri'] = True
             info['auxbasis'] = o.aux_name
         info.update(E_ss_Eh=ss, E_os_Eh=os_, E_mp2_corr_Eh=ss + os_)
-        if self.method == 'scs-mp2':
-            info['scs'] = {'os': SCS[0], 'ss': SCS[1]}
-            return SCS[0] * os_ + SCS[1] * ss
+        if self.hybrid or self.method == 'scs-mp2':
+            cos, css = self.hybrid[2] if self.hybrid else SCS
+            info['scs'] = {'os': cos, 'ss': css}
+            return cos * os_ + css * ss
         return ss + os_
 
     def _ri(self, mf, nfc):
@@ -253,7 +258,7 @@ class CorrelatedEngine(PySCFEngine):
         """(dm AO [toplam], ad) — MP2: gevşetilmiş yoğunluk; CCSD ve CCSD(T): CCSD yoğunluğu (Λ denklemleri)."""
         if self._rdm is not None:
             return self._rdm
-        if self._obj is None:
+        if self._obj is None or self.hybrid:
             return None
         mf = self._base_scf()
         if self.method in ('mp2', 'ri-mp2', 'scs-mp2'):
@@ -291,8 +296,8 @@ class CorrelatedEngine(PySCFEngine):
         want = self.options.get('corr_density')
         if want is None:
             want = self.method in ('mp2', 'ri-mp2', 'scs-mp2') and out.get('nbasis', 0) <= NAO_DENSITY
-        info['population_density'] = 'HF'
-        if want and self._obj is not None:
+        info['population_density'] = 'DFT' if self.hybrid else 'HF'
+        if want and self._obj is not None and not self.hybrid:
             try:
                 dm, name = self.correlated_dm()
                 from ..props import multipoles as mp

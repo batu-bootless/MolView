@@ -47,7 +47,7 @@ function inputHash(job) {
   };
   // Harici program işinde girdi metni de özete girer (aynı molekül, farklı girdi = farklı hesap)
   const ext = job.external && typeof job.external.input === 'string' ? job.external.input.replace(/\r/g, '') : undefined;
-  return crypto.createHash('sha256').update(JSON.stringify(canon({ molecule: job.molecule, steps: job.steps, ext, startFrom: job.startFrom || undefined }))).digest('hex');
+  return crypto.createHash('sha256').update(JSON.stringify(canon({ molecule: job.molecule, steps: job.steps, ext, startFrom: job.startFrom || undefined, hessianFrom: job.hessianFrom || undefined }))).digest('hex');
 }
 
 /** Sonuçtan liste satırı için kısa özet. */
@@ -95,13 +95,17 @@ function validateJob(spec) {
   for (const s of spec.steps) if (!s || typeof s.type !== 'string') throw err('Adım türü eksik');
 }
 
-const RESERVED = new Set(['job.json', 'state.json', 'progress.jsonl', 'log.txt', 'result.json', 'index.json', 'aux-cubes.json', 'aux-cubes.result.json', 'start.h5']);
+const RESERVED = new Set(['job.json', 'state.json', 'progress.jsonl', 'log.txt', 'result.json', 'index.json', 'aux-cubes.json', 'aux-cubes.result.json', 'start.h5', 'start-hessian.npy']);
 const FILE_RE = /^[\w.-]{1,120}$/;
 const IMPORT_MAX = 512 * 1024 * 1024; // içe aktarılan dosyaların toplamı
 const CUBE_FILE_RE = /^cube-[\w.-]{1,100}\.cube$/;
 const EXT_INPUT = 'girdi.gjf';
 const WFN_FILE = 'wfn.h5';
-const START_FILE = 'start.h5'; // başka bir hesaptan kopyalanan başlangıç orbitalleri (sürücü seçeneği: start)
+// Başka bir hesaptan kopyalanan başlangıç verileri: iş alanı → [kaynaktaki dosya, yeni klasördeki adı, ad, bulunamama nedeni]
+const START_FILES = {
+  startFrom: [WFN_FILE, 'start.h5', 'orbitalleri', 'dalga işlevi saklanmamış'], // sürücü seçeneği: start
+  hessianFrom: ['hessian.npy', 'start-hessian.npy', 'Hessian\'ı', 'frekans hesabı içermiyor'], // opt_hessian / ts_hessian: 'previous'
+};
 const EXT_OUTPUTS = ['girdi.log', 'girdi.out', 'stdout.txt'];
 
 function formulaOf(atoms) {
@@ -293,11 +297,12 @@ class JobQueue extends EventEmitter {
   }
 
   /**
-   * Yeni iş. spec: {title, molecule, steps, label?, jobType?, resumedFrom?, force?, startFrom?}
-   * startFrom: orbitalleri başlangıç olarak kullanılacak bitmiş hesabın kimliği (dalga işlevi yeni klasöre kopyalanır).
+   * Yeni iş. spec: {title, molecule, steps, label?, jobType?, resumedFrom?, force?, startFrom?, hessianFrom?}
+   * startFrom: orbitalleri başlangıç olarak kullanılacak bitmiş hesabın kimliği (dalga işlevi yeni klasöre kopyalanır);
+   * hessianFrom: başlangıç Hessian'ı alınacak bitmiş frekans hesabı.
    * Aynı girdi daha önce gönderildiyse (bitti/sürüyor/bekliyor) force olmadan {duplicate:id} döner.
    */
-  async submit(spec, { startFile = null } = {}) {
+  async submit(spec, { startDir = null } = {}) {
     validateJob(spec);
     if (spec.external) {
       const text = typeof spec.external.input === 'string' ? spec.external.input : '';
@@ -309,12 +314,14 @@ class JobQueue extends EventEmitter {
       const dup = (await this.list()).find((r) => r.hash === hash && (ACTIVE.has(r.status) || r.status === 'done'));
       if (dup) return { duplicate: dup.id, status: dup.status };
     }
-    let start = null;
-    if (spec.startFrom != null) {
+    const starts = [];
+    for (const [key, [src, name, what, why]] of Object.entries(START_FILES)) {
+      if (spec[key] == null) continue;
       const bad = (msg) => Object.assign(new Error(msg), { code: 'E_INPUT' });
-      if (!isValidId(spec.startFrom)) throw bad('Başlangıç orbitallerinin alınacağı hesap geçersiz');
-      start = startFile || path.join(this.dirOf(spec.startFrom), WFN_FILE);
-      try { await fsp.access(start); } catch { throw bad('Başlangıç orbitalleri bulunamadı: kaynak hesap silinmiş ya da dalga işlevi saklanmamış'); }
+      if (!isValidId(spec[key])) throw bad(`Başlangıç ${what} için seçilen hesap geçersiz`);
+      const from = startDir ? path.join(startDir, name) : path.join(this.dirOf(spec[key]), src);
+      try { await fsp.access(from); } catch { throw bad(`Başlangıç ${what} bulunamadı: kaynak hesap silinmiş ya da ${why}`); }
+      starts.push([key, from, name]);
     }
     const id = await this._newId();
     const dir = path.join(this.baseDir(), id);
@@ -328,9 +335,9 @@ class JobQueue extends EventEmitter {
       resources: { threads: res.threads, memMB: res.memMB },
     };
     if (spec.resumedFrom) job.resumedFrom = spec.resumedFrom;
-    if (start) {
-      await fsp.copyFile(start, path.join(dir, START_FILE));
-      job.startFrom = spec.startFrom;
+    for (const [key, from, name] of starts) {
+      await fsp.copyFile(from, path.join(dir, name));
+      job[key] = spec[key];
     }
     if (spec.external) {
       const text = spec.external.input;
@@ -1073,8 +1080,8 @@ class JobQueue extends EventEmitter {
       setup: g.job.setup,
       resumedFrom: id,
       force: true,
-      ...(g.job.startFrom ? { startFrom: g.job.startFrom } : {}),
-    }, g.job.startFrom ? { startFile: path.join(g.dir, START_FILE) } : {});
+      ...Object.fromEntries(Object.keys(START_FILES).filter((k) => g.job[k]).map((k) => [k, g.job[k]])),
+    }, { startDir: g.dir });
   }
 }
 

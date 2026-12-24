@@ -152,7 +152,7 @@ test('CSV, özet satırı, XYZ okuma, çakıştırma katmanı', () => {
 });
 
 test('harici program girdisi: karşılığı olmayan iş türü tek noktaya dönüşmez', () => {
-  for (const jobType of ['conformers', 'nmr', 'td', 'scan']) assert.ok(RM.modelToRoute(model({ ...DFT, jobType })).unsupported.some((u) => /iş türü/.test(u.msg)), jobType);
+  for (const jobType of ['conformers', 'neb', 'epr', 'md', 'casscf']) assert.ok(RM.modelToRoute(model({ ...DFT, jobType })).unsupported.some((u) => /iş türü/.test(u.msg)), jobType);
   assert.ok(!RM.modelToRoute(model({ ...DFT, disp: 'none', jobType: 'optfreq' })).unsupported.length);
 });
 

@@ -1109,6 +1109,31 @@
     box.append(csv);
   }
 
+  /** Optik dönme: [α] (derece·cm³·dm⁻¹·g⁻¹) tablosu ve dağılım eğrisi (ORD). */
+  const optrotLines = (o) => ((o && o.lines) || []).filter((r) => Number.isFinite(r.specific)).sort((a, b) => b.wavelength_nm - a.wavelength_nm);
+  const optrotCSV = (o) => ['lambda_nm;ozgul_donme;molar_donme;beta_au', ...optrotLines(o).map((r) => [r.wavelength_nm, r.specific, r.molar, r.beta_au].join(';'))].join('\n') + '\n';
+  const OR_AXES = { xLabel: 'Dalga boyu (nm)', yLabel: '[α] (° cm³ dm⁻¹ g⁻¹)' };
+  function optrotCard(box, env, o) {
+    const { h } = env;
+    const list = optrotLines(o);
+    if (!list.length) return;
+    box.append(h('h4', { text: 'Optik dönme' }));
+    if (list.length > 2 && M3D.Plot) {
+      const holder = h('div', { class: 'calc-plot calc-optrot-plot' });
+      box.append(holder);
+      const up = list.slice().reverse();
+      const plot = M3D.Plot.create(holder, { ...OR_AXES, series: [{ name: '[α]', x: up.map((r) => r.wavelength_nm), y: up.map((r) => r.specific), markers: true }], ariaLabel: 'Optik dönme dağılımı (ORD)' });
+      if (env.addPlot) env.addPlot(plot);
+    }
+    box.append(h('table', { class: 'calc-table calc-optrot' },
+      h('thead', {}, h('tr', {}, h('th', { text: 'λ (nm)' }), h('th', { class: 'num', text: '[α] (° cm³ dm⁻¹ g⁻¹)' }), h('th', { class: 'num', text: '[φ] (° cm² dmol⁻¹)' }))),
+      h('tbody', {}, list.map((r) => h('tr', {}, h('th', { text: fmt(r.wavelength_nm, 1) }), h('td', { class: 'num', text: fmt(r.specific, 2) }), h('td', { class: 'num', text: fmt(r.molar, 2) }))))),
+    h('p', { class: 'calc-note', hidden: list.some((r) => Math.abs(r.specific) >= 0.05), text: 'Dönme sıfır: molekül akiral (ya da bu geometride bakışımlı).' }),
+    h('p', { class: 'calc-note muted', text: 'Artı değer sağa (+), eksi değer sola (−) çevirmedir. Tek geometrinin değeridir: esnek moleküllerde konformerlerin Boltzmann ortalaması alınmalı, küçük değerlerin (yaklaşık ±20) işareti temkinle yorumlanmalıdır.' }),
+    h('div', { class: 'calc-export' }, h('span', { class: 'muted', text: 'Optik dönme:' }),
+      h('button', { type: 'button', class: 'btn ghost small', text: 'CSV', onclick: () => env.saveOutput && env.saveOutput(optrotCSV(o), `${env.base}-optik-donme.csv`, 'text') })));
+  }
+
   /* Elektrik özellikler */
   function renderElectric(box, env) {
     const { h } = env;
@@ -1146,6 +1171,7 @@
       }
       box.append(h('p', { class: 'calc-note muted', text: '1 au α = 0,1482 Å³; β ve γ için esu dönüşümü Gauss birimleriyle yapılır. Doğrusal olmayan optik karşılaştırmalarında aynı uzlaşımı (β∥, toplam β) kullanın.' }));
     }
+    if (ed.polar && ed.polar.optrot) optrotCard(box, env, ed.polar.optrot);
     if (ed.volume) {
       const v = ed.volume;
       box.append(h('h4', { text: 'Moleküler hacim' }), h('table', { class: 'calc-table' }, h('tbody', {},
@@ -1172,7 +1198,7 @@
 
   const api = {
     SCHEMES, orbitalSets, itemFor, indexOfItem, levelRows, levelDiagramSVG, extractElec, chargeSchemes, chargeColor, chargeRange,
-    chargesCSV, bondRows, bondsCSV, iboSummary, hbonds, chargeCenter, dipoleArrow, multipoleRows, polarRows, cdftRows, stabilityText,
+    chargesCSV, bondRows, bondsCSV, iboSummary, hbonds, chargeCenter, dipoleArrow, multipoleRows, polarRows, optrotLines, optrotCSV, OR_AXES, cdftRows, stabilityText,
     defaultIso, cubeChoices, contourSVG, chargeTableHTML, chargesBlock, orbitalBlock, isoToSlider, sliderToIso,
     renderOrbitals, renderSurfaces, renderCharges, renderElectric, selectOrbital, syncScene, elecState,
   };

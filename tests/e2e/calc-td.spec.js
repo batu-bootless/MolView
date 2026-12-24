@@ -61,6 +61,27 @@ describe('Hesap ekranı: uyarılmış durumlar', { timeout: 300000 }, () => {
     assert.equal(v.errors.length, 0, JSON.stringify(v.errors));
   });
 
+  it('spin–yörünge eşleşmesi: seçenek, tablo, fosforesans ömrü, karışımlı düzeyler', async () => {
+    const { win } = ctx;
+    let v = await win.evaluate((d) => M3D.calcCtl.setModel({ ...d, jobType: 'td', tdKind: 'tddft', tdStates: 3, tdSoc: true, tdTarget: 'vertical', tdDensity: '', tdNto: 0 }), DFT);
+    assert.ok(v.errors.some((e) => /TDA/.test(e.msg)), JSON.stringify(v.errors));
+    assert.ok(await win.locator('.calc-td [data-key="tdSoc"]').isChecked());
+    v = await win.evaluate(() => M3D.calcCtl.setModel({ tdKind: 'tda' }));
+    assert.equal(v.errors.length, 0, JSON.stringify(v.errors));
+    await run(win, { ...DFT, jobType: 'td', tdKind: 'tda', tdStates: 3, tdSoc: true, tdTarget: 'vertical', tdNto: 0 });
+    await tab(win, 'td');
+    const card = win.locator('#calc-results .calc-soc-card');
+    await card.waitFor({ timeout: 10000 });
+    const text = await card.innerText();
+    assert.match(text, /Işımalı ömür \(ortalama\)\s+38,70 ms/);
+    assert.match(text, /S0 – T1\s+60,00\s+42,43\s+0,00\s+42,43/);
+    assert.equal(await card.locator('.calc-soc').first().locator('tbody tr').count(), 6, 'yalnız sıfırdan farklı tekli–üçlü çiftler');
+    await card.locator('summary:has-text("karışımlı düzeyler")').click();
+    assert.match(await card.innerText(), /T1\s%99,9, S1\s%0,1/);
+    if (process.env.MOLVIEW_SHOTS) await card.screenshot({ path: path.join(process.env.MOLVIEW_SHOTS, 'soc.png') });
+    await win.evaluate(() => M3D.calcCtl.setModel({ tdSoc: false }));
+  });
+
   it('dikey uyarılmalar: UV-Vis, durum tablosu, seçim, NTO ve Δρ yüzeyleri, özet', async () => {
     const { win } = ctx;
     await run(win, { ...DFT, jobType: 'td', tdKind: 'tddft', tdStates: 6, tdSpin: 'singlet', tdTarget: 'vertical', tdNto: 2, tdDensity: '1' });
@@ -138,6 +159,22 @@ describe('Hesap ekranı: uyarılmış durumlar', { timeout: 300000 }, () => {
     const titles = (await win.evaluate(() => M3D.calcCtl.jobs())).map((j) => j.title).filter(Boolean);
     const leftovers = text.split('\n').map((x) => x.trim()).filter((x) => /[çğıöşüÇĞİÖŞÜ]/.test(x) && !titles.some((t) => x.includes(t)));
     assert.deepEqual(leftovers, [], `çevrilmemiş metin: ${leftovers.join(' | ')}`);
+  });
+
+  it('İngilizce: spin–yörünge kartı ve seçeneği çevrilir', async () => {
+    const { win } = ctx;
+    const jobs = (await win.evaluate(() => M3D.calcCtl.jobs())).filter((j) => j.status === 'done' && j.jobType === 'td');
+    for (const j of jobs) {
+      await win.evaluate((i) => M3D.calcCtl.open(i), j.id);
+      await tab(win, 'td');
+      await win.locator('#calc-results .calc-td-table').waitFor({ timeout: 15000 });
+      if (await win.locator('#calc-results .calc-soc-card').count()) break;
+    }
+    await win.evaluate(() => { for (const d of document.querySelectorAll('#calc-results .calc-soc-card details')) d.open = true; M3D.calcCtl.setModel({ tdSoc: true, tdTarget: 'vertical' }); });
+    const text = [await win.locator('.calc-td').innerText(), await win.locator('#calc-results .calc-soc-card').innerText()].join('\n');
+    assert.match(text, /Radiative lifetime/);
+    assert.deepEqual(text.split('\n').filter((x) => /[çğıöşüÇĞİÖŞÜ]/.test(x)), []);
+    await win.evaluate(() => M3D.calcCtl.setModel({ tdSoc: false }));
   });
 
   it('konsol hatası yok', () => {

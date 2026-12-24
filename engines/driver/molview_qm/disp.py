@@ -6,7 +6,7 @@ varsayılanı), D4 üç cisim terimiyle (yöntemin özgün tanımı) hesaplanır
 import numpy as np
 
 from .errors import QMError
-from .level import DISP_LABEL, functional
+from .level import DISP_LABEL, DOUBLE_HYBRID, functional
 
 # Grimme D2 (J. Comput. Chem. 27, 1787 (2006)) C6 [J nm⁶ mol⁻¹] ve R0 [Å], H–Xe.
 _D2_C6 = [0.14, 0.08, 1.61, 1.61, 3.13, 1.75, 1.23, 0.70, 0.75, 0.63, 5.71, 5.71, 10.79, 9.23, 7.84, 5.57,
@@ -92,6 +92,8 @@ def compute(level, pmol):
         if f['builtin'] == 'd3bj':
             return _d3(pmol, f['d3'], 'd3bj')
         name3, name4 = f['d3'], f['d4']
+    elif m in DOUBLE_HYBRID:
+        name3 = name4 = DOUBLE_HYBRID[m][4]
     else:
         name3 = name4 = 'hf'
     if kind == 'none':

@@ -39,6 +39,41 @@ class Frequency:
         return [a - b for a, b in zip(loc, k1)] + [a - b for a, b in zip(loc, k2)]
 
 
+def _electric(op, de, h, w, tol):
+    """Elektrik alana (ω) yanıt: spin başına (X, Y)."""
+    ev = [d - w for d in de] + [d + w for d in de]
+    if min(np.abs(d).min() for d in ev) < 1e-3:
+        raise cphf.Unsupported('uyarı frekansı bir geçişle çakışıyor')
+    u = cphf.solve(Frequency(op), ev, h + h, tol, max_cycle=60)[0]
+    return u[:len(h)], u[len(h):]
+
+
+def optical_rotation(mf, h1, s1, omegas, tol=1e-6):
+    """[β(ω)] (3×3, au⁴): eş yönsüz optik dönmenin tensörü, β = −G'(ω)/ω; dönme izinin üçte birinden gelir.
+
+    Manyetik alan temel fonksiyonların içindedir (GIAO), bu yüzden sonuç başlangıç noktasından bağımsızdır:
+        G'_αβ/ω ∝ Σ (Y−X)^α·h^β + ½ω Σ (X+Y)^α·q^β ,   q_μν = −⟨μ|R_ν × r|ν⟩
+    h: GIAO Fock ve örtüşme türevlerinden NMR'deki sağ taraf; (X, Y): elektrik alana ω frekanslı yanıt.
+    İkinci terim, alanla birlikte zamanla değişen temel fonksiyonlardan gelir.
+    h1 (spin başına) ve s1: magnetic.h10() çıktısı."""
+    from .mag import magnetic_rhs
+    op, de, cocc, cvir = operator(mf)
+    mol = mf.mol
+    r = mol.intor_symmetric('int1e_r', comp=3)
+    h = [np.matmul(np.matmul(cv.T, r), co) for co, cv in zip(cocc, cvir)]
+    b = magnetic_rhs(op, cocc, cvir, cphf.reference(mf)[2], h1, s1)[0]
+    ao = mol.aoslice_by_atom()
+    pos = np.concatenate([np.repeat(mol.atom_coord(a)[None], ao[a, 3] - ao[a, 2], axis=0) for a in range(mol.natm)])
+    q = -np.cross(np.broadcast_to(pos[None], (*r.shape[1:], 3)), r.transpose(1, 2, 0)).transpose(2, 0, 1)
+    q = [np.matmul(np.matmul(cv.T, q), co) for co, cv in zip(cocc, cvir)]
+    out = []
+    for w in omegas:
+        x, y = _electric(op, de, h, w, tol)
+        v = sum(np.einsum('xai,yai->xy', yy - xx, bb) + .5 * w * np.einsum('xai,yai->xy', xx + yy, qq) for xx, yy, bb, qq in zip(x, y, b, q))
+        out.append(op.g * v / w)
+    return out
+
+
 def polarizability(mf, omegas=(0.0,), tol=1e-6):
     """[α(ω)] (3×3, au); ω = 0 statik."""
     op, de, cocc, cvir = operator(mf)
@@ -51,11 +86,7 @@ def polarizability(mf, omegas=(0.0,), tol=1e-6):
             u = cphf.solve(op, de, h, tol)[0]
             xy = [2 * x for x in u]
         else:
-            ev = [d - w for d in de] + [d + w for d in de]
-            if min(np.abs(d).min() for d in ev) < 1e-3:
-                raise cphf.Unsupported('uyarı frekansı bir geçişle çakışıyor')
-            u = cphf.solve(Frequency(op), ev, h + h, tol, max_cycle=60)[0]
-            xy = [a + b for a, b in zip(u[:len(h)], u[len(h):])]
+            xy = [a + b for a, b in zip(*_electric(op, de, h, w, tol))]
         a = -op.g * sum(np.einsum('xai,yai->xy', p, q) for p, q in zip(h, xy))
         out.append(.5 * (a + a.T))
     return out

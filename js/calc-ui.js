@@ -106,6 +106,10 @@
     const chargeIn = numIn('calc-charge', { min: -50, max: 50 });
     const multIn = numIn('calc-mult', { min: 1, max: 20 });
     const convSel = sel('calc-conv');
+    const optHessSel = sel('calc-opt-hessian');
+    const hessFromSel = sel('calc-hess-from', { aria: 'Başlangıç Hessian\'ının alınacağı hesap' });
+    const guessFromSel = sel('calc-guess-from', { aria: 'İlk tahminin alınacağı hesap' });
+    const optHessN = h('input', { type: 'number', id: 'calc-opt-hessian-every', class: 'calc-num', min: '1', max: '50', step: '1' });
     const maxcIn = numIn('calc-maxcycles', { min: 1, max: 2000 });
     const forcesChk = h('input', { type: 'checkbox', id: 'calc-forces' });
     const refSel = sel('calc-ref');
@@ -191,6 +195,11 @@
       h('label', { class: 'calc-check wide' }, betaChk, h('span', { text: 'Birinci hiperkutuplanabilirlik (β)' })),
       h('label', { class: 'calc-check wide' }, gammaChk, h('span', { text: 'İkinci hiperkutuplanabilirlik (γ)' })),
       field('Dinamik α için dalga boyları (nm)', wavesIn, { wide: true, title: 'Virgülle en çok 12 değer, 100–100 000 nm' }));
+    const rotChk = h('input', { type: 'checkbox', id: 'calc-optrot' });
+    const rotWavesIn = h('input', { type: 'text', id: 'calc-optrot-waves', maxlength: '200', placeholder: '589,3 578 546,1 435,8 365', 'aria-label': 'Optik dönme dalga boyları (nm)', spellcheck: 'false', autocomplete: 'off' });
+    polarBox.append(
+      h('label', { class: 'calc-check wide', title: 'Kiral moleküllerde özgül dönme; başlangıç noktasından bağımsız orbitallerle (GIAO). Akiral moleküllerde sıfırdır.' }, rotChk, h('span', { text: 'Optik dönme [α] ve dağılımı (ORD)' })),
+      field('Optik dönme dalga boyları (nm)', rotWavesIn, { wide: true, show: 'optrot', title: 'Boş: sodyum D ve cıva çizgileri (589,3; 578; 546,1; 435,8; 365 nm)' }));
     const stabExtChk = h('input', { type: 'checkbox', id: 'calc-stab-ext' });
     const stabFollowChk = h('input', { type: 'checkbox', id: 'calc-stab-follow' });
     const stableBox = h('details', { class: 'calc-adv', id: 'calc-stable', open: true, 'data-show': 'stable' },
@@ -257,11 +266,12 @@
       h('div', { class: 'calc-grid2' },
         field('Referans', refSel, { show: 'basis', title: 'Kısıtlı (R), kısıtsız (U) ya da kısıtlı açık kabuk (RO) dalga fonksiyonu' }),
         field('İlk tahmin', guessSel, { show: 'basis' }),
+        field('Kaynak hesap', guessFromSel, { show: 'guess-from', title: 'Aynı molekülün bitmiş HF ve DFT hesapları; atom sırası aynı olmalıdır' }),
         field('SCF yakınsaması', scfConvSel, { show: 'basis', title: 'Enerji değişimi eşiği (Eₕ)' }),
         field('En çok SCF döngüsü', scfMaxIn, { show: 'basis' }),
         field('Seviye kaydırma (Eₕ)', lsIn, { show: 'basis', title: 'Yakınsamayan SCF\'de boş orbitalleri yukarı kaydırır (0,2–0,5 önerilir)' }),
         field('Fermi bulanıklaştırma (K)', smearIn, { show: 'basis', title: 'Metalik ya da küçük aralıklı sistemlerde kesirli doluluk (0 = kapalı)' }),
-        field('DFT ızgarası', gridSel, { show: 'dft', title: 'Sayısal tümlev ızgarası; yüksek düzey daha doğru ve yavaş' }),
+        field('DFT ızgarası', gridSel, { show: 'grid', title: 'Sayısal tümlev ızgarası; yüksek düzey daha doğru ve yavaş' }),
         field('Yoğunluk uydurma', dfSel, { show: 'basis', title: 'İki elektron tümlevlerini yardımcı temel setle yaklaşıklar; büyük ölçüde hızlandırır' }),
         h('label', { class: 'calc-check', 'data-show': 'basis' }, soscfChk, h('span', { text: 'İkinci derece SCF (zor durumlar için)' })),
         field('Elektronik sıcaklık (K)', etempIn, { show: 'tb', title: 'Sıkı bağlanma yöntemlerinde Fermi sıcaklığı (varsayılan 300 K)' }),
@@ -278,7 +288,7 @@
       methodDesc,
       field('Fonksiyonel', xcSel, { wide: true, show: 'dft' }),
       h('div', { class: 'calc-field wide', 'data-show': 'xc-custom' }, xcCustom),
-      field('Dispersiyon', dispSel, { wide: true, show: 'ab' }),
+      field('Dispersiyon', dispSel, { wide: true, show: 'disp' }),
       pbcUI.el,
       h('div', { class: 'calc-stack', 'data-show': 'mol' },
         field('Temel set', basisSel, { wide: true, show: 'basis' }),
@@ -296,6 +306,10 @@
       h('div', { class: 'calc-grid2', 'data-show': 'opt' },
         field('Yakınsama ölçütü', convSel, { show: 'opt' }),
         field('En çok döngü', maxcIn, { show: 'opt' })),
+      h('div', { class: 'calc-grid2', 'data-show': 'opt-hess' },
+        field('Başlangıç Hessian\'ı', optHessSel, { title: 'İyileştirmenin ilk ikinci türev tahmini; yakınsamayan ya da yavaş ilerleyen yapılarda hesaplanmış Hessian daha kararlıdır' }),
+        field('Yenileme aralığı (döngü)', optHessN, { show: 'opt-hess-n' })),
+      field('Kaynak frekans hesabı', hessFromSel, { wide: true, show: 'hess-from', title: 'Aynı molekülün bitmiş frekans hesapları; atom sırası aynı olmalıdır' }),
       h('label', { class: 'calc-check', 'data-show': 'sp' }, forcesChk, h('span', { text: 'Atomlara etkiyen kuvvetleri de hesapla' })),
       freqBox,
       polarBox,
@@ -337,6 +351,7 @@
       guessSel.append(...D().GUESSES.map((g) => opt(g.key, g.label, { title: g.desc })));
       for (let i = 0; i <= 9; i++) gridSel.append(opt(String(i), i === 3 ? `${i} (varsayılan)` : String(i)));
       dfSel.append(opt('auto', 'Kendiliğinden (DFT\'de açık)'), opt('on', 'Açık'), opt('off', 'Kapalı'));
+      optHessSel.append(...D().OPT_HESSIANS.map((x) => opt(x.key, x.label, { title: x.desc })));
       hessSel.append(...D().HESSIANS.map((x) => opt(x.key, x.label, { title: x.desc || null })));
     }
 
@@ -399,7 +414,7 @@
     }
 
     function fillDisp() {
-      const allowed = model.method === 'dft' ? S().allowedDisp(model) : D().DISPERSION.map((d) => d.key);
+      const allowed = model.method === 'dft' || CR().isDouble(model.method) ? S().allowedDisp(model) : D().DISPERSION.map((d) => d.key);
       dispSel.textContent = '';
       const f = model.method === 'dft' ? D().FUNCTIONAL[String(model.xc || '').toLowerCase()] : null;
       for (const d of D().DISPERSION) {
@@ -410,6 +425,19 @@
       }
       if (!allowed.includes(model.disp)) dispSel.append(opt(model.disp, `${D().DISP_LABEL[model.disp] || model.disp} (uygun değil)`));
       dispSel.value = model.disp || 'none';
+    }
+
+    /** Aynı molekülün bitmiş hesapları (en yenisi önce): başlangıç Hessian'ı ve ilk tahmin seçicileri. */
+    function fillFrom(select, picked, ok, none) {
+      const f = mol ? S().formula(mol.atoms.map((a) => a[0])) : '';
+      const list = [...rows.values()].filter((r) => r.status === 'done' && ok(r) && !r.external && (!f || r.formula === f))
+        .sort((a, b) => String(b.finishedAt || '').localeCompare(String(a.finishedAt || ''))).slice(0, 60);
+      const cur = picked && picked.id;
+      select.textContent = '';
+      select.append(opt('', list.length ? '— Hesap seçin —' : none),
+        ...list.map((r) => opt(r.id, [r.title || r.formula || r.id, r.label].filter(Boolean).join(' · '))));
+      if (cur && !list.some((r) => r.id === cur)) select.append(opt(cur, picked.title || cur));
+      select.value = cur || '';
     }
 
     // Ad ile açıklama tek metin düğümünde birleşir; çeviri parça parça yapılır
@@ -431,6 +459,7 @@
       const fam = S().family(model.method);
       const xc = String(model.xc || '').toLowerCase();
       const custom = model.method === 'dft' && !D().FUNCTIONAL[xc];
+      const dh = CR().isDouble(model.method);
       const fq = S().hasThermo(model.jobType);
       const fqStep = S().hasFreq(model.jobType);
       const an = model.jobType === 'vpt2';
@@ -440,10 +469,11 @@
       const pbc = PB().on(model);
       const lay = LY().on(model) || pbc;
       const show = {
-        pbc, mol: !pbc, solv: !lay, ab, basis, props: ab && !pbc && !CR().NO_PROPS.includes(model.jobType), dft: model.method === 'dft', tb: fam === 'tb', opt: S().hasOpt(model.jobType) || (pbc && model.pbcRelax === 'atoms') || (model.jobType === 'casscf' && model.casOpt) || (model.jobType === 'bsse' && (model.bsseOpt || model.bsseRelax)) || (model.jobType === 'composite' && model.cbsOpt !== false) || ['ts', 'neb'].includes(model.jobType) || (model.jobType === 'scan' && model.scanMode !== 'rigid') || (model.jobType === 'td' && ['opt', 'meci'].includes(model.tdTarget)), sp: model.jobType === 'sp', 'xc-custom': custom,
+        pbc, mol: !pbc, solv: !lay, ab, basis, props: ab && !pbc && !CR().NO_PROPS.includes(model.jobType), dft: model.method === 'dft', grid: model.method === 'dft' || dh, disp: ab || dh, tb: fam === 'tb', opt: S().hasOpt(model.jobType) || (pbc && model.pbcRelax === 'atoms') || (model.jobType === 'casscf' && model.casOpt) || (model.jobType === 'bsse' && (model.bsseOpt || model.bsseRelax)) || (model.jobType === 'composite' && model.cbsOpt !== false) || ['ts', 'neb'].includes(model.jobType) || (model.jobType === 'scan' && model.scanMode !== 'rigid') || (model.jobType === 'td' && ['opt', 'meci'].includes(model.tdTarget)), sp: model.jobType === 'sp', 'xc-custom': custom,
         freq: fq, 'freq-step': fqStep || an, fscale: !an, 'freq-ab': fqStep && ab, 'freq-vcd': fqStep && ab && !lay, qrrho: fq && !!model.qrrho,
         'solv-list': !lay && !!sm.list, 'solv-eps': !lay && !!sm.customEps && sv.eps != null,
         'fscale-hint': !an && !!hint && (Number(model.freqScale) !== hint.freq || Number(model.zpeScale ?? model.freqScale) !== hint.zpe),
+        'opt-hess': S().hasOpt(model.jobType) && !lay, 'opt-hess-n': model.optHessian === 'each', optrot: !!model.polarRot, 'hess-from': S().usesPrevHessian(model), 'guess-from': S().usesPrevGuess(model),
         polar: model.jobType === 'polar', stable: model.jobType === 'stable', td: model.jobType === 'td', vpt2: an, vibronic: model.jobType === 'vibronic', nmr: model.jobType === 'nmr', epr: model.jobType === 'epr', conformers: model.jobType === 'conformers', cubes: ab && !!model.cubes,
         'esp-props': ab && Array.isArray(model.props) && model.props.some((k) => k === 'mk' || k === 'chelpg' || k === 'resp'),
       };
@@ -494,6 +524,10 @@
       vcdChk.checked = !!model.vcd;
       for (const o of hessSel.options) o.disabled = o.value === 'analytic' && (!ab || !!S().solventHessianNote(model));
       hessSel.value = model.hessian || 'auto';
+      optHessSel.value = model.optHessian || 'auto';
+      if (show['hess-from']) fillFrom(hessFromSel, model.hessFrom, (r) => S().hasFreq(r.jobType), 'Bu molekülün bitmiş frekans hesabı yok');
+      if (show['guess-from']) fillFrom(guessFromSel, model.guessFrom, (r) => !/^(GFN|AM1|PM\d|RM1)/.test(r.label || ''), 'Bu molekülün bitmiş HF ya da DFT hesabı yok');
+      optHessN.value = String(model.optHessianEvery ?? 5);
       if (doc.activeElement !== isoIn) isoIn.value = model.isotopes || '';
       const props = Array.isArray(model.props) ? model.props : D().DEFAULT_PROPERTIES;
       for (const [k, cb] of propChecks) cb.checked = props.includes(k);
@@ -504,6 +538,8 @@
       betaChk.checked = !!model.polarBeta;
       gammaChk.checked = !!model.polarGamma;
       if (doc.activeElement !== wavesIn) wavesIn.value = model.polarWaves || '';
+      rotChk.checked = !!model.polarRot;
+      if (doc.activeElement !== rotWavesIn) rotWavesIn.value = model.polarRotWaves || '';
       stabExtChk.checked = model.stableExternal !== false;
       stabFollowChk.checked = model.stableFollow !== false;
       pathsUI.sync();
@@ -531,6 +567,7 @@
         model.method = methodSel.value;
         if (model.method === 'dft' && !model.xc) model.xc = 'b3lyp';
         if (S().usesBasis(model.method) && !model.basis) model.basis = 'def2-svp';
+        if (CR().isDouble(model.method) && (!CR().isDouble(prevMethod) || !S().allowedDisp(model).includes(model.disp))) model.disp = D().METHOD[model.method].defDisp;
         if (model.method === 'hf' && prevMethod === 'dft' && !['none', 'd3zero', 'd3bj', 'd4'].includes(model.disp)) model.disp = 'none';
       } else if (t === xcSel) {
         if (xcSel.value === '__custom') { model.xc = xcCustom.value.trim() || ''; setTimeout(() => xcCustom.focus(), 0); } else {
@@ -585,6 +622,13 @@
       else if (t === ramanChk) model.raman = ramanChk.checked;
       else if (t === vcdChk) model.vcd = vcdChk.checked;
       else if (t === hessSel) model.hessian = hessSel.value;
+      else if (t === optHessSel) model.optHessian = optHessSel.value;
+      else if (t === hessFromSel || t === guessFromSel) {
+        const r = rows.get(t.value);
+        model[t === hessFromSel ? 'hessFrom' : 'guessFrom'] = r ? { id: r.id, title: r.title || r.id, formula: r.formula || '' } : null;
+      } else if (t === optHessN) model.optHessianEvery = intOr(optHessN.value, 5);
+      else if (t === rotChk) model.polarRot = rotChk.checked;
+      else if (t === rotWavesIn) model.polarRotWaves = rotWavesIn.value.trim();
       else if (t === isoIn) model.isotopes = isoIn.value.trim();
       else if (t.dataset && t.dataset.prop && propChecks.get(t.dataset.prop) === t) model.props = [...propChecks].filter(([, cb]) => cb.checked).map(([k]) => k);
       else if (t === espDipChk) model.espDipole = espDipChk.checked;
@@ -700,6 +744,10 @@
       if (lf) return lf;
       const cf = CR().fixTitle(k, val);
       if (cf) return cf;
+      if (k === 'xc') return `Fonksiyoneli ${(D().FUNCTIONAL[val] || {}).label || val} yap`;
+      if (k === 'guess') return `İlk tahmini ${(D().GUESSES.find((x) => x.key === val) || {}).label || val} yap`;
+      if (k === 'field') return 'Dış elektrik alanını kaldır';
+      if (k === 'tdKind') return `Uyarılmış durum yöntemini ${(XE().KIND[val] || {}).label || val} yap`;
       if (k === 'raman') return val ? 'Raman hesabını aç' : 'Raman hesabını kapat';
       if (k === 'vcd') return val ? 'VCD hesabını aç' : 'VCD hesabını kapat';
       if (k === 'hessian') return `Hessian'ı ${(D().HESSIANS.find((x) => x.key === val) || {}).label || val} yap`;
@@ -713,7 +761,7 @@
       if (fix.method && S().usesBasis(fix.method) && !model.basis) model.basis = 'def2-svp';
       changed();
       const ft = fixTitle(fix);
-      toast(/ yap$/.test(ft) ? ft.replace(/ yap$/, ' olarak değiştirildi') : `Düzeltildi: ${ft.toLocaleLowerCase('tr')}`, 'info');
+      toast(/ yap$/.test(ft) ? ft.replace(/ yap$/, ' olarak değiştirildi') : `Düzeltildi: ${ft}`, 'info');
     }
 
     function renderNotice() {
@@ -2209,6 +2257,7 @@
       const hasAtoms = Array.isArray(j.atoms) && j.atoms.length > 0;
       if (hasAtoms) setMolecule({ atoms: j.atoms }, { charge: j.charge || 0, mult: j.mult || 1, title });
       else if (mol) { mol.charge = j.charge ?? mol.charge; mol.mult = j.mult ?? mol.mult; model.charge = mol.charge; model.mult = mol.mult; renderMol(); }
+      Object.assign(model, sum.structure || {}); // kısıtlar, ürün, parçalar, nokta yükler: molekülden sonra
       changed();
       if (hasAtoms) { currentId = null; results.clear(); showSetupMolecule(); renderStrip(); }
       const notes = [...sum.notes];
@@ -2669,7 +2718,7 @@
         out.push(['Referans', (D().REFERENCES.find((r) => r.key === model.ref) || {}).label || model.ref]);
         const sc = model.scf || {};
         out.push(['SCF', `${(D().SCF_CONV.find((c) => c.key === sc.conv) || {}).label || sc.conv} · en çok ${sc.maxcycle} döngü${sc.levelshift ? ` · seviye kaydırma ${sc.levelshift}` : ''}${sc.soscf ? ' · ikinci derece' : ''}${sc.smearing ? ` · Fermi ${sc.smearing} K` : ''}`]);
-        if (model.method === 'dft') out.push(['DFT ızgarası', String(model.grid)]);
+        if (model.method === 'dft' || CR().isDouble(model.method)) out.push(['DFT ızgarası', String(model.grid)]);
         out.push(['Yoğunluk uydurma', S().useDf(model) ? 'Açık' : 'Kapalı']);
         out.push(['İlk tahmin', (D().GUESSES.find((g) => g.key === model.guess) || {}).label || model.guess]);
       }
@@ -2769,12 +2818,13 @@
         }
         for (const k of ['jobType', 'method', 'xc', 'disp', 'basis', 'charge', 'mult', 'convergence', 'maxcycles', 'ref', 'forces', 'grid', 'df', 'guess', 'etemp',
           'temperature', 'pressure', 'qrrho', 'qrrhoEnthalpy', 'freq0', 'raman', 'vcd', 'freqScale', 'zpeScale', 'symmetryNumber', 'hessian', 'isotopes',
-          'props', 'cubes', 'cubeGrid', 'espDipole', 'field', 'polarBeta', 'polarGamma', 'polarWaves', 'stableExternal', 'stableFollow', ...PA().SETUP_KEYS, ...XE().SETUP_KEYS, ...MG().SETUP_KEYS, ...AN().SETUP_KEYS, ...CF().SETUP_KEYS, ...CR().SETUP_KEYS, ...LY().SETUP_KEYS, ...PB().SETUP_KEYS]) if (p[k] !== undefined) model[k] = Array.isArray(p[k]) ? JSON.parse(JSON.stringify(p[k])) : p[k];
+          'props', 'cubes', 'cubeGrid', 'espDipole', 'field', 'polarBeta', 'polarGamma', 'polarWaves', 'polarRot', 'polarRotWaves', 'optHessian', 'optHessianEvery', 'stableExternal', 'stableFollow', ...PA().SETUP_KEYS, ...XE().SETUP_KEYS, ...MG().SETUP_KEYS, ...AN().SETUP_KEYS, ...CF().SETUP_KEYS, ...CR().SETUP_KEYS, ...LY().SETUP_KEYS, ...PB().SETUP_KEYS]) if (p[k] !== undefined) model[k] = Array.isArray(p[k]) ? JSON.parse(JSON.stringify(p[k])) : p[k];
         if (p.scf) model.scf = { ...model.scf, ...p.scf };
         if (p.solvent) model.solvent = { model: 'none', name: 'water', eps: null, ...model.solvent, ...(p.solvent.eps === undefined ? { eps: null } : {}), ...p.solvent };
         if (model.method === 'dft' && !model.xc) model.xc = 'b3lyp';
         if (S().usesBasis(model.method) && !model.basis) model.basis = 'def2-svp';
         if (model.method === 'dft' && D().FUNCTIONAL[model.xc] && !S().allowedDisp(model).includes(model.disp) && p.disp === undefined) model.disp = D().FUNCTIONAL[model.xc].defDisp;
+        if (CR().isDouble(model.method) && !S().allowedDisp(model).includes(model.disp) && p.disp === undefined) model.disp = D().METHOD[model.method].defDisp;
         changed();
         return check();
       },

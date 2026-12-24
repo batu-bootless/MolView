@@ -269,6 +269,27 @@ test('sürdürmede tamamlanmış adımlar atlanır, @prev düzeyi çözülür', 
   assert.deepStrictEqual(g.job.molecule.atoms, moved);
 });
 
+test('başlangıç Hessian\'ı: kaynak frekans hesabından kopyalanır; sürdürmede kendi kopyası kullanılır', async (t) => {
+  const { q, base } = setup(t);
+  const opt = (hessianFrom) => ({ title: 'Opt', molecule: WATER, steps: [{ type: 'opt', level: GFN2, options: { opt_hessian: 'previous' } }], hessianFrom });
+  const src = (await q.submit({ title: 'Frekans', molecule: WATER, steps: [{ type: 'freq', level: GFN2 }] })).id;
+  await finished(q, src);
+  fs.rmSync(path.join(base, src, 'hessian.npy'), { force: true });
+  await assert.rejects(q.submit(opt(src)), /frekans hesabı içermiyor/);
+  fs.writeFileSync(path.join(base, src, 'hessian.npy'), 'ikinci türevler');
+  const r = await q.submit(opt(src));
+  await finished(q, r.id);
+  const g = await q.get(r.id);
+  assert.strictEqual(g.job.hessianFrom, src);
+  assert.strictEqual(fs.readFileSync(path.join(base, r.id, 'start-hessian.npy'), 'utf8'), 'ikinci türevler');
+  assert.notStrictEqual(inputHash(opt(src)), inputHash(opt('c-20000101-0002')));
+  fs.rmSync(path.join(base, src), { recursive: true, force: true });
+  const again = await q.resume(r.id);
+  assert.strictEqual(fs.readFileSync(path.join(base, again.id, 'start-hessian.npy'), 'utf8'), 'ikinci türevler');
+  await finished(q, again.id);
+  await assert.rejects(q.submit(opt('../x')), /geçersiz/);
+});
+
 test('başlangıç orbitalleri: kaynak işin dalga işlevi yeni klasöre kopyalanır, kaynak silinse de sürer', async (t) => {
   const { q, base } = setup(t);
   const HF = { method: 'hf', basis: 'cc-pvdz' };

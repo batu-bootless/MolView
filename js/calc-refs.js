@@ -55,6 +55,14 @@
     mp2: ['C. Møller, M. S. Plesset', 'Phys. Rev.', '46', '618', 1934, '10.1103/PhysRev.46.618'],
     rimp2: ['F. Weigend, M. Häser, H. Patzelt et al.', 'Chem. Phys. Lett.', '294', '143', 1998, '10.1016/S0009-2614(98)00862-8'],
     scs: ['S. Grimme', 'J. Chem. Phys.', '118', '9095', 2003, '10.1063/1.1569242'],
+    b2plyp: ['S. Grimme', 'J. Chem. Phys.', '124', '034108', 2006, '10.1063/1.2148954'],
+    mpw2plyp: ['T. Schwabe, S. Grimme', 'Phys. Chem. Chem. Phys.', '8', '4398', 2006, '10.1039/b608478h'],
+    b2gpplyp: ['A. Karton, A. Tarnopolsky, J.-F. Lamère et al.', 'J. Phys. Chem. A', '112', '12868', 2008, '10.1021/jp801805p'],
+    pbe0dh: ['E. Brémond, C. Adamo', 'J. Chem. Phys.', '135', '024106', 2011, '10.1063/1.3604569'],
+    dsd: ['S. Kozuch, J. M. L. Martin', 'J. Comput. Chem.', '34', '2327', 2013, '10.1002/jcc.23391'],
+    revdsd: ['G. Santra, N. Sylvetsky, J. M. L. Martin', 'J. Phys. Chem. A', '123', '5129', 2019, '10.1021/acs.jpca.9b03157'],
+    orgiao: ['J. R. Cheeseman, M. J. Frisch, F. J. Devlin et al.', 'J. Phys. Chem. A', '104', '1039', 2000, '10.1021/jp993424s'],
+    somf: ['F. Neese', 'J. Chem. Phys.', '122', '034107', 2005, '10.1063/1.1829047'],
     ccsd: ['G. D. Purvis III, R. J. Bartlett', 'J. Chem. Phys.', '76', '1910', 1982, '10.1063/1.443164'],
     ccsdt: ['K. Raghavachari, G. W. Trucks, J. A. Pople et al.', 'Chem. Phys. Lett.', '157', '479', 1989, '10.1016/S0009-2614(89)87395-6'],
     casscf: ['B. O. Roos, P. R. Taylor, P. E. M. Siegbahn', 'Chem. Phys.', '48', '157', 1980, '10.1016/0301-0104(80)80045-0'],
@@ -147,7 +155,9 @@
   };
   const METHOD = {
     gfn2: ['gfn2'], gfn1: ['gfn1'], gfnff: ['gfnff'], pm7: ['pm7'], pm6: ['pm6'], 'pm6-d3h4': ['pm6', 'd3h4'], am1: ['am1'], pm3: ['pm3'], rm1: ['rm1'],
-    hf: ['roothaan'], mp2: ['mp2'], 'ri-mp2': ['mp2', 'rimp2'], 'scs-mp2': ['mp2', 'scs', 'rimp2'], ccsd: ['ccsd'], 'ccsd(t)': ['ccsd', 'ccsdt'],
+    hf: ['roothaan'], mp2: ['mp2'], 'ri-mp2': ['mp2', 'rimp2'], 'scs-mp2': ['mp2', 'scs', 'rimp2'],
+    b2plyp: ['b2plyp', 'rimp2'], mpw2plyp: ['mpw2plyp', 'rimp2'], 'b2gp-plyp': ['b2gpplyp', 'rimp2'], 'pbe0-dh': ['pbe0dh', 'rimp2'], 'dsd-pbep86': ['dsd', 'rimp2'], 'revdsd-pbep86': ['revdsd', 'rimp2'],
+    ccsd: ['ccsd'], 'ccsd(t)': ['ccsd', 'ccsdt'],
   };
   const DISP = { d3zero: ['d3'], d3bj: ['d3', 'bj'], d4: ['d4'] };
   const SOLVENT = { pcm: ['iefpcm'], cpcm: ['cpcm'], smd: ['smd'], ddcosmo: ['ddcosmo'], alpb: ['alpb'], gbsa: ['alpb'], cosmo: ['cosmo'] };
@@ -164,7 +174,8 @@
     md: (o) => [['Moleküler dinamik', [...((o.thermostat || 'csvr') === 'csvr' && o.ensemble !== 'nve' ? ['bussi'] : []), ...(o.mts === false ? [] : ['respa'])]]],
     td: (o) => [
       ['Uyarılmış durumlar', { tda: ['tda'], tddft: ['tddft'], cis: ['tda'], eom: ['eom'], 'eom-ccsd': ['eom'], adc2: ['adc'], 'adc(2)': ['adc'], adc3: ['adc'], 'adc(3)': ['adc'] }[String(o.kind || '').toLowerCase()] || ['tddft']],
-      ...(o.nto_states ? [['Doğal geçiş orbitalleri', ['nto']]] : []), ...(o.opt_root || o.target === 'opt' ? [['Uyarılmış durum gradyanı', ['tdgrad']]] : []), ...(o.meci ? [['Konik kesişim', ['meci']]] : [])],
+      ...(o.nto_states ? [['Doğal geçiş orbitalleri', ['nto']]] : []), ...(o.opt_root || o.target === 'opt' ? [['Uyarılmış durum gradyanı', ['tdgrad']]] : []), ...(o.meci ? [['Konik kesişim', ['meci']]] : []), ...(o.soc ? [['Spin–yörünge eşleşmesi', ['somf']]] : [])],
+    polar: (o) => (o.optrot ? [['Optik dönme', ['orgiao']]] : []),
     nmr: (o) => [['NMR', ['giao', ...(o.j ? ['jcoup'] : [])]]],
     epr: () => [['EPR', ['gtensor']]],
     vpt2: () => [['Anharmonik titreşim', ['vpt2']]],

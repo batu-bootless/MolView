@@ -251,7 +251,25 @@
       [tr2('Dikey soğurma', 'Vertical absorption'), `${fmt(o.absorption_eV, 3)} eV (${fmt(o.absorption_nm, 1)} nm)`],
       [tr2('Stokes kayması', 'Stokes shift'), `${fmt(o.stokes_eV, 3)} eV (${fmt(o.stokes_cm, 0)} cm⁻¹)`],
       [tr2('Adyabatik uyarılma', 'Adiabatic excitation'), `${fmt(o.adiabatic_eV, 3)} eV`]]) : '';
-    return `${em}${uv}${cd}${grid([tr2('Durum', 'State'), 'E (eV)', 'λ (nm)', 'f', 'R (10⁻⁴⁰ cgs)', tr2('Baskın geçişler', 'Dominant transitions')], rows)}`;
+    const soc = xd.soc ? XE().socPairs(xd.soc, 0.05).filter((p) => p.a[0] === 'S') : [];
+    const ph = xd.soc && xd.soc.phosphorescence;
+    const so = soc.length ? para(tr2('Tekli–üçlü spin–yörünge eşleşmesi (Breit–Pauli, ortalama alan):', 'Singlet–triplet spin–orbit coupling (Breit–Pauli, mean field):'))
+      + grid([tr2('Durumlar', 'States'), '|H_SO| (cm⁻¹)'], soc.map((p) => [`${p.a} – ${p.b}`, fmt(p.soc_cm, 2)]))
+      + (ph ? para(tr2(`T₁ → S₀: ${fmt(ph.E_eV, 3)} eV; ışımalı ömür ${XE().lifetime(ph.tau_avg_s, fmt)} (vakum).`, `T₁ → S₀: ${fmt(ph.E_eV, 3)} eV; radiative lifetime ${XE().lifetime(ph.tau_avg_s, fmt)} (vacuum).`)) : '') : '';
+    return `${em}${uv}${cd}${so}${grid([tr2('Durum', 'State'), 'E (eV)', 'λ (nm)', 'f', 'R (10⁻⁴⁰ cgs)', tr2('Baskın geçişler', 'Dominant transitions')], rows)}`;
+  }
+
+  /** Kutuplanabilirlik, hiperkutuplanabilirlik ve optik dönme. */
+  function responseSection(rec) {
+    const p = [...((rec.result && rec.result.steps) || [])].reverse().map((s) => s && s.polarizability).find(Boolean);
+    if (!p) return '';
+    const rows = EL().polarRows(p).map((r) => [L(r.label), fmt(r.au, 3), Number.isFinite(r.si) ? `${fmt(r.si, 4)} ${r.siUnit}` : '—']);
+    const o = EL().optrotLines(p.optrot);
+    const ax = EL().OR_AXES;
+    const up = o.slice().reverse();
+    const pic = o.length > 2 ? figure(plotPNG({ xLabel: L(ax.xLabel), yLabel: ax.yLabel, series: [{ name: '[α]', x: up.map((r) => r.wavelength_nm), y: up.map((r) => r.specific), markers: true }] }), tr2('Optik dönme dağılımı (ORD)', 'Optical rotatory dispersion (ORD)')) : '';
+    return grid(['', 'au', tr2('Birim', 'Unit')], rows) + pic
+      + (o.length ? grid(['λ (nm)', '[α] (° cm³ dm⁻¹ g⁻¹)', '[φ] (° cm² dmol⁻¹)'], o.map((r) => [fmt(r.wavelength_nm, 1), fmt(r.specific, 2), fmt(r.molar, 2)])) : '');
   }
 
   function magneticSection(rec) {
@@ -323,6 +341,7 @@
     add(tr2('Geometri iyileştirme', 'Geometry optimization'), () => optSection(rec, unit));
     try { out.push(...freqSection(rec, unit)); } catch { /* frekans verisi eksik */ }
     add(tr2('Uyarılmış durumlar', 'Excited states'), () => excitedSection(rec));
+    add(tr2('Kutuplanabilirlik ve optik dönme', 'Polarizability and optical rotation'), () => responseSection(rec));
     add(tr2('Manyetik özellikler', 'Magnetic properties'), () => magneticSection(rec));
     add(tr2('Konformerler', 'Conformers'), () => conformerSection(rec));
     add(tr2('Tepkime yolu', 'Reaction path'), () => pathSection(rec, unit));

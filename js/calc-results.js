@@ -196,6 +196,9 @@
     if (stab) out.push({ key: 'stab', label: 'SCF kararlılığı', value: stab.switched ? 'kararlı çözüme geçildi' : stab.ok ? 'kararlı' : 'kararsız', kind: 'text', detail: stab.msg, warn: !stab.ok });
     const pz = [...((rec.result && rec.result.steps) || [])].reverse().find((x) => x && x.polarizability && x.polarizability.alpha);
     if (pz) out.push({ key: 'alpha', label: 'Ortalama kutuplanabilirlik ⟨α⟩', value: pz.polarizability.alpha.iso_au, unit: 'au', kind: 'plain', digits: 3, detail: `${fmtS(pz.polarizability.alpha.iso_ang3, 4)} Å³` });
+    const orl = pz && pz.polarizability.optrot ? E().optrotLines(pz.polarizability.optrot) : [];
+    const orD = orl.find((r) => Math.abs(r.wavelength_nm - 589.3) < 1) || orl[0];
+    if (orD) out.push({ key: 'optrot', label: `Optik dönme [α] (${fmtS(orD.wavelength_nm, 1)} nm)`, value: orD.specific, unit: '° cm³ dm⁻¹ g⁻¹', kind: 'plain', digits: 1 });
     if (CR()) out.push(...CR().summaryRows(rec));
     if (LY()) out.push(...LY().summaryRows(rec));
     if (PB()) out.push(...PB().summaryRows(rec));

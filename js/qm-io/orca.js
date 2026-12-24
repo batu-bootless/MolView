@@ -34,8 +34,8 @@
   const SYM = (s) => (s.length > 1 ? s[0].toUpperCase() + s.slice(1).toLowerCase() : s.toUpperCase());
 
   /* ---------- Anahtar kelimelerden düzey ---------- */
-  const CORR = { mp2: 'mp2', 'ri-mp2': 'mp2', 'scs-mp2': 'scs-mp2', 'ri-scs-mp2': 'scs-mp2', ccsd: 'ccsd', 'ccsd(t)': 'ccsd(t)', 'dlpno-ccsd': 'ccsd', 'dlpno-ccsd(t)': 'ccsd(t)', 'qcisd(t)': 'qcisd(t)', cis: 'cis', 'eom-ccsd': 'eom-ccsd', casscf: 'casscf', nevpt2: 'nevpt2' };
-  const XC_EXTRA = { pw6b95: 'pw6b95', 'b2plyp': 'b2plyp', 'pbeh-3c': 'pbeh-3c', 'r2scan-3c': 'r2scan-3c', 'b97-3c': 'b97-3c', revpbe: 'revpbe', bhlyp: 'bhandhlyp', 'wb97x-d3': 'wb97x-d', 'wb97x-d4': 'wb97x-d' };
+  const CORR = { mp2: 'mp2', 'ri-mp2': 'mp2', 'scs-mp2': 'scs-mp2', 'ri-scs-mp2': 'scs-mp2', b2plyp: 'b2plyp', 'ri-b2plyp': 'b2plyp', mpw2plyp: 'mpw2plyp', 'b2gp-plyp': 'b2gp-plyp', 'pbe0-dh': 'pbe0-dh', 'dsd-pbep86': 'dsd-pbep86', ccsd: 'ccsd', 'ccsd(t)': 'ccsd(t)', 'dlpno-ccsd': 'ccsd', 'dlpno-ccsd(t)': 'ccsd(t)', 'qcisd(t)': 'qcisd(t)', cis: 'cis', 'eom-ccsd': 'eom-ccsd', casscf: 'casscf', nevpt2: 'nevpt2' };
+  const XC_EXTRA = { pw6b95: 'pw6b95', 'pbeh-3c': 'pbeh-3c', 'r2scan-3c': 'r2scan-3c', 'b97-3c': 'b97-3c', revpbe: 'revpbe', bhlyp: 'bhandhlyp', 'wb97x-d3': 'wb97x-d', 'wb97x-d4': 'wb97x-d' };
   const SEMI = { am1: 'am1', pm3: 'pm3', mndo: 'mndo', 'xtb2': 'gfn2', 'gfn2-xtb': 'gfn2', 'gfn1-xtb': 'gfn1', xtb1: 'gfn1', 'zindo/s': 'zindo' };
 
   function levelFromKeywords(kw) {

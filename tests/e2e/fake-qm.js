@@ -232,6 +232,7 @@ function fakePolar(o) {
   const wl = Array.isArray(o.wavelengths_nm) ? o.wavelengths_nm : [];
   if (wl.length) out.alpha_dynamic = wl.map((nm) => { const k = 1 + 0.0035 * (1064 / nm) ** 2; return { wavelength_nm: nm, omega_Eh: 45.5634 / nm, tensor_au: t.map((r) => r.map((x) => x * k)), iso_au: iso * k, aniso_au: 3.59 * k, principal_au: [2.68 * k, 4.91 * k, 6.82 * k], iso_ang3: iso * k * AU_ANG3, aniso_ang3: 3.59 * k * AU_ANG3 }; });
   if (o.beta) { out.method.beta = 'analytic'; out.beta = { tensor_au: [[[0, 0, 0.63], [0, 0, 0], [0.63, 0, 0]], [[0, 0, 0], [0, 0, 9.1], [0, 9.1, 0]], [[0.63, 0, 0], [0, 9.1, 0], [0, 0, 8.3]]], vector_au: [0, 0, 18.0], total_au: 18.0, total_esu30: 0.1555, parallel_au: 10.8, parallel_esu30: 0.0933 }; }
+  if (o.optrot) { const w = Array.isArray(o.or_wavelengths_nm) ? o.or_wavelengths_nm : [589.3, 578, 546.1, 435.8, 365]; out.optrot = { gauge: 'giao', molar_mass: 58.08, lines: w.map((nm) => { const a = -9.5e6 / (nm * nm - 180 * 180); return { wavelength_nm: nm, specific: a, molar: a * 0.5808, beta_au: a * 1e-3 }; }) }; }
   if (o.gamma) { out.method.gamma = 'finite_field'; out.gamma = { iijj_au: [[60, 30, 35], [30, 160, 50], [35, 50, 110]], average_au: 109.4, average_esu36: 0.0551 }; }
   return out;
 }
@@ -424,6 +425,18 @@ async function fakeTd(step, atoms, nocc) {
   }
   const label = { 'eom-ccsd': 'EOM-CCSD', adc2: 'ADC(2)', adc3: 'ADC(3)', tda: 'TDA', tddft: 'TDDFT', auto: 'TDDFT' }[kind] || 'TDDFT';
   const excited = { kind: kind === 'auto' ? 'tddft' : kind, method_label: label, nstates: n, spin: unr ? 'unrestricted' : spin, reference: unr ? 'U' : 'R', nao: 24, solvent_nonequilibrium: !!(step.solvent && step.solvent.model && step.solvent.model !== 'none'), states, negative: false, nto, cubes };
+  if (o.soc) {
+    const S = ['S0', ...states.filter((x) => x.spin === 'singlet').map((x) => x.label)];
+    const T = states.filter((x) => x.spin === 'triplet').map((x) => x.label);
+    const pairs = [];
+    S.forEach((a, i) => T.forEach((b, j) => { const v = (i + j) % 2 ? 0 : 60 / (1 + i + j); pairs.push({ a, b, soc_cm: v, ms_cm: [v / Math.SQRT2, 0, v / Math.SQRT2] }); }));
+    if (T.length > 1) pairs.push({ a: T[0], b: T[1], soc_cm: 12.5 });
+    const t1 = states.find((x) => x.label === T[0]);
+    excited.soc = {
+      pairs, ground_shift_cm: -0.4, phosphorescence: { E_eV: t1.E_eV, tau_s: [0.021, 0.034, 1.9], tau_avg_s: 0.0387, zfs_cm: 0.142 },
+      levels: [{ E_eV: 0, E_cm: 0, f: 0, parts: { S0: 99.98, T1: 0.02 } }, ...[0, 1, 2].map((k) => ({ E_eV: t1.E_eV + k * 1e-5, E_cm: t1.E_eV * 8065.543937 + k * 0.08, f: 2.4e-9 * (k + 1), tau_s: 0.02 * (k + 1), parts: { T1: 99.9, S1: 0.1 } }))],
+    };
+  }
   let excited_opt = null;
   if (o.opt_root) {
     const s = states.find((x) => x.label === `S${o.opt_root}`) || states[0];

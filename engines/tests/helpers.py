@@ -1,6 +1,7 @@
 """Sürücü testleri için yardımcılar: run.py'yi paketin Python'uyla ayrı süreçte çalıştırır."""
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -14,10 +15,12 @@ def run_cli(*args, timeout=600):
     return r
 
 
-def run_job(job, timeout=1800):
+def run_job(job, timeout=1800, files=None):
     """job sözlüğünü geçici dizinde çalıştırır → (çıkış kodu, olaylar, result veya None, dizin)."""
     d = tempfile.mkdtemp(prefix='mvqm-')
     job = dict({'schema': 1, 'resources': {'threads': 2, 'memMB': 2000}}, **job)
+    for name, src in (files or {}).items():  # iş klasörüne önceden konan dosyalar (başlangıç orbitalleri, Hessian)
+        shutil.copyfile(src, os.path.join(d, name))
     p = os.path.join(d, 'job.json')
     with open(p, 'w', encoding='utf-8') as f:
         json.dump(job, f)

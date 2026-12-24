@@ -142,6 +142,20 @@ describe('Hesap ekranı: içe aktarma, dışa aktarma, dönüştürücü, harici
     await inp.locator('button', { hasText: /^Kapat$/ }).first().click();
   });
 
+  it('ileri iş türleri: kısıtlar, tarama ve ürün yapısı girdiden kuruluma alınır', async () => {
+    const { win } = ctx;
+    const load = (text) => win.evaluate((t) => M3D.calcCtl.importFile({ name: 'x.gjf', text: t }).then((r) => { document.querySelectorAll('dialog.calc-gjf-dlg').forEach((d) => d.close()); return { r, m: M3D.calcCtl.getModel() }; }), text);
+    const HOOH = '0 1\nO 0.0 0.7 0.0\nO 0.0 -0.7 0.0\nH 0.9 0.9 0.3\nH -0.9 -0.9 0.3\n';
+    let x = await load(`# B3LYP/6-31G(d) Opt=(CalcFC,ModRedundant)\n\nT\n\n${HOOH}\nB 1 2 F\n\n`);
+    assert.equal(x.r.unsupported, 0);
+    assert.deepEqual([x.m.jobType, x.m.optHessian, x.m.constraints.map((c) => c.atoms)], ['opt', 'first', [[0, 1]]]);
+    x = await load(`# B3LYP/6-31G(d) Opt=ModRedundant\n\nT\n\n${HOOH}\nD 3 1 2 4 S 6 30.0\n\n`);
+    assert.deepEqual([x.m.jobType, x.m.constraints.length, x.m.scanCoords[0].points], ['scan', 0, 7]);
+    x = await load('# HF/6-31G(d) Opt=QST2\n\nr\n\n0 1\nH 0 0 1.6\nC 0 0 0\nN 0 0 -1.15\n\nürün\n\n0 1\nH 0 0 -2.15\nC 0 0 0\nN 0 0 -1.15\n\n');
+    assert.deepEqual([x.m.jobType, x.m.nebProduct.atoms.length], ['neb', 3]);
+    await win.evaluate(() => M3D.calcCtl.setModel({ jobType: 'opt', nebProduct: null, scanCoords: [], constraints: [], optHessian: 'auto' }));
+  });
+
   it('biçim dönüştürücü: xyz → mol önizlemesi ve kuruluma alma', async () => {
     const { win } = ctx;
     await win.click('#calc-convert');

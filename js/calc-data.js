@@ -27,6 +27,8 @@
     rm1: 'H C N O F P S Cl Br I'.split(' '),
   };
 
+  const ALL3 = ['none', 'd3zero', 'd3bj', 'd4'];
+
   /* ---------- Yöntemler ---------- */
   // family: ff (kuvvet alanı) | tb (sıkı bağlanma) | nddo | ab (HF/DFT) | corr (HF üstüne korelasyon)
   const METHODS = [
@@ -44,16 +46,23 @@
     { key: 'mp2', label: 'MP2', family: 'corr', group: 'Korelasyonlu', desc: 'İkinci derece tedirgeme kuramı; enerji, iyileştirme ve frekans' },
     { key: 'ri-mp2', label: 'RI-MP2', family: 'corr', group: 'Korelasyonlu', desc: 'Yardımcı temel setle hızlandırılmış MP2; yalnız enerji, büyük moleküller' },
     { key: 'scs-mp2', label: 'SCS-MP2', family: 'corr', group: 'Korelasyonlu', desc: 'Spin bileşenleri ölçeklenmiş MP2 (6/5 ve 1/3); tepkime ve etkileşim enerjilerinde çoğunlukla MP2\'den iyi; yalnız enerji' },
+    ...[
+      ['b2plyp', 'B2PLYP', '%53 tam değiş-tokuş, %27 MP2 korelasyonu; termokimya ve tepkime enerjileri', ALL3, 'd3bj'],
+      ['mpw2plyp', 'mPW2PLYP', 'B2PLYP benzeri; zayıf etkileşimlerde daha dengeli değiş-tokuş', ALL3, 'd3bj'],
+      ['b2gp-plyp', 'B2GP-PLYP', '%65 tam değiş-tokuş; engel yükseklikleri için genel amaçlı', ALL3, 'd3bj'],
+      ['pbe0-dh', 'PBE0-DH', 'Uydurulmuş katsayısı olmayan çift melez', ['none', 'd4'], 'd4'],
+      ['dsd-pbep86', 'DSD-PBEP86', 'Spin bileşenleri ölçekli; katsayıları D3(BJ) ile birlikte uydurulmuştur', ['d3bj'], 'd3bj'],
+      ['revdsd-pbep86', 'revDSD-PBEP86', 'Geniş bir başvuru kümesine yeniden uydurulmuş; termokimyada en doğru fonksiyonellerden; D4 ile kullanılır', ['d4'], 'd4'],
+    ].map(([key, label, desc, disp, defDisp]) => ({ key, label, family: 'corr', group: 'Çift melez DFT', dh: true, disp, defDisp, desc: `${desc}; yalnız enerji` })),
     { key: 'ccsd', label: 'CCSD', family: 'corr', group: 'Korelasyonlu', desc: 'Birli ve ikili uyarılmalı bağlı küme; enerji, küçük moleküllerde iyileştirme' },
     { key: 'ccsd(t)', label: 'CCSD(T)', family: 'corr', group: 'Korelasyonlu', desc: 'Tek başvurulu moleküllerde başvuru düzeyi; büyük temel setle kullanılmalı, maliyeti hızla artar' },
   ];
   const METHOD = Object.fromEntries(METHODS.map((m) => [m.key, m]));
-  // Sürücüdeki level.CORRELATED ve CORR_GRADIENT ile aynı
-  const CORRELATED = ['mp2', 'ri-mp2', 'scs-mp2', 'ccsd', 'ccsd(t)'];
+  // Sürücüdeki level.CORRELATED (ve DOUBLE_HYBRID) ile CORR_GRADIENT
+  const CORRELATED = METHODS.filter((m) => m.family === 'corr').map((m) => m.key);
   const CORR_GRADIENT = ['mp2', 'ccsd', 'ccsd(t)'];
 
   /* ---------- Fonksiyoneller ---------- */
-  const ALL3 = ['none', 'd3zero', 'd3bj', 'd4'];
   // [anahtar, görünen ad, basamak, izinli dispersiyonlar, gömülü düzeltme]
   const FUNC_ROWS = [
     ['svwn', 'SVWN', 'LDA', ['none'], null],
@@ -259,6 +268,7 @@
     { key: 'atom', label: 'Atom hesapları' },
     { key: 'huckel', label: 'Hückel' },
     { key: 'mix', label: 'HOMO–LUMO karıştırma', desc: 'Açık kabuk tekli ve kırık simetri çözümleri için' },
+    { key: 'read', label: 'Önceki hesaptan', desc: 'Aynı molekülün bitmiş bir HF ya da DFT hesabının orbitalleri; temel set farklıysa izdüşürülür' },
   ];
 
   /* ---------- Frekans ve termokimya ---------- */
@@ -266,6 +276,13 @@
     { key: 'auto', label: 'Kendiliğinden', desc: 'HF/DFT\'de analitik (destekliyorsa), öteki yöntemlerde gradyanların sayısal türevi' },
     { key: 'analytic', label: 'Analitik', desc: 'Yalnız HF/DFT; desteklenmeyen ayarda hesap hata verir' },
     { key: 'numeric', label: 'Sayısal', desc: 'Her atom için ± yer değiştirmelerde gradyan (6N gradyan)' },
+  ];
+  // Geometri iyileştirmede başlangıç ikinci türevleri (Hessian)
+  const OPT_HESSIANS = [
+    { key: 'auto', label: 'Yaklaşık model (en hızlı)', desc: 'Ucuz bir yöntemin ikinci türevleri ve adımlardan öğrenilen düzeltme; çoğu durumda önerilir' },
+    { key: 'first', label: 'Başta hesapla', desc: 'Seçilen düzeyde bir kez hesaplanır; esnek ya da zor yakınsayan yapılar için' },
+    { key: 'each', label: 'Belli döngülerde yeniden hesapla', desc: 'En sağlam ve en pahalı yol; düz enerji yüzeyleri için' },
+    { key: 'previous', label: 'Önceki frekans hesabından', desc: 'Aynı molekülün bitmiş bir frekans hesabındaki Hessian; yeniden hesap gerekmez' },
   ];
   // Harmonik frekans ve ZPE ölçek çarpanları (Scott ve Radom, J. Phys. Chem. 1996, 100, 16502)
   const FREQ_SCALES = [
@@ -342,12 +359,15 @@
     { id: 'quick-opt', name: 'Hızlı ön iyileştirme', desc: 'GFN2 · saniyeler', builtin: true, setup: { jobType: 'opt', method: 'gfn2', convergence: 'normal' } },
     { id: 'std-opt', name: 'Standart iyileştirme', desc: 'B3LYP-D3(BJ)/def2-SVP', builtin: true, setup: { jobType: 'opt', method: 'dft', xc: 'b3lyp', disp: 'd3bj', basis: 'def2-svp', convergence: 'normal' } },
     { id: 'accurate-sp', name: 'Doğru tek nokta enerji', desc: 'ωB97X-D/def2-TZVP', builtin: true, setup: { jobType: 'sp', method: 'dft', xc: 'wb97x-d', disp: 'none', basis: 'def2-tzvp' } },
+    { id: 'dh-sp', name: 'Çift melez tek nokta', desc: 'revDSD-PBEP86-D4/def2-TZVPP · termokimya', builtin: true, setup: { jobType: 'sp', method: 'revdsd-pbep86', disp: 'd4', basis: 'def2-tzvpp' } },
     { id: 'std-optfreq', name: 'İyileştirme + frekans', desc: 'B3LYP-D3(BJ)/def2-SVP · termokimya', builtin: true, setup: { jobType: 'optfreq', method: 'dft', xc: 'b3lyp', disp: 'd3bj', basis: 'def2-svp', convergence: 'tight' } },
     { id: 'solv-optfreq', name: 'Çözücüde iyileştirme + frekans', desc: 'B3LYP-D3(BJ)/def2-SVP · SMD su', builtin: true, setup: { jobType: 'optfreq', method: 'dft', xc: 'b3lyp', disp: 'd3bj', basis: 'def2-svp', convergence: 'tight', solvent: { model: 'smd', name: 'water' } } },
     { id: 'quick-freq', name: 'Hızlı frekans', desc: 'GFN2 · iyileştirme + frekans', builtin: true, setup: { jobType: 'optfreq', method: 'gfn2', convergence: 'tight' } },
     { id: 'hof', name: 'Oluşum ısısı', desc: 'PM7 · iyileştirme', builtin: true, setup: { jobType: 'opt', method: 'pm7', convergence: 'normal' } },
     { id: 'uvvis', name: 'UV-Vis spektrumu', desc: 'CAM-B3LYP/def2-SVPD · SMD su · 20 durum', builtin: true, setup: { jobType: 'td', method: 'dft', xc: 'cam-b3lyp', disp: 'none', basis: 'def2-svpd', solvent: { model: 'smd', name: 'water' }, tdKind: 'tddft', tdStates: 20, tdSpin: 'singlet', tdTarget: 'vertical', tdNto: 5 } },
     { id: 'ecd', name: 'ECD spektrumu', desc: 'CAM-B3LYP/def2-SVPD · 30 durum · rotasyonel şiddetler', builtin: true, setup: { jobType: 'td', method: 'dft', xc: 'cam-b3lyp', disp: 'none', basis: 'def2-svpd', tdKind: 'tddft', tdStates: 30, tdSpin: 'singlet', tdTarget: 'vertical', tdNto: 3 } },
+    { id: 'optrot', name: 'Optik dönme', desc: 'B3LYP/aug-cc-pVDZ · [α] ve dağılımı (ORD)', builtin: true, setup: { jobType: 'polar', method: 'dft', xc: 'b3lyp', disp: 'none', basis: 'aug-cc-pvdz', polarRot: true } },
+    { id: 'soc', name: 'Tekli–üçlü eşleşme (SOC)', desc: 'B3LYP/def2-TZVP · TDA · spin–yörünge matris elemanları, fosforesans ömrü', builtin: true, setup: { jobType: 'td', method: 'dft', xc: 'b3lyp', disp: 'none', basis: 'def2-tzvp', tdKind: 'tda', tdStates: 5, tdSpin: 'both', tdSoc: true } },
     { id: 'emission', name: 'Floresan (S1 iyileştirme)', desc: 'CAM-B3LYP/def2-SVP · TDA · dikey emisyon, Stokes kayması', builtin: true, setup: { jobType: 'td', method: 'dft', xc: 'cam-b3lyp', disp: 'none', basis: 'def2-svp', tdKind: 'tda', tdStates: 5, tdSpin: 'singlet', tdTarget: 'opt', tdOptRoot: 1, tdNto: 1, convergence: 'normal' } },
     { id: 'anharm', name: 'Anharmonik IR', desc: 'B3LYP-D3(BJ)/def2-TZVP · üst ton ve birleşim bantları', builtin: true, setup: { jobType: 'vpt2', method: 'dft', xc: 'b3lyp', disp: 'd3bj', basis: 'def2-tzvp', convergence: 'tight' } },
     { id: 'anharm-fast', name: 'Hızlı anharmonik IR', desc: 'GFN2 · saniyeler, dakikalar', builtin: true, setup: { jobType: 'vpt2', method: 'gfn2', convergence: 'tight' } },
@@ -366,6 +386,7 @@
 
   M3D.CalcData = {
     SYMBOLS, Z, COVER, LANTH,
+    OPT_HESSIANS,
     METHODS, METHOD, CORRELATED, CORR_GRADIENT, FUNCTIONALS, FUNCTIONAL, RUNGS, BUILTIN_NOTE, DISPERSION, DISP_LABEL,
     BASES, BASIS, basisMissing, basisFunctions, basisHasEcp, methodMissing,
     JOB_TYPES, JOB, PROPERTIES, PROPERTY, DEFAULT_PROPERTIES, CUBE_GRIDS, OPT_CONV, OPT_CRITERIA, SCF_CONV, REFERENCES, GUESSES, ERRORS, TEMPLATES,

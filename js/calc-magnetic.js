@@ -574,6 +574,6 @@
     return parts.join('; ') || `${(xd.nmr.shieldings || []).length} çekirdeğin perdelemesi`;
   }
 
-  M3D.CalcMagnetic = { J_SETS, J_MODES, defaults, SETUP_KEYS, stepOptions, validate, cost, sanitize, extract, refOf, scalesOf, SCALING, shifts, systemOf, readExperiment, buildSetup, render, nmrCSV, eprCSV, summaryLine };
+  M3D.CalcMagnetic = { META, J_SETS, J_MODES, defaults, SETUP_KEYS, stepOptions, validate, cost, sanitize, extract, refOf, scalesOf, SCALING, shifts, systemOf, readExperiment, buildSetup, render, nmrCSV, eprCSV, summaryLine };
   if (typeof module !== 'undefined' && module.exports) module.exports = M3D.CalcMagnetic;
 })(typeof window !== 'undefined' ? window : globalThis);

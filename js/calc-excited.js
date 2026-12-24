@@ -11,6 +11,7 @@
   'use strict';
   const M3D = (root.M3D = root.M3D || {});
   const U = () => M3D.QMUnits || (typeof require === 'function' ? require('./qm-units.js') : null);
+  const CR = () => M3D.CalcCorr || (typeof require === 'function' ? require('./calc-corr.js') : null);
   const SP = () => M3D.Spectrum || (typeof require === 'function' ? require('./spectrum.js') : null);
   const T = (tr, en) => (M3D.I18N && M3D.I18N.lang === 'en' ? en : tr);
 
@@ -36,7 +37,7 @@
   ];
 
   function defaults() {
-    return { tdKind: 'auto', tdStates: 10, tdSpin: 'singlet', tdNto: 5, tdDensity: '', tdTarget: 'vertical', tdOptRoot: 1, tdMeci: '1 2', tdGrid: 'medium' };
+    return { tdKind: 'auto', tdStates: 10, tdSpin: 'singlet', tdNto: 5, tdDensity: '', tdTarget: 'vertical', tdOptRoot: 1, tdMeci: '1 2', tdGrid: 'medium', tdSoc: false };
   }
   const SETUP_KEYS = Object.keys(defaults());
   const STRUCTURE_KEYS = ['tdDensity', 'tdMeci'];
@@ -79,6 +80,7 @@
         o.convergence = model.convergence || 'normal';
         o.maxcycles = clampI(model.maxcycles, 1, 500, 100);
       }
+      if (m.tdSoc) Object.assign(o, { soc: true, kind: 'tda', spin: 'both' });
     }
     return o;
   }
@@ -120,6 +122,13 @@
         else if (p.list.length !== 2) errors.push({ code: 'E_INPUT', msg: 'Konik kesişim için iki farklı durum yazın (0 = taban durum), ör. "1 2"' });
         else if (p.list.includes(0)) warnings.push({ code: 'W_MECI_S0', msg: 'Taban durumla kesişim doğrusal yanıt yöntemlerinde yaklaşık topolojidedir' });
       }
+      if (m.tdSoc) {
+        if (kind === 'tddft') errors.push({ code: 'E_UNSUP', msg: 'Spin–yörünge eşleşmesi TDA (HF ile CIS) durumlarıyla hesaplanır', fix: { tdKind: 'tda' } });
+        if (openShell || model.ref === 'u' || model.ref === 'ro') errors.push({ code: 'E_UNSUP', msg: 'Spin–yörünge eşleşmesi kapalı kabuk (kısıtlı) referans ister', fix: { ref: 'auto' } });
+        const info = model.basis && mol && mol.atoms && CR() ? CR().basisInfo(model, mol.atoms.map((a) => a[0])) : null;
+        if (info && info.ecp) errors.push({ code: 'E_BASIS', msg: 'Spin–yörünge eşleşmesi bütün elektronlu bir temel set ister; seçilen set ağır elementlerde çekirdek potansiyeli kullanıyor', fix: { basis: 'x2c-svpall' } });
+        if (Number(n) < 3) warnings.push({ code: 'W_TD_SOC', msg: 'Fosforesans ömrü ara durumlar üzerinden toplanır; en az 5–10 durum önerilir' });
+      }
       if (m.tdSpin === 'triplet' && kind !== 'tda' && model.method === 'dft') warnings.push({ code: 'W_TD_TRIPLET', msg: 'Üçlü durumlar için TDA daha kararlıdır (tam yanıtta üçlü kararsızlık görülebilir)' });
     }
     if (model.method === 'dft' && ['b3lyp', 'pbe0', 'pbe', 'blyp', 'bp86'].includes(String(model.xc || '').toLowerCase()) && !isCorr(kind)) {
@@ -135,7 +144,7 @@
     const m = { ...defaults(), ...model };
     const kind = KIND[m.tdKind] ? m.tdKind : 'auto';
     const n = clampI(m.tdStates, 1, stateLimit(kind), 10);
-    const spins = m.tdSpin === 'both' ? 2 : 1;
+    const spins = m.tdSpin === 'both' || m.tdSoc ? 2 : 1;
     let t;
     if (kind === 'eom-ccsd') t = sp * (12 + 6 * n) * spins;
     else if (isCorr(kind)) t = sp * (kind === 'adc3' ? 8 : 3) * (1 + 0.3 * n);
@@ -154,6 +163,7 @@
     if (['singlet', 'triplet', 'both'].includes(s.tdSpin)) setup.tdSpin = s.tdSpin;
     if (TARGETS.some((t) => t.key === s.tdTarget)) setup.tdTarget = s.tdTarget;
     if (['coarse', 'medium', 'fine'].includes(s.tdGrid)) setup.tdGrid = s.tdGrid;
+    if (typeof s.tdSoc === 'boolean') setup.tdSoc = s.tdSoc;
     for (const k of ['tdStates', 'tdNto', 'tdOptRoot']) if (Number.isFinite(s[k])) setup[k] = clampI(s[k], k === 'tdNto' ? 0 : 1, 50, d[k]);
     return setup;
   }
@@ -241,6 +251,9 @@
     root.addEventListener('change', () => set('tdOptRoot', Number(root.value)));
     const meci = h('input', { type: 'text', class: 'calc-input', placeholder: '1 2', 'aria-label': 'Kesişen iki durum (0 = taban durum)' });
     meci.addEventListener('change', () => set('tdMeci', meci.value.trim()));
+    const soc = h('input', { type: 'checkbox', 'data-key': 'tdSoc', 'aria-label': 'Spin–yörünge eşleşmesi' });
+    soc.addEventListener('change', () => { if (soc.checked) Object.assign(M(), { tdKind: 'tda', tdSpin: 'both' }); set('tdSoc', soc.checked); });
+    const socRow = h('label', { class: 'calc-check wide', title: 'Tekli ve üçlü durumlar arasındaki ⟨S|H|T⟩ matris elemanları, spin–yörünge karışımlı düzeyler ve fosforesans ömrü; TDA ile' }, soc, h('span', { text: 'Spin–yörünge eşleşmesi (tekli–üçlü)' }));
     const kindNote = h('p', { class: 'calc-note muted', 'aria-live': 'polite' });
     const rootRow = h('div', { class: 'calc-grid2' }, fieldL('İyileştirilecek durum (tekli)', root, 'Durum her adımda geçiş yoğunluğu örtüşmesiyle izlenir; sonda dikey emisyon ve Stokes kayması verilir'));
     const meciRow = h('div', { class: 'calc-grid2' }, fieldL('Kesişen durumlar', meci, 'İki tekli durum numarası; 0 taban durumdur (ör. "0 1" ya da "1 2")'));
@@ -252,7 +265,7 @@
       h('div', { class: 'calc-grid2' }, fieldL('Yöntem', kind), fieldL('Durum sayısı', nst)),
       kindNote,
       h('div', { class: 'calc-grid2' }, fieldL('Spin', spin), fieldL('Hedef', target)),
-      rootRow, meciRow, cubeRow,
+      rootRow, meciRow, socRow, cubeRow,
       h('div', { class: 'calc-grid2' }, fieldL('Küp ızgarası', grid)),
       h('p', { class: 'calc-note muted', text: 'Çözücüde dikey uyarılmalar dengesiz çözme ile (yalnız optik dielektrik yanıt) hesaplanır.' }));
     function sync() {
@@ -266,7 +279,10 @@
       for (const [elx, key] of [[nst, 'tdStates'], [nto, 'tdNto'], [root, 'tdOptRoot']]) if (active !== elx) elx.value = String(m[key]);
       if (active !== dens) dens.value = m.tdDensity || '';
       if (active !== meci) meci.value = m.tdMeci || '';
-      spin.value = m.tdSpin;
+      spin.value = m.tdSoc && !isCorr(k) ? 'both' : m.tdSpin;
+      spin.disabled = !!m.tdSoc && !isCorr(k);
+      soc.checked = !!m.tdSoc;
+      socRow.hidden = isCorr(k);
       grid.value = m.tdGrid;
       target.value = m.tdTarget;
       const corr = isCorr(k);
@@ -303,6 +319,8 @@
 
     // Uyarılmış durum iyileştirmesi / kesişim
     if (xd.opt) box.append(optCard(env, xd.opt, fmt));
+
+    if (xd.soc) box.append(socCard(env, xd.soc, fmt));
 
     // Spektrum
     const hasR = states.some((s) => Number.isFinite(s.R_velocity) || Number.isFinite(s.R_length));
@@ -433,7 +451,7 @@
       tr.append(
         h('th', { text: s.label }), h('td', { class: 'num', text: fmt(s.E_eV, 3) }), h('td', { class: 'num', text: fmt(s.nm, 1) }),
         h('td', { class: 'num', text: s.spin === 'triplet' ? '—' : fmt(s.f, 4) }),
-        hasR ? h('td', { class: 'num', text: fmt(s.R_velocity, 2) }) : null, hasR ? h('td', { class: 'num', text: fmt(s.R_length, 2) }) : null,
+        ...(hasR ? [h('td', { class: 'num', text: fmt(s.R_velocity, 2) }), h('td', { class: 'num', text: fmt(s.R_length, 2) })] : []),
         h('td', { class: 'muted', text: trans || '—' }), h('td', {}, ...acts));
       tb.append(tr);
     }
@@ -445,6 +463,46 @@
     if (ts.shown.size) box.append(surfCtl(env, ts, fmt));
     box.append(h('div', { class: 'calc-export' }, h('span', { class: 'muted', text: 'Durum tablosu:' }),
       h('button', { type: 'button', class: 'btn ghost small', text: 'CSV', onclick: () => env.saveOutput && env.saveOutput(statesCSV(states), `${env.base}-uyarilmis-durumlar.csv`, 'text') })));
+  }
+
+  /** Saniye → okunur süre (fosforesans ömrü). */
+  function lifetime(s, fmt) {
+    if (!Number.isFinite(s) || s <= 0) return '—';
+    if (s >= 1e4) return `${s.toExponential(1).replace('.', ',')} s`;
+    const [k, u] = s >= 1 ? [1, 's'] : s >= 1e-3 ? [1e3, 'ms'] : s >= 1e-6 ? [1e6, 'µs'] : [1e9, 'ns'];
+    return `${fmt(s * k, s * k >= 100 ? 0 : 2)} ${u}`;
+  }
+  const socPairs = (soc, min = 0.05) => ((soc && soc.pairs) || []).filter((p) => p.soc_cm >= min);
+  const partsText = (p, fmt) => Object.entries(p || {}).filter(([, v]) => v >= 0.05).map(([k, v]) => `${k}\u00a0%${fmt(v, 1)}`).join(', ');
+  function socCSV(soc) {
+    return ['durum_1;durum_2;H_SO_cm-1;Ms+1;Ms0;Ms-1', ...((soc && soc.pairs) || []).map((p) => [p.a, p.b, p.soc_cm, ...(p.ms_cm || ['', '', ''])].join(';'))].join('\n') + '\n';
+  }
+  function socCard(env, soc, fmt) {
+    const { h } = env;
+    const list = socPairs(soc);
+    const st = list.filter((p) => p.a[0] === 'S');
+    const tt = list.filter((p) => p.a[0] === 'T');
+    const table = (rows, ms) => h('div', { class: 'calc-table-wrap' }, h('table', { class: 'calc-table calc-soc' },
+      h('thead', {}, h('tr', {}, h('th', { text: 'Durumlar' }), h('th', { class: 'num', text: '|H_SO| (cm⁻¹)' }), ms ? ['Mₛ = +1', 'Mₛ = 0', 'Mₛ = −1'].map((t) => h('th', { class: 'num', text: t })) : null)),
+      h('tbody', {}, rows.map((p) => h('tr', {}, h('th', { text: `${p.a} – ${p.b}` }), h('td', { class: 'num', text: fmt(p.soc_cm, 2) }), ms ? (p.ms_cm || []).map((v) => h('td', { class: 'num', text: fmt(v, 2) })) : null)))));
+    const box = h('div', { class: 'calc-card calc-soc-card' }, h('h4', { text: 'Spin–yörünge eşleşmesi' }));
+    const ph = soc.phosphorescence;
+    if (ph) box.append(h('dl', { class: 'calc-kv' },
+      h('dt', { text: 'T₁ → S₀ (fosforesans, bu geometride)' }), h('dd', { text: `${fmt(ph.E_eV, 3)} eV · ${fmt(HC_EV_NM / ph.E_eV, 1)} nm` }),
+      h('dt', { text: 'Işımalı ömür (ortalama)' }), h('dd', { text: lifetime(ph.tau_avg_s, fmt) }),
+      h('dt', { text: 'Alt düzeylerin ömürleri' }), h('dd', { text: (ph.tau_s || []).map((t) => lifetime(t, fmt)).join(' · ') }),
+      h('dt', { text: 'Sıfır alan yarılması (yalnız spin–yörünge)' }), h('dd', { text: `${fmt(ph.zfs_cm, 3)} cm⁻¹` })));
+    if (st.length) box.append(table(st, true));
+    else box.append(h('p', { class: 'muted', text: 'Tekli ve üçlü durumlar arasında 0,05 cm⁻¹ üstünde eşleşme yok.' }));
+    if (tt.length) box.append(h('details', { class: 'calc-details' }, h('summary', { text: 'Üçlü–üçlü eşleşmeler' }), table(tt, false)));
+    if ((soc.levels || []).length) {
+      box.append(h('details', { class: 'calc-details' }, h('summary', { text: 'Spin–yörünge karışımlı düzeyler' }), h('div', { class: 'calc-table-wrap' }, h('table', { class: 'calc-table' },
+        h('thead', {}, h('tr', {}, h('th', { text: '#' }), h('th', { class: 'num', text: 'E (eV)' }), h('th', { class: 'num', text: 'E (cm⁻¹)' }), h('th', { class: 'num', text: 'f' }), h('th', { class: 'num', text: 'Ömür' }), h('th', { text: 'Bileşim' }))),
+        h('tbody', {}, soc.levels.map((l, i) => h('tr', {}, h('th', { text: String(i) }), h('td', { class: 'num', text: fmt(l.E_eV, 4) }), h('td', { class: 'num', text: fmt(l.E_cm, 1) }), h('td', { class: 'num', text: i ? (l.f >= 1e-4 ? fmt(l.f, 4) : l.f.toExponential(1).replace('.', ',')) : '—' }), h('td', { class: 'num', text: i ? lifetime(l.tau_s, fmt) : '—' }), h('td', { class: 'muted', text: partsText(l.parts, fmt) }))))))));
+    }
+    box.append(h('p', { class: 'calc-note muted', text: '|H_SO|: üç alt düzey üzerinden karelerin toplamının kökü (Breit–Pauli işlemcisi, ortalama alan). El-Sayed kuralına göre orbital türü değişen geçişlerde (ör. ¹nπ* → ³ππ*) büyük, aynı türde küçüktür; sistemler arası geçiş hızı karesiyle orantılıdır. Ömür vakum içindir ve ara durum sayısına duyarlıdır.' }),
+      h('div', { class: 'calc-export' }, h('span', { class: 'muted', text: 'Eşleşmeler:' }), h('button', { type: 'button', class: 'btn ghost small', text: 'CSV', onclick: () => env.saveOutput && env.saveOutput(socCSV(soc), `${env.base}-spin-yorunge.csv`, 'text') })));
+    return box;
   }
 
   function optCard(env, o, fmt) {
@@ -532,7 +590,7 @@
   }
 
   M3D.CalcExcited = {
-    KINDS, KIND, TARGETS, defaults, SETUP_KEYS, STRUCTURE_KEYS, parseStates, stepOptions, validate, cost, sanitize,
+    socPairs, socCSV, lifetime, KINDS, KIND, TARGETS, defaults, SETUP_KEYS, STRUCTURE_KEYS, parseStates, stepOptions, validate, cost, sanitize,
     extract, uvvis, ecd, transLabel, buildSetup, renderExcited, statesCSV, summaryLine, UV_K, ECD_K,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = M3D.CalcExcited;

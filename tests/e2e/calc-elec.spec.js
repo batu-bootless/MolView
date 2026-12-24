@@ -231,6 +231,24 @@ describe('Hesap ekranı: orbitaller, yüzeyler, yükler ve elektrik', { timeout:
     assert.match(text, /β/);
   });
 
+  it('Optik dönme: seçenek, tablo, dağılım eğrisi, Özet satırı', async () => {
+    const { win } = ctx;
+    await win.evaluate(() => M3D.calcCtl.setModel({ method: 'dft', xc: 'b3lyp', disp: 'none', basis: 'aug-cc-pvdz', jobType: 'polar', polarBeta: false, polarWaves: '' }));
+    assert.equal(await win.locator('#calc-optrot-waves').isVisible(), false);
+    await win.check('#calc-optrot');
+    await win.locator('#calc-optrot-waves').waitFor({ state: 'visible', timeout: 5000 });
+    const id = await runJob(win, {});
+    const job = await win.evaluate((i) => window.desktop.qm.get(i).then((r) => r.job), id);
+    assert.equal(job.steps[0].options.optrot, true);
+    assert.match(await win.locator('#calc-results .calc-summary tr[data-key="optrot"]').innerText(), /Optik dönme \[α\] \(589,3 nm\)\s+−?-?\d/);
+    await tab(win, 'elec');
+    assert.equal(await win.locator('#calc-results .calc-optrot tbody tr').count(), 5);
+    await win.locator('#calc-results .calc-optrot-plot svg, #calc-results .calc-optrot-plot canvas').first().waitFor({ timeout: 5000 });
+    assert.doesNotMatch(await win.locator('#calc-results').innerText(), /(^|\s)(null|undefined|NaN)(\s|$)/);
+    if (process.env.MOLVIEW_SHOTS) { await win.locator('#calc-results .calc-optrot').scrollIntoViewIfNeeded(); await win.screenshot({ path: require('node:path').join(process.env.MOLVIEW_SHOTS, 'optik-donme.png') }); }
+    await win.evaluate(() => M3D.calcCtl.setModel({ polarRot: false }));
+  });
+
   it('Kararlılık iş türü: kararlı çözüm Özet\'te yazılır', async () => {
     const { win } = ctx;
     await win.evaluate(() => M3D.calcCtl.setModel({ method: 'hf', basis: 'sto-3g', jobType: 'stable' }));

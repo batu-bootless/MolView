@@ -11,6 +11,18 @@ NDDO = {'pm7', 'pm6', 'pm6-d3h4', 'am1', 'pm3', 'rm1'}
 AB_INITIO = {'hf', 'dft'}
 # Hartree–Fock üstüne korelasyon enerjisi ekleyen yöntemler (referans: RHF ya da UHF)
 CORRELATED = {'mp2', 'ri-mp2', 'scs-mp2', 'ccsd', 'ccsd(t)'}
+# Çift melez fonksiyoneller: melez DFT orbitalleriyle ölçekli MP2 korelasyonu (yalnız enerji).
+# anahtar → (görünen ad, SCF fonksiyoneli, MP2 çarpanları (karşıt spin, aynı spin), izinli dispersiyonlar, D3 ve D4 adı).
+# DSD sınıfında katsayılar belirli bir dispersiyonla birlikte uydurulmuştur; başka seçenek sunulmaz.
+DOUBLE_HYBRID = {
+    'b2plyp':        ('B2PLYP', '0.53*HF + 0.47*B88, 0.73*LYP', (0.27, 0.27), ('none', 'd3zero', 'd3bj', 'd4'), 'b2plyp'),
+    'mpw2plyp':      ('mPW2PLYP', '0.55*HF + 0.45*MPW91, 0.75*LYP', (0.25, 0.25), ('none', 'd3zero', 'd3bj', 'd4'), 'mpw2plyp'),
+    'b2gp-plyp':     ('B2GP-PLYP', '0.65*HF + 0.35*B88, 0.64*LYP', (0.36, 0.36), ('none', 'd3zero', 'd3bj', 'd4'), 'b2gpplyp'),
+    'pbe0-dh':       ('PBE0-DH', '0.5*HF + 0.5*PBE, 0.875*PBE', (0.125, 0.125), ('none', 'd4'), 'pbe0dh'),
+    'dsd-pbep86':    ('DSD-PBEP86', '0.69*HF + 0.31*PBE, 0.44*P86', (0.52, 0.22), ('d3bj',), 'dsdpbep86'),
+    'revdsd-pbep86': ('revDSD-PBEP86', '0.69*HF + 0.31*PBE, 0.4210*P86', (0.5922, 0.0636), ('d4',), 'revdsdpbep86'),
+}
+CORRELATED |= set(DOUBLE_HYBRID)
 BASIS_SET = AB_INITIO | CORRELATED      # temel set kullananlar
 CORR_GRADIENT = {'mp2', 'ccsd', 'ccsd(t)'}  # analitik gradyanı olanlar
 ALL = FORCEFIELD | TIGHT_BINDING | NDDO | BASIS_SET
@@ -30,6 +42,7 @@ METHOD_LABEL = {
     'gfnff': 'GFN-FF', 'gfn2': 'GFN2', 'gfn1': 'GFN1', 'pm7': 'PM7', 'pm6': 'PM6', 'pm6-d3h4': 'PM6-D3H4',
     'am1': 'AM1', 'pm3': 'PM3', 'rm1': 'RM1', 'hf': 'HF',
     'mp2': 'MP2', 'ri-mp2': 'RI-MP2', 'scs-mp2': 'SCS-MP2', 'ccsd': 'CCSD', 'ccsd(t)': 'CCSD(T)',
+    **{k: v[0] for k, v in DOUBLE_HYBRID.items()},
 }
 DISP_LABEL = {'d3zero': 'D3(0)', 'd3bj': 'D3(BJ)', 'd4': 'D4'}
 
@@ -100,6 +113,13 @@ def normalize(level):
             if disp not in f['disp']:
                 raise QMError('E_INPUT', f'{f["label"]} için {DISP_LABEL.get(disp, disp)} parametresi yok',
                               hint='Dispersiyon seçeneğini değiştirin')
+        elif m in DOUBLE_HYBRID:
+            allowed = DOUBLE_HYBRID[m][3]
+            if disp == 'none' and 'none' not in allowed:
+                disp = allowed[0]                          # katsayıları bu dispersiyonla uydurulmuş
+            if disp not in allowed:
+                raise QMError('E_INPUT', f'{METHOD_LABEL[m]} için {DISP_LABEL.get(disp, disp)} parametresi yok',
+                              hint='Dispersiyon seçeneğini değiştirin')
         elif m in CORRELATED and disp != 'none':
             raise QMError('E_INPUT', f'{METHOD_LABEL[m]} korelasyonu dispersiyonu zaten içerir; ayrıca düzeltme eklenmez',
                           hint='Dispersiyonu "Yok" yapın')
@@ -130,7 +150,7 @@ def normalize(level):
         if rel not in RELATIVISTIC:
             raise QMError('E_INPUT', f'Bilinmeyen göreli Hamiltonyen: {rel}')
         out['rel'] = rel
-        out['df'] = bool(level.get('df', m == 'dft'))
+        out['df'] = bool(level.get('df', m == 'dft' or m in DOUBLE_HYBRID))
         out['grid'] = int(level.get('grid', 3))
         if not 0 <= out['grid'] <= 9:
             raise QMError('E_INPUT', 'DFT ızgara düzeyi 0–9 arasında olmalı')
@@ -250,3 +270,9 @@ def basis_label(b):
 def xc_name(xc):
     """pyscf/libxc'nin anladığı fonksiyonel adı."""
     return functional(xc)['xc']
+
+
+def scf_xc(level):
+    """SCF'nin fonksiyonel adı: DFT ve çift melezlerde libxc karışımı, HF referanslılarda None."""
+    m = level['method']
+    return xc_name(level['xc']) if m == 'dft' else DOUBLE_HYBRID[m][1] if m in DOUBLE_HYBRID else None

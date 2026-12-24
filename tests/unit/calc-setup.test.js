@@ -294,8 +294,17 @@ test('veri: fonksiyonel tablosu sürücüyle aynı; temel setler tabloda; birim 
   }
   // Yöntem anahtarları sürücünün tanıdıklarıyla aynı
   const fam = (name) => [...py.match(new RegExp(`^${name} = \\{([^}]*)\\}`, 'm'))[1].matchAll(/'([^']+)'/g)].map((x) => x[1]);
-  const all = [...fam('FORCEFIELD'), ...fam('TIGHT_BINDING'), ...fam('NDDO'), ...fam('AB_INITIO'), ...fam('CORRELATED')].sort();
-  assert.deepEqual(D.METHODS.map((m) => m.key).sort(), all);
+  const all = [...fam('FORCEFIELD'), ...fam('TIGHT_BINDING'), ...fam('NDDO'), ...fam('AB_INITIO'), ...fam('CORRELATED')];
+  // Çift melezler: ad ve izinli dispersiyonlar sürücüdekiyle aynı
+  const dhBlock = py.match(/^DOUBLE_HYBRID = \{([\s\S]*?)^\}/m)[1];
+  const dh = [...dhBlock.matchAll(/^\s+'([^']+)':\s+\('([^']+)', '[^']*', \([^)]*\), \(([^)]*)\)/gm)].map((m) => ({ key: m[1], label: m[2], disp: [...m[3].matchAll(/'([^']+)'/g)].map((x) => x[1]) }));
+  assert.equal(dh.length, 6);
+  for (const r of dh) {
+    assert.deepEqual({ label: D.METHOD[r.key].label, disp: D.METHOD[r.key].disp }, { label: r.label, disp: r.disp }, r.key);
+    assert.ok(r.disp.includes(D.METHOD[r.key].defDisp), r.key);
+    assert.ok(D.METHOD[r.key].dh && D.CORRELATED.includes(r.key), r.key);
+  }
+  assert.deepEqual(D.METHODS.map((m) => m.key).sort(), [...all, ...dh.map((r) => r.key)].sort());
   for (const b of D.BASES) assert.ok(globalThis.M3D.BASIS_TABLE[b.key], b.key);
   assert.equal(D.basisMissing('def2-svp', D.SYMBOLS).length, 0, 'def2 bütün periyodik tablo');
   assert.deepEqual(D.basisMissing('6-31g(d)', ['C', 'Br', 'I']), ['I']);
