@@ -100,13 +100,13 @@
 
   /** Tahmini süre (sn); sp: bir enerji. */
   function cost(model, natoms, { sp }, mol) {
-    if (model.jobType === 'epr') return sp * (6 + (model.eprA === false ? 0 : 3));
+    if (model.jobType === 'epr') return sp * (0.6 + (model.eprA === false ? 0 : 0.3));
     if (model.jobType !== 'nmr') return 0;
     const m = { ...defaults(), ...model };
     let t = sp * 2.5;
     const nj = Number(model.mult) > 1 ? 0 : countJ(m, mol) || (m.nmrJ === 'none' ? 0 : Math.round(natoms / 2));
-    if (nj > 1) t += sp * nj * (m.nmrJMode === 'fc' ? 0.4 : 3);
-    if (m.nmrChi) t += sp * 4;
+    if (nj > 1) t += sp * nj * (m.nmrJMode === 'fc' ? 0.08 : 0.25);
+    if (m.nmrChi) t += sp * 1.5;
     return t;
   }
 

@@ -133,14 +133,14 @@
     const starts = Math.min(Number(m.cfMax) || 200, Math.max(1, Math.pow(3, rot)) * (mol && mol.atoms && hasRing(mol.atoms) ? 10 : 1)) + (m.cfChem ? 10 : 0);
     const kept = Math.max(1, Math.min(Number(m.cfKeep) || 50, starts / 4));
     const s = natoms / 15;
-    let t = 2 + ((starts * 0.12 * Math.pow(s, 1.5)) + (m.method === 'gfnff' ? 0 : Math.max(1, starts / 2) * 0.5 * Math.pow(s, 2.2))) / Math.max(1, threads);
+    let t = 2 + ((starts * 0.02 * Math.pow(s, 1.5)) + (m.method === 'gfnff' ? 0 : Math.max(1, starts / 2) * 0.06 * Math.pow(s, 2))) / Math.max(1, threads);
     const n = isLocal(m.method) ? kept : Math.min(kept, Number(m.cfTop) || 10);
-    if (!isLocal(m.method)) t += n * (m.cfRefine === 'sp' ? sp : 14 * grad);
+    if (!isLocal(m.method)) t += n * (m.cfRefine === 'sp' ? sp : 5 * grad);
     if (needFreq(m)) t += n * (isLocal(m.method) || m.cfRefine === 'opt' ? hess : 0.3 * s * s);
     if (isAb(m.method)) {
       if (m.cfRaman) t += n * hess;
-      if (m.cfUv) t += Math.min(n, 8) * sp * (2 + 0.6 * (Number(m.cfStates) || 15));
-      if (m.cfNmr) t += Math.min(n, 8) * sp * (m.cfNmrJ ? 2.5 + 1.5 * natoms : 2.5);
+      if (m.cfUv) t += Math.min(n, 8) * sp * (1.5 + 0.1 * (Number(m.cfStates) || 15));
+      if (m.cfNmr) t += Math.min(n, 8) * sp * (m.cfNmrJ ? 2.5 + 0.12 * natoms : 2.5);
     }
     return t;
   }

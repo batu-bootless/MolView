@@ -92,6 +92,53 @@ class Hessian(unittest.TestCase):
                     self.assertLess(close((g[0] - g[1]) / (2 * d), h[a, :, c]), 2e-6)
 
 
+class LargeMolecules(unittest.TestCase):
+    """Seyrek üç merkezli tensör ve ona bağlı J/K, gradyan; bellekte ya da geçici dosyada tam tensörle aynı."""
+
+    def test_sparse_tensor_matches_dense(self):
+        from unittest import mock
+
+        from molview_qm.fast import scf as fast_scf, sparse
+        geom = [(s, (x + 4.5 * k, y, z)) for k in range(3) for s, (x, y, z) in
+                (('O', (0.0, 0.0, 0.0)), ('H', (0.0, 0.76, 0.59)), ('H', (0.1, -0.75, 0.6)))]
+        from pyscf import dft, gto
+        for spin, xc in ((0, 'b3lyp'), (2, 'camb3lyp')):
+            mol = gto.M(atom=geom, basis='def2-svp', spin=spin, verbose=0)
+            out = []
+            for big, disk in ((1e9, False), (0, False), (0, True)):
+                fill = sparse.SparseCderi.fill
+                with mock.patch.object(fast_scf, 'SPARSE_MB', big), mock.patch.object(sparse, 'WORTH', 99), \
+                        mock.patch.object(sparse.SparseCderi, 'fill', lambda t, on_disk=False, d=disk, f=fill: f(t, d)):
+                    mf = (dft.UKS if spin else dft.RKS)(mol, xc=xc).density_fit(auxbasis='def2-universal-jkfit')
+                    mf.conv_tol, mf.grids.level = 1e-11, 0
+                    fast_scf.speed_up(mf)
+                    fast_scf.prepare(mf)
+                    if out:
+                        mf.kernel(dm0=out[0][2])
+                    else:
+                        mf.kernel()
+                    self.assertEqual(mf.with_df._sparse is not None, big == 0)
+                    out.append((mf.e_tot, grad.kernel(mf), mf.make_rdm1()))
+            for e, g, _ in out[1:]:
+                self.assertLess(abs(e - out[0][0]), 2e-8)
+                self.assertLess(close(g, out[0][1]), 5e-7)
+
+    def test_hessian_with_small_memory(self):
+        """Dar bellekte ara diziler tek duyarlığa ya da dosyaya geçer; sonuç değişmez."""
+        from unittest import mock
+
+        from molview_qm.fast import dfskel
+        mf = reference('b3lyp')
+        h = hess.kernel(mf)[0]
+
+        class Tight(dfskel.Room):
+            def __init__(self, *a):
+                super().__init__(*a)
+                self.dtype, self.disk = np.float32, True
+        with mock.patch.object(dfskel, 'Room', Tight):
+            self.assertLess(close(hess.kernel(mf)[0], h), 2e-6)
+
+
 class ExcitedStates(unittest.TestCase):
     def matrices(self, mf, spin='singlet'):
         """Kitaplığın çarpımıyla kurulan tam matrisler (birim vektörler üzerinde)."""

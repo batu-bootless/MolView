@@ -148,10 +148,10 @@
     let t;
     if (kind === 'eom-ccsd') t = sp * (12 + 6 * n) * spins;
     else if (isCorr(kind)) t = sp * (kind === 'adc3' ? 8 : 3) * (1 + 0.3 * n);
-    else t = sp * (0.6 + 0.7 * n * (kind === 'tda' ? 1 : 1.5)) * spins;
+    else t = sp * (1.5 + 0.1 * n) * (kind === 'tda' ? 0.8 : 1) * (spins > 1 ? 1.6 : 1);
     if (!isCorr(kind) && m.tdTarget !== 'vertical') {
-      const cycles = Math.min(clampI(model.maxcycles, 1, 500, 100), 12 + Math.round(natoms * 1.5));
-      t += cycles * (grad * 1.6 + sp * 0.7 * n) * (m.tdTarget === 'meci' ? 1.8 : 1);
+      const cycles = Math.min(clampI(model.maxcycles, 1, 500, 100), 6 + Math.round(Math.sqrt(natoms)));
+      t += cycles * (grad * 1.35 + sp * (2 + 0.1 * n)) * (m.tdTarget === 'meci' ? 1.8 : 1);
     }
     return t;
   }

@@ -172,7 +172,7 @@
     if (model.jobType === 'vpt2') {
       const f = fieldLevel(m, natoms);
       const one = f === 'same' || !hessAt ? hess : hessAt(f === 'small' ? { basis: 'def2-svp' } : { method: 'gfn2', basis: null, disp: 'none' });
-      return hess + (one * 2 * k * 0.75) / parallel(threads); // yaklaşık dörtte biri bakışımdan
+      return 6 + hess + (one * 2 * k * 0.75) / parallel(threads); // yaklaşık dörtte biri bakışımdan
     }
     let t = hess;
     const g = m.vbFinal === 'charge' ? grad : 3.4 * sp;

@@ -54,7 +54,12 @@
 - Başka hesap programlarının girdi dosyaları içe aktarılırken tarama, geçiş durumu, tepkime yolu, uyarılmış durum ve NMR gibi iş türleri de tanınıyor.
 
 **Hesaplar daha hızlı**
-- Hesap motorunun iki iş parçacığı havuzu birbirini bekletiyordu; bu düzeltildi. 4 çekirdekli bir bilgisayarda ölçülen süreler: benzen B3LYP/def2-SVP 12 saniyeden 3 saniyeye, etilen CCSD(T)/cc-pVTZ 74 saniyeden 7 saniyeye indi. Sonuçlar değişmedi. Süre tahminleri de yeni hıza göre ayarlandı.
+- Bütün iş türleri hızlandırıldı. 4 çekirdekli bir bilgisayarda ölçülen süreler (eski → yeni): benzen B3LYP/def2-SVP enerjisi 12 sn → 3 sn, benzen frekansı 94 sn → 21 sn, aspirinin SMD suda frekansı yaklaşık 55 dk → 5 dk, etilen CCSD(T)/cc-pVTZ 74 sn → 7 sn, benzen CASSCF 144 sn → 20 sn, etanol temel set limiti 5,5 dk → 2,5 dk.
+- Büyük moleküller: ara veriler artık yalnız anlamlı atom çiftleri için saklanıyor. 105 atomlu bir yapıda (B3LYP/def2-SVP) diske onlarca GB yazılmıyor, enerji yaklaşık 5 dakikada hesaplanıyor.
+- Geometri iyileştirme, geçiş durumu yolu ve moleküler dinamik daha az pahalı adım atıyor. Yakınsama ölçütleri aynı; dinamikteki çoklu zaman adımı kapatılabiliyor.
+- Dış alan, nokta yük ve örtük çözücü altında frekanslar artık analitik hesaplanıyor.
+- Uzun adımlarda ilerleme görünüyor, süre tahminleri yeni ölçümlere göre ayarlandı.
+- Hartree–Fock hesaplarında yoğunluk uydurma artık varsayılan. Toplam enerjiler etanolde 0,0001, aspirinde 0,0006 Hartree kadar değişti; frekans farkı 0,5 cm⁻¹'in altında. Tam integralli sonuç için "Yoğunluk uydurma" ayarını kapatın. Eski ve yeni toplam enerjileri aynı karşılaştırmada karıştırmayın.
 
 **Düzeltme: 6-31G(d) gibi temel setlerde enerji farkları**
 - Hidrojende kutuplanma fonksiyonu olmayan temel setlerde (ör. 6-31G(d)) ve bazı anyon ve ağır element hesaplarında yoğunluk uydurma hatası beklenenden büyüktü. Bir hidrojen molekülünde yaklaşık 1 kcal/mol, denenen bir tepkimede 3 kcal/mol çıkıyordu; şimdi denenen tepkimelerde 0,05 kcal/mol'ün altında. Bu nedenle toplam enerjiler önceki sürümlerden çok az farklı. Eski ve yeni sonuçları aynı tepkimede karıştırmayın; 6-31G(d) ile alınmış tepkime enerjilerini yenileyin.

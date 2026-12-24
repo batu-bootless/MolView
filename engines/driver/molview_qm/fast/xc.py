@@ -30,11 +30,12 @@ def _shell_index(mol):
     return [np.arange(loc[i], loc[i + 1]) for i in range(mol.nbas)]
 
 
-def ao_blocks(mol, grids, deriv, dtype=np.float64, chunk=None, eps=0.0):
+def ao_blocks(mol, grids, deriv, dtype=np.float64, chunk=None, eps=0.0, start=0):
     """Blokları parça parça üretir: her adımda bir liste (OpenMP'li AO hesabı burada, çağıranın dışında).
 
     ao: (yerel AO, bileşen, nokta) — bileşenler bitişik olduğundan tek dgemm bütün türevleri birlikte işler.
-    eps > 0: blokta en büyük |φ|·√w değeri eps'in altında kalan temel fonksiyonları atılır (yanıt ızgarası)."""
+    eps > 0: blokta en büyük |φ|·√w değeri eps'in altında kalan temel fonksiyonları atılır (yanıt ızgarası).
+    start: ilk nokta (BLK'nın katı)."""
     from pyscf.dft import numint
     from .par import nthreads, pmap
     if grids.coords is None:
@@ -46,7 +47,7 @@ def ao_blocks(mol, grids, deriv, dtype=np.float64, chunk=None, eps=0.0):
     ncomp, nao = NAO[deriv], mol.nao_nr()
     if chunk is None:
         chunk = max(1, min(8 * nthreads(), int(4e8 / (8.0 * ncomp * nao * BLK))))
-    for c0 in range(0, ng, chunk * BLK):
+    for c0 in range(start, ng, chunk * BLK):
         c1 = min(ng, c0 + chunk * BLK)
         mask = grids.non0tab[c0 // 56:(c1 + 55) // 56]
         ao = numint.eval_ao(mol, grids.coords[c0:c1], deriv=deriv, non0tab=mask, cutoff=grids.cutoff)

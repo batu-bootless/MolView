@@ -204,7 +204,7 @@ describe('Çalışma Alanı yöneticisi', { timeout: 600000 }, () => {
     // Aç: Rapor görünümüne geçer ve projenin raporlarını + şablon sayfalarını gösterir
     await win.waitForFunction(() => document.querySelector('#report-pane').dataset.mode === 'gallery' && getComputedStyle(document.querySelector('#rp-gallery')).display !== 'none', null, { timeout: 15000 });
     assert.equal(await win.getAttribute('button[data-view="report"]', 'aria-pressed'), 'true');
-    assert.equal(await win.evaluate(() => document.querySelectorAll('#rp-g-tpls [data-tpl]').length), 5);
+    assert.equal(await win.evaluate(() => document.querySelectorAll('#rp-g-tpls [data-tpl]').length), 6);
     const st = await win.evaluate(() => ({ id: window.M3D.project.state.id, docNo: window.M3D.project.state.docNo }));
     assert.equal(st.id, savedId);
     assert.equal(st.docNo, docNo);

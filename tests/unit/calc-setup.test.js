@@ -164,9 +164,9 @@ test('doğrulama: boyut sınırları, temel fonksiyon sayısı, çakışan atom,
 });
 
 test('tahmin: ölçülen benzen sürelerine uyar, iş parçacığı ve iş türüyle ölçeklenir', () => {
-  // Ölçüm: B3LYP-D3(BJ)/def2-SVP benzen SP 2,9 sn; GFN2 SP 0,9 sn; HF/def2-SVP SP 1,6 sn (4 iş parçacığı)
+  // Ölçüm: B3LYP-D3(BJ)/def2-SVP benzen SP 3,3 sn; GFN2 SP 0,9 sn; HF/def2-SVP SP 1,6 sn (4 iş parçacığı)
   const dft = S.estimate(model({ jobType: 'sp', method: 'dft', xc: 'b3lyp', disp: 'd3bj', basis: 'def2-svp' }), BENZENE, { threads: 4 });
-  assert.ok(Math.abs(dft.seconds - 2.9) < 0.5, `DFT ${dft.seconds}`);
+  assert.ok(Math.abs(dft.seconds - 3.3) < 0.5, `DFT ${dft.seconds}`);
   assert.equal(dft.nbf, 114);
   assert.ok(dft.low < dft.seconds && dft.seconds < dft.high);
   const gfn = S.estimate(model({ jobType: 'sp', method: 'gfn2' }), BENZENE, { threads: 4 });

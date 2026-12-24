@@ -241,13 +241,13 @@
     const job = model.jobType;
     if (job === 'scan') {
       const pts = (m.scanCoords || []).reduce((s, c) => s * clampI(c.points, 2, 200, 10), 1);
-      return m.scanMode === 'rigid' ? pts * sp : pts * (6 + Math.min(30, natoms / 2)) * grad;
+      return m.scanMode === 'rigid' ? pts * sp : pts * (4 + Math.min(12, natoms / 5)) * grad;
     }
-    if (job === 'ts') return hess * (m.tsHessian === 'each' ? 10 : 1) + (10 + natoms) * grad;
-    if (job === 'neb') return clampI(m.nebImages, 3, 25, 7) * (80 + 4 * natoms) * grad + 2 * 20 * grad + hess + (10 + natoms) * grad;
+    if (job === 'ts') return hess * (m.tsHessian === 'each' ? 10 : 2) + (10 + 2 * natoms) * grad;
+    if (job === 'neb') return clampI(m.nebImages, 3, 25, 7) * (6 + natoms / 2) * grad + 20 * grad + hess + (10 + natoms) * grad;
     if (job === 'irc') {
       const dirs = m.ircDirection === 'both' ? 2 : 1;
-      return hess + dirs * clampI(m.ircMaxpoints, 5, 500, 60) * 3 * grad + 2 * 15 * grad + clampI(m.ircPathFreqs, 0, 25, 0) * hess;
+      return hess + dirs * clampI(m.ircMaxpoints, 5, 500, 60) * 0.5 * grad + 2 * 10 * grad + clampI(m.ircPathFreqs, 0, 25, 0) * hess;
     }
     if (job === 'md') return Math.ceil(num(m.mdTime, 1000) / num(m.mdStep, 0.5) / mtsOf(model)) * grad * 0.85;
     return 0;

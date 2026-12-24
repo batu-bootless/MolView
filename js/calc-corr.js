@@ -567,9 +567,9 @@
    * malonaldehit (14, 187) CCSD 31 · (T) 63 sn. */
   const COST = {
     mp2: { t0: 0.6, n0: 114, p: 4.2, grad: 5 },
-    'ri-mp2': { t0: 0.6, n0: 114, p: 3.2, grad: 5 },
+    'ri-mp2': { t0: 0.15, n0: 114, p: 3.2, grad: 5 },
     'scs-mp2': { t0: 0.6, n0: 114, p: 4.2, grad: 5 },
-    dh: { t0: 0.6, n0: 114, p: 3.2, grad: 5 }, // çift melezlerin MP2 kısmı
+    dh: { t0: 0.15, n0: 114, p: 3.2, grad: 5 }, // çift melezlerin MP2 kısmı
     ccsd: { t0: 5, n0: 114, p: 5, grad: 3 },
     'ccsd(t)': { t0: 6.5, n0: 114, p: 5.8, grad: 5 },
   };

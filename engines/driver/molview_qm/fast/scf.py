@@ -9,10 +9,12 @@ from pyscf import df, gto, lib
 from pyscf.df import addons
 from pyscf.dft import numint
 
+from . import sparse
 from .dfskel import Metric
 from .par import nthreads, pmap, psum
-from .xc import NVAR, ao_blocks
+from .xc import NVAR, Block, ao_blocks
 
+SPARSE_MB = 1500       # tam üç merkezli tensör bundan büyükse seyrek saklama denenir (MB)
 SCF_EPS = 1e-11        # SCF ızgarasında temel fonksiyonu eleme eşiği (|φ|√w)
 
 
@@ -41,26 +43,41 @@ class FastNumInt(numint.NumInt):
         return not any(x in str(xc_code).upper() for x in ('CC06', 'CS', 'BR89', 'MK00'))
 
     def _chunks(self, mol, grids, deriv):
-        """Blok listeleri; bellekte tutulabiliyorsa tek liste (sonraki çağrılarda hazır)."""
+        """Blok listeleri: sığdığı kadarı bellekte kalır, ızgaranın geri kalanı her çağrıda yeniden hesaplanır."""
         if grids.coords is None:
             grids.build(with_non0tab=True)
-        st = self._store
+        st, ng = self._store, grids.weights.size
         if st is not None and st[0] is grids.coords and st[1] is mol and st[2] >= deriv:
             yield st[3]
+            if st[4] < ng:
+                yield from ao_blocks(mol, grids, deriv, eps=SCF_EPS, start=st[4])
             return
         self._store = None
-        room = 0.3 * mol.max_memory * 1e6
-        keep, used = [], 0
+        left = mol.max_memory - lib.current_memory()[0]
+        room = max(0.0, max(min(0.3 * mol.max_memory, 0.5 * left), left - 1200.0)) * 1e6
+        keep, used, small, end, full = [], 0, False, 0, False
         for bs in ao_blocks(mol, grids, deriv, eps=SCF_EPS):
             yield bs
-            if keep is not None:
-                used += sum(b.ao.nbytes for b in bs)
-                if used > room:
-                    keep = None
-                else:
-                    keep.extend(bs)
-        if keep is not None:
-            self._store = (grids.coords, mol, deriv, keep)
+            size = sum(b.ao.nbytes for b in bs)
+            if full or not bs:
+                continue
+            if used + size > room and not small:
+                # Çift duyarlıkta sığmayan değerler tek duyarlıkta saklanır; çarpımlar yine çift duyarlıktadır
+                small, used = True, used // 2
+                for b in keep:
+                    b.ao = b.ao.astype(np.float32)
+            if small:
+                size //= 2
+                bs = [Block(b.g0, b.g1, b.idx, b.ao.astype(np.float32)) for b in bs]
+            full = used + size > room
+            if not full:
+                keep.extend(bs)
+                used += size
+                end = bs[-1].g1
+        if not full:
+            end = ng
+        if keep:
+            self._store = (grids.coords, mol, deriv, keep, end)
 
     def _veff(self, mol, grids, xc_code, dms):
         t = self._xc_type(xc_code)
@@ -81,7 +98,7 @@ class FastNumInt(numint.NumInt):
             def dens(b):
                 p = slice(at[b.g0], at[b.g0] + b.g1 - b.g0)
                 w[p] = grids.weights[b.g0:b.g1]
-                ao = b.ao
+                ao = b.ao.astype(float, copy=False)
                 nl, nc, ng = ao.shape
                 for s in range(ns):
                     d = dms[s][b.idx[:, None], b.idx]
@@ -107,14 +124,15 @@ class FastNumInt(numint.NumInt):
 
             def pot(b, acc):
                 p = slice(at[b.g0], at[b.g0] + b.g1 - b.g0)
-                nl, nc, ng = b.ao.shape
+                ao = b.ao.astype(float, copy=False)
+                nl, nc, ng = ao.shape
                 for s in range(ns):
                     f = wv[s][:, p]
-                    a = np.einsum('acg,cg->ag', b.ao[:, :min(nv, 4)], f[:4])
-                    m = b.ao[:, 0] @ a.T
+                    a = np.einsum('acg,cg->ag', ao[:, :min(nv, 4)], f[:4])
+                    m = ao[:, 0] @ a.T
                     if nv == 5:
-                        x = b.ao[:, 1:].reshape(nl, -1)
-                        m += x @ (b.ao[:, 1:] * f[4]).reshape(nl, -1).T
+                        x = ao[:, 1:].reshape(nl, -1)
+                        m += x @ (ao[:, 1:] * f[4]).reshape(nl, -1).T
                     acc[s][b.idx[:, None], b.idx] += m
             for o, a in zip(vmat, psum(pot, bs, lambda: [np.zeros((nao, nao)) for _ in range(ns)])):
                 o += a
@@ -122,20 +140,51 @@ class FastNumInt(numint.NumInt):
 
 
 class FastDF(df.DF):
+    _sparse = None                                          # büyük molekülde seyrek tensör (sparse.py)
+
+    def reset(self, mol=None):
+        self._sparse = None
+        return super().reset(mol)
+
     def build(self):
         mol = self.mol
+        if self._sparse is not None:
+            return self
         if self._cderi is not None or isinstance(self._cderi_to_save, str) or mol.cart:
             return super().build()
         self.check_sanity()
         auxmol = self.auxmol = addons.make_auxmol(mol, self.auxbasis)
         nao, naux = mol.nao_nr(), auxmol.nao_nr()
         npair = nao * (nao + 1) // 2
-        if auxmol.cart or npair * naux * 8 / 1e6 > 0.75 * (self.max_memory - lib.current_memory()[0]):
+        if auxmol.cart:
             return super().build()
+        left, dense = self.max_memory - lib.current_memory()[0], npair * naux * 8 / 1e6
+        if dense > min(0.75 * left, SPARSE_MB):
+            sp = sparse.SparseCderi(mol, auxmol, Metric(mol, auxmol))
+            if dense > 0.75 * left or sp.megabytes() < sparse.WORTH * dense:
+                self._sparse = sp.fill(on_disk=sp.megabytes() > 0.75 * left)
+                return self
         self._cderi = _three_center(mol, auxmol)
         return self
 
+    def loop(self, blksize=None):
+        if self._cderi is None and self._sparse is None:
+            self.build()
+        return self._sparse.loop(blksize) if self._sparse is not None else super().loop(blksize)
+
+    def get_naoaux(self):
+        return self._sparse.naux if self._sparse is not None else super().get_naoaux()
+
     def get_jk(self, dm, hermi=1, with_j=True, with_k=True, direct_scf_tol=1e-13, omega=None):
+        if not omega:
+            if self._cderi is None and self._sparse is None:
+                self.build()
+            tag = _tagged(dm, hermi) if with_k else dm
+            if self._sparse is not None and hermi == 1 and not np.iscomplexobj(dm):
+                if not with_k and np.ndim(dm) in (2, 3):
+                    return self._sparse.jk(tag, with_j, False)
+                if getattr(tag, 'mo_coeff', None) is not None:
+                    return self._sparse.jk(tag, with_j, with_k)
         return super().get_jk(_tagged(dm, hermi) if with_k else dm, hermi, with_j, with_k, direct_scf_tol, omega)
 
 
@@ -190,3 +239,10 @@ def speed_up(mf):
     if type(wd) is df.DF:
         wd.__class__ = FastDF
     return mf
+
+
+def prepare(mf):
+    """Üç merkezli tensörü ızgara değerlerinden önce kurar: bellek önce ona ayrılsın."""
+    wd = getattr(mf, 'with_df', None)
+    if isinstance(wd, FastDF) and wd._cderi is None and wd._sparse is None:
+        wd.build()

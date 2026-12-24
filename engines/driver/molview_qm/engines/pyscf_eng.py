@@ -143,8 +143,10 @@ class PySCFEngine(Engine):
         wd, wo = getattr(mf, 'with_df', None), getattr(d, 'with_df', None)
         if d.mol.nao_nr() != mf.mol.nao_nr():
             return
-        if wd is not None and type(wo) is type(wd) and wo._cderi is not None and wo.auxbasis == wd.auxbasis:
+        ready = wo is not None and (wo._cderi is not None or getattr(wo, '_sparse', None) is not None)
+        if wd is not None and type(wo) is type(wd) and ready and wo.auxbasis == wd.auxbasis:
             wd._cderi, wd.auxmol, wd._rsh_df = wo._cderi, wo.auxmol, {}
+            wd._sparse = getattr(wo, '_sparse', None)
             for k, r in wo._rsh_df.items():                 # uzun erimli tensör kendi molekül nesnesini ister
                 r = r.copy()
                 r.mol = wd.mol
@@ -374,6 +376,8 @@ class PySCFEngine(Engine):
         dm0 = self._guess(mf)
         self._iter0 = 0
         try:
+            from ..fast import scf as fast_scf
+            fast_scf.prepare(mf)
             if self._dm is None or self._dm is self._dm_own:      # dışarıdan verilen yoğunluk olduğu gibi kullanılır
                 dm0 = self._coarse_scf(mf, dm0)
             mf.kernel(dm0=dm0)

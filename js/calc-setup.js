@@ -486,21 +486,20 @@
   }
 
   /* ---------- Maliyet tahmini ----------
-   * Ölçümler (2026-12-23, 4 iş parçacığı; süreç açılışı ~0,5–1 sn):
-   *   benzen (12 atom, def2-SVP 114 temel fonksiyon): B3LYP-D3(BJ) SP 2,9 sn, iyileştirme 16,4 sn · HF SP 1,6 sn ·
-   *     GFN2 SP 0,9 sn, iyileştirme 1,1 sn · PM7 iyileştirme 2,3 sn; def2-TZVP (222): B3LYP 7,1 sn · HF 8,2 sn
-   *   kafein (24 atom, def2-SVP 246 temel fonksiyon): B3LYP-D3(BJ) SP 21,9 sn
-   *   su (def2-SVP 24 temel fonksiyon): B3LYP-D3(BJ) SP 1,1 sn, iyileştirme 1,7 sn, frekans 2,1 sn · HF SP 0,9 sn
+   * Ölçümler (2026-12-24, 4 iş parçacığı; süreç açılışı ~0,8 sn dahil), B3LYP-D3(BJ)/def2-SVP:
+   *   benzen (12 atom, 114 temel fonksiyon): SP 3,3 sn, iyileştirme 13,9 sn, frekans 20,7 sn
+   *   aspirin (21 atom, 222): SP 12 sn, iyileştirme 82 sn, frekans ≈ 107 sn; GFN2 iyileştirme 1,9 sn · HF SP 4,7 sn
+   *   105 atom (1110): SP ≈ 4–5 dk
    * Model: SP = sabit + t0·(boyut/n0)^p; iyileştirme döngüsü = döngü sabiti + 0,95·ölçeklenen kısım
    * (DFT'de ızgara üzerinde gradyanın sabit maliyeti büyüktür).
    */
   const STARTUP_S = 0.8;
   const CAL = {
     ff: { fixed: 0.05, t0: 0.02, n0: 12, p: 1.3, cyc: 0.01 },
-    tb: { fixed: 0.05, t0: 0.08, n0: 12, p: 2.2, cyc: 0.01 },
-    nddo: { fixed: 0.05, t0: 0.08, n0: 12, p: 2.4, cyc: 0.01 },
-    hf: { fixed: 0.1, t0: 0.6, n0: 114, p: 3.4, cyc: 0.03 },
-    dft: { fixed: 0.3, t0: 1.9, n0: 114, p: 2.7, cyc: 0.15 },
+    tb: { fixed: 0.05, t0: 0.006, n0: 12, p: 1.9, cyc: 0.01 },
+    nddo: { fixed: 0.05, t0: 0.05, n0: 12, p: 2.0, cyc: 0.01 },
+    hf: { fixed: 0.1, t0: 0.8, n0: 114, p: 2.2, cyc: 0.03 },
+    dft: { fixed: 0.2, t0: 2.4, n0: 114, p: 2.1, cyc: 0.1 },
     corr: { fixed: 0.1, t0: 0.5, n0: 114, p: 3.0, cyc: 0.03 }, // HF kısmı; korelasyon CalcCorr.corrSeconds
   };
 
@@ -552,13 +551,14 @@
     if (model.method === 'dft' && d.FUNCTIONAL[model.xc]) {
       const rung = d.FUNCTIONAL[model.xc].rung;
       if (rung === 'meta-GGA') scaled *= 1.3;
-      if (rung === 'Aralık ayrımlı hibrit') scaled *= 1.5;
+      if (rung === 'Aralık ayrımlı hibrit') scaled *= 1.2;
       if (rung === 'GGA' || rung === 'LDA') scaled *= 0.6; // yoğunluk uydurmalı Coulomb, tam değiş-tokuş yok
       if (/-v$/.test(model.xc)) scaled *= 1.3; // VV10
     }
     if (model.method === 'dft' && !useDf(model)) scaled *= 1.6;
+    if (model.method === 'hf' && !useDf(model)) scaled *= 2.7;
     const open = Number(model.mult) > 1 || model.ref === 'u';
-    if (usesBasis(model.method) && model.ref !== 'r' && open) scaled *= 1.8;
+    if (usesBasis(model.method) && model.ref !== 'r' && open) scaled *= 1.5;
     const hfScaled = scaled;
     let grad = scaled; // enerji + gradyan (bir geometri)
     if (isCorr(model.method)) {
@@ -585,11 +585,11 @@
     total += CF().cost(model, atoms.length, { grad: c.cyc + 1.0 * scaled, sp: c.cyc + scaled, hess: model.jobType === 'conformers' ? freqCost({ ...model, raman: false }, atoms.length, c, scaled) : 0 }, { atoms }, threads);
     if (CR().JOBS.includes(model.jobType)) {
       const hess = model.jobType === 'composite' ? freqCost({ ...model, raman: false }, atoms.length, c, grad) : 0;
-      const hf = (n) => 0.1 + CAL.hf.t0 * Math.pow(n / CAL.hf.n0, CAL.hf.p) * Math.pow(4 / threads, 0.8);
+      const hf = (n) => 0.1 + CAL.corr.t0 * Math.pow(n / CAL.corr.n0, CAL.corr.p) * Math.pow(4 / threads, 0.8);
       total += CR().cost(model, atoms.length, { sp: c.cyc + scaled, grad: c.cyc + grad, hess, hf }, { atoms }, threads, nbf);
     }
     const sv = solventOf(model);
-    if (sv) total *= usesBasis(model.method) ? (sv.model === 'smd' ? 1.3 : 1.2) : 1.1;
+    if (sv) total *= usesBasis(model.method) ? (hasFreq(model.jobType) ? 1.7 : 1.3) : 1.1;
     // Bu bilgisayardaki geçmiş hesaplardan ölçek (açılış süresi hariç bütün hesap kısmına)
     const scale = res.scale && Number.isFinite(res.scale[k]) ? res.scale[k] : 1;
     total *= scale;
@@ -600,7 +600,11 @@
     const limit = Number(res.memMB) || 0;
     if (usesBasis(model.method)) {
       memMB = 300 + (nbf * nbf * 8 * 60) / 1e6;
-      if (useDf(model)) memMB += (3 * nbf * nbf * nbf * 8) / 1e6; // yoğunluk uydurma 3 indisli tensörü
+      if (useDf(model)) {
+        // Yoğunluk uydurma 3 indisli tensörü; büyük yapılarda yalnız anlamlı çiftler saklanır (ölçüm: 1110 fonksiyonda %15)
+        const full = (3 * nbf * nbf * nbf * 8) / 1e6;
+        memMB += full > 1500 ? Math.max(1500, full * Math.min(1, 170 / nbf)) : full;
+      }
       memMB += CR().memMB(model, nbf, { atoms });
       if (limit && memMB > limit) { outOfCore = true; memMB = limit; }
     } else {
@@ -634,11 +638,11 @@
     if (model.method === 'dft' && /-v$/.test(String(model.xc || ''))) return true;
     return false;
   }
-  /** Frekans adımının süresi: analitik ≈ 20 × SP, sayısal ≈ 6N gradyan (+ Raman 6 × CPHF). */
+  /** Frekans adımının süresi: analitik ≈ N/2 × SP, sayısal ≈ 6N gradyan (+ Raman 6 × CPHF). */
   function freqCost(model, natoms, c, scaled) {
     let t;
     if (numericHessian(model)) t = 6 * natoms * (c.cyc + 1.0 * scaled) + c.fixed;
-    else t = c.fixed + (6 + 3.6 * natoms) * scaled; // ölçüm: benzen B3LYP/def2-SVP 98 sn, su 2,1 sn; etilen 6 atom ≈ 7 sn
+    else t = c.fixed + 0.25 * natoms + 0.5 * natoms * scaled; // ölçüm (B3LYP/def2-SVP): benzen 20 sn, aspirin 107 sn
     if (model.raman && isAb(model.method)) t += 6 * natoms * scaled * 0.6 + 6 * scaled;
     if (model.vcd && isAb(model.method)) t += 1.5 * scaled;
     return t;

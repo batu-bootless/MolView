@@ -75,26 +75,58 @@ class Fit:
         self.auxmol = with_df.auxmol
         self.metric = Metric(mol, self.auxmol)
         nao = mol.nao_nr()
-        loo, lho = [[] for _ in cocc], [[] for _ in cocc]
+        self.naux, nq = self.auxmol.nao_nr(), self.metric.low.shape[0]
+        loo = [np.empty((nq, c.shape[1], c.shape[1])) for c in cocc]
+        room = Room(with_df, 4 * self.naux * nao * sum(c.shape[1] for c in cocc)) if half else None
+        self.room = room
+        lho = [room.array((nq, nao, c.shape[1])) for c in cocc] if half else None
+        p = 0
         for tril in cderi_blocks(with_df, omega, max(8, int(3e8 / (8.0 * nao * nao)))):
             nb = tril.shape[0]
             full = lib.unpack_tril(tril).reshape(nb * nao, nao)
             for s, c in enumerate(cocc):
                 h = lib.dot(full, c).reshape(nb, nao, -1)
-                loo[s].append(np.matmul(c.T, h))
+                loo[s][p:p + nb] = np.matmul(c.T, h)
                 if half:
-                    lho[s].append(h)
-        loo = [np.concatenate(x) for x in loo]
-        self.naux = self.auxmol.nao_nr()
+                    lho[s][p:p + nb] = h
+            p += nb
         self.c = self.metric.back(sum(g * np.einsum('pii->p', x) for x in loo)[:, None])[:, 0]
         self.cij = [self.metric.back(x).reshape(self.naux, x.shape[1], x.shape[2]) for x in loo]
         self.cmj = None
         if half:
             self.cmj = []
             for s in range(len(cocc)):
-                x = np.concatenate(lho[s])
+                x = lho[s]
                 lho[s] = None
-                self.cmj.append(self.metric.back(x).reshape(self.naux, x.shape[1], x.shape[2]))
+                same = self.metric.low.shape[0] == self.naux
+                y = x if same else room.array((self.naux, *x.shape[1:]))
+                xx, yy = x.reshape(len(x), -1), y.reshape(self.naux, -1)
+                size = max(256, xx.shape[1] // (8 * nthreads()) + 1)
+
+                def back(r):
+                    yy[:, r[0]:r[1]] = self.metric.low.T @ xx[:, r[0]:r[1]]
+                pmap(back, [(a, min(xx.shape[1], a + size)) for a in range(0, xx.shape[1], size)])
+                self.cmj.append(y)
+
+
+class Room:
+    """Büyük ara diziler: bellek yeterse çift, daralırsa tek duyarlıkta; hiç sığmazsa geçici dosyada."""
+
+    def __init__(self, with_df, elements):
+        from pyscf import lib
+        left = 0.8 * (with_df.max_memory - lib.current_memory()[0]) * 1e6
+        self.dtype = np.float64 if 8 * elements < left else np.float32
+        self.disk = 4 * elements > left
+        self.files = []
+
+    def array(self, shape):
+        if not self.disk or not np.prod(shape):
+            return np.empty(shape, dtype=self.dtype)
+        import tempfile
+        from pyscf import lib
+        f = tempfile.TemporaryFile(dir=lib.param.TMPDIR)
+        self.files.append(f)
+        return np.asarray(np.memmap(f, dtype=self.dtype, mode='w+', shape=tuple(shape)))
 
 
 def _reduce(a, starts, axis):
@@ -108,43 +140,9 @@ def _atoms(mol):
 
 def gradient(mol, with_df, cocc, g, hyb, omega=0.0, with_j=True):
     """∂(E_J + E_K)/∂R (natm, 3); hyb·E_K, omega > 0 ise uzun erimli çekirdekle."""
-    with _env(with_df, omega):
-        fit = Fit(mol, with_df, cocc, g, omega)
-        aux = fit.auxmol
-        nao = mol.nao_nr()
-        get = _Ints(mol, aux, 'int3c2e_ip1')
-        zp = np.zeros((3, fit.naux))
-        zm = np.zeros((3, nao))
-        c = fit.c if with_j else np.zeros(fit.naux)
-        for s0, s1, p0, p1 in _aux_ranges(aux, max(16, int(2.4e8 / (24.0 * nao * nao)))):
-            ints = get(s0, s1)
-
-            def one(r):
-                a, b = r
-                z = 0
-                for s, co in enumerate(cocc):
-                    if not co.shape[1]:
-                        continue
-                    gt = np.matmul(co.T, ints[:, a:b])                          # (3, B, j, μ)
-                    if with_j:
-                        z = z + g * np.einsum('xpjm,mj->xpm', gt, co) * c[p0 + a:p0 + b, None]
-                    if hyb:
-                        t = np.matmul(fit.cij[s][p0 + a:p0 + b], co.T)          # (B, j, μ)
-                        z = z - g * hyb * np.einsum('xpjm,pjm->xpm', gt, t)
-                return z if not np.isscalar(z) else np.zeros((3, b - a, nao))
-            rs = _split(p1 - p0, 2 * nthreads())
-            for (a, b), z in zip(rs, pmap(one, rs)):
-                zp[:, p0 + a:p0 + b] = z.sum(2)
-                zm += z.sum(1)
-        a0, _ = _atoms(mol)
-        x0, _ = _atoms(aux)
-        de = 2 * (_reduce(zp, x0, 1) - _reduce(zm, a0, 1)).T
-        gam = np.outer(c, c)
-        if hyb:
-            gam = gam - g * hyb * _gamma(fit)
-        v1 = aux.intor('int2c2e_ip1')
-        de += _reduce(np.einsum('xpq,pq->xp', v1, gam), x0, 1).T
-    return de
+    from . import sparse
+    with _env(with_df, omega) as wd:
+        return sparse.gradient(mol, wd, cocc, g, hyb, with_j)
 
 
 def _gamma(fit):
@@ -160,11 +158,10 @@ class _env:
     """Uzun erimli çekirdekte molekül ve yardımcı temelin ω'sını geçici olarak kurar."""
 
     def __init__(self, with_df, omega):
-        self.cm = with_df.range_coulomb(omega) if omega else None
+        self.df, self.cm = with_df, with_df.range_coulomb(omega) if omega else None
 
     def __enter__(self):
-        if self.cm:
-            self.cm.__enter__()
+        return self.cm.__enter__() if self.cm else self.df
 
     def __exit__(self, *a):
         if self.cm:
@@ -187,7 +184,7 @@ def hessian_parts(mol, with_df, cocc, g, hyb, omega=0.0, with_j=True, batch_mb=4
         ns = len(cocc)
         e2 = np.zeros((natm, 3, natm, 3))
         h1 = [np.zeros((natm, 3, nao, co.shape[1])) for co in cocc]
-        gg = [np.empty((3, naux, co.shape[1], nao)) for co in cocc]            # G[x,P,j,μ] = Σ_ν C_νj(∇xμ ν|P)
+        gg = [fit.room.array((3, naux, co.shape[1], nao)) for co in cocc]           # G[x,P,j,μ] = Σ_ν C_νj(∇xμ ν|P)
         t1 = np.zeros((3, naux, natm))                                          # Σ_{μ∈A,ν} D(∇xμ ν|P)
         nj = np.zeros((3, nao, nao))                                            # Σ_P (∇xμ ν|P) c_P  → [x, ν, μ]
         get = _Ints(mol, aux, 'int3c2e_ip1')
@@ -285,7 +282,7 @@ def hessian_parts(mol, with_df, cocc, g, hyb, omega=0.0, with_j=True, batch_mb=4
             # (μi|P) c^a_P = Σ (V⁻¹(μi|·))_Q r^a_Q
             for s in range(ns):
                 k = cocc[s].shape[1]
-                h1[s] += lib.dot(r.reshape(-1, naux), fit.cmj[s].reshape(naux, -1)).reshape(natm, 3, nao, k)
+                h1[s] += _dot(r.reshape(-1, naux), fit.cmj[s].reshape(naux, -1)).reshape(natm, 3, nao, k)
             ca = None  # noqa: F841
 
         # --- K yanıtı, dolu orbital demetleriyle
@@ -295,7 +292,9 @@ def hessian_parts(mol, with_df, cocc, g, hyb, omega=0.0, with_j=True, batch_mb=4
                 if not no:
                     continue
                 nb = max(1, min(no, int(batch_mb * 1e6 / (8.0 * 3 * natm * naux * no))))
-                cq = fit.cmj[s].transpose(1, 0, 2).reshape(nao, naux * no)      # (μ, P·j)
+                cq = fit.room.array((nao, naux * no))                           # (μ, P·j)
+                cq[:] = fit.cmj[s].transpose(1, 0, 2).reshape(nao, naux * no)
+                fit.cmj[s] = None
                 for i0 in range(0, no, nb):
                     i1 = min(no, i0 + nb)
                     m = i1 - i0
@@ -380,6 +379,17 @@ def hessian_parts(mol, with_df, cocc, g, hyb, omega=0.0, with_j=True, batch_mb=4
             e2[:, x, :, y] += q
             e2[ar, x, ar, y] -= q.sum(1)
     return e2, [h.reshape(3 * natm, nao, -1) for h in h1]
+
+
+def _dot(a, b):
+    """a @ b, sütun bloklarında (b tek duyarlıkta olabilir)."""
+    out = np.empty((a.shape[0], b.shape[1]))
+    n = max(256, b.shape[1] // (4 * nthreads()) + 1)
+
+    def f(k):
+        out[:, k:k + n] = a @ b[:, k:k + n]
+    pmap(f, range(0, b.shape[1], n))
+    return out
 
 
 def _runs(a):

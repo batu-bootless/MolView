@@ -45,7 +45,7 @@ def check(mf, x2c=False):
         raise Unsupported('simetri')
     if isinstance(mf, hf.KohnShamDFT) and mf.do_nlc():
         raise Unsupported('yerel olmayan korelasyon')
-    if wd._cderi is None:
+    if wd._cderi is None and getattr(wd, '_sparse', None) is None:
         wd.build()
 
 
@@ -87,7 +87,7 @@ class Operator:
         nv = max(c.shape[1] for c in cvir)
         sets = max(1, len({w for _, w in self.ks if w} | {0.0}))
         need = sets * len(cocc) * dfjk.vv_megabytes(self.with_df, nv)
-        self.in_mo = bool(self.ks) and need < 0.45 * mf.max_memory
+        self.in_mo = bool(self.ks) and need < 0.55 * mf.max_memory
         self.tensors = {}
         for w in sorted({0.0} | {w for _, w in self.ks}):
             use = any(ww == w for _, ww in self.ks) and self.in_mo
