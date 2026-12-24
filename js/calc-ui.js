@@ -20,6 +20,7 @@
   const CF = () => M3D.CalcConformers;
   const CR = () => M3D.CalcCorr;
   const LY = () => M3D.CalcLayers;
+  const PB = () => M3D.CalcPeriodic;
   const VIB_FRAMES = 24; // titreşim animasyonunda bir dönemdeki kare
 
   const LS_SETUP = 'molview.calc.setup';
@@ -230,6 +231,13 @@
       repaint: () => { if (v && drawnAtoms && !currentId) { v.setStyle({}, STYLE); scene.afterDraw(); paintPicks(); v.render(); } },
     });
 
+    // Periyodik hesap: birim hücre, k ağı, bant yolu, durum yoğunluğu
+    const pbcUI = PB().buildSetup({
+      h, opt, model: () => model, mol: () => mol, changed: () => changed(), toast: (m, k) => toast(m, k),
+      source: () => sourceCrystal(), setCrystal: (c) => setCrystal(c), save: (text, name) => save(text, name, 'text'),
+      repaint: () => { if (v && drawnAtoms) { scene.afterDraw(); paintPicks(); v.render(); } },
+    });
+
     const msgs = h('div', { class: 'calc-msgs', role: 'status', 'aria-live': 'polite' });
     const estLine = h('p', { class: 'calc-est', id: 'calc-est' });
     const notice = h('div', { class: 'calc-notice', hidden: true });
@@ -266,9 +274,11 @@
       field('Fonksiyonel', xcSel, { wide: true, show: 'dft' }),
       h('div', { class: 'calc-field wide', 'data-show': 'xc-custom' }, xcCustom),
       field('Dispersiyon', dispSel, { wide: true, show: 'ab' }),
-      field('Temel set', basisSel, { wide: true, show: 'basis' }),
-      ...corrUI.basisEls,
-      ...corrUI.levelEls,
+      pbcUI.el,
+      h('div', { class: 'calc-stack', 'data-show': 'mol' },
+        field('Temel set', basisSel, { wide: true, show: 'basis' }),
+        ...corrUI.basisEls,
+        ...corrUI.levelEls),
       layUI.el,
       field('Çözücü modeli', solvModelSel, { wide: true, show: 'solv', title: 'Örtük çözücü: molekül sürekli bir dielektrik ortamda hesaplanır' }),
       solvDesc,
@@ -277,7 +287,7 @@
       field('Dielektrik sabiti (ε)', solvEps, { wide: true, show: 'solv-eps', title: 'Listede olmayan bir ortam için ε (1–1000)' }),
       h('div', { class: 'calc-grid2' },
         field('Yük', chargeIn, { title: 'Molekülün net yükü' }),
-        field('Çokluk', multIn, { title: '2S+1: kapalı kabukta 1, tek eşleşmemiş elektronda 2' })),
+        field('Çokluk', multIn, { show: 'mol', title: '2S+1: kapalı kabukta 1, tek eşleşmemiş elektronda 2' })),
       h('div', { class: 'calc-grid2', 'data-show': 'opt' },
         field('Yakınsama ölçütü', convSel, { show: 'opt' }),
         field('En çok döngü', maxcIn, { show: 'opt' })),
@@ -290,7 +300,7 @@
       ...magUI.els,
       ...confUI.els,
       ...corrUI.jobEls,
-      layUI.ptEl,
+      h('div', { class: 'calc-stack', 'data-show': 'mol' }, layUI.ptEl),
       propBox,
       adv,
       msgs,
@@ -418,9 +428,10 @@
       const sv = model.solvent || { model: 'none' };
       const sm = D().SOLVENT_MODEL[sv.model] || {};
       const hint = fq ? D().freqScaleFor(model) : null;
-      const lay = LY().on(model);
+      const pbc = PB().on(model);
+      const lay = LY().on(model) || pbc;
       const show = {
-        solv: !lay, ab, basis, props: ab && !CR().NO_PROPS.includes(model.jobType), dft: model.method === 'dft', tb: fam === 'tb', opt: S().hasOpt(model.jobType) || (model.jobType === 'casscf' && model.casOpt) || (model.jobType === 'bsse' && (model.bsseOpt || model.bsseRelax)) || (model.jobType === 'composite' && model.cbsOpt !== false) || ['ts', 'neb'].includes(model.jobType) || (model.jobType === 'scan' && model.scanMode !== 'rigid') || (model.jobType === 'td' && ['opt', 'meci'].includes(model.tdTarget)), sp: model.jobType === 'sp', 'xc-custom': custom,
+        pbc, mol: !pbc, solv: !lay, ab, basis, props: ab && !pbc && !CR().NO_PROPS.includes(model.jobType), dft: model.method === 'dft', tb: fam === 'tb', opt: S().hasOpt(model.jobType) || (pbc && model.pbcRelax === 'atoms') || (model.jobType === 'casscf' && model.casOpt) || (model.jobType === 'bsse' && (model.bsseOpt || model.bsseRelax)) || (model.jobType === 'composite' && model.cbsOpt !== false) || ['ts', 'neb'].includes(model.jobType) || (model.jobType === 'scan' && model.scanMode !== 'rigid') || (model.jobType === 'td' && ['opt', 'meci'].includes(model.tdTarget)), sp: model.jobType === 'sp', 'xc-custom': custom,
         freq: fq, 'freq-step': fqStep, 'freq-ab': fqStep && ab, qrrho: fq && !!model.qrrho,
         'solv-list': !lay && !!sm.list, 'solv-eps': !lay && !!sm.customEps && sv.eps != null,
         'fscale-hint': !!hint && (Number(model.freqScale) !== hint.freq || Number(model.zpeScale ?? model.freqScale) !== hint.zpe),
@@ -428,7 +439,7 @@
         'esp-props': ab && Array.isArray(model.props) && model.props.some((k) => k === 'mk' || k === 'chelpg' || k === 'resp'),
       };
       for (const n of form.querySelectorAll('[data-show]')) n.hidden = !show[n.dataset.show];
-      adv.hidden = !(basis || fam === 'tb');
+      adv.hidden = pbc || !(basis || fam === 'tb');
       jobSel.value = model.jobType;
       methodSel.value = model.method;
       const m = D().METHOD[model.method];
@@ -491,6 +502,7 @@
       confUI.sync();
       corrUI.sync();
       layUI.sync();
+      pbcUI.sync();
       if (hint) {
         fscaleHint.textContent = `Önerilen ölçek: ${U().fmt(hint.freq, 4)} (ZPE ${U().fmt(hint.zpe, 4)})`;
         fscaleHint.title = `${hint.label || ''} için ${hint.ref}`.trim();
@@ -503,7 +515,7 @@
     /** Denetimden modele okuma. */
     function readField(t) {
       const prevMethod = model.method;
-      if (t === jobSel) model.jobType = jobSel.value;
+      if (t === jobSel) { model.jobType = jobSel.value; if (PB().on(model)) enterPeriodic(); }
       else if (t === methodSel) {
         model.method = methodSel.value;
         if (model.method === 'dft' && !model.xc) model.xc = 'b3lyp';
@@ -730,6 +742,9 @@
       if (!force && key === molKey) return false;
       molKey = key;
       clearPicks();
+      cifText = typeof m.cif === 'string' ? m.cif : '';
+      if (PB().on(model) && sourceCrystal()) { setCrystal(sourceCrystal()); molKey = key; if (force) toast(`${mol.title} hesaba alındı.`, 'info'); return true; }
+      model.pbcCell = null;
       const before = mol ? mol.atoms.map((a) => a[0]).join() : null;
       mol = S().fromAtoms(m.atoms, { charge: m.charge || 0, title: m.title || '' });
       model.charge = mol.charge;
@@ -746,6 +761,7 @@
     function setMolecule(m, { charge, mult, title } = {}) {
       mol = { atoms: m.atoms.map((a) => [a[0], +a[1], +a[2], +a[3]]), charge: charge ?? m.charge ?? 0, mult: mult ?? m.mult ?? 1, title: title || m.title || '' };
       molKey = `job|${mol.title}|${mol.atoms.length}`;
+      model.pbcCell = null;
       clearPicks();
       model.charge = mol.charge;
       model.mult = mol.mult;
@@ -753,6 +769,49 @@
       fillBasis();
       sync();
     }
+    /* Sahnede açık kristalin birim hücresi (CIF); metin değişmedikçe yeniden çözülmez */
+    let cifText = '';
+    let cifCache = { text: null, crystal: null };
+    function sourceCrystal() {
+      if (!cifText) return null;
+      if (cifCache.text !== cifText) {
+        let crystal = null;
+        try { crystal = M3D.Crystal.fromCif(cifText); } catch { crystal = null; }
+        cifCache = { text: cifText, crystal };
+      }
+      const c = cifCache.crystal;
+      if (c && !c.title) { const m = ctx.getMolecule ? ctx.getMolecule() : null; if (m && m.title) c.title = m.title; }
+      return c;
+    }
+    /** Birim hücreyi hesaba alır: atomlar hücredeki konumlarıyla molekül olur, hücre modelde durur. */
+    function setCrystal(c) {
+      if (currentId) { currentId = null; results.clear(); renderStrip(); }
+      setMolecule({ atoms: M3D.Crystal.cart(c) }, { charge: 0, mult: 1, title: c.title || M3D.Crystal.formula(c.atoms) });
+      model.pbcCell = { lattice: c.lattice.map((x) => x.slice()), dim: c.dim || 3, title: c.title || '', spaceGroup: c.spaceGroup || '' };
+      const now = PB().crystalOf(model, mol);
+      if (model.pbcPath && now && PB().pathOf(model, now).error) model.pbcPath = '';
+      if (model.pbcMoments && PB().parseMoments(model.pbcMoments, mol.atoms).error) model.pbcMoments = '';
+      LY().resetStructure(model);
+      CR().resetStructure(model);
+      changed();
+      showSetupMolecule();
+    }
+    /** Kristal işine geçiş: yöntem periyodik hesaba uygun değilse PBE; hücre yoksa sahnedeki kristal alınır. */
+    function enterPeriodic() {
+      const f = D().FUNCTIONAL[model.xc];
+      if (!S().isAb(model.method) || (model.method === 'dft' && f && (f.builtin || PB().isHybrid(model)))) Object.assign(model, { method: 'dft', xc: 'pbe', disp: 'none' });
+      if (!model.pbcCell && sourceCrystal()) setCrystal(sourceCrystal());
+    }
+    /** 3B görünümde kenarları çizilecek hücre: kurulumdaki ya da açık hesaptaki. */
+    function shownCell() {
+      if (!currentId) return PB().on(model) ? PB().crystalOf(model, mol) : null;
+      const rec = results.current();
+      const st = rec && PB().extract(rec);
+      const o = rec && rec.job && rec.job.steps && rec.job.steps[0] && rec.job.steps[0].options;
+      const cell = st ? { lattice: st.pbc.lattice, dim: st.pbc.dim } : o && o.cell ? o.cell : null;
+      return cell && drawnAtoms ? M3D.Crystal.fromCart(cell.lattice, drawnAtoms, { dim: cell.dim }) : null;
+    }
+
     function renderMol() {
       const syms = mol.atoms.map((a) => a[0]);
       molName.textContent = mol.title || S().formula(syms);
@@ -782,6 +841,7 @@
       const t = D().TEMPLATES.find((x) => x.id === id) || userTemplates.find((x) => x.id === id);
       if (!t) return;
       model = S().applyTemplate(model, t);
+      if (PB().on(model)) enterPeriodic();
       tplDel.hidden = !id.startsWith('u-');
       changed({ keepTemplate: true });
     }
@@ -902,6 +962,13 @@
         if (dp) {
           extra.push(v.addArrow({ start: P(dp.start), end: P(dp.end), radius: 0.07, radiusRatio: 2.2, mid: 0.78, color: '#7c3aed' }));
           labels.push(v.addLabel(`μ = ${U().fmt(dp.total, 2)} D`, { position: P(dp.end), fontSize: 12, fontColor: '#5b21b6', backgroundColor: '#ffffff', backgroundOpacity: 0.85, borderThickness: 0, inFront: true, showBackground: true }));
+        }
+        const cell = shownCell();
+        if (cell && cell.atoms.length === atoms.length) {
+          const g = PB().sceneOf(cell, PB().wideView());
+          for (const [p, q] of g.edges) extra.push(v.addCylinder({ start: P(p), end: P(q), radius: 0.025, color: '#64748b', fromCap: 1, toCap: 1 }));
+          for (const [p, q] of g.bonds) extra.push(v.addCylinder({ start: P(p), end: P(q), radius: 0.06, color: '#94a3b8', opacity: 0.55, fromCap: 0, toCap: 0 }));
+          for (const a of g.atoms) extra.push(v.addSphere({ center: A3(a), radius: 0.3, color: M3D.elementColorHex ? M3D.elementColorHex(a[0]) : '#94a3b8', opacity: 0.55 }));
         }
         for (const i of want.marks || []) if (atoms[i]) extra.push(v.addSphere({ center: A3(atoms[i]), radius: 0.55, color: '#f59e0b', opacity: 0.45 }));
         // Çakıştırılan konformerler: ince renkli çubuklar
@@ -1368,6 +1435,10 @@
           await showExport(rec);
         } else if (kind === 'setup') {
           loadSetup(rec);
+        } else if (kind === 'pbcNext') {
+          loadSetup(rec);
+          Object.assign(model, { pbcRelax: 'none', pbcBands: true, pbcDos: true });
+          setCrystal({ ...extra.crystal, title: rec.state.title || '' });
         } else if (kind === 'casscf') {
           casscfFrom(rec, extra || {});
         } else if (kind === 'folder' && qm) {
@@ -1517,6 +1588,7 @@
       model.isotopes = isotopesOfJob(job);
       if (job.molecule && Array.isArray(job.molecule.atoms) && job.molecule.atoms.length) {
         setMolecule(job.molecule, { charge: job.molecule.charge, mult: job.molecule.mult, title: rec.state.title });
+        Object.assign(model, PB().setupOfStep(job.steps && job.steps[0]) || {});
       }
       changed();
       showSetupMolecule();
@@ -2589,7 +2661,7 @@
       }
       if (model.jobType === 'sp' && model.forces) out.push(['Kuvvetler', 'Hesaplanır']);
       out.push(...CR().inputRows(model, mol));
-      if (mol) out.push(...LY().inputRows(model, mol));
+      if (mol) out.push(...LY().inputRows(model, mol), ...PB().inputRows(model, mol));
       out.push(['Kaynak', `${resources.threads} iş parçacığı · ${U().fmt(resources.memMB / 1024, 1)} GB bellek`]);
       const est = mol && val && !val.errors.length ? S().estimate(model, mol, { threads: resources.threads, memMB: resources.memMB, scale: timingScale() }) : null;
       if (est) out.push(['Tahmini', S().estimateText(est)]);
@@ -2667,7 +2739,7 @@
         }
         for (const k of ['jobType', 'method', 'xc', 'disp', 'basis', 'charge', 'mult', 'convergence', 'maxcycles', 'ref', 'forces', 'grid', 'df', 'guess', 'etemp',
           'temperature', 'pressure', 'qrrho', 'qrrhoEnthalpy', 'freq0', 'raman', 'freqScale', 'zpeScale', 'symmetryNumber', 'hessian', 'isotopes',
-          'props', 'cubes', 'cubeGrid', 'espDipole', 'field', 'polarBeta', 'polarGamma', 'polarWaves', 'stableExternal', 'stableFollow', ...PA().SETUP_KEYS, ...XE().SETUP_KEYS, ...MG().SETUP_KEYS, ...CF().SETUP_KEYS, ...CR().SETUP_KEYS, ...LY().SETUP_KEYS]) if (p[k] !== undefined) model[k] = Array.isArray(p[k]) ? JSON.parse(JSON.stringify(p[k])) : p[k];
+          'props', 'cubes', 'cubeGrid', 'espDipole', 'field', 'polarBeta', 'polarGamma', 'polarWaves', 'stableExternal', 'stableFollow', ...PA().SETUP_KEYS, ...XE().SETUP_KEYS, ...MG().SETUP_KEYS, ...CF().SETUP_KEYS, ...CR().SETUP_KEYS, ...LY().SETUP_KEYS, ...PB().SETUP_KEYS]) if (p[k] !== undefined) model[k] = Array.isArray(p[k]) ? JSON.parse(JSON.stringify(p[k])) : p[k];
         if (p.scf) model.scf = { ...model.scf, ...p.scf };
         if (p.solvent) model.solvent = { model: 'none', name: 'water', eps: null, ...model.solvent, ...(p.solvent.eps === undefined ? { eps: null } : {}), ...p.solvent };
         if (model.method === 'dft' && !model.xc) model.xc = 'b3lyp';
@@ -2701,6 +2773,8 @@
         showSetupMolecule();
         return { natoms: c.atoms.length, high: c.high.length };
       },
+      setCrystal: (c) => { setCrystal(c); return { natoms: mol.atoms.length, title: mol.title }; },
+      crystal: () => PB().crystalOf(model, mol),
       setMolecule: (m, o) => { setMolecule(m, o || {}); return { natoms: mol.atoms.length, charge: mol.charge, mult: mol.mult }; },
       openReaction: (rec) => openReaction(rec || results.current()),
       openDiagram: (rec) => openDiagram(rec || results.current()),

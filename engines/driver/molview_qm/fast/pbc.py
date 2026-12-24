@@ -3,8 +3,8 @@
 Lippert, Hutter, Parrinello, Mol. Phys. 92, 477 (1997) yaklaşımı. Birim hücre başına, atomik birimle:
     E = Σ_k w_k Tr D_k(T + V_nl) + ∫ρ V_yerel + ½∫∫ρ v ρ + E_xc[ρ, ∇ρ, τ] + E_çekirdek − T·S
 Hartree, yerel potansiyel ve ∇ρ düzgün ızgarada FFT ile; fonksiyonelin potansiyeli ızgaradaki enerjinin tam türevidir
-(v = v_ρ − ∇·v_∇ρ), bu yüzden kuvvetler sayısal türevle örtüşür. Hız: temel fonksiyonlarının ızgara değerleri bir kez
-hesaplanıp küçük bloklarda saklanır; yoğunluk dolu Bloch orbitallerinden toplanır; k noktaları uzay grubuyla ve zaman
+(v = v_ρ − ∇·v_∇ρ), bu yüzden kuvvetler sayısal türevle örtüşür. Hız: yumuşak çarpımlar seyrek, keskinler
+yalnız çekirdek çevresinde sık ızgarada taşınır (Pairs); ızgara değerleri bir kez hesaplanıp küçük bloklarda saklanır; yoğunluk dolu Bloch orbitallerinden toplanır; k noktaları uzay grubuyla ve zaman
 tersinmesiyle azaltılır, yoğunluk ızgarada simetriklenir.
 
 Boyut: 3 → olağan Coulomb (G = 0 dışarıda); 2 (c boşluk) ve 1 (b, c boşluk) → kesilmiş Coulomb (Ismail-Beigi, Phys. Rev. B
@@ -12,17 +12,21 @@ Boyut: 3 → olağan Coulomb (G = 0 dışarıda); 2 (c boşluk) ve 1 (b, c boşl
 Tam değişim (HF, melez) çift yoğunlukların FFT'siyle; G + q = 0 terimi Madelung sabitiyle ya da perdelenmiş çekirdeğin sınırıyla.
 """
 import itertools
+from threading import Lock
 
 import numpy as np
 import scipy.fft
 import scipy.special
 from pyscf import lib
 from pyscf.dft import libxc, numint
+from pyscf.pbc.gto.eval_gto import eval_gto
 
 from .par import nthreads, pmap
 
 AO_EPS = 1e-9           # |φ|√(hücre hacmi) bundan küçükse temel fonksiyonu blokta atlanır
 LINDEP = 1e-8           # örtüşme özdeğeri eşiği
+BAND_EPS = (1e-7, 1e-8)  # bant yolu: temel fonksiyonu eşiği ve |φ_μ φ_ν v| ∫ katkısı atlanan çiftler (özdeğerde < 1e-6 Eh)
+WAVE_MIN = 40           # ulaşma küresi / hücre hacmi bunu aşan kabuklar FFT ile kurulur
 BRICK = 14              # blok kenarı (ızgara noktası)
 
 
@@ -130,6 +134,7 @@ class Box:
                 self.odd |= np.abs(self.hkl[:, i]) == m[i] // 2
         self.v = self.coulomb(self.g)
         self.orbit = self._orbits()
+        self.ball = {}                                      # ızgara → (küre içindeki G sıraları, G)
         self.phase = np.exp(-1j * self.g @ self.xyz.T)      # (G, atom): e^{-iG·R}
         # Nyquist düzlemlerinde gerçel dizinin dönüşümü gibi davransın: ±n/2 bileşenlerinin ortalaması
         if self.odd.any():
@@ -345,33 +350,87 @@ class KMesh:
 # ---------------------------------------------------------------- temel fonksiyonları
 
 class Orbitals:
-    """Bloch temel fonksiyonlarının ızgara değerleri, bloklar halinde: (nokta sıraları, fonksiyon sıraları, φ[k][bileşen, fonk, nokta])."""
+    """Bloch temel fonksiyonlarının ızgara değerleri, bloklar halinde: (nokta sıraları, fonksiyon sıraları, φ[k][bileşen, fonk, nokta]).
 
-    def __init__(self, box, kpts, deriv=0, mesh=None, keep=True, single=False):
+    Yayvan kabuklar (ulaşma küresi hücreden WAVE_MIN kat büyük) komşu hücreler toplanmadan, analitik Fourier dönüşümlerinin
+    ters FFT'siyle kurulur; öbürleri gerçel uzayda, yalnız ulaştıkları bloklarda.
+    """
+
+    def __init__(self, box, kpts, deriv=0, mesh=None, keep=True, single=False, room=0, cell=None, parts=None):
         self.box, self.kpts, self.deriv = box, np.reshape(kpts, (-1, 3)), deriv
         self.mesh = box.mesh if mesh is None else np.asarray(mesh)
         self.real = len(self.kpts) == 1 and np.abs(self.kpts).max() < 1e-12
         self.dtype = (np.float32 if single else np.float64) if self.real else (np.complex64 if single else np.complex128)
-        self.parts = self._parts()
-        self.store = pmap_omp(self._eval, self.parts) if keep else None
+        self.parts = self._bricks(self.mesh) if parts is None else parts
+        cell = cell or box.cell
+        reach = _reach(cell, AO_EPS / np.sqrt(box.vol))
+        wide = 4.19 * reach ** 3 > WAVE_MIN * box.vol
+        size = cell.ao_loc_nr()[1:][wide] - cell.ao_loc_nr()[:-1][wide]
+        size = int(size.sum()) * len(self.kpts) * (1, 4, 10)[deriv] * int(np.prod(self.mesh)) * np.dtype(self.dtype).itemsize
+        if not keep and size > room * 1e6:
+            wide[:] = False
+        self.local, self.li = _shells(cell, ~wide)
+        self.wave, self.wi = _shells(cell, wide)
+        if self.local is not None:                          # kabuk başına ulaşma uzaklığı ve komşu hücreler
+            self.rcut = np.ascontiguousarray(reach[~wide])
+            ls = np.asarray(box.cell.get_lattice_Ls(rcut=self.rcut.max() + 1))
+            self.ls = np.ascontiguousarray(ls[np.argsort(np.linalg.norm(ls, axis=1), kind='stable')])
+        self.full = self.store = None
+        if keep:
+            self.store = pmap_omp(self._eval, self.parts)
+            if self.wave is not None:
+                self._waves(self.store)
+        elif self.wave is not None:
+            self.full = [None] * len(self.kpts)
+            self._waves(None)
 
-    def _parts(self):
-        cut = [np.array_split(np.arange(n), max(1, int(np.ceil(n / BRICK)))) for n in self.mesh]
-        out = []
-        for x, y, z in itertools.product(*cut):
-            out.append((x[:, None, None] * self.mesh[1] + y[None, :, None]) * self.mesh[2] + z[None, None, :])
-        return [p.ravel() for p in out]
+    @staticmethod
+    def _bricks(mesh):
+        cut = [np.array_split(np.arange(n), max(1, int(np.ceil(n / BRICK)))) for n in mesh]
+        return [((x[:, None, None] * mesh[1] + y[None, :, None]) * mesh[2] + z[None, None, :]).ravel() for x, y, z in itertools.product(*cut)]
 
     def _eval(self, part):
-        cell = self.box.cell
-        n = np.stack(np.unravel_index(part, tuple(self.mesh)), axis=1)
-        xyz = (n / self.mesh) @ self.box.a
-        nc = (1, 4, 10)[self.deriv]
-        v = cell.pbc_eval_gto('GTOval_sph' + (f'_deriv{self.deriv}' if self.deriv else ''), xyz, kpts=self.kpts)
-        v = [np.asarray(x).reshape(nc, len(part), -1) for x in v]
-        big = np.max([np.abs(x).max(axis=(0, 1)) for x in v], axis=0)
-        idx = np.where(big * np.sqrt(self.box.vol) > AO_EPS)[0]
-        return part, idx, [np.ascontiguousarray(x[:, :, idx].transpose(0, 2, 1), dtype=self.dtype) for x in v]
+        nc, room = (1, 4, 10)[self.deriv], len(self.wi)
+        idx, v = np.zeros(0, dtype=int), None
+        if self.local is not None:
+            n = np.stack(np.unravel_index(part, tuple(self.mesh)), axis=1)
+            xyz = (n / self.mesh) @ self.box.a
+            v = eval_gto(self.local, 'GTOval_sph' + (f'_deriv{self.deriv}' if self.deriv else ''), xyz, kpts=self.kpts, Ls=self.ls, rcut=self.rcut)
+            v = [np.asarray(x).reshape(nc, len(part), -1) for x in v]
+            big = np.max([np.abs(x).max(axis=(0, 1)) for x in v], axis=0)
+            idx = np.where(big * np.sqrt(self.box.vol) > AO_EPS)[0]
+        out = []
+        for k in range(len(self.kpts)):
+            f = np.empty((nc, len(idx) + room, len(part)), dtype=self.dtype)
+            if len(idx):
+                f[:, :len(idx)] = v[k][:, :, idx].transpose(0, 2, 1)
+            if room and self.full is not None:
+                f[:, len(idx):] = self.full[k][:, :, part]
+            out.append(f)
+        return part, np.r_[self.li[idx], self.wi], out
+
+    def _waves(self, store):
+        """Dalga kümesindeki fonksiyonlar bütün ızgarada; saklanan bloklara yazılır ya da self.full'da tutulur."""
+        m, nw = self.mesh, len(self.wi)
+        axes = [np.arange(n) / n for n in m]
+        kf = self.kpts @ self.box.a.T / (2 * np.pi)
+
+        def one(k):
+            ph = np.einsum('a,b,c->abc', *(np.exp(2j * np.pi * kf[k, i] * axes[i]) for i in range(3))).ravel()
+            whole = None if store is not None else np.empty(((1, 4, 10)[self.deriv], nw, len(ph)), dtype=self.dtype)
+            single = self.dtype in (np.float32, np.complex64)
+            for c, y in enumerate(waves(self.wave, self.box, self.kpts[k], m, self.deriv, single, max(1, nthreads() // len(self.kpts)))):
+                y *= ph.astype(y.dtype)
+                if self.real:
+                    y = y.real
+                if whole is not None:
+                    whole[c] = y
+                else:
+                    for part, _, phi in store:
+                        phi[k][c, -nw:] = y[:, part]
+            if whole is not None:
+                self.full[k] = whole
+        pmap_omp(one, range(len(self.kpts)))
 
     def each(self, fn):
         """fn(nokta sıraları, fonksiyon sıraları, φ) bütün bloklarda; sonuçlar sırayla."""
@@ -379,10 +438,222 @@ class Orbitals:
             return pmap(lambda s: fn(*s), self.store)
         return pmap_omp(lambda p: fn(*self._eval(p)), self.parts)
 
-    @staticmethod
-    def bytes_needed(box, nk, deriv=0):
-        """Üst sınır (eleme sayılmadan)."""
-        return box.ng * box.cell.nao_nr() * nk * (8 if nk == 1 else 16) * (1, 4, 10)[deriv]
+
+class Term:
+    """Pairs'in bir düzeyi: ızgara, sol ve sağ hücre parçası, nokta blokları (None: bütün ızgara)."""
+
+    def __init__(self, mesh, left, right=None, parts=None):
+        self.mesh, self.left, self.right, self.parts = np.asarray(mesh), left, right, parts
+        self.ng = int(np.prod(self.mesh))
+        self.npts = self.ng if parts is None else sum(len(p) for p in parts)
+
+
+class Pairs:
+    """φ_μ*φ_ν çarpımlarının ızgaralara dağılımı.
+
+    Üstelleri α ≤ α_c olan bölüm s, kalanı t olsun: φφ = ss + ½[t(φ + s) + (φ + s)t]. İlk terim yumuşaktır, α_c'ye göre
+    seyrek bir ızgarada taşınır; ikincisi asıl ızgarada, yalnız t'nin sıfırdan farklı olduğu çekirdek çevrelerinde.
+    Kazanç az ise tek düzey kullanılır (left = φ, right = None).
+    """
+
+    def __init__(self, box, kpts, deriv=0, mem=4000, keep=True, levels=None):
+        self.box, self.kpts = box, np.reshape(kpts, (-1, 3))
+        self.real = len(self.kpts) == 1 and np.abs(self.kpts).max() < 1e-12
+        self.levels = levels or split(box)
+        comp = len(self.kpts) * (1, 4, 10)[deriv] * (8 if self.real else 16) / 1e6
+        need = sum(t.npts * (_crowd(box, t.left, t.npts / t.ng if t.right is not None else 1) + (_crowd(box, t.right) if t.right is not None else 0)) for t in self.levels) * comp
+        self.single = keep and need > 0.35 * mem
+        keep = keep and need < (3.0 if self.single else 1.0) * mem
+        self.dtype = (np.float32 if self.single else np.float64) if self.real else (np.complex64 if self.single else np.complex128)
+        opt = {'keep': keep, 'single': self.single, 'room': 0.5 * mem}
+        self.sets = [(Orbitals(box, kpts, deriv, t.mesh, cell=t.left, parts=t.parts, **opt), None if t.right is None else
+                      Orbitals(box, kpts, deriv, t.mesh, cell=t.right, parts=t.parts, **opt)) for t in self.levels]
+
+    def each(self, n, fn):
+        """n. düzeyin bloklarında fn(noktalar, (sıralar, f), (sıralar, g) ya da None)."""
+        a, b = self.sets[n]
+        if b is None:
+            return a.each(lambda p, i, f: fn(p, (i, f), None))
+        if a.store is not None and b.store is not None:
+            return pmap(lambda x: fn(x[0][0], x[0][1:], x[1][1:]), list(zip(a.store, b.store)))
+
+        def one(j):
+            x, y = a.store[j] if a.store else a._eval(a.parts[j]), b.store[j] if b.store else b._eval(b.parts[j])
+            return fn(x[0], x[1:], y[1:])
+        return pmap_omp(one, range(len(a.parts)))
+
+    def spread(self, n, f):
+        """Düzey ızgarasındaki alan → asıl ızgara (Fourier ara değerlemesi)."""
+        m = self.levels[n].mesh
+        return f if np.array_equal(m, self.box.mesh) else _resample(f, m, self.box.mesh)
+
+    def gather(self, n, f):
+        """Asıl ızgaradaki potansiyel → düzey ızgarası; spread'in eşleniği."""
+        m = self.levels[n].mesh
+        return f if f is None or np.array_equal(m, self.box.mesh) else _resample(f, self.box.mesh, m)
+
+
+def _resample(f, a, b):
+    """Gerçel alan (…, ızgara a) → ızgara b; ortak Fourier bileşenleri, Nyquist düzlemleri hariç."""
+    n = [(min(x, y) - 1) // 2 for x, y in zip(a, b)]
+    sh = f.shape[:-1]
+    x = scipy.fft.rfftn(f.reshape(-1, *a), axes=(1, 2, 3), workers=nthreads())
+    y = np.zeros((len(x), b[0], b[1], b[2] // 2 + 1), dtype=x.dtype)
+    ia, ib = [[np.r_[0:n[i] + 1, m[i] - n[i]:m[i]] for i in range(2)] for m in (a, b)]
+    y[np.ix_(range(len(x)), ib[0], ib[1], range(n[2] + 1))] = x[np.ix_(range(len(x)), ia[0], ia[1], range(n[2] + 1))]
+    return scipy.fft.irfftn(y, s=tuple(int(v) for v in b), axes=(1, 2, 3), workers=nthreads()).reshape(*sh, -1) * (np.prod(b) / np.prod(a))
+
+
+def _portion(cell, cut, low=1.0, high=1.0):
+    """Aynı kabuk düzeninde hücre: üsteli cut'a kadar olan ilkel fonksiyonlar low, ötekiler high ile çarpılır (0: atılır)."""
+    from pyscf.gto.mole import NPRIM_OF, PTR_COEFF, PTR_EXP
+    c = cell.copy()
+    c._bas, env, top = cell._bas.copy(), [cell._env], len(cell._env)
+    for i in range(cell.nbas):
+        a = cell.bas_exp(i)
+        w = np.where(a <= cut * (1 + 1e-9), low, high)
+        k = np.where(w != 0)[0]
+        k = k if len(k) else np.array([a.argmax()])         # boş kabuk: katsayısı sıfır tek fonksiyon
+        x = (cell._libcint_ctr_coeff(i) * w[:, None])[k]
+        c._bas[i, NPRIM_OF], c._bas[i, PTR_EXP], c._bas[i, PTR_COEFF] = len(k), top, top + len(k)
+        env += [a[k], x.T.ravel()]
+        top += len(k) + x.size
+    c._env = np.concatenate(env)
+    return c
+
+
+def _crowd(box, cell, share=1.0):
+    """Izgara noktası başına sıfırdan farklı Bloch fonksiyonu sayısı (share: noktaların kapladığı hacim payı)."""
+    r = _reach(cell, AO_EPS / np.sqrt(box.vol))
+    return float((np.minimum(share, 4.19 * r ** 3 / box.vol) * np.diff(cell.ao_loc_nr())).sum() / share)
+
+
+def _cost(box, levels):
+    """Bir k noktasında yoğunluk ve matris kurmanın göreli maliyeti."""
+    out = 0
+    for t in levels:
+        a = _crowd(box, t.left, t.npts / t.ng if t.right is not None else 1)
+        b = _crowd(box, t.right) if t.right is not None else a
+        out += t.npts * (2 * a * b + 100 * (a + (b if t.right is not None else 0)))
+    return out
+
+
+def split(box):
+    """Pairs düzeyleri: α_c adayları arasından en ucuzu."""
+    cell = box.cell
+    exps = np.unique(np.round(np.concatenate([cell.bas_exp(i) for i in range(cell.nbas)]), 4))
+    best = [Term(box.mesh, cell)]
+    cost, top = 0.5 * _cost(box, best), exps.max()
+    for cut in exps[:-1]:
+        if cut < 0.2:
+            continue
+        mesh = np.minimum(box.mesh, [_nice(np.ceil(n * np.sqrt(cut / top))) for n in box.mesh])
+        t = _portion(cell, cut, 0, 1)
+        r = _reach(t, AO_EPS / np.sqrt(box.vol))
+        ball = [max([r[i] for i in cell.atom_shell_ids(a)] or [0]) for a in range(cell.natm)]
+        share = 1 - np.exp(-sum(4.19 * x ** 3 for x in ball) / box.vol)
+        rough = [Term(mesh, _portion(cell, cut, 1, 0)), Term(box.mesh, t, _portion(cell, cut, 2, 1))]
+        rough[1].npts = max(1, int(share * box.ng))
+        c = _cost(box, rough)
+        if c < cost:
+            best, cost, reach = rough, c, ball
+    if len(best) > 1:
+        best[1].parts = _around(box, reach)
+        best[1].npts = sum(len(p) for p in best[1].parts)
+    return best
+
+
+def _around(box, reach):
+    """Atomlara reach[a]'dan yakın ızgara noktaları (komşu hücreler dahil), bloklara bölünmüş."""
+    m = box.mesh
+    mark = np.zeros(box.ng, dtype=bool)
+    step = np.linalg.norm(np.linalg.inv(box.a), axis=0)     # düzlem aralıklarının tersi
+    for a, r in enumerate(reach):
+        ax = [np.arange(int(np.floor((box.frac[a, i] - r * step[i]) * m[i])), int(np.ceil((box.frac[a, i] + r * step[i]) * m[i])) + 1) for i in range(3)]
+        g = np.stack(np.meshgrid(*ax, indexing='ij'), axis=-1).reshape(-1, 3)
+        near = np.linalg.norm((g / m - box.frac[a]) @ box.a, axis=1) < r
+        g = g[near] % m
+        mark[(g[:, 0] * m[1] + g[:, 1]) * m[2] + g[:, 2]] = True
+    return [p[mark[p]] for p in Orbitals._bricks(m) if mark[p].any()]
+
+
+def fourier(cell, q, dtype=np.complex128):
+    """Temel fonksiyonların Fourier dönüşümü ∫φ(r)e^{−iq·r}dr: (fonksiyon, q).
+
+    r^l Y_lm e^{−αr²} → (−i)^l (2α)^{−l} (π/α)^{3/2} q^l Y_lm(q̂) e^{−q²/4α}
+    """
+    from pyscf.gto import mole
+    loc, q2 = cell.ao_loc_nr(), np.einsum('gx,gx->g', q, q)
+    real = np.float32 if dtype == np.complex64 else np.float64
+    out = np.empty((loc[-1], len(q)), dtype=dtype)
+    phase = {ia: np.exp(-1j * (q @ cell.atom_coord(ia))).astype(dtype) for ia in set(cell._bas[:, 0].tolist())}
+    qx, gauss, solid = q.T, {}, {}
+    for i in range(cell.nbas):
+        l, a, nctr = cell.bas_angular(i), cell.bas_exp(i), cell.bas_nctr(i)
+        key = a.tobytes()
+        if key not in gauss:
+            gauss[key] = np.exp(-np.outer(0.25 / a, q2))
+        if l not in solid:
+            mono = np.stack([qx[0] ** (l - b - c) * qx[1] ** b * qx[2] ** c for b, c in ((j - k, k) for j in range(l + 1) for k in range(j + 1))])
+            norm = np.sqrt((2 * l + 1) / (4 * np.pi)) if l < 2 else 1.0      # kitaplık s ve p için çarpanı ayrı tutar
+            solid[l] = (norm * mole.cart2sph(l, normalized='sp').T @ mono).astype(real)
+        rad = ((cell._libcint_ctr_coeff(i) * ((np.pi / a) ** 1.5 / (2 * a) ** l)[:, None]).T @ gauss[key]).astype(real)
+        ph = (-1j) ** l * phase[cell.bas_atom(i)]
+        p = loc[i]
+        for c in range(nctr):
+            w = ph * rad[c]
+            for y in solid[l]:
+                np.multiply(w, y, out=out[p])
+                p += 1
+    return out
+
+
+def waves(cell, box, k, mesh, deriv=0, single=False, workers=1):
+    """e^{−ik·r}φ_k (ve türevlerin e^{−ik·r} katı) bütün ızgarada, bileşen bileşen: (fonksiyon, ızgara)."""
+    key = tuple(int(n) for n in mesh)
+    if key not in box.ball:
+        f = [scipy.fft.fftfreq(n, 1.0 / n) for n in key]
+        g = np.stack(np.meshgrid(*f, indexing='ij'), axis=-1).reshape(-1, 3) @ box.b
+        top = min(np.pi * n / np.linalg.norm(v) for n, v in zip(key, box.a))
+        ok = np.where(np.linalg.norm(g, axis=1) < top * (1 - 1e-9))[0]      # ızgaranın çözebildiği küre
+        box.ball[key] = ok, g[ok]
+    ok, g = box.ball[key]
+    q, ng = g + k, int(np.prod(key))
+    x = fourier(cell, q, np.complex64 if single else np.complex128) * (np.float32 if single else float)(ng / box.vol)
+    fac = [None]
+    if deriv:
+        fac += [1j * q[:, i] for i in range(3)]
+    if deriv > 1:
+        fac += [-q[:, i] * q[:, j] for i in range(3) for j in range(i, 3)]
+    for w in fac:
+        y = np.zeros((len(x), ng), dtype=x.dtype)
+        y[:, ok] = x if w is None else x * w.astype(x.dtype)
+        yield scipy.fft.ifftn(y.reshape(-1, *key), axes=(1, 2, 3), workers=workers, overwrite_x=True).reshape(len(x), ng)
+
+
+def _reach(cell, eps):
+    """Kabuk başına uzaklık (bohr): ötesinde fonksiyon ve türevleri eps'in altında."""
+    out = np.zeros(cell.nbas)
+    r = np.linspace(0.5, 60, 1200)
+    for i in range(cell.nbas):
+        l, a = cell.bas_angular(i), cell.bas_exp(i)
+        c = np.abs(cell._libcint_ctr_coeff(i)).max(axis=1)
+        g = ((c[:, None] * np.exp(-a[:, None] * r ** 2)).sum(axis=0)) * r ** l * (1 + 2 * a.min() * r + l / r)
+        far = np.where(g > 0.3 * eps)[0]
+        out[i] = r[min(len(r) - 1, far[-1] + 1)] if len(far) else r[0]
+    return out
+
+
+def _shells(cell, use):
+    """Seçili kabuklarla aynı hücre ve fonksiyonların asıl sıraları; seçim boşsa (None, [])."""
+    loc = cell.ao_loc_nr()
+    if not use.any():
+        return None, np.zeros(0, dtype=int)
+    if use.all():
+        return cell, np.arange(loc[-1])
+    c = cell.copy()
+    c._bas = cell._bas[use]
+    return c, np.concatenate([np.arange(loc[i], loc[i + 1]) for i in np.where(use)[0]])
 
 
 def pmap_omp(fn, items):
@@ -447,6 +718,7 @@ class Solver:
     def __init__(self, box, xc='pbe', kmesh=(1, 1, 1), shift=(0, 0, 0), spin=None, moments=None, sigma=0.0, smear='gauss',
                  conv=1e-8, maxcycle=100, max_memory=4000, log=None):
         self.box, self.cell, self.xc = box, box.cell, xc
+        self._hop = None
         self.ns = 1 if spin is None else 2
         self.spin, self.moments = spin, moments
         self.sigma, self.smear, self.auto_sigma = sigma, smear, False
@@ -476,12 +748,10 @@ class Solver:
         return [np.asarray(x) for x in s], [np.asarray(x) + y for x, y in zip(t, v)]
 
     def _setup(self):
-        need = Orbitals.bytes_needed(self.box, len(self.k.k), self.deriv) / 1e6
-        self.single = need > 0.35 * self.mem
         self.s, self.h = self.one_electron(self.k.abs)
         self.x = pmap(self._orth, self.s)
         self.removed = max(self.nao - x.shape[1] for x in self.x)
-        self.ao = Orbitals(self.box, self.k.abs, self.deriv, keep=need < (3.0 if self.single else 1.0) * self.mem, single=self.single)
+        self.ao = Pairs(self.box, self.k.abs, self.deriv, self.mem)
         self.vloc = self.box.vloc()
         self.enn = self.box.nuclear()
         if self.exact:
@@ -499,24 +769,27 @@ class Solver:
         nv = 2 if self.deriv else 1
         out = np.zeros((self.ns, nv, self.box.ng))
 
-        def one(part, idx, phi):
-            r = np.zeros((self.ns, nv, len(part)))
-            for k, f in enumerate(phi):
-                for s in range(self.ns):
-                    c, sign = coeff[s][k]
-                    if not c.shape[1]:
-                        continue
-                    ct = c[idx].T.astype(self.ao.dtype, copy=False)
-                    p = ct @ f[0]
-                    d = p.real ** 2 + (p.imag ** 2 if np.iscomplexobj(p) else 0)
-                    r[s, 0] += d.sum(axis=0) if sign is None else sign @ d
-                    if nv == 2:
-                        for x in (1, 2, 3):
-                            p = ct @ f[x]
-                            d = p.real ** 2 + (p.imag ** 2 if np.iscomplexobj(p) else 0)
-                            r[s, 1] += 0.5 * (d.sum(axis=0) if sign is None else sign @ d)
-            out[:, :, part] = r
-        self.ao.each(one)
+        def dens(c, sign, f, g):
+            p = c[f[0]].T.astype(self.ao.dtype, copy=False) @ f[1]
+            q = p if g is None else c[g[0]].T.astype(self.ao.dtype, copy=False) @ g[1]
+            d = p.real * q.real + (p.imag * q.imag if np.iscomplexobj(p) else 0)
+            return d.sum(axis=0) if sign is None else sign @ d
+        for n, t in enumerate(self.ao.levels):
+            lev = np.zeros((self.ns, nv, t.ng))
+
+            def one(part, f, g, lev=lev):
+                r = np.zeros((self.ns, nv, len(part)))
+                for k in range(len(f[1])):
+                    for s in range(self.ns):
+                        c, sign = coeff[s][k]
+                        if not c.shape[1]:
+                            continue
+                        for x in range(4 if nv == 2 else 1):
+                            d = dens(c, sign, (f[0], f[1][k][x]), g and (g[0], g[1][k][x]))
+                            r[s, min(x, 1)] += d if x == 0 else 0.5 * d
+                lev[:, :, part] = r
+            self.ao.each(n, one)
+            out += self.ao.spread(n, lev)
         return self.box.symmetrize(out)
 
     def potential(self, rho):
@@ -574,27 +847,29 @@ class Solver:
     def matrices(self, v, vt=None, ao=None):
         """⟨φ|v|φ⟩ + ½⟨∇φ|v_τ|∇φ⟩, [spin][k]."""
         ao = ao or self.ao
-        w, nk = self.box.w, len(ao.kpts)
+        nk = len(ao.kpts)
         dt = np.float64 if ao.real else np.complex128
         out = np.zeros((self.ns, nk, self.nao, self.nao), dtype=dt)
-        from threading import Lock
         lock = Lock()
+        for n, t in enumerate(ao.levels):
+            w, pot, tau = self.box.vol / t.ng, ao.gather(n, v), ao.gather(n, vt)
 
-        def one(part, idx, phi):
-            res = []
-            for k, f in enumerate(phi):
-                for s in range(self.ns):
-                    m = np.conj(f[0]) @ (f[0] * (v[s, part] * w).astype(f.real.dtype)).T
-                    if vt is not None:
-                        q = (0.5 * w * vt[s, part]).astype(f.real.dtype)
-                        for x in (1, 2, 3):
-                            m = m + np.conj(f[x]) @ (f[x] * q).T
-                    res.append((s, k, m))
-            ij = np.ix_(idx, idx)
-            with lock:
-                for s, k, m in res:
-                    out[s, k][ij] += m
-        ao.each(one)
+            def one(part, f, g, w=w, pot=pot, tau=tau):
+                res, (i, fs), (j, gs) = [], f, g or f
+                for k in range(nk):
+                    for s in range(self.ns):
+                        a, b = fs[k], gs[k]
+                        m = np.conj(a[0]) @ (b[0] * (pot[s, part] * w).astype(a.real.dtype)).T
+                        if tau is not None:
+                            q = (0.5 * w * tau[s, part]).astype(a.real.dtype)
+                            for x in (1, 2, 3):
+                                m = m + np.conj(a[x]) @ (b[x] * q).T
+                        res.append((s, k, m))
+                ij = np.ix_(i, j)
+                with lock:
+                    for s, k, m in res:
+                        out[s, k][ij] += m
+            ao.each(n, one)
         return 0.5 * (out + out.conj().swapaxes(-1, -2))
 
     # ------------------------------------------------ başlangıç
@@ -772,20 +1047,151 @@ class Solver:
         return self.e_tot
 
     # ------------------------------------------------ bant yapısı, durum yoğunluğu
+    def hopping(self, v, vt=None):
+        """⟨φ_μ(r)|v|φ_ν(r − T)⟩ + ½⟨∇φ_μ|v_τ|∇φ_ν⟩ örgü ötelemelerine göre: (T, [spin](T, μ, ν)).
+
+        Bir kez hesaplanır; her k'daki matris Σ_T e^{ik·T} F(T) olur, bant yolundaki nokta sayısı maliyete girmez.
+        """
+        box, cell, nao = self.box, self.cell, self.nao
+        eps = BAND_EPS[0] / np.sqrt(box.vol)
+        ls = np.asarray(cell.get_lattice_Ls(rcut=2 * _reach(cell, eps).max() + np.linalg.norm(box.a, axis=1).sum()))
+        n = np.round(ls @ np.linalg.inv(box.a)).astype(int)
+        shift = -n.min(axis=0)
+        size = 2 * (n.max(axis=0) + shift) + 1              # farkların kutusu
+        sl = cell.aoslice_by_atom()[:, 2:]
+        d = 1 if vt is not None else 0
+        name = 'GTOval_sph' + ('_deriv1' if d else '')
+        full, lock = {}, Lock()
+
+        def images(part, mesh, mol, reach):
+            """Bloğa ulaşan komşu hücre fonksiyonları, büyükten küçüğe: (hücre no, fonksiyon, değer, en büyük mutlak değer)."""
+            xyz = (np.stack(np.unravel_index(part, tuple(mesh)), axis=1) / mesh) @ box.a
+            mid = 0.5 * (xyz.min(axis=0) + xyz.max(axis=0))
+            rad = np.linalg.norm(xyz - mid, axis=1).max()
+            near = np.linalg.norm(mid - box.xyz[None] - ls[:, None], axis=2) < reach + rad      # (L, atom)
+            rows = []
+            for i in np.where(near.any(axis=1))[0]:
+                x = np.asarray(mol.eval_gto(name, xyz - ls[i])).reshape(-1, len(part), nao)
+                keep = np.zeros(nao, dtype=bool)
+                for a in np.where(near[i])[0]:
+                    keep[sl[a, 0]:sl[a, 1]] = True
+                mu = np.where(keep & (np.abs(x).max(axis=(0, 1)) > eps))[0]
+                if len(mu):
+                    rows.append((np.full(len(mu), i), mu, x[:, :, mu].transpose(0, 2, 1)))
+            if not rows:
+                return None
+            cellno, mu, f = (np.concatenate([r[q] for r in rows], axis=1 if q == 2 else 0) for q in range(3))
+            big = np.abs(f).max(axis=(0, 2))
+            o = np.argsort(-big)
+            t = n[cellno[o]] + shift
+            return (t[:, 0] * size[1] + t[:, 1]) * size[2] + t[:, 2], mu[o], f[:, o], big[o]
+
+        def one(part, mesh, left, right, w, v, vt):
+            a_ = images(part, mesh, *left)
+            b_ = a_ if right is None else images(part, mesh, *right)
+            if a_ is None or b_ is None:
+                return
+            code, mu, f, big = a_
+            code2, nu, f2, big2 = b_
+            pot = [v[s, part] * w for s in range(self.ns)]
+            tau = [0.5 * w * vt[s, part] for s in range(self.ns)] if d else []
+            top = max(np.abs(x).max() for x in pot + tau) * len(part)
+            # Büyükten küçüğe sıralı: her dilim yalnız çarpımı eşiği aşan ortaklarla; aynı küme içinde yalnız kendinden sonrakilerle
+            got = []
+            for a in range(0, len(mu), 96):
+                e = min(len(mu), a + 96)
+                o = a if right is None else 0
+                z = o + int(np.searchsorted(-big2[o:], -BAND_EPS[1] / (big[a] * top)))
+                if z <= o:
+                    break
+                z = max(z, e) if right is None else z
+                p, q = f[:, a:e], f2[:, o:z]
+                c = code2[o:z][None] - code[a:e][:, None]
+                ids, inv = np.unique(c, return_inverse=True)
+                flat = ((inv.reshape(c.shape) * nao + mu[a:e, None]) * nao + nu[o:z][None]).ravel()
+                out = []
+                for s in range(self.ns):
+                    m = p[0] @ (q[0] * pot[s]).T
+                    if d:
+                        for x in (1, 2, 3):
+                            m += p[x] @ (q[x] * tau[s]).T
+                    if right is None:
+                        m[:, e - a:] *= 2                   # öteki yarı, k'da Hermit eşlenikle gelir
+                    out.append(np.bincount(flat, m.ravel(), minlength=len(ids) * nao * nao).reshape(len(ids), nao, nao))
+                got.append((ids, out))
+            with lock:
+                for ids, out in got:
+                    for j, k in enumerate(ids):
+                        x = np.stack([o[j] for o in out])
+                        full[k] = full[k] + x if k in full else x
+        for q, t in enumerate(self.ao.levels):
+            sides = [None if c is None else (c.to_mol(), self._per_atom(c, eps)) for c in (t.left, t.right)]
+            args = (t.mesh, *sides, box.vol / t.ng, self.ao.gather(q, v), self.ao.gather(q, vt))
+            pmap_omp(lambda p, args=args: one(p, *args), t.parts or Orbitals._bricks(t.mesh))
+        ids = np.array(sorted(full))
+        half = size // 2                                    # fark kodu: ((a·s1 + b)·s2 + c), |a|, |b|, |c| ≤ half
+        c = (ids + half[2]) % size[2] - half[2]
+        r = (ids - c) // size[2]
+        b = (r + half[1]) % size[1] - half[1]
+        return np.stack([(r - b) // size[1], b, c], axis=1), np.stack([full[k] for k in ids], axis=1)
+
+    @staticmethod
+    def _per_atom(cell, eps):
+        r = np.zeros(cell.natm)
+        np.maximum.at(r, cell._bas[:, 0], _reach(cell, eps))
+        return r
+
+    def _plane(self, v, vt, kabs):
+        """matrices() gibi; bütün fonksiyonlar FFT ile, blok ve faz çarpımı olmadan, tek duyarlıkla (özdeğerde ~1e-6 Eh)."""
+        w, out = self.box.w, np.zeros((self.ns, len(kabs), self.nao, self.nao), dtype=complex)
+
+        def one(k):
+            for c, u in enumerate(waves(self.cell, self.box, kabs[k], self.box.mesh, 1 if vt is not None else 0, True)):
+                for s in range(self.ns):
+                    out[s, k] += u.conj() @ (u * (v[s] * w if c == 0 else 0.5 * w * vt[s]).astype(np.float32)).T
+        pmap_omp(one, range(len(kabs)))
+        return 0.5 * (out + out.conj().swapaxes(-1, -2))
+
+    def _along(self, kfrac):
+        """Etkin potansiyelin matrisleri: fn(k dilimi) → [spin][k]; k başına ızgarada ya da ötelemeler üzerinden, ucuz olan."""
+        v, vt = self.pot[:2]
+        eps, nc = BAND_EPS[0] / np.sqrt(self.box.vol), 4 if vt is not None else 1
+        once = each = 0                                     # işlem sayısı: bir kez ötelemeler / k başına ızgara
+        for t in self.ao.levels:
+            far = [(4.19 * _reach(c, eps) ** 3 * np.diff(c.ao_loc_nr())).sum() / self.box.vol for c in (t.left, t.right or t.left)]
+            if t.right is not None:
+                far[0] *= t.ng / t.npts                     # t yalnız bu noktalarda
+            now = [min(x, self.nao) for x in far]
+            once += t.npts * ((0.6 if t.right is None else 1.2) * nc * far[0] * far[1] + 400 * sum(far))
+            each += t.npts * (8 * nc * now[0] * now[1] + 400 * nc * sum(now))
+        if once > each * len(kfrac) and not (self._hop and self._hop[0] is v):
+            if (4.19 * _reach(self.cell, AO_EPS / np.sqrt(self.box.vol)) ** 3 > WAVE_MIN * self.box.vol).all():
+                return lambda q: self._plane(v, vt, kfrac[q] @ self.box.b)
+            return lambda q: self.matrices(v, vt, Pairs(self.box, kfrac[q] @ self.box.b, self.deriv, self.mem, False, self.ao.levels))
+        if self._hop is None or self._hop[0] is not v:      # bant yolu ve durum yoğunluğu aynı matrisleri kullanır
+            self._hop = (v, self.hopping(v, vt))
+        t, f = self._hop[1]
+
+        def at(q):
+            ph = np.exp(2j * np.pi * (kfrac[q] @ t.T))
+            m = np.stack([(ph @ x.reshape(len(t), -1)).reshape(-1, self.nao, self.nao) for x in f])
+            return 0.5 * (m + m.conj().swapaxes(-1, -2))
+        return at
+
     def bands(self, kfrac, vectors=False):
         """Verilen (kesirli) k noktalarında özdeğerler: [spin](k, bant); istenirse izdüşüm için (e, c, S)."""
-        kabs = np.reshape(kfrac, (-1, 3)) @ self.box.b
-        v, vt = self.pot[:2]
-        one_k = Orbitals.bytes_needed(self.box, 2, self.deriv) / 2e6
+        kfrac = np.reshape(kfrac, (-1, 3))
+        kabs = kfrac @ self.box.b
+        one_k = self.box.ng * self.nao * 16 * (1 + 3 * self.deriv) / 1e6
         step = max(1, min(32, int(0.5 * self.mem / one_k)))
+        veff = self._along(kfrac)
         ev, vec = [[] for _ in range(self.ns)], []
         for p in range(0, len(kabs), step):
             kk = kabs[p:p + step]
             s, h = self.one_electron(kk)
-            ao = Orbitals(self.box, kk, self.deriv, keep=False)
-            f = self.matrices(v, vt, ao) + np.asarray(h)[None]
+            f = veff(slice(p, p + step)) + np.asarray(h)[None]
             if self.exact:
-                f = f + self.fock.at(np.reshape(kfrac, (-1, 3))[p:p + step])
+                f = f + self.fock.at(kfrac[p:p + step])
 
             def one(j):
                 sp, k = j
@@ -842,28 +1248,41 @@ class Solver:
         nl = pp_int.vppnl_nuc_grad(cell, d[0].real if self.k.gamma else d, None if self.k.gamma else kabs)
         de += np.real(nl)
         v, vt = self.pot[:2]
-        ao = Orbitals(b, kabs, 2 if vt is not None else 1, keep=False)
+        ao = Pairs(b, kabs, 2 if vt is not None else 1, self.mem, False, self.ao.levels)
         hess = {(1, 1): 4, (1, 2): 5, (1, 3): 6, (2, 2): 7, (2, 3): 8, (3, 3): 9}
+        g = np.zeros((self.nao, 3))
+        lock = Lock()
 
-        def one(part, idx, phi):
-            g = np.zeros((self.nao, 3))
-            for k, f in enumerate(phi):
-                for s in range(self.ns):
-                    o = self.occ[s][k]
-                    ok = o > 1e-12
-                    c = self.mo[s][k][np.ix_(idx, ok)]
-                    co = c.conj() * (o[ok] * wk[k] * b.w)
-                    r = co @ ((c.T @ f[0]) * v[s, part])     # (fonk, nokta): Σ_i c*_μi f_i ψ_i v
+        def pulay(idx, f, jdx, h, k, s, pot, tau, w):
+            """−2 Re Σ_i f_i c*_μi ⟨∇f_μ|v|ψ_i⟩, ψ = h üzerinden."""
+            o = self.occ[s][k]
+            ok = o > 1e-12
+            c = self.mo[s][k][:, ok]
+            co, out = c[idx].conj() * (o[ok] * wk[k] * w), np.zeros((len(idx), 3))
+            r = co @ ((c[jdx].T @ h[0]) * pot)
+            for x in range(3):
+                out[:, x] -= 2 * np.real(np.einsum('mg,mg->m', np.conj(f[1 + x]), r))
+            if tau is not None:
+                for y in (1, 2, 3):
+                    r = co @ ((c[jdx].T @ h[y]) * (0.5 * tau))
                     for x in range(3):
-                        g[idx, x] -= 2 * np.real(np.einsum('mg,mg->m', np.conj(f[1 + x]), r))
-                    if vt is not None:
-                        for y in (1, 2, 3):
-                            r = co @ ((c.T @ f[y]) * (0.5 * vt[s, part]))
-                            for x in range(3):
-                                j = hess[tuple(sorted((x + 1, y)))]
-                                g[idx, x] -= 2 * np.real(np.einsum('mg,mg->m', np.conj(f[j]), r))
-            return g
-        g = sum(ao.each(one))
+                        out[:, x] -= 2 * np.real(np.einsum('mg,mg->m', np.conj(f[hess[tuple(sorted((x + 1, y)))]]), r))
+            return out
+        for n, t in enumerate(ao.levels):
+            w, pot, tau = b.vol / t.ng, ao.gather(n, v), ao.gather(n, vt)
+
+            def one(part, f, h, w=w, pot=pot, tau=tau):
+                for k in range(len(wk)):
+                    for s in range(self.ns):
+                        at = (k, s, pot[s, part], None if tau is None else tau[s, part], w)
+                        if h is None:
+                            res = [(f[0], pulay(f[0], f[1][k], f[0], f[1][k], *at))]
+                        else:
+                            res = [(p[0], 0.5 * pulay(p[0], p[1][k], q[0], q[1][k], *at)) for p, q in ((f, h), (h, f))]
+                        with lock:
+                            for i, x in res:
+                                g[i] += x
+            ao.each(n, one)
         for a, (p, q) in enumerate(sl):
             de[a] += g[p:q].sum(axis=0)
         if self.exact:
@@ -883,6 +1302,32 @@ class Solver:
 
 # ---------------------------------------------------------------- tam değişim
 
+def rotation(cell, box, op, k):
+    """Bakışım işlemi temel fonksiyonları: Ŝφ_μk = Σ_ν φ_ν,Sk D_νμ. op: (W, t, atom eşlemesi), k: kesirli."""
+    from pyscf.gto import mole
+    w, t, perm = op
+    r = np.linalg.inv(box.a) @ w.T @ box.a                  # kartezyen satır vektörünü döndürür: x → x r
+    ks = k @ np.round(np.linalg.inv(w)).astype(int)
+    shift = np.round(box.frac @ w.T + t - box.frac[perm]).astype(int)
+    loc, out = cell.ao_loc_nr(), np.zeros((cell.nao_nr(),) * 2, dtype=complex)
+    first = cell.aoslice_by_atom()[:, 0]
+    pts = np.random.default_rng(1).normal(size=(40, 3))
+    done = {}
+
+    def solid(x, l):
+        return np.stack([x[:, 0] ** (l - i) * x[:, 1] ** (i - j) * x[:, 2] ** j for i in range(l + 1) for j in range(i + 1)], axis=1) @ mole.cart2sph(l, normalized='sp')
+    for i in range(cell.nbas):
+        l, a = cell.bas_angular(i), cell.bas_atom(i)
+        if l not in done:                                   # Y(x r⁻¹) = Y(x) D
+            done[l] = np.linalg.lstsq(solid(pts, l), solid(pts @ np.linalg.inv(r), l), rcond=None)[0]
+        j = i - first[a] + first[perm[a]]
+        ph, n = np.exp(-2j * np.pi * (ks @ shift[a])), 2 * l + 1
+        for c in range(cell.bas_nctr(i)):
+            p, q = loc[i] + c * n, loc[j] + c * n
+            out[q:q + n, p:p + n] = ph * done[l]
+    return out
+
+
 class Exchange:
     """K_μν(k) = Σ_k' Σ_n f_n ∫∫ φ*_μk ψ_nk'(r) v(r−r') ψ*_nk'(r') φ_νk(r'); çift yoğunluklar seyreltilmiş ızgarada."""
 
@@ -891,7 +1336,7 @@ class Exchange:
         b = solver.box
         self.mesh = self._mesh(b)
         self.ng = int(np.prod(self.mesh))
-        self.ao = None
+        self.ao = self.k_mesh = self._t = None
         f = [scipy.fft.fftfreq(n, 1.0 / n) for n in self.mesh]
         self.g = np.stack(np.meshgrid(*f, indexing='ij'), axis=-1).reshape(-1, 3) @ b.b
         self.maps = [b.grid_map(o, self.mesh, shift=True) for o in solver.k.ops]
@@ -905,14 +1350,19 @@ class Exchange:
         return np.array([min(int(m), _nice(0.68 * m, qi)) for m, qi in zip(b.mesh, q)])
 
     def _limit(self):
-        """v(q + G → 0): tekilliğin k ağı üzerindeki ortalaması (Gauss yardımcı fonksiyonu; Madelung düzeltmesine eşdeğer)."""
+        """v(q + G → 0): çift yoğunluğun, k ağının süper hücresindeki kendi görüntüleriyle etkileşimi çıkarılmış değeri (Madelung)."""
         sv, b = self.sv, self.sv.box
         nk = int(np.prod(sv.k.n))
         om = sv.omega
         full = sv.alpha                                      # uzun erimli pay
         lim = 0.0
         if om:                                               # (hyb − alpha)·4π/q²·(1 − e^{−q²/4ω²})
-            lim += (sv.hyb - sv.alpha) * np.pi / om ** 2
+            big = b.a * np.array(sv.k.n)[:, None]             # k ağının süper hücresi; komşu görüntülerle etkileşim düşülür
+            reach = 7.0 / om
+            n = [int(np.ceil(reach * np.linalg.norm(v))) for v in np.linalg.inv(big).T]
+            r = np.linalg.norm(np.array(list(itertools.product(*[range(-i, i + 1) for i in n]))) @ big, axis=1)
+            r = r[(r > 1e-9) & (r < reach)]
+            lim += (sv.hyb - sv.alpha) * (np.pi / om ** 2 - nk * b.vol * float(np.sum(scipy.special.erfc(om * r) / r)))
         if abs(full) > 1e-10:
             if b.dim != 3:
                 raise ValueError('perdelenmemiş değişim')
@@ -936,7 +1386,7 @@ class Exchange:
 
     def _phi(self, kabs, deriv=0):
         """φ (k, bileşen, fonk, ızgara), hücre periyodik kısım e^{-ikr}φ; complex64."""
-        ao = Orbitals(self.sv.box, kabs, deriv, mesh=self.mesh, keep=False, single=True)
+        ao = Orbitals(self.sv.box, kabs, deriv, mesh=self.mesh, keep=False, single=True, room=0.3 * self.sv.mem)
         nc = (1, 4)[deriv]
         out = np.zeros((len(ao.kpts), nc, self.sv.nao, self.ng), dtype=np.complex64)
 
@@ -981,22 +1431,23 @@ class Exchange:
             out.append((kf, row))
         return out
 
-    def _apply(self, phi, kf, occd):
+    def _apply(self, phi, kf, occd, spins=None):
         """(K φ)_ν(r), [spin] (fonk, ızgara), hücre periyodik kısımlar; phi (fonk, ızgara)."""
         sv, b = self.sv, self.sv.box
         nk = len(occd)
         m = tuple(self.mesh)
-        out = np.zeros((sv.ns, phi.shape[0], self.ng), dtype=np.complex64)
+        spins = range(sv.ns) if spins is None else spins
+        out = np.zeros((len(spins), phi.shape[0], self.ng), dtype=np.complex64)
         for kp, us in occd:
             v = (self.kernel((kf - kp) @ b.b) / (b.vol * nk) * (0.5 if sv.ns == 1 else 1.0)).astype(np.float32).reshape(m)
-            for s in range(sv.ns):
+            for i, s in enumerate(spins):
                 for u in us[s]:
                     x = (u.conj() * phi).reshape(-1, *m)
                     x = scipy.fft.fftn(x, axes=(1, 2, 3), overwrite_x=True)
                     x *= v
                     x = scipy.fft.ifftn(x, axes=(1, 2, 3), overwrite_x=True).reshape(phi.shape)
                     x *= u
-                    out[s] += x
+                    out[i] += x
         return out * float(b.vol)
 
     def _jobs(self, n, nk):
@@ -1018,20 +1469,80 @@ class Exchange:
         return 0.5 * (out + out.conj().swapaxes(-1, -2))
 
     def build(self, mo, occ):
-        """(değişim matrisi [spin][k], değişim enerjisi)."""
-        sv = self.sv
-        self.occd = self._occupied(mo, occ)
-        vx = self._matrix(self.ao[:, 0], sv.k.k)
-        e = 0.0
+        """(değişim matrisi [spin][k], değişim enerjisi).
+
+        Değişim işleci yalnız dolu orbitallere uygulanır ve onların uzayında tam olan −W M⁻¹ W† biçimine sıkıştırılır
+        (L. Lin, J. Chem. Theory Comput. 12, 2242 (2016)); öz tutarlı çözüm ve enerji değişmez, boş düzeyler için full() gerekir.
+        """
+        sv, w = self.sv, self.sv.box.vol / self.ng
+        self.occd, self.k_mesh = self._occupied(mo, occ), None
+        use = [[occ[s][k] > 1e-8 for k in range(len(sv.k.w))] for s in range(sv.ns)]
+        psi = [[mo[s][k][:, use[s][k]].T.astype(np.complex64) @ self.ao[k, 0] for k in range(len(sv.k.w))] for s in range(sv.ns)]
+        jobs = [(s, k, i) for s in range(sv.ns) for k in range(len(sv.k.w)) for i in range(len(psi[s][k]))]
+        ks = dict(zip(jobs, pmap(lambda j: self._apply(psi[j[0]][j[1]][j[2]:j[2] + 1], sv.k.k[j[1]], self.occd, (j[0],))[0, 0], jobs)))
+        vx, e = np.zeros((sv.ns, len(sv.k.w), sv.nao, sv.nao), dtype=complex), 0.0
         for s in range(sv.ns):
-            for k, w in enumerate(sv.k.w):
-                c = mo[s][k]
-                e += 0.5 * w * float(np.real(np.sum(c.conj() * (vx[s, k] @ c), axis=0)) @ occ[s][k])
+            for k, wk in enumerate(sv.k.w):
+                n = len(psi[s][k])
+                if not n:
+                    continue
+                y = np.stack([ks[s, k, i] for i in range(n)])
+                a = (self.ao[k, 0].conj() @ y.T).astype(complex) * w          # ⟨φ_μ|K|ψ_i⟩
+                m = mo[s][k][:, use[s][k]].conj().T @ a
+                m = 0.5 * (m + m.conj().T)
+                q, u = np.linalg.eigh(m)
+                ok = q > 1e-9 * q.max()
+                b = a @ (u[:, ok] / np.sqrt(q[ok]))
+                vx[s, k] = -b @ b.conj().T
+                e -= 0.5 * wk * float(np.real(np.diag(m)) @ occ[s][k][use[s][k]])
         return vx, e
 
+    def full(self):
+        """Son yoğunluğun değişim matrisi, bütün temel fonksiyonları arasında (indirgenmiş k noktaları)."""
+        if self.k_mesh is None:
+            self.k_mesh = self._matrix(self.ao[:, 0], self.sv.k.k)
+        return self.k_mesh
+
     def at(self, kfrac):
-        """Son yoğunluğun değişim matrisi, herhangi k noktalarında."""
-        return self._matrix(self._phi(np.asarray(kfrac) @ self.sv.box.b)[:, 0], np.asarray(kfrac))
+        """Son yoğunluğun değişim matrisi, herhangi k noktalarında: örgü ötelemeleri üzerinden ara değerleme."""
+        t, x = self._hops()
+        ph = np.exp(2j * np.pi * (np.reshape(kfrac, (-1, 3)) @ t.T))
+        n = self.sv.nao
+        m = np.stack([(ph @ y.reshape(len(t), -1)).reshape(-1, n, n) for y in x])
+        return 0.5 * (m + m.conj().swapaxes(-1, -2))
+
+    def _hops(self):
+        """K(T): tam k ağından; her atom çiftinde T'nin ağ süper hücresindeki en kısa görüntüsü (eşit uzaklıktakiler paylaşır)."""
+        kk = self.full()
+        if self._t is not None and self._t[0] is kk:
+            return self._t[1]
+        sv, b = self.sv, self.sv.box
+        mesh = np.array(sv.k.n)
+        f = np.empty((sv.ns, len(sv.k.full), sv.nao, sv.nao), dtype=complex)
+        for i in range(len(sv.k.full)):
+            io, conj = sv.k.how[i]
+            d = rotation(sv.cell, b, sv.k.ops[io], sv.k.k[sv.k.src[i]])
+            for s in range(sv.ns):
+                x = d @ kk[s, sv.k.src[i]] @ d.conj().T
+                f[s, i] = x.conj() if conj else x
+        cells = np.array(list(itertools.product(*[range(n) for n in mesh])))
+        ph = np.exp(-2j * np.pi * (cells @ sv.k.full.T)) / len(sv.k.full)
+        r = np.stack([(ph @ x.reshape(len(x), -1)).reshape(-1, sv.nao, sv.nao) for x in f])
+        far = np.array(list(itertools.product(*[(-2, -1, 0, 1) if n > 1 else (0,) for n in mesh]))) * mesh
+        sl = sv.cell.aoslice_by_atom()[:, 2:]
+        out = {}
+        for c, t0 in enumerate(cells):
+            ts = t0 + far
+            for i, (p0, p1) in enumerate(sl):
+                for j, (q0, q1) in enumerate(sl):
+                    dist = np.linalg.norm((ts + b.frac[j] - b.frac[i]) @ b.a, axis=1)
+                    near = np.where(dist < dist.min() + 1e-4)[0]
+                    for h in near:
+                        m = out.setdefault(tuple(ts[h]), np.zeros((sv.ns, sv.nao, sv.nao), dtype=complex))
+                        m[:, p0:p1, q0:q1] += r[:, c, p0:p1, q0:q1] / len(near)
+        t = np.array(sorted(out))
+        self._t = (kk, (t, np.stack([out[tuple(x)] for x in t], axis=1)))
+        return self._t[1]
 
     def gradient(self, mo, occ):
         """Temel fonksiyonu başına Pulay katkısı (nao, 3); f ∇φ* (Kψ)."""
@@ -1044,7 +1555,7 @@ class Exchange:
                 ok = o > 1e-8
                 c = mo[s][k][:, ok]
                 psi = c.T.astype(np.complex64) @ phi[k, 0]
-                ks = pmap(lambda p: self._apply(psi[p], sv.k.k[k], self.occd)[s], [slice(i, i + 1) for i in range(len(psi))])
+                ks = pmap(lambda p: self._apply(psi[p], sv.k.k[k], self.occd, (s,))[0], [slice(i, i + 1) for i in range(len(psi))])
                 y = (c.conj() * o[ok] * w) @ -np.concatenate(ks)
                 for x in range(3):
                     g[:, x] -= 2 * np.real(np.einsum('mg,mg->m', phi[k, 1 + x].conj(), y)) * sv.box.vol / self.ng

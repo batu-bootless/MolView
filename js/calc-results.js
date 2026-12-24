@@ -18,6 +18,7 @@
   const MG = () => M3D.CalcMagnetic || (typeof require === 'function' ? require('./calc-magnetic.js') : null);
   const CR = () => M3D.CalcCorr || (typeof require === 'function' ? require('./calc-corr.js') : null);
   const LY = () => M3D.CalcLayers || (typeof require === 'function' ? require('./calc-layers.js') : null);
+  const PB = () => M3D.CalcPeriodic || (typeof require === 'function' ? require('./calc-periodic.js') : null);
   const CF = () => M3D.CalcConformers || (typeof require === 'function' ? require('./calc-conformers.js') : null);
 
   const STATUS = {
@@ -29,13 +30,13 @@
     cancelled: { label: 'İptal edildi', cls: 'muted' },
     interrupted: { label: 'Yarıda kaldı', cls: 'warn' },
   };
-  const JOB_LABEL = { sp: 'Tek nokta enerji', opt: 'Geometri iyileştirme', optfreq: 'İyileştirme + frekans', freq: 'Frekans', polar: 'Kutuplanabilirlik', stable: 'Kararlılık analizi', scan: 'Tarama', ts: 'Geçiş durumu', neb: 'İki uçtan geçiş durumu', irc: 'Tepkime yolu (IRC)', md: 'Moleküler dinamik', td: 'Uyarılmış durumlar', nmr: 'NMR', epr: 'EPR', conformers: 'Konformer araması', ipea: 'İyonlaşma ve elektron ilgisi', casscf: 'CASSCF / NEVPT2', composite: 'Bileşik enerji (CBS)', bsse: 'Etkileşim enerjisi (BSSE)', bs: 'Kırık simetri (J)' };
+  const JOB_LABEL = { pbc: 'Kristal (bant yapısı, DOS)', sp: 'Tek nokta enerji', opt: 'Geometri iyileştirme', optfreq: 'İyileştirme + frekans', freq: 'Frekans', polar: 'Kutuplanabilirlik', stable: 'Kararlılık analizi', scan: 'Tarama', ts: 'Geçiş durumu', neb: 'İki uçtan geçiş durumu', irc: 'Tepkime yolu (IRC)', md: 'Moleküler dinamik', td: 'Uyarılmış durumlar', nmr: 'NMR', epr: 'EPR', conformers: 'Konformer araması', ipea: 'İyonlaşma ve elektron ilgisi', casscf: 'CASSCF / NEVPT2', composite: 'Bileşik enerji (CBS)', bsse: 'Etkileşim enerjisi (BSSE)', bs: 'Kırık simetri (J)' };
   // Önceden biçimlenmiş metinler (<pre>) sözlükle çevrilmez: dil burada seçilir
   const T = (tr, en) => (M3D.I18N && M3D.I18N.lang === 'en' ? en : tr);
-  const JOB_LABEL_EN = { sp: 'Single-point energy', opt: 'Geometry optimization', optfreq: 'Optimization + frequencies', freq: 'Frequencies', polar: 'Polarizability', stable: 'Stability analysis', scan: 'Scan', ts: 'Transition state', neb: 'Two-ended transition state', irc: 'Reaction path (IRC)', md: 'Molecular dynamics', td: 'Excited states', nmr: 'NMR', epr: 'EPR', conformers: 'Conformer search', ipea: 'Ionization and electron affinity', casscf: 'CASSCF / NEVPT2', composite: 'Composite energy (CBS)', bsse: 'Interaction energy (BSSE)', bs: 'Broken symmetry (J)' };
+  const JOB_LABEL_EN = { pbc: 'Crystal (band structure, DOS)', sp: 'Single-point energy', opt: 'Geometry optimization', optfreq: 'Optimization + frequencies', freq: 'Frequencies', polar: 'Polarizability', stable: 'Stability analysis', scan: 'Scan', ts: 'Transition state', neb: 'Two-ended transition state', irc: 'Reaction path (IRC)', md: 'Molecular dynamics', td: 'Excited states', nmr: 'NMR', epr: 'EPR', conformers: 'Conformer search', ipea: 'Ionization and electron affinity', casscf: 'CASSCF / NEVPT2', composite: 'Composite energy (CBS)', bsse: 'Interaction energy (BSSE)', bs: 'Broken symmetry (J)' };
   // İçe aktarılan ve harici hesaplarda adım türleri "+" ile birleşir (ör. opt+freq)
-  const STEP_LABEL = { sp: 'Tek nokta', opt: 'İyileştirme', freq: 'Frekans', td: 'Uyarılmış durumlar', nmr: 'NMR', epr: 'EPR', conformers: 'Konformer araması', ipea: 'İyonlaşma', casscf: 'CASSCF', composite: 'Bileşik enerji', bsse: 'Etkileşim enerjisi', bs: 'Kırık simetri', scan: 'Tarama', irc: 'Tepkime yolu', ts: 'Geçiş durumu', neb: 'Bant', md: 'Dinamik', polar: 'Kutuplanabilirlik', stable: 'Kararlılık', external: 'Harici program', cubes: 'Hacim verisi' };
-  const STEP_LABEL_EN = { sp: 'Single point', opt: 'Optimization', freq: 'Frequencies', td: 'Excited states', nmr: 'NMR', epr: 'EPR', conformers: 'Conformer search', ipea: 'Ionization', casscf: 'CASSCF', composite: 'Composite energy', bsse: 'Interaction energy', bs: 'Broken symmetry', scan: 'Scan', irc: 'Reaction path', ts: 'Transition state', neb: 'Band', md: 'Dynamics', polar: 'Polarizability', stable: 'Stability', external: 'External program', cubes: 'Volume data' };
+  const STEP_LABEL = { pbc: 'Kristal', sp: 'Tek nokta', opt: 'İyileştirme', freq: 'Frekans', td: 'Uyarılmış durumlar', nmr: 'NMR', epr: 'EPR', conformers: 'Konformer araması', ipea: 'İyonlaşma', casscf: 'CASSCF', composite: 'Bileşik enerji', bsse: 'Etkileşim enerjisi', bs: 'Kırık simetri', scan: 'Tarama', irc: 'Tepkime yolu', ts: 'Geçiş durumu', neb: 'Bant', md: 'Dinamik', polar: 'Kutuplanabilirlik', stable: 'Kararlılık', external: 'Harici program', cubes: 'Hacim verisi' };
+  const STEP_LABEL_EN = { pbc: 'Crystal', sp: 'Single point', opt: 'Optimization', freq: 'Frequencies', td: 'Excited states', nmr: 'NMR', epr: 'EPR', conformers: 'Conformer search', ipea: 'Ionization', casscf: 'CASSCF', composite: 'Composite energy', bsse: 'Interaction energy', bs: 'Broken symmetry', scan: 'Scan', irc: 'Reaction path', ts: 'Transition state', neb: 'Band', md: 'Dynamics', polar: 'Polarizability', stable: 'Stability', external: 'External program', cubes: 'Volume data' };
   const isEn = () => !!(M3D.I18N && M3D.I18N.lang === 'en');
   /** İş türü etiketi; birleşik türler ("opt+freq") adım adlarından kurulur. */
   const jobLabel = (jt) => {
@@ -196,6 +197,7 @@
     if (pz) out.push({ key: 'alpha', label: 'Ortalama kutuplanabilirlik ⟨α⟩', value: pz.polarizability.alpha.iso_au, unit: 'au', kind: 'plain', digits: 3, detail: `${fmtS(pz.polarizability.alpha.iso_ang3, 4)} Å³` });
     if (CR()) out.push(...CR().summaryRows(rec));
     if (LY()) out.push(...LY().summaryRows(rec));
+    if (PB()) out.push(...PB().summaryRows(rec));
     const fq = freqStep(rec.result);
     if (fq && fq.ok !== false && Array.isArray(fq.freqs_cm)) {
       const th = fq.thermo || null;
@@ -376,6 +378,7 @@
       { key: 'surf', label: 'Yüzeyler' },
       { key: 'charges', label: 'Yükler ve bağlar' },
       { key: 'elec', label: 'Elektrik' },
+      { key: 'pbc', label: 'Bantlar' },
       { key: 'layers', label: 'Katmanlar' },
       { key: 'corr', label: 'Korelasyon' },
       { key: 'path', label: 'Yol' },
@@ -423,6 +426,7 @@
       if (t.key === 'mag') return !!magData();
       if (t.key === 'conf') return !!confData();
       if (t.key === 'corr') return !!corrData();
+      if (t.key === 'pbc') return !!(rec && PB() && PB().extract(rec));
       if (t.key === 'layers') return !!(rec && LY() && LY().extract(rec));
       return true;
     }
@@ -575,6 +579,11 @@
       if (xr) {
         box.append(h('p', { class: 'calc-note calc-td-sum' }, h('b', { text: `${CR().TAB_LABEL[xr.kind]}: ` }), CR().summaryLine(xr, unit), ' ',
           h('button', { type: 'button', class: 'btn ghost small', text: 'Ayrıntılara git', onclick: () => { tab = 'corr'; render(); } })));
+      }
+      const xb = PB() && PB().extract(rec);
+      if (xb) {
+        box.append(h('p', { class: 'calc-note calc-td-sum' }, h('b', { text: 'Elektronik yapı: ' }), h('span', { text: PB().summaryLine(xb) }), ' ',
+          h('button', { type: 'button', class: 'btn ghost small', text: 'Bantlara git', onclick: () => { tab = 'pbc'; render(); } })));
       }
       const xm = magData();
       if (xm) {
@@ -919,6 +928,7 @@
       else if (tab === 'mag') body.append(renderMagTab());
       else if (tab === 'conf') body.append(renderConfTab());
       else if (tab === 'layers') { const box = h('div', { class: 'calc-td-tab calc-mag-tab calc-layers-tab' }); LY().render(box, { h }, LY().extract(rec)); body.append(box); }
+      else if (tab === 'pbc') { const box = h('div', { class: 'calc-td-tab calc-mag-tab calc-pbc-tab' }); body.append(box); PB().render(box, { ...elecEnv(), addPlot: (p) => { if (!extraPlots.includes(p)) extraPlots.push(p); } }, PB().extract(rec)); }
       else if (tab === 'corr') body.append(renderCorrTab());
       else if (tab === 'vib') body.append(renderVibTab());
       else if (tab === 'thermo') body.append(renderThermoTab());

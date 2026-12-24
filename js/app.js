@@ -5081,7 +5081,8 @@
     if (!current || !viewer.atoms || !viewer.atoms.length || current.info.isMacro) return null;
     const p = (current.entry.meta && current.entry.meta.props) || {};
     const charge = Number.isFinite(+p.Charge) ? Math.round(+p.Charge) : 0;
-    return { atoms: viewer.atoms.map((a) => ({ elem: a.elem, x: a.x, y: a.y, z: a.z })), charge, title: entryLabel(current.entry) };
+    const cif = current.entry.format === 'cif' ? current.entry.data : null; // kristal hesabı birim hücreyi buradan alır
+    return { atoms: viewer.atoms.map((a) => ({ elem: a.elem, x: a.x, y: a.y, z: a.z })), charge, title: entryLabel(current.entry), ...(cif ? { cif } : {}) };
   }
   async function calcShowStructure(title, xyz, opts = {}) {
     const entry = Sources.fromText('hesap.xyz', xyz);

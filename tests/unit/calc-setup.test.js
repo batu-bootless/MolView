@@ -259,6 +259,7 @@ test('şablonlar: uygulama, kullanıcı şablonu temizliği, açıklama', () => 
     // EPR şablonu çiftleşmemiş elektron ister: radikal katyonla sınanır
     const radical = t.setup.jobType === 'epr' ? { charge: 1, mult: 2 } : {};
     const m = S.applyTemplate(model(radical), t);
+    if (t.setup.jobType === 'pbc') continue; // birim hücre ister: calc-periodic.test.js
     // Etkileşim enerjisi iki parça ister: su dimeriyle sınanır
     const target = t.setup.jobType === 'bsse' ? { atoms: [...WATER.atoms, ...WATER.atoms.map(([e, x, y, z]) => [e, x + 2.9, y, z])], charge: 0, mult: 1 } : BENZENE;
     assert.deepEqual(S.validate(m, { ...target, ...radical }).errors, [], t.id);

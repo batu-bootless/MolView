@@ -120,6 +120,56 @@
     return `${L.join('\n')}\n`;
   }
 
+  /* ---------- Öteki dosya biçimleri ---------- */
+  /** POSCAR/CONTCAR (element adları 6. satırda). */
+  function fromPoscar(text) {
+    const L = String(text).split(/\r?\n/);
+    const nums = (l) => String(l || '').trim().split(/\s+/).map(Number);
+    const scale = nums(L[1])[0];
+    let lat = [2, 3, 4].map((i) => nums(L[i]).slice(0, 3));
+    if (!Number.isFinite(scale) || !scale || lat.some((v) => v.length !== 3 || v.some((x) => !Number.isFinite(x)))) throw new Error('POSCAR hücresi okunamadı');
+    const f = scale > 0 ? scale : Math.cbrt(-scale / Math.abs(det(lat)));
+    lat = lat.map((v) => v.map((x) => x * f));
+    const names = String(L[5] || '').trim().split(/\s+/).map((w) => w.replace(/[_/].*$/, ''));
+    const n = nums(L[6]);
+    if (!names.every((w) => /^[A-Z][a-z]?$/.test(w)) || n.length !== names.length || n.some((v) => !Number.isInteger(v))) throw new Error('POSCAR element satırı okunamadı');
+    let i = 7;
+    if (/^\s*s/i.test(L[i])) i += 1;
+    const isCart = /^\s*[ck]/i.test(L[i]);
+    i += 1;
+    const I = inverse(lat);
+    const atoms = [];
+    names.forEach((el, k) => { for (let j = 0; j < n[k]; j++, i++) {
+      const v = nums(L[i]).slice(0, 3);
+      if (v.length !== 3 || v.some((x) => !Number.isFinite(x))) throw new Error('POSCAR atom satırı okunamadı');
+      atoms.push([el, ...(isCart ? comb(v.map((x) => x * f), I) : v)]);
+    } });
+    return tidy({ lattice: lat, atoms, dim: 3, title: String(L[0] || '').trim().slice(0, 60), spaceGroup: '' });
+  }
+  /** Hücreli XYZ: açıklama satırında Lattice="…" ve isteğe bağlı pbc="T T F". */
+  function fromExtXyz(text) {
+    const L = String(text).split(/\r?\n/);
+    const n = parseInt(L[0], 10);
+    const m = /Lattice\s*=\s*"([^"]+)"/i.exec(L[1] || '');
+    if (!m) throw new Error('XYZ dosyasında hücre (Lattice) yok');
+    const v = m[1].trim().split(/\s+/).map(Number);
+    if (v.length !== 9 || v.some((x) => !Number.isFinite(x))) throw new Error('XYZ hücresi okunamadı');
+    const pbc = /pbc\s*=\s*"([^"]+)"/i.exec(L[1] || '');
+    const flag = pbc ? pbc[1].trim().split(/\s+/).map((x) => /^(t|1)/i.test(x)) : [true, true, true];
+    const dim = flag[0] && flag[1] && flag[2] ? 3 : flag[0] && flag[1] ? 2 : flag[0] ? 1 : 0;
+    if (!dim || flag.slice(dim).some(Boolean)) throw new Error('Periyodik yönler a, ab ya da abc olmalı');
+    const atoms = L.slice(2, 2 + n).map((l) => { const w = l.trim().split(/\s+/); return [w[0].slice(0, 1).toUpperCase() + w[0].slice(1).toLowerCase(), Number(w[1]), Number(w[2]), Number(w[3])]; });
+    if (!n || atoms.length !== n || atoms.some((a) => !/^[A-Z][a-z]?$/.test(a[0]) || a.slice(1).some((x) => !Number.isFinite(x)))) throw new Error('XYZ atom satırı okunamadı');
+    return tidy(fromCart([v.slice(0, 3), v.slice(3, 6), v.slice(6, 9)], atoms, { dim, title: '', spaceGroup: '' }));
+  }
+  /** Dosya metninden yapı: CIF, hücreli XYZ ya da POSCAR (içerikten tanınır). */
+  function fromText(text, name = '') {
+    const t = String(text || '');
+    const c = /_cell_length_a/i.test(t) ? fromCif(t) : /Lattice\s*=/i.test(t.slice(0, 4000)) ? fromExtXyz(t) : fromPoscar(t);
+    if (c.atoms.length > MAX_ATOMS) throw new Error(`Hücrede ${c.atoms.length} atom var; en çok ${MAX_ATOMS}`);
+    return { ...c, title: c.title || String(name).replace(/\.[^.]+$/, '') };
+  }
+
   /* ---------- Süper hücre ---------- */
   function supercell(c, reps) {
     const r = [0, 1, 2].map((k) => (k < (c.dim || 3) ? Math.max(1, Math.round(Number(reps[k]) || 1)) : 1));
@@ -683,7 +733,7 @@
   }
 
   M3D.Crystal = {
-    latticeOf, cellOf, volume, density, reciprocal, inverse, det, comb, cart, fromCart, tidy, distance, fromCif, toCif, supercell, reduce, primitive, conventional, standard,
+    latticeOf, cellOf, volume, density, reciprocal, inverse, det, comb, cart, fromCart, tidy, distance, fromCif, toCif, fromPoscar, fromExtXyz, fromText, supercell, reduce, primitive, conventional, standard,
     bravais, specialPoints, latticeOps, symmetry, parsePath, pathText, PROTOTYPES, prototype, nanotube, edges, formula, TYPE_TR, SYSTEM_TR, MAX_ATOMS,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = M3D.Crystal;

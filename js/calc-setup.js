@@ -18,6 +18,7 @@
  *   isotopes                   "2:2, H:2" biçiminde izotop seçimi (atom no ya da element : kütle numarası)
  *   constraints, scan*, ts*, neb*, irc*, md*   tepkime yolları ve dinamik (CalcPaths.defaults)
  *   corrFc, rel, basisText, cas*, frags, …     yüksek doğruluk (CalcCorr.defaults)
+ *   pbcCell, pbcK, pbcBands, pbcDos, …         periyodik hesap (CalcPeriodic.defaults)
  */
 (function (root) {
   'use strict';
@@ -30,6 +31,7 @@
   const CF = () => M3D.CalcConformers || (typeof require === 'function' ? require('./calc-conformers.js') : null);
   const CR = () => M3D.CalcCorr || (typeof require === 'function' ? require('./calc-corr.js') : null);
   const LY = () => M3D.CalcLayers || (typeof require === 'function' ? require('./calc-layers.js') : null);
+  const PB = () => M3D.CalcPeriodic || (typeof require === 'function' ? require('./calc-periodic.js') : null);
   const SOLV = () => M3D.SOLVENTS || (typeof require === 'function' ? require('./data/solvents.js') : null);
 
   const AB = new Set(['hf', 'dft']);
@@ -76,11 +78,13 @@
       ...CF().defaults(),
       ...CR().defaults(),
       ...LY().defaults(),
+      ...PB().defaults(),
     };
   }
 
   /** Modelin çözücüsü (eksik alanlar tamamlanır); 'none' ise null. */
   function solventOf(model) {
+    if (PB().on(model)) return null;
     if (LY().on(model)) return LY().solventOf(model);
     const sv = model && model.solvent;
     if (!sv || !sv.model || sv.model === 'none') return null;
@@ -185,6 +189,7 @@
   function methodLabel(m) {
     const d = D();
     if (!m) return '';
+    if (PB().on(m)) return PB().label(m);
     if (LY().on(m)) return LY().label(m, methodLabel);
     let name;
     if (m.method === 'dft') name = (d.FUNCTIONAL[m.xc] || { label: String(m.xc || '').toUpperCase() }).label;
@@ -218,6 +223,7 @@
    * @returns {{errors:{code,msg,fix?}[], warnings:{code,msg}[], nel:number|null, nbf:number|null, natoms:number, shell:'closed'|'open'}}
    */
   function validate(model, mol) {
+    if (PB().on(model)) return PB().validate(model, mol);
     if (LY().on(model) && mol && mol.atoms && mol.atoms.length && D().METHOD[model.method] && D().JOB[model.jobType]) return LY().validate(model, mol, validate);
     const d = D();
     const errors = [];
@@ -496,6 +502,7 @@
     const d = D();
     const atoms = (mol && mol.atoms) || [];
     if (!atoms.length || !d.METHOD[model.method]) return null;
+    if (PB().on(model)) return PB().estimate(model, mol, res);
     if (LY().on(model)) return LY().estimate(model, mol, res, estimate);
     const syms = atoms.map((a) => a[0]);
     const threads = Math.max(1, Number(res.threads) || 4);
@@ -656,12 +663,14 @@
       },
     };
     if (model.method === 'dft') lv.xc = String(model.xc).trim().toLowerCase();
+    if (PB().on(model)) return PB().level(model, lv);
     return Object.assign(lv, CR().levelExtras(model), LY().levelExtras(model));
   }
 
   /** Adım seçenekleri; stepType verilmezse iş türünün ilk adımı. */
   function optionsOf(model, stepType, mol) {
     const type = stepType || jobSteps(model.jobType)[0];
+    if (type === 'pbc') return PB().stepOptions(model, type, mol);
     const o = {};
     if (type === 'opt') {
       o.convergence = model.convergence || 'normal';
@@ -769,7 +778,7 @@
     });
     return {
       title,
-      molecule: { atoms: mol.atoms.map((a) => [a[0], a[1], a[2], a[3]]), charge: Number(model.charge) || 0, mult: Number(model.mult) || 1 },
+      molecule: { atoms: mol.atoms.map((a) => [a[0], a[1], a[2], a[3]]), charge: Number(model.charge) || 0, mult: PB().on(model) ? PB().multOf(mol, model.charge) : Number(model.mult) || 1 },
       steps,
       label: methodLabel(model),
       jobType: model.jobType,
@@ -792,7 +801,7 @@
   const SETUP_KEYS = ['jobType', 'method', 'xc', 'disp', 'basis', 'ref', 'convergence', 'maxcycles', 'scf', 'grid', 'df', 'guess', 'etemp', 'forces',
     'solvent', 'temperature', 'pressure', 'qrrho', 'qrrhoEnthalpy', 'freq0', 'raman', 'freqScale', 'zpeScale', 'symmetryNumber', 'hessian',
     'props', 'cubes', 'cubeGrid', 'espDipole', 'field', 'polarBeta', 'polarGamma', 'polarWaves', 'stableExternal', 'stableFollow',
-    ...P().SETUP_KEYS, ...X().SETUP_KEYS.filter((k) => !X().STRUCTURE_KEYS.includes(k)), ...MG().SETUP_KEYS, ...CF().SETUP_KEYS, ...CR().SETUP_KEYS, ...LY().SETUP_KEYS];
+    ...P().SETUP_KEYS, ...X().SETUP_KEYS.filter((k) => !X().STRUCTURE_KEYS.includes(k)), ...MG().SETUP_KEYS, ...CF().SETUP_KEYS, ...CR().SETUP_KEYS, ...LY().SETUP_KEYS, ...PB().SETUP_KEYS];
   const OBJ_KEYS = new Set(['scf', 'solvent']);
 
   /** Şablona yazılacak alanlar (yük, çokluk ve molekül şablona girmez). */
@@ -881,6 +890,7 @@
     CF().sanitize(s, setup);
     CR().sanitize(s, setup);
     LY().sanitize(s, setup);
+    PB().sanitize(s, setup);
     const pd = P().defaults();
     for (const k of P().SETUP_KEYS) {
       if (P().STRUCTURE_KEYS.includes(k) || s[k] === undefined) continue;

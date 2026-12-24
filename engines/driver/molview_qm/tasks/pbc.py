@@ -15,7 +15,9 @@ from ..level import functional, label, normalize
 from ..units import BOHR_ANG, HARTREE_EV
 
 BASES = ('gth-szv-molopt-sr', 'gth-dzvp-molopt-sr', 'gth-tzvp-molopt', 'gth-tzv2p-molopt', 'gth-szv', 'gth-dzvp', 'gth-tzvp', 'gth-tzv2p')
-PRECISION = {'fast': 1e-6, 'normal': 1e-7, 'fine': 1e-9}
+# örgü toplamı eşiği; ızgara kesme enerjisi (Eh) = çarpan × en keskin temel fonksiyonu üsteli.
+# 32: enerji < 0,02 mEh / atom (elmas, LiF, MgO; tek nokta kaydırmasıyla ölçüldü), 20: < 0,2 mEh
+PRECISION = {'fast': (1e-6, 20), 'normal': (1e-7, 32), 'fine': (1e-9, 60)}
 VACUUM = 7.0            # Å: yoğunluğun boşluğa taşan kısmı için kalınlığa eklenen pay
 GPA = 29421.02648       # Eh/bohr³ → GPa
 N_M = 1556.893          # Eh/bohr² → N/m
@@ -100,6 +102,10 @@ class Structure:
         return float(np.linalg.norm(np.cross(a[0], a[1]))) if self.dim == 2 else float(np.linalg.norm(a[0]))
 
 
+# Hartree–Fock çekirdek potansiyelinde değerlik elektronu sayısı temel setlerinkinden farklı olan elementler
+HF_OTHER = {'Cu', 'Zn', 'Ag', 'Cd', 'Au', 'Pb', 'Bi'}
+
+
 def pseudo_for(xc, method):
     if method == 'hf':
         return 'gth-hf-rev'
@@ -110,12 +116,13 @@ def pseudo_for(xc, method):
     return 'gth-pbe'
 
 
-def make_cell(st, basis, pseudo, precision, cutoff=None, charge=0, mem=4000, mesh=None):
+def make_cell(st, basis, pseudo, quality='normal', cutoff=None, charge=0, mem=4000, mesh=None):
     from pyscf.pbc import gto
     from pyscf.pbc.gto import basis as bas, pseudo as pse
+    precision, sharp = PRECISION[quality]
     bs, ps = {}, {}
     for s in sorted(set(st.symbols)):
-        for name in dict.fromkeys((pseudo, 'gth-pbe')):
+        for name in dict.fromkeys(('gth-pbe' if pseudo == 'gth-hf-rev' and s in HF_OTHER else pseudo, 'gth-pbe')):
             try:
                 ps[s] = pse.load(name, s)
                 break
@@ -135,8 +142,9 @@ def make_cell(st, basis, pseudo, precision, cutoff=None, charge=0, mem=4000, mes
     c.spin = None
     if mesh is not None:
         c.mesh = [int(v) for v in mesh]
-    elif cutoff:
-        c.ke_cutoff = float(cutoff)
+    else:
+        top = max(e[0] for b in bs.values() for sh in b for e in sh[1:] if not isinstance(e, (int, float)))
+        c.ke_cutoff = float(cutoff) if cutoff else sharp * float(top)
     c.build(dump_input=False, parse_arg=False)
     return c
 
@@ -156,7 +164,7 @@ class Model:
         q = str(opts.get('quality') or 'normal')
         if q not in PRECISION:
             raise _bad(f'Bilinmeyen ızgara düzeyi: {q}')
-        self.precision = PRECISION[q]
+        self.quality = q
         sm = opts.get('smearing') or {}
         self.smear = str(sm.get('kind') or 'gauss')
         self.sigma = float(sm.get('width_eV') or 0) / HARTREE_EV
@@ -174,7 +182,7 @@ class Model:
 
     def solver(self, st, mesh=None, conv=1e-7, tag=True):
         from ..fast import pbc
-        cell = make_cell(st, self.level['basis'], self.pseudo, self.precision, self.opts.get('cutoff'), self.charge, self.ctx.mem_mb,
+        cell = make_cell(st, self.level['basis'], self.pseudo, self.quality, self.opts.get('cutoff'), self.charge, self.ctx.mem_mb,
                          mesh if mesh is not None else self.mesh)
         kinds = [f'{s}{m:g}' for s, m in zip(st.symbols, self.moments)] if self.moments else list(st.symbols)
         box = pbc.Box(cell, st.dim, self.opts.get('symmetry', True) is not False, kinds)
@@ -283,7 +291,7 @@ def birch(v, e):
     x0 = min(r, key=lambda q: abs(q - np.mean(x)))
     v0 = x0 ** -1.5
     d2, d3 = np.polyval(np.polyder(c, 2), x0), np.polyval(np.polyder(c, 3), x0)
-    b0 = 4.0 / 9.0 * x0 ** 5 * d2 / v0
+    b0 = v0 * 4.0 / 9.0 * x0 ** 5 * d2                    # V d²E/dV²; (dx/dV)² = 4/9 x⁵, dE/dx = 0
     return v0, float(np.polyval(c, x0)), b0, 4.0 + 2.0 / 3.0 * x0 * d3 / d2
 
 
@@ -294,7 +302,7 @@ def relax_cell(model, st, points=7, span=0.06):
     for attempt in range(4):
         scale = [centre * (1 + d) ** (1.0 / st.dim) for d in np.linspace(-span, span, points)]
         if model.mesh is None:                               # bütün hacimlerde aynı ızgara
-            big = make_cell(st.scaled(max(scale)), model.level['basis'], model.pseudo, model.precision, model.opts.get('cutoff'), model.charge)
+            big = make_cell(st.scaled(max(scale)), model.level['basis'], model.pseudo, model.quality, model.opts.get('cutoff'), model.charge)
             model.mesh = [int(v) for v in big.mesh]
         for i, c in enumerate(scale):
             k = round(c, 6)
@@ -323,8 +331,9 @@ def relax_cell(model, st, points=7, span=0.06):
     s0 = (v0 / st.measure()) ** (1.0 / st.dim)
     unit, fac = {3: ('GPa', GPA), 2: ('N/m', N_M), 1: ('nN', NANO_N)}[st.dim]
     k = BOHR_ANG ** st.dim
-    eos = {'v': (v * k).tolist(), 'E': e.tolist(), 'v0': v0 * k, 'E0': e0, 'modulus': b0 * fac, 'unit': unit, 'bp': bp, 'scale': s0, 'dim': st.dim,
-           'fit_rms_mEh': float(np.sqrt(np.mean((_eos_fit(v, e, st.dim)(v) - e) ** 2)) * 1000)}
+    fit, x = _eos_fit(v, e, st.dim), np.linspace(v[0], v[-1], 61)
+    eos = {'curve': {'v': (x * k).tolist(), 'E': fit(x).tolist()}, 'v': (v * k).tolist(), 'E': e.tolist(), 'v0': v0 * k, 'E0': e0, 'modulus': b0 * fac, 'unit': unit, 'bp': bp, 'scale': s0, 'dim': st.dim,
+           'fit_rms_mEh': float(np.sqrt(np.mean((fit(v) - e) ** 2)) * 1000)}
     return st.scaled(s0), eos
 
 
@@ -366,7 +375,7 @@ def _reference(s, extra=()):
 
 
 def band_path(opts):
-    """[[{'label', 'k'}, …], …] → (k listesi, x, işaretler). x: JS çizimi için parça içinde sıra; uzunluk hücreyle çarpılır."""
+    """Seçenekteki yol [[{label, k}, …], …] → (parçalar [[(etiket, k)]], ortalama parça uzunluğuna düşen nokta sayısı) ya da None."""
     b = opts.get('bands') or {}
     path = b.get('path') or []
     if not path:
@@ -390,14 +399,14 @@ def run_bands(s, segs, npts):
             ln = float(np.linalg.norm((q[1] - p[1]) @ s.box.b))
             m = max(3, int(round(npts * ln / ref)))
             if i == 0:
-                marks.append({'label': p[0], 'x': x0, 'k': p[1].tolist(), 'start': True})
+                marks.append({'label': p[0], 'x': round(x0, 6), 'k': p[1].tolist(), 'start': True})
                 ks.append(p[1])
                 xs.append(x0)
             for t in np.arange(1, m + 1) / m:
                 ks.append(p[1] + t * (q[1] - p[1]))
                 xs.append(x0 + t * ln)
             x0 += ln
-            marks.append({'label': q[0], 'x': x0, 'k': q[1].tolist()})
+            marks.append({'label': q[0], 'x': round(x0, 6), 'k': q[1].tolist()})
     ks = np.array(ks)
     uniq, inv = np.unique(np.round(ks, 9), axis=0, return_inverse=True)
     progress.emit('status', msg=f'Bant yapısı hesaplanıyor ({len(uniq)} k noktası)')
@@ -410,6 +419,8 @@ def _where(k, marks):
     if k is None:
         return ''
     k = np.asarray(k, dtype=float)
+    if np.abs(k).max() < 1e-6:
+        return 'Γ'
     for m in marks:
         d = k - np.array(m['k'])
         if np.abs(d - np.round(d)).max() < 1e-4:
@@ -494,7 +505,7 @@ def periodic(ctx, step, mol):
     elif opts.get('forces'):
         progress.emit('status', msg='Kuvvetler hesaplanıyor')
         grad = model.forces(s)
-    if s.auto_sigma:
+    if s.auto_sigma and s.gap * HARTREE_EV < 0.5:            # aralık sonra açıldıysa genişletme sonucu etkilemez
         warnings.append({'code': 'W_PBC_METAL', 'msg': 'Bant aralığı kapandı: metalik doluluk için 0,1 eV Gauss genişletmesi uygulandı'})
     if s.removed:
         warnings.append({'code': 'W_PBC_LINDEP', 'msg': f'Temel sette doğrusal bağımlılık: {s.removed} fonksiyon çıkarıldı'})

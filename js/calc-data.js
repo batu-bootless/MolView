@@ -197,6 +197,7 @@
     { key: 'composite', label: 'Bileşik enerji (CBS)', desc: 'Geometri ve frekans seçilen düzeyde, enerji CCSD(T) tam temel set sınırında; atomlaşma yoluyla oluşum entalpisi. Bilinen bileşik yöntemlerin (G4 vb.) aynısı değildir', steps: ['composite'], needs: ['hf', 'dft', 'mp2'] },
     { key: 'bsse', label: 'Etkileşim enerjisi (BSSE)', desc: 'Parçalar arası etkileşim enerjisi; temel set çakışma hatası hayalet atomlarla (counterpoise) düzeltilir. İsteğe bağlı düzeltilmiş yüzeyde iyileştirme ve parça gevşemesi', steps: ['bsse'], needs: ['hf', 'dft', 'mp2', 'ri-mp2', 'scs-mp2', 'ccsd', 'ccsd(t)'] },
     { key: 'bs', label: 'Kırık simetri (J)', desc: 'Antiferromanyetik eşleşmiş merkezler için kırık simetri çözümü ve Heisenberg eşleşme sabiti J; açık kabuklu tekli', steps: ['bs'], abOnly: true },
+    { key: 'pbc', label: 'Kristal (bant yapısı, DOS)', desc: 'Kristal, katman, nanotüp ve zincirlerde periyodik HF/DFT: bant yapısı, durum yoğunluğu, bant aralığı, manyetik moment, hal denklemi ve atom iyileştirme', steps: ['pbc'], abOnly: true },
     { key: 'polar', label: 'Kutuplanabilirlik', desc: 'Statik ve dinamik kutuplanabilirlik (α), isteğe bağlı birinci ve ikinci hiperkutuplanabilirlik (β, γ); yalnız HF ve DFT', steps: ['polar'], abOnly: true },
     { key: 'stable', label: 'Kararlılık analizi', desc: 'SCF çözümünün iç ve dış (R → U) kararlılığını sınar; kararsızsa daha düşük enerjili çözüme geçer; yalnız HF ve DFT', steps: ['stable'], abOnly: true },
   ];
@@ -353,6 +354,8 @@
     { id: 'ccsdt-sp', name: 'Başvuru tek nokta', desc: 'CCSD(T)/cc-pVTZ', builtin: true, setup: { jobType: 'sp', method: 'ccsd(t)', basis: 'cc-pvtz' } },
     { id: 'cbs-comp', name: 'Bileşik enerji (CBS)', desc: 'CCSD(T)/CBS // B3LYP-D3(BJ)/def2-TZVP · oluşum entalpisi', builtin: true, setup: { jobType: 'composite', method: 'dft', xc: 'b3lyp', disp: 'd3bj', basis: 'def2-tzvp', convergence: 'tight', cbsScheme: 'dt', freqScale: 0.9671, zpeScale: 0.9896 } },
     { id: 'bsse-mp2', name: 'Etkileşim enerjisi', desc: 'RI-MP2/aug-cc-pVTZ · BSSE düzeltmeli', builtin: true, setup: { jobType: 'bsse', method: 'ri-mp2', basis: 'aug-cc-pvtz', df: true } },
+    { id: 'bands', name: 'Bant yapısı ve DOS', desc: 'Kristal · PBE/DZVP-MOLOPT-SR · bant aralığı', builtin: true, setup: { jobType: 'pbc', method: 'dft', xc: 'pbe', disp: 'none', pbcBands: true, pbcDos: true } },
+    { id: 'eos', name: 'Örgü sabiti ve yığın modülü', desc: 'Kristal · PBE/DZVP-MOLOPT-SR · hal denklemi', builtin: true, setup: { jobType: 'pbc', method: 'dft', xc: 'pbe', disp: 'none', pbcRelax: 'cell', pbcBands: false, pbcDos: false } },
     { id: 'large-ff', name: 'Büyük yapı ön temizliği', desc: 'GFN-FF · binlerce atom', builtin: true, setup: { jobType: 'opt', method: 'gfnff', convergence: 'loose' } },
   ];
 

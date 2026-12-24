@@ -2,15 +2,15 @@
  * Ortak grafik bileşeni (tuval). Hesap ekranındaki enerji, SCF ve ileride spektrum grafikleri bunu kullanır.
  *
  *   const p = M3D.Plot.create(kapsayıcı, {
- *     xLabel, yLabel, series: [{ name, x: [], y: [], color?, markers?, dash?, sticks?, pickable?, width? }],
+ *     xLabel, yLabel, series: [{ name, x: [], y: [], color?, markers?, line?, dash?, sticks?, pickable?, width? }],
  *     yLog?, invertX?, xMin?, xMax?, yMin?, yMax?, xFormat?, yFormat?, highlight?: {s, i}, onPick?: (s, i) => {},
  *     zoom?: true (yatay sürükleyerek yakınlaştır, çift tıkla geri dön), onZoom?: ({lo, hi}|null) => {}, ariaLabel?
  *   });
  *   p.update(seçenekler) · p.setHighlight(s, i) · p.setZoom({lo, hi}|null) · p.zoom() · p.toSVG() · p.toPNG(ölçek)
  *   · p.toCSV() · p.destroy()
  *
- * sticks: her nokta tabandan (0) değere dikey çizgi (hesaplanmış spektrum çizgileri). pickable: false olan seri
- * fareyle seçilmez (ör. genişletilmiş zarf ya da deneysel spektrum).
+ * markers: false yalnız çizgi, line: false yalnız nokta çizer. sticks: her nokta tabandan (0) değere dikey çizgi
+ * (hesaplanmış spektrum çizgileri). pickable: false olan seri fareyle seçilmez (ör. genişletilmiş zarf ya da deneysel spektrum).
  *
  * Renkler sayfanın CSS değişkenlerinden okunur (--text, --muted, --line, --accent, --ink-0), böylece tema ile
  * uyumludur. Fare ile en yakın nokta, tıklayınca onPick; klavyede ←/→ noktalar arasında gezer, Enter seçer.
@@ -241,7 +241,7 @@
           while (b > a && (ps[b - 1].x < xa || ps[b - 1].x > xb) && (ps[b].x < xa || ps[b].x > xb)) b--;
         }
         const vis = ps.slice(a, b + 1);
-        cmds.push({ t: 'path', pts: vis.map((p) => [sx(p.x), sy(p.y)]), c: col, w: s.width || 2, dash: s.dash || null });
+        if (s.line !== false) cmds.push({ t: 'path', pts: vis.map((p) => [sx(p.x), sy(p.y)]), c: col, w: s.width || 2, dash: s.dash || null });
         if (s.markers !== false && vis.length <= 400) {
           for (const p of vis) cmds.push({ t: 'dot', x: sx(p.x), y: sy(p.y), r: 3, c: col, fill: c.bg });
         }

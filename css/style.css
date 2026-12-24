@@ -2700,3 +2700,33 @@ body.info-collapsed .rz-right { margin-left: calc(var(--gap) * -1); }
   body.info-collapsed .panel-right { display: flex; }
   body.info-collapsed .stage { margin-right: max(var(--gap), env(safe-area-inset-right, 0px)); }
 }
+
+/* Periyodik hesap: yapı paneli, bant ve durum yoğunluğu grafiği */
+.calc-stack { display: flex; flex-direction: column; gap: 8px; }
+.calc-pbc { display: flex; flex-direction: column; gap: 8px; }
+.calc-pbc-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 6px; }
+.calc-pbc-row .calc-field { flex: 0 1 auto; }
+.calc-pbc-row .calc-field.wide { flex: 1 1 100%; }
+.calc-pbc-row .calc-num, .calc-pbc-cell .calc-num { width: 4.6em; min-width: 0; padding: 0 6px; }
+.calc-pbc-row .wide .calc-num { width: 100%; }
+.calc-pbc-row .calc-pbc-els { width: 6.4em; }
+.calc-pbc-row > .calc-num, .calc-pbc-cell > .calc-num { height: 32px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--ink-0); font-size: 13px; }
+.calc-pbc-row > .btn { height: 32px; }
+.calc-pbc-head { flex: 1 1 100%; }
+.calc-pbc-structure > * + * { margin-top: 8px; }
+.calc-pbc-cell { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 6px 0; }
+.calc-pbc-cell .calc-num { width: 100%; }
+.calc-pbc-more > summary { cursor: pointer; font-size: 12.5px; }
+.calc-pbc-more > .calc-pbc-row { margin-top: 6px; }
+.calc-pbc-path { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.calc-pbc-path .calc-field { width: 100%; }
+.calc-pbc-sum { margin: 0; }
+.calc-band-plot { height: auto; }
+.band-plot { position: relative; width: 100%; }
+.band-plot svg { display: block; max-width: 100%; }
+.band-cross { position: absolute; background: var(--muted); opacity: 0.55; pointer-events: none; }
+.band-dot { position: absolute; width: 9px; height: 9px; margin: -5.5px 0 0 -5.5px; border: 2px solid var(--ink-0); border-radius: 50%; pointer-events: none; box-sizing: content-box; }
+.band-tip > div { display: flex; align-items: center; }
+.calc-band-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; font-size: 12px; }
+.calc-band-legend .calc-check { gap: 4px; }
+.calc-pbc-tab .calc-vib-ctl .calc-num { width: 5em; }

@@ -687,6 +687,21 @@ async function main() {
       Object.assign(out, { [step.type]: fx[step.type], energy: fx.energy, method_label: fx.method_label, orbitals: { ...fx.orbitals, character: out.orbitals.character } });
       if (step.type === 'casscf') delete out.bond_orders;
     }
+    if (step.type === 'pbc') {
+      // Gerçek motorun küçük ağlarla hesaplanmış sonuçları: silisyum, manyetik demir, silisyum hal denklemi
+      const o = step.options || {};
+      const PX = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'fixtures', 'qm', 'pbc-results.json'), 'utf8'));
+      const fx = PX[o.relax === 'cell' ? 'eos' : o.moments ? 'fe' : 'si'];
+      const pbc = { ...fx.pbc, kmesh: o.kmesh, ...(fx === PX.eos ? {} : { lattice: o.cell.lattice, dim: o.cell.dim }) };
+      if (!o.bands) delete pbc.bands;
+      if (!o.dos) delete pbc.dos;
+      emit('status', { msg: 'Bant yapısı hesaplanıyor (298 k noktası)' });
+      await sleep(DELAY);
+      Object.assign(out, { pbc, energy: fx.energy, method_label: fx.method_label, ...(fx === PX.eos ? { atoms: fx.atoms } : {}) });
+      for (const k of ['orbitals', 'charges', 'bond_orders', 'dipole_D', 'homo_eV', 'lumo_eV', 'gap_eV', 'wavefunction_file']) delete out[k];
+      out.files = (out.files || []).filter((f) => f.kind !== 'wavefunction');
+      if (fx.warnings) out.warnings = fx.warnings;
+    }
     if (step.type === 'ts') Object.assign(out, { converged: true, cycles: 4, optimizer: 'internal', trajectory: 'traj.xyz' });
     if (step.type === 'freq') {
       const total = 6 * atoms.length;
