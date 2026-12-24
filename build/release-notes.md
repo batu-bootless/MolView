@@ -28,6 +28,13 @@
 - Temel setler bir pencerede bu moleküldeki fonksiyon sayılarıyla karşılaştırılabiliyor; kendi temel set ya da çekirdek potansiyeli metniniz yapıştırılabiliyor.
 - Frekans ve sıfır nokta enerjisi için yayımlanmış ölçek çarpanları artık yaygın fonksiyoneller ve def2 temel setlerinde de öneriliyor.
 
+**Katmanlı hesap (ONIOM)**
+- Büyük bir yapının önemli bölgesi (ör. tepkime merkezi ya da ligand) seçilen yöntemle, geri kalanı hızlı bir yöntemle hesaplanıyor. İki ya da üç katman kurulabiliyor; katman bir bağdan geçiyorsa bağ atomu kendiliğinden ekleniyor.
+- Katmanlar 3B görüntüden seçilerek, atom numarası yazılarak ya da "Çevresini ekle" ile belirli bir yarıçaptan kuruluyor. Tek nokta, iyileştirme, frekans, tarama, geçiş durumu, tepkime yolu ve dinamik katmanlı yapılabiliyor.
+- Mekanik ve elektronik gömme: elektronik gömmede üst katman, çevrenin atom yüklerinin alanında hesaplanıyor.
+- Protein cebi: ligand ve çevresindeki kalıntılar hidrojenleri tamamlanmış bir küme olarak tek tıkla hesaba alınıyor. Kenetlenme sonucundaki bir poz da aynı yolla katmanlı hesaba geçiyor.
+- HF, DFT ve MP2 hesaplarında dış nokta yükler verilebiliyor (x y z yük listesi).
+
 **Hesaplar daha hızlı**
 - Hesap motorunun iki iş parçacığı havuzu birbirini bekletiyordu; bu düzeltildi. 4 çekirdekli bir bilgisayarda ölçülen süreler: benzen B3LYP/def2-SVP 12 saniyeden 3 saniyeye, etilen CCSD(T)/cc-pVTZ 74 saniyeden 7 saniyeye indi. Sonuçlar değişmedi. Süre tahminleri de yeni hıza göre ayarlandı.
 
@@ -35,6 +42,7 @@
 - 0.43.0 – 0.44.1 sürümlerinde kapalı kabuk moleküllerin B3LYP ile hesaplanan üçlü (triplet) uyarılma enerjileri fazla düşük çıkıyordu (denenen küçük moleküllerde 0,05–0,3 eV). Bu düzeltildi. R → U kararlılık analizi de aynı hatadan etkileniyordu. Tekli durumlar, toplam enerjiler, geometriler ve diğer fonksiyoneller etkilenmedi. B3LYP üçlü durum hesaplarınızı yenilemeniz önerilir.
 
 **Diğer düzeltmeler**
+- İki uçtan geçiş durumu aramasında ara görüntüler uçlara kayıp bant yakınsamış görünebiliyordu; o zaman engel, tepkime enerjisi kadar çıkıyordu. Görüntüler artık yol boyunca eşit aralıklı tutuluyor.
 - Sırada bekleyen hesap varken MolView kapatılırsa, sıradaki hesap arka planda başlayıp uygulama kapandıktan sonra da sürebiliyordu. Artık başlamıyor; bekleyen hesaplar sırada kalıyor ve bir sonraki açılışta sürüyor.
 - Hesap hazırlanırken verilen iptal artık yok sayılmıyor. Kapatma penceresinde "İptal" seçilirse süren hesap durdurulmuyor.
 - Görünüm düğmeleri bazı pencere genişliklerinde kısa bir an sahnedeki düğmelerin üstüne biniyordu; düzeltildi.

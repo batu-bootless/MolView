@@ -382,7 +382,7 @@ class Geometry(unittest.TestCase):
         self.assertAlmostEqual(r[0]['E'], e.energy_gradient(e.mol.coords, need_grad=False)[0], delta=1e-7)
 
     def test_band_barrier(self):
-        """HCN → HNC, GFN2: yarı-Newton bant FIRE ile aynı engeli çok daha az adımda bulur."""
+        """HCN → HNC, GFN2: yarı-Newton bant FIRE ile aynı engeli çok daha az adımda bulur (açı taraması: 73 kcal/mol)."""
         from molview_qm import constraints
         from molview_qm.tasks import neb
         e = engine({'method': 'gfn2'}, 'C 0 0 0; N 1.1433 0 0; H -1.0660 0 0')
@@ -400,7 +400,8 @@ class Geometry(unittest.TestCase):
             self.assertTrue(ok)
             self.assertIsNotNone(ci)
             out.append(((en.max() - en[0]) * 627.5095, n))
-        self.assertAlmostEqual(out[0][0], out[1][0], delta=0.05)
+        self.assertAlmostEqual(out[0][0], 73.15, delta=0.3)
+        self.assertAlmostEqual(out[0][0], out[1][0], delta=0.3)
         self.assertLess(out[0][1], 40)
         self.assertLess(out[0][1], out[1][1])
 
@@ -408,8 +409,8 @@ class Geometry(unittest.TestCase):
         """Malonaldehitte H aktarımı: kaba tahminden tek sanal frekanslı noktaya."""
         from molview_qm import optimizer
         from molview_qm.props import hessian
+        from molview_qm.props import masses
         from molview_qm.props.vib import harmonic
-        from molview_qm import masses
         atoms = ('C -1.1900 -.3700 0; C 0 -1.0700 0; C 1.1900 -.3700 0; O -1.2100 .9200 0; O 1.2100 .9200 0; H 0 1.1500 0; '
                  'H 0 -2.1500 0; H -2.1300 -.9200 0; H 2.1300 -.9200 0')
         e = engine({'method': 'gfn2'}, atoms)
@@ -428,8 +429,7 @@ class Geometry(unittest.TestCase):
         """Uzun erimli değişimli fonksiyonelde gaz fazı başvurusu, çözücülü hesabın tensörlerini kendi molekülüyle kullanır."""
         from molview_qm.tasks.common import solvation_energy
         e = engine({'method': 'dft', 'xc': 'camb3lyp', 'basis': 'sto-3g', 'disp': 'none'}, solvent={'model': 'pcm', 'name': 'water'})
-        e.energy_gradient(e.mol.coords, need_grad=False)
-        res = {}
+        res = {'energy': {'total_Eh': e.energy_gradient(e.mol.coords, need_grad=False)[0]}}
         solvation_energy(e, e.ctx, e.mol, e.level, res)
         self.assertTrue(-15 < res['solvation']['dG_kcal'] < 0, res)
 

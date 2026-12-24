@@ -74,6 +74,8 @@ test('buildSpec: tarama, geçiş durumu, bant, IRC ve MD adımları ve seçenekl
   assert.equal(m.time_fs, 500);
   assert.equal(m.timestep_fs, 0.25);
   assert.equal(m.seed, 7);
+  assert.equal(m.mts, 'auto');
+  assert.equal(S.buildSpec(model({ jobType: 'md', mdMts: false }), WATER).steps[0].options.mts, 1);
 
   // İyileştirmede kısıt
   sp = S.buildSpec(model({ jobType: 'opt', constraints: [{ type: 'atom', atoms: [0, 1] }] }), WATER);
@@ -121,6 +123,11 @@ test('estimate: yol işleri tek noktadan pahalı, nokta sayısıyla artar', () =
   const md = S.estimate(model({ jobType: 'md', mdTime: 2000 }), ETHANE, { threads: 4 }).seconds;
   const md2 = S.estimate(model({ jobType: 'md', mdTime: 4000 }), ETHANE, { threads: 4 }).seconds;
   assert.ok(md2 > md * 1.5);
+  // Çoklu zaman adımı temel setli yöntemde süreyi kısaltır, GFN2'de değiştirmez
+  const dft = { jobType: 'md', mdTime: 2000, method: 'dft', xc: 'b3lyp', basis: 'def2-svp' };
+  const sec = (o) => S.estimate(model(o), ETHANE, { threads: 4 }).seconds;
+  assert.ok(sec({ ...dft, mdMts: false }) > 3 * sec(dft));
+  assert.equal(sec({ jobType: 'md', method: 'gfn2', mdMts: false }), sec({ jobType: 'md', method: 'gfn2' }));
 });
 
 test('şablon: yapıya özgü alanlar kullanıcı şablonuna girmez, ayarlar girer', () => {

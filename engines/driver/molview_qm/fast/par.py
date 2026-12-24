@@ -50,6 +50,10 @@ def psum(fn, items, zero, n=None, join=_add):
     with ThreadPoolExecutor(n) as ex:
         accs = list(ex.map(work, range(n)))
     out = accs[0]
+    if hasattr(out, 'shape'):
+        for a in accs[1:]:
+            out += a
+        return out
     for a in accs[1:]:
         for o, v in zip(out, a):
             join(o, v)

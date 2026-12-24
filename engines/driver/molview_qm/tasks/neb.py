@@ -396,13 +396,14 @@ def relax_band(band, ends, evaluate, k_spring, fmax_thr, maxiter, climb, hess=No
         history.append(fm)
         if report:
             report(it, fm, ci is not None, imax, e, band[imax])
-        if climb and ci is None and fm < (5 * fmax_thr if hess is None else max(5 * fmax_thr, 1.5)):
+        if climb and ci is None and _uneven(band, [0, nb - 1]) < 3.0 and fm < (5 * fmax_thr if hess is None else max(5 * fmax_thr, 1.5)):
             ci = imax
             fneb[ci] = _project_rigid(band[ci], f[ci] - 2.0 * (f[ci] * tans[ci]).sum() * tans[ci])   # aynı noktada tırmanan kuvvet
         elif ci is not None:
             ci = imax
         # Yarı-Newton kipinde sonucu belirleyen tırmanan görüntü eşiğe iner; öbür görüntüler yolu çizer (eşiğin 5 katı)
-        if fm < (fmax_thr if hess is None or ci is None else 5 * fmax_thr) and (not climb or (ci is not None and _climbing_done(fneb, ci, fmax_thr))):
+        slid = hess is None and _uneven(band, [0, nb - 1] if ci is None else [0, ci, nb - 1]) > 3.0
+        if not slid and fm < (fmax_thr if hess is None or ci is None else 5 * fmax_thr) and (not climb or (ci is not None and _climbing_done(fneb, ci, fmax_thr))):
             converged = True
             break
         if hess is not None and it >= 60 and min(history[-20:]) > 0.8 * min(history[:-20]):
@@ -450,6 +451,12 @@ def relax_band(band, ends, evaluate, k_spring, fmax_thr, maxiter, climb, hess=No
             if n > maxstep:
                 dx *= maxstep / n
             band[i] = band[i] + dx
+        # Yaylar gevşekken görüntüler uçlara kayar, aradaki tepe boş kalır ve bant yakınsamış görünür: yeniden aralanır
+        ends_at = [0, nb - 1] if ci is None else [0, ci, nb - 1]
+        if _uneven(band, ends_at) > 2.0:
+            band = _respace(_align(band)[0], ends_at)
+            for i in range(1, nb - 1):
+                v[i] = np.zeros_like(band[0])
     return band, e, converged, it, ci, history, hess
 
 

@@ -45,6 +45,8 @@ class PySCFEngine(Engine):
         self._dm = self._dm_own = self._donor = None
         self._done = None           # son biten SCF'nin koşulları: aynı geometri yeniden istenirse SCF tekrarlanmaz
         self._iter0 = 0
+        self.follow = 0             # > 1: düzgün yörüngede (dinamik) ilk yoğunluk bu kadar önceki adımdan öngörülür
+        self._past = []
         self._ncalc = 0
         self.e_scf = self.e_disp = self.e_total = None
         self.g_disp = None
@@ -249,8 +251,27 @@ class PySCFEngine(Engine):
         v, t = np.linalg.eigh(s_new)
         if w.min() < 1e-7 or v.min() < 1e-7:
             return self._dm
-        x = (t / np.sqrt(v)) @ t.T @ (u * np.sqrt(w)) @ u.T @ c
-        return mf.make_rdm1(x, occ)
+        half = (t / np.sqrt(v)) @ t.T                               # S^-1/2, yeni geometri
+        y = (u * np.sqrt(w)) @ u.T @ c                              # dikgen tabanda orbitaller
+        if self.follow > 1:
+            y = self._predict(y, occ)
+        return mf.make_rdm1(half @ y, occ)
+
+    def _predict(self, y, occ):
+        """Önceki adımların dikgen tabandaki yoğunluklarından polinom öngörü; özvektörleri yeniden dolu/boş ayrılır."""
+        ys, occs = (y[None], occ[None]) if y.ndim == 2 else (y, occ)
+        if any(np.any(np.diff(o) > 0) or len(np.unique(o[o > 0])) > 1 for o in occs):
+            return y
+        self._past = [*self._past, [a[:, o > 0] for a, o in zip(ys, occs)]][-self.follow:]
+        k = len(self._past)
+        if k < 2 or len({tuple(a.shape for a in p) for p in self._past}) > 1:
+            return y
+        weight = {2: (-1, 2), 3: (1, -3, 3), 4: (-1, 4, -6, 4)}[k]
+        out = []
+        for s in range(len(ys)):
+            p = sum(f * (a[s] @ a[s].T) for f, a in zip(weight, self._past))
+            out.append(np.linalg.eigh(p)[1][:, ::-1])
+        return np.asarray(out[0] if y.ndim == 2 else out)
 
     def _guess(self, mf):
         if self._dm is not None:

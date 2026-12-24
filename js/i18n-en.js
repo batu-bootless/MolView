@@ -1719,6 +1719,8 @@
     'Yol uzunluğu (Å)': 'Path length (Å)', 'En büyük kuvvet': 'Max force', 'Ürün hizalama RMSD': 'Product alignment RMSD', 'İnceltilmiş geçiş durumu': 'Refined transition state',
     'Bandı oynat': 'Play band', 'Geçiş durumundan tepkime yolu (IRC)': 'Reaction path (IRC) from the transition state', 'Son geometriden aynı yöntemle IRC işi başlatır': 'Starts an IRC job at the same level from the final geometry',
     'NVT (stokastik ölçekleme)': 'NVT (stochastic rescaling)', 'RMSD (Å, başlangıca göre)': 'RMSD (Å, from start)', 'Ortalama sıcaklık (ikinci yarı)': 'Mean temperature (second half)',
+    'Çoklu zaman adımı (hızlı)': 'Multiple time steps (fast)', 'Seçilen yöntemin kuvveti': 'Force of the selected method',
+    'Hızlı titreşimler GFN2 kuvvetiyle her adımda izlenir; seçilen yöntemin kuvveti en çok 2 fs\'de bir düzeltme olarak eklenir. Enerji seçilen yönteme göre korunur, süre birkaç kat kısalır.': 'Fast vibrations follow the GFN2 force at every step; the force of the selected method is added as a correction at most every 2 fs. The energy of the selected method is conserved and the run is several times shorter.',
     'Hedef sıcaklık': 'Target temperature', 'Toplam enerji kayması': 'Total energy drift', 'Adım · zaman adımı': 'Steps · time step', 'Yörüngeyi oynat': 'Play trajectory',
     'İki boyutlu tarama enerji haritası': 'Two-dimensional scan energy map', 'Bir hücreye tıklayın: o noktanın geometrisi gösterilir.': 'Click a cell to show the geometry of that point.',
     'Haritayı kaydet:': 'Save map:',
@@ -2056,6 +2058,7 @@
 
   // Kalıplar: sırayla uygulanır (yalnızca birebir eşleşme yoksa)
   const subs = [
+    [/^([\d.,]+) fs'de bir \(arada GFN2\)$/, 'every $1 fs (GFN2 in between)'],
     /* hesap sırasındaki durum satırları */
     [/^Başlangıç için parça (\d+)\/(\d+) hesaplanıyor$/, "Computing fragment $1/$2 for the initial guess"],
     [/^Dinamik kutuplanabilirlik: (\S+) nm$/, "Dynamic polarizability: $1 nm"],

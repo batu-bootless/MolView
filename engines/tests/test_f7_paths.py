@@ -256,6 +256,22 @@ class DynamicsTests(unittest.TestCase):
         _ok(self, code2, res2, err2)
         self.assertAlmostEqual(res2['steps'][0]['md']['Etot_Eh'][-1], md['Etot_Eh'][10], places=10)
 
+    def test_multiple_time_steps(self):
+        """Çoklu zaman adımı: istenen yöntemin enerjisi korunur, yörünge tek adımlıyla örtüşür, hesap sayısı azalır."""
+        out = {}
+        for mts in ('off', 'auto'):
+            code, _ev, res, _d, err = run_job({'molecule': mol(WATER), 'steps': [
+                {'type': 'md', 'level': {'method': 'dft', 'xc': 'pbe', 'basis': 'def2-svp', 'disp': 'none'},
+                 'options': {'thermostat': 'none', 'time_fs': 40, 'timestep_fs': 0.5, 'temperature': 300, 'save_every': 4, 'seed': 7, 'mts': mts}}]})
+            _ok(self, code, res, err)
+            out[mts] = res['steps'][0]['md']
+        a, b = out['off'], out['auto']
+        self.assertEqual((a['mts'], b['mts']), (1, 4))
+        self.assertEqual(a['t_fs'], b['t_fs'])
+        self.assertLess(max(b['Etot_Eh']) - min(b['Etot_Eh']), 5e-4)
+        self.assertLess(abs(a['Etot_Eh'][0] - b['Etot_Eh'][0]), 1e-7)
+        self.assertLess(abs(a['rmsd_ang'][-1] - b['rmsd_ang'][-1]), 0.02)
+
     def test_csvr_temperature(self):
         code, _ev, res, _d, err = run_job({'molecule': mol(ETHANE), 'steps': [
             {'type': 'md', 'level': GFN2, 'options': {'thermostat': 'csvr', 'time_fs': 10000, 'timestep_fs': 1.0,

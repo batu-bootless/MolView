@@ -270,12 +270,37 @@ class FastPCM(lib_pcm.PCM):
             self._get_vind(np.asarray(dm))
 
     # ------------------------------------------------------------ türevler
-    def _ip1(self, comp=3, name='int3c2e_ip1'):
-        """(atom, g0, g1, (∇p q|g) dizisi (bileşen, nao, nao, nokta))."""
+    def _ip1(self, fn, zero=None, atoms=None):
+        """fn(atom, dilim, T, φ', φ[, toplayıcı]) her nokta bloğu için bir iş parçacığında.
+
+        T[x, q, p, g] = (∇p q| nokta yük g). Yüzey yükleri dar Gauss dağılımıdır (üs ζ²); (∇p q|g) = T − φ'·φ, burada
+        φ'[x, g, p] = π/ζ²·∇φ_p(g): temas terimi. Kalan 1/ζ⁴ mertebesindedir (enerji türevinde ~1e-8)."""
+        from threading import local
+        mol, sf = self.mol, self.surface
+        nao, blk, own = mol.nao, 104, local()
+        name = mol._add_suffix('int1e_grids_ip')
+
+        def one(job, *acc):
+            a, g0, g1 = job
+            if not hasattr(own, 'buf'):
+                lib.num_threads(1)                          # OpenMP yalnız bu iş parçacığında kapanır
+                own.buf = np.empty(3 * blk * nao * nao)
+            xyz, n = sf['grid_coords'][g0:g1], g1 - g0
+            t = mol.intor(name, grids=xyz, out=own.buf[:3 * n * nao * nao]).transpose(0, 3, 2, 1)
+            d1 = mol.eval_gto(mol._add_suffix('GTOval_ip'), xyz) * (np.pi / sf['charge_exp'][g0:g1, None] ** 2)
+            fn(a, slice(g0, g1), t, d1, mol.eval_gto(mol._add_suffix('GTOval'), xyz), *acc)
+        jobs = [(a, g, min(p1, g + blk)) for a, (p0, p1) in enumerate(sf['gslice_by_atom'])
+                if atoms is None or a in atoms for g in range(p0, p1, blk)]
+        if nthreads() == 1 or len(jobs) == 1:               # aynı iş parçacığında çalışır: OpenMP ayarına dokunulmaz
+            own.buf = np.empty(3 * blk * nao * nao)
+        return pmap(one, jobs) if zero is None else psum(one, jobs, zero)
+
+    def _ipip(self, name):
+        """(atom, g0, g1, ikinci türev integralleri (9, nao, nao, nokta))."""
         mol, sf = self.mol, self.surface
         name = mol._add_suffix(name)
         opt = gto.moleintor.make_cintopt(mol._atm, mol._bas, mol._env, name)
-        blk = int(max(8, min(400, 4e8 / 8 / comp / mol.nao ** 2)))
+        blk = int(max(8, min(400, 4e8 / 8 / 9 / mol.nao ** 2)))
         for a, (p0, p1) in enumerate(sf['gslice_by_atom']):
             for g0 in range(p0, p1, blk):
                 g1 = min(p1, g0 + blk)
@@ -296,11 +321,13 @@ class FastPCM(lib_pcm.PCM):
         for a, (p0, p1) in enumerate(sf['gslice_by_atom']):
             out[a, :, p0:p1] += g[p0:p1].sum(axis=1).T
             own[a, p0:p1] = True
-        for a, g0, g1, t in self._ip1():
-            y = np.stack([_contract(t[c], dm) for c in range(3)])               # (3, nao, nokta)
+
+        def one(a, g, t, d1, ao):
+            y = np.einsum('xqpg,qp->xpg', t, dm) - (d1 * (ao @ dm)).transpose(0, 2, 1)
             ya = np.stack([y[:, s:e].sum(axis=1) for s, e in aos])
-            out[:, :, g0:g1] += 2 * ya
-            out[a, :, g0:g1] -= 2 * ya.sum(axis=0)
+            out[:, :, g] += 2 * ya
+            out[a][:, g] -= 2 * ya.sum(axis=0)
+        self._ip1(one)
         return out
 
     def _solver_gradient(self):
@@ -390,14 +417,6 @@ def _groups(gen):
             grp = []
     if grp:
         yield grp
-
-
-def _contract(t, dm):
-    """Σ_q t[p, q, g]·D[p, q] → (nao, nokta)."""
-    out = np.empty((t.shape[0], t.shape[2]))
-    m = max(1, t.shape[0] // (2 * nthreads()) + 1)
-    pmap(lambda p: np.einsum('pqg,pq->pg', t[p:p + m], dm[p:p + m], out=out[p:p + m]), range(0, t.shape[0], m))
-    return out
 
 
 def _switch_terms(sf, second=None):
@@ -592,7 +611,7 @@ def _integral_second(ws, dm, q):
     nao = mol.nao
     for name, k in (('int3c2e_ipip1', 0), ('int3c2e_ipvip1', 1)):
         t = np.zeros((natm, 9, nao, nao))
-        for a, g0, g1, v in ws._ip1(9, name):
+        for a, g0, g1, v in ws._ipip(name):
             t[a] += _dot_last(v, q[g0:g1])
         if k == 0:
             u = np.einsum('cxpq,pq->cxp', t, dm, optimize=True)
@@ -680,22 +699,21 @@ def fock_derivative(ws, dq, cocc):
     out = ws.matrix(dq, right=cocc)
     nao = mol.nao
     aos = [tuple(s) for s in mol.aoslice_by_atom()[:, 2:]]
-    tot = np.zeros((3, nao, nao))
-    cur, acc = -1, None
 
-    def close(a, t):
-        t = t + t.transpose(0, 2, 1)
-        for o, c in zip(out, cocc):
-            o[3 * a:3 * a + 3] -= np.matmul(t, c)
-    for a, g0, g1, v in ws._ip1():
-        if a != cur:
-            if acc is not None:
-                close(cur, acc)
-            cur, acc = a, np.zeros((3, nao, nao))
-        t = _dot_last(v, q[g0:g1])
-        acc += t
-        tot += t
-    close(cur, acc)
+    def one(a, g, t, d1, ao, acc):
+        w = q[g]
+        for x in range(3):
+            acc[a - a0, x] += (t[x].reshape(-1, t.shape[3]) @ w).reshape(nao, nao).T
+            acc[a - a0, x] -= (d1[x] * w[:, None]).T @ ao
+    tot = np.zeros((3, nao, nao))
+    m = max(1, min(mol.natm, int(0.2 * ws.max_memory * 1e6 / (24.0 * nao * nao * nthreads()))))
+    for a0 in range(0, mol.natm, m):                                            # yüzey noktasının atomuna göre
+        k = range(a0, min(mol.natm, a0 + m))
+        for a, t in zip(k, ws._ip1(one, lambda: np.zeros((len(k), 3, nao, nao)), k)):
+            tot += t
+            t = t + t.transpose(0, 2, 1)
+            for o, c in zip(out, cocc):
+                o[3 * a:3 * a + 3] -= np.matmul(t, c)
     for a, (s, e) in enumerate(aos):
         t = np.zeros((3, nao, nao))
         t[:, s:e] = tot[:, s:e]

@@ -5,6 +5,10 @@ CSVR — Bussi, Donadio, Parrinello 2007). Başlangıç hızları Maxwell–Bolt
 tohumlu rastgele sayılarla (yeniden üretilebilir); kütle merkezi hızı sıfırlanır. Her kayıt
 aralığında 'md' olayı ve md.xyz karesi yazılır.
 
+Temel setli yöntemlerde çoklu zaman adımı (r-RESPA; Tuckerman, Berne, Martyna, J. Chem. Phys. 97, 1990 (1992)): hızlı
+titreşimler GFN2 kuvvetiyle her adımda, istenen yöntemle GFN2 arasındaki yavaş değişen fark ise MTS_FS'de bir uygulanır.
+Yörünge istenen yöntemin enerjisini korur; pahalı hesap sayısı birkaç kat azalır.
+
 Birimler: konum Å, hız Å/fs, kütle amu, kuvvet Eh/Bohr, zaman fs.
 """
 import json
@@ -15,7 +19,7 @@ from .. import constraints as C
 from .. import engines, progress
 from ..errors import QMError
 from ..job import task
-from ..level import TIGHT_BINDING
+from ..level import BASIS_SET, TIGHT_BINDING, normalize
 from ..props import masses as mass_mod
 from ..units import AMU_KG, BOHR_M, HARTREE_J, KB_HARTREE
 from .common import collect, prepare
@@ -25,6 +29,14 @@ ACC = HARTREE_J / BOHR_M / AMU_KG * 1e-20
 # Ekin [Eh] = ½ m [amu] v² [(Å/fs)²] · KIN
 KIN = AMU_KG * 1e10 / HARTREE_J
 MAX_STEPS = 200000
+MTS_FS = 2.0            # istenen yöntemin kuvveti en çok bu aralıkla hesaplanır
+MINIMAL = {'sto-3g', 'sto-6g', 'minao', '3-21g'}     # bağları GFN2'ninkinden çok sert: fark kuvveti yavaş değildir
+
+
+def _auto_inner(level, dt):
+    if str(level.get('basis') or '').lower() in MINIMAL:
+        return 1
+    return int(np.floor((MTS_FS / 2 if level['method'] == 'hf' else MTS_FS) / dt + 1e-9))
 
 
 def _ekin(m, v):
@@ -41,6 +53,23 @@ def _csvr_factor(ek, ek_target, ndof, tau_steps, rng):
     alpha2 = c + (1 - c) * (sr2 + r1 * r1) * ek_target / (ndof * ek) + 2 * r1 * np.sqrt(c * (1 - c) * ek_target / (ndof * ek))
     sign = np.sign(r1 + np.sqrt(c * ndof * ek / ((1 - c) * ek_target))) if c < 1 else 1.0
     return float(sign * np.sqrt(max(alpha2, 0.0)))
+
+
+def _fast_engine(ctx, level, mol, opts, dt, nsteps):
+    """(iç motor, iç adım sayısı) — çoklu zaman adımı uygun değilse (None, 1)."""
+    want = opts.get('mts', 'auto')
+    if want in (False, 0, 1, 'off') or level['method'] not in BASIS_SET or level.get('oniom') or opts.get('point_charges') or opts.get('field'):
+        return None, 1
+    inner = int(want) if want not in ('auto', True) else _auto_inner(level, dt)
+    inner = max(1, min(inner, nsteps))
+    if inner == 1:
+        return None, 1
+    try:
+        low = engines.make(ctx, normalize({'method': 'gfn2'}), mol, None, {})
+        low.energy_gradient(np.asarray(mol.coords, dtype=float), need_grad=True)
+    except Exception:  # noqa: BLE001 — GFN2 bu molekülde çalışmıyorsa her adım istenen yöntemle
+        return None, 1
+    return low, inner
 
 
 @task('md')
@@ -77,6 +106,11 @@ def dynamics(ctx, step, mol):
     if level['method'] in TIGHT_BINDING and n > 200:
         o.setdefault('engine', 'binary')
     eng = engines.make(ctx, level, mol, step.get('solvent'), o)
+    eng.follow = 3
+    low, inner = _fast_engine(ctx, level, mol, opts, dt, nsteps)
+    every = max(1, int(every / inner + 0.5)) * inner
+    outer = -(-nsteps // inner)
+    nsteps = outer * inner
     x = np.asarray(mol.coords, dtype=float).copy()
     x0 = x.copy()
     # Maxwell–Boltzmann: σ_v = √(kT/m)
@@ -92,9 +126,12 @@ def dynamics(ctx, step, mol):
     rec = {'t_fs': [], 'T_K': [], 'Epot_Eh': [], 'Ekin_Eh': [], 'Etot_Eh': [], 'rmsd_ang': []}
     try:
         e, g = eng.energy_gradient(x, need_grad=True)
-        a = -np.asarray(g, dtype=float) / m[:, None] * ACC
+        acc = lambda grad: -np.asarray(grad, dtype=float) / m[:, None] * ACC
+        a = acc(g)
+        fast = acc(low.energy_gradient(x, need_grad=True)[1]) if low else a
+        big = inner * dt
         ek_target = 0.5 * ndof * KB_HARTREE * T0
-        tau_steps = tau / dt
+        tau_steps = tau / big
 
         def record(k):
             ek = _ekin(m, v)
@@ -107,12 +144,20 @@ def dynamics(ctx, step, mol):
             progress.emit('md', step=k, total=nsteps, t_fs=t, T=temp, Epot=float(e), Ekin=ek, Etot=float(e) + ek,
                           rmsd=r, xyz=np.round(x, 6).tolist())
         record(0)
-        for k in range(1, nsteps + 1):
-            v += 0.5 * dt * a
-            x += dt * v
+        for k in range(inner, nsteps + 1, inner):
+            if low:
+                v += 0.5 * big * (a - fast)
+                for _ in range(inner):
+                    v += 0.5 * dt * fast
+                    x += dt * v
+                    fast = acc(low.energy_gradient(x, need_grad=True)[1])
+                    v += 0.5 * dt * fast
+            else:
+                v += 0.5 * dt * a
+                x += dt * v
             e, g = eng.energy_gradient(x, need_grad=True)
-            a = -np.asarray(g, dtype=float) / m[:, None] * ACC
-            v += 0.5 * dt * a
+            a = acc(g)
+            v += 0.5 * big * (a - fast) if low else 0.5 * dt * a
             if thermostat != 'none' and T0 > 0:
                 ek = _ekin(m, v)
                 if thermostat == 'berendsen':
@@ -131,7 +176,7 @@ def dynamics(ctx, step, mol):
         drift = float(np.polyfit(t / 1000.0, et, 1)[0]) if len(t) > 2 else 0.0  # Eh/ps
         half = len(rec['T_K']) // 2
         md = dict(rec, thermostat=thermostat, timestep_fs=dt, time_fs=nsteps * dt, steps=nsteps, save_every=every,
-                  target_T=T0, tau_fs=tau, seed=seed, ndof=ndof, trajectory='md.xyz',
+                  mts=inner, target_T=T0, tau_fs=tau, seed=seed, ndof=ndof, trajectory='md.xyz',
                   mean_T=float(np.mean(rec['T_K'][half:])) if rec['T_K'] else None,
                   std_T=float(np.std(rec['T_K'][half:])) if rec['T_K'] else None,
                   drift_Eh_ps=drift)
@@ -147,4 +192,6 @@ def dynamics(ctx, step, mol):
         collect(eng, ctx, mol_end, level, res, gas_reference=False)
     finally:
         eng.close()
+        if low:
+            low.close()
     return res, mol_end

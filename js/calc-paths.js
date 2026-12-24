@@ -33,10 +33,18 @@
       tsHessian: 'first',
       nebProduct: null, nebGuess: null, nebImages: 7, nebSpring: 0.1, nebClimbing: true,
       ircDirection: 'both', ircMaxpoints: 60, ircStep: 0.1, ircPathFreqs: 0,
-      mdThermostat: 'csvr', mdTemp: 298.15, mdTime: 1000, mdStep: 0.5, mdTau: 100, mdSave: 10, mdSeed: 42,
+      mdThermostat: 'csvr', mdTemp: 298.15, mdTime: 1000, mdStep: 0.5, mdTau: 100, mdSave: 10, mdSeed: 42, mdMts: true,
     };
   }
   const SETUP_KEYS = Object.keys(defaults());
+  const MTS_FS = 2; // engines/driver tasks/md.py ile aynı
+  /** Çoklu zaman adımı: istenen yöntemin kuvveti kaç adımda bir hesaplanır (1 = her adım). */
+  function mtsOf(model) {
+    const m = { ...defaults(), ...model };
+    if (m.mdMts === false || model.layersOn || !(M3D.CalcCorr && M3D.CalcCorr.usesBasis(model.method))) return 1;
+    if (/^(sto-[36]g|minao|3-21g)$/i.test(m.basis || '')) return 1;                  // tasks/md.py _auto_inner ile aynı
+    return Math.max(1, Math.floor((m.method === 'hf' ? MTS_FS / 2 : MTS_FS) / num(m.mdStep, 0.5) + 1e-9));
+  }
   /** Kullanıcı şablonuna girmeyen (yapıya özgü) alanlar. */
   const STRUCTURE_KEYS = ['constraints', 'scanCoords', 'nebProduct', 'nebGuess'];
 
@@ -148,6 +156,7 @@
       o.tau_fs = clamp(m.mdTau, 1, 1e5, 100);
       o.save_every = clampI(m.mdSave, 1, 10000, 10);
       o.seed = clampI(m.mdSeed, 0, 2 ** 31 - 1, 42);
+      o.mts = m.mdMts === false ? 1 : 'auto';
     }
     return o;
   }
@@ -240,7 +249,7 @@
       const dirs = m.ircDirection === 'both' ? 2 : 1;
       return hess + dirs * clampI(m.ircMaxpoints, 5, 500, 60) * 3 * grad + 2 * 15 * grad + clampI(m.ircPathFreqs, 0, 25, 0) * hess;
     }
-    if (job === 'md') return Math.round(num(m.mdTime, 1000) / num(m.mdStep, 0.5)) * grad * 0.85;
+    if (job === 'md') return Math.ceil(num(m.mdTime, 1000) / num(m.mdStep, 0.5) / mtsOf(model)) * grad * 0.85;
     return 0;
   }
 
@@ -578,6 +587,8 @@
     const mdSave = numIn({ min: '1', step: '1', 'aria-label': 'Kayıt aralığı (adım)' });
     const mdSeed = numIn({ min: '0', step: '1', 'aria-label': 'Rastgele tohum' });
     for (const [el, k] of [[mdT, 'mdTemp'], [mdTime, 'mdTime'], [mdDt, 'mdStep'], [mdTau, 'mdTau'], [mdSave, 'mdSave'], [mdSeed, 'mdSeed']]) el.addEventListener('change', () => set(k, Number(el.value)));
+    const mdMts = h('input', { type: 'checkbox', onchange: () => set('mdMts', mdMts.checked) });
+    const mdMtsRow = h('label', { class: 'calc-check', title: 'Hızlı titreşimler GFN2 kuvvetiyle her adımda izlenir; seçilen yöntemin kuvveti en çok 2 fs\'de bir düzeltme olarak eklenir. Enerji seçilen yönteme göre korunur, süre birkaç kat kısalır.' }, mdMts, h('span', { text: 'Çoklu zaman adımı (hızlı)' }));
     const mdInfo = h('p', { class: 'calc-note muted', 'aria-live': 'polite' });
     const mdBox = h('div', { class: 'calc-sub', 'data-show': 'md' },
       h('h4', { text: 'Moleküler dinamik' }),
@@ -585,7 +596,7 @@
       h('div', { class: 'calc-grid2' }, fieldL('Sıcaklık (K)', mdT, 'Başlangıç hızları bu sıcaklıkta Maxwell–Boltzmann dağılımından'), fieldL('Süre (fs)', mdTime)),
       h('div', { class: 'calc-grid2' }, fieldL('Zaman adımı (fs)', mdDt), fieldL('τ (fs)', mdTau, 'Termostatın sıcaklığı hedefe çekme süresi')),
       h('div', { class: 'calc-grid2' }, fieldL('Kayıt aralığı (adım)', mdSave), fieldL('Tohum', mdSeed, 'Aynı tohum aynı başlangıç hızlarını verir')),
-      mdInfo);
+      mdMtsRow, mdInfo);
 
     const el = h('div', { class: 'calc-paths' }, consBox, scanBox, tsBox, nebBox, ircBox, mdBox);
 
@@ -621,7 +632,11 @@
         for (const [elx, k] of [[mdT, 'mdTemp'], [mdTime, 'mdTime'], [mdDt, 'mdStep'], [mdTau, 'mdTau'], [mdSave, 'mdSave'], [mdSeed, 'mdSeed']]) if (root.document && root.document.activeElement !== elx) elx.value = String(m[k]);
         mdTau.disabled = m.mdThermostat === 'none';
         const steps = Math.round(num(m.mdTime, 1000) / num(m.mdStep, 0.5));
-        mdInfo.textContent = `${steps.toLocaleString('tr-TR')} adım · ${Math.floor(steps / Math.max(1, num(m.mdSave, 10))) + 1} kare kaydedilir`;
+        const mts = mtsOf(M());
+        mdMts.checked = m.mdMts !== false;
+        mdMtsRow.hidden = mtsOf({ ...M(), mdMts: true }) < 2;
+        const every = Math.max(1, Math.round(num(m.mdSave, 10) / mts)) * mts;
+        mdInfo.textContent = `${steps.toLocaleString('tr-TR')} adım · ${Math.floor(steps / every) + 1} kare kaydedilir`;
       }
     }
     return { el, sync };
@@ -931,6 +946,7 @@
           ['Hedef sıcaklık', P.thermostat === 'none' ? '—' : `${fmt(P.target_T, 1)} K`],
           ['Toplam enerji kayması', `${u.sci(P.drift_Eh_ps, 2)} Eₕ/ps`],
           ['Adım · zaman adımı', `${P.steps.toLocaleString('tr-TR')} · ${fmt(P.timestep_fs, 2)} fs`],
+          ...(P.mts > 1 ? [['Seçilen yöntemin kuvveti', `${fmt(P.mts * P.timestep_fs, 1)} fs'de bir (arada GFN2)`]] : []),
           ['Tohum', String(P.seed)],
         ]));
         box.append(h('div', { class: 'calc-actions wrap' },
