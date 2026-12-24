@@ -55,7 +55,7 @@
 
 **Hesaplar daha hızlı**
 - Bütün iş türleri hızlandırıldı. 4 çekirdekli bir bilgisayarda ölçülen süreler (eski → yeni): benzen B3LYP/def2-SVP enerjisi 12 sn → 3 sn, benzen frekansı 94 sn → 21 sn, aspirinin SMD suda frekansı yaklaşık 55 dk → 5 dk, etilen CCSD(T)/cc-pVTZ 74 sn → 7 sn, benzen CASSCF 144 sn → 20 sn, etanol temel set limiti 5,5 dk → 2,5 dk.
-- Büyük moleküller: ara veriler artık yalnız anlamlı atom çiftleri için saklanıyor. 105 atomlu bir yapıda (B3LYP/def2-SVP) diske onlarca GB yazılmıyor, enerji yaklaşık 5 dakikada hesaplanıyor.
+- Büyük moleküller: ara veriler artık yalnız anlamlı atom çiftleri için saklanıyor. 105 atomlu bir yapıda (B3LYP/def2-SVP) diske onlarca GB yazılmıyor, enerji yaklaşık 6,5 dakikada hesaplanıyor.
 - Geometri iyileştirme, geçiş durumu yolu ve moleküler dinamik daha az pahalı adım atıyor. Yakınsama ölçütleri aynı; dinamikteki çoklu zaman adımı kapatılabiliyor.
 - Dış alan, nokta yük ve örtük çözücü altında frekanslar artık analitik hesaplanıyor.
 - Uzun adımlarda ilerleme görünüyor, süre tahminleri yeni ölçümlere göre ayarlandı.

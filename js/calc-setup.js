@@ -489,7 +489,7 @@
    * Ölçümler (2026-12-24, 4 iş parçacığı; süreç açılışı ~0,8 sn dahil), B3LYP-D3(BJ)/def2-SVP:
    *   benzen (12 atom, 114 temel fonksiyon): SP 3,3 sn, iyileştirme 13,9 sn, frekans 20,7 sn
    *   aspirin (21 atom, 222): SP 12 sn, iyileştirme 82 sn, frekans ≈ 107 sn; GFN2 iyileştirme 1,9 sn · HF SP 4,7 sn
-   *   105 atom (1110): SP ≈ 4–5 dk
+   *   105 atom (1110): SP 386 sn
    * Model: SP = sabit + t0·(boyut/n0)^p; iyileştirme döngüsü = döngü sabiti + 0,95·ölçeklenen kısım
    * (DFT'de ızgara üzerinde gradyanın sabit maliyeti büyüktür).
    */
