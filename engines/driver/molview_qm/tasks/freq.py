@@ -13,7 +13,7 @@ import numpy as np
 from .. import engines, progress
 from ..errors import QMError
 from ..job import task
-from ..level import AB_INITIO, NDDO
+from ..level import AB_INITIO, BASIS_SET, NDDO
 from ..props import hessian as hess_mod
 from ..props import masses as mass_mod
 from ..props import raman as raman_mod
@@ -103,7 +103,7 @@ def frequencies(ctx, step, mol):
             source = 'numeric'
             # Motor son yer değiştirmede kaldı; özellikler (ve Raman) için başlangıç geometrisine dön
             eng.energy_gradient(mol.coords, need_grad=False)
-        if reason and level['method'] in AB_INITIO:
+        if reason and level['method'] in BASIS_SET:
             res['hessian_note'] = reason
 
         project_grad = bool(opts.get('project_gradient'))
@@ -120,7 +120,8 @@ def frequencies(ctx, step, mol):
         act = depol = None
         if want_raman:
             act, depol = raman_mod.activities(eng, mol.coords, vib)
-            eng.energy_gradient(mol.coords, need_grad=False)
+            if np.abs(np.asarray(eng.coords) - mol.coords).max() > 1e-9:
+                eng.energy_gradient(mol.coords, need_grad=False)
 
         # ---- Termokimya ----
         group = point_group(mol.symbols, mol.coords)

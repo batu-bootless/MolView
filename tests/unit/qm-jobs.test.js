@@ -269,6 +269,34 @@ test('sürdürmede tamamlanmış adımlar atlanır, @prev düzeyi çözülür', 
   assert.deepStrictEqual(g.job.molecule.atoms, moved);
 });
 
+test('başlangıç orbitalleri: kaynak işin dalga işlevi yeni klasöre kopyalanır, kaynak silinse de sürer', async (t) => {
+  const { q, base } = setup(t);
+  const HF = { method: 'hf', basis: 'cc-pvdz' };
+  const cas = (startFrom) => ({ title: 'CAS', molecule: WATER, steps: [{ type: 'casscf', level: HF, options: { select: 'list', orbitals: [4, 5, 6, 7], nel: 4, start: 'start.h5' } }], startFrom });
+  const src = (await q.submit({ title: 'HF', molecule: WATER, steps: [{ type: 'sp', level: HF }] })).id;
+  await finished(q, src);
+  fs.writeFileSync(path.join(base, src, 'wfn.h5'), 'dalga işlevi');
+  const r = await q.submit(cas(src));
+  const fin = await finished(q, r.id);
+  assert.strictEqual(fin.status, 'done', JSON.stringify(fin.error));
+  const g = await q.get(r.id);
+  assert.strictEqual(g.job.startFrom, src);
+  assert.strictEqual(fs.readFileSync(path.join(base, r.id, 'start.h5'), 'utf8'), 'dalga işlevi');
+  // Aynı aktif uzay başka orbitallerden: ayrı hesap sayılır
+  assert.notStrictEqual(inputHash(cas(src)), inputHash(cas('c-20000101-0002')));
+  assert.strictEqual((await q.submit(cas(src))).duplicate, r.id);
+  // Kaynak silinse de sürdürme, işin kendi kopyasını kullanır
+  fs.rmSync(path.join(base, src), { recursive: true, force: true });
+  const again = await q.resume(r.id);
+  assert.strictEqual(fs.readFileSync(path.join(base, again.id, 'start.h5'), 'utf8'), 'dalga işlevi');
+  await finished(q, again.id);
+  // Geçersiz ya da olmayan kaynak: iş klasörü açılmaz
+  const n = fs.readdirSync(base).length;
+  await assert.rejects(q.submit(cas('../x')), /geçersiz/);
+  await assert.rejects(q.submit({ ...cas(src), force: true }), /Başlangıç orbitalleri bulunamadı/);
+  assert.strictEqual(fs.readdirSync(base).length, n);
+});
+
 test('dosya okuma yalnızca iş klasöründen; büyük günlükte son kısım', async (t) => {
   const { q, base } = setup(t, { command: () => null });
   const { id } = await q.submit({ title: 'Su', molecule: WATER, steps: [{ type: 'sp', level: GFN2 }] });

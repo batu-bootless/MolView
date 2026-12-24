@@ -1,8 +1,13 @@
 """Sürücü altyapısı: sürüm, yetenek raporu, öz sınama, iş girdisi doğrulaması ve hata olayları."""
 import json
+import os
+import subprocess
+import sys
 import unittest
 
 from helpers import mol, run_cli, run_job
+
+DRIVER = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'driver')
 
 
 class DriverBasics(unittest.TestCase):
@@ -22,6 +27,13 @@ class DriverBasics(unittest.TestCase):
             self.assertIn(m, cap['methods'])
         self.assertEqual(cap['versions']['pyscf'], '2.15.1')
         self.assertTrue(cap['versions']['pyscf_properties'], 'pyscf-properties kurulu olmalı')
+
+    def test_single_thread_pool(self):
+        # Matris kitaplığı kendi iş parçacığı havuzunu açarsa hesaplar 5-20 kat yavaşlar: ayar numpy yüklenmeden yapılmalı
+        code = ("import os, sys; sys.path.insert(0, sys.argv[1]); from molview_qm import aux_job, job; assert 'numpy' not in sys.modules;"
+                "job.set_threads(4); print(os.environ['OMP_NUM_THREADS'], os.environ['OPENBLAS_NUM_THREADS'], os.environ['MKL_NUM_THREADS'])")
+        r = subprocess.run([sys.executable, '-I', '-c', code, DRIVER], capture_output=True, text=True, timeout=60)
+        self.assertEqual(r.stdout.split(), ['4', '1', '1'], r.stderr)
 
     def test_selftest_full(self):
         r = run_cli('--selftest', '--full')

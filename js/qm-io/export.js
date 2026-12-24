@@ -97,7 +97,7 @@
   async function hessianLower(rec, nat, io) {
     const dim = 3 * nat;
     const len = (dim * (dim + 1)) / 2;
-    const fs = [...steps(rec)].reverse().find((s) => s.type === 'freq' || Array.isArray(s.hessian_lower));
+    const fs = [...steps(rec)].reverse().find((s) => s.type === 'freq' || s.type === 'composite' || Array.isArray(s.hessian_lower));
     if (!fs) return null;
     if (Array.isArray(fs.hessian_lower) && fs.hessian_lower.length === len) return { v: fs.hessian_lower, atoms: fs.atoms };
     if (!filesOf(rec).has('hessian.npy') || !io.readBinary) return null;

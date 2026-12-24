@@ -170,8 +170,8 @@ TABLE = {
 def level_key(level, solvent):
     """Önbellek anahtarı; ızgara ve yoğunluk uydurma farkı 0,02 ppm'in altında olduğundan yazılmaz."""
     k = f"{level['xc'] if level['method'] == 'dft' else 'hf'}/{str(level['basis']).lower().replace(' ', '')}"
-    if level.get('ecp') or level.get('custom_basis') or level.get('cart'):
-        k += '/' + json.dumps([level.get('ecp'), level.get('custom_basis'), level.get('cart')], sort_keys=True, default=str)
+    if level.get('ecp') or level.get('basis_text') or level.get('cart') or level.get('rel') == 'x2c':
+        k += '/' + json.dumps([level.get('ecp'), level.get('basis_text'), level.get('cart'), *([level['rel']] if level.get('rel') == 'x2c' else [])], sort_keys=True, default=str)
     if solvent and solvent.get('model') not in (None, '', 'none', 'gas'):
         k += '|' + '|'.join(str(solvent.get(x) or '') for x in ('model', 'name', 'eps')).lower()
     return k

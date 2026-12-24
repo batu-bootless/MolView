@@ -3231,10 +3231,15 @@
           const withFreq = /(frek|freq|termo|titres)/.test(k);
           const jt = /^(sp|teknokta|tekno?ktaenerji|enerji|singlepoint)/.test(k) ? 'sp'
             : /^(opt|iyilestir|optimiz|geometri)/.test(k) ? (withFreq ? 'optfreq' : 'opt')
+              : /^(cas|nevpt|aktifuzay|cokbasvuru)/.test(k) ? 'casscf'
+                : /^(eom|iyonlasma|iyonizasyon|elektronilgi|ipea|fotoelektron)/.test(k) ? 'ipea'
+                  : /^(bilesik|cbs|composite|olusumenta|olusumisi)/.test(k) ? 'composite'
+                    : /^(etkilesim|bsse|counterpoise|baglanmaen)/.test(k) ? 'bsse'
+                      : /^(kiriksimetri|brokensym|jeslesme)/.test(k) ? 'bs'
               : /^(kutup|polar|alfa|alpha|hiperkutup)/.test(k) ? 'polar'
                 : /^(kararl|stab|scfkararl)/.test(k) ? 'stable'
                   : withFreq ? 'freq' : null;
-          if (!jt) return { hata: 'İş türü "tek nokta", "iyileştirme", "iyileştirme + frekans", "frekans", "kutuplanabilirlik" ya da "kararlılık" olmalı.' };
+          if (!jt) return { hata: 'İş türü "tek nokta", "iyileştirme", "iyileştirme + frekans", "frekans", "kutuplanabilirlik", "kararlılık", "CASSCF", "iyonlaşma", "bileşik enerji", "etkileşim enerjisi" ya da "kırık simetri" olmalı.' };
           patch.jobType = jt;
         }
         let xcFromMethod = null;
@@ -3298,7 +3303,7 @@
           if (/^(yok|gaz|gazfazi|none|vakum)$/.test(want) || /^(yok|gaz|gazfazi|none|vakum)$/.test(norm(cozucu || ''))) patch.solvent = { model: 'none' };
           else {
             const models = D.SOLVENT_MODELS.filter((m) => m.key !== 'none' && m.families.includes(fam));
-            const pref = { ab: 'smd', tb: 'alpb', ff: 'alpb', nddo: 'cosmo' }[fam];
+            const pref = { ab: 'smd', corr: 'smd', tb: 'alpb', ff: 'alpb', nddo: 'cosmo' }[fam];
             const m = want ? models.find((x) => norm(x.key) === want || norm(x.label) === want) : models.find((x) => x.key === pref) || models[0];
             if (!m) return { hata: `Bu yöntemle kullanılabilen çözücü modelleri: ${models.map((x) => x.label).join(', ') || 'yok'}.` };
             const sv = { model: m.key };
@@ -3323,7 +3328,7 @@
           yontem: M3D.CalcSetup.methodLabel(md),
           yuk: md.charge, cokluk: md.mult,
           ortam: M3D.CalcSetup.solventOf(md) ? M3D.CalcSetup.solventLabel(M3D.CalcSetup.solventOf(md)) : 'gaz fazı',
-          ...(M3D.CalcSetup.hasFreq(md.jobType) ? { sicaklik_K: md.temperature } : {}),
+          ...(M3D.CalcSetup.hasThermo(md.jobType) ? { sicaklik_K: md.temperature } : {}),
           molekul: ctl.molecule(),
           ...(v.errors.length ? { hatalar: v.errors.map((e) => e.msg) } : {}),
           ...(v.warnings.length ? { uyarilar: v.warnings.map((w) => w.msg) } : {}),
@@ -3398,7 +3403,7 @@
         const V = M3D.CalcVib;
         let cid = String(id || '').trim();
         if (!cid) {
-          const list = ((await desktop.qm.list()) || []).filter((r) => r.status === 'done' && ['optfreq', 'freq'].includes(r.jobType));
+          const list = ((await desktop.qm.list()) || []).filter((r) => r.status === 'done' && ['optfreq', 'freq', 'composite'].includes(r.jobType));
           const last = list.sort((a, b) => String(b.finishedAt || '').localeCompare(String(a.finishedAt || '')))[0];
           if (!last) return { hata: 'Frekans hesabı yapılmış bitmiş bir hesap yok. hesap_kur ile "iyileştirme + frekans" kurulabilir.' };
           cid = last.id;

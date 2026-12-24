@@ -56,7 +56,7 @@
       if (homo < 0) occ.forEach((o, i) => { if (o > 1e-6) homo = i; });
       let lumo = Number.isInteger(b.lumo) ? b.lumo : -1;
       if (lumo < 0) lumo = occ.findIndex((o, i) => i > homo && o <= 1e-6);
-      return { spin, eps, occ, homo, lumo: lumo >= 0 && lumo < eps.length ? lumo : -1, character: character || null };
+      return { spin, eps, occ, homo, lumo: lumo >= 0 && lumo < eps.length ? lumo : -1, character: character || null, natural: !!orb.natural };
     };
     if (orb.spin === 'unrestricted' || orb.alpha) {
       const ch = orb.character || {};
@@ -69,6 +69,7 @@
   /** Orbitalin küp öğesi adı: HOMO'ya göre (homo, homo-2, lumo+1); açık kabukta a:/b: ön ekiyle. */
   function itemFor(set, i) {
     const pre = set.spin ? `${set.spin}:` : '';
+    if (set.natural) return `mo:${i + 1}`; // kesirli dolulukta HOMO/LUMO adı belirsizdir
     if (set.homo >= 0 && i <= set.homo) return `${pre}homo${i < set.homo ? `-${set.homo - i}` : ''}`;
     if (set.lumo >= 0 && i >= set.lumo) return `${pre}lumo${i > set.lumo ? `+${i - set.lumo}` : ''}`;
     return `${pre}mo:${i}`;
@@ -209,7 +210,9 @@
     const imported = res.driver === 'import';
     const localWfn = imported && steps(res).some((s) => s.orbitals_file || s.wfn_file);
     const importedCubes = imported && steps(res).some((s) => Array.isArray(s.cubes) && s.cubes.length);
-    const abinit = method === 'hf' || method === 'dft' || localWfn || importedCubes;
+    // Korelasyonlu yöntemlerde orbitaller HF orbitalleridir; CASSCF'te doğal orbitaller saklanır
+    const CR = M3D.CalcCorr || (typeof require === 'function' ? require('./calc-corr.js') : null);
+    const abinit = (CR ? CR.usesBasis(method) : method === 'hf' || method === 'dft') || localWfn || importedCubes;
     const wfn = steps(res).some((s) => s.wavefunction_file) || (Array.isArray(rec.files) && rec.files.includes('wfn.h5')) || localWfn;
     const occupiedOnly = imported && !!(orbStep && orbStep.orbitals && orbStep.orbitals.occupied_only);
     // Aynı geometride hesaplanmış adımların yük şemaları, bağ dereceleri ve ESP uydurmaları birleşir
@@ -223,6 +226,8 @@
     const out = {
       atoms, symbols: atoms ? atoms.map((a) => a[0]) : [], sets, abinit, wavefunction: !!wfn, imported, localWfn, occupiedOnly,
       openShell: sets.length > 1, methodLabel: (orbStep || geo || {}).method_label || '',
+      natural: !!(orbStep && orbStep.orbitals && orbStep.orbitals.natural), basis: String(level.basis || '').toLowerCase(),
+      activeRange: (orbStep && orbStep.orbitals && orbStep.orbitals.active) || null,
       charges, spinDensity: pick('spin_density'), bonds: merged('bond_orders'), valence: merged('valence'),
       espFit: merged('esp_fit'), ibo: pick('ibo'), multipoles: pick('multipoles'),
       dipole: pick('dipole_D'), dipoleOrigin: pick('dipole_origin'),
@@ -495,6 +500,7 @@
       const pre = s.spin ? `${s.spin}:` : '';
       const sp = s.spin ? (s.spin === 'a' ? 'α ' : 'β ') : '';
       const its = ed.occupiedOnly ? ['homo-2', 'homo-1', 'homo'] : ['homo-1', 'homo', 'lumo', 'lumo+1'];
+      if (s.natural) { for (let i = Math.max(0, s.homo - 1); i <= Math.min(s.eps.length - 1, s.homo + 2); i++) out.push({ item: `mo:${i + 1}`, label: `MO ${i + 1}`, kind: 'orbital' }); continue; }
       for (const it of its) out.push({ item: `${pre}${it}`, label: `${sp}${it.toUpperCase().replace('-', '−')}`, kind: 'orbital' });
     }
     out.push({ item: 'density', label: 'Elektron yoğunluğu', kind: 'density' });
@@ -603,18 +609,35 @@
     wrap.append(svgHost);
     box.append(wrap);
     const s0 = ed.sets[0];
-    if (!ed.openShell && s0.homo >= 0 && s0.lumo >= 0) {
+    if (ed.natural) box.append(h('p', { class: 'calc-note muted', text: 'Doğal orbitaller: aktif uzayda kesirli doluluk olağandır; düzeyler etkin Fock işlecinin köşegen değerleridir.' }));
+    else if (!ed.openShell && s0.homo >= 0 && s0.lumo >= 0) {
       box.append(h('p', { class: 'calc-note' }, h('b', { text: 'HOMO–LUMO aralığı: ' }), `${fmt(s0.eps[s0.lumo] - s0.eps[s0.homo], 3)} eV`));
     }
     // Tablo (erişilebilir eşdeğer + karakter)
     const t = h('table', { class: 'calc-table calc-orb-table' });
-    t.append(h('thead', {}, h('tr', {}, h('th', { text: 'Orbital' }), ed.openShell ? h('th', { text: 'Spin' }) : null, h('th', { class: 'num', text: 'E (eV)' }), h('th', { class: 'num', text: 'Doluluk' }), h('th', { text: 'Karakter' }), h('th', { text: '' }))));
+    // Aktif uzay seçimi: işaretlenen orbitallerle çok başvurulu hesap kurulur (kısıtlı referans, kayıtlı dalga işlevi)
+    const canCas = !ed.openShell && ed.abinit && ed.wavefunction && !ed.imported && !!env.onAction && !!env.cubes;
+    es.active = es.active || new Set();
+    const casBar = h('div', { class: 'calc-inline calc-cas-pick' });
+    const occOf = (n) => Math.round(Number(s0.occ[n - 1]) || 0);
+    const drawCas = () => {
+      casBar.textContent = '';
+      const list = [...es.active].sort((a, b) => a - b);
+      const nel = list.reduce((q, n) => q + occOf(n), 0);
+      casBar.append(h('span', { class: 'muted', text: list.length ? `Aktif uzay: ${list.length} orbital, ${nel} elektron` : 'Aktif uzay için orbitalleri işaretleyin (çok başvurulu hesap).' }));
+      if (list.length) {
+        casBar.append(h('button', { type: 'button', class: 'btn primary small', text: 'CASSCF kur…', title: 'Seçilen orbitaller ve bu hesabın dalga işleviyle CASSCF kurulumu hazırlar', onclick: () => env.onAction('casscf', env.rec, { orbitals: list, nel, basis: ed.basis }) }),
+          h('button', { type: 'button', class: 'btn ghost small', text: 'Temizle', onclick: () => { es.active.clear(); env.rerender(); } }));
+      }
+    };
+    t.append(h('thead', {}, h('tr', {}, canCas ? h('th', { text: 'Aktif', title: 'Aktif uzaya al' }) : null, h('th', { text: 'Orbital' }), ed.openShell ? h('th', { text: 'Spin' }) : null, h('th', { class: 'num', text: 'E (eV)' }), h('th', { class: 'num', text: 'Doluluk' }), h('th', { text: 'Karakter' }), h('th', { text: '' }))));
     const tb = h('tbody');
     for (const set of ed.sets) {
       for (const r of levelRows(set, { window: es.window }).reverse()) {
         const ch = r.char ? `${r.char.atoms.map(([a, w]) => `${ed.symbols[a] || '?'}${a + 1} ${Math.round(w * 100)}%`).join(', ')} · ${r.char.l}` : '';
         const tr = h('tr', { class: [r.item === es.selected ? 'sel' : '', r.homo || r.lumo ? 'fr' : ''].filter(Boolean).join(' ') || null, 'data-item': r.item },
-          h('th', { text: `${itemLabelShort(r.item)}${r.deg > 1 ? ` (${r.deg}×)` : ''}` }),
+          canCas ? h('td', {}, h('input', { type: 'checkbox', 'data-active': String(r.i + 1), 'aria-label': `${itemLabelShort(r.item)} aktif uzaya`, checked: es.active.has(r.i + 1), onchange: (e) => { if (e.target.checked) es.active.add(r.i + 1); else es.active.delete(r.i + 1); drawCas(); } })) : null,
+          h('th', { title: T(`Orbital no ${r.i + 1}`, `Orbital no. ${r.i + 1}`) }, `${itemLabelShort(r.item)}${r.deg > 1 ? ` (${r.deg}×)` : ''}`, ' ', h('span', { class: 'muted calc-orb-no', text: String(r.i + 1) })),
           ed.openShell ? h('td', { text: set.spin === 'a' ? 'α' : 'β' }) : null,
           h('td', { class: 'num', text: fmt(r.e, 3) }),
           h('td', { class: 'num', text: fmt(r.occ, 2) }),
@@ -625,7 +648,8 @@
     }
     t.append(tb);
     box.append(h('h4', { text: 'Orbitaller' }), t);
-    if (!ed.abinit) box.append(h('p', { class: 'calc-note muted', text: 'Orbital yüzeyleri HF ve DFT hesaplarında üretilir; bu yöntemde yalnız enerji düzeyleri gösterilir.' }));
+    if (canCas) { drawCas(); box.append(casBar); }
+    if (!ed.abinit) box.append(h('p', { class: 'calc-note muted', text: 'Orbital yüzeyleri HF, DFT ve korelasyonlu hesaplarda üretilir; bu yöntemde yalnız enerji düzeyleri gösterilir.' }));
     else if (!canSurface(env)) box.append(h('p', { class: 'calc-note muted', text: 'Orbital yüzeyleri masaüstü uygulamasında, kaydedilmiş dalga işlevinden üretilir.' }));
     else box.append(h('p', { class: 'calc-note muted', text: 'Bir düzeye ya da Yüzey düğmesine tıklayın: orbital hesaplanıp görüntüleyicide gösterilir. Ayrıntılı ayarlar Yüzeyler sekmesindedir.' }));
     surfStatus(box, env);
@@ -775,7 +799,7 @@
     const { h } = env;
     const ed = env.ed;
     const es = elecState(env);
-    if (!ed.abinit) { box.append(h('p', { class: 'muted', text: 'Yüzeyler (orbital, yoğunluk, elektrostatik potansiyel) HF ve DFT hesaplarında üretilir.' })); return; }
+    if (!ed.abinit) { box.append(h('p', { class: 'muted', text: 'Yüzeyler (orbital, yoğunluk, elektrostatik potansiyel) HF, DFT ve korelasyonlu hesaplarda üretilir.' })); return; }
     // Üretim
     if (canSurface(env)) {
       const choices = cubeChoices(ed);

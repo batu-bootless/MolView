@@ -50,16 +50,6 @@ def beta_summary(b, mu_au):
     return out
 
 
-def _field_engine(ctx, level, mol, solvent, opts, base, field):
-    o = {k: v for k, v in opts.items() if k not in ('properties', 'cubes')}
-    o['field'] = list(field)
-    o['chk_name'] = 'polar-field.h5'
-    eng = engines.make(ctx, level, mol, solvent, o)
-    eng._dm = base._dm
-    eng.level = dict(eng.level, scf=dict(eng.level['scf'], conv='verytight'))
-    return eng
-
-
 @task('polar')
 def polarizability(ctx, step, mol):
     level = prepare(ctx, step)
@@ -116,7 +106,7 @@ def polarizability(ctx, step, mol):
                     progress.emit('status', msg=f'Sonlu alan kutuplanabilirliği {n + 1}/{total}')
                     f = np.zeros(3)
                     f[k] = sgn * h
-                    fe = _field_engine(ctx, level, mol, step.get('solvent'), opts, eng, f)
+                    fe = eng.with_field(f, 'polar-field.h5')
                     try:
                         fe.energy_gradient(mol.coords, need_grad=False)
                         alphas[(k, sgn)] = np.asarray(fe.polarizability_au())

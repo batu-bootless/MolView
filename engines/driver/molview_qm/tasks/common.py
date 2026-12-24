@@ -2,7 +2,7 @@
 import numpy as np
 
 from .. import engines, progress
-from ..level import AB_INITIO, label, normalize
+from ..level import AB_INITIO, BASIS_SET, label, normalize
 from ..units import HARTREE_KCAL
 
 
@@ -30,6 +30,8 @@ def solvation_energy(engine, ctx, mol, level, res):
     progress.emit('status', msg='Çözme enerjisi için gaz fazında tek nokta hesaplanıyor')
     gas = engines.make(ctx, level, mol, None, dict(engine.options, chk_name='gas.h5', properties=[], cubes=None))
     try:
+        if hasattr(gas, 'adopt') and hasattr(engine, 'adopt'):
+            gas.adopt(engine, mol.coords)
         e_gas, _ = gas.energy_gradient(mol.coords, need_grad=False)
     finally:
         gas.close()
@@ -57,13 +59,13 @@ def collect(engine, ctx, mol, level, res, molden=True, gas_reference=True):
     res['atoms'] = [[s, *np.round(c, 8).tolist()] for s, c in zip(mol.symbols, mol.coords)]
     files.append({'name': 'final.xyz', 'kind': 'geometry'})
     progress.emit('file', name='final.xyz', kind='geometry')
-    if molden and level['method'] in AB_INITIO and hasattr(engine, 'write_molden'):
+    if molden and level['method'] in BASIS_SET and hasattr(engine, 'write_molden'):
         name = engine.write_molden()
         if name:
             res['orbitals_file'] = name
             files.append({'name': name, 'kind': 'orbitals'})
             progress.emit('file', name=name, kind='orbitals')
-    if level['method'] in AB_INITIO and hasattr(engine, 'dump_wavefunction'):
+    if level['method'] in BASIS_SET and hasattr(engine, 'dump_wavefunction'):
         name = engine.dump_wavefunction()
         if name:
             res['wavefunction_file'] = name
@@ -75,7 +77,7 @@ def collect(engine, ctx, mol, level, res, molden=True, gas_reference=True):
         res.setdefault('warnings', []).extend(warnings)
         for w in warnings:
             progress.emit('warn', **w)
-    if level['method'] in AB_INITIO:
+    if level['method'] in BASIS_SET:
         ctx.prev_chk = ctx.path('chk.h5')
     if gas_reference and engine.solvent_info():
         solvation_energy(engine, ctx, mol, level, res)
@@ -88,7 +90,7 @@ def extra_properties(engine, ctx, mol, level, res):
     opts = engine.options or {}
     want = set(opts.get('properties') or [])
     cubes = opts.get('cubes')
-    if (cubes or 'cubes' in want) and level['method'] in AB_INITIO:
+    if (cubes or 'cubes' in want) and level['method'] in BASIS_SET:
         from ..props import cubes as cube_mod
         items = cubes or ['homo', 'lumo', 'density', 'esp_mapped']
         res['cubes'] = cube_mod.generate(engine.wavefunction(), items, opts.get('cube_grid') or 'medium', ctx.path,

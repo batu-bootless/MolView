@@ -28,7 +28,7 @@
   };
 
   /* ---------- Yöntemler ---------- */
-  // family: ff (kuvvet alanı) | tb (sıkı bağlanma) | nddo | ab (HF/DFT)
+  // family: ff (kuvvet alanı) | tb (sıkı bağlanma) | nddo | ab (HF/DFT) | corr (HF üstüne korelasyon)
   const METHODS = [
     { key: 'gfnff', label: 'GFN-FF', family: 'ff', group: 'Kuvvet alanı', maxAtoms: 10000, desc: 'Çok hızlı, bütün periyodik tablo; büyük yapılar ve ön iyileştirme' },
     { key: 'gfn2', label: 'GFN2', family: 'tb', group: 'Yarı-ampirik', maxAtoms: 1000, desc: 'Hızlı ve genel amaçlı; geometri, konformer, bütün periyodik tablo' },
@@ -41,8 +41,16 @@
     { key: 'rm1', label: 'RM1', family: 'nddo', group: 'Yarı-ampirik', maxAtoms: 1000, desc: 'Organik moleküller (H, C, N, O, F, P, S, Cl, Br, I)' },
     { key: 'hf', label: 'Hartree–Fock', family: 'ab', group: 'Ab initio', desc: 'Korelasyonsuz başlangıç düzeyi; dispersiyon düzeltmesiyle kullanılabilir' },
     { key: 'dft', label: 'DFT', family: 'ab', group: 'Ab initio', desc: 'Yoğunluk fonksiyoneli kuramı; doğruluk ve hız dengesi' },
+    { key: 'mp2', label: 'MP2', family: 'corr', group: 'Korelasyonlu', desc: 'İkinci derece tedirgeme kuramı; enerji, iyileştirme ve frekans' },
+    { key: 'ri-mp2', label: 'RI-MP2', family: 'corr', group: 'Korelasyonlu', desc: 'Yardımcı temel setle hızlandırılmış MP2; yalnız enerji, büyük moleküller' },
+    { key: 'scs-mp2', label: 'SCS-MP2', family: 'corr', group: 'Korelasyonlu', desc: 'Spin bileşenleri ölçeklenmiş MP2 (6/5 ve 1/3); tepkime ve etkileşim enerjilerinde çoğunlukla MP2\'den iyi; yalnız enerji' },
+    { key: 'ccsd', label: 'CCSD', family: 'corr', group: 'Korelasyonlu', desc: 'Birli ve ikili uyarılmalı bağlı küme; enerji, küçük moleküllerde iyileştirme' },
+    { key: 'ccsd(t)', label: 'CCSD(T)', family: 'corr', group: 'Korelasyonlu', desc: 'Tek başvurulu moleküllerde başvuru düzeyi; büyük temel setle kullanılmalı, maliyeti hızla artar' },
   ];
   const METHOD = Object.fromEntries(METHODS.map((m) => [m.key, m]));
+  // Sürücüdeki level.CORRELATED ve CORR_GRADIENT ile aynı
+  const CORRELATED = ['mp2', 'ri-mp2', 'scs-mp2', 'ccsd', 'ccsd(t)'];
+  const CORR_GRADIENT = ['mp2', 'ccsd', 'ccsd(t)'];
 
   /* ---------- Fonksiyoneller ---------- */
   const ALL3 = ['none', 'd3zero', 'd3bj', 'd4'];
@@ -106,12 +114,25 @@
     { key: 'cc-pvqz', label: 'cc-pVQZ', group: 'Korelasyon tutarlı', desc: 'Çok büyük; küçük moleküller' },
     { key: 'aug-cc-pvdz', label: 'aug-cc-pVDZ', group: 'Korelasyon tutarlı', desc: 'Yayınık; zayıf etkileşimler, anyonlar' },
     { key: 'aug-cc-pvtz', label: 'aug-cc-pVTZ', group: 'Korelasyon tutarlı' },
+    { key: 'aug-cc-pvqz', label: 'aug-cc-pVQZ', group: 'Korelasyon tutarlı', desc: 'Çok büyük; zayıf etkileşimlerde başvuru' },
+    { key: 'cc-pv(d+d)z', label: 'cc-pV(D+d)Z', group: 'Korelasyon tutarlı', desc: 'Al–Ar için sıkı d fonksiyonu eklenmiş' },
+    { key: 'cc-pv(t+d)z', label: 'cc-pV(T+d)Z', group: 'Korelasyon tutarlı', desc: 'Al–Ar için sıkı d fonksiyonu eklenmiş' },
+    { key: 'cc-pv(q+d)z', label: 'cc-pV(Q+d)Z', group: 'Korelasyon tutarlı', desc: 'Al–Ar için sıkı d fonksiyonu eklenmiş; çok büyük' },
+    { key: 'aug-cc-pv(d+d)z', label: 'aug-cc-pV(D+d)Z', group: 'Korelasyon tutarlı', desc: 'Yayınık ve sıkı d fonksiyonlu' },
+    { key: 'aug-cc-pv(t+d)z', label: 'aug-cc-pV(T+d)Z', group: 'Korelasyon tutarlı', desc: 'Yayınık ve sıkı d fonksiyonlu' },
+    { key: 'aug-cc-pv(q+d)z', label: 'aug-cc-pV(Q+d)Z', group: 'Korelasyon tutarlı', desc: 'Yayınık ve sıkı d fonksiyonlu; çok büyük' },
+    { key: 'cc-pwcvdz', label: 'cc-pwCVDZ', group: 'Korelasyon tutarlı', desc: 'Çekirdek elektronlarının korelasyonu için (donmuş çekirdek kapalı)' },
+    { key: 'cc-pwcvtz', label: 'cc-pwCVTZ', group: 'Korelasyon tutarlı', desc: 'Çekirdek elektronlarının korelasyonu için; büyük' },
     { key: 'def2-svp', label: 'def2-SVP', group: 'def2 (bütün periyodik tablo)', desc: 'Hızlı ve güvenilir; iyileştirme için önerilir' },
     { key: 'def2-svpd', label: 'def2-SVPD', group: 'def2 (bütün periyodik tablo)', desc: 'Yayınık; uyarılmış durumlar, anyonlar' },
     { key: 'def2-tzvp', label: 'def2-TZVP', group: 'def2 (bütün periyodik tablo)', desc: 'Doğru enerjiler için önerilir' },
     { key: 'def2-tzvpp', label: 'def2-TZVPP', group: 'def2 (bütün periyodik tablo)' },
     { key: 'def2-tzvpd', label: 'def2-TZVPD', group: 'def2 (bütün periyodik tablo)' },
     { key: 'def2-qzvp', label: 'def2-QZVP', group: 'def2 (bütün periyodik tablo)', desc: 'Çok büyük; karşılaştırma hesapları' },
+    { key: 'x2c-svpall', label: 'x2c-SVPall', group: 'Göreli, bütün elektronlu', desc: 'X2C Hamiltonyeni için; H–Rn' },
+    { key: 'x2c-tzvpall', label: 'x2c-TZVPall', group: 'Göreli, bütün elektronlu', desc: 'X2C Hamiltonyeni için üçlü değerlik; H–Rn' },
+    { key: 'x2c-tzvppall', label: 'x2c-TZVPPall', group: 'Göreli, bütün elektronlu', desc: 'X2C, korelasyonlu yöntemler için ek kutuplanma' },
+    { key: 'x2c-qzvpall', label: 'x2c-QZVPall', group: 'Göreli, bütün elektronlu', desc: 'X2C, çok büyük' },
     { key: 'pcseg-1', label: 'pcseg-1', group: 'Kutuplanma tutarlı', desc: 'DFT için iyileştirilmiş' },
     { key: 'pcseg-2', label: 'pcseg-2', group: 'Kutuplanma tutarlı' },
     { key: 'pcsseg-1', label: 'pcSseg-1', group: 'Kutuplanma tutarlı', desc: 'NMR perdeleme hesapları için' },
@@ -171,6 +192,11 @@
     { key: 'nmr', label: 'NMR', desc: 'GIAO perdeleme tensörleri ve kimyasal kaymalar, J eşleşmeleri, tam kuantum spin çözümüyle NMR spektrumu; isteğe bağlı NICS, manyetik duygunluk ve dört kutup eşleşmesi; yalnız HF ve DFT', steps: ['nmr'], abOnly: true },
     { key: 'epr', label: 'EPR', desc: 'Radikallerde g tensörü ve aşırı ince yapı (A) tensörleri, çözelti ve toz EPR spektrumu; yalnız HF ve DFT', steps: ['epr'], abOnly: true },
     { key: 'conformers', label: 'Konformer araması', desc: 'Dönebilir bağlar ve halka biçimleri taranır; kuvvet alanı, GFN2 ve istenirse seçilen düzeyle elenip sıralanır. Boltzmann payları, çakıştırma ve topluluk ortalamalı IR, Raman, UV-Vis, ECD, NMR', steps: ['conformers'] },
+    { key: 'ipea', label: 'İyonlaşma ve elektron ilgisi', desc: 'EOM-CCSD ile dikey iyonlaşma enerjileri ve elektron ilgileri, tek delik ağırlıkları, fotoelektron spektrumu; ΔSCF ve orbital enerjisiyle karşılaştırma', steps: ['ipea'], needs: ['ccsd', 'ccsd(t)'] },
+    { key: 'casscf', label: 'CASSCF / NEVPT2', desc: 'Çok başvurulu dalga işlevi: bağ kopması, biradikaller, geçiş metalleri ve uyarılmış durumlar. Aktif uzay orbital listesinden, atomik orbital etiketinden ya da π sisteminden seçilir; durum ortalaması, NEVPT2 düzeltmesi ve iyileştirme', steps: ['casscf'], needs: ['hf', 'dft'] },
+    { key: 'composite', label: 'Bileşik enerji (CBS)', desc: 'Geometri ve frekans seçilen düzeyde, enerji CCSD(T) tam temel set sınırında; atomlaşma yoluyla oluşum entalpisi. Bilinen bileşik yöntemlerin (G4 vb.) aynısı değildir', steps: ['composite'], needs: ['hf', 'dft', 'mp2'] },
+    { key: 'bsse', label: 'Etkileşim enerjisi (BSSE)', desc: 'Parçalar arası etkileşim enerjisi; temel set çakışma hatası hayalet atomlarla (counterpoise) düzeltilir. İsteğe bağlı düzeltilmiş yüzeyde iyileştirme ve parça gevşemesi', steps: ['bsse'], needs: ['hf', 'dft', 'mp2', 'ri-mp2', 'scs-mp2', 'ccsd', 'ccsd(t)'] },
+    { key: 'bs', label: 'Kırık simetri (J)', desc: 'Antiferromanyetik eşleşmiş merkezler için kırık simetri çözümü ve Heisenberg eşleşme sabiti J; açık kabuklu tekli', steps: ['bs'], abOnly: true },
     { key: 'polar', label: 'Kutuplanabilirlik', desc: 'Statik ve dinamik kutuplanabilirlik (α), isteğe bağlı birinci ve ikinci hiperkutuplanabilirlik (β, γ); yalnız HF ve DFT', steps: ['polar'], abOnly: true },
     { key: 'stable', label: 'Kararlılık analizi', desc: 'SCF çözümünün iç ve dış (R → U) kararlılığını sınar; kararsızsa daha düşük enerjili çözüme geçer; yalnız HF ve DFT', steps: ['stable'], abOnly: true },
   ];
@@ -242,6 +268,22 @@
   const FREQ_SCALES = [
     { method: 'hf', basis: '6-31g(d)', freq: 0.8953, zpe: 0.9135, ref: 'Scott ve Radom 1996' },
     { method: 'dft', xc: 'b3lyp', basis: '6-31g(d)', freq: 0.9614, zpe: 0.9806, ref: 'Scott ve Radom 1996' },
+    // Kesharwani, Brauer, Martin, J. Phys. Chem. A 2015, 119, 1701: Tablo 3 (temel geçişler) ve Tablo 5 (sıfır nokta enerjisi)
+    ...[
+      ['mp2', [0.9468, 0.9697], [0.9575, 0.9784], [0.9543, 0.9760], [0.9545, 0.9764]],
+      ['b3lyp', [0.9671, 0.9912], [0.9671, 0.9896], [0.9657, 0.9883], [0.9665, 0.9891]],
+      ['pbe0', [0.9547, 0.9817], [0.9575, 0.9830], [0.9566, 0.9821], [0.9573, 0.9828]],
+      ['m06-2x', [0.9490, 0.9762], [0.9505, 0.9754], [0.9499, 0.9748], [0.9503, 0.9753]],
+      ['m06', [0.9621, 0.9916], [0.9610, 0.9876], [0.9589, 0.9860], [0.9589, 0.9856]],
+      ['wb97x-d', [0.9524, 0.9788], [0.9546, 0.9791], [0.9533, 0.9779], [0.9542, 0.9788]],
+      ['b97-1', [0.9651, 0.9903], [0.9661, 0.9900], [0.9651, 0.9890], [0.9657, 0.9896]],
+      ['tpss', [0.9811, 1.0019], [0.9815, 1.0020], [0.9810, 1.0013], [0.9814, 1.0015]],
+      ['m06-l', [0.9588, 0.9858], [0.9595, 0.9824], [0.9580, 0.9817], [0.9575, 0.9813]],
+      ['bp86', [0.9956, 1.0207], [0.9953, 1.0192], [0.9941, 1.0181], [0.9951, 1.0191]],
+      ['pbe', [0.9920, 1.0179], [0.9923, 1.0171], [0.9912, 1.0160], [0.9922, 1.0171]],
+    ].flatMap(([k, ...v]) => ['def2-svp', 'def2-tzvp', 'def2-tzvpp', 'def2-qzvp'].map((basis, i) => ({
+      ...(k === 'mp2' ? { method: k } : { method: 'dft', xc: k }), basis, freq: v[i][0], zpe: v[i][1], ref: 'Kesharwani ve ark. 2015',
+    }))),
   ];
   /** Düzeye uygun yayımlanmış ölçek çarpanı (dispersiyon titreşimleri belirgin değiştirmediğinden yok sayılır). */
   function freqScaleFor(model) {
@@ -250,15 +292,15 @@
   }
 
   /* ---------- Çözücü modelleri ----------
-   * families: kurulum ailesi (ab: HF/DFT, tb: GFN1/GFN2, ff: GFN-FF, nddo: PM7 vb.). list: çözücü listesinin
+   * families: kurulum ailesi (ab: HF/DFT, corr: korelasyonlu, tb: GFN1/GFN2, ff: GFN-FF, nddo: PM7 vb.). list: çözücü listesinin
    * süzgeci (alpb/gbsa yalnız parametreli çözücüler; db: SMD veritabanının tamamı). customEps: ε elle girilebilir.
    * Sürücüdeki molview_qm/solvent.py ile aynı kurallar. */
   const SOLVENT_MODELS = [
-    { key: 'none', label: 'Yok (gaz fazı)', families: ['ab', 'tb', 'ff', 'nddo'] },
-    { key: 'smd', label: 'SMD', families: ['ab'], list: 'db', desc: 'Çözme serbest enerjisi için önerilir: elektrostatik + boşluk, dağılım ve yapı terimleri' },
-    { key: 'pcm', label: 'IEF-PCM', families: ['ab'], list: 'db', customEps: true, desc: 'Kutuplanabilir sürekli ortam; yalnız elektrostatik katkı' },
-    { key: 'cpcm', label: 'C-PCM', families: ['ab'], list: 'db', customEps: true, desc: 'İletken benzeri sürekli ortam; yalnız elektrostatik katkı' },
-    { key: 'ddcosmo', label: 'ddCOSMO', families: ['ab'], list: 'db', customEps: true, desc: 'Ayrıştırılmış COSMO; büyük moleküllerde hızlı' },
+    { key: 'none', label: 'Yok (gaz fazı)', families: ['ab', 'corr', 'tb', 'ff', 'nddo'] },
+    { key: 'smd', label: 'SMD', families: ['ab', 'corr'], list: 'db', desc: 'Çözme serbest enerjisi için önerilir: elektrostatik + boşluk, dağılım ve yapı terimleri' },
+    { key: 'pcm', label: 'IEF-PCM', families: ['ab', 'corr'], list: 'db', customEps: true, desc: 'Kutuplanabilir sürekli ortam; yalnız elektrostatik katkı' },
+    { key: 'cpcm', label: 'C-PCM', families: ['ab', 'corr'], list: 'db', customEps: true, desc: 'İletken benzeri sürekli ortam; yalnız elektrostatik katkı' },
+    { key: 'ddcosmo', label: 'ddCOSMO', families: ['ab', 'corr'], list: 'db', customEps: true, desc: 'Ayrıştırılmış COSMO; büyük moleküllerde hızlı' },
     { key: 'alpb', label: 'ALPB', families: ['tb', 'ff'], list: 'alpb', desc: 'Sıkı bağlanma yöntemleri için doğrusallaştırılmış Poisson–Boltzmann (önerilir)' },
     { key: 'gbsa', label: 'GBSA', families: ['tb', 'ff'], list: 'gbsa', desc: 'Genelleştirilmiş Born + yüzey alanı' },
     { key: 'cosmo', label: 'COSMO', families: ['nddo'], list: 'db', customEps: true, desc: 'Yarı-ampirik yöntemlerde iletken benzeri ortam (yalnız ε kullanılır)' },
@@ -308,12 +350,15 @@
     { id: 'epr-rad', name: 'EPR spektrumu', desc: 'B3LYP/IGLO-III · g ve A tensörleri', builtin: true, setup: { jobType: 'epr', method: 'dft', xc: 'b3lyp', disp: 'none', basis: 'iglo-iii', eprG: true, eprA: true } },
     { id: 'conf-gfn2', name: 'Konformer araması', desc: 'GFN2 · kuvvet alanı ön elemesi, Boltzmann payları', builtin: true, setup: { jobType: 'conformers', method: 'gfn2' } },
     { id: 'conf-dft', name: 'Konformerler (DFT)', desc: 'GFN2 taraması, B3LYP-D3(BJ)/def2-SVP sıralaması, serbest enerji', builtin: true, setup: { jobType: 'conformers', method: 'dft', xc: 'b3lyp', disp: 'd3bj', basis: 'def2-svp', cfRefine: 'opt', cfTop: 10, cfWeights: 'G' } },
+    { id: 'ccsdt-sp', name: 'Başvuru tek nokta', desc: 'CCSD(T)/cc-pVTZ', builtin: true, setup: { jobType: 'sp', method: 'ccsd(t)', basis: 'cc-pvtz' } },
+    { id: 'cbs-comp', name: 'Bileşik enerji (CBS)', desc: 'CCSD(T)/CBS // B3LYP-D3(BJ)/def2-TZVP · oluşum entalpisi', builtin: true, setup: { jobType: 'composite', method: 'dft', xc: 'b3lyp', disp: 'd3bj', basis: 'def2-tzvp', convergence: 'tight', cbsScheme: 'dt', freqScale: 0.9671, zpeScale: 0.9896 } },
+    { id: 'bsse-mp2', name: 'Etkileşim enerjisi', desc: 'RI-MP2/aug-cc-pVTZ · BSSE düzeltmeli', builtin: true, setup: { jobType: 'bsse', method: 'ri-mp2', basis: 'aug-cc-pvtz', df: true } },
     { id: 'large-ff', name: 'Büyük yapı ön temizliği', desc: 'GFN-FF · binlerce atom', builtin: true, setup: { jobType: 'opt', method: 'gfnff', convergence: 'loose' } },
   ];
 
   M3D.CalcData = {
     SYMBOLS, Z, COVER, LANTH,
-    METHODS, METHOD, FUNCTIONALS, FUNCTIONAL, RUNGS, BUILTIN_NOTE, DISPERSION, DISP_LABEL,
+    METHODS, METHOD, CORRELATED, CORR_GRADIENT, FUNCTIONALS, FUNCTIONAL, RUNGS, BUILTIN_NOTE, DISPERSION, DISP_LABEL,
     BASES, BASIS, basisMissing, basisFunctions, basisHasEcp, methodMissing,
     JOB_TYPES, JOB, PROPERTIES, PROPERTY, DEFAULT_PROPERTIES, CUBE_GRIDS, OPT_CONV, OPT_CRITERIA, SCF_CONV, REFERENCES, GUESSES, ERRORS, TEMPLATES,
     HESSIANS, FREQ_SCALES, freqScaleFor, SOLVENT_MODELS, SOLVENT_MODEL, solventsFor,

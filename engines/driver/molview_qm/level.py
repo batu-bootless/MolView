@@ -9,10 +9,15 @@ FORCEFIELD = {'gfnff'}
 TIGHT_BINDING = {'gfn2', 'gfn1'}
 NDDO = {'pm7', 'pm6', 'pm6-d3h4', 'am1', 'pm3', 'rm1'}
 AB_INITIO = {'hf', 'dft'}
-ALL = FORCEFIELD | TIGHT_BINDING | NDDO | AB_INITIO
+# Hartree–Fock üstüne korelasyon enerjisi ekleyen yöntemler (referans: RHF ya da UHF)
+CORRELATED = {'mp2', 'ri-mp2', 'scs-mp2', 'ccsd', 'ccsd(t)'}
+BASIS_SET = AB_INITIO | CORRELATED      # temel set kullananlar
+CORR_GRADIENT = {'mp2', 'ccsd', 'ccsd(t)'}  # analitik gradyanı olanlar
+ALL = FORCEFIELD | TIGHT_BINDING | NDDO | BASIS_SET
 
 DISPERSION = {'none', 'd3zero', 'd3bj', 'd4'}
 REFERENCE = {'auto', 'r', 'u', 'ro'}
+RELATIVISTIC = {'none', 'x2c'}
 GUESS = {'auto', 'minao', 'atom', 'huckel', 'mix', 'read'}
 
 # SCF yakınsama eşikleri (enerji, Eh); yoğunluk eşiği pyscf'teki gibi karekökü
@@ -24,6 +29,7 @@ OPT_CONV = {'loose': 'GAU_LOOSE', 'normal': 'GAU', 'tight': 'GAU_TIGHT', 'veryti
 METHOD_LABEL = {
     'gfnff': 'GFN-FF', 'gfn2': 'GFN2', 'gfn1': 'GFN1', 'pm7': 'PM7', 'pm6': 'PM6', 'pm6-d3h4': 'PM6-D3H4',
     'am1': 'AM1', 'pm3': 'PM3', 'rm1': 'RM1', 'hf': 'HF',
+    'mp2': 'MP2', 'ri-mp2': 'RI-MP2', 'scs-mp2': 'SCS-MP2', 'ccsd': 'CCSD', 'ccsd(t)': 'CCSD(T)',
 }
 DISP_LABEL = {'d3zero': 'D3(0)', 'd3bj': 'D3(BJ)', 'd4': 'D4'}
 
@@ -76,7 +82,7 @@ def normalize(level):
     if m not in ALL:
         raise QMError('E_UNSUP', f'Bilinmeyen yöntem: {m or "boş"}')
     out = {'method': m}
-    if m in AB_INITIO:
+    if m in BASIS_SET:
         basis = str(level.get('basis') or '').strip()
         if not basis:
             raise QMError('E_INPUT', 'Temel set seçilmedi')
@@ -94,13 +100,34 @@ def normalize(level):
             if disp not in f['disp']:
                 raise QMError('E_INPUT', f'{f["label"]} için {DISP_LABEL.get(disp, disp)} parametresi yok',
                               hint='Dispersiyon seçeneğini değiştirin')
-        elif disp == 'd4':
-            pass  # HF için D3 ve D4 parametreleri var
+        elif m in CORRELATED and disp != 'none':
+            raise QMError('E_INPUT', f'{METHOD_LABEL[m]} korelasyonu dispersiyonu zaten içerir; ayrıca düzeltme eklenmez',
+                          hint='Dispersiyonu "Yok" yapın')
         out['disp'] = disp
         ref = str(level.get('ref') or 'auto').lower()
         if ref not in REFERENCE:
             raise QMError('E_INPUT', f'Bilinmeyen referans: {ref}')
+        if m in CORRELATED and ref == 'ro':
+            raise QMError('E_UNSUP', f'{METHOD_LABEL[m]} RO referansta sunulmuyor', hint='Referansı kendiliğinden (auto) ya da U seçin')
         out['ref'] = ref
+        if m in CORRELATED:
+            fc = level.get('fc', 'auto')
+            if fc in (None, '', True, 'auto'):
+                fc = 'auto'
+            elif fc is False:
+                fc = 0
+            else:
+                try:
+                    fc = int(fc)
+                except (TypeError, ValueError) as e:
+                    raise QMError('E_INPUT', 'Donmuş çekirdek orbital sayısı geçersiz') from e
+                if fc < 0:
+                    raise QMError('E_INPUT', 'Donmuş çekirdek orbital sayısı geçersiz')
+            out['fc'] = fc
+        rel = str(level.get('rel') or 'none').lower()
+        if rel not in RELATIVISTIC:
+            raise QMError('E_INPUT', f'Bilinmeyen göreli Hamiltonyen: {rel}')
+        out['rel'] = rel
         out['df'] = bool(level.get('df', m == 'dft'))
         out['grid'] = int(level.get('grid', 3))
         if not 0 <= out['grid'] <= 9:
@@ -123,6 +150,11 @@ def normalize(level):
             'retry': bool(scf.get('retry', True)),  # yakınsamazsa seviye kaydırma + ikinci derece ile bir kez daha
         }
         out['ecp'] = level.get('ecp')  # None: temel setle gelen ECP (def2, LANL2DZ…)
+        text = level.get('basis_text')
+        if text not in (None, ''):
+            if not isinstance(text, str) or len(text) > 400000:
+                raise QMError('E_INPUT', 'Kullanıcı temel set metni geçersiz ya da çok uzun')
+            out['basis_text'] = text
     return out
 
 
@@ -138,11 +170,15 @@ def label(level):
     d = level.get('disp')
     if d and d != 'none':
         name += '-' + DISP_LABEL.get(d, d)
-    if m in AB_INITIO:
+    if m in BASIS_SET:
         ref = level.get('ref')
         if ref in ('u', 'ro'):
             name = ref.upper() + name
         name += '/' + basis_label(level.get('basis', ''))
+        if level.get('basis_text'):
+            name += ' (+özel)'
+        if level.get('rel') == 'x2c':
+            name += ' · X2C'
     return name
 
 
@@ -162,6 +198,8 @@ def basis_label(b):
     if 'cc-pv' in low and low.split('cc-pv', 1)[0] in ('', 'aug-', 'jun-', 'may-'):
         pre, rest = low.split('cc-pv', 1)
         return pre + 'cc-pV' + rest.upper()
+    if low.startswith('x2c-'):
+        return 'x2c-' + b[4:].replace('all', '').replace('ALL', '').upper() + 'all'
     if low.startswith('pcsseg-'):
         return 'pcSseg-' + b[7:]
     return b

@@ -48,10 +48,16 @@ class Context:
         return p
 
 
+def set_threads(n):
+    """İş parçacıkları yalnız hesap motorunun havuzunda (OpenMP). Matris kitaplığı kendi havuzunu da açarsa iki havuz
+    birbirini meşgul bekler ve hesap 5-20 kat yavaşlar (4 çekirdekte ölçüldü: B3LYP, CCSD, GFN2). numpy yüklenmeden çağrılır."""
+    os.environ['OMP_NUM_THREADS'] = str(n)
+    for k in ('OPENBLAS_NUM_THREADS', 'MKL_NUM_THREADS', 'VECLIB_MAXIMUM_THREADS'):
+        os.environ[k] = '1'
+
+
 def _apply_resources(ctx):
-    t = str(ctx.threads)
-    for k in ('OMP_NUM_THREADS', 'OPENBLAS_NUM_THREADS', 'MKL_NUM_THREADS'):
-        os.environ[k] = t
+    set_threads(ctx.threads)
     os.environ['PYSCF_MAX_MEMORY'] = str(ctx.mem_mb)
     os.environ.setdefault('PYSCF_TMPDIR', ctx.workdir)
     try:

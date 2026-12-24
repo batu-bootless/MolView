@@ -75,6 +75,17 @@ class Magnetic:
         self._mo10 = None
         self._dm10 = None
         self._somf = None
+        self._fast = None
+
+    def _responder(self):
+        """Hızlı yanıt çözücüsü; kapsam dışındaki hesaplarda (ör. yoğunluk uydurmasız HF) None."""
+        if self._fast is None:
+            from ..fast import cphf, mag
+            try:
+                self._fast = (mag.Responder(self.mf),)
+            except cphf.Unsupported:
+                self._fast = (None,)
+        return self._fast[0]
 
     # ---- yoğunluklar
     def dms(self):
@@ -89,6 +100,9 @@ class Magnetic:
 
     def _solve(self, h1, s1):
         """Birinci mertebe orbitaller (sanal bölüm). h1, s1: AO matrisleri; h1 spin başına [ns][x, nao, nao]."""
+        fast = self._responder()
+        if fast is not None:
+            return fast.imaginary(h1, s1)
         ns = len(self.c)
         nset = np.asarray(h1[0]).shape[0]
         orbo = [c[:, o > 0] for c, o in zip(self.c, self.occ)]
@@ -136,7 +150,19 @@ class Magnetic:
     # ---- manyetik alan uyarısı (GIAO)
     def h10(self):
         """∂F/∂B'nin sanal bölümü (GIAO), spin başına; çözücü tepkime alanı dahil."""
-        mf, mol = self.mf, self.mol
+        if self._responder() is not None:
+            from ..fast import mag
+            h = mag.fock_giao(self.mf)
+        else:
+            h = self._library_h10()
+        extra = self._solvent_h10()
+        if extra is not None:
+            h = [x + extra for x in h]
+        s1 = -self.mol.intor_asymmetric('int1e_igovlp', 3)
+        return h, s1
+
+    def _library_h10(self):
+        mf = self.mf
         if self.unrestricted:
             if self.dft:
                 from pyscf.prop.nmr import uks as mod
@@ -150,12 +176,7 @@ class Magnetic:
         obj.verbose = 0
         obj.chkfile = None
         h = obj.get_fock(mf.make_rdm1())
-        h = [np.array(h[0]), np.array(h[1])] if self.unrestricted else [np.array(h)]
-        extra = self._solvent_h10()
-        if extra is not None:
-            h = [x + extra for x in h]
-        s1 = -mol.intor_asymmetric('int1e_igovlp', 3)
-        return h, s1
+        return [np.array(h[0]), np.array(h[1])] if self.unrestricted else [np.array(h)]
 
     def _solvent_h10(self):
         """PCM yüzey yüklerinin potansiyelinin GIAO türevi: V = −Σ q_k (μν|k), Im⟨μg|V|ν⟩ = −Σ c_k (ig μν|k)."""
@@ -247,6 +268,10 @@ class Magnetic:
         """İndirgenmiş eşleşme tensörleri K (au, α⁴ dahil) çiftler için: dict(fc, sd, pso, dso)."""
         if self.unrestricted:
             raise QMError('E_UNSUP', 'J eşleşmeleri yalnız kapalı kabukta hesaplanır')
+        fast = self._responder()
+        if fast is not None:
+            from ..fast import mag
+            return mag.couplings(fast, [tuple(p) for p in pairs], spin_dipole, fc_only)
         from pyscf.prop.ssc import rhf as mod
         obj = mod.SpinSpinCoupling(self.mf)
         obj.verbose = 0

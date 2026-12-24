@@ -11,6 +11,7 @@ import re
 
 from . import progress
 from .errors import QMError
+from .job import set_threads
 
 NAME_RE = re.compile(r'^[\w.-]{1,80}$')
 
@@ -33,8 +34,7 @@ def run_aux(req_path):
 
     res = req.get('resources') or {}
     threads = str(max(1, int(res.get('threads') or 1)))
-    for k in ('OMP_NUM_THREADS', 'OPENBLAS_NUM_THREADS', 'MKL_NUM_THREADS'):
-        os.environ[k] = threads
+    set_threads(threads)
     os.environ['PYSCF_MAX_MEMORY'] = str(max(500, int(res.get('memMB') or 2000)))
     kind = req.get('kind')
     if kind != 'cubes':

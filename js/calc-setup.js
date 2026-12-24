@@ -17,6 +17,7 @@
  *   raman, freqScale, zpeScale (null → freqScale), symmetryNumber (null → kendiliğinden), hessian
  *   isotopes                   "2:2, H:2" biçiminde izotop seçimi (atom no ya da element : kütle numarası)
  *   constraints, scan*, ts*, neb*, irc*, md*   tepkime yolları ve dinamik (CalcPaths.defaults)
+ *   corrFc, rel, basisText, cas*, frags, …     yüksek doğruluk (CalcCorr.defaults)
  */
 (function (root) {
   'use strict';
@@ -27,10 +28,14 @@
   const X = () => M3D.CalcExcited || (typeof require === 'function' ? require('./calc-excited.js') : null);
   const MG = () => M3D.CalcMagnetic || (typeof require === 'function' ? require('./calc-magnetic.js') : null);
   const CF = () => M3D.CalcConformers || (typeof require === 'function' ? require('./calc-conformers.js') : null);
+  const CR = () => M3D.CalcCorr || (typeof require === 'function' ? require('./calc-corr.js') : null);
   const SOLV = () => M3D.SOLVENTS || (typeof require === 'function' ? require('./data/solvents.js') : null);
 
   const AB = new Set(['hf', 'dft']);
   const isAb = (m) => AB.has(m);
+  /** Temel set kullanan yöntem (HF, DFT ve korelasyonlu yöntemler). */
+  const usesBasis = (m) => CR().usesBasis(m);
+  const isCorr = (m) => CR().isCorr(m);
   const family = (m) => (D().METHOD[m] ? D().METHOD[m].family : null);
 
   const NBF_WARN = 600;
@@ -44,6 +49,8 @@
   const jobSteps = (jobType) => ((D().JOB[jobType] || {}).steps || [jobType]);
   const hasFreq = (jobType) => jobSteps(jobType).includes('freq');
   const hasOpt = (jobType) => jobSteps(jobType).includes('opt');
+  /** Termokimya ayarlarını (sıcaklık, ölçek, simetri sayısı) kullanan işler. */
+  const hasThermo = (jobType) => hasFreq(jobType) || jobType === 'composite';
   /** Yöntemin çözücü modeli ailesi (CalcData.SOLVENT_MODELS families). */
   const solventFamily = (method) => (isAb(method) ? 'ab' : family(method));
 
@@ -66,6 +73,7 @@
       ...X().defaults(),
       ...MG().defaults(),
       ...CF().defaults(),
+      ...CR().defaults(),
     };
   }
 
@@ -178,10 +186,12 @@
     if (m.method === 'dft') name = (d.FUNCTIONAL[m.xc] || { label: String(m.xc || '').toUpperCase() }).label;
     else if (m.method === 'hf') name = 'HF';
     else name = (d.METHOD[m.method] || { label: String(m.method || '').toUpperCase() }).label;
-    if (isAb(m.method)) {
-      if (m.disp && m.disp !== 'none') name += '-' + (d.DISP_LABEL[m.disp] || m.disp);
+    if (usesBasis(m.method)) {
+      if (isAb(m.method) && m.disp && m.disp !== 'none') name += '-' + (d.DISP_LABEL[m.disp] || m.disp);
       if (m.ref === 'u' || m.ref === 'ro') name = m.ref.toUpperCase() + name;
       name += '/' + basisLabel(m.basis);
+      if (String(m.basisText || '').trim()) name += ' (+özel)';
+      if (m.rel === 'x2c') name += ' · X2C';
     }
     return name;
   }
@@ -246,14 +256,10 @@
     }
 
     // Element kapsamı
-    if (isAb(model.method)) {
+    const info = usesBasis(model.method) && model.basis ? CR().basisInfo(model, syms) : null;
+    if (usesBasis(model.method)) {
       if (!model.basis) errors.push({ code: 'E_INPUT', msg: 'Temel set seçilmedi' });
-      else {
-        const miss = d.basisMissing(String(model.basis).toLowerCase(), syms);
-        if (miss.length) {
-          errors.push({ code: 'E_BASIS', msg: `${basisLabel(model.basis)} şu elementleri içermiyor: ${miss.join(', ')}`, fix: { basis: 'def2-svp' } });
-        }
-      }
+      else if (info.missing.length) errors.push({ code: 'E_BASIS', msg: `${basisLabel(model.basis)} şu elementleri içermiyor: ${info.missing.join(', ')}`, fix: { basis: 'def2-svp' } });
     } else {
       const miss = d.methodMissing(model.method, syms);
       if (miss.length) {
@@ -271,8 +277,8 @@
     if (meth.maxAtoms && natoms > meth.maxAtoms) {
       errors.push({ code: 'E_UNSUP', msg: `${meth.label} en çok ${meth.maxAtoms.toLocaleString('tr-TR')} atomlu yapılar için; bu yapıda ${natoms.toLocaleString('tr-TR')} atom var`, fix: { method: 'gfnff' } });
     }
-    if (isAb(model.method) && model.basis) {
-      const nbf = d.basisFunctions(String(model.basis).toLowerCase(), syms);
+    if (info) {
+      const nbf = info.nbf;
       res.nbf = nbf;
       if (nbf != null && nbf > NBF_MAX) {
         errors.push({ code: 'E_UNSUP', msg: `Temel fonksiyon sayısı ${nbf} — bu bilgisayarda en çok ${NBF_MAX}. Daha küçük bir temel set ya da yarı-ampirik yöntem seçin.`, fix: { method: 'gfn2' } });
@@ -280,7 +286,7 @@
         warnings.push({ code: 'W_SIZE', msg: `${nbf} temel fonksiyon: hesap uzun sürebilir ve çok bellek kullanabilir` });
       }
       if (natoms > AB_ATOMS_WARN) warnings.push({ code: 'W_SIZE', msg: `${natoms} atomlu yapılarda önce GFN2 ile ön iyileştirme önerilir` });
-      if (d.basisHasEcp(String(model.basis).toLowerCase(), syms)) {
+      if (info.ecp && model.rel !== 'x2c') {
         warnings.push({ code: 'W_ECP', msg: 'Ağır elementlerde iç kabuk elektronları yerine etkin çekirdek potansiyeli kullanılır' });
       }
     }
@@ -299,7 +305,7 @@
         errors.push({ code: 'E_INPUT', msg: `${f ? f.label : xc} için ${d.DISP_LABEL[model.disp] || model.disp} parametresi yok`, fix: { disp: ok.includes('d3bj') ? 'd3bj' : ok[0] } });
       }
     }
-    if (isAb(model.method)) {
+    if (usesBasis(model.method)) {
       if (model.ref === 'r' && res.shell === 'open') {
         errors.push({ code: 'E_MULT', msg: 'Açık kabukta kısıtlı (R) referans kullanılamaz; kısıtsız (U) ya da kısıtlı açık kabuk (RO) seçin', fix: { ref: 'u' } });
       }
@@ -316,7 +322,7 @@
           : { code: 'E_INPUT', msg: 'Tek atomun geometrisi iyileştirilemez; tek nokta enerji seçin', fix: { jobType: 'sp' } });
       }
     }
-    if (hasFreq(model.jobType)) validateFreq(model, { errors, warnings, natoms, syms, nbf: res.nbf });
+    if (hasThermo(model.jobType)) validateFreq(model, { errors, warnings, natoms, syms, nbf: res.nbf });
     validateElec(model, { errors, warnings, natoms, nbf: res.nbf, shell: res.shell });
     validateSolvent(model, { errors, warnings });
 
@@ -325,6 +331,9 @@
       errors.push(...pv.errors);
       warnings.push(...pv.warnings);
     }
+    const cv = CR().validate(model, mol, res.nbf);
+    errors.push(...cv.errors);
+    warnings.push(...cv.warnings);
 
     // Çakışan atomlar (büyük yapılarda ızgara ile)
     const clash = findClash(atoms);
@@ -436,11 +445,11 @@
   }
 
   /* ---------- Maliyet tahmini ----------
-   * Ölçümler (2026-12-12, 4 iş parçacığı; süreç açılışı ~0,5–1 sn):
-   *   benzen (12 atom, def2-SVP 114 temel fonksiyon): B3LYP-D3(BJ) SP 12,4 sn · HF SP 1,6 sn · GFN2 SP 1,1 sn ·
-   *     GFN2 iyileştirme 1,8 sn · GFN-FF iyileştirme 2,0 sn · PM7 iyileştirme 1,9 sn
-   *   su (def2-SVP 24 temel fonksiyon): B3LYP-D3(BJ) SP 2,9 sn, iyileştirme 10,1 sn (4 döngü) · HF SP 0,7 sn,
-   *     iyileştirme 0,8 sn · GFN2 SP 0,5 sn, iyileştirme 0,6 sn
+   * Ölçümler (2026-12-23, 4 iş parçacığı; süreç açılışı ~0,5–1 sn):
+   *   benzen (12 atom, def2-SVP 114 temel fonksiyon): B3LYP-D3(BJ) SP 2,9 sn, iyileştirme 16,4 sn · HF SP 1,6 sn ·
+   *     GFN2 SP 0,9 sn, iyileştirme 1,1 sn · PM7 iyileştirme 2,3 sn; def2-TZVP (222): B3LYP 7,1 sn · HF 8,2 sn
+   *   kafein (24 atom, def2-SVP 246 temel fonksiyon): B3LYP-D3(BJ) SP 21,9 sn
+   *   su (def2-SVP 24 temel fonksiyon): B3LYP-D3(BJ) SP 1,1 sn, iyileştirme 1,7 sn, frekans 2,1 sn · HF SP 0,9 sn
    * Model: SP = sabit + t0·(boyut/n0)^p; iyileştirme döngüsü = döngü sabiti + 0,95·ölçeklenen kısım
    * (DFT'de ızgara üzerinde gradyanın sabit maliyeti büyüktür).
    */
@@ -449,8 +458,9 @@
     ff: { fixed: 0.05, t0: 0.02, n0: 12, p: 1.3, cyc: 0.01 },
     tb: { fixed: 0.05, t0: 0.08, n0: 12, p: 2.2, cyc: 0.01 },
     nddo: { fixed: 0.05, t0: 0.08, n0: 12, p: 2.4, cyc: 0.01 },
-    hf: { fixed: 0.1, t0: 0.5, n0: 114, p: 3.0, cyc: 0.03 },
-    dft: { fixed: 2.2, t0: 10.2, n0: 114, p: 2.7, cyc: 1.2 },
+    hf: { fixed: 0.1, t0: 0.6, n0: 114, p: 3.4, cyc: 0.03 },
+    dft: { fixed: 0.3, t0: 1.9, n0: 114, p: 2.7, cyc: 0.15 },
+    corr: { fixed: 0.1, t0: 0.5, n0: 114, p: 3.0, cyc: 0.03 }, // HF kısmı; korelasyon CalcCorr.corrSeconds
   };
 
   /** Yoğunluk uydurma: null → kendiliğinden (DFT'de açık, HF'de kapalı; sürücünün varsayılanı). */
@@ -486,8 +496,8 @@
     const c = CAL[k];
     let size;
     let nbf = null;
-    if (isAb(model.method)) {
-      nbf = d.basisFunctions(String(model.basis || '').toLowerCase(), syms);
+    if (usesBasis(model.method)) {
+      nbf = CR().basisInfo(model, syms).nbf;
       if (nbf == null) return null;
       size = nbf;
     } else {
@@ -495,7 +505,7 @@
     }
     let scaled = c.t0 * Math.pow(size / c.n0, c.p);
     // Paralel ölçeklenme: ab initio iyi, yarı-ampirik zayıf
-    scaled *= Math.pow(4 / threads, isAb(model.method) ? 0.8 : 0.4);
+    scaled *= Math.pow(4 / threads, usesBasis(model.method) ? 0.8 : 0.4);
     if (model.method === 'dft' && d.FUNCTIONAL[model.xc]) {
       const rung = d.FUNCTIONAL[model.xc].rung;
       if (rung === 'meta-GGA') scaled *= 1.3;
@@ -504,22 +514,35 @@
       if (/-v$/.test(model.xc)) scaled *= 1.3; // VV10
     }
     if (model.method === 'dft' && !useDf(model)) scaled *= 1.6;
-    if (isAb(model.method) && model.ref !== 'r' && (Number(model.mult) > 1 || model.ref === 'u')) scaled *= 1.8;
-    let total = c.fixed + scaled * (model.forces && model.jobType === 'sp' ? 1.35 : 1);
+    const open = Number(model.mult) > 1 || model.ref === 'u';
+    if (usesBasis(model.method) && model.ref !== 'r' && open) scaled *= 1.8;
+    const hfScaled = scaled;
+    let grad = scaled; // enerji + gradyan (bir geometri)
+    if (isCorr(model.method)) {
+      const e = CR().corrSeconds(model.method, nbf, { threads, open });
+      grad = hfScaled + e * CR().COST[model.method].grad;
+      scaled = hfScaled + e;
+    }
+    let total = c.fixed + (model.forces && model.jobType === 'sp' ? (isCorr(model.method) ? grad : scaled * 1.35) : scaled);
     let cycles = null;
     if (hasOpt(model.jobType)) {
       cycles = optCycles(atoms.length, model.maxcycles);
       if (model.jobType === 'optfreq' && (model.convergence === 'tight' || model.convergence === 'verytight')) cycles = Math.min(Number(model.maxcycles) || 200, cycles + 3);
       // İlk döngü tam SCF + gradyan; sonrakiler önceki yoğunluktan başlar
-      total = c.fixed + scaled * 1.35 + (cycles - 1) * (c.cyc + 0.95 * scaled);
+      total = isCorr(model.method) ? c.fixed + cycles * (c.cyc + grad) : c.fixed + scaled * 1.35 + (cycles - 1) * (c.cyc + 0.95 * scaled);
     }
-    if (hasFreq(model.jobType)) total += freqCost(model, atoms.length, c, scaled);
-    total += P().cost(model, atoms.length, { grad: c.cyc + 1.0 * scaled, hess: freqCost({ ...model, raman: false }, atoms.length, c, scaled), sp: c.cyc + scaled });
+    if (hasFreq(model.jobType)) total += freqCost(model, atoms.length, c, grad);
+    total += P().cost(model, atoms.length, { grad: c.cyc + 1.0 * grad, hess: freqCost({ ...model, raman: false }, atoms.length, c, grad), sp: c.cyc + scaled });
     total += X().cost(model, atoms.length, { grad: c.cyc + 1.0 * scaled, sp: c.cyc + scaled });
     total += MG().cost(model, atoms.length, { sp: c.cyc + scaled }, { atoms });
     total += CF().cost(model, atoms.length, { grad: c.cyc + 1.0 * scaled, sp: c.cyc + scaled, hess: model.jobType === 'conformers' ? freqCost({ ...model, raman: false }, atoms.length, c, scaled) : 0 }, { atoms }, threads);
+    if (CR().JOBS.includes(model.jobType)) {
+      const hess = model.jobType === 'composite' ? freqCost({ ...model, raman: false }, atoms.length, c, grad) : 0;
+      const hf = (n) => 0.1 + CAL.hf.t0 * Math.pow(n / CAL.hf.n0, CAL.hf.p) * Math.pow(4 / threads, 0.8);
+      total += CR().cost(model, atoms.length, { sp: c.cyc + scaled, grad: c.cyc + grad, hess, hf }, { atoms }, threads, nbf);
+    }
     const sv = solventOf(model);
-    if (sv) total *= isAb(model.method) ? (sv.model === 'smd' ? 1.3 : 1.2) : 1.1;
+    if (sv) total *= usesBasis(model.method) ? (sv.model === 'smd' ? 1.3 : 1.2) : 1.1;
     // Bu bilgisayardaki geçmiş hesaplardan ölçek (açılış süresi hariç bütün hesap kısmına)
     const scale = res.scale && Number.isFinite(res.scale[k]) ? res.scale[k] : 1;
     total *= scale;
@@ -528,9 +551,10 @@
     let memMB;
     let outOfCore = false;
     const limit = Number(res.memMB) || 0;
-    if (isAb(model.method)) {
+    if (usesBasis(model.method)) {
       memMB = 300 + (nbf * nbf * 8 * 60) / 1e6;
       if (useDf(model)) memMB += (3 * nbf * nbf * nbf * 8) / 1e6; // yoğunluk uydurma 3 indisli tensörü
+      memMB += CR().memMB(model, nbf, { atoms });
       if (limit && memMB > limit) { outOfCore = true; memMB = limit; }
     } else {
       const n = atoms.length;
@@ -558,7 +582,7 @@
   function freqCost(model, natoms, c, scaled) {
     let t;
     if (numericHessian(model)) t = 6 * natoms * (c.cyc + 1.0 * scaled) + c.fixed;
-    else t = c.fixed + 20 * scaled;
+    else t = c.fixed + (6 + 3.6 * natoms) * scaled; // ölçüm: benzen B3LYP/def2-SVP 98 sn, su 2,1 sn; etilen 6 atom ≈ 7 sn
     if (model.raman && isAb(model.method)) t += 6 * natoms * scaled * 0.6 + 6 * scaled;
     return t;
   }
@@ -599,12 +623,12 @@
 
   /* ---------- İş tanımı ---------- */
   function levelOf(model) {
-    if (!isAb(model.method)) return { method: model.method };
+    if (!usesBasis(model.method)) return { method: model.method };
     const s = model.scf || {};
     const lv = {
       method: model.method,
       basis: String(model.basis).toLowerCase(),
-      disp: model.disp || 'none',
+      disp: isCorr(model.method) ? 'none' : model.disp || 'none',
       ref: model.ref || 'auto',
       df: useDf(model),
       grid: clampInt(model.grid, 0, 9, 3),
@@ -618,7 +642,7 @@
       },
     };
     if (model.method === 'dft') lv.xc = String(model.xc).trim().toLowerCase();
-    return lv;
+    return Object.assign(lv, CR().levelExtras(model));
   }
 
   /** Adım seçenekleri; stepType verilmezse iş türünün ilk adımı. */
@@ -630,7 +654,7 @@
       o.maxcycles = clampInt(model.maxcycles, 1, 2000, 200);
     }
     if (type === 'sp' && model.forces) o.forces = true;
-    if (type === 'freq') {
+    if (type === 'freq' || type === 'composite') {
       o.temperature = clampNum(model.temperature, 1, 10000, 298.15);
       o.pressure = clampNum(model.pressure, 1e-6, 1e6, 1);
       if (model.qrrho) {
@@ -641,9 +665,9 @@
       o.freq_scale = clampNum(model.freqScale, 0.5, 1.5, 1);
       if (model.zpeScale != null && model.zpeScale !== '') o.zpe_scale = clampNum(model.zpeScale, 0.5, 1.5, o.freq_scale);
       if (model.symmetryNumber != null && model.symmetryNumber !== '') o.symmetry_number = clampInt(Number(model.symmetryNumber), 1, 120, 1);
-      if (model.raman && isAb(model.method)) o.raman = true;
-      if (model.hessian && model.hessian !== 'auto') o.hessian = model.hessian;
-      if (mol) {
+      if (type === 'freq' && model.raman && isAb(model.method)) o.raman = true;
+      if (type === 'freq' && model.hessian && model.hessian !== 'auto') o.hessian = model.hessian;
+      if (type === 'freq' && mol) {
         const iso = parseIsotopes(model.isotopes, mol.atoms.map((a) => a[0]));
         if (!iso.errors.length && Object.keys(iso.map).length) o.isotopes = Object.fromEntries(Object.entries(iso.map).map(([k, v]) => [String(k), v]));
       }
@@ -660,13 +684,13 @@
       if (model.stableFollow === false) o.follow = false;
     }
     // Ek özellikler ve dış alan zincirin son adımında (son geometride) hesaplanır
-    if (isAb(model.method) && type === jobSteps(model.jobType).slice(-1)[0]) {
+    if (isAb(model.method) && !CR().NO_PROPS.includes(type) && type === jobSteps(model.jobType).slice(-1)[0]) {
       const props = propsOf(model);
       if (props) o.properties = props;
       if (model.cubes) { o.cubes = ['homo', 'lumo', 'density', 'esp_mapped']; o.cube_grid = D().CUBE_GRIDS.some((g) => g.key === model.cubeGrid) ? model.cubeGrid : 'medium'; }
       if (model.espDipole && props && (props.includes('mk') || props.includes('chelpg') || props.includes('resp'))) o.esp_dipole_constraint = true;
     }
-    if (isAb(model.method) && type !== 'polar') {
+    if (isAb(model.method) && type !== 'polar' && !CR().NO_FIELD.includes(type)) {
       const f = parseField(model.field);
       if (!f.error && f.vec) o.field = f.vec;
     }
@@ -674,6 +698,7 @@
     Object.assign(o, X().stepOptions(model, type, mol));
     Object.assign(o, MG().stepOptions(model, type));
     Object.assign(o, CF().stepOptions(model, type));
+    Object.assign(o, CR().stepOptions(model, type, mol));
     return o;
   }
 
@@ -733,7 +758,8 @@
       steps,
       label: methodLabel(model),
       jobType: model.jobType,
-      setup: pickSetup(model),
+      setup: jobSetup(model),
+      ...(steps.some((s) => s.options.start === 'start.h5') ? { startFrom: model.casStart.id } : {}),
       ...(extra.force ? { force: true } : {}),
     };
   }
@@ -751,7 +777,7 @@
   const SETUP_KEYS = ['jobType', 'method', 'xc', 'disp', 'basis', 'ref', 'convergence', 'maxcycles', 'scf', 'grid', 'df', 'guess', 'etemp', 'forces',
     'solvent', 'temperature', 'pressure', 'qrrho', 'qrrhoEnthalpy', 'freq0', 'raman', 'freqScale', 'zpeScale', 'symmetryNumber', 'hessian',
     'props', 'cubes', 'cubeGrid', 'espDipole', 'field', 'polarBeta', 'polarGamma', 'polarWaves', 'stableExternal', 'stableFollow',
-    ...P().SETUP_KEYS, ...X().SETUP_KEYS.filter((k) => !X().STRUCTURE_KEYS.includes(k)), ...MG().SETUP_KEYS, ...CF().SETUP_KEYS];
+    ...P().SETUP_KEYS, ...X().SETUP_KEYS.filter((k) => !X().STRUCTURE_KEYS.includes(k)), ...MG().SETUP_KEYS, ...CF().SETUP_KEYS, ...CR().SETUP_KEYS];
   const OBJ_KEYS = new Set(['scf', 'solvent']);
 
   /** Şablona yazılacak alanlar (yük, çokluk ve molekül şablona girmez). */
@@ -762,6 +788,19 @@
       out[k] = OBJ_KEYS.has(k) && model[k] ? { ...model[k] } : Array.isArray(model[k]) ? model[k].slice() : model[k];
     }
     return out;
+  }
+
+  /** İşle saklanan kurulum: kullanıcı temel set metni ayrıca yazılmaz (adımın düzeyinde zaten var; setupOfJob geri koyar). */
+  function jobSetup(model) {
+    const out = pickSetup(model);
+    delete out.basisText;
+    return out;
+  }
+  /** İş kaydındaki kurulum, kullanıcı temel set metniyle birlikte. setup: kayıtta yoksa adımlardan çıkarılan kurulum. */
+  function setupOfJob(job, setup) {
+    const s = (job && job.setup) || setup || null;
+    const lv = job && Array.isArray(job.steps) && job.steps[0] && job.steps[0].level;
+    return s && lv && typeof lv.basis_text === 'string' && !s.basisText ? { ...s, basisText: lv.basis_text } : s;
   }
 
   /** Şablonu modele uygular; yalnızca tanınan alanlar alınır, ötekiler varsayılanda kalır. */
@@ -822,6 +861,7 @@
     X().sanitize(s, setup);
     MG().sanitize(s, setup);
     CF().sanitize(s, setup);
+    CR().sanitize(s, setup);
     const pd = P().defaults();
     for (const k of P().SETUP_KEYS) {
       if (P().STRUCTURE_KEYS.includes(k) || s[k] === undefined) continue;
@@ -851,8 +891,8 @@
 
   const api = {
     defaultModel, fromAtoms, electrons, formula, methodLabel, basisLabel, allowedDisp, validate, estimate, estimateText,
-    calibrate, optCycles, buildSpec, levelOf, optionsOf, pickSetup, applyTemplate, cleanUserTemplate, templateDesc, isAb, family,
-    NBF_WARN, NBF_MAX, CAL, STARTUP_S, useDf, jobSteps, hasFreq, hasOpt, solventFamily, solventOf, solventLabel,
+    calibrate, optCycles, buildSpec, levelOf, optionsOf, pickSetup, setupOfJob, applyTemplate, cleanUserTemplate, templateDesc, isAb, isCorr, usesBasis, family,
+    NBF_WARN, NBF_MAX, CAL, STARTUP_S, useDf, jobSteps, hasFreq, hasOpt, hasThermo, solventFamily, solventOf, solventLabel,
     parseIsotopes, isotopesText, numericHessian, hasSolvent, SETUP_KEYS, parseField, parseWavelengths, propsOf, FIELD_MAX_AU,
   };
   M3D.CalcSetup = api;

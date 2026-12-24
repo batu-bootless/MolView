@@ -47,7 +47,8 @@ def report():
     if bins['mopac']:
         methods += ['pm7', 'pm6', 'pm6-d3h4', 'am1', 'pm3', 'rm1']
     if versions['pyscf']:
-        methods += ['hf', 'dft']
+        from .level import CORRELATED
+        methods += ['hf', 'dft', *CORRELATED]
     disp = [d for d, ok in (('d3zero', versions['dftd3']), ('d3bj', versions['dftd3']), ('d4', versions['dftd4'])) if ok]
     return {
         'driver': DRIVER_VERSION,

@@ -164,20 +164,20 @@ test('doğrulama: boyut sınırları, temel fonksiyon sayısı, çakışan atom,
 });
 
 test('tahmin: ölçülen benzen sürelerine uyar, iş parçacığı ve iş türüyle ölçeklenir', () => {
-  // Ölçüm: B3LYP-D3(BJ)/def2-SVP benzen SP 12,4 sn; GFN2 SP 1,13 sn; HF/def2-SVP SP 1,57 sn (4 iş parçacığı)
+  // Ölçüm: B3LYP-D3(BJ)/def2-SVP benzen SP 2,9 sn; GFN2 SP 0,9 sn; HF/def2-SVP SP 1,6 sn (4 iş parçacığı)
   const dft = S.estimate(model({ jobType: 'sp', method: 'dft', xc: 'b3lyp', disp: 'd3bj', basis: 'def2-svp' }), BENZENE, { threads: 4 });
-  assert.ok(Math.abs(dft.seconds - 12.4) < 1.5, `DFT ${dft.seconds}`);
+  assert.ok(Math.abs(dft.seconds - 2.9) < 0.5, `DFT ${dft.seconds}`);
   assert.equal(dft.nbf, 114);
   assert.ok(dft.low < dft.seconds && dft.seconds < dft.high);
   const gfn = S.estimate(model({ jobType: 'sp', method: 'gfn2' }), BENZENE, { threads: 4 });
-  assert.ok(Math.abs(gfn.seconds - 1.13) < 0.3, `GFN2 ${gfn.seconds}`);
+  assert.ok(Math.abs(gfn.seconds - 0.9) < 0.3, `GFN2 ${gfn.seconds}`);
   const hf = S.estimate(model({ jobType: 'sp', method: 'hf', basis: 'def2-svp' }), BENZENE, { threads: 4 });
   assert.ok(hf.seconds > 1.2 && hf.seconds < 3, `HF ${hf.seconds}`);
-  // Su B3LYP-D3(BJ)/def2-SVP: SP 2,9 sn, iyileştirme 10,1 sn (ölçüm)
+  // Su B3LYP-D3(BJ)/def2-SVP: SP 1,1 sn, iyileştirme 1,7 sn (ölçüm)
   const wsp = S.estimate(model({ jobType: 'sp', method: 'dft', xc: 'b3lyp', disp: 'd3bj', basis: 'def2-svp' }), WATER, { threads: 4 });
-  assert.ok(Math.abs(wsp.seconds - 2.9) < 1, `su SP ${wsp.seconds}`);
+  assert.ok(Math.abs(wsp.seconds - 1.1) < 0.4, `su SP ${wsp.seconds}`);
   const wopt = S.estimate(model({ jobType: 'opt', method: 'dft', xc: 'b3lyp', disp: 'd3bj', basis: 'def2-svp' }), WATER, { threads: 4 });
-  assert.ok(Math.abs(wopt.seconds - 10.1) < 4, `su iyileştirme ${wopt.seconds}`);
+  assert.ok(Math.abs(wopt.seconds - 1.7) < 0.8, `su iyileştirme ${wopt.seconds}`);
   const opt = S.estimate(model({ jobType: 'opt', method: 'gfn2' }), BENZENE, { threads: 4 });
   assert.ok(opt.seconds > gfn.seconds && opt.seconds < 5, `GFN2 iyileştirme ${opt.seconds}`);
   assert.ok(opt.cycles >= 6);
@@ -259,7 +259,9 @@ test('şablonlar: uygulama, kullanıcı şablonu temizliği, açıklama', () => 
     // EPR şablonu çiftleşmemiş elektron ister: radikal katyonla sınanır
     const radical = t.setup.jobType === 'epr' ? { charge: 1, mult: 2 } : {};
     const m = S.applyTemplate(model(radical), t);
-    assert.deepEqual(S.validate(m, { ...BENZENE, ...radical }).errors, [], t.id);
+    // Etkileşim enerjisi iki parça ister: su dimeriyle sınanır
+    const target = t.setup.jobType === 'bsse' ? { atoms: [...WATER.atoms, ...WATER.atoms.map(([e, x, y, z]) => [e, x + 2.9, y, z])], charge: 0, mult: 1 } : BENZENE;
+    assert.deepEqual(S.validate(m, { ...target, ...radical }).errors, [], t.id);
   }
   // Uyumsuz dispersiyon şablondan gelirse fonksiyonelin varsayılanına düşer
   assert.equal(S.applyTemplate(model(), { setup: { method: 'dft', xc: 'm06-2x', disp: 'd4', basis: 'def2-svp' } }).disp, 'd3zero');
@@ -291,7 +293,7 @@ test('veri: fonksiyonel tablosu sürücüyle aynı; temel setler tabloda; birim 
   }
   // Yöntem anahtarları sürücünün tanıdıklarıyla aynı
   const fam = (name) => [...py.match(new RegExp(`^${name} = \\{([^}]*)\\}`, 'm'))[1].matchAll(/'([^']+)'/g)].map((x) => x[1]);
-  const all = [...fam('FORCEFIELD'), ...fam('TIGHT_BINDING'), ...fam('NDDO'), ...fam('AB_INITIO')].sort();
+  const all = [...fam('FORCEFIELD'), ...fam('TIGHT_BINDING'), ...fam('NDDO'), ...fam('AB_INITIO'), ...fam('CORRELATED')].sort();
   assert.deepEqual(D.METHODS.map((m) => m.key).sort(), all);
   for (const b of D.BASES) assert.ok(globalThis.M3D.BASIS_TABLE[b.key], b.key);
   assert.equal(D.basisMissing('def2-svp', D.SYMBOLS).length, 0, 'def2 bütün periyodik tablo');
@@ -329,4 +331,21 @@ test('Hessian: örtük çözücüde sayısal (sürücüyle aynı kural), analiti
     assert.deepEqual(e.fix, { hessian: 'auto' });
   }
   assert.equal(S.validate({ ...gas, hessian: 'analytic' }, WATER).errors.length, 0);
+});
+
+test('frekans ölçekleri: yayımlanmış çiftler, bilinen fonksiyonel ve temel setlerle', () => {
+  const D = require('../../js/calc-data.js');
+  const get = (m) => { const r = D.freqScaleFor(m); return r && [r.freq, r.zpe]; };
+  assert.deepEqual(get({ method: 'dft', xc: 'b3lyp', basis: 'def2-tzvp' }), [0.9671, 0.9896]);
+  assert.deepEqual(get({ method: 'dft', xc: 'm06-2x', basis: 'def2-SVP' }), [0.949, 0.9762]);
+  assert.deepEqual(get({ method: 'mp2', basis: 'def2-tzvpp' }), [0.9543, 0.976]);
+  assert.equal(get({ method: 'dft', xc: 'scan', basis: 'def2-tzvp' }), null);
+  const seen = new Set();
+  for (const r of D.FREQ_SCALES) {
+    assert.ok(D.BASIS[r.basis] && (r.method !== 'dft' || D.FUNCTIONAL[r.xc]), JSON.stringify(r));
+    assert.ok(r.freq > 0.88 && r.freq < r.zpe && r.zpe < 1.03 && r.ref, JSON.stringify(r));
+    const k = `${r.method}/${r.xc}/${r.basis}`;
+    assert.ok(!seen.has(k), k);
+    seen.add(k);
+  }
 });

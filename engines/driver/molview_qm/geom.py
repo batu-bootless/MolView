@@ -73,3 +73,85 @@ class Molecule:
         lines = [str(len(self.symbols)), comment.replace('\n', ' ')]
         lines += [f'{s:<2} {x:16.10f} {y:16.10f} {z:16.10f}' for s, (x, y, z) in zip(self.symbols, self.coords)]
         return '\n'.join(lines) + '\n'
+
+
+# Kovalent yarıçaplar (Å; Cordero ve ark., Dalton Trans. 2832 (2008)), H–Cm
+COVALENT = [0.31, 0.28, 1.28, 0.96, 0.84, 0.76, 0.71, 0.66, 0.57, 0.58, 1.66, 1.41, 1.21, 1.11, 1.07, 1.05, 1.02, 1.06, 2.03, 1.76, 1.70,
+            1.60, 1.53, 1.39, 1.39, 1.32, 1.26, 1.24, 1.32, 1.22, 1.22, 1.20, 1.19, 1.20, 1.20, 1.16, 2.20, 1.95, 1.90, 1.75, 1.64, 1.54,
+            1.47, 1.46, 1.42, 1.39, 1.45, 1.44, 1.42, 1.39, 1.39, 1.38, 1.39, 1.40, 2.44, 2.15, 2.07, 2.04, 2.03, 2.01, 1.99, 1.98, 1.98,
+            1.96, 1.94, 1.92, 1.92, 1.89, 1.90, 1.87, 1.87, 1.75, 1.70, 1.62, 1.51, 1.44, 1.41, 1.36, 1.36, 1.32, 1.45, 1.46, 1.48, 1.40,
+            1.50, 1.50, 2.60, 2.21, 2.15, 2.06, 2.00, 1.96, 1.90, 1.87, 1.80, 1.69]
+
+
+def components(mol, scale=1.25):
+    """Kovalent bağlarla bağlı atom kümeleri (0'dan numaralı atom listeleri)."""
+    import numpy as np
+    n = len(mol.symbols)
+    x = np.asarray(mol.coords, dtype=float)
+    r = np.array([COVALENT[z - 1] if z <= len(COVALENT) else 1.7 for z in mol.numbers])
+    left, out = set(range(n)), []
+    while left:
+        stack = [min(left)]
+        left.discard(stack[0])
+        comp = []
+        while stack:
+            i = stack.pop()
+            comp.append(i)
+            near = [j for j in left if np.linalg.norm(x[i] - x[j]) < scale * (r[i] + r[j])]
+            for j in near:
+                left.discard(j)
+                stack.append(j)
+        out.append(sorted(comp))
+    return out
+
+
+class Fragment(Molecule):
+    """Bütün molekülün koordinatlarını taşıyan, yalnız `atoms` atomları gerçek olan parça (ötekiler hayalet)."""
+    def __init__(self, symbols, coords, atoms, charge=0, mult=1):
+        self.real = sorted(int(i) for i in atoms)
+        super().__init__(symbols, coords, charge, mult)
+
+    @property
+    def nelectron(self):
+        z = self.numbers
+        return sum(z[i] for i in self.real) - self.charge
+
+    @property
+    def ghosts(self):
+        s = set(self.real)
+        return [i for i in range(len(self.symbols)) if i not in s]
+
+    def alone(self):
+        """Yalnız gerçek atomlarıyla parça."""
+        return Molecule([self.symbols[i] for i in self.real], [self.coords[i] for i in self.real], self.charge, self.mult)
+
+
+def fragments_from(mol, spec):
+    """Seçeneklerdeki parça listesi [{atoms: [1'den numaralar], charge, mult}] → [Fragment]; boşsa bağlı kümeler."""
+    if not spec:
+        comps = components(mol)
+        if len(comps) < 2:
+            raise QMError('E_INPUT', 'Molekül tek parça; etkileşim enerjisi için parçaları atom seçerek tanımlayın')
+        spec = [{'atoms': [i + 1 for i in c]} for c in comps]
+    seen, out = set(), []
+    n = len(mol.symbols)
+    for k, f in enumerate(spec):
+        try:
+            atoms = sorted({int(i) - 1 for i in f.get('atoms') or []})
+            charge, mult = int(f.get('charge') or 0), f.get('mult')
+        except (TypeError, ValueError, AttributeError) as e:
+            raise QMError('E_INPUT', f'{k + 1}. parçanın tanımı geçersiz') from e
+        if not atoms or atoms[0] < 0 or atoms[-1] >= n:
+            raise QMError('E_INPUT', f'{k + 1}. parçada geçerli atom yok')
+        if seen & set(atoms):
+            raise QMError('E_INPUT', 'Bir atom birden çok parçada olamaz')
+        seen |= set(atoms)
+        ne = sum(mol.numbers[i] for i in atoms) - charge
+        out.append(Fragment(mol.symbols, mol.coords, atoms, charge, int(mult) if mult else (1 if ne % 2 == 0 else 2)))
+    if len(out) < 2:
+        raise QMError('E_INPUT', 'En az iki parça gerekir')
+    if len(seen) != n:
+        raise QMError('E_INPUT', f'{n - len(seen)} atom hiçbir parçada değil')
+    if sum(f.charge for f in out) != mol.charge:
+        raise QMError('E_INPUT', f"Parça yüklerinin toplamı ({sum(f.charge for f in out)}) molekülün yüküne ({mol.charge}) eşit değil")
+    return out

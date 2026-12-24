@@ -18,11 +18,13 @@
   const XE = () => M3D.CalcExcited;
   const MG = () => M3D.CalcMagnetic;
   const CF = () => M3D.CalcConformers;
+  const CR = () => M3D.CalcCorr;
   const VIB_FRAMES = 24; // titreşim animasyonunda bir dönemdeki kare
 
   const LS_SETUP = 'molview.calc.setup';
   const LS_TPL = 'molview.calc.templates';
   const LS_TIMES = 'molview.calc.timings';
+  const TIMES_V = 2; // iş parçacığı düzeltmesinden önceki (yavaş) ölçümler süre tahminine katılmaz
   const LS_VIEW = 'molview.calc.view';
   const ACTIVE = new Set(['queued', 'preparing', 'running']);
   const FINISHED = new Set(['done', 'error', 'cancelled', 'interrupted']);
@@ -145,12 +147,12 @@
         field('ZPE ölçeği', zscaleIn, { title: 'Boş bırakılırsa frekans ölçeği kullanılır' }),
         h('div', { class: 'calc-field wide', 'data-show': 'fscale-hint' }, fscaleHint),
         field('Simetri sayısı', symIn, { title: 'Dönme simetri sayısı σ; boş bırakılırsa nokta grubundan bulunur' }),
-        field('Hessian', hessSel, { title: 'Analitik ikinci türevler (HF/DFT) ya da gradyanların sonlu farkı' }),
+        field('Hessian', hessSel, { show: 'freq-step', title: 'Analitik ikinci türevler (HF/DFT) ya da gradyanların sonlu farkı' }),
         h('label', { class: 'calc-check wide' }, qrrhoChk, h('span', { text: 'Yarı-RRHO (düşük frekanslı modlarda entropi düzeltmesi)' })),
         field('Yarı-RRHO eşiği (cm⁻¹)', freq0In, { show: 'qrrho' }),
         h('label', { class: 'calc-check', 'data-show': 'qrrho' }, qrrhoHChk, h('span', { text: 'Entalpide de uygula' })),
         h('label', { class: 'calc-check wide', 'data-show': 'freq-ab' }, ramanChk, h('span', { text: 'Raman aktivitelerini de hesapla (kutuplanabilirlik türevleri; süreyi uzatır)' })),
-        field('İzotoplar', isoIn, { wide: true, title: 'Atom numarası ya da element : kütle numarası, virgülle. Boşsa her element en bol izotopuyla.' })));
+        field('İzotoplar', isoIn, { wide: true, show: 'freq-step', title: 'Atom numarası ya da element : kütle numarası, virgülle. Boşsa her element en bol izotopuyla.' })));
 
     // Elektronik yapı özellikleri (HF/DFT)
     const propChecks = new Map();
@@ -166,7 +168,7 @@
     const cubeGridSel = sel('calc-cube-grid', { aria: 'Hacim verisi ızgarası' });
     cubeGridSel.append(...D().CUBE_GRIDS.map((g) => opt(g.key, g.label)));
     const fieldIn = h('input', { type: 'text', id: 'calc-field', maxlength: '80', placeholder: 'x, y, z — ör. 0, 0, 0.001', 'aria-label': 'Dış elektrik alanı (au)', spellcheck: 'false', autocomplete: 'off' });
-    const propBox = h('details', { class: 'calc-adv calc-props', id: 'calc-props', 'data-show': 'ab' },
+    const propBox = h('details', { class: 'calc-adv calc-props', id: 'calc-props', 'data-show': 'props' },
       h('summary', { text: 'Özellikler' }),
       h('p', { class: 'calc-desc muted', text: 'Mulliken ve Löwdin yükleri her hesapta bulunur. Seçilenler zincirin son adımında, son geometride hesaplanır.' }),
       ...propGroups.values(),
@@ -216,6 +218,11 @@
     // NMR ve EPR
     const magUI = MG().buildSetup({ h, opt, model: () => model, changed: () => changed() });
     const confUI = CF().buildSetup({ h, opt, model: () => model, mol: () => mol, changed: () => changed() });
+    // Yüksek doğruluk: temel set araçları, donmuş çekirdek, X2C, aktif uzay, parçalar, bileşik enerji
+    const corrUI = CR().buildSetup({
+      h, opt, model: () => model, mol: () => mol, changed: () => changed(), selection: () => picked.slice(), toast: (m, k) => toast(m, k),
+      modal: (cls, title) => modalShell(cls, title),
+    });
 
     const msgs = h('div', { class: 'calc-msgs', role: 'status', 'aria-live': 'polite' });
     const estLine = h('p', { class: 'calc-est', id: 'calc-est' });
@@ -229,16 +236,17 @@
     const adv = h('details', { class: 'calc-adv', id: 'calc-adv' },
       h('summary', { text: 'Gelişmiş' }),
       h('div', { class: 'calc-grid2' },
-        field('Referans', refSel, { show: 'ab', title: 'Kısıtlı (R), kısıtsız (U) ya da kısıtlı açık kabuk (RO) dalga fonksiyonu' }),
-        field('İlk tahmin', guessSel, { show: 'ab' }),
-        field('SCF yakınsaması', scfConvSel, { show: 'ab', title: 'Enerji değişimi eşiği (Eₕ)' }),
-        field('En çok SCF döngüsü', scfMaxIn, { show: 'ab' }),
-        field('Seviye kaydırma (Eₕ)', lsIn, { show: 'ab', title: 'Yakınsamayan SCF\'de boş orbitalleri yukarı kaydırır (0,2–0,5 önerilir)' }),
-        field('Fermi bulanıklaştırma (K)', smearIn, { show: 'ab', title: 'Metalik ya da küçük aralıklı sistemlerde kesirli doluluk (0 = kapalı)' }),
+        field('Referans', refSel, { show: 'basis', title: 'Kısıtlı (R), kısıtsız (U) ya da kısıtlı açık kabuk (RO) dalga fonksiyonu' }),
+        field('İlk tahmin', guessSel, { show: 'basis' }),
+        field('SCF yakınsaması', scfConvSel, { show: 'basis', title: 'Enerji değişimi eşiği (Eₕ)' }),
+        field('En çok SCF döngüsü', scfMaxIn, { show: 'basis' }),
+        field('Seviye kaydırma (Eₕ)', lsIn, { show: 'basis', title: 'Yakınsamayan SCF\'de boş orbitalleri yukarı kaydırır (0,2–0,5 önerilir)' }),
+        field('Fermi bulanıklaştırma (K)', smearIn, { show: 'basis', title: 'Metalik ya da küçük aralıklı sistemlerde kesirli doluluk (0 = kapalı)' }),
         field('DFT ızgarası', gridSel, { show: 'dft', title: 'Sayısal tümlev ızgarası; yüksek düzey daha doğru ve yavaş' }),
-        field('Yoğunluk uydurma', dfSel, { show: 'ab', title: 'İki elektron tümlevlerini yardımcı temel setle yaklaşıklar; büyük ölçüde hızlandırır' }),
-        h('label', { class: 'calc-check', 'data-show': 'ab' }, soscfChk, h('span', { text: 'İkinci derece SCF (zor durumlar için)' })),
+        field('Yoğunluk uydurma', dfSel, { show: 'basis', title: 'İki elektron tümlevlerini yardımcı temel setle yaklaşıklar; büyük ölçüde hızlandırır' }),
+        h('label', { class: 'calc-check', 'data-show': 'basis' }, soscfChk, h('span', { text: 'İkinci derece SCF (zor durumlar için)' })),
         field('Elektronik sıcaklık (K)', etempIn, { show: 'tb', title: 'Sıkı bağlanma yöntemlerinde Fermi sıcaklığı (varsayılan 300 K)' }),
+        ...corrUI.advEls,
       ));
 
     const form = h('form', { class: 'calc-form', novalidate: true, onsubmit: (e) => { e.preventDefault(); submit(); } },
@@ -252,7 +260,9 @@
       field('Fonksiyonel', xcSel, { wide: true, show: 'dft' }),
       h('div', { class: 'calc-field wide', 'data-show': 'xc-custom' }, xcCustom),
       field('Dispersiyon', dispSel, { wide: true, show: 'ab' }),
-      field('Temel set', basisSel, { wide: true, show: 'ab' }),
+      field('Temel set', basisSel, { wide: true, show: 'basis' }),
+      ...corrUI.basisEls,
+      ...corrUI.levelEls,
       field('Çözücü modeli', solvModelSel, { wide: true, title: 'Örtük çözücü: molekül sürekli bir dielektrik ortamda hesaplanır' }),
       solvDesc,
       h('div', { class: 'calc-field wide', 'data-show': 'solv-list' }, solvSearch),
@@ -272,6 +282,7 @@
       tdUI.el,
       ...magUI.els,
       ...confUI.els,
+      ...corrUI.jobEls,
       propBox,
       adv,
       msgs,
@@ -390,23 +401,25 @@
     /** Modeli denetimlere yazar; görünürlükleri ve bağımlı listeleri günceller. */
     function sync() {
       const ab = S().isAb(model.method);
+      const basis = S().usesBasis(model.method);
       const fam = S().family(model.method);
       const xc = String(model.xc || '').toLowerCase();
       const custom = model.method === 'dft' && !D().FUNCTIONAL[xc];
-      const fq = S().hasFreq(model.jobType);
+      const fq = S().hasThermo(model.jobType);
+      const fqStep = S().hasFreq(model.jobType);
       const sv = model.solvent || { model: 'none' };
       const sm = D().SOLVENT_MODEL[sv.model] || {};
       const hint = fq ? D().freqScaleFor(model) : null;
       const show = {
-        ab, dft: model.method === 'dft', tb: fam === 'tb', opt: S().hasOpt(model.jobType) || ['ts', 'neb'].includes(model.jobType) || (model.jobType === 'scan' && model.scanMode !== 'rigid') || (model.jobType === 'td' && ['opt', 'meci'].includes(model.tdTarget)), sp: model.jobType === 'sp', 'xc-custom': custom,
-        freq: fq, 'freq-ab': fq && ab, qrrho: fq && !!model.qrrho,
+        ab, basis, props: ab && !CR().NO_PROPS.includes(model.jobType), dft: model.method === 'dft', tb: fam === 'tb', opt: S().hasOpt(model.jobType) || (model.jobType === 'casscf' && model.casOpt) || (model.jobType === 'bsse' && (model.bsseOpt || model.bsseRelax)) || (model.jobType === 'composite' && model.cbsOpt !== false) || ['ts', 'neb'].includes(model.jobType) || (model.jobType === 'scan' && model.scanMode !== 'rigid') || (model.jobType === 'td' && ['opt', 'meci'].includes(model.tdTarget)), sp: model.jobType === 'sp', 'xc-custom': custom,
+        freq: fq, 'freq-step': fqStep, 'freq-ab': fqStep && ab, qrrho: fq && !!model.qrrho,
         'solv-list': !!sm.list, 'solv-eps': !!sm.customEps && sv.eps != null,
         'fscale-hint': !!hint && (Number(model.freqScale) !== hint.freq || Number(model.zpeScale ?? model.freqScale) !== hint.zpe),
         polar: model.jobType === 'polar', stable: model.jobType === 'stable', td: model.jobType === 'td', nmr: model.jobType === 'nmr', epr: model.jobType === 'epr', conformers: model.jobType === 'conformers', cubes: ab && !!model.cubes,
         'esp-props': ab && Array.isArray(model.props) && model.props.some((k) => k === 'mk' || k === 'chelpg' || k === 'resp'),
       };
       for (const n of form.querySelectorAll('[data-show]')) n.hidden = !show[n.dataset.show];
-      adv.hidden = !(ab || fam === 'tb');
+      adv.hidden = !(basis || fam === 'tb');
       jobSel.value = model.jobType;
       methodSel.value = model.method;
       const m = D().METHOD[model.method];
@@ -467,6 +480,7 @@
       tdUI.sync();
       magUI.sync();
       confUI.sync();
+      corrUI.sync();
       if (hint) {
         fscaleHint.textContent = `Önerilen ölçek: ${U().fmt(hint.freq, 4)} (ZPE ${U().fmt(hint.zpe, 4)})`;
         fscaleHint.title = `${hint.label || ''} için ${hint.ref}`.trim();
@@ -483,7 +497,7 @@
       else if (t === methodSel) {
         model.method = methodSel.value;
         if (model.method === 'dft' && !model.xc) model.xc = 'b3lyp';
-        if (S().isAb(model.method) && !model.basis) model.basis = 'def2-svp';
+        if (S().usesBasis(model.method) && !model.basis) model.basis = 'def2-svp';
         if (model.method === 'hf' && prevMethod === 'dft' && !['none', 'd3zero', 'd3bj', 'd4'].includes(model.disp)) model.disp = 'none';
       } else if (t === xcSel) {
         if (xcSel.value === '__custom') { model.xc = xcCustom.value.trim() || ''; setTimeout(() => xcCustom.focus(), 0); } else {
@@ -595,7 +609,7 @@
     function timingScale() {
       const list = LS.get(LS_TIMES, []);
       if (!Array.isArray(list) || list.length < 2) return {};
-      const rowsIn = list.filter((r) => r && r.setup && Array.isArray(r.els)).map((r) => ({
+      const rowsIn = list.filter((r) => r && r.v === TIMES_V && r.setup && Array.isArray(r.els)).map((r) => ({
         model: S().applyTemplate({ ...S().defaultModel(), charge: r.charge || 0, mult: r.mult || 1 }, { setup: r.setup }),
         mol: { atoms: r.els.map((e) => [e, 0, 0, 0]) },
         seconds: r.seconds, threads: r.threads,
@@ -648,6 +662,8 @@
         const row = val.name && M3D.SOLVENTS ? M3D.SOLVENTS.byKey[val.name] : null;
         return `Çözücüyü ${m ? m.label : val.model}${row ? ` · ${row.tr}` : ''} yap`;
       }
+      const cf = CR().fixTitle(k, val);
+      if (cf) return cf;
       if (k === 'raman') return val ? 'Raman hesabını aç' : 'Raman hesabını kapat';
       if (k === 'hessian') return `Hessian'ı ${(D().HESSIANS.find((x) => x.key === val) || {}).label || val} yap`;
       if (k === 'convergence') return `Yakınsama ölçütünü ${(D().OPT_CONV.find((c) => c.key === val) || {}).label || val} yap`;
@@ -657,7 +673,7 @@
       if (fix.solvent) fix = { ...fix, solvent: { model: 'none', name: 'water', eps: null, ...model.solvent, eps: null, ...fix.solvent } };
       Object.assign(model, fix);
       if (fix.solvent) solvSearch.value = '';
-      if (fix.method && S().isAb(fix.method) && !model.basis) model.basis = 'def2-svp';
+      if (fix.method && S().usesBasis(fix.method) && !model.basis) model.basis = 'def2-svp';
       changed();
       const ft = fixTitle(fix);
       toast(/ yap$/.test(ft) ? ft.replace(/ yap$/, ' olarak değiştirildi') : `Düzeltildi: ${ft.toLocaleLowerCase('tr')}`, 'info');
@@ -702,9 +718,12 @@
       if (!force && key === molKey) return false;
       molKey = key;
       clearPicks();
+      const before = mol ? mol.atoms.map((a) => a[0]).join() : null;
       mol = S().fromAtoms(m.atoms, { charge: m.charge || 0, title: m.title || '' });
       model.charge = mol.charge;
       model.mult = mol.mult;
+      // Başka bir molekülün parçaları, aktif orbitalleri ve spin atomları yeni moleküle taşınmaz
+      if (before !== mol.atoms.map((a) => a[0]).join()) CR().resetStructure(model);
       renderMol();
       fillBasis();
       sync();
@@ -1334,6 +1353,8 @@
           await showExport(rec);
         } else if (kind === 'setup') {
           loadSetup(rec);
+        } else if (kind === 'casscf') {
+          casscfFrom(rec, extra || {});
         } else if (kind === 'folder' && qm) {
           await qm.openFolder(id);
         } else if (kind === 'saveFile' && qm) {
@@ -1384,7 +1405,7 @@
       if (!modes && fd.has.modes) modes = V().normModes(JSON.parse(await qm.readFile(rec.state.id, 'modes.json', { maxBytes: 200 * 1024 * 1024 })).modes, fd.n);
       if (!modes || !modes[mode]) throw new Error('Mod vektörü bulunamadı');
       const job = rec.job || {};
-      const setup = job.setup || setupFromJob(job, rec.state);
+      const setup = setupOfJob(job, rec.state);
       const m2 = S().applyTemplate(S().defaultModel(), { setup });
       m2.jobType = 'optfreq';
       m2.charge = job.molecule ? job.molecule.charge || 0 : 0;
@@ -1406,7 +1427,7 @@
       if (!qm) { toast('Hesap masaüstü uygulamasında çalışır.', 'error'); return null; }
       if (!atoms || !atoms.length) throw new Error('Geometri bulunamadı');
       const job = rec.job || {};
-      const setup = job.setup || setupFromJob(job, rec.state);
+      const setup = setupOfJob(job, rec.state);
       const m2 = S().applyTemplate(S().defaultModel(), { setup });
       m2.jobType = jobType;
       m2.charge = job.molecule ? job.molecule.charge || 0 : 0;
@@ -1423,6 +1444,22 @@
       toast(`${D().JOB[jobType].label} işi başladı (${what}).`, 'info');
       if (doOpen) { await refreshList(); if (r && r.id) await open(r.id); }
       return r;
+    }
+
+    /** Orbitaller sekmesinde işaretlenen orbitallerle çok başvurulu hesap kurulumu (başlatılmaz; kullanıcı gözden geçirir). */
+    function casscfFrom(rec, { orbitals = [], nel = 0, basis = '' } = {}) {
+      const atoms = R().finalAtoms(rec);
+      if (!atoms || !orbitals.length) return;
+      loadSetup(rec);
+      const m0 = { charge: model.charge, mult: model.mult };
+      setMolecule({ atoms }, { ...m0, title: rec.state.title });
+      Object.assign(model, { jobType: 'casscf', casSelect: 'list', casOrbs: CR().rangeText(orbitals.map((i) => i - 1)), casNel: nel, casNcas: orbitals.length,
+        casStart: { id: rec.state.id, title: rec.state.title || rec.state.formula || rec.state.id, formula: S().formula(atoms.map((a) => a[0])), basis: basis || String(model.basis).toLowerCase() } });
+      if (!S().isAb(model.method)) model.method = 'hf';
+      if (model.ref === 'u') model.ref = 'auto';
+      changed();
+      showSetupMolecule();
+      toast('Aktif uzay kurulumu hazır: seçilen orbitaller ve elektron sayısı kuruluma yazıldı.', 'info');
     }
 
     /** Dosyadan yapı (xyz, mol, sdf) — iki uçtan geçiş durumunda ürün ya da tahmin için. */
@@ -1460,7 +1497,7 @@
 
     function loadSetup(rec) {
       const job = rec.job || {};
-      const setup = job.setup || setupFromJob(job, rec.state);
+      const setup = setupOfJob(job, rec.state);
       model = S().applyTemplate(model, { setup });
       model.isotopes = isotopesOfJob(job);
       if (job.molecule && Array.isArray(job.molecule.atoms) && job.molecule.atoms.length) {
@@ -1470,6 +1507,7 @@
       showSetupMolecule();
       toast('Hesabın kurulumu ve molekülü yüklendi.', 'info');
     }
+    const setupOfJob = (job, state) => S().setupOfJob(job, setupFromJob(job, state));
     // Eski işlerde (kurulum kaydı yok) adım tanımlarından kurulum çıkarılır
     function setupFromJob(job, state) {
       const steps = (job && job.steps) || [];
@@ -1494,6 +1532,8 @@
       const s = { jobType: step.type || (state && state.jobType) || 'sp', method: lv.method };
       for (const k of ['xc', 'disp', 'basis', 'ref', 'grid', 'guess']) if (lv[k] !== undefined) s[k] = lv[k];
       if (lv.df !== undefined) s.df = lv.df;
+      if (lv.rel === 'x2c') s.rel = 'x2c';
+      if (lv.fc !== undefined && lv.fc !== 'auto') Object.assign(s, Number(lv.fc) > 0 ? { corrFc: 'custom', corrFcN: Number(lv.fc) } : { corrFc: 'none' });
       if (lv.scf) s.scf = { ...lv.scf };
       if (o.convergence) s.convergence = o.convergence;
       if (o.maxcycles) s.maxcycles = o.maxcycles;
@@ -1847,7 +1887,7 @@
         if (!(secs > 0)) return;
         const list = LS.get(LS_TIMES, []);
         const arr = Array.isArray(list) ? list.filter((x) => x && x.id !== s.id) : [];
-        arr.push({ id: s.id, setup: rec.job.setup, els: atoms.map((a) => a[0]), charge: rec.job.molecule.charge || 0, mult: rec.job.molecule.mult || 1, seconds: secs, threads: (rec.job.resources && rec.job.resources.threads) || resources.threads });
+        arr.push({ v: TIMES_V, id: s.id, setup: rec.job.setup, els: atoms.map((a) => a[0]), charge: rec.job.molecule.charge || 0, mult: rec.job.molecule.mult || 1, seconds: secs, threads: (rec.job.resources && rec.job.resources.threads) || resources.threads });
         LS.set(LS_TIMES, arr.slice(-60));
       } catch { /* yoksay */ }
     }
@@ -2096,7 +2136,7 @@
     /** Hesabın kurulumu (harici girdi için); yöntem kurulum modeline çevrilemiyorsa null. */
     function modelOfRec(rec) {
       const job = (rec && rec.job) || {};
-      const setup = job.setup || setupFromJob(job, rec && rec.state);
+      const setup = setupOfJob(job, rec && rec.state);
       if (!setup || !setup.method) return null;
       const m = S().applyTemplate(S().defaultModel(), { setup });
       m.charge = job.molecule ? job.molecule.charge || 0 : 0;
@@ -2510,7 +2550,7 @@
       out.push(['Yük · çokluk', `${model.charge} · ${model.mult}`]);
       if (val && val.nel != null) out.push(['Elektron sayısı', String(val.nel)]);
       if (val && val.nbf != null) out.push(['Temel fonksiyon', String(val.nbf)]);
-      if (S().isAb(model.method)) {
+      if (S().usesBasis(model.method)) {
         out.push(['Referans', (D().REFERENCES.find((r) => r.key === model.ref) || {}).label || model.ref]);
         const sc = model.scf || {};
         out.push(['SCF', `${(D().SCF_CONV.find((c) => c.key === sc.conv) || {}).label || sc.conv} · en çok ${sc.maxcycle} döngü${sc.levelshift ? ` · seviye kaydırma ${sc.levelshift}` : ''}${sc.soscf ? ' · ikinci derece' : ''}${sc.smearing ? ` · Fermi ${sc.smearing} K` : ''}`]);
@@ -2521,17 +2561,18 @@
       if (S().hasOpt(model.jobType)) out.push(['Yakınsama', `${(D().OPT_CONV.find((c) => c.key === model.convergence) || {}).label} · en çok ${model.maxcycles} döngü`]);
       const sv = S().solventOf(model);
       out.push(['Ortam', sv ? S().solventLabel(sv) : 'Gaz fazı']);
-      if (S().hasFreq(model.jobType)) {
+      if (S().hasThermo(model.jobType)) {
         const th = [`T = ${U().fmt(Number(model.temperature), 2)} K`, `P = ${U().fmt(Number(model.pressure), 4)} atm`];
         if (model.symmetryNumber) th.push(`σ = ${model.symmetryNumber}`);
         if (model.qrrho) th.push(`yarı-RRHO (${model.freq0} cm⁻¹${model.qrrhoEnthalpy ? ', entalpide de' : ''})`);
         out.push(['Termokimya', th.join(' · ')]);
         if (Number(model.freqScale) !== 1 || model.zpeScale != null) out.push(['Ölçek', `frekans ${U().fmt(Number(model.freqScale), 4)} · ZPE ${U().fmt(Number(model.zpeScale ?? model.freqScale), 4)}`]);
-        out.push(['Hessian', S().numericHessian(model) ? 'Sayısal (gradyanların sonlu farkı)' : 'Analitik']);
+        if (S().hasFreq(model.jobType)) out.push(['Hessian', S().numericHessian(model) ? 'Sayısal (gradyanların sonlu farkı)' : 'Analitik']);
         if (model.raman && S().isAb(model.method)) out.push(['Raman', 'Hesaplanır']);
         if (model.isotopes) out.push(['İzotoplar', model.isotopes]);
       }
       if (model.jobType === 'sp' && model.forces) out.push(['Kuvvetler', 'Hesaplanır']);
+      out.push(...CR().inputRows(model, mol));
       out.push(['Kaynak', `${resources.threads} iş parçacığı · ${U().fmt(resources.memMB / 1024, 1)} GB bellek`]);
       const est = mol && val && !val.errors.length ? S().estimate(model, mol, { threads: resources.threads, memMB: resources.memMB, scale: timingScale() }) : null;
       if (est) out.push(['Tahmini', S().estimateText(est)]);
@@ -2609,11 +2650,11 @@
         }
         for (const k of ['jobType', 'method', 'xc', 'disp', 'basis', 'charge', 'mult', 'convergence', 'maxcycles', 'ref', 'forces', 'grid', 'df', 'guess', 'etemp',
           'temperature', 'pressure', 'qrrho', 'qrrhoEnthalpy', 'freq0', 'raman', 'freqScale', 'zpeScale', 'symmetryNumber', 'hessian', 'isotopes',
-          'props', 'cubes', 'cubeGrid', 'espDipole', 'field', 'polarBeta', 'polarGamma', 'polarWaves', 'stableExternal', 'stableFollow', ...PA().SETUP_KEYS, ...XE().SETUP_KEYS, ...MG().SETUP_KEYS, ...CF().SETUP_KEYS]) if (p[k] !== undefined) model[k] = Array.isArray(p[k]) ? JSON.parse(JSON.stringify(p[k])) : p[k];
+          'props', 'cubes', 'cubeGrid', 'espDipole', 'field', 'polarBeta', 'polarGamma', 'polarWaves', 'stableExternal', 'stableFollow', ...PA().SETUP_KEYS, ...XE().SETUP_KEYS, ...MG().SETUP_KEYS, ...CF().SETUP_KEYS, ...CR().SETUP_KEYS]) if (p[k] !== undefined) model[k] = Array.isArray(p[k]) ? JSON.parse(JSON.stringify(p[k])) : p[k];
         if (p.scf) model.scf = { ...model.scf, ...p.scf };
         if (p.solvent) model.solvent = { model: 'none', name: 'water', eps: null, ...model.solvent, ...(p.solvent.eps === undefined ? { eps: null } : {}), ...p.solvent };
         if (model.method === 'dft' && !model.xc) model.xc = 'b3lyp';
-        if (S().isAb(model.method) && !model.basis) model.basis = 'def2-svp';
+        if (S().usesBasis(model.method) && !model.basis) model.basis = 'def2-svp';
         if (model.method === 'dft' && D().FUNCTIONAL[model.xc] && !S().allowedDisp(model).includes(model.disp) && p.disp === undefined) model.disp = D().FUNCTIONAL[model.xc].defDisp;
         changed();
         return check();

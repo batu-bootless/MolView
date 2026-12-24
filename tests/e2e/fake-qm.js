@@ -19,6 +19,9 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
 const TH = require('../../js/thermo.js');
+// Yüksek doğruluklu yöntemler: gerçek hesap motorundan alınmış örnek sonuçlar (test molekülleri aynı)
+const FX = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'fixtures', 'qm', 'corr-results.json'), 'utf8'));
+const CORR = { mp2: 'MP2', 'ri-mp2': 'RI-MP2', 'scs-mp2': 'SCS-MP2', ccsd: 'CCSD', 'ccsd(t)': 'CCSD(T)' };
 
 const AUX = process.argv[2] === '--aux';
 const jobPath = AUX ? process.argv[3] : process.argv[2];
@@ -39,6 +42,7 @@ function methodLabel(level) {
     const disp = level.disp && level.disp !== 'none' ? `-${{ d3bj: 'D3(BJ)', d3zero: 'D3(0)', d4: 'D4' }[level.disp] || level.disp}` : '';
     return `${String(level.xc || 'b3lyp').toUpperCase()}${disp}/${level.basis || 'def2-svp'}`;
   }
+  if (CORR[m]) return `${CORR[m]}/${level.basis || 'cc-pvdz'}`;
   if (m === 'hf') return `HF/${level.basis || 'sto-3g'}`;
   return LABEL[m] || m.toUpperCase();
 }
@@ -625,7 +629,7 @@ async function main() {
       atoms, geometry: 'final.xyz', scf_cycles: 6, timing_s: (Date.now() - t0) / 1000,
     };
     if (step.type === 'opt') Object.assign(out, { converged: true, cycles, optimizer: 'internal', convergence: step.options && step.options.convergence || 'normal', trajectory: 'traj.xyz', opt_energies_Eh: energies });
-    const abinit = level && (level.method === 'hf' || level.method === 'dft');
+    const abinit = level && (level.method === 'hf' || level.method === 'dft' || !!CORR[level.method]);
     const want = new Set((step.options && step.options.properties) || []);
     Object.assign(out, fakeProps(atoms, want, Number(job.molecule.charge || 0)));
     out.orbitals.character = Object.fromEntries(eps.map((_, i) => [String(i), { atoms: [[i % atoms.length, 0.7], [(i + 1) % atoms.length, 0.3]], l: i % 3 ? 'p' : 's', l_frac: [i % 3 ? 0.1 : 0.9, i % 3 ? 0.9 : 0.1, 0, 0] }]));
@@ -663,6 +667,16 @@ async function main() {
       for (const stage of ['ff', 'tb']) for (let k = 0; k <= 4; k++) { emit('conf', { stage, done: k, total: 4, E: k ? -10 : null }); await sleep(DELAY); }
       out.conformers = fakeConformers(step, atoms);
       fs.writeFileSync(path.join(dir, 'conformers.xyz'), out.conformers.list.map((r) => `${atoms.length}\nkonformer ${r.id}\n${r.xyz.map((p, i) => `${atoms[i][0]} ${p.join(' ')}`).join('\n')}\n`).join(''));
+    }
+    if (CORR[level && level.method]) out.correlation = FX.corr.correlation;
+    if (['casscf', 'ipea', 'bsse', 'bs', 'composite'].includes(step.type)) {
+      const fx = FX[step.type];
+      emit('status', { msg: { casscf: 'CASSCF makro yineleme 3: E = -78.054902 Eh', bsse: 'Parça 1/2: bütün temel sette', ipea: 'İyonlaşma enerjileri (EOM-IP-CCSD) hesaplanıyor', bs: 'Kırık simetri çözümü hesaplanıyor', composite: 'O atomu: CCSD(T)/cc-pVTZ hesaplanıyor' }[step.type] });
+      await sleep(DELAY * 4);
+      if (step.type === 'casscf' && step.options && step.options.start && !fs.existsSync(path.join(dir, step.options.start))) throw new Error('başlangıç orbitalleri kopyalanmamış');
+      if (step.type === 'composite') Object.assign(out, fakeFreq(atoms, step, E));
+      Object.assign(out, { [step.type]: fx[step.type], energy: fx.energy, method_label: fx.method_label, orbitals: { ...fx.orbitals, character: out.orbitals.character } });
+      if (step.type === 'casscf') delete out.bond_orders;
     }
     if (step.type === 'ts') Object.assign(out, { converged: true, cycles: 4, optimizer: 'internal', trajectory: 'traj.xyz' });
     if (step.type === 'freq') {

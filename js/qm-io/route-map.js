@@ -35,11 +35,15 @@
   const SEMI_OUT = { pm7: 'PM7', pm6: 'PM6', am1: 'AM1', pm3: 'PM3', rm1: null, 'pm6-d3h4': null, gfn2: null, gfn1: null, gfnff: null };
   // Henüz kurulum modelinde olmayan yöntemler (girdi okunur, hesap kurulmaz)
   const LATER_METHODS = {
-    mp2: 'MP2', mp3: 'MP3', mp4: 'MP4', mp4sdq: 'MP4(SDQ)', mp4dq: 'MP4(DQ)', mp5: 'MP5', ccd: 'CCD', ccsd: 'CCSD', 'ccsd(t)': 'CCSD(T)',
+    mp3: 'MP3', mp4: 'MP4', mp4sdq: 'MP4(SDQ)', mp4dq: 'MP4(DQ)', mp5: 'MP5', ccd: 'CCD',
     'qcisd(t)': 'QCISD(T)', qcisd: 'QCISD', cis: 'CIS', cisd: 'CISD', casscf: 'CASSCF', cbs4m: 'CBS-4M', cbsqb3: 'CBS-QB3', 'cbs-qb3': 'CBS-QB3',
     g3: 'G3', g4: 'G4', g4mp2: 'G4MP2', w1u: 'W1', w1bd: 'W1', b2plyp: 'B2PLYP', b2plypd3: 'B2PLYP-D3', bd: 'BD', 'eom-ccsd': 'EOM-CCSD', eomccsd: 'EOM-CCSD',
     sac: 'SAC-CI', zindo: 'ZINDO', dftb: 'DFTB', dftba: 'DFTBA', amber: 'Amber', uff: 'UFF', dreiding: 'Dreiding', oniom: 'ONIOM',
   };
+
+  // Korelasyonlu yöntemler: aynı adla iki yönde. RI-MP2 ve SCS-MP2'nin harici girdide tek kelimelik karşılığı yok.
+  const CORR_IN = { mp2: 'mp2', ccsd: 'ccsd', 'ccsd(t)': 'ccsd(t)' };
+  const CORR_OUT = { mp2: 'MP2', ccsd: 'CCSD', 'ccsd(t)': 'CCSD(T)' };
 
   /* ---------- Temel setler ---------- */
   const BASIS_IN = {
@@ -174,7 +178,7 @@
       const low = out.methodName;
       const mm = /^(ro|r|u)(.+)$/.exec(low);
       // R/U/RO öneki yalnız ad önekten sonra da bir yöntemse ve tam ad kendi başına bir yöntem değilse (rm1 bir yöntemdir)
-      if (mm && isMethodName(mm[2]) && !SEMI_IN[low] && !XC_IN[low] && !LATER_METHODS[low] && low !== 'rhf' && low !== 'uhf' && low !== 'rohf') {
+      if (mm && isMethodName(mm[2]) && !SEMI_IN[low] && !XC_IN[low] && !CORR_IN[low] && !LATER_METHODS[low] && low !== 'rhf' && low !== 'uhf' && low !== 'rohf') {
         out.ref = mm[1]; out.method = mm[2];
       } else out.method = low;
     }
@@ -185,7 +189,7 @@
   function isMethodName(n) {
     const x = String(n).toLowerCase();
     return x === 'hf' || x === 'rhf' || x === 'uhf' || x === 'rohf' || Object.prototype.hasOwnProperty.call(XC_IN, x) || Object.prototype.hasOwnProperty.call(XC_DISP_IN, x)
-      || Object.prototype.hasOwnProperty.call(SEMI_IN, x) || Object.prototype.hasOwnProperty.call(LATER_METHODS, x)
+      || Object.prototype.hasOwnProperty.call(SEMI_IN, x) || Object.prototype.hasOwnProperty.call(CORR_IN, x) || Object.prototype.hasOwnProperty.call(CORR_IN, x.replace(/^(ro|r|u)/, '')) || Object.prototype.hasOwnProperty.call(LATER_METHODS, x)
       || (/^(r|u|ro)/.test(x) && (Object.prototype.hasOwnProperty.call(XC_IN, x.replace(/^(ro|r|u)/, '')) || x.replace(/^(ro|r|u)/, '') === 'hf'
         || Object.prototype.hasOwnProperty.call(LATER_METHODS, x.replace(/^(ro|r|u)/, ''))));
   }
@@ -210,6 +214,7 @@
       if (base === 'rhf') { base = 'hf'; patch.ref = 'r'; } else if (base === 'uhf') { base = 'hf'; patch.ref = 'u'; } else if (base === 'rohf') { base = 'hf'; patch.ref = 'ro'; }
       if (r.ref) patch.ref = r.ref;
       if (base === 'hf') patch.method = 'hf';
+      else if (CORR_IN[base]) patch.method = CORR_IN[base];
       else if (XC_IN[base]) { patch.method = 'dft'; patch.xc = XC_IN[base]; patch.disp = 'none'; } else if (XC_DISP_IN[base]) { patch.method = 'dft'; [patch.xc, patch.disp] = XC_DISP_IN[base]; } else if (SEMI_IN[base]) {
         patch.method = SEMI_IN[base];
         if (base === 'pddg') notes.push('PDDG yöntemi en yakın karşılığı olan RM1 ile değiştirildi');
@@ -380,8 +385,17 @@
     const unsupported = [];
     const ref = m.ref === 'u' ? 'U' : m.ref === 'ro' ? 'RO' : m.ref === 'r' ? 'R' : '';
     let level = '';
-    const ab = m.method === 'hf' || m.method === 'dft';
+    const corr = CORR_OUT[m.method] || null;
+    const riCorr = m.method === 'ri-mp2' || m.method === 'scs-mp2';
+    const ab = m.method === 'hf' || m.method === 'dft' || !!corr || riCorr;
     if (m.method === 'hf') level = `${ref}HF`;
+    else if (corr || riCorr) {
+      if (riCorr) unsupported.push({ key: m.method, msg: `${m.method.toUpperCase()} harici girdiye tek kelimeyle yazılamıyor; MP2 seçin` });
+      const fc = m.corrFc === 'none' ? '(Full)' : '';
+      level = `${ref}${corr || 'MP2'}${corr === 'CCSD(T)' && fc ? '' : fc}`;
+      if (corr === 'CCSD(T)' && fc) level = `${ref}CCSD(T,Full)`;
+      if (m.corrFc === 'custom') unsupported.push({ key: 'fc', msg: 'Elle verilen donmuş orbital sayısı harici girdiye yazılamıyor' });
+    }
     else if (m.method === 'dft') {
       const x = XC_OUT[m.xc];
       if (!x) unsupported.push({ key: m.xc, msg: `${m.xc} fonksiyonelinin harici programda karşılığı yok` });
@@ -396,6 +410,8 @@
       if (!b) unsupported.push({ key: m.basis, msg: `${m.basis} temel setinin harici programda yerleşik karşılığı yok` });
       level += `/${b || m.basis}`;
     }
+    if (ab && String(m.basisText || '').trim()) unsupported.push({ key: 'basis', msg: 'Kendi temel set metniniz harici girdiye yazılamıyor' });
+    if (ab && m.rel === 'x2c') unsupported.push({ key: 'rel', msg: 'X2C Hamiltonyeni harici girdiye yazılamıyor' });
     words.push(level);
     const jt = m.jobType || 'sp';
     if (jt === 'opt' || jt === 'optfreq') {
@@ -469,7 +485,7 @@
 
   const api = {
     parseRoute, parseKeyword, splitTopLevel, routeToModel, modelToRoute, solventKey, solventOut, isMethodName,
-    XC_IN, XC_OUT, BASIS_IN, BASIS_OUT, SEMI_IN, SEMI_OUT, LATER_METHODS,
+    XC_IN, XC_OUT, BASIS_IN, BASIS_OUT, SEMI_IN, SEMI_OUT, CORR_IN, CORR_OUT, LATER_METHODS,
   };
   M3D.RouteMap = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

@@ -1,6 +1,6 @@
 """Motor sarmalayıcıları: her biri aynı arayüzü (engines.base.Engine) sunar."""
 from ..errors import QMError
-from ..level import AB_INITIO, FORCEFIELD, NDDO, TIGHT_BINDING
+from ..level import AB_INITIO, CORRELATED, FORCEFIELD, NDDO, TIGHT_BINDING
 
 
 def make(ctx, level, mol, solvent=None, options=None):
@@ -10,6 +10,9 @@ def make(ctx, level, mol, solvent=None, options=None):
     if m in AB_INITIO:
         from .pyscf_eng import PySCFEngine
         return PySCFEngine(ctx, level, mol, solvent, options)
+    if m in CORRELATED:
+        from .corr_eng import CorrelatedEngine
+        return CorrelatedEngine(ctx, level, mol, solvent, options)
     if m in TIGHT_BINDING:
         from ..paths import bin_path
         use_bin = options.get('engine') == 'binary'

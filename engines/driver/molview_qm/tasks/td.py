@@ -13,7 +13,7 @@ Fark yoğunluğu (gevşetilmemiş): ΔD = Σσ [Cv(XᵀX+YᵀY)Cvᵀ − Co(XX�
 X ile Y'nin normu ½ olduğundan iki spin katkısı 2× ile alınır (∫Δρ = 0, taşınan yük 1 e).
 Geçiş yoğunluğu: ρ₀ₙ(r) = 2 Σ (X+Y)ᵢₐ φᵢ(r)φₐ(r) (kısıtlı tekli, ‖X‖² − ‖Y‖² = ½; ∫ρ₀ₙ r = ⟨0|r|n⟩).
 
-Uyarılmış durum iyileştirmesi (opt_root): TDA/TDDFT analitik gradyanı, yoğunluk uydurmasız; durum
+Uyarılmış durum iyileştirmesi (opt_root): TDA/TDDFT analitik gradyanı (fast/tdgrad.py); durum
 her adımda geçiş yoğunluğu örtüşmesiyle izlenir. Bitince dikey emisyon ve Stokes kayması verilir.
 Konik kesişim (meci [i, j]): enerji farkı cezalı en küçükleme (Levine, Coe, Martínez 2008),
 F = ½(Eᵢ+Eⱼ) + σ ΔE²/(ΔE+α), σ = 3.5, α = 0.02 Eh.
@@ -38,6 +38,7 @@ MAX_NAO_EOM = 250
 MAX_NAO_ADC = 400
 MECI_SIGMA, MECI_ALPHA = 3.5, 0.02
 TD_CONV = 1e-7                       # Davidson kalıntı eşiği (motor varsayılanı 1e-5)
+TD_CONV_FAST = 1e-5                  # hızlı çarpımda (tek duyarlık); enerji hatası kalıntının karesiyle gider
 
 
 def _opts(step):
@@ -78,6 +79,18 @@ def _int_list(v, name, lo, hi):
 
 
 # ---------------------------------------------------------------- TDA / TDDFT
+def _speed_up(td, kernel=None):
+    """Hızlı A·X çarpımını bağlar; kapsam dışındaki hesaplarda kitaplığın yolu kalır. → ortak çekirdek | None"""
+    from ..fast import cphf
+    from ..fast import td as fast_td
+    try:
+        k = fast_td.speed_up(td, kernel)
+    except cphf.Unsupported:
+        return None
+    td.conv_tol = TD_CONV_FAST
+    return k
+
+
 def _td_object(mf, method, kind, singlet=True, nstates=10, noneq=True):
     import sys
     if kind == 'tda':
@@ -336,6 +349,7 @@ class ExcitedEngine:
         self.nstates = nstates
         self.pair = pair            # MECI: (i, j), 0 = taban durum
         self._tprev = None
+        self._guess = None
         self.last = {}
         self.swaps = 0
 
@@ -348,10 +362,11 @@ class ExcitedEngine:
         if self._tprev is None:
             return want
         s = mf.get_ovlp()
+        prev = s @ self._tprev @ s
         best, val = want, -1.0
         for k in range(len(td.e)):
             t = self._tden(td, k, mf)
-            ov = abs(np.einsum('ij,jk,lk,li->', self._tprev, s, t, s)) / \
+            ov = abs(float((prev * t).sum())) / \
                 ((np.linalg.norm(t) * np.linalg.norm(self._tprev)) or 1.0)
             if ov > val:
                 best, val = k + 1, ov
@@ -365,7 +380,9 @@ class ExcitedEngine:
         mf = self.base._base_mf()
         td = _td_object(mf, self.method, self.kind, True, max(self.nstates, root + 1), noneq=False)
         td.verbose = 0
-        td.kernel()
+        td.fast = _speed_up(td)
+        td.kernel(x0=self._start(td, mf))
+        self._remember(td, mf)
         if not all(td.converged):
             progress.emit('warn', code='W_TD_CONV', msg='Uyarılmış durum vektörleri tam yakınsamadı')
         root = self._track(td, mf, root)
@@ -373,10 +390,44 @@ class ExcitedEngine:
         e = e0 + float(td.e[root - 1])
         g = None
         if need_grad:
+            g = self._gradient(td, root)
+        return e, g, e0, td, root
+
+    def _gradient(self, td, root):
+        from ..fast import cphf, tdgrad
+        try:
+            if td.fast is None:
+                raise cphf.Unsupported('hızlı çekirdek yok')
+            g = tdgrad.kernel(td, root, td.fast)
+        except cphf.Unsupported:
             tg = td.nuc_grad_method()
             tg.verbose = 0
-            g = np.asarray(tg.kernel(state=root)).reshape(-1, 3) + self.base.g_disp
-        return e, g, e0, td, root
+            g = np.asarray(tg.kernel(state=root)).reshape(-1, 3)
+        return g + self.base.g_disp
+
+    def _remember(self, td, mf):
+        """Geçiş yoğunlukları (AO); sonraki geometride başlangıç vektörü olur."""
+        co, cv, _ = _orb_split(mf)[0]
+        self._guess = [tuple(co @ v @ cv.T for v in _xy(td, k)[0]) for k in range(len(td.e))]
+
+    def _start(self, td, mf):
+        if not self._guess or td.fast is None:
+            return None
+        co, cv, _ = _orb_split(mf)[0]
+        s = mf.get_ovlp()
+        lo, rv = co.T @ s, s @ cv
+        if self._guess[0][0].shape != s.shape:
+            return None
+        x = np.array([np.stack([lo @ a @ rv, lo @ b @ rv]) for a, b in self._guess])
+        n = len(x)
+        from pyscf.tdscf import rhf, rks
+        if isinstance(td, rks.CasidaTDDFT):
+            z = (x[:, 0] + x[:, 1]).reshape(n, -1) / np.sqrt(td.fast.de)
+        elif isinstance(td, rhf.TDHF):
+            z = x.reshape(n, -1)
+        else:
+            z = x[:, 0].reshape(n, -1)
+        return z / np.linalg.norm(z, axis=1)[:, None]
 
     def energy_gradient(self, coords, need_grad=True):
         if self.pair is None:
@@ -390,16 +441,12 @@ class ExcitedEngine:
             e_i = e0
             g_i = None
             if need_grad:
-                gg = self.base._base_mf().nuc_grad_method()
-                gg.verbose = 0
-                g_i = np.asarray(gg.kernel()).reshape(-1, 3) + self.base.g_disp
+                g_i = self.base._scf_gradient(self.base._base_mf()).reshape(-1, 3) + self.base.g_disp
         else:
             e_i = e0 + float(td.e[i - 1])
             g_i = None
             if need_grad:
-                tg = td.nuc_grad_method()
-                tg.verbose = 0
-                g_i = np.asarray(tg.kernel(state=i)).reshape(-1, 3) + self.base.g_disp
+                g_i = self._gradient(td, i)
         f, di, dj = meci_penalty(e_i, e_j)
         g = di * g_i + dj * g_j if need_grad else None
         self.last = {'E_i': e_i, 'E_j': e_j, 'gap': e_j - e_i}
@@ -411,7 +458,7 @@ class ExcitedEngine:
 
 def _grad_level(level):
     lv = dict(level)
-    if lv.get('df'):
+    if lv.get('df') and lv.get('rel') == 'x2c':
         lv['df'] = False
         progress.emit('warn', code='W_TD_DF', msg='Uyarılmış durum gradyanı yoğunluk uydurmasız hesaplanır (daha yavaş)')
     return lv
@@ -529,11 +576,12 @@ def excited_states(ctx, step, mol):
             info.update(extra)
             tds = {}
         else:
-            states, tds = [], {}
+            states, tds, shared = [], {}, None
             spins = ['singlet', 'triplet'] if (restricted and spin == 'both') else [spin]
             for sp in spins:
                 progress.emit('status', msg=f"{LABELS[kind]}: {o['nstates']} {_spin_tr(sp)} durum hesaplanıyor")
                 td = _td_object(mf, method, kind, sp != 'triplet', o['nstates'], noneq=True)
+                shared = _speed_up(td, shared)
                 td.kernel()
                 if not all(np.atleast_1d(td.converged)):
                     progress.emit('warn', code='W_TD_CONV', msg='Bazı uyarılmış durum vektörleri yakınsamadı')

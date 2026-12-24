@@ -16,6 +16,7 @@
   const XE = () => M3D.CalcExcited || (typeof require === 'function' ? require('./calc-excited.js') : null);
 
   const MG = () => M3D.CalcMagnetic || (typeof require === 'function' ? require('./calc-magnetic.js') : null);
+  const CR = () => M3D.CalcCorr || (typeof require === 'function' ? require('./calc-corr.js') : null);
   const CF = () => M3D.CalcConformers || (typeof require === 'function' ? require('./calc-conformers.js') : null);
 
   const STATUS = {
@@ -27,13 +28,13 @@
     cancelled: { label: 'İptal edildi', cls: 'muted' },
     interrupted: { label: 'Yarıda kaldı', cls: 'warn' },
   };
-  const JOB_LABEL = { sp: 'Tek nokta enerji', opt: 'Geometri iyileştirme', optfreq: 'İyileştirme + frekans', freq: 'Frekans', polar: 'Kutuplanabilirlik', stable: 'Kararlılık analizi', scan: 'Tarama', ts: 'Geçiş durumu', neb: 'İki uçtan geçiş durumu', irc: 'Tepkime yolu (IRC)', md: 'Moleküler dinamik', td: 'Uyarılmış durumlar', nmr: 'NMR', epr: 'EPR', conformers: 'Konformer araması' };
+  const JOB_LABEL = { sp: 'Tek nokta enerji', opt: 'Geometri iyileştirme', optfreq: 'İyileştirme + frekans', freq: 'Frekans', polar: 'Kutuplanabilirlik', stable: 'Kararlılık analizi', scan: 'Tarama', ts: 'Geçiş durumu', neb: 'İki uçtan geçiş durumu', irc: 'Tepkime yolu (IRC)', md: 'Moleküler dinamik', td: 'Uyarılmış durumlar', nmr: 'NMR', epr: 'EPR', conformers: 'Konformer araması', ipea: 'İyonlaşma ve elektron ilgisi', casscf: 'CASSCF / NEVPT2', composite: 'Bileşik enerji (CBS)', bsse: 'Etkileşim enerjisi (BSSE)', bs: 'Kırık simetri (J)' };
   // Önceden biçimlenmiş metinler (<pre>) sözlükle çevrilmez: dil burada seçilir
   const T = (tr, en) => (M3D.I18N && M3D.I18N.lang === 'en' ? en : tr);
-  const JOB_LABEL_EN = { sp: 'Single-point energy', opt: 'Geometry optimization', optfreq: 'Optimization + frequencies', freq: 'Frequencies', polar: 'Polarizability', stable: 'Stability analysis', scan: 'Scan', ts: 'Transition state', neb: 'Two-ended transition state', irc: 'Reaction path (IRC)', md: 'Molecular dynamics', td: 'Excited states', nmr: 'NMR', epr: 'EPR', conformers: 'Conformer search' };
+  const JOB_LABEL_EN = { sp: 'Single-point energy', opt: 'Geometry optimization', optfreq: 'Optimization + frequencies', freq: 'Frequencies', polar: 'Polarizability', stable: 'Stability analysis', scan: 'Scan', ts: 'Transition state', neb: 'Two-ended transition state', irc: 'Reaction path (IRC)', md: 'Molecular dynamics', td: 'Excited states', nmr: 'NMR', epr: 'EPR', conformers: 'Conformer search', ipea: 'Ionization and electron affinity', casscf: 'CASSCF / NEVPT2', composite: 'Composite energy (CBS)', bsse: 'Interaction energy (BSSE)', bs: 'Broken symmetry (J)' };
   // İçe aktarılan ve harici hesaplarda adım türleri "+" ile birleşir (ör. opt+freq)
-  const STEP_LABEL = { sp: 'Tek nokta', opt: 'İyileştirme', freq: 'Frekans', td: 'Uyarılmış durumlar', nmr: 'NMR', epr: 'EPR', conformers: 'Konformer araması', scan: 'Tarama', irc: 'Tepkime yolu', ts: 'Geçiş durumu', neb: 'Bant', md: 'Dinamik', polar: 'Kutuplanabilirlik', stable: 'Kararlılık', external: 'Harici program', cubes: 'Hacim verisi' };
-  const STEP_LABEL_EN = { sp: 'Single point', opt: 'Optimization', freq: 'Frequencies', td: 'Excited states', nmr: 'NMR', epr: 'EPR', conformers: 'Conformer search', scan: 'Scan', irc: 'Reaction path', ts: 'Transition state', neb: 'Band', md: 'Dynamics', polar: 'Polarizability', stable: 'Stability', external: 'External program', cubes: 'Volume data' };
+  const STEP_LABEL = { sp: 'Tek nokta', opt: 'İyileştirme', freq: 'Frekans', td: 'Uyarılmış durumlar', nmr: 'NMR', epr: 'EPR', conformers: 'Konformer araması', ipea: 'İyonlaşma', casscf: 'CASSCF', composite: 'Bileşik enerji', bsse: 'Etkileşim enerjisi', bs: 'Kırık simetri', scan: 'Tarama', irc: 'Tepkime yolu', ts: 'Geçiş durumu', neb: 'Bant', md: 'Dinamik', polar: 'Kutuplanabilirlik', stable: 'Kararlılık', external: 'Harici program', cubes: 'Hacim verisi' };
+  const STEP_LABEL_EN = { sp: 'Single point', opt: 'Optimization', freq: 'Frequencies', td: 'Excited states', nmr: 'NMR', epr: 'EPR', conformers: 'Conformer search', ipea: 'Ionization', casscf: 'CASSCF', composite: 'Composite energy', bsse: 'Interaction energy', bs: 'Broken symmetry', scan: 'Scan', irc: 'Reaction path', ts: 'Transition state', neb: 'Band', md: 'Dynamics', polar: 'Polarizability', stable: 'Stability', external: 'External program', cubes: 'Volume data' };
   const isEn = () => !!(M3D.I18N && M3D.I18N.lang === 'en');
   /** İş türü etiketi; birleşik türler ("opt+freq") adım adlarından kurulur. */
   const jobLabel = (jt) => {
@@ -74,6 +75,8 @@
   }
 
   /** Belirli türdeki son adım. */
+  /** Frekans ve termokimya taşıyan son adım (frekans ya da bileşik enerji). */
+  const freqStep = (result) => stepOf(result, 'freq') || stepOf(result, 'composite');
   function stepOf(result, type) {
     const steps = (result && result.steps) || [];
     for (let i = steps.length - 1; i >= 0; i--) if (steps[i] && steps[i].type === type) return steps[i];
@@ -190,7 +193,8 @@
     if (stab) out.push({ key: 'stab', label: 'SCF kararlılığı', value: stab.switched ? 'kararlı çözüme geçildi' : stab.ok ? 'kararlı' : 'kararsız', kind: 'text', detail: stab.msg, warn: !stab.ok });
     const pz = [...((rec.result && rec.result.steps) || [])].reverse().find((x) => x && x.polarizability && x.polarizability.alpha);
     if (pz) out.push({ key: 'alpha', label: 'Ortalama kutuplanabilirlik ⟨α⟩', value: pz.polarizability.alpha.iso_au, unit: 'au', kind: 'plain', digits: 3, detail: `${fmtS(pz.polarizability.alpha.iso_ang3, 4)} Å³` });
-    const fq = stepOf(rec.result, 'freq');
+    if (CR()) out.push(...CR().summaryRows(rec));
+    const fq = freqStep(rec.result);
     if (fq && fq.ok !== false && Array.isArray(fq.freqs_cm)) {
       const th = fq.thermo || null;
       const nim = Number.isFinite(fq.imaginary) ? fq.imaginary : fq.freqs_cm.filter((f) => f < 0).length;
@@ -237,7 +241,7 @@
       const conv = (D().OPT_CONV.find((c) => c.key === os.convergence) || {}).label;
       rows.push(['İyileştirme', `${os.converged ? 'Yakınsadı' : 'Yakınsamadı'} · ${os.cycles} döngü${conv ? ` · ${conv.toLocaleLowerCase('tr')} ölçüt` : ''}`]);
     }
-    const fq = stepOf(rec && rec.result, 'freq');
+    const fq = freqStep(rec && rec.result);
     if (fq && Array.isArray(fq.freqs_cm)) {
       const th = fq.thermo || {};
       const hs = { analytic: 'analitik Hessian', numeric: 'sayısal Hessian' }[fq.hessian] || '';
@@ -370,6 +374,7 @@
       { key: 'surf', label: 'Yüzeyler' },
       { key: 'charges', label: 'Yükler ve bağlar' },
       { key: 'elec', label: 'Elektrik' },
+      { key: 'corr', label: 'Korelasyon' },
       { key: 'path', label: 'Yol' },
       { key: 'td', label: 'Uyarılmış durumlar' },
       { key: 'mag', label: 'NMR ve EPR' },
@@ -414,7 +419,16 @@
       if (t.key === 'td') return !!tdData();
       if (t.key === 'mag') return !!magData();
       if (t.key === 'conf') return !!confData();
+      if (t.key === 'corr') return !!corrData();
       return true;
+    }
+
+    let crCache = null;
+    function corrData() {
+      if (!rec || !rec.result || !CR()) return null;
+      if (crCache && crCache.result === rec.result) return crCache.xd;
+      crCache = { result: rec.result, xd: CR().extract(rec) };
+      return crCache.xd;
     }
 
     let cfCache = null;
@@ -449,7 +463,7 @@
       pdCache = { key, result: rec.result, pd };
       return pd;
     }
-    const tabLabel = (t) => (t.key === 'path' && pathData() ? PA().PATH_LABEL[pathData().kind] : t.label);
+    const tabLabel = (t) => (t.key === 'path' && pathData() ? PA().PATH_LABEL[pathData().kind] : t.key === 'corr' && corrData() ? CR().TAB_LABEL[corrData().kind] : t.label);
 
     function renderTabs() {
       tabs.textContent = '';
@@ -552,6 +566,11 @@
       if (xc) {
         box.append(h('p', { class: 'calc-note calc-td-sum' }, h('b', { text: 'Konformerler: ' }), CF().summaryLine(xc, unit), ' ',
           h('button', { type: 'button', class: 'btn ghost small', text: 'Konformerlere git', onclick: () => { tab = 'conf'; render(); } })));
+      }
+      const xr = corrData();
+      if (xr) {
+        box.append(h('p', { class: 'calc-note calc-td-sum' }, h('b', { text: `${CR().TAB_LABEL[xr.kind]}: ` }), CR().summaryLine(xr, unit), ' ',
+          h('button', { type: 'button', class: 'btn ghost small', text: 'Ayrıntılara git', onclick: () => { tab = 'corr'; render(); } })));
       }
       const xm = magData();
       if (xm) {
@@ -840,6 +859,27 @@
       });
       return box;
     }
+    async function showOrbital(item) {
+      const ed = elecData();
+      if (!ed || !ed.hasOrbitals) return { ok: false, reason: 'no-orbitals' };
+      const at = E().indexOfItem(ed.sets, item);
+      if (!at) return { ok: false, reason: 'unknown-orbital' };
+      tab = 'orb';
+      render();
+      const env = elecEnv();
+      await E().selectOrbital(env, item);
+      const es = E().elecState(env);
+      return { ok: true, surface: !!(es.surf.shown.get(M3D.Cube.nameFromItem(item)) || {}).visible, error: es.surf.error || null, eV: at.set.eps[at.i], occ: at.set.occ[at.i] };
+    }
+    function renderCorrTab() {
+      const box = h('div', { class: 'calc-td-tab calc-mag-tab calc-corr-tab' });
+      const ed = elecData();
+      CR().render(box, {
+        ...elecEnv(), data: corrData(), addPlot: (p) => { if (!extraPlots.includes(p)) extraPlots.push(p); },
+        openOrbital: ed && ed.abinit && ed.wavefunction ? (n) => showOrbital(`mo:${n}`) : null,
+      });
+      return box;
+    }
     function renderMagTab() {
       const box = h('div', { class: 'calc-td-tab calc-mag-tab' });
       MG().render(box, { ...elecEnv(), data: magData(), addPlot: (p) => { if (!extraPlots.includes(p)) extraPlots.push(p); } });
@@ -874,6 +914,7 @@
       else if (tab === 'td') body.append(renderTdTab());
       else if (tab === 'mag') body.append(renderMagTab());
       else if (tab === 'conf') body.append(renderConfTab());
+      else if (tab === 'corr') body.append(renderCorrTab());
       else if (tab === 'vib') body.append(renderVibTab());
       else if (tab === 'thermo') body.append(renderThermoTab());
       else if (tab === 'log') { body.append(renderLog()); loadLog(false); }
@@ -947,18 +988,7 @@
       elecState: () => (rec && rec.state && tabState.get(rec.state.id) ? tabState.get(rec.state.id).elec || null : null),
       elecData: () => elecData(),
       /** Orbitaller sekmesini açıp bir orbitali seçer (Mol: orbital_goster). */
-      async showOrbital(item) {
-        const ed = elecData();
-        if (!ed || !ed.hasOrbitals) return { ok: false, reason: 'no-orbitals' };
-        const at = E().indexOfItem(ed.sets, item);
-        if (!at) return { ok: false, reason: 'unknown-orbital' };
-        tab = 'orb';
-        render();
-        const env = elecEnv();
-        await E().selectOrbital(env, item);
-        const es = E().elecState(env);
-        return { ok: true, surface: !!(es.surf.shown.get(M3D.Cube.nameFromItem(item)) || {}).visible, error: es.surf.error || null, eV: at.set.eps[at.i], occ: at.set.occ[at.i] };
-      },
+      showOrbital,
       /** Durum satırı değişti (kuyruk olayı). */
       state(row) {
         if (!rec || !row || rec.state.id !== row.id) return;

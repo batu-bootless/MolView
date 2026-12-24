@@ -17,6 +17,20 @@
 - Boltzmann ortalamalı IR, Raman, UV-Vis, ECD ve NMR spektrumları; istenirse tek tek konformerlerin katkısı da çiziliyor. NMR'da hızlı dönüşen hidrojenlerin kaymaları ve J değerleri birlikte ortalanıyor.
 - Bütün konformerler tek XYZ dosyasında, tablo CSV olarak kaydediliyor.
 
+**Yüksek doğruluklu yöntemler**
+- Yeni yöntemler: MP2, RI-MP2, SCS-MP2, CCSD ve CCSD(T). Enerji, dipol momenti ve atom yükleri hepsinde; geometri iyileştirme ve frekans MP2, CCSD ve CCSD(T)'de var. Sonuçta korelasyon bileşenleri, T1 ve D1 tanıları ve tek belirleyicinin yetip yetmediğine dair bir yorum yer alıyor.
+- Çok başvurulu hesap (CASSCF ve CASCI, isteğe bağlı NEVPT2): bağ kopması, biradikaller, geçiş metalleri ve uyarılmış durumlar için. Aktif uzay, bitmiş bir hesabın Orbitaller sekmesinden işaretlenerek kurulabiliyor; atomik orbital etiketi (ör. Fe 3d), π sistemi ve doğal orbital seçenekleri de var.
+- İyonlaşma enerjisi ve elektron ilgisi (EOM-CCSD), fotoelektron spektrumuyla birlikte.
+- Etkileşim enerjisi: temel set çakışma hatası (BSSE) counterpoise yöntemiyle düzeltiliyor. Parçalar kendiliğinden bulunuyor ya da elle yazılıyor.
+- Bileşik enerji: geometri ve frekans seçilen düzeyde, enerji CCSD(T) tam temel set sınırında; H–Ar elementlerinde standart oluşum entalpisi de veriliyor.
+- Kırık simetri: iki manyetik merkez arasındaki eşleşme sabiti J ve spin merdiveni.
+- Göreli X2C Hamiltonyeni ve ona uygun bütün elektronlu temel setler. Yeni temel setler: aug-cc-pVQZ, cc-pwCVDZ, cc-pwCVTZ ve sıkı d fonksiyonlu cc-pV(X+d)Z ailesi.
+- Temel setler bir pencerede bu moleküldeki fonksiyon sayılarıyla karşılaştırılabiliyor; kendi temel set ya da çekirdek potansiyeli metniniz yapıştırılabiliyor.
+- Frekans ve sıfır nokta enerjisi için yayımlanmış ölçek çarpanları artık yaygın fonksiyoneller ve def2 temel setlerinde de öneriliyor.
+
+**Hesaplar daha hızlı**
+- Hesap motorunun iki iş parçacığı havuzu birbirini bekletiyordu; bu düzeltildi. 4 çekirdekli bir bilgisayarda ölçülen süreler: benzen B3LYP/def2-SVP 12 saniyeden 3 saniyeye, etilen CCSD(T)/cc-pVTZ 74 saniyeden 7 saniyeye indi. Sonuçlar değişmedi. Süre tahminleri de yeni hıza göre ayarlandı.
+
 **Düzeltme: B3LYP ile üçlü uyarılmış durumlar**
 - 0.43.0 – 0.44.1 sürümlerinde kapalı kabuk moleküllerin B3LYP ile hesaplanan üçlü (triplet) uyarılma enerjileri fazla düşük çıkıyordu (denenen küçük moleküllerde 0,05–0,3 eV). Bu düzeltildi. R → U kararlılık analizi de aynı hatadan etkileniyordu. Tekli durumlar, toplam enerjiler, geometriler ve diğer fonksiyoneller etkilenmedi. B3LYP üçlü durum hesaplarınızı yenilemeniz önerilir.
 

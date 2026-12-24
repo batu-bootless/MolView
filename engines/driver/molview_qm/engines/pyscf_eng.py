@@ -27,7 +27,12 @@ class PySCFEngine(Engine):
     def __init__(self, ctx, level, mol, solvent=None, options=None):
         super().__init__(ctx, level, mol, solvent, options)
         xcfix.install()
-        self.basis, self.ecp = basis_mod.resolve(mol.symbols, level['basis'], level.get('ecp'), level.get('custom_basis'))
+        self.basis, self.ecp = basis_mod.resolve(mol.symbols, level['basis'], level.get('ecp'), level.get('basis_text'))
+        if level.get('rel') == 'x2c' and self.ecp:
+            raise QMError('E_INPUT', 'Göreli X2C Hamiltonyeni çekirdek potansiyeliyle (ECP) birlikte kullanılamaz',
+                          hint='Tüm elektronlu bir temel set (ör. x2c-SVPall, x2c-TZVPall) seçin')
+        ghosts = self.options.get('ghosts') or ()
+        self.ghosts = frozenset(int(i) for i in ghosts)  # yalnız temel fonksiyonu olan (çekirdeksiz) atomlar
         ref = level.get('ref', 'auto')
         if ref == 'auto':
             ref = 'r' if mol.spin == 0 else 'u'
@@ -36,7 +41,8 @@ class PySCFEngine(Engine):
                           hint='Açık kabuk için U ya da RO referans seçin')
         self.ref = ref
         self.mf = None
-        self._dm = None
+        self._dm = self._dm_own = self._donor = None
+        self._iter0 = 0
         self._ncalc = 0
         self.e_scf = self.e_disp = self.e_total = None
         self.g_disp = None
@@ -50,7 +56,7 @@ class PySCFEngine(Engine):
         m = gto.Mole()
         m.stdout = sys.stderr
         m.verbose = 4 if self._ncalc == 0 else 3
-        m.atom = [[s, tuple(c)] for s, c in zip(self.mol.symbols, coords)]
+        m.atom = [['GHOST-' + s if i in self.ghosts else s, tuple(c)] for i, (s, c) in enumerate(zip(self.mol.symbols, coords))]
         m.unit = 'Angstrom'
         m.basis = self.basis
         if self.ecp:
@@ -67,11 +73,11 @@ class PySCFEngine(Engine):
             raise QMError('E_MULT', 'Yük ve çokluk bu temel set/ECP ile uyumsuz', detail=e) from e
         return m
 
-    def _mf(self, pmol, shift=None, newton=False):
+    def _mf(self, pmol, shift=None, newton=False, df=False):
         from pyscf import dft, scf
-        lv = self.level
+        lv = {**self.level, 'df': True} if df else self.level
         s = lv['scf']
-        if lv['method'] == 'hf':
+        if lv['method'] != 'dft':  # HF ve HF referanslı korelasyonlu yöntemler
             mf = {'r': scf.RHF, 'u': scf.UHF, 'ro': scf.ROHF}[self.ref](pmol)
         else:
             mf = {'r': dft.RKS, 'u': dft.UKS, 'ro': dft.ROKS}[self.ref](pmol)
@@ -90,8 +96,14 @@ class PySCFEngine(Engine):
             mf.damp = s['damp']
         if lv['guess'] in ('atom', 'minao', 'huckel'):
             mf.init_guess = lv['guess']
+        if lv.get('rel') == 'x2c':
+            mf = mf.sfx2c1e()
         if lv.get('df'):
-            mf = mf.density_fit()
+            mf = mf.density_fit(auxbasis=self._auxbasis(pmol))
+        from ..fast import scf as fast_scf
+        fast_scf.speed_up(mf)
+        if self._donor is not None:
+            self._borrow(mf)
         if self.solv:
             mf = self._attach_solvent(mf)
         if s['smearing'] > 0:
@@ -104,6 +116,41 @@ class PySCFEngine(Engine):
         if self.field is not None:
             _apply_field(mf, pmol, self.field)
         return mf
+
+    def adopt(self, donor, coords):
+        """Aynı geometri ve temel sette bitmiş hesabın yoğunluğunu, üç merkezli integrallerini ve ızgarasını kullan."""
+        m = getattr(donor, 'mf', None)
+        if m is None or donor.ref != self.ref or donor.coords is None or donor.coords.shape != np.shape(coords) \
+                or np.abs(donor.coords - np.asarray(coords)).max() > 1e-9 or self.ghosts != donor.ghosts:
+            return
+        self._dm = donor._dm
+        self._donor = donor
+
+    def _borrow(self, mf):
+        d = self._donor.mf
+        self._donor = None
+        wd, wo = getattr(mf, 'with_df', None), getattr(d, 'with_df', None)
+        if d.mol.nao_nr() != mf.mol.nao_nr():
+            return
+        if wd is not None and type(wo) is type(wd) and wo._cderi is not None and wo.auxbasis == wd.auxbasis:
+            wd._cderi, wd.auxmol, wd._rsh_df = wo._cderi, wo.auxmol, wo._rsh_df
+        g = getattr(d, 'grids', None)
+        if g is not None and getattr(mf, 'grids', None) is not None and g.coords is not None and g.level == mf.grids.level:
+            mf.grids = g
+
+    def _auxbasis(self, pmol):
+        """Yoğunluk uydurma yardımcı seti; None: motorun kendi seçimi (elemente göre düzgün katlı üsler).
+
+        Hayalet atomlarda çekirdek yükü 0 olduğundan motor yalnız s fonksiyonu üretir; parçanın enerjisi bütün
+        sisteminkiyle karşılaştırılabilsin diye hayalet atom, elementinin yardımcı setini alır."""
+        if not self.ghosts:
+            return None
+        from pyscf import gto
+        from pyscf.df import addons
+        real = gto.M(atom=[[s, (0.0, 0.0, 3.0 * i)] for i, s in enumerate(sorted(set(self.mol.symbols)))], basis=self.basis,
+                     ecp=self.ecp or {}, spin=None, verbose=0, cart=pmol.cart)
+        aux = addons.aug_etb(real)
+        return {**aux, **{'GHOST-' + s: b for s, b in aux.items()}}
 
     def _attach_solvent(self, mf):
         sv = self.solv
@@ -120,17 +167,81 @@ class PySCFEngine(Engine):
             mf.with_solvent.eps = sv['eps']
         mf.with_solvent.stdout = sys.stderr
         mf.with_solvent.verbose = 0
+        if m != 'ddcosmo':
+            from ..fast import pcm
+            pcm.speed_up(mf.with_solvent)
         return mf
 
     def _callback(self, env):
         e = env.get('e_tot')
         last = env.get('last_hf_e')
-        progress.emit('scf', calc=self._ncalc, iter=int(env.get('cycle', 0)) + 1, E=e,
+        progress.emit('scf', calc=self._ncalc, iter=self._iter0 + int(env.get('cycle', 0)) + 1, E=e,
                       dE=(e - last) if (e is not None and last is not None) else None,
                       ddm=env.get('norm_ddm'), gnorm=env.get('norm_gorb'))
 
+    def _coarse_scf(self, mf, dm0):
+        """Ucuz ön yakınsama: DFT'de seyrek ızgarada, yoğunluk uydurması kapalıysa ayrıca uydurmalı J/K ile.
+
+        Son yakınsama her zaman istenen düzeyde yapılır; burası yalnız iyi bir başlangıç yoğunluğu verir."""
+        lv, s = self.level, self.level['scf']
+        nao = mf.mol.nao_nr()
+        dft = lv['method'] == 'dft'
+        exact = not lv.get('df')
+        if s['smearing'] > 0 or s['soscf'] or s['levelshift'] or s['damp'] or lv['guess'] == 'mix' or self.field is not None:
+            return dm0
+        if lv.get('rel') == 'x2c' or self.ghosts or nao < 60 or not (dft or exact):
+            return dm0
+        if not exact:
+            # Izgara değerleri belleğe sığıyorsa sıkı ızgarada SCF adımı zaten ucuz: ön aşama kazandırmaz
+            pts = {0: 1e4, 1: 4500, 2: 7500, 3: 1.2e4, 4: 2e4, 5: 3e4}.get(lv['grid'], 4e4) * mf.mol.natm
+            if 0.6 * nao * 4 * 8 * pts < 0.3e6 * self.ctx.mem_mb:
+                return dm0
+        old = {k: getattr(mf, k) for k in ('grids', 'conv_tol', 'conv_tol_grad', 'max_cycle', 'chkfile') if hasattr(mf, k)}
+        m = mf
+        if exact:
+            if mf.mol.nao_nr() > 1500:
+                return dm0
+            m = self._mf(mf.mol, df=True)
+        try:
+            if dft:
+                from pyscf.dft import gen_grid
+                g = gen_grid.Grids(mf.mol)
+                g.level = max(0, min(1, lv['grid'] - 1))
+                g.prune = old['grids'].prune
+                g.verbose = 0
+                m.grids = g
+            m.conv_tol, m.conv_tol_grad, m.max_cycle, m.chkfile = 1e-4, 1e-2, min(30, s['maxcycle']), None
+            m.kernel(dm0=dm0)
+            if not m.converged:
+                return dm0
+            self._iter0 = int(getattr(m, 'cycles', 0) or 0)
+            return m.make_rdm1()
+        finally:
+            if m is mf:
+                for k, v in old.items():
+                    setattr(mf, k, v)
+                mf.converged = False
+                if hasattr(getattr(mf, '_numint', None), 'release'):
+                    mf._numint.release()
+
+    def _moved_guess(self, mf):
+        """Önceki geometrinin dolu orbitalleri, yeni örtüşmede yeniden dikleştirilmiş (Löwdin)."""
+        old = self._base_mf()
+        c, occ = np.asarray(old.mo_coeff), np.asarray(old.mo_occ)
+        s_old, s_new = old.mol.intor_symmetric('int1e_ovlp'), mf.mol.intor_symmetric('int1e_ovlp')
+        if s_old.shape != s_new.shape or c.shape[-2] != len(s_new):
+            return self._dm
+        w, u = np.linalg.eigh(s_old)
+        v, t = np.linalg.eigh(s_new)
+        if w.min() < 1e-7 or v.min() < 1e-7:
+            return self._dm
+        x = (t / np.sqrt(v)) @ t.T @ (u * np.sqrt(w)) @ u.T @ c
+        return mf.make_rdm1(x, occ)
+
     def _guess(self, mf):
         if self._dm is not None:
+            if self.mf is not None and self.level['scf']['smearing'] == 0 and self._dm is self._dm_own:
+                return self._moved_guess(mf)
             return self._dm
         g = self.level['guess']
         prev = getattr(self.ctx, 'prev_chk', None)
@@ -167,7 +278,10 @@ class PySCFEngine(Engine):
         pmol = self._pmol(coords)
         mf = self._mf(pmol)
         dm0 = self._guess(mf)
+        self._iter0 = 0
         try:
+            if self._dm is None or self._dm is self._dm_own:      # dışarıdan verilen yoğunluk olduğu gibi kullanılır
+                dm0 = self._coarse_scf(mf, dm0)
             mf.kernel(dm0=dm0)
         except MemoryError as e:
             raise QMError('E_MEM', detail=e) from e
@@ -187,6 +301,10 @@ class PySCFEngine(Engine):
         self._ncalc += 1
         self.mf = mf
         self._dm = mf.make_rdm1()
+        self._dm_own = self._dm
+        self._scf_cycles = self._iter0 + int(getattr(mf, 'cycles', 0) or 0)
+        if hasattr(getattr(mf, '_numint', None), 'release'):
+            mf._numint.release()                    # ızgaradaki temel fonksiyonu değerleri yalnız SCF'de gerekir
         self.coords = coords
         self.e_scf = float(mf.e_tot)
         self.e_disp, self.g_disp = disp_mod.compute(self.level, pmol)
@@ -199,9 +317,7 @@ class PySCFEngine(Engine):
                               msg='Fermi bulanıklaştırmalı gradyan entropi terimini içermez; iyileştirme yaklaşık olur')
             base = mf.undo_soscf() if hasattr(mf, 'undo_soscf') and type(mf).__name__.startswith('SecondOrder') else mf
             try:
-                g = base.nuc_grad_method()
-                g.verbose = 0
-                grad = np.asarray(g.kernel()).reshape(-1, 3) + self.g_disp
+                grad = self._scf_gradient(base) + self.g_disp
                 if g_cds is not None:
                     grad = grad + g_cds
                 if self.field is not None:
@@ -209,6 +325,18 @@ class PySCFEngine(Engine):
             except MemoryError as e:
                 raise QMError('E_MEM', detail=e) from e
         return self.e_total, grad
+
+    @staticmethod
+    def _scf_gradient(base):
+        """SCF enerjisinin gradyanı: kapsamdaysa hızlı çekirdekler (fast/grad.py), değilse kitaplık."""
+        from ..fast import cphf
+        from ..fast import grad as fast_grad
+        try:
+            return fast_grad.kernel(base)
+        except cphf.Unsupported:
+            g = base.nuc_grad_method()
+            g.verbose = 0
+            return np.asarray(g.kernel()).reshape(-1, 3)
 
     def _cds(self, pmol, need_grad):
         """SMD'nin boşluk–dağılım–çözücü yapısı (CDS) terimi: (E Eh, dE/dR Eh/bohr | None)."""
@@ -233,7 +361,7 @@ class PySCFEngine(Engine):
             'nbasis': int(pmol.nao_nr()),
             'nelectron': int(pmol.nelectron),
             'reference': {'r': 'R', 'u': 'U', 'ro': 'RO'}[self.ref],
-            'scf_cycles': int(getattr(mf, 'cycles', 0) or 0),
+            'scf_cycles': int(getattr(self, '_scf_cycles', None) or getattr(mf, 'cycles', 0) or 0),
         }
         warnings = []
         summ = getattr(mf, 'scf_summary', {}) or {}
@@ -377,10 +505,26 @@ class PySCFEngine(Engine):
             raise QMError('E_INTERNAL', 'Kararlılık analizinden önce SCF çalışmalı')
         log = {'initial_Eh': self.e_scf, 'steps': []}
 
+        def internal(mf):
+            from ..fast import cphf, resp
+            try:
+                return resp.internal_stability(mf)[:2]
+            except cphf.Unsupported:
+                mo, _, ok, _ = mf.stability(internal=True, external=False, return_status=True, verbose=0)
+                return bool(ok), mo
+
+        def external_r(mf):
+            from ..fast import cphf, resp
+            try:
+                return resp.restricted_to_unrestricted(mf)[:2]
+            except cphf.Unsupported:
+                _, mo, _, ok = mf.stability(internal=False, external=True, return_status=True, verbose=0)
+                return bool(ok), mo
+
         def internal_loop():
             for it in range(max_iter):
                 mf = self._base_mf()
-                mo_i, _, ok_i, _ = mf.stability(internal=True, external=False, return_status=True, verbose=0)
+                ok_i, mo_i = internal(mf)
                 if ok_i:
                     return True
                 if not follow:
@@ -390,15 +534,14 @@ class PySCFEngine(Engine):
                 self._dm = dm
                 self.energy_gradient(self.coords, need_grad=False)
                 log['steps'].append({'kind': 'internal', 'ref': self.ref.upper(), 'E_before': e_old, 'E_after': self.e_scf})
-            mf = self._base_mf()
-            return bool(mf.stability(internal=True, external=False, return_status=True, verbose=0)[2])
+            return internal(self._base_mf())[0]
 
         stable_int = internal_loop()
         stable_ext = None
         if external:
             mf = self._base_mf()
             if self.ref == 'r':
-                _, mo_e, _, ok_e = mf.stability(internal=False, external=True, return_status=True, verbose=0)
+                ok_e, mo_e = external_r(mf)
                 stable_ext = bool(ok_e)
                 if not ok_e and follow:
                     e_old = float(mf.e_tot)
@@ -413,11 +556,23 @@ class PySCFEngine(Engine):
                     log['switched'] = 'R→U'
                     stable_int = internal_loop()
             elif self.ref == 'u':
-                _, _, _, ok_e = mf.stability(internal=False, external=True, return_status=True, verbose=0)
-                stable_ext = bool(ok_e)
+                stable_ext = self._spin_flip_stable(mf)
         log.update({'internal_stable': bool(stable_int), 'external_stable': stable_ext,
                     'final_Eh': self.e_scf, 'reference': self.ref.upper()})
         return log
+
+    @staticmethod
+    def _spin_flip_stable(mf):
+        """U→G kararlılığı; kitaplığın işlemcisiyle, DFT çekirdeği yanıt ızgarasında."""
+        from pyscf.scf import stability
+
+        from ..fast import cphf, resp
+        m = mf.copy()
+        if getattr(mf, 'grids', None) is not None:
+            m.grids = cphf.response_grid(mf)
+        _, _, hop, diag = stability._gen_hop_uhf_external(m)
+        e = resp.lowest(lambda v: np.array([hop(x) for x in v]), diag, nstart=3)[0]
+        return bool(e[0] > -resp.STAB_EPS)
 
     def _base_mf(self):
         mf = self.mf
@@ -453,13 +608,31 @@ class PySCFEngine(Engine):
         """Statik dipol kutuplanabilirliği (Bohr³), birleşik pertürbasyonlu yanıt denklemiyle."""
         if self.mf is None:
             return None
-        _, pol = self._polobj()
-        return np.asarray(pol.polarizability(), dtype=float)
+        return self._alpha(0.0)
+
+    def _alpha(self, omega):
+        from ..fast import cphf, resp
+        try:
+            if self.ref == 'ro':
+                raise cphf.Unsupported('RO')
+            return resp.polarizability(self._base_mf(), (omega,))[0]
+        except cphf.Unsupported:
+            mod, pol = self._polobj()
+            a = mod.polarizability_with_freq(pol, freq=omega) if omega else pol.polarizability()
+            return np.asarray(a, dtype=float)
 
     def polarizability_freq_au(self, omega):
         """Frekansa bağlı kutuplanabilirlik α(ω) (Bohr³); ω Eh cinsinden."""
-        mod, pol = self._polobj()
-        return np.asarray(mod.polarizability_with_freq(pol, freq=float(omega)), dtype=float)
+        return self._alpha(float(omega))
+
+    def with_field(self, field, name='field.h5'):
+        """Aynı geometride, dış alanlı ve sıkı yakınsamalı yeni motor; integraller ve ızgara paylaşılır."""
+        o = {k: v for k, v in self.options.items() if k not in ('properties', 'cubes')}
+        o.update(field=[float(x) for x in field], chk_name=name)
+        lv = dict(self.level, ref=self.ref, scf=dict(self.level['scf'], conv='verytight'))
+        eng = PySCFEngine(self.ctx, lv, self.mol.with_coords(np.asarray(self.coords).tolist()), self.solvent, o)
+        eng.adopt(self, self.coords)
+        return eng
 
     def hyperpolarizability_au(self):
         """Statik birinci hiperkutuplanabilirlik β (au); yalnız HF'de tam (DFT çekirdeği türevsiz)."""
@@ -473,8 +646,10 @@ class PySCFEngine(Engine):
             return 'Kısıtlı açık kabuk (RO) referansta analitik Hessian yok'
         if lv['scf']['smearing'] > 0:
             return 'Fermi bulanıklaştırmada analitik Hessian yok'
-        if self.solv:
-            return 'Örtük çözücülü hesaplarda Hessian, analitik gradyanların sayısal türeviyle alınır'
+        if self.solv and self.solv['model'] == 'ddcosmo':
+            return 'ddCOSMO çözücü modelinde Hessian, analitik gradyanların sayısal türeviyle alınır'
+        if self.solv and not lv.get('df'):
+            return 'Çözücülü analitik Hessian yoğunluk uydurması ister; analitik gradyanların sayısal türevi alınır'
         if self.field is not None:
             return 'Dış elektrik alanında Hessian, analitik gradyanların sayısal türeviyle alınır'
         if lv['method'] == 'dft':
@@ -488,10 +663,35 @@ class PySCFEngine(Engine):
         if self.mf is None or self.analytic_hessian_reason():
             return None
         mf = self._base_mf()
+        from ..fast import cphf
+        from ..fast import hess as fast_hess
+        cap = {}
+        try:
+            try:
+                h4, cap['mo1'] = fast_hess.kernel(mf, progress=lambda _stage, f: progress.emit(
+                    'hess', done=round(float(f), 3), total=1, analytic=True))
+            except cphf.Unsupported:
+                if self.solv:
+                    return None
+                h4 = self._library_hessian(mf, cap)
+        except MemoryError as e:
+            raise QMError('E_MEM', detail=e) from e
+        from ..props.vib import as_matrix
+        h = as_matrix(h4)
+        h = h + self._disp_hessian() + self._cds_hessian()
+        apt = None
+        if 'mo1' in cap:
+            try:
+                apt = _apt(mf, cap['mo1'])
+            except Exception as e:  # noqa: BLE001 — APT alınamazsa IR yoğunlukları sayısal yoldan
+                progress.emit('warn', code='W_APT', msg='Dipol türevleri analitik alınamadı', detail=str(e)[:200])
+        return h, apt
+
+    @staticmethod
+    def _library_hessian(mf, cap):
         hobj = mf.Hessian()
         hobj.stdout = sys.stderr
         hobj.verbose = 3
-        cap = {}
         orig = hobj.solve_mo1
 
         def solve_mo1(*a, **k):
@@ -500,20 +700,16 @@ class PySCFEngine(Engine):
             return r
 
         hobj.solve_mo1 = solve_mo1
-        try:
-            h4 = hobj.kernel()
-        except MemoryError as e:
-            raise QMError('E_MEM', detail=e) from e
-        from ..props.vib import as_matrix
-        h = as_matrix(h4)
-        h = h + self._disp_hessian()
-        apt = None
-        if 'mo1' in cap:
-            try:
-                apt = _apt(mf, cap['mo1'])
-            except Exception as e:  # noqa: BLE001 — APT alınamazsa IR yoğunlukları sayısal yoldan
-                progress.emit('warn', code='W_APT', msg='Dipol türevleri analitik alınamadı', detail=str(e)[:200])
-        return h, apt
+        return hobj.kernel()
+
+    def _cds_hessian(self):
+        """SMD'nin CDS teriminin ikinci türevi: ucuz analitik gradyanının sayısal türevi."""
+        if not self._smd_desc:
+            return 0.0
+        from ..props.hessian import numeric_from_gradient
+        pm = self.mf.mol
+        return numeric_from_gradient(
+            lambda x: self._cds(pm.set_geom_(x, unit='Angstrom', inplace=False), True)[1], self.coords)
 
     def _disp_hessian(self):
         n3 = 3 * self.natoms
@@ -575,7 +771,7 @@ def _apt(mf, moao1):
     else:
         spins = [(mf.mo_coeff, mf.mo_occ, moao1, 4.0)]
     for c, occ, m1, fac in spins:
-        h1 = np.einsum('tuv,up,vi->tpi', int_r, c, c[:, occ > 0])
+        h1 = np.einsum('tuv,up,vi->tpi', int_r, c, c[:, occ > 0], optimize=True)
         cs = c.T @ s
         for a in range(natm):
             u = np.einsum('pv,xvi->xpi', cs, np.asarray(m1[a]))

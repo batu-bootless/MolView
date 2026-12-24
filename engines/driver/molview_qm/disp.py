@@ -74,6 +74,15 @@ def compute(level, pmol):
     """Seçilen düzeltmenin (E, grad). Düzeltme yoksa (0, sıfır) döner."""
     n = pmol.natm
     zero = (0.0, np.zeros((n, 3)))
+    real = [i for i in range(n) if not pmol.atom_symbol(i).upper().startswith('GHOST')]
+    if len(real) < n:
+        # Hayalet atomlar yalnız temel fonksiyon taşır; dispersiyon gerçek atomlardan hesaplanır
+        if not real:
+            return zero
+        sub = _subset(pmol, real)
+        e, g = compute(level, sub)
+        zero[1][real] = g
+        return e, zero[1]
     m = level['method']
     kind = level.get('disp') or 'none'
     if m == 'dft':
@@ -102,3 +111,18 @@ def _z(pmol, i):
     # ECP'li atomda atom_charges() çekirdek elektronları düşülmüş yükü verir; dispersiyon gerçek Z ister
     from .geom import Z_OF
     return Z_OF[pmol.atom_pure_symbol(i).lower()]
+
+
+def _subset(pmol, keep):
+    """Yalnız verilen atomları taşıyan küçük molekül (dispersiyon kitaplıkları atom türü ve konum okur)."""
+    from pyscf import gto
+    x = pmol.atom_coords()
+    m = gto.Mole()
+    m.atom = [[pmol.atom_pure_symbol(i), tuple(x[i])] for i in keep]
+    m.unit = 'Bohr'
+    m.basis = {}
+    m.verbose = 0
+    m.spin = None
+    m.charge = 0
+    m.build(parse_arg=False)
+    return m

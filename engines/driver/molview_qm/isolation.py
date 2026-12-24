@@ -5,7 +5,8 @@ PCM'nin analitik Hessian'ı) GPL-3.0 lisanslıdır; paket açılırken SMD modü
 aktarılır. Sürücü bu işlevlerin karşılığını kendi kodunda taşır:
 
 * SMD = IEF-PCM + SMD Coulomb yarıçapları (props/smd_cds.py) + kendi CDS terimimiz,
-* çözücülü hesaplarda Hessian = analitik gradyanların sayısal türevi.
+* çözücülü hesaplarda Hessian = kendi türetmemiz (fast/pcm.py; denklemler orada yazılı), ddCOSMO'da
+  analitik gradyanların sayısal türevi.
 
 Bu nedenle o modüllerin yerine, yanlışlıkla kullanılırlarsa açık bir hata veren boş modüller
 konur. install(), kitaplık içe aktarılmadan önce (molview_qm paketi açılırken) çağrılır;

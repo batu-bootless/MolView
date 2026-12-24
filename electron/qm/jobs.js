@@ -47,7 +47,7 @@ function inputHash(job) {
   };
   // Harici program işinde girdi metni de özete girer (aynı molekül, farklı girdi = farklı hesap)
   const ext = job.external && typeof job.external.input === 'string' ? job.external.input.replace(/\r/g, '') : undefined;
-  return crypto.createHash('sha256').update(JSON.stringify(canon({ molecule: job.molecule, steps: job.steps, ext }))).digest('hex');
+  return crypto.createHash('sha256').update(JSON.stringify(canon({ molecule: job.molecule, steps: job.steps, ext, startFrom: job.startFrom || undefined }))).digest('hex');
 }
 
 /** Sonuçtan liste satırı için kısa özet. */
@@ -55,7 +55,8 @@ function summarize(result) {
   if (!result || !Array.isArray(result.steps) || !result.steps.length) return null;
   const last = result.steps[result.steps.length - 1];
   const opt = result.steps.filter((s) => s && s.type === 'opt').pop() || last;
-  const fq = result.steps.filter((s) => s && s.type === 'freq').pop() || null;
+  // Bileşik enerji adımı da frekans ve termokimya taşır
+  const fq = result.steps.filter((s) => s && (s.type === 'freq' || s.type === 'composite')).pop() || null;
   const e = last.energy || {};
   const o = last.orbitals || (opt.orbitals || {});
   const th = fq && fq.thermo ? fq.thermo : null;
@@ -94,11 +95,13 @@ function validateJob(spec) {
   for (const s of spec.steps) if (!s || typeof s.type !== 'string') throw err('Adım türü eksik');
 }
 
-const RESERVED = new Set(['job.json', 'state.json', 'progress.jsonl', 'log.txt', 'result.json', 'index.json', 'aux-cubes.json', 'aux-cubes.result.json']);
+const RESERVED = new Set(['job.json', 'state.json', 'progress.jsonl', 'log.txt', 'result.json', 'index.json', 'aux-cubes.json', 'aux-cubes.result.json', 'start.h5']);
 const FILE_RE = /^[\w.-]{1,120}$/;
 const IMPORT_MAX = 512 * 1024 * 1024; // içe aktarılan dosyaların toplamı
 const CUBE_FILE_RE = /^cube-[\w.-]{1,100}\.cube$/;
 const EXT_INPUT = 'girdi.gjf';
+const WFN_FILE = 'wfn.h5';
+const START_FILE = 'start.h5'; // başka bir hesaptan kopyalanan başlangıç orbitalleri (sürücü seçeneği: start)
 const EXT_OUTPUTS = ['girdi.log', 'girdi.out', 'stdout.txt'];
 
 function formulaOf(atoms) {
@@ -290,10 +293,11 @@ class JobQueue extends EventEmitter {
   }
 
   /**
-   * Yeni iş. spec: {title, molecule, steps, label?, jobType?, resumedFrom?, force?}
+   * Yeni iş. spec: {title, molecule, steps, label?, jobType?, resumedFrom?, force?, startFrom?}
+   * startFrom: orbitalleri başlangıç olarak kullanılacak bitmiş hesabın kimliği (dalga işlevi yeni klasöre kopyalanır).
    * Aynı girdi daha önce gönderildiyse (bitti/sürüyor/bekliyor) force olmadan {duplicate:id} döner.
    */
-  async submit(spec) {
+  async submit(spec, { startFile = null } = {}) {
     validateJob(spec);
     if (spec.external) {
       const text = typeof spec.external.input === 'string' ? spec.external.input : '';
@@ -304,6 +308,13 @@ class JobQueue extends EventEmitter {
     if (!spec.force) {
       const dup = (await this.list()).find((r) => r.hash === hash && (ACTIVE.has(r.status) || r.status === 'done'));
       if (dup) return { duplicate: dup.id, status: dup.status };
+    }
+    let start = null;
+    if (spec.startFrom != null) {
+      const bad = (msg) => Object.assign(new Error(msg), { code: 'E_INPUT' });
+      if (!isValidId(spec.startFrom)) throw bad('Başlangıç orbitallerinin alınacağı hesap geçersiz');
+      start = startFile || path.join(this.dirOf(spec.startFrom), WFN_FILE);
+      try { await fsp.access(start); } catch { throw bad('Başlangıç orbitalleri bulunamadı: kaynak hesap silinmiş ya da dalga işlevi saklanmamış'); }
     }
     const id = await this._newId();
     const dir = path.join(this.baseDir(), id);
@@ -317,6 +328,10 @@ class JobQueue extends EventEmitter {
       resources: { threads: res.threads, memMB: res.memMB },
     };
     if (spec.resumedFrom) job.resumedFrom = spec.resumedFrom;
+    if (start) {
+      await fsp.copyFile(start, path.join(dir, START_FILE));
+      job.startFrom = spec.startFrom;
+    }
     if (spec.external) {
       const text = spec.external.input;
       await fsp.writeFile(path.join(dir, EXT_INPUT), text.replace(/\r?\n/g, '\n'), 'utf8');
@@ -819,7 +834,7 @@ class JobQueue extends EventEmitter {
     const st = await this._readJson(path.join(dir, 'state.json'));
     if (!st) throw Object.assign(new Error('Hesap bulunamadı'), { code: 'E_INPUT' });
     if (ACTIVE.has(st.status)) throw Object.assign(new Error('Hesap sürerken yüzey üretilemez'), { code: 'E_INPUT' });
-    try { await fsp.access(path.join(dir, 'wfn.h5')); } catch {
+    try { await fsp.access(path.join(dir, WFN_FILE)); } catch {
       throw Object.assign(new Error('Bu hesapta kaydedilmiş dalga işlevi yok'), { code: 'E_INPUT', hint: 'Yüzeyler HF ve DFT hesaplarından üretilir' });
     }
     if (rec.cancel) throw Object.assign(new Error('Yüzey üretimi iptal edildi'), { code: 'E_CANCEL' });
@@ -828,7 +843,7 @@ class JobQueue extends EventEmitter {
     const resPath = path.join(dir, 'aux-cubes.result.json');
     const r = this.resources();
     await fsp.rm(resPath, { force: true });
-    await fsp.writeFile(reqPath, JSON.stringify({ schema: 1, kind: 'cubes', items, grid, wavefunction: 'wfn.h5', resources: { threads: r.threads, memMB: r.memMB } }), 'utf8');
+    await fsp.writeFile(reqPath, JSON.stringify({ schema: 1, kind: 'cubes', items, grid, wavefunction: WFN_FILE, resources: { threads: r.threads, memMB: r.memMB } }), 'utf8');
     const cmd = this.command(reqPath, { aux: true });
     if (!cmd) throw Object.assign(new Error('Hesap motorları kurulu değil'), { code: 'E_ENGINE' });
     const [exe, args, extraEnv] = cmd;
@@ -1058,7 +1073,8 @@ class JobQueue extends EventEmitter {
       setup: g.job.setup,
       resumedFrom: id,
       force: true,
-    });
+      ...(g.job.startFrom ? { startFrom: g.job.startFrom } : {}),
+    }, g.job.startFrom ? { startFile: path.join(g.dir, START_FILE) } : {});
   }
 }
 

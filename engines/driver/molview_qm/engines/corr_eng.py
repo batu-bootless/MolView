@@ -1,0 +1,319 @@
+"""Korelasyonlu yöntemler: MP2, RI-MP2, SCS-MP2, CCSD ve CCSD(T).
+
+Referans RHF (kapalı kabuk) ya da UHF'dir. Donmuş çekirdek varsayılandır ('auto': element başına yaygın
+çekirdek sayıları; ECP'nin yerini aldığı elektronlar düşülür). MP2, CCSD ve CCSD(T)'nin gradyanları
+analitiktir; RI-MP2 ve SCS-MP2 yalnız enerji verir (SCS katsayıları 6/5 ve 1/3: Grimme, J. Chem. Phys. 118,
+9095 (2003)). Örtük çözücüde korelasyon, HF'nin tepki alanında kutuplanmış orbitalleriyle alınır.
+
+Yük, bağ mertebesi gibi analizler referans HF yoğunluğundandır; dipol korelasyonlu yoğunluktan verilir.
+"""
+import sys
+
+import numpy as np
+
+from .. import progress
+from ..errors import QMError
+from ..level import CORR_GRADIENT, METHOD_LABEL
+from .pyscf_eng import PySCFEngine
+
+SCS = (6.0 / 5.0, 1.0 / 3.0)   # karşıt spin, aynı spin çarpanları (Grimme)
+T1_WARN = {'r': 0.02, 'u': 0.03}
+NAO_DENSITY = 500              # bundan büyük temel sette dipol kendiliğinden korelasyonlu yoğunluktan alınmaz
+
+
+class CorrelatedEngine(PySCFEngine):
+    name = 'pyscf-corr'
+
+    def __init__(self, ctx, level, mol, solvent=None, options=None):
+        super().__init__(ctx, level, mol, solvent, options)
+        self.method = level['method']
+        self.corr = None       # son geometrinin korelasyon özeti
+        self._obj = None
+        self._rdm = None
+        self._mu = None
+
+    # ---- donmuş çekirdek ----
+    def frozen(self, pmol):
+        from pyscf.data.elements import chemcore
+        fc = self.level.get('fc', 'auto')
+        n = int(chemcore(pmol)) if fc == 'auto' else int(fc)
+        na, nb = pmol.nelec
+        if fc != 'auto' and n >= min(na, nb) and n > 0:
+            raise QMError('E_INPUT', f'Donmuş çekirdek orbital sayısı ({n}) dolu orbital sayısından küçük olmalı')
+        return min(n, max(0, min(na, nb)))
+
+    def _base_scf(self):
+        mf = self._base_mf()
+        if getattr(mf, 'mo_coeff', None) is None:
+            raise QMError('E_INTERNAL', 'Referans orbitaller yok')
+        return mf
+
+    # ---- enerji ve gradyan ----
+    def energy_gradient(self, coords, need_grad=True):
+        if need_grad:
+            self._require_gradient()
+        super().energy_gradient(coords, need_grad=False)
+        self._rdm = self._mu = None
+        mf = self._base_scf()
+        pmol = mf.mol
+        nel = pmol.nelectron
+        nfc = self.frozen(pmol)
+        nact = nel - 2 * nfc
+        mo_occ = np.asarray(mf.mo_occ)
+        nmo = mo_occ.shape[-1]
+        info = {'method': METHOD_LABEL[self.method], 'reference': 'UHF' if self.ref == 'u' else 'RHF', 'frozen': nfc,
+                'nel': int(nact), 'nmo': int(nmo), 'E_ref_Eh': self.e_scf}
+        self._obj = None
+        if nact < 2 or nmo <= (nel + 1) // 2:
+            # Tek değerlik elektronu (H atomu) ya da boş orbital yok: korelasyon enerjisi sıfır
+            info['E_corr_Eh'] = 0.0
+            self.corr = info
+            self.e_total = self.e_scf
+            return self.e_total, (self._hf_gradient() if need_grad else None)
+        try:
+            if self.method in ('mp2', 'ri-mp2', 'scs-mp2'):
+                e = self._mp2(mf, nfc, info)
+            else:
+                e = self._ccsd(mf, nfc, info)
+        except MemoryError as ex:
+            raise QMError('E_MEM', detail=ex) from ex
+        info['E_corr_Eh'] = float(e)
+        self.corr = info
+        self.e_total = self.e_scf + float(e)
+        grad = None
+        if need_grad:
+            try:
+                grad = self._gradient(mf)
+            except MemoryError as ex:
+                raise QMError('E_MEM', detail=ex) from ex
+        return self.e_total, grad
+
+    def _require_gradient(self):
+        lab = METHOD_LABEL[self.method]
+        if self.method not in CORR_GRADIENT:
+            raise QMError('E_UNSUP', f'{lab} yalnız enerji verir; kuvvet ve iyileştirme sunulmaz',
+                          hint='İyileştirme ve frekans için MP2 seçin, sonra bu yöntemle tek nokta hesaplayın')
+        if self.solv:
+            raise QMError('E_UNSUP', f'{lab} gradyanı çözücüde sunulmuyor',
+                          hint='Geometriyi gaz fazında ya da DFT ile iyileştirin; çözücüde tek nokta hesaplayın')
+        if self.field is not None:
+            raise QMError('E_UNSUP', f'{lab} gradyanı dış elektrik alanında sunulmuyor')
+        if self.level['scf']['smearing'] > 0:
+            raise QMError('E_UNSUP', f'{lab} Fermi bulanıklaştırmasıyla kullanılamaz', hint='Bulanıklaştırmayı kapatın')
+
+    def _hf_gradient(self):
+        g = self._base_scf().nuc_grad_method()
+        g.verbose = 0
+        return np.asarray(g.kernel()).reshape(-1, 3)
+
+    def _mp2(self, mf, nfc, info):
+        if self.level['scf']['smearing'] > 0:
+            raise QMError('E_UNSUP', 'Korelasyonlu yöntemler Fermi bulanıklaştırmasıyla kullanılamaz', hint='Bulanıklaştırmayı kapatın')
+        progress.emit('status', msg=f'{METHOD_LABEL[self.method]} korelasyon enerjisi hesaplanıyor')
+        if self.method == 'mp2' and not self.level.get('df'):
+            from pyscf import mp
+            o = mp.MP2(mf, frozen=nfc or None)
+            o.verbose = 3
+            o.stdout = sys.stderr
+            o.max_memory = self.ctx.mem_mb
+            o.kernel()
+            ss, os_ = float(o.e_corr_ss), float(o.e_corr_os)
+            self._obj = o
+        else:
+            o = self._ri(mf, nfc)
+            ss, os_ = _ri_components(o)
+            self._obj = o
+            info['ri'] = True
+            info['auxbasis'] = _aux_name(o)
+        info.update(E_ss_Eh=ss, E_os_Eh=os_, E_mp2_corr_Eh=ss + os_)
+        if self.method == 'scs-mp2':
+            info['scs'] = {'os': SCS[0], 'ss': SCS[1]}
+            return SCS[0] * os_ + SCS[1] * ss
+        return ss + os_
+
+    def _ri(self, mf, nfc):
+        if self.ref == 'u':
+            from pyscf.mp.dfump2_native import DFUMP2 as cls
+        else:
+            from pyscf.mp.dfmp2_native import DFRMP2 as cls
+        o = cls(mf, frozen=nfc or None, auxbasis=self._auxbasis(mf.mol))
+        o.verbose = 3
+        o.stdout = sys.stderr
+        o.max_memory = self.ctx.mem_mb
+        return o
+
+    def _ccsd(self, mf, nfc, info):
+        from pyscf import cc
+        if self.level['scf']['smearing'] > 0:
+            raise QMError('E_UNSUP', 'Korelasyonlu yöntemler Fermi bulanıklaştırmasıyla kullanılamaz', hint='Bulanıklaştırmayı kapatın')
+        progress.emit('status', msg='CCSD genlikleri hesaplanıyor')
+        o = cc.CCSD(mf, frozen=nfc or None)
+        o.verbose = 4
+        o.stdout = sys.stderr
+        o.max_memory = self.ctx.mem_mb
+        tight = self.level['scf']['conv'] in ('tight', 'verytight')
+        o.conv_tol = 1e-9 if tight else 1e-8
+        o.conv_tol_normt = 1e-7 if tight else 1e-6
+        o.max_cycle = 100
+
+        def cb(env):
+            if 'eccsd' in env and 'istep' in env:
+                progress.emit('status', msg=f"CCSD yinelemesi {int(env['istep']) + 1}: E_kor = {float(env['eccsd']):.6f} Eh")
+        o.callback = cb
+        eris = o.ao2mo()
+        o.kernel(eris=eris)
+        self._eris = eris if self.options.get('keep_integrals') else None
+        if not o.converged:
+            raise QMError('E_SCF', f'CCSD genlikleri {o.max_cycle} yinelemede yakınsamadı',
+                          hint='Seviye kaydırma ya da daha iyi bir başlangıç geometrisi deneyin; çok başvurulu sistemlerde CASSCF kullanın')
+        self._obj = o
+        info['E_mp2_corr_Eh'] = float(o.emp2)
+        info['E_ccsd_corr_Eh'] = float(o.e_corr)
+        t1, d1 = _t1_diagnostics(o)
+        info['T1'], info['D1'] = t1, d1
+        e = float(o.e_corr)
+        if self.method == 'ccsd(t)':
+            progress.emit('status', msg='Üçlü uyarılma düzeltmesi (T) hesaplanıyor')
+            et = float(o.ccsd_t(eris=eris))
+            info['E_t_Eh'] = et
+            e += et
+        return e
+
+    def _gradient(self, mf):
+        o = self._obj
+        progress.emit('status', msg=f'{METHOD_LABEL[self.method]} gradyanı hesaplanıyor')
+        if self.method == 'mp2' and info_ri(self.corr):
+            raise QMError('E_UNSUP', 'RI-MP2 gradyanı sunulmuyor', hint='RI kapalıyken MP2 gradyanı analitiktir')
+        if self.method == 'ccsd(t)':
+            if self.ref == 'u':
+                from pyscf.grad import uccsd_t as gmod
+            else:
+                from pyscf.grad import ccsd_t as gmod
+            g = gmod.Gradients(o)
+        else:
+            g = o.nuc_grad_method()
+        g.verbose = 0
+        return np.asarray(g.kernel()).reshape(-1, 3)
+
+    # ---- korelasyonlu yoğunluk ----
+    def correlated_dm(self):
+        """(dm AO [toplam], ad) — MP2: gevşetilmiş yoğunluk; CCSD ve CCSD(T): CCSD yoğunluğu (Λ denklemleri)."""
+        if self._rdm is not None:
+            return self._rdm
+        if self._obj is None:
+            return None
+        mf = self._base_scf()
+        if self.method in ('mp2', 'ri-mp2', 'scs-mp2'):
+            o = self._obj if info_ri(self.corr) else self._ri(mf, self.corr['frozen'])
+            if self.method == 'scs-mp2':
+                o.ps, o.pt = SCS  # motorda ps karşıt, pt aynı spin çarpanıdır
+            relaxed = not self.solv
+            progress.emit('status', msg='Korelasyonlu yoğunluk hesaplanıyor')
+            dm = np.asarray(o.make_rdm1(relaxed=relaxed, ao_repr=True))
+            name = f"{METHOD_LABEL[self.method]} ({'gevşetilmiş' if relaxed else 'gevşetilmemiş'})"
+        else:
+            progress.emit('status', msg='Korelasyonlu yoğunluk hesaplanıyor')
+            dm = np.asarray(self._obj.make_rdm1(ao_repr=True))
+            name = 'CCSD'
+        if dm.ndim == 3:
+            dm = dm[0] + dm[1]
+        self._rdm = (dm, name)
+        return self._rdm
+
+    def dipole_au(self):
+        r = self.correlated_dm()
+        if r is None:
+            return super().dipole_au()
+        mf = self.mf
+        return np.asarray(mf.dip_moment(mf.mol, r[0], unit='AU', origin=(0.0, 0.0, 0.0), verbose=0), dtype=float)
+
+    def properties(self):
+        out = super().properties()
+        info = dict(self.corr or {})
+        en = out.setdefault('energy', {})
+        en['scf_Eh'] = self.e_scf
+        en['corr_Eh'] = info.get('E_corr_Eh')
+        en['total_Eh'] = self.e_total
+        warns = out.setdefault('warnings', [])
+        want = self.options.get('corr_density')
+        if want is None:
+            want = self.method in ('mp2', 'ri-mp2', 'scs-mp2') and out.get('nbasis', 0) <= NAO_DENSITY
+        info['population_density'] = 'HF'
+        if want and self._obj is not None:
+            try:
+                dm, name = self.correlated_dm()
+                from ..props import multipoles as mp
+                mf = self.mf
+                center = mp.charge_center(mf.mol)
+                out['dipole_ref_D'] = out.get('dipole_D')
+                out['dipole_D'] = [float(x) for x in mf.dip_moment(mf.mol, dm, unit='Debye', origin=center, verbose=0)]
+                info['density'] = name
+                info['natocc'] = _natural_occupations(dm, mf.get_ovlp())
+            except MemoryError:
+                raise
+            except Exception as e:  # noqa: BLE001 — yoğunluk alınamazsa enerji yine geçerli
+                warns.append({'code': 'W_PROP', 'msg': 'Korelasyonlu yoğunluk hesaplanamadı; dipol HF yoğunluğundan', 'detail': str(e)[:200]})
+        t1 = info.get('T1')
+        if t1 is not None and t1 > T1_WARN['u' if self.ref == 'u' else 'r']:
+            lim = T1_WARN['u' if self.ref == 'u' else 'r']
+            v, ref = f'{t1:.3f}'.replace('.', ','), f'{lim:.2f}'.replace('.', ',')
+            warns.append({'code': 'W_T1', 'msg': f'T1 tanısı {v} (> {ref}): tek belirleyicili başlangıç yetersiz olabilir; CASSCF/NEVPT2 ile denetleyin'})
+        out['correlation'] = info
+        if not warns:
+            out.pop('warnings', None)
+        return out
+
+    # ---- sunulmayanlar ----
+    def analytic_hessian_reason(self):
+        return 'Korelasyonlu yöntemlerde Hessian, analitik gradyanların sayısal türeviyle alınır'
+
+    def hessian(self):
+        return None
+
+    def stability(self, *a, **k):
+        raise QMError('E_UNSUP', 'Kararlılık analizi yalnız HF ve DFT ile yapılır', hint='HF ya da DFT yöntemi seçin')
+
+
+def info_ri(info):
+    return bool((info or {}).get('ri'))
+
+
+def _ri_components(o):
+    """RI-MP2'nin aynı ve karşıt spin bileşenleri (integraller bir kez hesaplanır)."""
+    ps, pt = o.ps, o.pt
+    try:
+        o.ps, o.pt = 1.0, 0.0
+        os_ = float(o.calculate_energy())
+        o.ps, o.pt = 0.0, 1.0
+        ss = float(o.calculate_energy())
+    finally:
+        o.ps, o.pt = ps, pt
+    o.e_corr = ss + os_
+    return ss, os_
+
+
+def _aux_name(o):
+    a = getattr(o, 'auxmol', None)
+    b = getattr(a, 'basis', None)
+    return b if isinstance(b, str) else None
+
+
+def _t1_diagnostics(o):
+    """T1 (Lee ve Taylor 1989) ve D1 (Janssen ve Nielsen 1998) tanıları; açık kabukta etkin T1."""
+    t1 = o.t1
+    if isinstance(t1, (tuple, list)):
+        a, b = (np.asarray(x) for x in t1)
+        n = a.shape[0] + b.shape[0]
+        return (float(np.sqrt((np.vdot(a, a) + np.vdot(b, b)) / n)) if n else None), None
+    t1 = np.asarray(t1)
+    n = t1.shape[0]
+    d1 = float(np.sqrt(np.linalg.eigvalsh(t1 @ t1.T)[-1])) if t1.size else None
+    return float(np.linalg.norm(t1) / np.sqrt(2 * n)), d1
+
+
+def _natural_occupations(dm, s):
+    """Doğal orbital dolulukları (büyükten küçüğe)."""
+    w, v = np.linalg.eigh(s)
+    sh = (v * np.sqrt(np.maximum(w, 0))) @ v.T
+    n = np.linalg.eigvalsh(sh @ dm @ sh)[::-1]
+    return [round(float(x), 6) for x in n if x > 1e-4 or x < -1e-4][:200]
