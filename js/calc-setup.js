@@ -497,10 +497,10 @@
   const CAL = {
     ff: { fixed: 0.05, t0: 0.02, n0: 12, p: 1.3, cyc: 0.01 },
     tb: { fixed: 0.05, t0: 0.006, n0: 12, p: 1.9, cyc: 0.01 },
-    nddo: { fixed: 0.05, t0: 0.05, n0: 12, p: 2.0, cyc: 0.01 },
+    nddo: { fixed: 0.05, t0: 0.02, n0: 12, p: 1.6, cyc: 0.4 },
     hf: { fixed: 0.1, t0: 0.8, n0: 114, p: 2.2, cyc: 0.03 },
     dft: { fixed: 0.2, t0: 2.4, n0: 114, p: 2.1, cyc: 0.1 },
-    corr: { fixed: 0.1, t0: 0.5, n0: 114, p: 3.0, cyc: 0.03 }, // HF kısmı; korelasyon CalcCorr.corrSeconds
+    corr: { fixed: 0.1, t0: 1.2, n0: 114, p: 3.2, cyc: 0.03 }, // HF kısmı; korelasyon CalcCorr.corrSeconds
   };
 
   /** Yoğunluk uydurma: null → kendiliğinden (HF, DFT ve çift melezlerde açık; korelasyonlu yöntemlerin HF başvurusunda kapalı). */
@@ -641,9 +641,10 @@
   /** Frekans adımının süresi: analitik ≈ N/2 × SP, sayısal ≈ 6N gradyan (+ Raman 6 × CPHF). */
   function freqCost(model, natoms, c, scaled) {
     let t;
-    if (numericHessian(model)) t = 6 * natoms * (c.cyc + 1.0 * scaled) + c.fixed;
+    if (!isAb(model.method)) t = 0.8 * natoms * (0.01 + scaled) + c.fixed; // süreçlere bölünür; 105 atomda GFN2 26 sn
+    else if (numericHessian(model)) t = 6 * natoms * (c.cyc + 1.0 * scaled) + c.fixed;
     else t = c.fixed + 0.25 * natoms + 0.5 * natoms * scaled; // ölçüm (B3LYP/def2-SVP): benzen 20 sn, aspirin 107 sn
-    if (model.raman && isAb(model.method)) t += 6 * natoms * scaled * 0.6 + 6 * scaled;
+    if (model.raman && isAb(model.method)) t += 6 * natoms * scaled * 0.2 + 4 * scaled;
     if (model.vcd && isAb(model.method)) t += 1.5 * scaled;
     return t;
   }

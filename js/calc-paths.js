@@ -244,7 +244,7 @@
       return m.scanMode === 'rigid' ? pts * sp : pts * (4 + Math.min(12, natoms / 5)) * grad;
     }
     if (job === 'ts') return hess * (m.tsHessian === 'each' ? 10 : 2) + (10 + 2 * natoms) * grad;
-    if (job === 'neb') return clampI(m.nebImages, 3, 25, 7) * (6 + natoms / 2) * grad + 20 * grad + hess + (10 + natoms) * grad;
+    if (job === 'neb') return clampI(m.nebImages, 3, 25, 7) * (2 + natoms / 4) * grad + 20 * grad + hess + (10 + natoms) * grad;
     if (job === 'irc') {
       const dirs = m.ircDirection === 'both' ? 2 : 1;
       return hess + dirs * clampI(m.ircMaxpoints, 5, 500, 60) * 0.5 * grad + 2 * 10 * grad + clampI(m.ircPathFreqs, 0, 25, 0) * hess;
