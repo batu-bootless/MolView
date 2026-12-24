@@ -462,7 +462,7 @@
       qrrhoChk.checked = !!model.qrrho;
       qrrhoHChk.checked = !!model.qrrhoEnthalpy;
       ramanChk.checked = !!model.raman;
-      for (const o of hessSel.options) o.disabled = o.value === 'analytic' && (!ab || S().hasSolvent(model));
+      for (const o of hessSel.options) o.disabled = o.value === 'analytic' && (!ab || !!S().solventHessianNote(model));
       hessSel.value = model.hessian || 'auto';
       if (doc.activeElement !== isoIn) isoIn.value = model.isotopes || '';
       const props = Array.isArray(model.props) ? model.props : D().DEFAULT_PROPERTIES;

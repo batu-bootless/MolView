@@ -26,8 +26,8 @@ def casscf(ctx, step, mol):
                 res.setdefault('warnings', []).append(w)
                 progress.emit('warn', **w)
             traj = optimizer.Trajectory(ctx, mol)
-            ok, final, cycles, energies = optimizer.run_internal(
-                eng, ctx, mol, conv, max(1, min(2000, int(opts.get('maxcycles') or 200))), traj=traj)
+            ok, final, cycles, energies = optimizer.run_smart(
+                eng, ctx, mol, conv, max(1, min(2000, int(opts.get('maxcycles') or 200))), traj=traj, preopt=False, method='hf')
             mol = mol.with_coords(final.tolist())
             res.update(converged=bool(ok), cycles=int(cycles), optimizer='internal', convergence=conv, trajectory=traj.name, opt_energies_Eh=energies)
             res['files'].append({'name': traj.name, 'kind': 'trajectory'})

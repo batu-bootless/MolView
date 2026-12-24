@@ -83,6 +83,16 @@ COVALENT = [0.31, 0.28, 1.28, 0.96, 0.84, 0.76, 0.71, 0.66, 0.57, 0.58, 1.66, 1.
             1.50, 1.50, 2.60, 2.21, 2.15, 2.06, 2.00, 1.96, 1.90, 1.87, 1.80, 1.69]
 
 
+def bonds(mol, scale=1.25):
+    """Kovalent bağ çiftleri {(i, j), i < j}."""
+    import numpy as np
+    x = np.asarray(mol.coords, dtype=float)
+    r = np.array([COVALENT[z - 1] if z <= len(COVALENT) else 1.7 for z in mol.numbers])
+    d = np.linalg.norm(x[:, None] - x[None], axis=2)
+    i, j = np.where(np.triu(d < scale * (r[:, None] + r[None]), 1))
+    return set(zip(i.tolist(), j.tolist()))
+
+
 def components(mol, scale=1.25):
     """Kovalent bağlarla bağlı atom kümeleri (0'dan numaralı atom listeleri)."""
     import numpy as np

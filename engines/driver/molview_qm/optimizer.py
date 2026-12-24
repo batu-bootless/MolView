@@ -56,12 +56,14 @@ class Trajectory:
 
 
 def run_internal(engine, ctx, mol, conv='normal', maxcycles=200, constraints=None, transition=False,
-                 hessian=None, traj=None, irc=False, irc_direction='both', irc_step=None, out=None, emit=True):
+                 hessian=None, traj=None, irc=False, irc_direction='both', irc_step=None, out=None, emit=True, known=None):
     """İç koordinatlı iyileştirici. Dönüş: (converged, son koordinatlar Å, döngü sayısı, enerjiler).
 
     hessian: None | 'first' | 'each' | (3N×3N dizi, Eh/Bohr²) — dizi verilirse dosyaya yazılıp okunur.
     irc=True: tepkime yolu (iki yön); out sözlüğüne 'path' (Å kareleri) ve 'path_E' (Eh) yazılır.
-    emit=False: 'opt' olayları yayınlanmaz (tarama gibi üst görevler kendi olaylarını yayınlar)."""
+    emit=False: 'opt' olayları yayınlanmaz (tarama gibi üst görevler kendi olaylarını yayınlar).
+    known: önceden hesaplanmış [(koordinat Å, enerji, gradyan)]; ilk adımlar olarak kaydedilir, aynı geometri yeniden
+    hesaplanmaz."""
     import geometric
     import geometric.molecule
     from geometric.errors import GeomOptNotConvergedError
@@ -70,24 +72,36 @@ def run_internal(engine, ctx, mol, conv='normal', maxcycles=200, constraints=Non
     thr = CRITERIA[conv]
     state = {'cycle': 0, 'e_prev': None, 'x_prev': None, 'energies': [], 'last_x': None}
 
+    def record(x, e, g):
+        state['cycle'] += 1
+        met = _metrics(g, x, state['x_prev'])
+        de = None if state['e_prev'] is None else e - state['e_prev']
+        flags = {
+            'energy': de is not None and abs(de) < thr[0],
+            'grms': met['grms'] < thr[1], 'gmax': met['gmax'] < thr[2],
+            'drms': 'drms' in met and met['drms'] < thr[3], 'dmax': 'dmax' in met and met['dmax'] < thr[4],
+        }
+        if emit:
+            progress.emit('opt', cycle=state['cycle'], E=e, dE=de, converged=flags, xyz=x.round(6).tolist(), **met)
+        if traj:
+            traj.add(x, f"cycle {state['cycle']} E={e:.10f}")
+        state['e_prev'], state['x_prev'], state['last_x'] = e, x, x
+        state['energies'].append(e)
+
+    known = list(known or [])
+    for p in known:
+        record(*p)
+
     class _Engine(geometric.engine.Engine):
         def calc_new(self, coords, dirname):  # noqa: ARG002 — dizin kullanılmıyor
             x = np.asarray(coords, dtype=float).reshape(-1, 3) * BOHR_ANG
+            while known:
+                xk, e, g = known.pop()
+                if np.abs(xk - x).max() < 1e-7:
+                    known.clear()
+                    return {'energy': e, 'gradient': np.asarray(g).ravel()}
             e, g = engine.energy_gradient(x)
-            state['cycle'] += 1
-            met = _metrics(g, x, state['x_prev'])
-            de = None if state['e_prev'] is None else e - state['e_prev']
-            flags = {
-                'energy': de is not None and abs(de) < thr[0],
-                'grms': met['grms'] < thr[1], 'gmax': met['gmax'] < thr[2],
-                'drms': 'drms' in met and met['drms'] < thr[3], 'dmax': 'dmax' in met and met['dmax'] < thr[4],
-            }
-            if emit:
-                progress.emit('opt', cycle=state['cycle'], E=e, dE=de, converged=flags, xyz=x.round(6).tolist(), **met)
-            if traj:
-                traj.add(x, f"cycle {state['cycle']} E={e:.10f}")
-            state['e_prev'], state['x_prev'], state['last_x'] = e, x, x
-            state['energies'].append(e)
+            record(x, e, g)
             return {'energy': e, 'gradient': np.asarray(g).ravel()}
 
     gm = geometric.molecule.Molecule()
@@ -141,6 +155,74 @@ def run_internal(engine, ctx, mol, conv='normal', maxcycles=200, constraints=Non
     if final is None:
         raise QMError('E_OPT', 'İyileştirme hiçbir adım üretmedi')
     return converged, np.asarray(final), state['cycle'], state['energies']
+
+
+START_ATOMS = (4, 200)      # GFN2'den başlangıç alınan molekül boyutu
+START_GOOD = 6e-3           # Eh/Bohr: ilk rms gradyan bundan küçükse yapı zaten iyidir, ön iyileştirme yapılmaz
+START_RMSD = 0.6            # Å: ön iyileştirme yapıyı bundan fazla değiştirdiyse (ör. başka konformer) kullanılmaz
+
+
+def cheap_engine(ctx, mol, method):
+    """Başlangıç bilgisi (Hessian, kaba yol) için GFN2 motoru; hesabın yöntemi zaten ucuzsa ya da sistem kapsam dışıysa None."""
+    from .level import BASIS_SET
+    if method not in BASIS_SET or not START_ATOMS[0] <= len(mol.symbols) <= START_ATOMS[1] or max(mol.numbers) > 86:
+        return None
+    from . import engines
+    try:
+        return engines.make(ctx, {'method': 'gfn2'}, mol, None, {'engine': 'library'})
+    except QMError:
+        return None
+
+
+def run_smart(engine, ctx, mol, conv='normal', maxcycles=200, constraints=None, traj=None, emit=True, preopt=True, method=None):
+    """run_internal, pahalı düzeylerde GFN2'den alınan başlangıçla (adım sayısı azalır).
+
+    Başlangıç Hessian'ı GFN2'nindir. İlk gradyan büyükse (kaba yapı) önce GFN2 ile ön iyileştirme yapılır; yalnız bağ
+    yapısı aynı kalıyor, yapı az değişiyor ve hesabın kendi düzeyinde enerji düşüyorsa kullanılır. Yakınsama
+    ölçütleri ve varılan en küçük nokta her durumda hesabın kendi düzeyindedir."""
+    run = dict(conv=conv, constraints=constraints, traj=traj, emit=emit)
+    cheap = cheap_engine(ctx, mol, method or engine.level['method'])
+    if cheap is None:
+        return run_internal(engine, ctx, mol, maxcycles=maxcycles, **run)
+    x0 = np.asarray(mol.coords, dtype=float)
+    points = [(x0, *engine.energy_gradient(x0))]
+    first = mol
+    try:
+        if preopt and _metrics(points[0][2], x0, None)['grms'] > START_GOOD:
+            first = _preoptimized(engine, cheap, ctx, mol, constraints, points) or mol
+        h = _cheap_hessian(cheap, first)
+    except QMError as e:
+        if e.code not in ('E_SCF', 'E_ENGINE', 'E_OPT', 'E_UNSUP'):
+            raise
+        first, h = mol, None                             # yalnız hızlandırma: iyileştirme kendi tahminiyle sürer
+    used = len(points)
+    return run_internal(engine, ctx, first, maxcycles=max(1, maxcycles - used + 1), hessian=h, known=points, **run)
+
+
+def _preoptimized(engine, cheap, ctx, mol, constraints, points):
+    from .geom import bonds
+    ok, x, _, _ = run_internal(cheap, ctx, mol, 'normal', 300, constraints=constraints, emit=False)
+    new = mol.with_coords(np.asarray(x).tolist())
+    if not ok or bonds(new) != bonds(mol):
+        return None
+    if _metrics(np.zeros_like(x), x, points[0][0])['drms'] > START_RMSD:
+        return None
+    e, g = engine.energy_gradient(x)
+    if e >= points[0][1]:
+        return None
+    points.append((np.asarray(x, dtype=float), e, g))
+    return new
+
+
+def _cheap_hessian(cheap, mol):
+    """GFN2 Hessian'ı (Eh/Bohr²), artı tanımlıya çevrilmiş; öteleme ve dönmeleri iyileştirici ayıklar."""
+    from .props.hessian import numeric
+    with progress.muted():
+        h, _ = numeric(cheap, mol.coords, dipole=False)
+    if not np.isfinite(h).all():
+        return None
+    w, u = np.linalg.eigh(h)
+    return (u * np.maximum(np.abs(w), 1e-3)) @ u.T
 
 
 def run_native(engine, ctx, mol, conv='normal', maxcycles=200, traj=None):

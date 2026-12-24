@@ -81,7 +81,8 @@ def bsse(ctx, step, mol):
             if conv not in optimizer.CRITERIA:
                 raise QMError('E_INPUT', f'Bilinmeyen yakınsama düzeyi: {conv}')
             traj = optimizer.Trajectory(ctx, mol)
-            ok, final, cycles, energies = optimizer.run_internal(s, ctx, mol, conv, max(1, min(2000, int(opts.get('maxcycles') or 200))), traj=traj)
+            ok, final, cycles, energies = optimizer.run_smart(
+                s, ctx, mol, conv, max(1, min(2000, int(opts.get('maxcycles') or 200))), traj=traj, method=level['method'])
             mol = mol.with_coords(final.tolist())
             res.update(converged=bool(ok), cycles=int(cycles), optimizer='internal', convergence=conv, trajectory=traj.name, opt_energies_Eh=energies)
             res['files'].append({'name': traj.name, 'kind': 'trajectory'})
@@ -101,7 +102,8 @@ def bsse(ctx, step, mol):
                 er = eo[k]
                 if len(alone.symbols) > 1:
                     progress.emit('status', msg=f'Parça {k + 1}/{len(frags)} tek başına iyileştiriliyor')
-                    ok, _, _, en = optimizer.run_internal(s.own[k], ctx, alone, opts.get('convergence') or 'normal', 200, emit=False)
+                    ok, _, _, en = optimizer.run_smart(
+                        s.own[k], ctx, alone, opts.get('convergence') or 'normal', 200, emit=False, preopt=False, method=level['method'])
                     er = float(en[-1])
                     out['fragments'][k]['relaxed'] = bool(ok)
                 out['fragments'][k]['E_relaxed_Eh'] = er

@@ -64,7 +64,7 @@ function available(app) {
 
 function childEnv(app) {
   const r = resolveXtb(app) || { share: path.join(distDir(app), 'share', 'xtb'), libs: [] };
-  const env = { ...process.env, XTBPATH: r.share, OMP_NUM_THREADS: '2', MKL_NUM_THREADS: '2', OPENBLAS_NUM_THREADS: '2', OMP_STACKSIZE: '1G' };
+  const env = { ...process.env, XTBPATH: r.share, OMP_NUM_THREADS: '2', MKL_NUM_THREADS: '1', OPENBLAS_NUM_THREADS: '1', OMP_STACKSIZE: '1G' };
   delete env.PYTHONPATH;
   delete env.PYTHONHOME;
   if (WIN) {

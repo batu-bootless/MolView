@@ -244,6 +244,27 @@ def two_electron(mol, with_df, co, dp, vp, vm, hyb, omega=0.0, with_j=True):
     return de
 
 
+def _exchange(with_df, co, doo, vp, vm, omega):
+    """K[P_z], K[R_s], K[R_a]; yoğunluklar düşük ranklı: P_z = C_o·doo·C_oᵀ + v̄₊v̄₊ᵀ + v̄₋v̄₋ᵀ, R± = v̄±C_oᵀ ± (…)ᵀ."""
+    from .dfjk import _unpack, cderi_blocks
+    nao, no = co.shape
+    c = np.hstack([co, vp, vm])
+    tot = np.zeros((3, nao, nao))
+    for tril in cderi_blocks(with_df, omega, max(8, int(3e8 / (8.0 * nao * nao)))):
+        def one(r, acc, tril=tril):
+            nb = r[1] - r[0]
+            h = (_unpack(tril[r[0]:r[1]], nao).reshape(nb * nao, nao) @ c).reshape(nb, nao, 3 * no).transpose(1, 0, 2)
+            o, p, m = [h[:, :, k * no:(k + 1) * no] for k in range(3)]
+            flat = [a.reshape(nao, nb * no) for a in (o, p, m)]
+            acc[0][0] += (o @ doo).reshape(nao, nb * no) @ flat[0].T + flat[1] @ flat[1].T + flat[2] @ flat[2].T
+            acc[0][1] += flat[1] @ flat[0].T
+            acc[0][2] += flat[2] @ flat[0].T
+        tot += psum(one, _split(len(tril), 3 * nthreads()), lambda: [np.zeros((3, nao, nao))])[0]
+    tot[1] += tot[1].T.copy()
+    tot[2] -= tot[2].T.copy()
+    return tot
+
+
 def _fit_density(with_df, met, d, naux, omega):
     from pyscf import lib
     from .dfjk import cderi_blocks
@@ -303,7 +324,7 @@ def kernel(td, state, op_kernel=None, tol=1e-6):
     vj = mf.with_df.get_jk(dms[:2], hermi=1, with_k=False)[0]
     vk = np.zeros_like(dms)
     for h, w in ks:
-        vk += h * np.asarray(mf.with_df.get_jk(dms, hermi=0, with_j=False, omega=w or None)[1])
+        vk += h * _exchange(mf.with_df, co, doo, vp, vm, w)
     v_oo = 2 * vj[0] - vk[0]
     v_p = 2 * vj[1] - vk[1]
     v_m = -vk[2]

@@ -5,6 +5,12 @@ from ..level import AB_INITIO, CORRELATED, FORCEFIELD, NDDO, TIGHT_BINDING
 
 def make(ctx, level, mol, solvent=None, options=None):
     """Düzeye uygun motoru kurar. Büyük GFN sistemleri ve GFN-FF ikili dosyadaki motorla çalışır."""
+    eng = _make(ctx, level, mol, solvent, options)
+    eng.portable = True             # aynı tanımla başka süreçte de kurulabilir (molview_qm.pool)
+    return eng
+
+
+def _make(ctx, level, mol, solvent, options):
     m = level['method']
     options = options or {}
     if m in AB_INITIO:

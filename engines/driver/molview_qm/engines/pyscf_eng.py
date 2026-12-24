@@ -42,6 +42,7 @@ class PySCFEngine(Engine):
         self.ref = ref
         self.mf = None
         self._dm = self._dm_own = self._donor = None
+        self._done = None           # son biten SCF'nin koşulları: aynı geometri yeniden istenirse SCF tekrarlanmaz
         self._iter0 = 0
         self._ncalc = 0
         self.e_scf = self.e_disp = self.e_total = None
@@ -133,7 +134,11 @@ class PySCFEngine(Engine):
         if d.mol.nao_nr() != mf.mol.nao_nr():
             return
         if wd is not None and type(wo) is type(wd) and wo._cderi is not None and wo.auxbasis == wd.auxbasis:
-            wd._cderi, wd.auxmol, wd._rsh_df = wo._cderi, wo.auxmol, wo._rsh_df
+            wd._cderi, wd.auxmol, wd._rsh_df = wo._cderi, wo.auxmol, {}
+            for k, r in wo._rsh_df.items():                 # uzun erimli tensör kendi molekül nesnesini ister
+                r = r.copy()
+                r.mol = wd.mol
+                wd._rsh_df[k] = r
         g = getattr(d, 'grids', None)
         if g is not None and getattr(mf, 'grids', None) is not None and g.coords is not None and g.level == mf.grids.level:
             mf.grids = g
@@ -274,7 +279,27 @@ class PySCFEngine(Engine):
 
     # ---- hesap ----
     def energy_gradient(self, coords, need_grad=True):
-        coords = np.asarray(coords, dtype=float).reshape(-1, 3)
+        coords = np.array(coords, dtype=float).reshape(-1, 3)        # kopya: çağıran diziyi yerinde değiştirebilir
+        state = (repr(self.level), repr(self.field), self.ref, self.solv is None)
+        if self._done == state and self._dm is self._dm_own and self.mf.converged and coords.shape == self.coords.shape \
+                and np.abs(coords - self.coords).max() < 1e-10:
+            return self._scf_result(self.mf, coords, need_grad)
+        self._done = None
+        mf = self._run_scf(coords)
+        out = self._scf_result(mf, coords, need_grad)
+        self._done = state
+        return out
+
+    def slim(self):
+        """Büyük dizileri bırakır; yoğunluk ve orbitaller kalır (çok sayıda motor aynı anda bellekte tutulurken)."""
+        if self.mf is not None:
+            if getattr(self.mf, 'with_df', None) is not None:
+                self.mf.with_df.reset()
+            if getattr(self.mf, 'grids', None) is not None:
+                self.mf.grids.reset()
+        self._done = None
+
+    def _run_scf(self, coords):
         pmol = self._pmol(coords)
         mf = self._mf(pmol)
         dm0 = self._guess(mf)
@@ -305,6 +330,10 @@ class PySCFEngine(Engine):
         self._scf_cycles = self._iter0 + int(getattr(mf, 'cycles', 0) or 0)
         if hasattr(getattr(mf, '_numint', None), 'release'):
             mf._numint.release()                    # ızgaradaki temel fonksiyonu değerleri yalnız SCF'de gerekir
+        return mf
+
+    def _scf_result(self, mf, coords, need_grad):
+        pmol = mf.mol
         self.coords = coords
         self.e_scf = float(mf.e_tot)
         self.e_disp, self.g_disp = disp_mod.compute(self.level, pmol)

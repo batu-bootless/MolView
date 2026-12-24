@@ -30,6 +30,7 @@ def _hessian(eng, mol, which='auto'):
     if which != 'numeric':
         reason = eng.analytic_hessian_reason() if hasattr(eng, 'analytic_hessian_reason') else None
         if not reason:
+            eng.energy_gradient(mol.coords, need_grad=False)
             progress.emit('hess', done=0, total=1, analytic=True)
             an = eng.hessian()
             if an is not None:
@@ -131,7 +132,7 @@ def scan(ctx, step, mol):
                     ok = True
                 else:
                     cons = fixed + [{'type': ax['type'], 'atoms': ax['atoms'], 'value': v} for ax, v in zip(axes, target)]
-                    ok, x, _cyc, es = optimizer.run_internal(
+                    ok, x, _cyc, es = optimizer.run_smart(
                         eng, ctx, mol.with_coords(x.tolist()), conv, maxcycles, constraints=C.to_text(cons), emit=False)
                     x = np.asarray(x, dtype=float)
                     e = es[-1] if es else eng.energy_gradient(x, need_grad=False)[0]
@@ -290,8 +291,8 @@ def reaction_path(ctx, step, mol):
         if optimize_ends:
             for key in ('first', 'last'):
                 progress.emit('status', msg=f'Yolun {"başı" if key == "first" else "sonu"} iyileştiriliyor')
-                ok, xf, _c, es = optimizer.run_internal(eng, ctx, mol.with_coords(np.asarray(ends[key]).tolist()),
-                                                        'normal', 300, emit=False)
+                ok, xf, _c, es = optimizer.run_smart(eng, ctx, mol.with_coords(np.asarray(ends[key]).tolist()),
+                                                     'normal', 300, emit=False, preopt=False)
                 end_res[key] = {'converged': bool(ok), 'E_Eh': float(es[-1]) if es else None,
                                 'xyz': [[sy, *np.round(c, 8).tolist()] for sy, c in zip(mol.symbols, np.asarray(xf))]}
                 ends[key] = np.asarray(xf)

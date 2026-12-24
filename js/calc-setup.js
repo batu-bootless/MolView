@@ -353,7 +353,7 @@
     if (sn != null && sn !== '' && !(Number.isInteger(Number(sn)) && Number(sn) >= 1 && Number(sn) <= 120)) errors.push({ code: 'E_INPUT', msg: 'Simetri sayısı 1–120 arasında bir tam sayı olmalıdır' });
     if (!D().HESSIANS.some((x) => x.key === (model.hessian || 'auto'))) errors.push({ code: 'E_INPUT', msg: 'Hessian yöntemi geçersiz' });
     if (model.hessian === 'analytic' && !isAb(model.method)) errors.push({ code: 'E_UNSUP', msg: 'Analitik Hessian yalnız HF ve DFT ile hesaplanır', fix: { hessian: 'auto' } });
-    else if (model.hessian === 'analytic' && hasSolvent(model)) errors.push({ code: 'E_UNSUP', msg: 'Örtük çözücülü hesaplarda Hessian, analitik gradyanların sayısal türeviyle alınır', fix: { hessian: 'auto' } });
+    else if (model.hessian === 'analytic' && solventHessianNote(model)) errors.push({ code: 'E_UNSUP', msg: solventHessianNote(model), fix: { hessian: 'auto' } });
     if (model.raman && !isAb(model.method)) errors.push({ code: 'E_UNSUP', msg: 'Raman aktiviteleri yalnız HF ve DFT ile hesaplanır', fix: { raman: false } });
     if (model.raman && isAb(model.method) && nbf != null && nbf > RAMAN_NBF_WARN) warnings.push({ code: 'W_RAMAN', msg: `Raman için kutuplanabilirlik türevleri ${nbf} temel fonksiyonla uzun sürebilir` });
     const iso = parseIsotopes(model.isotopes, syms);
@@ -568,11 +568,18 @@
     const sv = model && model.solvent;
     return !!(sv && sv.model && sv.model !== 'none');
   }
+  /** Seçili çözücüyle Hessian analitik alınamıyorsa nedeni; alınabiliyorsa ''. */
+  function solventHessianNote(model) {
+    if (!hasSolvent(model)) return '';
+    if (model.solvent.model === 'ddcosmo') return 'ddCOSMO çözücü modelinde Hessian, analitik gradyanların sayısal türeviyle alınır';
+    if (!useDf(model)) return 'Çözücülü analitik Hessian yoğunluk uydurması (RI) ister; RI kapalıyken analitik gradyanların sayısal türevi alınır';
+    return '';
+  }
   /** Hessian sayısal mı (sürücüdeki analytic_hessian_reason ile aynı kurallar). */
   function numericHessian(model) {
     if (model.hessian === 'numeric') return true;
     if (!isAb(model.method)) return true;
-    if (hasSolvent(model)) return true;
+    if (solventHessianNote(model)) return true;
     if (model.ref === 'ro') return true;
     if (model.scf && Number(model.scf.smearing) > 0) return true;
     if (model.method === 'dft' && /-v$/.test(String(model.xc || ''))) return true;
@@ -893,7 +900,7 @@
     defaultModel, fromAtoms, electrons, formula, methodLabel, basisLabel, allowedDisp, validate, estimate, estimateText,
     calibrate, optCycles, buildSpec, levelOf, optionsOf, pickSetup, setupOfJob, applyTemplate, cleanUserTemplate, templateDesc, isAb, isCorr, usesBasis, family,
     NBF_WARN, NBF_MAX, CAL, STARTUP_S, useDf, jobSteps, hasFreq, hasOpt, hasThermo, solventFamily, solventOf, solventLabel,
-    parseIsotopes, isotopesText, numericHessian, hasSolvent, SETUP_KEYS, parseField, parseWavelengths, propsOf, FIELD_MAX_AU,
+    parseIsotopes, isotopesText, numericHessian, hasSolvent, solventHessianNote, SETUP_KEYS, parseField, parseWavelengths, propsOf, FIELD_MAX_AU,
   };
   M3D.CalcSetup = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

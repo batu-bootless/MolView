@@ -317,17 +317,20 @@ test('veri: fonksiyonel tablosu sürücüyle aynı; temel setler tabloda; birim 
   assert.equal(U.fmt(NaN), '—');
 });
 
-test('Hessian: örtük çözücüde sayısal (sürücüyle aynı kural), analitik seçimi düzeltmeyle reddedilir', () => {
+test('Hessian: çözücüyle de analitik (RI ile); ddCOSMO ve RI kapalıyken sayısal (sürücüyle aynı kural)', () => {
   const gas = model({ jobType: 'optfreq', method: 'dft', xc: 'b3lyp', basis: 'def2-svp' });
   assert.equal(S.numericHessian(gas), false);
   assert.equal(S.hasSolvent(gas), false);
-  for (const m of ['pcm', 'cpcm', 'smd', 'ddcosmo']) {
-    const sv = model({ ...gas, solvent: { model: m, name: 'water', eps: null } });
-    assert.equal(S.hasSolvent(sv), true, m);
-    assert.equal(S.numericHessian(sv), true, m);
-    const r = S.validate({ ...sv, hessian: 'analytic' }, WATER);
-    const e = r.errors.find((x) => x.code === 'E_UNSUP' && /sayısal türev/.test(x.msg));
-    assert.ok(e, m);
+  const wet = (m, extra) => model({ ...gas, solvent: { model: m, name: 'water', eps: null }, ...extra });
+  for (const m of ['pcm', 'cpcm', 'smd']) {
+    assert.equal(S.hasSolvent(wet(m)), true, m);
+    assert.equal(S.numericHessian(wet(m)), false, m);
+    assert.equal(S.validate({ ...wet(m), hessian: 'analytic' }, WATER).errors.length, 0, m);
+  }
+  for (const sv of [wet('ddcosmo'), wet('pcm', { df: false }), wet('smd', { method: 'hf' })]) {
+    assert.equal(S.numericHessian(sv), true);
+    const e = S.validate({ ...sv, hessian: 'analytic' }, WATER).errors.find((x) => x.code === 'E_UNSUP' && /sayısal türev/.test(x.msg));
+    assert.ok(e);
     assert.deepEqual(e.fix, { hessian: 'auto' });
   }
   assert.equal(S.validate({ ...gas, hessian: 'analytic' }, WATER).errors.length, 0);

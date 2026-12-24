@@ -60,6 +60,7 @@ class MOTensors:
                     vvs.append(z)
         self.oo = np.concatenate(oo)
         self.vo = np.concatenate(vo)
+        self.ov = self.vo.transpose(0, 2, 1).copy() if vv else None         # (P, i, a)
         self.vv = np.concatenate(vvs) if vv else None
         self.naux = self.oo.shape[0]
 
@@ -88,8 +89,12 @@ def coulomb(ts, xs, g):
     return out
 
 
-def exchange(t, x1, x2=None, blk=8, kmax=16):
-    """K₁[x1] + K₂[x2] (n, nv, no); x2 verilmezse x1 (bakışımlı yanıt), False ise yalnız K₁."""
+def exchange(t, x1, x2=None, blk=16, kmax=16):
+    """K₁[x1] + K₂[x2] (n, nv, no); x2 verilmezse x1 (bakışımlı yanıt), False ise yalnız K₁.
+
+    Ara diziler, son ve en büyük çarpımda devrik kopya gerekmeyecek sırada kurulur:
+        K₁: T_P,b,(k i) = Σ_j X^k_bj L_P,ji ;  v = Σ_(P b) L_(P b),a T        (L_P bakışımlı)
+        K₂: Y_P,j,(k i) = Σ_b X^k_bj L_P,bi ;  v = Σ_(P j) L_(P j),a Y"""
     n, nv, no = x1.shape
     if not (nv and no):
         return np.zeros((n, nv, no))
@@ -97,24 +102,29 @@ def exchange(t, x1, x2=None, blk=8, kmax=16):
     x2 = x1 if x2 is None else x2
     if x2 is not False:
         x2 = np.asarray(x2, dtype=t.dtype)
-    jobs = [(p, min(t.naux, p + blk), k, min(n, k + kmax)) for p in range(0, t.naux, blk) for k in range(0, n, kmax)]
+    ks = [(k, min(n, k + kmax)) for k in range(0, n, kmax)]
+    left = [x1[a:b].transpose(1, 0, 2).reshape(-1, no) for a, b in ks]                               # (b k, j)
+    right = None if x2 is False else [x2[a:b].transpose(2, 0, 1).reshape(-1, nv) for a, b in ks]     # (j k, b)
+    jobs = [(p, min(t.naux, p + blk), k) for p in range(0, t.naux, blk) for k in range(len(ks))]
 
     def work(job, acc):
-        p0, p1, k0, k1 = job
-        b, m = p1 - p0, k1 - k0
-        # K₁: M_P,a,(k j) = Σ_b L_ab X_bj ;  v = Σ_Pj M L_ji
-        xr = x1[k0:k1].transpose(1, 0, 2).reshape(nv, m * no)
-        mm = (t.vv[p0:p1].reshape(b * nv, nv) @ xr).reshape(b, nv, m, no)
-        mm = mm.transpose(2, 1, 0, 3).reshape(m * nv, b * no)
-        acc[0][k0:k1] += (mm @ t.oo[p0:p1].reshape(b * no, no)).reshape(m, nv, no)
+        p0, p1, k = job
+        b, (k0, k1) = p1 - p0, ks[k]
+        m = k1 - k0
+        tt = np.matmul(left[k], t.oo[p0:p1])                                                         # (P, b k, i)
+        v = t.vv[p0:p1].reshape(b * nv, nv).T @ tt.reshape(b * nv, m * no)
         if x2 is not False:
-            # K₂: Y_kj,Pi = Σ_b X_bj L_bi ;  v = Σ_Pj L_aj Y
-            lt = t.vo[p0:p1].transpose(1, 0, 2).reshape(nv, b * no)
-            y = (x2[k0:k1].transpose(0, 2, 1).reshape(m * no, nv) @ lt).reshape(m, no, b, no)
-            y = y.transpose(0, 2, 1, 3).reshape(m, b * no, no)
-            acc[0][k0:k1] += np.matmul(lt, y)
+            y = np.matmul(right[k], t.ov[p0:p1].transpose(0, 2, 1))                                  # (P, j k, i)
+            v += t.ov[p0:p1].reshape(b * no, nv).T @ y.reshape(b * no, m * no)
+        acc[0][k][...] += v
 
-    return psum(work, jobs, lambda: [np.zeros((n, nv, no), dtype=t.dtype)])[0].astype(float)
+    out = psum(work, jobs, lambda: [[np.zeros((nv, (b - a) * no), dtype=t.dtype) for a, b in ks]], join=_add_lists)[0]
+    return np.concatenate([v.reshape(nv, b - a, no).transpose(1, 0, 2) for v, (a, b) in zip(out, ks)]).astype(float)
+
+
+def _add_lists(o, v):
+    for a, b in zip(o, v):
+        a += b
 
 
 def jk_ao(with_df, cocc, xs, g, ks, x2=None, with_j=True):

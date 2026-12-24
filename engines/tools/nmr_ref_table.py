@@ -15,6 +15,7 @@ def main():
     xc, basis = sys.argv[1].split('/', 1)
     comp = sys.argv[2]
     os.environ['OMP_NUM_THREADS'] = sys.argv[3] if len(sys.argv) > 3 else '1'
+    os.environ['OPENBLAS_NUM_THREADS'] = os.environ['MKL_NUM_THREADS'] = '1'
     from molview_qm import progress
     from molview_qm.job import Context
     from molview_qm.level import normalize

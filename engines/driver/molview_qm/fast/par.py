@@ -21,7 +21,11 @@ def pmap(fn, items, n=None):
         return list(ex.map(fn, items))
 
 
-def psum(fn, items, zero, n=None):
+def _add(o, v):
+    o += v
+
+
+def psum(fn, items, zero, n=None, join=_add):
     """Her iş parçacığı kendi toplayıcısına ekler: fn(item, acc). zero() yeni toplayıcı (dizi listesi) verir."""
     items = list(items)
     n = min(n or nthreads(), max(1, len(items)))
@@ -48,5 +52,5 @@ def psum(fn, items, zero, n=None):
     out = accs[0]
     for a in accs[1:]:
         for o, v in zip(out, a):
-            o += v
+            join(o, v)
     return out

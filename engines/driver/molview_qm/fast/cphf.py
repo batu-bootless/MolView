@@ -118,6 +118,9 @@ class Operator:
         k = mf._numint.cache_xc_kernel(mf.mol, self.grids, mf.xc, mf.mo_coeff, mf.mo_occ, 1)[2]
         return self.xc.with_kernel(0.5 * (k[0, :, 0] - k[0, :, 1]))
 
+    def coulomb(self, xs):
+        return dfjk.coulomb(self.tensors[0.0], xs, self.g)
+
     def xc_part(self, xs, xc=None):
         ax = [np.matmul(cv, x) for cv, x in zip(self.cvir, xs)]
         return [np.matmul(cv.T, v) for cv, v in zip(self.cvir, (xc or self.xc).apply(ax))]
@@ -143,7 +146,7 @@ class Operator:
             vj, vk = dfjk.jk_ao(self.with_df, self.cocc, ax, self.g, self.ks)
             out = [np.matmul(cv.T, j - k) for cv, j, k in zip(self.cvir, vj, vk)]
         else:
-            out = [np.asarray(v, dtype=float) for v in dfjk.coulomb(self.tensors[0.0], xs, self.g)]
+            out = [np.asarray(v, dtype=float) for v in self.coulomb(xs)]
             if self.ks:
                 for o, k in zip(out, self.exchange(xs)):
                     o -= k

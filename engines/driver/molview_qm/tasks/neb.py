@@ -2,19 +2,25 @@
 
 Akış: (isteğe bağlı) uçların iyileştirilmesi → ürünün girdiye çakıştırılması (Kabsch) → görüntü
 dizisinin IDPP ile kurulması (üç uçlu kipte kullanıcının geçiş durumu tahmini ortadaki görüntü
-olur) → FIRE ile bant iyileştirmesi; kuvvetler eşik değerin 5 katına inince en yüksek görüntü
-tırmanan görüntüye dönüşür → yakınsayınca en yüksek görüntü sonraki adıma (ör. geçiş durumu
-inceltmesi) geometri olarak verilir.
+olur) → pahalı düzeylerde bandın GFN2 ile ön gevşetilmesi → bant iyileştirmesi: GFN2 eğriliğinden
+başlayan yarı-Newton adımları (GFN2'nin kapsamadığı durumlarda FIRE); görüntüler ayrı süreçlerde aynı
+anda hesaplanır; kuvvetler eşik değerin 5 katına inince en yüksek görüntü tırmanan görüntüye dönüşür →
+yakınsayınca en yüksek görüntü sonraki adıma (ör. geçiş durumu inceltmesi) geometri olarak verilir.
 
 Birimler: konum Å, kuvvet eV/Å (yaygın bant yöntemlerinin eşik ve yay sabiti alışkanlığıyla).
 """
+import time
+
 import numpy as np
 
 from .. import constraints as C
 from .. import engines, optimizer, progress
+from .. import pool as pool_mod
 from ..errors import QMError
 from ..geom import norm_symbol
 from ..job import task
+from ..level import BASIS_SET, TIGHT_BINDING
+from ..props import hessian as hess_mod
 from ..units import BOHR_ANG, HARTREE_EV, HARTREE_KCAL
 from .common import collect, prepare
 
@@ -138,19 +144,11 @@ def neb(ctx, step, mol):
     maxiter = max(10, min(2000, int(opts.get('maxiter') or 500)))
     climb = opts.get('climbing', True) is not False
     eng = engines.make(ctx, level, mol, step.get('solvent'), opts)
+    pool = None
     try:
         xa = np.asarray(mol.coords, dtype=float)
         if opts.get('optimize_ends', True) is not False:
-            for name in ('reactant', 'product'):
-                progress.emit('status', msg='Girdi iyileştiriliyor' if name == 'reactant' else 'Ürün iyileştiriliyor')
-                x0 = xa if name == 'reactant' else xb
-                ok, xf, _c, _es = optimizer.run_internal(eng, ctx, mol.with_coords(x0.tolist()), 'normal', 300, emit=False)
-                if not ok:
-                    progress.emit('warn', code='W_NEB_END', msg=f'{"Girdi" if name == "reactant" else "Ürün"} tam yakınsamadı')
-                if name == 'reactant':
-                    xa = np.asarray(xf)
-                else:
-                    xb = np.asarray(xf)
+            xa, xb = _relax_ends(eng, ctx, mol, xa, xb)
         xb, rmsd = C.kabsch(xa, xb)
         if xm is not None:
             xm, _ = C.kabsch(xa, xm)
@@ -159,73 +157,38 @@ def neb(ctx, step, mol):
         for i in range(1, len(band) - 1):
             band[i], _ = C.kabsch(band[i - 1], band[i])
         nb = len(band)
-        e = np.zeros(nb)
-        f = [np.zeros_like(xa) for _ in range(nb)]
+        cheap = optimizer.cheap_engine(ctx, mol, level['method'])
+        hess = None                                         # görüntü başına eğrilik (eV/Å²): GFN2'den ya da kendi düzeyinden
+        if cheap is not None:
+            progress.emit('status', msg='Bant GFN2 düzeyinde ön gevşetiliyor')
+            band, hess = _prerelax(cheap, band, k_spring)
+        elif level['method'] in TIGHT_BINDING:
+            hess = [_curvature(eng, x) for x in band[1:-1]]
+        ends = []
+        for x in (band[0], band[-1]):
+            t = time.time()
+            ends.append(eng.energy_gradient(x, need_grad=True))
+            t = time.time() - t
+        pool = pool_mod.open_for(eng, nimg, 10 * t)
 
-        def evaluate(i):
-            ei, gi = eng.energy_gradient(band[i], need_grad=True)
-            e[i] = ei
-            f[i] = -np.asarray(gi, dtype=float) * EVA
-        for i in (0, nb - 1):
-            evaluate(i)
-        # FIRE
-        dt, dtmax, nmin, finc, fdec, astart, fa, maxstep = 0.1, 1.0, 5, 1.1, 0.5, 0.1, 0.99, 0.2
-        a, nsteps = astart, 0
-        v = [np.zeros_like(xa) for _ in range(nb)]
-        ci = None
-        converged = False
-        it = 0
-        history = []
-        fneb = [np.zeros_like(xa) for _ in range(nb)]
-        while it < maxiter:
-            it += 1
-            for i in range(1, nb - 1):
-                evaluate(i)
-            imax = int(np.argmax(e[1:-1])) + 1
-            for i in range(1, nb - 1):
-                t = _tangent(band, e, i)
-                fperp = f[i] - (f[i] * t).sum() * t
-                if ci is not None and i == ci:
-                    fneb[i] = f[i] - 2.0 * (f[i] * t).sum() * t
-                else:
-                    fs = k_spring * (np.linalg.norm(band[i + 1] - band[i]) - np.linalg.norm(band[i] - band[i - 1]))
-                    fneb[i] = fperp + fs * t
-                fneb[i] = _project_rigid(band[i], fneb[i])
-            fm = max(float(np.sqrt((fneb[i] ** 2).sum(1)).max()) for i in range(1, nb - 1))
-            rel = ((e - e[0]) * HARTREE_KCAL).tolist()
-            history.append(fm)
-            progress.emit('neb', iter=it, maxiter=maxiter, fmax=fm, climbing=ci is not None, highest=imax,
-                          rel_kcal=rel, xyz=np.round(band[imax], 6).tolist())
-            if climb and ci is None and fm < 5 * fmax_thr:
-                ci = imax
-                continue
-            if ci is not None:
-                ci = imax
-            if fm < fmax_thr and (not climb or ci is not None):
-                converged = True
-                break
-            # FIRE adımı (bütün iç görüntüler tek vektör)
-            vf = sum((v[i] * fneb[i]).sum() for i in range(1, nb - 1))
-            if vf > 0:
-                vn = np.sqrt(sum((v[i] ** 2).sum() for i in range(1, nb - 1)))
-                fn = np.sqrt(sum((fneb[i] ** 2).sum() for i in range(1, nb - 1)))
-                for i in range(1, nb - 1):
-                    v[i] = (1 - a) * v[i] + a * vn * fneb[i] / max(fn, 1e-12)
-                if nsteps > nmin:
-                    dt = min(dt * finc, dtmax)
-                    a *= fa
-                nsteps += 1
-            else:
-                for i in range(1, nb - 1):
-                    v[i][:] = 0.0
-                a, dt, nsteps = astart, dt * fdec, 0
-            for i in range(1, nb - 1):
-                v[i] = v[i] + dt * fneb[i]
-                dx = dt * v[i]
-                n = np.linalg.norm(dx)
-                if n > maxstep:
-                    dx *= maxstep / n
-                band[i] = band[i] + dx
+        def evaluate(xs):
+            nonlocal pool
+            if pool is not None:
+                try:
+                    rs = pool.map([{'cmd': 'grad', 'x': x.tolist(), 'tag': i} for i, x in enumerate(xs)], sticky=True)
+                    for r in rs:
+                        if isinstance(r, QMError):
+                            raise r
+                    return [(r['E'], np.array(r['g'])) for r in rs]
+                except pool_mod.Broken:
+                    pool.close()
+                    pool = None
+            return [eng.energy_gradient(x, need_grad=True) for x in xs]
+
+        def report(it, fm, climbing, imax, e, x):
+            progress.emit('neb', iter=it, maxiter=maxiter, fmax=fm, climbing=climbing, highest=imax,
+                          rel_kcal=((e - e[0]) * HARTREE_KCAL).tolist(), xyz=np.round(x, 6).tolist())
+        band, e, converged, it, ci, history, _ = relax_band(band, ends, evaluate, k_spring, fmax_thr, maxiter, climb, hess, report)
         imax = int(np.argmax(e[1:-1])) + 1
         s = [0.0]
         for i in range(1, nb):
@@ -257,5 +220,236 @@ def neb(ctx, step, mol):
             progress.emit('warn', **w)
         collect(eng, ctx, top, level, res, gas_reference=False)
     finally:
+        if pool is not None:
+            pool.close()
         eng.close()
     return res, top
+
+
+def _relax_ends(eng, ctx, mol, xa, xb):
+    """İki ucu iyileştirir; yeterli çekirdek ve bellek varsa aynı anda, ayrı süreçlerde."""
+    out = [None, None]
+    names = ('Girdi', 'Ürün')
+    spec = pool_mod.describe(eng)
+    if spec and eng.level['method'] in BASIS_SET and pool_mod.basis_size(mol, eng.level) > 60 and pool_mod.size(ctx, mol, eng.level, 2) == 2:
+        progress.emit('status', msg='Girdi ve ürün iyileştiriliyor')
+        pool = None
+        try:
+            pool = pool_mod.Pool(ctx, 2)
+            rs = pool.map([dict(spec, cmd='opt', molecule=pool_mod.molecule(mol, x), conv='normal', maxcycles=300, preopt=True) for x in (xa, xb)])
+            out = [None if isinstance(r, QMError) else (np.array(r['x']), r['conv']) for r in rs]
+        except pool_mod.Broken:
+            pass
+        finally:
+            if pool is not None:
+                pool.close()
+    for k, x in enumerate((xa, xb)):
+        if out[k] is None:
+            progress.emit('status', msg=f'{names[k]} iyileştiriliyor')
+            ok, xf, _c, _es = optimizer.run_smart(eng, ctx, mol.with_coords(x.tolist()), 'normal', 300, emit=False)
+            out[k] = (np.asarray(xf), ok)
+        if not out[k][1]:
+            progress.emit('warn', code='W_NEB_END', msg=f'{names[k]} tam yakınsamadı')
+    return out[0][0], out[1][0]
+
+
+# ---------------------------------------------------------------- bant iyileştirme
+
+def _curvature(cheap, x):
+    """GFN2 Hessian'ı (eV/Å²): bandın yarı-Newton adımları için başlangıç eğriliği."""
+    with progress.muted():
+        h, _ = hess_mod.numeric(cheap, x, dipole=False)
+    if not np.isfinite(h).all():
+        return np.eye(h.shape[0]) * 30.0
+    w, u = np.linalg.eigh(h * EVA / BOHR_ANG)
+    return (u * np.maximum(np.abs(w), 2.0)) @ u.T
+
+
+def _prerelax(cheap, band, k_spring):
+    """GFN2 düzeyinde kaba bant ve görüntülerin eğriliği; başarısızsa ilk bant aynen kalır. Dönen: (bant, hess ya da None)."""
+    try:
+        def evaluate(xs):
+            return [cheap.energy_gradient(x, need_grad=True) for x in xs]
+        ends = evaluate([band[0], band[-1]])
+        hess = [_curvature(cheap, x) for x in band[1:-1]]
+        new, e, ok, _, _, _, hess = relax_band([b.copy() for b in band], ends, evaluate, k_spring, 0.1, 100, False, hess, None)
+        return (new, hess) if ok and np.isfinite(e).all() else (band, [_curvature(cheap, x) for x in band[1:-1]])
+    except QMError as err:
+        if err.code in ('E_INPUT', 'E_CANCEL', 'E_MEM'):
+            raise
+        return band, None
+
+
+def _bofill(h, s, y):
+    """Hessian'ın gerçek gradyan farkıyla güncellenmesi (SR1–PSB karışımı; eyer bölgesinde de geçerli)."""
+    s, y = s.ravel(), y.ravel()
+    ss = s @ s
+    if ss < 1e-12:
+        return h
+    r = y - h @ s
+    rs, rr = r @ s, r @ r
+    if rr < 1e-16:
+        return h
+    phi = rs * rs / (rr * ss)
+    psb = (np.outer(r, s) + np.outer(s, r)) / ss - rs * np.outer(s, s) / ss ** 2
+    return h + (phi * np.outer(r, r) / rs if abs(rs) > 1e-12 else 0.0) + (1 - phi) * psb
+
+
+def _bfgs(h, s, y):
+    """Sönümlü BFGS: artı tanımlı kalır; yol üstündeki (yola dik vadide duran) görüntüler için."""
+    s, y = s.ravel(), y.ravel()
+    hs = h @ s
+    shs, sy = s @ hs, s @ y
+    if shs < 1e-10:
+        return h
+    if sy < 0.2 * shs:
+        q = 0.8 * shs / (shs - sy)
+        y = q * y + (1 - q) * hs
+        sy = s @ y
+    return h - np.outer(hs, hs) / shs + np.outer(y, y) / sy
+
+
+def _newton_steps(band, hess, fneb, tans, ci, floor=2.0):
+    """Yola dik |H|⁻¹F adımları (tırmanan görüntüde bütün doğrultularda)."""
+    out = []
+    for i in range(1, len(band) - 1):
+        t, g, h = tans[i].ravel(), fneb[i].ravel(), hess[i - 1]
+        if i != ci:
+            p = np.eye(len(t)) - np.outer(t, t)
+            h, g = p @ h @ p, p @ g
+        w, u = np.linalg.eigh(.5 * (h + h.T))
+        dx = u @ ((u.T @ g) / np.maximum(np.abs(w), floor))
+        out.append(_project_rigid(band[i], dx.reshape(-1, 3)))
+    return out
+
+
+def _bisector(band, i):
+    """Komşu parçaların birim vektörlerinin açıortayı: enerjiye bağlı olmadığından adımdan adıma sıçramaz."""
+    u, v = band[i + 1] - band[i], band[i] - band[i - 1]
+    t = u / max(np.linalg.norm(u), 1e-9) + v / max(np.linalg.norm(v), 1e-9)
+    return t / max(np.linalg.norm(t), 1e-9)
+
+
+def _uneven(band, knots):
+    """Komşu görüntüler arası en büyük/en küçük uzaklık oranı (sabit uçlar arasındaki her parçada ayrı)."""
+    d = [np.linalg.norm(b - a) for a, b in zip(band[:-1], band[1:])]
+    return max(max(d[a:b]) / max(min(d[a:b]), 1e-9) for a, b in zip(knots[:-1], knots[1:]))
+
+
+def _align(band):
+    """Her görüntüyü bir öncekine çakıştırır (yol uzunluğuna bütünün dönmesi karışmasın). Dönen: (bant, dönme matrisleri)."""
+    out, rots = [band[0]], [np.eye(3)]
+    for x in band[1:]:
+        p, q = out[-1] - out[-1].mean(0), x - x.mean(0)
+        u, _, vt = np.linalg.svd(q.T @ p)
+        rots.append(u @ np.diag([1.0, 1.0, np.sign(np.linalg.det(u @ vt)) or 1.0]) @ vt)
+        out.append(q @ rots[-1] + out[-1].mean(0))
+    return out, rots
+
+
+def _respace(band, knots):
+    """Görüntüleri sabit uçlar (ve tırmanan görüntü) arasında eşit aralığa getirir (yayların denge konumu); teğet yerine
+    görüntülerden geçen eğri boyunca kaydırıldıklarından büyük dik kuvvet doğmaz."""
+    from scipy.interpolate import CubicSpline
+    x = np.array(band)
+    s = np.concatenate([[0.0], np.cumsum(np.sqrt(((x[1:] - x[:-1]) ** 2).sum((1, 2))))])
+    new = np.concatenate([np.linspace(s[a], s[b], b - a + 1)[:-1] for a, b in zip(knots[:-1], knots[1:])] + [s[-1:]])
+    y = CubicSpline(s, x.reshape(len(x), -1))(new).reshape(x.shape)
+    y[knots] = x[knots]
+    return list(y)
+
+
+def relax_band(band, ends, evaluate, k_spring, fmax_thr, maxiter, climb, hess=None, report=None):
+    """Bant iyileştirmesi. hess verilirse (görüntü başına eV/Å²) yarı-Newton, verilmezse FIRE adımları.
+
+    evaluate(iç görüntüler) → [(E, gradyan Eh/Bohr)]. Dönen: (bant, E, yakınsadı, yineleme, tırmanan görüntü, en büyük kuvvetler, hess)."""
+    nb = len(band)
+    e = np.zeros(nb)
+    e[0], e[-1] = ends[0][0], ends[1][0]
+    f = [None] * nb
+    fneb, tans = [None] * nb, [None] * nb
+    dt, dtmax, nmin, finc, fdec, astart, fa, maxstep = 0.1, 1.0, 5, 1.1, 0.5, 0.1, 0.99, 0.2
+    a, nsteps = astart, 0
+    v = [np.zeros_like(band[0]) for _ in range(nb)]
+    trust, last = 0.15, None
+    ci, converged, it, history = None, False, 0, []
+    while it < maxiter:
+        it += 1
+        fold = f
+        f = [None] * nb
+        for i, (ei, gi) in enumerate(evaluate(band[1:-1]), 1):
+            e[i] = ei
+            f[i] = -np.asarray(gi, dtype=float).reshape(-1, 3) * EVA
+        if hess is not None and last is not None:
+            hess = [(_bofill if i + 1 == ci else _bfgs)(h, last[i], fold[i + 1] - f[i + 1]) for i, h in enumerate(hess)]
+        imax = int(np.argmax(e[1:-1])) + 1
+        for i in range(1, nb - 1):
+            t = tans[i] = _tangent(band, e, i) if hess is None else _bisector(band, i)
+            fperp = f[i] - (f[i] * t).sum() * t
+            if ci is not None and i == ci:
+                fneb[i] = f[i] - 2.0 * (f[i] * t).sum() * t
+            else:
+                fs = 0.0 if hess is not None else k_spring * (np.linalg.norm(band[i + 1] - band[i]) - np.linalg.norm(band[i] - band[i - 1]))
+                fneb[i] = fperp + fs * t
+            fneb[i] = _project_rigid(band[i], fneb[i])
+        fm = max(float(np.sqrt((fneb[i] ** 2).sum(1)).max()) for i in range(1, nb - 1))
+        history.append(fm)
+        if report:
+            report(it, fm, ci is not None, imax, e, band[imax])
+        if climb and ci is None and fm < (5 * fmax_thr if hess is None else max(5 * fmax_thr, 1.5)):
+            ci = imax
+            fneb[ci] = _project_rigid(band[ci], f[ci] - 2.0 * (f[ci] * tans[ci]).sum() * tans[ci])   # aynı noktada tırmanan kuvvet
+        elif ci is not None:
+            ci = imax
+        # Yarı-Newton kipinde sonucu belirleyen tırmanan görüntü eşiğe iner; öbür görüntüler yolu çizer (eşiğin 5 katı)
+        if fm < (fmax_thr if hess is None or ci is None else 5 * fmax_thr) and (not climb or (ci is not None and _climbing_done(fneb, ci, fmax_thr))):
+            converged = True
+            break
+        if hess is not None:
+            if len(history) > 1:
+                trust = max(0.03, 0.5 * trust) if fm > 1.3 * history[-2] else min(0.25, 1.25 * trust)
+            old, new = band, list(band)
+            for i, dx in enumerate(_newton_steps(band, hess, fneb, tans, ci), 1):
+                m = np.sqrt((dx ** 2).sum(1)).max()
+                new[i] = band[i] + dx * min(1.0, trust / max(m, 1e-12))
+            ends_at = [0, nb - 1] if ci is None else [0, ci, nb - 1]
+            settled = ci is not None and _climbing_done(fneb, ci, fmax_thr)
+            if not settled and _uneven(new, ends_at) > 2.5:
+                new = _align(new)[0]
+                for i, x in enumerate(_respace(new, ends_at)):          # kaydırma da güven yarıçapıyla sınırlı
+                    m = np.sqrt(((x - new[i]) ** 2).sum(1)).max()
+                    new[i] = new[i] + (x - new[i]) * min(1.0, 0.5 * trust / max(m, 1e-12))
+            last = [new[i] - old[i] for i in range(1, nb - 1)]
+            band, rots = _align(new)
+            for i, q in enumerate(rots[1:-1], 1):                       # eğrilik, adım ve kuvvet yeni çerçevede
+                m = np.kron(np.eye(len(new[i])), q)
+                hess[i - 1] = m.T @ hess[i - 1] @ m
+                last[i - 1], f[i] = last[i - 1] @ q, f[i] @ q
+            continue
+        # FIRE adımı (bütün iç görüntüler tek vektör)
+        vf = sum((v[i] * fneb[i]).sum() for i in range(1, nb - 1))
+        if vf > 0:
+            vn = np.sqrt(sum((v[i] ** 2).sum() for i in range(1, nb - 1)))
+            fn = np.sqrt(sum((fneb[i] ** 2).sum() for i in range(1, nb - 1)))
+            for i in range(1, nb - 1):
+                v[i] = (1 - a) * v[i] + a * vn * fneb[i] / max(fn, 1e-12)
+            if nsteps > nmin:
+                dt = min(dt * finc, dtmax)
+                a *= fa
+            nsteps += 1
+        else:
+            for i in range(1, nb - 1):
+                v[i][:] = 0.0
+            a, dt, nsteps = astart, dt * fdec, 0
+        for i in range(1, nb - 1):
+            v[i] = v[i] + dt * fneb[i]
+            dx = dt * v[i]
+            n = np.linalg.norm(dx)
+            if n > maxstep:
+                dx *= maxstep / n
+            band[i] = band[i] + dx
+    return band, e, converged, it, ci, history, hess
+
+
+def _climbing_done(fneb, ci, thr):
+    return float(np.sqrt((fneb[ci] ** 2).sum(1)).max()) < thr

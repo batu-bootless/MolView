@@ -184,7 +184,7 @@ def _run_level(ctx, stage, level, solvent, mol, items, conv, maxcycles, opts, re
             eng = engines.make(sub, level, m, solvent, dict(opts, properties=[], cubes=None))
             try:
                 if refine == 'opt':
-                    ok, final, _, en = optimizer.run_internal(eng, sub, m, conv, maxcycles, emit=False)
+                    ok, final, _, en = optimizer.run_smart(eng, sub, m, conv, maxcycles, emit=False, preopt=False)
                     out.append((float(en[-1]), np.asarray(final), bool(ok)))
                 else:
                     out.append((float(eng.energy_gradient(x, need_grad=False)[0]), np.asarray(x), True))

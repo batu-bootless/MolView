@@ -54,6 +54,10 @@ def set_threads(n):
     os.environ['OMP_NUM_THREADS'] = str(n)
     for k in ('OPENBLAS_NUM_THREADS', 'MKL_NUM_THREADS', 'VECLIB_MAXIMUM_THREADS'):
         os.environ[k] = '1'
+    # İş parçacıkları birbirini kısa süre meşgul, sonra uyuyarak bekler. Varsayılan uzun meşgul bekleme, bilgisayarda
+    # başka program çalışırken kısa paralel bölümleri 40-400 kat yavaşlatıyordu (GFN2, 9 atom: 877 ms → 21 ms).
+    os.environ.setdefault('GOMP_SPINCOUNT', '30000')
+    os.environ.setdefault('KMP_BLOCKTIME', '1')
 
 
 def _apply_resources(ctx):

@@ -350,6 +350,7 @@ class ExcitedEngine:
         self.pair = pair            # MECI: (i, j), 0 = taban durum
         self._tprev = None
         self._guess = None
+        self._at = None             # (koordinat, durum sayısı, e0, td): aynı geometride yeniden çözülmez
         self.last = {}
         self.swaps = 0
 
@@ -376,17 +377,23 @@ class ExcitedEngine:
         return best
 
     def _excited(self, coords, root, need_grad):
-        e0, _ = self.base.energy_gradient(coords, need_grad=False)
-        mf = self.base._base_mf()
-        td = _td_object(mf, self.method, self.kind, True, max(self.nstates, root + 1), noneq=False)
-        td.verbose = 0
-        td.fast = _speed_up(td)
-        td.kernel(x0=self._start(td, mf))
-        self._remember(td, mf)
-        if not all(td.converged):
-            progress.emit('warn', code='W_TD_CONV', msg='Uyarılmış durum vektörleri tam yakınsamadı')
-        root = self._track(td, mf, root)
-        self._tprev = self._tden(td, root - 1, mf)
+        n = max(self.nstates, root + 1)
+        if self._at and self._at[1] >= n and np.shape(coords) == self._at[0].shape and np.abs(coords - self._at[0]).max() < 1e-10:
+            _, _, e0, td = self._at
+        else:
+            self._at = None
+            e0, _ = self.base.energy_gradient(coords, need_grad=False)
+            mf = self.base._base_mf()
+            td = _td_object(mf, self.method, self.kind, True, n, noneq=False)
+            td.verbose = 0
+            td.fast = _speed_up(td)
+            td.kernel(x0=self._start(td, mf))
+            self._remember(td, mf)
+            if not all(td.converged):
+                progress.emit('warn', code='W_TD_CONV', msg='Uyarılmış durum vektörleri tam yakınsamadı')
+            root = self._track(td, mf, root)
+            self._tprev = self._tden(td, root - 1, mf)
+            self._at = (np.array(coords, dtype=float), n, e0, td)
         e = e0 + float(td.e[root - 1])
         g = None
         if need_grad:
@@ -418,16 +425,10 @@ class ExcitedEngine:
         lo, rv = co.T @ s, s @ cv
         if self._guess[0][0].shape != s.shape:
             return None
-        x = np.array([np.stack([lo @ a @ rv, lo @ b @ rv]) for a, b in self._guess])
-        n = len(x)
-        from pyscf.tdscf import rhf, rks
-        if isinstance(td, rks.CasidaTDDFT):
-            z = (x[:, 0] + x[:, 1]).reshape(n, -1) / np.sqrt(td.fast.de)
-        elif isinstance(td, rhf.TDHF):
-            z = x.reshape(n, -1)
-        else:
-            z = x[:, 0].reshape(n, -1)
-        return z / np.linalg.norm(z, axis=1)[:, None]
+        x, y = [np.array([lo @ g[k] @ rv for g in self._guess]).reshape(len(self._guess), -1) for k in (0, 1)]
+        if np.abs(y).max() == 0:
+            return x / np.linalg.norm(x, axis=1)[:, None]
+        return x, y
 
     def energy_gradient(self, coords, need_grad=True):
         if self.pair is None:
@@ -500,7 +501,9 @@ def _opt_excited(ctx, step, mol, level, o, kind):
         eng.energy_gradient(mol.coords, need_grad=False)
         start = dict(eng.last)
         progress.emit('status', msg='Uyarılmış durum geometrisi iyileştiriliyor' if not pair else 'Konik kesişim aranıyor')
-        converged, final, cycles, energies = optimizer.run_internal(eng, ctx, mol, conv, maxcycles, traj=traj)
+        converged, final, cycles, energies = (
+            optimizer.run_internal(eng, ctx, mol, conv, maxcycles, traj=traj) if pair else
+            optimizer.run_smart(eng, ctx, mol, conv, maxcycles, traj=traj, preopt=False, method=level['method']))
         newmol = mol.with_coords(final.tolist())
         e_fin, _ = eng.energy_gradient(newmol.coords, need_grad=False)
         fin = dict(eng.last)

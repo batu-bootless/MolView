@@ -1,7 +1,7 @@
 """Uyarılmış durum denklemlerinin (CIS/TDA, TDHF/TDDFT) hızlı matris–vektör çarpımı.
 
-Kitaplığın Davidson çözücüsü ve son işlemleri aynen kullanılır; yalnız A·X (ve B·X) çarpımı
-moleküler orbital tabanındaki tensörlerle (cphf.Operator) kurulur:
+Kitaplığın son işlemleri (geçiş momentleri, NTO …) aynen kullanılır. A·X (ve B·X) çarpımı moleküler
+orbital tabanındaki tensörlerle (cphf.Operator) kurulur, özdeğer problemi eig.py'de çözülür:
     A·X = Δε·X + J[X] − h·K₁[X] + f_xc[X],     B·X = J[X] − h·K₂[X] + f_xc[X]
 Üçlü durumda J ve çözücü yanıtı yoktur, çekirdek f_αα − f_αβ'dir. Çekirdek, yanıt ızgarasında
 (SCF düzeyi − 2) hesaplanır.
@@ -37,6 +37,7 @@ class Kernel:
         self.op = cphf.Operator(mf, self.cocc, self.cvir, grids=grids)
         self.xc = {'singlet': self.op.xc}
         self.de = np.concatenate([(b[None] - a[:, None]).ravel() for a, b in zip(eo, ev)])      # (dolu, boş)
+        self.model = None
         self.shapes = [(c.shape[1], v.shape[1]) for c, v in zip(self.cocc, self.cvir)]
 
     def unpack(self, z):
@@ -56,11 +57,11 @@ class Kernel:
         op = self.op
         if spin == 'triplet':
             out = [np.zeros(s.shape) for s in ss]
-            if 'triplet' not in self.xc:
+            if op.xc is not None and 'triplet' not in self.xc:
                 self.xc['triplet'] = op.triplet_response()
         else:
-            out = [np.asarray(v, dtype=float) for v in cphf.dfjk.coulomb(op.tensors[0.0], ss, op.g)]
-        if self.xc[spin] is not None:
+            out = [np.asarray(v, dtype=float) for v in op.coulomb(ss)]
+        if self.xc.get(spin) is not None:
             for o, v in zip(out, op.xc_part(ss, self.xc[spin])):
                 o += v
         if ws is not None and spin != 'triplet':
@@ -93,18 +94,28 @@ class Kernel:
             return np.concatenate([x * self.de + loc - top, -(y * self.de + loc - bot)], axis=1)
         return vind, np.concatenate([self.de, -self.de])
 
-    def casida(self, spin='singlet', ws=None):
-        d = np.sqrt(self.de)
 
-        def vind(zs):
-            zs = np.asarray(zs).reshape(-1, self.de.size)
-            return (self.local(zs * d, spin, ws) + zs * self.de * d) * d
-        return vind, self.de ** 2
+def _normal(x, y, shapes, restricted):
+    """Kitaplığın genlik düzeni: kısıtlıda ‖X‖² − ‖Y‖² = ½, açık kabukta spin çiftleri ve 1."""
+    def cut(v):
+        out, p = [], 0
+        for o, w in shapes:
+            out.append(v[p:p + o * w].reshape(o, w))
+            p += o * w
+        return out[0] if restricted else tuple(out)
+    f = np.sqrt((0.5 if restricted else 1.0) / abs((x ** 2).sum() - (0 if y is None else (y ** 2).sum())))
+    if y is None:
+        return cut(x * f), 0 if restricted else (0, 0)
+    return cut(x * f), cut(y * f)
 
 
 def speed_up(td, kernel=None):
-    """td.gen_vind yerine hızlı çarpımı koyar; kapsam dışıysa cphf.Unsupported. → Kernel (yeniden kullanılabilir)"""
+    """td.kernel yerine hızlı çözücüyü koyar; kapsam dışıysa cphf.Unsupported. → Kernel (yeniden kullanılabilir)
+
+    td.kernel(x0): TDA'da (n, boyut), TDDFT'de (X, Y) çifti."""
     from pyscf.tdscf import rks, uks, rhf, uhf
+
+    from . import eig, ris
     if td.frozen is not None or td.wfnsym is not None:
         raise cphf.Unsupported('donmuş orbital ya da simetri')
     ws = _solvent(td)
@@ -112,13 +123,29 @@ def speed_up(td, kernel=None):
     if len(k.cocc) == 1 and (k.de <= 0).any():
         raise cphf.Unsupported('orbital sırası')
     spin = 'triplet' if getattr(td, 'singlet', True) is False else 'singlet'
-    if isinstance(td, (rks.CasidaTDDFT, uks.CasidaTDDFT)):
-        if (k.de <= 0).any():
-            raise cphf.Unsupported('orbital sırası')
-        make = k.casida
-    elif isinstance(td, (rhf.TDHF, uhf.TDHF)):
-        make = k.tdhf
-    else:
-        make = k.tda
-    td.gen_vind = types.MethodType(lambda self, mf=None: make(spin, ws), td)
+    full = isinstance(td, (rks.CasidaTDDFT, uks.CasidaTDDFT, rhf.TDHF, uhf.TDHF))
+    if full and (k.de <= 0).any():
+        raise cphf.Unsupported('orbital sırası')
+    make = k.tdhf if full else k.tda
+    if not isinstance(td, (rks.CasidaTDDFT, uks.CasidaTDDFT)):
+        td.gen_vind = types.MethodType(lambda self, mf=None: make(spin, ws), td)
+    if k.model is None:
+        k.model = ris.model(k)
+    restricted = len(k.cocc) == 1
+    library = td.kernel
+
+    def run(self, x0=None, nstates=None):
+        n = nstates or self.nstates
+        if full:
+            try:
+                conv, e, x, y = eig.solve_paired(k, k.model, spin, ws, n, self.conv_tol, x0)
+            except eig.Unstable:
+                return library(nstates=n)                 # kararsız referans: genel çözücü
+        else:
+            conv, e, x = eig.solve_tda(k, k.model, spin, ws, n, self.conv_tol, x0, self.positive_eig_threshold)
+            y = [None] * len(x)
+        self.converged, self.e = conv, e
+        self.xy = [_normal(a, b, k.shapes, restricted) for a, b in zip(x, y)]
+        return self.e, self.xy
+    td.kernel = types.MethodType(run, td)
     return k

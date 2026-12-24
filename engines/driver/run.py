@@ -47,6 +47,10 @@ def main(argv):
         from molview_qm.capabilities import report
         _print(report())
         return 0
+    if argv[0] == '--worker':       # molview_qm.pool: üst sürücü sürecinin yardımcısı
+        from molview_qm.pool import worker_main
+        worker_main()
+        return 0
     if argv[0] == '--selftest':
         from molview_qm.selftest import run
         res = run(full='--full' in argv)

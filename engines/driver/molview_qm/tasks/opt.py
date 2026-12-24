@@ -32,8 +32,8 @@ def optimize(ctx, step, mol):
         if native:
             converged, final, cycles, energies = optimizer.run_native(eng, ctx, mol, conv, maxcycles, traj)
         else:
-            converged, final, cycles, energies = optimizer.run_internal(
-                eng, ctx, mol, conv, maxcycles, constraints=ctext, traj=traj)
+            converged, final, cycles, energies = optimizer.run_smart(
+                eng, ctx, mol, conv, maxcycles, constraints=ctext, traj=traj, preopt=opts.get('preopt') is not False)
         mol = mol.with_coords(final.tolist())
         # Son geometrideki özellikler (motor son adımı zaten hesapladıysa aynı geometride yeniden hesap ucuzdur)
         eng.energy_gradient(mol.coords, need_grad=False)
