@@ -231,8 +231,8 @@ const TOOLS = [
   },
   {
     name: 'spektrum_goster',
-    description: 'Frekans hesabının IR ya da Raman spektrumunu Hesap ekranında gösterir; en güçlü tepeleri (ölçekli cm⁻¹, şiddet, mod) döner. Kimlik boşsa son frekans hesabı.',
-    params: { type: 'object', properties: { tur: S('IR ya da Raman'), id: S('Hesap kimliği; son frekans hesabı için boş') } },
+    description: 'Frekans hesabının IR, Raman ya da VCD spektrumunu Hesap ekranında gösterir; en güçlü tepeleri (ölçekli cm⁻¹, şiddet, mod) döner. Kimlik boşsa son frekans hesabı.',
+    params: { type: 'object', properties: { tur: S('IR, Raman ya da VCD'), id: S('Hesap kimliği; son frekans hesabı için boş') } },
   },
   {
     name: 'orbital_goster',

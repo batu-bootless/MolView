@@ -526,6 +526,26 @@
     });
   }
 
+  /**
+   * VCD dönme şiddetleri (10⁻⁴⁴ esu²·cm²): R = ½ (∂μ/∂Q)·(∂μ_mag/∂Q̇). aat[A,x,y] = ∂μ_mag,y/∂Ṙ_Ax (a.b.);
+   * sürücüdeki props/vcd.py ile aynı.
+   */
+  const VCD_ROT = (0.5 / 1822.888486209) * 7.2973525693e-3 * 2.541746473e-18 ** 2 * 1e44;
+  function rotationalStrengths(normMode, apt, aat) {
+    const p = apt.data || apt;
+    const g = aat.data || aat;
+    return Float64Array.from(normMode, (q) => {
+      let s = 0;
+      for (let t = 0; t < 3; t++) {
+        let a = 0;
+        let b = 0;
+        for (let i = 0; i < p.length / 3; i++) { a += q[i] * p[i * 3 + t]; b += q[i] * g[i * 3 + t]; }
+        s += a * b;
+      }
+      return VCD_ROT * s;
+    });
+  }
+
   // ---- Termokimya (thermo.py ile aynı) ----
   const FIXED_SIGMA = { C1: 1, Ci: 1, Cs: 1, Coov: 1, 'C∞v': 1, SO3: 1, Kh: 1, Dooh: 2, 'D∞h': 2, T: 12, Td: 12, Th: 12, O: 24, Oh: 24, I: 60, Ih: 60 };
 
@@ -815,7 +835,7 @@
   M3D.Thermo = {
     CONST: { PLANCK, BOLTZMANN, AVOGADRO, LIGHT, AMU, HARTREE_J, BOHR_ANG, BOHR_M, ATM, CAL, AU2CM, IR_KMMOL, HARTREE_KCAL },
     LINDEP, ROT_ATOM_GHZ, LINEAR_TOL, BAV_DEFAULT, FREQ0_DEFAULT, MAX_ATOMS_JS,
-    eigh, parseNpy, inertia, rotationalConstantsGHz, rotorType, trVectors, asMatrix, harmonic, irIntensities,
+    eigh, parseNpy, inertia, rotationalConstantsGHz, rotorType, trVectors, asMatrix, harmonic, irIntensities, rotationalStrengths,
     symmetryNumber, thermo, massesFor, perMol, torsionFit, reducedInertia, hinderedRotor,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = M3D.Thermo;

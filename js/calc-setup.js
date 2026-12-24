@@ -14,7 +14,7 @@
  *   forces                     tek noktada kuvvetler
  *   solvent {model, name, eps} örtük çözücü (model 'none' → gaz fazı)
  *   temperature (K), pressure (atm), qrrho, qrrhoEnthalpy, freq0 (cm⁻¹)   termokimya
- *   raman, freqScale, zpeScale (null → freqScale), symmetryNumber (null → kendiliğinden), hessian
+ *   raman, vcd, freqScale, zpeScale (null → freqScale), symmetryNumber (null → kendiliğinden), hessian
  *   isotopes                   "2:2, H:2" biçiminde izotop seçimi (atom no ya da element : kütle numarası)
  *   constraints, scan*, ts*, neb*, irc*, md*   tepkime yolları ve dinamik (CalcPaths.defaults)
  *   corrFc, rel, basisText, cas*, frags, …     yüksek doğruluk (CalcCorr.defaults)
@@ -70,7 +70,7 @@
       etemp: 300, forces: false,
       solvent: { model: 'none', name: 'water', eps: null },
       temperature: 298.15, pressure: 1, qrrho: false, qrrhoEnthalpy: false, freq0: 100,
-      raman: false, freqScale: 1, zpeScale: null, symmetryNumber: null, hessian: 'auto',
+      raman: false, vcd: false, freqScale: 1, zpeScale: null, symmetryNumber: null, hessian: 'auto',
       isotopes: '',
       props: ['mayer', 'multipoles', 'orbital_character'], cubes: false, cubeGrid: 'medium', espDipole: false, field: '',
       polarBeta: false, polarGamma: false, polarWaves: '', stableExternal: true, stableFollow: true,
@@ -373,6 +373,10 @@
     const raman = model.raman && model.jobType !== 'vpt2';
     if (raman && !isAb(model.method)) errors.push({ code: 'E_UNSUP', msg: 'Raman aktiviteleri yalnız HF ve DFT ile hesaplanır', fix: { raman: false } });
     if (raman && isAb(model.method) && nbf != null && nbf > RAMAN_NBF_WARN) warnings.push({ code: 'W_RAMAN', msg: `Raman için kutuplanabilirlik türevleri ${nbf} temel fonksiyonla uzun sürebilir` });
+    if (model.vcd && hasFreq(model.jobType) && !LY().on(model)) {
+      if (!isAb(model.method)) errors.push({ code: 'E_UNSUP', msg: 'VCD yalnız HF ve DFT ile hesaplanır', fix: { vcd: false } });
+      else if (numericHessian(model)) errors.push({ code: 'E_UNSUP', msg: 'VCD analitik ikinci türev gerektirir; bu kurulumda Hessian sayısal hesaplanır', fix: model.hessian === 'numeric' && !numericHessian({ ...model, hessian: 'auto' }) ? { hessian: 'auto' } : { vcd: false } });
+    }
     const iso = parseIsotopes(model.isotopes, syms);
     for (const e of iso.errors) errors.push({ code: 'E_INPUT', msg: `İzotop seçimi: ${e}` });
     const numeric = model.hessian === 'numeric' || !isAb(model.method) || model.ref === 'ro' || (model.scf && Number(model.scf.smearing) > 0) || /-v$/.test(String(model.xc || '')) && model.method === 'dft';
@@ -611,6 +615,7 @@
     if (numericHessian(model)) t = 6 * natoms * (c.cyc + 1.0 * scaled) + c.fixed;
     else t = c.fixed + (6 + 3.6 * natoms) * scaled; // ölçüm: benzen B3LYP/def2-SVP 98 sn, su 2,1 sn; etilen 6 atom ≈ 7 sn
     if (model.raman && isAb(model.method)) t += 6 * natoms * scaled * 0.6 + 6 * scaled;
+    if (model.vcd && isAb(model.method)) t += 1.5 * scaled;
     return t;
   }
 
@@ -695,6 +700,7 @@
       if (type !== 'vpt2' && model.zpeScale != null && model.zpeScale !== '') o.zpe_scale = clampNum(model.zpeScale, 0.5, 1.5, o.freq_scale);
       if (model.symmetryNumber != null && model.symmetryNumber !== '') o.symmetry_number = clampInt(Number(model.symmetryNumber), 1, 120, 1);
       if (type === 'freq' && model.raman && isAb(model.method)) o.raman = true;
+      if (type === 'freq' && model.vcd && isAb(model.method) && !LY().on(model)) o.vcd = true;
       if (type !== 'composite' && model.hessian && model.hessian !== 'auto') o.hessian = model.hessian;
     }
     if (['freq', 'vpt2', 'vibronic'].includes(type) && mol) {
@@ -806,7 +812,7 @@
 
   /* ---------- Şablonlar ---------- */
   const SETUP_KEYS = ['jobType', 'method', 'xc', 'disp', 'basis', 'ref', 'convergence', 'maxcycles', 'scf', 'grid', 'df', 'guess', 'etemp', 'forces',
-    'solvent', 'temperature', 'pressure', 'qrrho', 'qrrhoEnthalpy', 'freq0', 'raman', 'freqScale', 'zpeScale', 'symmetryNumber', 'hessian',
+    'solvent', 'temperature', 'pressure', 'qrrho', 'qrrhoEnthalpy', 'freq0', 'raman', 'vcd', 'freqScale', 'zpeScale', 'symmetryNumber', 'hessian',
     'props', 'cubes', 'cubeGrid', 'espDipole', 'field', 'polarBeta', 'polarGamma', 'polarWaves', 'stableExternal', 'stableFollow',
     ...P().SETUP_KEYS, ...X().SETUP_KEYS.filter((k) => !X().STRUCTURE_KEYS.includes(k)), ...MG().SETUP_KEYS, ...AN().SETUP_KEYS, ...CF().SETUP_KEYS, ...CR().SETUP_KEYS, ...LY().SETUP_KEYS, ...PB().SETUP_KEYS];
   const OBJ_KEYS = new Set(['scf', 'solvent']);
@@ -880,7 +886,7 @@
     }
     if (Number.isFinite(s.temperature)) setup.temperature = clampNum(s.temperature, 1, 10000, 298.15);
     if (Number.isFinite(s.pressure)) setup.pressure = clampNum(s.pressure, 1e-6, 1e6, 1);
-    for (const k of ['qrrho', 'qrrhoEnthalpy', 'raman']) if (typeof s[k] === 'boolean') setup[k] = s[k];
+    for (const k of ['qrrho', 'qrrhoEnthalpy', 'raman', 'vcd']) if (typeof s[k] === 'boolean') setup[k] = s[k];
     if (Number.isFinite(s.freq0)) setup.freq0 = clampNum(s.freq0, 1, 1000, 100);
     if (Number.isFinite(s.freqScale)) setup.freqScale = clampNum(s.freqScale, 0.5, 1.5, 1);
     if (Number.isFinite(s.zpeScale) || s.zpeScale === null) setup.zpeScale = s.zpeScale === null ? null : clampNum(s.zpeScale, 0.5, 1.5, 1);

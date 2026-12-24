@@ -76,7 +76,7 @@ def anharmonic(ctx, step, mol):
     if len(mol.symbols) < 2:
         raise QMError('E_INPUT', 'Tek atomun titreşimi yok')
     progress.emit('status', msg='Harmonik frekanslar')
-    res, mol = frequencies(ctx, dict(step, options=dict(opts, raman=False, project_gradient=False)), mol)
+    res, mol = frequencies(ctx, dict(step, options=dict(opts, raman=False, vcd=False, project_gradient=False)), mol)
     warnings = res.setdefault('warnings', [])
     if res['imaginary']:
         raise QMError('E_INPUT', f"Yapı bir minimum değil ({res['imaginary']} sanal frekans): anharmonik düzeltme hesaplanamaz",

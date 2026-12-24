@@ -5,6 +5,7 @@
  *   broaden(sticks, {shape, fwhm, xmin, xmax, points, normalize}) → {x, y}
  *     sticks: [{x, y}] — örn. frekans (cm⁻¹) ve IR yoğunluğu (km/mol). Gauss ve Lorentz profilleri
  *     birim alanlıdır: eğrinin alanı = Σ yᵢ (normalize:'none').
+ *   vcdEpsilon(ν̃, R) → Δε ölçeği (R: 10⁻⁴⁴ esu²·cm²); overlap(a, b) → işaretli eğrilerin benzerliği (−1…1)
  *   irEpsilon(km/mol) → ε (L mol⁻¹ cm⁻¹) ölçeği; ramanCrossSection(ν̃, S, {laserNm, T}) → dσ/dΩ (cm²/sr)
  *   parseJCAMP(metin) / parseCSV(metin) → {x, y, xUnit, yUnit, title, kind}
  */
@@ -140,6 +141,33 @@
   const IR_EPS_PER_KMMOL = 100 / Math.LN10;
   function irEpsilon(kmmol) {
     return kmmol * IR_EPS_PER_KMMOL;
+  }
+
+  /** VCD: dönme şiddeti R (10⁻⁴⁴ esu²·cm²) → ∫Δε dν̃ (L mol⁻¹ cm⁻²): 4 ν̃ R / 9,184·10⁻³⁹. */
+  function vcdEpsilon(nu, r) {
+    return (4e-44 / 9.184e-39) * nu * r;
+  }
+  /** İki eğrinin benzerliği: ∫fg / √(∫f² ∫g²), ortak aralıkta (g, f'nin ızgarasına doğrusal aradeğerlenir). */
+  function overlap(f, g) {
+    const n = g.x.length;
+    if (n < 2) return null;
+    const idx = Array.from(g.x, (_, i) => i).sort((a, b) => g.x[a] - g.x[b]);
+    let ff = 0;
+    let gg = 0;
+    let fg = 0;
+    let j = 0;
+    for (let i = 0; i < f.x.length; i++) {
+      const x = f.x[i];
+      if (x < g.x[idx[0]] || x > g.x[idx[n - 1]]) continue;
+      while (j < n - 2 && g.x[idx[j + 1]] < x) j++;
+      const [a, b] = [idx[j], idx[j + 1]];
+      const w = g.x[b] > g.x[a] ? (x - g.x[a]) / (g.x[b] - g.x[a]) : 0;
+      const v = g.y[a] + w * (g.y[b] - g.y[a]);
+      ff += f.y[i] * f.y[i];
+      gg += v * v;
+      fg += f.y[i] * v;
+    }
+    return ff > 0 && gg > 0 ? fg / Math.sqrt(ff * gg) : null;
   }
 
   /**
@@ -489,7 +517,7 @@
 
   M3D.Spectrum = {
     gauss, lorentz, pseudoVoigt, broaden, area, grid, nearestStick, peaks,
-    IR_EPS_PER_KMMOL, irEpsilon, ramanCrossSection, X_UNITS, convertX, guessUnit,
+    IR_EPS_PER_KMMOL, irEpsilon, vcdEpsilon, overlap, ramanCrossSection, X_UNITS, convertX, guessUnit,
     decodeLine, parseJCAMP, parseCSV, parseSpectrum, normalizeMax, clip, toCSV,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = M3D.Spectrum;

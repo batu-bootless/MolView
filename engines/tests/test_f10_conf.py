@@ -374,6 +374,16 @@ class Search(unittest.TestCase):
         self.assertIn('freq', {e['stage'] for e in ev if e['ev'] == 'conf'})
         self.assertFalse([e for e in ev if e['ev'] == 'hess'], 'alt hesapların olayları susturulur')
 
+    def test_vcd(self):
+        """Hidrojen peroksit (HF/6-31G(d)): konformer başına VCD dönme şiddetleri gelir; ayna eşli topluluk akiral sayılır."""
+        s, ev, _ = _search(self, [['O', 0, 0.7, 0], ['O', 0, -0.7, 0], ['H', 0.8, 0.9, 0.5], ['H', -0.8, -0.9, 0.5]],
+                           {'method': 'hf', 'basis': '6-31g(d)'}, {'refine': 'opt', 'spectra': ['vcd']})
+        c = s['conformers']
+        r = c['list'][0]['ir']
+        self.assertEqual(len(r['vcd_rot']), 6)
+        self.assertGreater(max(abs(v) for v in r['vcd_rot']), 5.0)
+        self.assertTrue(c['achiral'])
+
     def test_dft_refinement_and_spectra(self):
         """1,2-difloroetan (gauş etkisi): DFT tek nokta sıralaması; UV ve NMR her konformer için."""
         h, b = chain(4, 'FCCF')

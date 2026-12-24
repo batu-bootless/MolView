@@ -35,8 +35,21 @@
 - Protein cebi: ligand ve çevresindeki kalıntılar hidrojenleri tamamlanmış bir küme olarak tek tıkla hesaba alınıyor. Kenetlenme sonucundaki bir poz da aynı yolla katmanlı hesaba geçiyor.
 - HF, DFT ve MP2 hesaplarında dış nokta yükler verilebiliyor (x y z yük listesi).
 
+**Periyodik sistemler: kristal, katman, nanotüp, polimer**
+- Hesap ekranında yeni iş türü: Kristal. Yapı bir CIF dosyasından açılabiliyor, hazır kristal türlerinden (elmas, kaya tuzu, çinko sülfür, grafen, MoS₂ …) kurulabiliyor ya da (n,m) nanotüp olarak üretilebiliyor. Süper hücre ve ilkel hücre tek tıkla alınıyor.
+- Bant yapısı, durum yoğunluğu (DOS) ve elementlere göre dağılımı, bant aralığı (doğrudan ya da dolaylı) ve manyetik moment. Yüksek simetrili k yolu yapıdan kendiliğinden bulunuyor.
+- PBE, PBEsol, r²SCAN gibi fonksiyoneller ve hibritler (HSE06, PBE0). Atom konumları iyileştirilebiliyor; hal denkleminden denge örgü sabiti ve yığın modülü bulunuyor.
+
+**Titreşim spektroskopisi: anharmonik, vibronik, VCD**
+- Anharmonik titreşim (VPT2): temel bantlar, üst tonlar ve birleşim bantları şiddetleriyle; rezonanslar, düzeltilmiş sıfır nokta enerjisi ve dönme sabitleri. Harmonik ve anharmonik IR üst üste çiziliyor.
+- Vibronik spektrum: iki elektronik durumun titreşim yapılı soğurma ve yayın bandı ile fotoelektron bandı (Franck–Condon ve Herzberg–Teller), 0–0 geçişi, ışınımsal ömür ve modların karışım haritası.
+- VCD (titreşimsel dairesel dikroizm): frekans ayarlarından seçiliyor. Deneysel VCD eğrisi eklenince çizilen yapıyla mı yoksa ayna eşiyle mi uyuştuğu gösteriliyor; mutlak konfigürasyon tayini için. Konformer aramasında topluluk ortalaması da alınıyor.
+
 **Hesaplar daha hızlı**
 - Hesap motorunun iki iş parçacığı havuzu birbirini bekletiyordu; bu düzeltildi. 4 çekirdekli bir bilgisayarda ölçülen süreler: benzen B3LYP/def2-SVP 12 saniyeden 3 saniyeye, etilen CCSD(T)/cc-pVTZ 74 saniyeden 7 saniyeye indi. Sonuçlar değişmedi. Süre tahminleri de yeni hıza göre ayarlandı.
+
+**Düzeltme: 6-31G(d) gibi temel setlerde enerji farkları**
+- Hidrojende kutuplanma fonksiyonu olmayan temel setlerde (ör. 6-31G(d)) ve bazı anyon ve ağır element hesaplarında yoğunluk uydurma hatası beklenenden büyüktü. Bir hidrojen molekülünde yaklaşık 1 kcal/mol, denenen bir tepkimede 3 kcal/mol çıkıyordu; şimdi denenen tepkimelerde 0,05 kcal/mol'ün altında. Bu nedenle toplam enerjiler önceki sürümlerden çok az farklı. Eski ve yeni sonuçları aynı tepkimede karıştırmayın; 6-31G(d) ile alınmış tepkime enerjilerini yenileyin.
 
 **Düzeltme: B3LYP ile üçlü uyarılmış durumlar**
 - 0.43.0 – 0.44.1 sürümlerinde kapalı kabuk moleküllerin B3LYP ile hesaplanan üçlü (triplet) uyarılma enerjileri fazla düşük çıkıyordu (denenen küçük moleküllerde 0,05–0,3 eV). Bu düzeltildi. R → U kararlılık analizi de aynı hatadan etkileniyordu. Tekli durumlar, toplam enerjiler, geometriler ve diğer fonksiyoneller etkilenmedi. B3LYP üçlü durum hesaplarınızı yenilemeniz önerilir.

@@ -25,7 +25,7 @@ from ..solvent import resolve
 from ..units import HARTREE_KCAL
 from .common import collect, prepare
 
-SPECTRA = ('ir', 'raman', 'uv', 'nmr')
+SPECTRA = ('ir', 'raman', 'vcd', 'uv', 'nmr')
 WINDOW_FF = 2.0      # ön eleme penceresi = istenen pencere × bu çarpan (kuvvet alanı sıralaması kabadır)
 WINDOW_FF_MIN = 10.0  # kcal/mol
 
@@ -85,7 +85,7 @@ def parse_options(opts):
         'seed': _num(opts, 'seed', 1, 0, 2**31 - 1, 'Rastgele sayı tohumu', True),
         'min_weight': _num(opts, 'spectra_min_weight', 0.02, 0.0, 0.5, 'Spektrum için en küçük pay'),
         'weights': basis, 'refine': refine, 'spectra': spectra,
-        'freq': bool(opts.get('freq')) or basis == 'G' or 'ir' in spectra or 'raman' in spectra,
+        'freq': bool(opts.get('freq')) or basis == 'G' or any(s in spectra for s in ('ir', 'raman', 'vcd')),
         'rings': opts.get('rings') is not False, 'amide': bool(opts.get('amide')),
         'prefilter': opts.get('prefilter') is not False,
     }
@@ -281,13 +281,13 @@ def _counter(stage, total):
 
 def _frequencies(ctx, conf, level, solvent, mol, o, opts, res):
     todo = conf
-    raman = 'raman' in o['spectra']
-    if raman and level['method'] not in AB_INITIO:
-        raise QMError('E_UNSUP', 'Raman aktiviteleri yalnız HF ve DFT ile hesaplanır', hint='Yöntemi HF ya da DFT seçin ya da Raman spektrumunu kapatın')
+    raman, vcd = 'raman' in o['spectra'], 'vcd' in o['spectra']
+    if (raman or vcd) and level['method'] not in AB_INITIO:
+        raise QMError('E_UNSUP', 'Raman ve VCD yalnız HF ve DFT ile hesaplanır', hint='Yöntemi HF ya da DFT seçin ya da bu spektrumları kapatın')
     keep = {k: opts[k] for k in ('qrrho', 'qrrho_enthalpy', 'qrrho_freq0', 'pressure', 'freq_scale', 'zpe_scale') if k in opts}
     progress.emit('conf', stage='freq', label=label(level), done=0, total=len(todo))
     nimag = 0
-    options = {**keep, 'temperature': o['T'], 'raman': raman, 'solvation_energy': False, 'properties': []}
+    options = {**keep, 'temperature': o['T'], 'raman': raman, 'vcd': vcd, 'solvation_energy': False, 'properties': []}
     rs = _sub_tasks(ctx, mol, [('freq', level, solvent, options, c['x']) for c in todo], _counter('freq', len(todo)), heavy=True)
     for c, r in zip(todo, rs):
         th = r['thermo']
@@ -295,7 +295,7 @@ def _frequencies(ctx, conf, level, solvent, mol, o, opts, res):
         c['zpe'] = float(th['corr']['zpe'])
         c['imaginary'] = int(r['imaginary'])
         nimag += 1 if c['imaginary'] else 0
-        c['ir'] = {'freqs_cm': r['freqs_cm'], 'ir_kmmol': r.get('ir_kmmol'), 'raman_activity': r.get('raman_activity')}
+        c['ir'] = {'freqs_cm': r['freqs_cm'], 'ir_kmmol': r.get('ir_kmmol'), 'raman_activity': r.get('raman_activity'), 'vcd_rot': r.get('vcd_rot')}
     if nimag:
         _warn(res, 'W_CONF_IMAG', f'{nimag} konformerde sanal frekans var: bunlar tam minimum değil, serbest enerjileri yaklaşıktır')
 

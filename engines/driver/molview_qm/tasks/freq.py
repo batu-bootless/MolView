@@ -17,6 +17,7 @@ from ..level import AB_INITIO, BASIS_SET, NDDO
 from ..props import hessian as hess_mod
 from ..props import masses as mass_mod
 from ..props import raman as raman_mod
+from ..props import vcd as vcd_mod
 from ..props.thermo import BAV_DEFAULT, FREQ0_DEFAULT, point_group, symmetry_number, thermo
 from ..props.vib import harmonic, ir_intensities
 from ..units import HARTREE_KCAL
@@ -56,12 +57,15 @@ def frequencies(ctx, step, mol):
     opts = dict(step.get('options') or {})
     th_opts = thermo_options(opts)
     want_raman = bool(opts.get('raman'))
+    want_vcd = bool(opts.get('vcd'))
     which = opts.get('hessian') or 'auto'
     if which not in ('auto', 'analytic', 'numeric'):
         raise QMError('E_INPUT', f'Bilinmeyen Hessian yöntemi: {which}')
     if want_raman and level['method'] not in AB_INITIO:
         raise QMError('E_UNSUP', 'Raman aktiviteleri yalnız HF ve DFT ile hesaplanır',
                       hint='Raman için HF ya da DFT yöntemi seçin')
+    if want_vcd and level['method'] not in AB_INITIO:
+        raise QMError('E_UNSUP', 'VCD yalnız HF ve DFT ile hesaplanır', hint='VCD için HF ya da DFT yöntemi seçin')
     step_ang = _float(opts, 'step', hess_mod.STEP_ANG, 1e-4, 0.05, 'Sayısal Hessian adımı')
     masses = mass_mod.masses(mol.symbols, opts.get('isotopes'))
 
@@ -89,6 +93,7 @@ def frequencies(ctx, step, mol):
             if hasattr(eng, 'analytic_hessian_reason'):
                 reason = eng.analytic_hessian_reason()
             if not reason:
+                eng.want_axial = want_vcd
                 progress.emit('hess', done=0, total=1, analytic=True)
                 an = eng.hessian()
             if which == 'analytic' and an is None:
@@ -116,6 +121,16 @@ def frequencies(ctx, step, mol):
             w = {'code': 'W_NO_IR', 'msg': 'Bu yöntemde dipol türevleri alınamadı; IR yoğunlukları yok'}
             warnings.append(w)
             progress.emit('warn', **w)
+
+        rot = aat = None
+        if want_vcd:
+            aat = getattr(eng, 'aat', None) if source == 'analytic' else None
+            if aat is None or apt is None:
+                w = {'code': 'W_NO_VCD', 'msg': 'VCD analitik ikinci türev ister; bu düzeyde hesaplanamadı'}
+                warnings.append(w)
+                progress.emit('warn', **w)
+            else:
+                rot = vcd_mod.rotational_strengths(vib['norm_mode'], apt, aat)
 
         act = depol = None
         if want_raman:
@@ -162,11 +177,15 @@ def frequencies(ctx, step, mol):
             # Arayüz izotop değişince IR yoğunluklarını bununla yeniden hesaplar (js/thermo.js)
             np.save(ctx.path('apt.npy'), np.asarray(apt, dtype=float))
             res['files'].append({'name': 'apt.npy', 'kind': 'apt'})
+        if rot is not None:
+            np.save(ctx.path('aat.npy'), np.asarray(aat, dtype=float))
+            res['files'].append({'name': 'aat.npy', 'kind': 'aat'})
 
         res.update({
             'hessian': source,
             'freqs_cm': np.round(freqs, 4).tolist(),
             'ir_kmmol': np.round(ir, 4).tolist() if ir is not None else None,
+            'vcd_rot': np.round(rot, 4).tolist() if rot is not None else None,
             'raman_activity': [None if a is None else round(a, 4) for a in act] if act else None,
             'raman_depol': [None if a is None else round(a, 4) for a in depol] if depol else None,
             'reduced_mass_amu': np.round(vib['reduced_mass_amu'], 5).tolist(),

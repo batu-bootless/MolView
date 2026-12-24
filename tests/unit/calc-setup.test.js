@@ -353,3 +353,16 @@ test('frekans ölçekleri: yayımlanmış çiftler, bilinen fonksiyonel ve temel
     seen.add(k);
   }
 });
+
+test('VCD seçeneği: yalnız HF/DFT ve analitik Hessian; iş tanımı ve süre', () => {
+  const M = { atoms: [['O', 0, 0, 0], ['H', 0.96, 0, 0], ['H', -0.24, 0.93, 0]], charge: 0, mult: 1 };
+  const m = { ...S.defaultModel(), jobType: 'freq', method: 'dft', xc: 'b3lyp', basis: 'def2-svp', vcd: true, charge: 0, mult: 1 };
+  const codes = (o) => S.validate({ ...m, ...o }, M).errors;
+  assert.deepEqual(codes({}), []);
+  assert.equal(S.buildSpec(m, M).steps[0].options.vcd, true);
+  assert.equal(S.buildSpec({ ...m, vcd: false }, M).steps[0].options.vcd, undefined);
+  assert.deepEqual(codes({ hessian: 'numeric' }).map((e) => e.fix), [{ hessian: 'auto' }]);
+  assert.deepEqual(codes({ xc: 'wb97x-v' }).filter((e) => /VCD/.test(e.msg)).map((e) => e.fix), [{ vcd: false }]);
+  assert.match(codes({ method: 'gfn2' }).map((e) => e.msg).join('|'), /VCD yalnız HF ve DFT/);
+  assert.deepEqual(codes({ jobType: 'sp', hessian: 'numeric' }), []);
+});

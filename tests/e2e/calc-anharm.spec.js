@@ -4,6 +4,7 @@
  *  - kurulumda bölümler iş türüyle açılır; alanlar iş tanımına geçer; doğrulama ve şablon
  *  - anharmonik: iki eğrili IR, bant tablosu, süzgeç, satırdan titreşim, dönme sabitleri, termokimya karşılaştırması
  *  - vibronik: soğurma ve yayın, birim ve bant seçimi, geçişler, mod tablosu, Duschinsky haritası, CSV
+ *  - VCD: iki işaretli spektrum, ayna eşi, deneyle benzerlik, izotopla yeniden hesap
  *  - İngilizce dilde yeni metinler çevrilir; konsol hatası yok
  */
 const { describe, it, before, after } = require('node:test');
@@ -14,6 +15,7 @@ const { launch, waitForTitle, idle } = require('./harness');
 const FAKE = path.join(__dirname, 'fake-qm.js');
 const FX = require('../fixtures/qm/vib-results.json');
 const DFT = { method: 'dft', xc: 'cam-b3lyp', basis: 'def2-svp', disp: 'none', solvent: { model: 'none' }, charge: 0, mult: 1, convergence: 'tight' };
+const MX = require('../fixtures/qm/vcd-methyloxirane.json');
 const SHOTS = process.env.MOLVIEW_SHOTS;
 
 async function run(win, model) {
@@ -135,6 +137,40 @@ describe('Hesap ekranı: anharmonik titreşim ve vibronik spektrum', { timeout: 
     assert.equal(await win.locator('.calc-vibronic-tab [aria-label="Gösterilen bant"]').count(), 0);
   });
 
+  it('VCD: iki işaretli spektrum, ayna eşi, deneyle benzerlik, izotop', async () => {
+    const { win } = ctx;
+    await put(win, MX.atoms, 'Metiloksiran');
+    await win.evaluate((d) => M3D.calcCtl.setModel({ ...d, xc: 'b3lyp', jobType: 'optfreq' }), DFT);
+    await win.locator('#calc-vcd').scrollIntoViewIfNeeded();
+    await win.locator('#calc-vcd').check();
+    assert.equal(await win.evaluate(() => M3D.calcCtl.getModel().vcd), true);
+    await run(win, { vcd: true });
+    await win.click('#calc-results [role=tab][data-tab="vib"]');
+    await win.selectOption('#calc-results [aria-label="Spektrum türü"]', 'vcd');
+    await win.locator('.calc-spec-plot canvas[aria-label*="VCD"], .calc-spec-plot [aria-label*="VCD"]').first().waitFor({ timeout: 10000 });
+    assert.match(await text(win, '.calc-modes thead'), /R \(10⁻⁴⁴ esu²·cm²\)/);
+    assert.match(await text(win, '.calc-modes tr[data-mode="5"]'), /23,66/);
+    // Deneysel eğri: hesaplanan spektrumun ayna eşi
+    const csv = await win.evaluate(() => {
+      const fd = M3D.CalcVib.extractFreq(M3D.calcCtl.results().current());
+      const s = M3D.CalcVib.spectrumSeries(fd, { ...M3D.calcCtl.results().vibState().vib, mirror: true }).list[0];
+      return `dalga sayısı (cm-1);dA\n${s.x.map((x, i) => `${x};${s.y[i]}`).filter((_, i) => s.x[i] > 700 && s.x[i] < 1600).join('\n')}`;
+    });
+    await win.setInputFiles('#calc-results input[type=file][aria-label="Deneysel spektrum dosyası"]', { name: 'deney-vcd.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) });
+    await win.locator('.calc-vcd-match').waitFor({ timeout: 10000 });
+    assert.match(await text(win, '.calc-vcd-match'), /benzerlik: -1,00 .*ayna eşiyle uyumlu/);
+    if (SHOTS) { await win.locator('.calc-spec-plot').scrollIntoViewIfNeeded(); await win.waitForTimeout(200); await win.screenshot({ path: path.join(SHOTS, 'vcd-deney.png') }); }
+    await win.locator('.calc-spec label:has-text("Ayna eşi") input').check();
+    await win.waitForFunction(() => /benzerlik: 1,00/.test(document.querySelector('.calc-vcd-match').textContent));
+    assert.match(await text(win, '.calc-vcd-match'), /ayna eşiyle uyumlu/);
+    await win.locator('.calc-spec label:has-text("Ayna eşi") input').uncheck();
+    await win.locator('#calc-results button', { hasText: /^Deneyseli kaldır$/ }).click();
+    if (SHOTS) { await win.locator('.calc-spec-plot').scrollIntoViewIfNeeded(); await win.waitForTimeout(200); await win.screenshot({ path: path.join(SHOTS, 'vcd.png') }); }
+    const r = await win.evaluate(() => M3D.assistTools.spektrum_goster({ tur: 'VCD', id: '' }));
+    assert.equal(r.tur, 'VCD');
+    assert.ok(r.tepeler.some((p) => p.siddet < 0) && r.tepeler.some((p) => p.siddet > 0), JSON.stringify(r));
+  });
+
   it('İngilizce: kurulum ve sonuç metinleri çevrilir, konsol hatası yok', async () => {
     const { win } = ctx;
     await win.click('#open-settings');
@@ -160,6 +196,14 @@ describe('Hesap ekranı: anharmonik titreşim ve vibronik spektrum', { timeout: 
       await win.waitForTimeout(300);
       out.push(await text(win));
     }
+    await put(win, MX.atoms, 'Metiloksiran');
+    await win.evaluate((d) => M3D.calcCtl.setModel({ ...d, jobType: 'freq', vcd: true }), DFT);
+    out.push(await win.locator('.calc-form').first().innerText());
+    await win.evaluate((i) => M3D.calcCtl.open(i), jobs.find((j) => j.jobType === 'optfreq').id);
+    await win.click('#calc-results [role=tab][data-tab="vib"]');
+    await win.locator('.calc-spec-plot').waitFor({ timeout: 15000 });
+    await win.waitForTimeout(300);
+    out.push(await text(win));
     let all = out.join('\n');
     for (const t of titles) all = all.split(t).join('');
     const left = [...new Set(all.split('\n').map((l) => l.trim()).filter((l) => /[çğıöşüÇĞİÖŞÜ]/.test(l)))];

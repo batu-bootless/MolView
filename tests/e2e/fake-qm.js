@@ -148,7 +148,26 @@ function fakeFreq(atoms, step, E) {
     files: [{ name: 'modes.json', kind: 'modes' }, { name: 'hessian.npy', kind: 'hessian' }, { name: 'apt.npy', kind: 'apt' }],
   };
   if (raman) { out.raman_activity = raman; out.raman_depol = freqs.map((f, i) => (f > 0 ? +(0.75 * Math.abs(Math.cos(0.9 * i))).toFixed(4) : null)); }
+  if (o.vcd) {
+    // Oyuncak eksenel tensör: sabit yüklerin dönmesi (½ q ε R); kiral yapıda sıfırdan farklı dönme şiddeti verir
+    const aat = new Float64Array(9 * n);
+    const EPS = [[1, 2, 0, 1], [2, 0, 1, 1], [0, 1, 2, 1], [2, 1, 0, -1], [0, 2, 1, -1], [1, 0, 2, -1]]; // β, γ, α, işaret
+    atoms.forEach((a, A) => { for (const [b, g, al, e] of EPS) aat[9 * A + 3 * al + b] += 0.5 * (QTOY[a[0]] ?? 0) * e * (Number(a[g + 1]) / 0.529177210903); });
+    out.vcd_rot = Array.from(TH.rotationalStrengths(hm.normMode, aptObj, { data: aat })).map((v) => +v.toFixed(4));
+    writeNpy(path.join(dir, 'aat.npy'), [n, 3, 3], Array.from(aat));
+    out.files.push({ name: 'aat.npy', kind: 'aat' });
+  }
   if (n <= 60) out.modes = modes;
+  if (o.vcd && !Object.keys(isotopes).length) {
+    // (R)-metiloksiran: gerçek sürücü çıktısı
+    const mx = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'fixtures', 'qm', 'vcd-methyloxirane.json'), 'utf8'));
+    if (mx.atoms.length === n && mx.atoms.every((a, i) => a[0] === symbols[i])) {
+      for (const k of ['freqs_cm', 'ir_kmmol', 'vcd_rot', 'modes', 'thermo', 'masses_amu']) out[k] = mx[k];
+      writeNpy(path.join(dir, 'hessian.npy'), [30, 30], mx.hessian);
+      writeNpy(path.join(dir, 'apt.npy'), [10, 3, 3], mx.apt);
+      writeNpy(path.join(dir, 'aat.npy'), [10, 3, 3], mx.aat);
+    }
+  }
   return out;
 }
 
@@ -298,7 +317,7 @@ function fakeConformers(step, atoms) {
     const row = { id: r + 1, E_Eh: -10 + dE[k] / Eh, dE_kcal: dE[k], g: g[k], weight: f[r] / q, rmsd: r ? 0.4 + 0.3 * k : 0, hits: 4 - k, converged: true, dihedrals: [180 - 60 * k], xyz: xyz(k) };
     if (o.freq) {
       Object.assign(row, { G_Eh: -9.9 + dG[k] / Eh, dG_kcal: dG[k] - gmin, imaginary: 0 });
-      row.ir = { freqs_cm: [400 + 40 * k, 1100 + 60 * k, 3000 - 30 * k], ir_kmmol: [10, 60, 30], raman_activity: spec.includes('raman') ? [2, 5, 80] : null };
+      row.ir = { freqs_cm: [400 + 40 * k, 1100 + 60 * k, 3000 - 30 * k], ir_kmmol: [10, 60, 30], raman_activity: spec.includes('raman') ? [2, 5, 80] : null, vcd_rot: spec.includes('vcd') ? [30 - 20 * k, -12 + 3 * k, 4] : null };
     }
     if (spec.includes('uv')) row.uv = [{ E_eV: 5 + 0.2 * k, f: 0.1, R: 4 }, { E_eV: 6.2 - 0.2 * k, f: 0.4, R: -6 }];
     if (spec.includes('nmr')) {

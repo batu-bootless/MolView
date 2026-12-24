@@ -3415,21 +3415,22 @@
         if (!rec || rec.error || !rec.state) return { hata: (rec && rec.error) || 'Hesap bulunamadı.' };
         const fd = V.extractFreq(rec);
         if (!fd) return { hata: 'Bu hesapta frekans sonucu yok.' };
-        const kind = /raman/i.test(String(tur || '')) ? 'raman' : 'ir';
+        const kind = /raman/i.test(String(tur || '')) ? 'raman' : /vcd|dikroizm/i.test(String(tur || '')) ? 'vcd' : 'ir';
         if (kind === 'raman' && !fd.raman) return { hata: 'Bu hesapta Raman aktiviteleri yok; frekans ayarlarında "Raman" seçilerek yeniden hesaplanmalı.' };
+        if (kind === 'vcd' && !fd.vcd) return { hata: 'Bu hesapta VCD yok; frekans ayarlarında "VCD" seçilerek yeniden hesaplanmalı (HF ya da DFT).' };
         if (kind === 'ir' && !fd.ir) return { hata: 'Bu hesapta IR yoğunlukları yok.' };
         setView('calc');
         await ctl.open(cid);
         ctl.results().showVib(kind);
         const hint = V.scaleHint(fd);
         const scale = (hint && hint.freq) || 1;
-        const sticks = V.sticksFor(fd, kind, { scale }).sort((a, b) => b.y - a.y).slice(0, 10).sort((a, b) => b.x - a.x);
+        const sticks = V.sticksFor(fd, kind, { scale }).sort((a, b) => Math.abs(b.y) - Math.abs(a.y)).slice(0, 10).sort((a, b) => b.x - a.x);
         const r1 = (x, d) => Number(x.toFixed(d));
         return {
-          kimlik: cid, baslik: rec.state.title || '', tur: kind === 'ir' ? 'IR' : 'Raman',
-          olcek: r1(scale, 4), birim: kind === 'ir' ? 'km/mol' : 'Å⁴/amu',
+          kimlik: cid, baslik: rec.state.title || '', tur: { ir: 'IR', raman: 'Raman', vcd: 'VCD' }[kind],
+          olcek: r1(scale, 4), birim: { ir: 'km/mol', raman: 'Å⁴/amu', vcd: 'R, 10⁻⁴⁴ esu²·cm² (işaret çizilen yapıya ait)' }[kind],
           mod_sayisi: fd.freqs.length, sanal_frekans: fd.imaginary || 0,
-          tepeler: sticks.map((p) => ({ dalga_sayisi_cm: r1(p.x, 1), siddet: r1(p.y, 2), mod: p.i + 1 })),
+          tepeler: sticks.map((p) => ({ dalga_sayisi_cm: r1(p.x, 1), siddet: r1(kind === 'vcd' ? fd.vcd[p.i] : p.y, 2), mod: p.i + 1 })),
           durum: 'Spektrum Hesap ekranının Titreşimler sekmesinde gösteriliyor.',
           not: 'Harmonik frekanslar ölçek çarpanıyla düzeltilmiştir; anharmonik etkiler ve çözücü kaymaları yaklaşık kalır.',
         };

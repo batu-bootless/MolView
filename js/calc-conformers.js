@@ -1,6 +1,6 @@
 /*
  * Konformer araması: kurulum alanları, adım seçenekleri, doğrulama, maliyet; sonuç sekmesi (konformer tablosu,
- * çakıştırma, topluluk büyüklükleri, Boltzmann ağırlıklı IR, Raman, UV-Vis, ECD ve NMR spektrumları).
+ * çakıştırma, topluluk büyüklükleri, Boltzmann ağırlıklı IR, Raman, VCD, UV-Vis, ECD ve NMR spektrumları).
  *
  * Sürücü (engines/driver/molview_qm/tasks/conformers.py) her konformerin enerjisini, dejenereliğini (ayna eşi) ve
  * spektrum verisini yazar; sıcaklık ve ağırlık türü (E ya da G) burada değiştirilir, ortalamalar yeniden hesaplanır.
@@ -27,12 +27,12 @@
   const REFINE = [{ key: 'opt', label: 'İyileştirme' }, { key: 'sp', label: 'Tek nokta' }];
   const WEIGHTS = [{ key: 'E', label: 'E (elektronik enerji)' }, { key: 'G', label: 'G (serbest enerji)' }];
   const STAGE = { ff: 'Kuvvet alanı ön elemesi', tb: 'Yarı-ampirik iyileştirme', refine: 'Seçilen düzey', freq: 'Frekanslar', spectra: 'Spektrumlar' };
-  const SPEC = [{ key: 'ir', label: 'IR' }, { key: 'raman', label: 'Raman' }, { key: 'uv', label: 'UV-Vis' }, { key: 'ecd', label: 'ECD' }, { key: 'nmr', label: 'NMR' }];
+  const SPEC = [{ key: 'ir', label: 'IR' }, { key: 'raman', label: 'Raman' }, { key: 'vcd', label: 'VCD' }, { key: 'uv', label: 'UV-Vis' }, { key: 'ecd', label: 'ECD' }, { key: 'nmr', label: 'NMR' }];
 
   function defaults() {
     return {
       cfMax: 200, cfWindow: 6, cfKeep: 50, cfRmsd: 0.25, cfTop: 10, cfRefine: 'opt', cfRings: true, cfAmide: false, cfChem: true, cfFreq: false, cfWeights: 'E',
-      cfTemp: 298.15, cfIr: false, cfRaman: false, cfUv: false, cfNmr: false, cfNmrJ: false, cfStates: 15,
+      cfTemp: 298.15, cfIr: false, cfRaman: false, cfVcd: false, cfUv: false, cfNmr: false, cfNmrJ: false, cfStates: 15,
     };
   }
   const SETUP_KEYS = Object.keys(defaults());
@@ -42,7 +42,7 @@
   };
   const isAb = (m) => m === 'hf' || m === 'dft';
   const isLocal = (m) => ['gfn0', 'gfn1', 'gfn2', 'gfnff'].includes(m); // tek aşama ya da kuvvet alanı: ayrı inceltme yok
-  const needFreq = (m) => !!(m.cfFreq || m.cfWeights === 'G' || m.cfIr || m.cfRaman);
+  const needFreq = (m) => !!(m.cfFreq || m.cfWeights === 'G' || m.cfIr || m.cfRaman || m.cfVcd);
 
   function stepOptions(model, type) {
     if (type !== 'conformers') return {};
@@ -56,6 +56,7 @@
     if (m.cfIr) sp.push('ir');
     if (isAb(m.method)) {
       if (m.cfRaman) sp.push('raman');
+      if (m.cfVcd) sp.push('vcd');
       if (m.cfUv) { sp.push('uv'); o.nstates = n('cfStates'); }
       if (m.cfNmr) { sp.push('nmr'); if (m.cfNmrJ) o.nmr_j = true; }
     }
@@ -101,7 +102,8 @@
     const atoms = (mol && mol.atoms) || [];
     if (atoms.length && atoms.length < 3) errors.push({ code: 'E_INPUT', msg: 'Konformer araması için en az üç atom gerekir' });
     if (atoms.some((a) => D().Z && D().Z[a[0]] > 86)) errors.push({ code: 'E_ELEMENT', msg: 'Ön eleme yöntemleri radona (Z = 86) kadar elementleri kapsar' });
-    if (!isAb(m.method) && (m.cfUv || m.cfNmr || m.cfRaman)) errors.push({ code: 'E_UNSUP', msg: 'Raman, UV-Vis, ECD ve NMR ortalamaları HF ya da DFT düzeyi gerektirir', fix: { cfUv: false, cfNmr: false, cfRaman: false } });
+    if (!isAb(m.method) && (m.cfUv || m.cfNmr || m.cfRaman || m.cfVcd)) errors.push({ code: 'E_UNSUP', msg: 'Raman, VCD, UV-Vis, ECD ve NMR ortalamaları HF ya da DFT düzeyi gerektirir', fix: { cfUv: false, cfNmr: false, cfRaman: false, cfVcd: false } });
+    if (isAb(m.method) && m.cfVcd && M3D.CalcSetup && M3D.CalcSetup.numericHessian(m)) errors.push({ code: 'E_UNSUP', msg: 'VCD analitik ikinci türev gerektirir; bu kurulumda Hessian sayısal hesaplanır', fix: { cfVcd: false } });
     if (isAb(m.method) && String(m.field || '').trim()) errors.push({ code: 'E_UNSUP', msg: 'Konformer aramasında dış elektrik alanı verilemez', fix: { field: '' } });
     if (m.cfNmr && Number(m.mult) > 1) warnings.push({ code: 'W_NMR_OPEN', msg: 'Açık kabukta yalnız yörünge perdelemesi verilir; J eşleşmesi ve değme kayması hesaplanmaz' });
     for (const [on, type] of [[m.cfNmr, 'nmr']]) {
@@ -145,7 +147,7 @@
 
   function sanitize(s, setup) {
     for (const [k, [lo, hi]] of Object.entries(NUM)) if (Number.isFinite(s[k]) && s[k] >= lo && s[k] <= hi) setup[k] = s[k];
-    for (const k of ['cfRings', 'cfAmide', 'cfChem', 'cfFreq', 'cfIr', 'cfRaman', 'cfUv', 'cfNmr', 'cfNmrJ']) if (typeof s[k] === 'boolean') setup[k] = s[k];
+    for (const k of ['cfRings', 'cfAmide', 'cfChem', 'cfFreq', 'cfIr', 'cfRaman', 'cfVcd', 'cfUv', 'cfNmr', 'cfNmrJ']) if (typeof s[k] === 'boolean') setup[k] = s[k];
     if (s.cfRefine === 'opt' || s.cfRefine === 'sp') setup.cfRefine = s.cfRefine;
     if (s.cfWeights === 'E' || s.cfWeights === 'G') setup.cfWeights = s.cfWeights;
     return setup;
@@ -187,6 +189,7 @@
     };
     const refineEls = h('div', { class: 'calc-grid2' }, sel('cfRefine', 'Seçilen düzeyde', REFINE, 'Ön elemeden geçen en kararlı konformerler HF, DFT ya da seçilen yöntemle yeniden hesaplanır'), numIn('cfTop', 'Kaç konformer', 1));
     const raman = chk('cfRaman', 'Raman');
+    const vcd = chk('cfVcd', 'VCD', 'Titreşimsel dairesel dikroizm; kiral moleküllerin mutlak konfigürasyonu için');
     const uv = chk('cfUv', 'UV-Vis ve ECD');
     const nmr = chk('cfNmr', 'NMR');
     const nmrJ = chk('cfNmrJ', '¹H–¹H J eşleşmeleri');
@@ -200,7 +203,7 @@
       h('div', { class: 'calc-checks' }, chk('cfRings', 'Halka biçimlerini de tara'), chk('cfAmide', 'Amit bağlarını da döndür (cis/trans)'), chk('cfChem', 'Kimya motorunun başlangıçlarını ekle', 'Kuvvet alanı tabanlı ikinci bir üreteçten ek başlangıç yapıları')),
       h('div', { class: 'calc-grid2' }, sel('cfWeights', 'Boltzmann ağırlığı', WEIGHTS, 'Serbest enerji için her konformerde frekans hesaplanır'), numIn('cfTemp', 'Sıcaklık (K)', 1)),
       h('h4', { text: 'Topluluk ortalamalı spektrumlar' }),
-      h('div', { class: 'calc-checks' }, chk('cfFreq', 'Frekans ve serbest enerji'), chk('cfIr', 'IR'), raman, uv, nmr, nmrJ), states, info);
+      h('div', { class: 'calc-checks' }, chk('cfFreq', 'Frekans ve serbest enerji'), chk('cfIr', 'IR'), raman, vcd, uv, nmr, nmrJ), states, info);
     function sync() {
       const m = { ...defaults(), ...M() };
       el.hidden = m.jobType !== 'conformers';
@@ -211,10 +214,10 @@
         else if (!doc || doc.activeElement !== i) i.value = String(m[k]);
       }
       refineEls.hidden = isLocal(m.method);
-      const forced = m.cfWeights === 'G' || m.cfIr || m.cfRaman;
+      const forced = m.cfWeights === 'G' || m.cfIr || m.cfRaman || m.cfVcd;
       inputs.cfFreq.disabled = forced;
       if (forced) inputs.cfFreq.checked = true;
-      for (const e of [raman, uv, nmr]) e.hidden = !isAb(m.method);
+      for (const e of [raman, vcd, uv, nmr]) e.hidden = !isAb(m.method);
       nmrJ.hidden = !isAb(m.method) || !m.cfNmr;
       states.hidden = !isAb(m.method) || !m.cfUv;
       const atoms = env.mol ? (env.mol() || {}).atoms : null;
@@ -234,6 +237,7 @@
     const all = (f) => c.list.every(f);
     const has = {
       G: all((r) => Number.isFinite(r.G_Eh)), ir: all((r) => r.ir && Array.isArray(r.ir.ir_kmmol)), raman: all((r) => r.ir && Array.isArray(r.ir.raman_activity)),
+      vcd: !c.achiral && all((r) => r.ir && Array.isArray(r.ir.vcd_rot)),
       uv: c.list.some((r) => r.uv && r.uv.length), nmr: c.list.some((r) => r.nmr), ecd: false,
     };
     has.ecd = has.uv && !c.achiral && c.list.some((r) => r.uv && r.uv.some((s) => Number.isFinite(s.R) && Math.abs(s.R) > 1e-6));
@@ -261,16 +265,17 @@
 
   /** Spektrum verisi olan konformerler, ağırlıkları yeniden 1'e tamamlanmış. coverage: temsil ettikleri toplam pay. */
   function members(xd, kind, w) {
-    const key = kind === 'raman' ? 'ir' : kind === 'ecd' ? 'uv' : kind;
+    const key = kind === 'raman' || kind === 'vcd' ? 'ir' : kind === 'ecd' ? 'uv' : kind;
     const list = xd.c.list.map((r, i) => ({ r, i, w: w[i] })).filter((m) => m.r[key]);
     const sum = list.reduce((a, m) => a + m.w, 0) || 1;
     return { list: list.map((m) => ({ ...m, w: m.w / sum })), coverage: sum };
   }
+  const isVib = (kind) => ['ir', 'raman', 'vcd'].includes(kind);
   const maxOf = (a) => { let m = 0; for (const v of a) m = Math.max(m, Math.abs(v)); return m; };
 
   /**
    * Topluluk spektrumu: ortak x ızgarasında her konformerin zarfı ağırlığıyla toplanır.
-   * Döner: {x, y, parts: [{i, w, y}] (Σ parts.y = y), sticks, xUnit}. x: IR/Raman cm⁻¹, UV-Vis/ECD eV.
+   * Döner: {x, y, parts: [{i, w, y}] (Σ parts.y = y), sticks, xUnit}. x: IR/Raman/VCD cm⁻¹, UV-Vis/ECD eV.
    */
   function average(xd, kind, w, { fwhm = 12, sigma = 0.3, scale = 1 } = {}) {
     const { list, coverage } = members(xd, kind, w);
@@ -278,9 +283,10 @@
     const parts = [];
     let sticks = [];
     let x = null;
-    if (kind === 'ir' || kind === 'raman') {
-      const key = kind === 'ir' ? 'ir_kmmol' : 'raman_activity';
-      const st = list.map((m) => m.r.ir.freqs_cm.map((f, k) => ({ x: f * scale, y: kind === 'ir' ? SP().irEpsilon(m.r.ir[key][k] || 0) : m.r.ir[key][k] || 0, i: m.i, k })).filter((s) => s.x > 0));
+    if (isVib(kind)) {
+      const key = { ir: 'ir_kmmol', raman: 'raman_activity', vcd: 'vcd_rot' }[kind];
+      const val = (f, v) => (kind === 'ir' ? SP().irEpsilon(v) : kind === 'vcd' ? SP().vcdEpsilon(f, v) : v);
+      const st = list.map((m) => m.r.ir.freqs_cm.map((f, k) => ({ x: f * scale, y: val(f * scale, m.r.ir[key][k] || 0), i: m.i, k })).filter((s) => s.x > 0));
       const hi = Math.max(500, ...st.flat().map((s) => s.x)) + 200;
       list.forEach((m, k) => {
         const b = SP().broaden(st[k].map((s) => ({ x: s.x, y: s.y * m.w })), { shape: 'lorentz', fwhm, xmin: 0, xmax: hi, step: 1 });
@@ -303,7 +309,7 @@
     }
     const y = new Float64Array(x.length);
     for (const p of parts) for (let i = 0; i < y.length; i++) y[i] += p.y[i];
-    return { x, y, parts, sticks, coverage, xUnit: kind === 'ir' || kind === 'raman' ? 'cm-1' : 'eV' };
+    return { x, y, parts, sticks, coverage, xUnit: isVib(kind) ? 'cm-1' : 'eV' };
   }
 
   /** Ağırlıklı perdeleme ve J: hızlı konformer değişimindeki NMR. Tensör bileşenleri ortalanmaz (yönleri konformere bağlı). */
@@ -460,7 +466,7 @@
     if (!kinds.length) return;
     if (!kinds.some((k) => k.key === cs.kind)) cs.kind = kinds[0].key;
     const kind = cs.kind;
-    const vib = kind === 'ir' || kind === 'raman';
+    const vib = isVib(kind);
     const kSel = h('select', { 'aria-label': 'Spektrum türü', 'data-conf': 'kind' }, kinds.map((k) => h('option', { value: k.key, selected: k.key === kind, text: k.label })));
     kSel.addEventListener('change', () => { cs.kind = kSel.value; cs.zoom = null; cs.exp = null; env.rerender(); });
     const label = kinds.find((k) => k.key === kind).label;
@@ -503,14 +509,14 @@
     sec.append(holder);
     let plot = null;
     const toX = (v) => (vib ? v : HC_EV_NM / v);
-    const yl = { ir: 'ε (L mol⁻¹ cm⁻¹)', raman: 'Raman aktivitesi', uv: 'ε (L mol⁻¹ cm⁻¹)', ecd: 'Δε (L mol⁻¹ cm⁻¹)' }[kind];
+    const yl = { ir: 'ε (L mol⁻¹ cm⁻¹)', raman: 'Raman aktivitesi', vcd: 'Δε (L mol⁻¹ cm⁻¹)', uv: 'ε (L mol⁻¹ cm⁻¹)', ecd: 'Δε (L mol⁻¹ cm⁻¹)' }[kind];
     if (M3D.Plot) {
       const xs = Array.from(r.x, toX);
       const list = [{ name: 'Topluluk', x: xs, y: Array.from(r.y), pickable: false, width: cs.each ? 2.4 : 2, ...(cs.each ? { color: INK } : {}) }];
       if (cs.each) for (const p of r.parts.slice().sort((a, b) => b.w - a.w).slice(0, OVERLAY_MAX)) list.push({ name: `Konformer ${p.i + 1} (% ${fmt(100 * p.w, 0)})`, x: xs, y: Array.from(p.y), color: COLORS[p.i % COLORS.length], pickable: false, width: 1 });
       const ymax = maxOf(r.y) || 1;
       if (cs.exp) { const q = cs.exp.x.map((v, i) => [toX(v), cs.exp.y[i] * ymax]).filter((p) => Number.isFinite(p[0]) && p[0] >= Math.min(xs[0], xs[xs.length - 1]) && p[0] <= Math.max(xs[0], xs[xs.length - 1])); list.push({ name: `Deneysel: ${cs.exp.name}`, x: q.map((p) => p[0]), y: q.map((p) => p[1]), pickable: false, dash: [5, 4] }); }
-      plot = M3D.Plot.create(holder, { xLabel: vib ? 'Dalga sayısı (cm⁻¹)' : 'Dalga boyu (nm)', yLabel: yl, invertX: vib, series: list, zoom: true, yMin: kind === 'ecd' ? undefined : 0, ariaLabel: `Topluluk ortalamalı ${label} spektrumu`, onZoom: (z) => { cs.zoom = z; } });
+      plot = M3D.Plot.create(holder, { xLabel: vib ? 'Dalga sayısı (cm⁻¹)' : 'Dalga boyu (nm)', yLabel: yl, invertX: vib, series: list, zoom: true, yMin: kind === 'ecd' || kind === 'vcd' ? undefined : 0, ariaLabel: `Topluluk ortalamalı ${label} spektrumu`, onZoom: (z) => { cs.zoom = z; } });
       if (cs.zoom) plot.setZoom(cs.zoom);
       if (env.addPlot) env.addPlot(plot);
     }

@@ -45,7 +45,7 @@ test('extractFreq: sürücü sonucundan modlar, IR, Raman, termokimya ve dosyala
   assert.equal(fd.hessian, 'analytic');
   assert.equal(fd.pointGroup, 'C2v');
   assert.equal(fd.symAuto, 2);
-  assert.deepEqual(fd.has, { modes: true, hessian: true, apt: true });
+  assert.deepEqual(fd.has, { modes: true, hessian: true, apt: true, aat: false });
   assert.equal(fd.solvent.model, 'pcm');
   // Sürücünün yazdığı su frekansları (HF/STO-3G, IEF-PCM): bükülme ~2164, gerilmeler ~4160 / 4404 cm⁻¹
   near(fd.freqs[0], 2163.77, 0.05, 'bükülme');
@@ -220,4 +220,62 @@ test('sonuç paneli: frekans ve çözücü satırları, iş türü etiketleri', 
   assert.equal(R.JOB_LABEL_EN.freq, 'Frequencies');
   assert.equal(R.stepOf(rec().result, 'opt').type, 'opt');
   assert.equal(R.solventText({ model: 'cpcm', label: 'C-PCM', eps: 20 }), 'C-PCM · ε = 20,00');
+});
+
+/* ---------- VCD ---------- */
+const mox = JSON.parse(fs.readFileSync(path.join(FIX, 'vcd-methyloxirane.json'), 'utf8'));
+function moxRec(over = {}) {
+  const step = { type: 'freq', ok: true, atoms: mox.atoms, freqs_cm: mox.freqs_cm, ir_kmmol: mox.ir_kmmol, vcd_rot: mox.vcd_rot, masses_amu: mox.masses_amu, modes: mox.modes, thermo: mox.thermo, energy: {}, ...over };
+  return { state: { id: 'c-m', title: 'Metiloksiran' }, job: { molecule: { mult: 1 } }, result: { steps: [step] }, files: ['modes.json', 'hessian.npy', 'apt.npy', 'aat.npy'] };
+}
+const moxBin = () => ({ hessian: { shape: [30, 30], data: Float64Array.from(mox.hessian) }, apt: { shape: [10, 3, 3], data: Float64Array.from(mox.apt) }, aat: { shape: [10, 3, 3], data: Float64Array.from(mox.aat) } });
+
+test('VCD: dönme şiddetleri sürücüyle aynı; ayna eşinde işaret döner; izotopla yeniden hesaplanır', () => {
+  const fd = V.extractFreq(moxRec());
+  assert.ok(fd.has.aat && fd.vcd.length === 24);
+  const b = moxBin();
+  const xyz = mox.atoms.map((a) => a.slice(1));
+  const hm = TH.harmonic(xyz, b.hessian, mox.masses_amu);
+  TH.rotationalStrengths(hm.normMode, b.apt, b.aat).forEach((v, i) => near(v, mox.vcd_rot[i], 2e-3, `mod ${i + 1}`));
+  // z → −z: Hessian ve kutup tensörü aynalanır, eksenel tensör ayrıca işaret değiştirir
+  const s3 = [1, 1, -1];
+  const s = (i) => s3[i % 3];
+  const mir = TH.harmonic(xyz.map((r) => [r[0], r[1], -r[2]]), { shape: [30, 30], data: b.hessian.data.map((v, i) => v * s(Math.floor(i / 30)) * s(i % 30)) }, mox.masses_amu);
+  const flip = (t, k) => ({ data: t.data.map((v, i) => k * v * s(Math.floor(i / 3)) * s(i % 3)) });
+  TH.rotationalStrengths(mir.normMode, flip(b.apt, 1), flip(b.aat, -1)).forEach((v, i) => near(v, -mox.vcd_rot[i], 2e-3, `ayna ${i + 1}`));
+  const r = V.recompute(fd, { ...V.defaultSettings(fd), isotopes: { 4: 2 } }, b);
+  assert.equal(r.vcd.length, 24);
+  assert.ok(r.vcd.some((v, i) => Math.abs(v - mox.vcd_rot[i]) > 1) && r.freqs[23] < mox.freqs_cm[23] + 1e-6);
+  assert.equal(V.recompute(fd, { ...V.defaultSettings(fd), isotopes: { 4: 2 } }, { ...b, aat: null }).vcd, null);
+});
+
+test('VCD: çizgiler, zarf, ayna eşi, deneyle benzerlik, tablo ve CSV', () => {
+  const fd = V.extractFreq(moxRec());
+  const SP = globalThis.M3D.Spectrum;
+  const o = { kind: 'vcd', fwhm: 10, shape: 'lorentz', scale: 0.97 };
+  const st = V.sticksFor(fd, 'vcd', o);
+  assert.equal(st.length, 24);
+  const k = 5; // 900,7 cm⁻¹, R = +23,66
+  near(st[k].y, (4e-44 / 9.184e-39) * mox.freqs_cm[k] * 0.97 * mox.vcd_rot[k], 1e-9);
+  const s = V.spectrumSeries(fd, o);
+  const env = s.list[0];
+  assert.ok(Math.min(...env.y) < 0 && Math.max(...env.y) > 0, 'zarf iki işaretli');
+  near(SP.area(env.x, env.y), st.reduce((a, q) => a + q.y, 0), 0.002, 'alan');
+  const big = Math.max(...env.y.map(Math.abs));
+  near(Math.max(...s.list[1].y.map(Math.abs)), big, 1e-9, 'en uzun çizgi zarfın tepesi kadar');
+  const m = V.spectrumSeries(fd, { ...o, mirror: true });
+  near(m.list[0].y[900], -env.y[900], 1e-12);
+  assert.equal(s.match, null);
+  const exp = { x: Array.from(env.x).reverse(), y: Array.from(env.y, (v) => v / big).reverse() };
+  near(V.spectrumSeries(fd, { ...o, exp }).match, 1, 1e-6);
+  near(V.spectrumSeries(fd, { ...o, exp, mirror: true }).match, -1, 1e-6);
+  assert.equal(V.spectrumSeries(fd, { ...o, kind: 'ir', exp }).match, null);
+  assert.equal(SP.overlap({ x: [0, 1], y: [1, 1] }, { x: [5, 6], y: [1, 1] }), null);
+  const csv = V.modesCSV(fd).split('\n');
+  const col = csv[0].split(',').indexOf('VCD_R_1e-44_esu2cm2');
+  assert.ok(col > 0);
+  assert.equal(Number(csv[k + 1].split(',')[col]), mox.vcd_rot[k]);
+  assert.match(V.modesBlock(moxRec()), /VCD R \(10⁻⁴⁴ esu²·cm²\)/);
+  assert.match(V.spectrumBlock(moxRec(), 'data:,', 'vcd'), /VCD spektrumu/);
+  assert.equal(V.extractFreq(moxRec({ vcd_rot: null })).vcd, null);
 });

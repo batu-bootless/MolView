@@ -233,6 +233,82 @@ class Vibronic(unittest.TestCase):
 LEVEL = {'method': 'dft', 'xc': 'b3lyp', 'basis': 'def2-svp'}
 
 
+def peroxide(tau, roo=1.388, roh=0.942, ang=102.9):
+    """H₂O₂; tau > 0: (P) sarmal."""
+    a, t = math.radians(ang), math.radians(tau) / 2
+    h = [[roh * math.sin(a) * math.cos(f), roh * math.sin(a) * math.sin(f), s * (roo / 2 - roh * math.cos(a))] for s, f in ((-1, -t), (1, t))]
+    return [['O', 0, 0, -roo / 2], ['O', 0, 0, roo / 2], ['H', *h[0]], ['H', *h[1]]]
+
+
+class Vcd(unittest.TestCase):
+    def scf(self, atoms, unit='Angstrom', xc=None, spin=0, charge=0, basis='6-31g'):
+        from pyscf import dft, gto, scf
+        m = gto.M(atom=atoms, unit=unit, basis=basis, spin=spin, charge=charge, verbose=0)
+        mf = (dft.UKS if spin else dft.RKS)(m, xc=xc) if xc else (scf.UHF if spin else scf.RHF)(m)
+        mf = mf.density_fit(auxbasis='def2-universal-jkfit')
+        mf.conv_tol, mf.conv_tol_grad = 1e-12, 1e-8
+        mf.kernel()
+        return m, mf
+
+    def tensors(self, mf):
+        from molview_qm.fast import hess
+        from molview_qm.props import vcd
+        from molview_qm.props.magnetic import Magnetic
+        mag = Magnetic(mf)
+        mo1 = hess.kernel(mf, tol=1e-8)[1]
+        return vcd.axial_tensors(mag, mo1 if mag.unrestricted else [mo1]), mag
+
+    def test_numeric(self):
+        """Atomik eksenel tensör = yer değiştirmiş geometride yakınsamış dalga işleviyle örtüşmenin sayısal türevi."""
+        from pyscf import gto
+        from molview_qm.props.vcd import EPS
+        m, mf = self.scf(peroxide(100))
+        g, mag = self.tensors(mf)
+        co, x0 = mf.mo_coeff[:, mf.mo_occ > 0], m.atom_coords()
+        ctr = np.concatenate([np.tile(x0[a], (p1 - p0, 1)) for a, (_, _, p0, p1) in enumerate(m.aoslice_by_atom())])
+        cb = np.einsum('pq,xqi->xpi', mf.mo_coeff, mag.mo10()[0])
+        for a, k in ((1, 0), (2, 1), (3, 2)):
+            v, h = [], 2e-3
+            for s in (h, -h, 2 * h, -2 * h):
+                x = x0.copy()
+                x[a, k] += s
+                m2, mf2 = self.scf([[m.atom_symbol(i), q.tolist()] for i, q in enumerate(x)], 'Bohr')
+                c2 = mf2.mo_coeff[:, mf2.mo_occ > 0]
+                ov = gto.intor_cross('int1e_ovlp', m, m2)
+                lon = -0.5 * np.einsum('bgd,mg,dmn->bmn', EPS, ctr, gto.intor_cross('int1e_r', m, m2))
+                o = co.T @ ov @ c2
+                b = np.einsum('bmn,mi,nj->bij', lon, co, c2) + np.einsum('bmi,mn,nj->bij', cb, ov, c2)
+                v.append(2 * np.linalg.det(o) ** 2 * np.einsum('bij,ji->b', b, np.linalg.inv(o)))
+            ref = 2 * (8 * (v[0] - v[1]) - (v[2] - v[3])) / (12 * h) + 0.5 * m.atom_charge(a) * np.einsum('bg,g->b', EPS[:, :, k], x0[a])
+            self.assertLess(np.abs(ref - g[a, k]).max(), 2e-5, f'{a} {k}')
+
+    def test_rotational_g(self):
+        """Dönen molekülün manyetik momenti: CO'nun ölçülen dönme g çarpanı −0,269; açık kabuk yolu kapalı kabukla aynı."""
+        w = np.array([12.0, 15.9949])
+        z = 1.1283 * w[1] / w.sum()                              # kütle merkezi başlangıçta
+        m, mf = self.scf([['C', [0, 0, -z]], ['O', [0, 0, 1.1283 - z]]], xc='b3lyp', basis='def2-tzvp')
+        x, g = m.atom_coords(), self.tensors(mf)[0]
+        mu = np.einsum('ac,acb->b', np.cross([1.0, 0, 0], x), g)[0]
+        self.assertAlmostEqual(mu * 2 * 1836.15267 / (V.AMU_ME * w @ x[:, 2] ** 2), -0.269, delta=0.03)
+        u = self.tensors(mf.to_uks())[0]
+        self.assertLess(np.abs(u - g).max(), 1e-4)
+
+    def test_published(self):
+        """(P)-H₂O₂, HF/aug-cc-pVDZ: yayımlanmış GIAO dönme şiddetleri (arXiv:2601.02343, Çizelge 2); (M) sarmalda işaret döner."""
+        lv = {'method': 'hf', 'basis': 'aug-cc-pvdz', 'df': True}
+        steps = [{'type': 'opt', 'level': lv, 'options': {'convergence': 'verytight'}}, {'type': 'freq', 'level': lv, 'options': {'vcd': True}}]
+        ref = [217.985, -3.140, 24.037, -17.153, -17.905, 2.713]
+        for sign in (1, -1):
+            code, _, res, d, err = run_job({'molecule': helpers.mol(peroxide(111 * sign)), 'steps': steps, 'resources': {'threads': 4, 'memMB': 3000}})
+            self.assertEqual(code, 0, err[-2000:])
+            r = res['steps'][-1]['vcd_rot']
+            for a, b in zip(r, ref):
+                self.assertAlmostEqual(sign * a, b, delta=0.25 + 0.015 * abs(b), msg=str(r))
+            self.assertTrue(os.path.exists(os.path.join(d, 'aat.npy')))
+
+
+
+
 class Jobs(unittest.TestCase):
     def last(self, mol, steps, threads=4):
         code, _, res, _, err = run_job({'molecule': mol, 'steps': steps, 'resources': {'threads': threads, 'memMB': 3000}})

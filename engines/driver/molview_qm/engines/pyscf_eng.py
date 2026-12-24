@@ -752,7 +752,20 @@ class PySCFEngine(Engine):
                 apt = _apt(mf, cap['mo1'])
             except Exception as e:  # noqa: BLE001 — APT alınamazsa IR yoğunlukları sayısal yoldan
                 progress.emit('warn', code='W_APT', msg='Dipol türevleri analitik alınamadı', detail=str(e)[:200])
+        self.aat = self._axial(cap.get('mo1')) if self.want_axial else None
         return h, apt
+
+    want_axial, aat = False, None                    # VCD: frekans adımı ister, Hessian hesaplanırken alınır
+
+    def _axial(self, mo1):
+        """Atomik eksenel tensörler (VCD); manyetik yanıt NMR'dekiyle aynı."""
+        from ..props import vcd
+        from ..props.magnetic import Magnetic
+        if mo1 is None:
+            return None
+        progress.emit('status', msg='Manyetik dipol türevleri (VCD)')
+        mag = Magnetic(self._base_mf())
+        return vcd.axial_tensors(mag, mo1 if mag.unrestricted else [mo1])
 
     @staticmethod
     def _library_hessian(mf, cap):

@@ -29,7 +29,7 @@ function record({ achiral = true, T = 298.15 } = {}) {
   const Eh = 627.5094740631;
   const row = (id, dE, dG, g, k) => ({
     id, E_Eh: -10 + dE / Eh, dE_kcal: dE, G_Eh: -9.9 + dG / Eh, dG_kcal: dG, g, weight: 0.5, rmsd: k * 0.7, imaginary: 0, dihedrals: [180 - 115 * k],
-    ir: { freqs_cm: [-20, 500 + 50 * k, 1500], ir_kmmol: [1, 20, 40 + 10 * k], raman_activity: [1, 3, 4] },
+    ir: { freqs_cm: [-20, 500 + 50 * k, 1500], ir_kmmol: [1, 20, 40 + 10 * k], raman_activity: [1, 3, 4], vcd_rot: [0, 10 - 25 * k, -4] },
     uv: [{ E_eV: 5 + 0.4 * k, f: 0.1, R: 5 }, { E_eV: 6.5, f: 0.3 + 0.1 * k, R: -3 * (k + 1) }],
     nmr: { shieldings: [{ atom: 0, el: 'C', iso: 170 + 4 * k, iso_avg: 170 + 4 * k, dia: 200, para: -30, principal: [1, 2, 3], aniso: 1 }, { atom: 1, el: 'H', iso: 30, iso_avg: 29 + k, dia: 25, para: 5, principal: [1, 2, 3], aniso: 1 }, { atom: 2, el: 'H', iso: 28, iso_avg: 29 + k, dia: 25, para: 3, principal: [1, 2, 3], aniso: 1 }],
       couplings: [{ i: 1, j: 2, nbonds: 2, J_Hz: -10, J_avg: -10 - 2 * k, K_SI: -0.8325 }] },
@@ -43,6 +43,8 @@ test('seçenekler: varsayılan, DFT inceltmesi, spektrumlar', () => {
   assert.deepEqual(C.stepOptions(model(), 'opt'), {});
   const o = C.stepOptions(model({ ...DFT, cfRefine: 'sp', cfTop: 5, cfRaman: true, cfUv: true, cfNmr: true, cfNmrJ: true, cfStates: 20, cfAmide: true, cfRings: false }), 'conformers');
   assert.deepEqual(o, { max_start: 200, window: 6, max_keep: 50, rmsd: 0.25, temperature: 298.15, rings: false, weights: 'E', amide: true, top: 5, refine: 'sp', freq: true, spectra: ['raman', 'uv', 'nmr'], nstates: 20, nmr_j: true });
+  assert.deepEqual(C.stepOptions(model({ ...DFT, cfVcd: true }), 'conformers').spectra, ['vcd']);
+  assert.equal(C.stepOptions(model({ ...DFT, cfVcd: true }), 'conformers').freq, true);
   // Yarı-ampirik düzeyde yalnız IR ortalanır; G ağırlığı frekans ister
   assert.deepEqual(C.stepOptions(model({ cfIr: true, cfUv: true, cfNmr: true }), 'conformers').spectra, ['ir']);
   assert.equal(C.stepOptions(model({ cfWeights: 'G' }), 'conformers').freq, true);
@@ -174,4 +176,18 @@ test('kimya motorundan başlangıç yapıları: atom sırası ve bağlar korunur
       assert.ok(d > (h ? 0.85 : 1.3) && d < (h ? 1.2 : 1.65), `${el[a]}${a}–${el[b]}${b} ${d}`);
     }
   }
+});
+
+test('VCD ortalaması: akiral toplulukta yok, kiralde dönme şiddetleri paylarıyla toplanır', () => {
+  assert.equal(C.extract(record()).has.vcd, false);
+  const xd = C.extract(record({ achiral: false }));
+  assert.equal(xd.has.vcd, true);
+  const r = C.average(xd, 'vcd', [0.75, 0.25], { fwhm: 10, scale: 1 });
+  assert.equal(r.xUnit, 'cm-1');
+  const f = 4e-44 / 9.184e-39;
+  const want = f * (0.75 * (500 * 10 - 1500 * 4) + 0.25 * (550 * -15 - 1500 * 4));
+  near(r.sticks.reduce((a, s) => a + s.y, 0), want, 1e-9);
+  const at = (x) => r.y[Math.round(x)];
+  assert.ok(at(500) > 0 && at(550) < 0 && at(1500) < 0, 'işaretler korunur');
+  assert.match(S.validate(model({ ...DFT, cfVcd: true, hessian: 'numeric' }), BUTANE).errors.map((x) => x.msg).join('|'), /VCD analitik ikinci türev/);
 });
