@@ -49,6 +49,9 @@
     return out === trimmed ? str : str.replace(trimmed, out);
   }
 
+  // Metin alanının içeriği kullanıcınındır; etiketi ve ipucu yine çevrilir
+  const labelled = (el) => el.tagName === 'TEXTAREA' && !(el.parentElement && el.parentElement.closest(SKIP));
+
   function translateNode(node) {
     if (node.nodeType === 3) {
       const p = node.parentElement;
@@ -71,7 +74,7 @@
     let c;
     while ((c = w.nextNode())) {
       if (c.nodeType === 1) {
-        if (c.closest(SKIP)) continue;
+        if (c.closest(SKIP) && !labelled(c)) continue;
         for (const a of ATTRS) {
           const v = c.getAttribute(a);
           if (v) {
@@ -86,7 +89,7 @@
   }
 
   function translateAttr(el, a) {
-    if (!el || el.nodeType !== 1 || el.closest(SKIP)) return;
+    if (!el || el.nodeType !== 1 || (el.closest(SKIP) && !labelled(el))) return;
     const v = el.getAttribute(a);
     if (!v) return;
     const n = t(v);

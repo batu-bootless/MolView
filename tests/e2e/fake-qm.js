@@ -669,6 +669,15 @@ async function main() {
       fs.writeFileSync(path.join(dir, 'conformers.xyz'), out.conformers.list.map((r) => `${atoms.length}\nkonformer ${r.id}\n${r.xyz.map((p, i) => `${atoms[i][0]} ${p.join(' ')}`).join('\n')}\n`).join(''));
     }
     if (CORR[level && level.method]) out.correlation = FX.corr.correlation;
+    if (level && level.oniom) {
+      const o = level.oniom;
+      out.method_label = `ONIOM(${String(level.method).toUpperCase()} : ${String(o.low_level.method).toUpperCase()})`;
+      out.oniom = {
+        layers: { high: o.high, ...(o.mid ? { mid: o.mid } : {}) }, levels: { high: 'B3LYP/STO-3G', ...(o.mid ? { mid: 'GFN2' } : {}), low: 'GFN-FF' }, embed: o.embed, charge: 0, mult: 1, nmodel: o.high.length + 1,
+        links: [{ inner: 4, outer: 3, g: 0.7039 }], energies_Eh: { real: -2.5, 'model-low': -1.1, high: E + 1.4, ...(o.embed === 'charge' ? { coulomb: 0.01 } : {}) },
+        ...(o.embed === 'charge' ? { npoint: 12, charge_sum: 0.013 } : {}),
+      };
+    }
     if (['casscf', 'ipea', 'bsse', 'bs', 'composite'].includes(step.type)) {
       const fx = FX[step.type];
       emit('status', { msg: { casscf: 'CASSCF makro yineleme 3: E = -78.054902 Eh', bsse: 'Parça 1/2: bütün temel sette', ipea: 'İyonlaşma enerjileri (EOM-IP-CCSD) hesaplanıyor', bs: 'Kırık simetri çözümü hesaplanıyor', composite: 'O atomu: CCSD(T)/cc-pVTZ hesaplanıyor' }[step.type] });

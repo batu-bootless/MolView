@@ -2695,7 +2695,7 @@
         setMolecule({ atoms: c.atoms }, { charge: c.charge, mult: nel % 2 ? 2 : 1, title });
         LY().resetStructure(model);
         CR().resetStructure(model);
-        Object.assign(model, { layersOn: true, layHigh: CR().rangeText(c.high), layLow: c.atoms.length > 250 ? 'gfnff' : 'gfn2', constraints: c.frozen.length ? [{ type: 'atom', atoms: c.frozen.slice(), value: null }] : [] });
+        Object.assign(model, { layersOn: true, layHigh: CR().rangeText(c.high), layCharge: c.ligandCharge, layMult: 1, layLow: c.atoms.length > 250 ? 'gfnff' : 'gfn2', constraints: c.frozen.length ? [{ type: 'atom', atoms: c.frozen.slice(), value: null }] : [] });
         if (!LY().JOBS.includes(model.jobType)) model.jobType = 'opt';
         changed();
         showSetupMolecule();
