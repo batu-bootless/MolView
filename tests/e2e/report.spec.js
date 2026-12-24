@@ -125,7 +125,7 @@ describe('Raporlar: galeri, şerit ve proje altında kaydetme', { timeout: 90000
     assert.equal(await win.getAttribute('#report-pane', 'data-mode'), 'gallery');
     assert.equal(await win.isVisible('#viewer'), false, '3B sahne gizlenir');
     const tpls = await win.$$eval('#rp-g-tpls [data-tpl]', (b) => b.map((x) => x.dataset.tpl));
-    assert.deepEqual(tpls, ['analiz', 'arge', 'kk', 'mevzuat', 'blank']);
+    assert.deepEqual(tpls, ['analiz', 'arge', 'hesap', 'kk', 'mevzuat', 'blank']);
     // Sayfalar açık yapı ve proje bilgileriyle doldurulur (başlık, başlık bloğu, yapı görüntüsü)
     await win.waitForFunction(() => document.querySelector('[data-tpl="analiz"] .rp-mini-doc h1')?.textContent === 'Analiz Raporu', null, { timeout: 30000 });
     await win.waitForFunction(() => document.querySelectorAll('[data-tpl="analiz"] .rp-mini-doc .rp-figs img').length === 2, null, { timeout: 30000 });

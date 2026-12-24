@@ -537,6 +537,7 @@
         act.append(btn('Sahneye al', 'scene', { primary: true, title: 'Bu geometriyi ana 3B sahneye yeni model olarak yükle' }));
       }
       if (s.status === 'done') act.append(btn('Projeye kaydet', 'project', { title: 'Hesap özetini açık projeye ekle' }));
+      if (s.status === 'done') act.append(btn('Hesap raporu', 'fullReport', { title: 'Kapak, yöntem, sonuçlar, grafikler, kaynakça ve imza alanıyla tam rapor belgesi oluştur' }));
       if (s.status === 'done') act.append(btn('Rapora ekle', 'report', { title: 'Hesap özetini rapora blok olarak ekle' }));
       if (canResume(rec) && !imp) act.append(btn('Sürdür', 'resume', { title: rec.job && rec.job.external ? 'Aynı girdiyle harici programı yeniden çalıştır' : 'Son geometriden yeni bir hesap olarak devam et' }));
       if (s.status === 'done' || (imp && finalAtoms(rec))) act.append(btn('Dışa aktar…', 'export', { title: 'Geometri, harici program girdisi, orbital, ara dosya ya da hacim verisi olarak kaydet' }));

@@ -2721,7 +2721,7 @@
     const HYD = { goster: true, gosterilsin: true, ac: true, evet: true, gizle: false, gizlensin: false, kapat: false, hayir: false };
     const SCREENS = { '3b': '3d', '3d': '3d', '2b': '2d', '2d': '2d', 'yan-yana': 'split', bolunmus: 'split', cizim: 'draw', 'cizim-tahtasi': 'draw', tablo: 'table', kenetlenme: 'dock', docking: 'dock', rapor: 'report', raporlar: 'report', protokol: 'protocol', protokoller: 'protocol', hesap: 'calc', 'hesap-ekrani': 'calc', hesaplar: 'calc', kuantum: 'calc', calc: 'calc' };
     const toList = (x) => (Array.isArray(x) ? x : String(x || '').split(/[,;\n]/)).map((v) => String(v || '').trim()).filter(Boolean);
-    const TPL = { analiz: 'analiz', 'analiz-raporu': 'analiz', arge: 'arge', 'ar-ge': 'arge', 'calisma-notu': 'arge', kk: 'kk', 'kalite-kontrol': 'kk', kalite: 'kk', mevzuat: 'mevzuat', 'mevzuat-degerlendirmesi': 'mevzuat', bos: 'blank', blank: 'blank' };
+    const TPL = { analiz: 'analiz', 'analiz-raporu': 'analiz', arge: 'arge', 'ar-ge': 'arge', 'calisma-notu': 'arge', kk: 'kk', 'kalite-kontrol': 'kk', kalite: 'kk', hesap: 'hesap', 'hesap-raporu': 'hesap', hesaplama: 'hesap', mevzuat: 'mevzuat', 'mevzuat-degerlendirmesi': 'mevzuat', bos: 'blank', blank: 'blank' };
     // Derişim birimleri: g/L üzerinden çevrilir (molar: mol kütlesi; kütle/kütle: çözelti yoğunluğu)
     const U = (label, toGL, fromGL, o = {}) => ({ label, toGL, fromGL, ...o });
     const UNIT = {
@@ -3641,7 +3641,7 @@
       async rapor_olustur({ sablon } = {}) {
         if (!M3D.Report) return { hata: 'Rapor modülü yüklenemedi.' };
         const k = TPL[key(sablon)] || (key(sablon) ? null : 'blank');
-        if (!k) return { hata: 'Şablon şunlardan biri olmalı: analiz, ar-ge, kalite-kontrol, mevzuat, boş.' };
+        if (!k) return { hata: 'Şablon şunlardan biri olmalı: analiz, ar-ge, hesap, kalite-kontrol, mevzuat, boş.' };
         showReports('gallery');
         await new Promise((r) => requestAnimationFrame(() => r()));
         const id = await M3D.Report.create(k);
@@ -4959,6 +4959,68 @@
       else if (r.smiles) loadQuery(`smiles:${r.smiles}`, 'smiles', r.name);
       else if (r.input) showText(`${(r.name || 'molekul').replace(/[^\p{L}\p{N}]+/gu, '-')}.mol`, r.input);
     },
+    onOpenCalc: (id) => M3D.calcOpen && M3D.calcOpen(id),
+    onChange: () => syncBatch(false),
+  });
+
+  /* ---------- Tablodan toplu hesap ---------- */
+  const batch = M3D.CalcBatch && desktop && desktop.qm ? M3D.CalcBatch.create({
+    table: tableCtl, qm: desktop.qm, engine: () => Engine, resolve: resolveSmiles, toast,
+    current: () => (M3D.calcCtl ? M3D.calcCtl.getModel() : null),
+    estimate: (m, x) => (M3D.calcCtl ? M3D.calcCtl.estimateFor(m, x) : null),
+    ready: async () => { if (!M3D.calcCtl) return false; await M3D.calcCtl.refreshStatus(); return M3D.calcCtl.engineReady(); }, // Hesap ekranı hiç açılmamış olabilir
+    onChange: () => syncBatch(),
+  }) : null;
+  M3D.calcBatch = batch;
+  function syncBatch(tell = true) {
+    const b = $('#table-qm');
+    b.hidden = !batch;
+    const st = batch && batch.state();
+    const busy = !!(st && st.busy);
+    b.disabled = !busy && !tableCtl.hasRows();
+    b.textContent = busy ? 'Toplu hesabı durdur' : 'Toplu hesap…';
+    if (st && tell) tableCtl.setStatus(busy ? `Toplu hesap sürüyor: ${num(st.done, 0)} / ${num(st.total, 0)}${st.failed ? ` · ${num(st.failed, 0)} hata` : ''}` : st.stopped ? 'Toplu hesap durduruldu; biten satırların sonuçları tabloda.' : `Toplu hesap bitti: ${num(st.total - st.failed, 0)} / ${num(st.total, 0)} satır. Durum hücresine tıklayınca hesap açılır.`);
+  }
+  function batchPlan() {
+    const p = batch.plan($('#table-qm-pick').value);
+    const t = M3D.CalcData.TEMPLATES.find((x) => x.id === $('#table-qm-pick').value);
+    $('#table-qm-desc').textContent = p.error || (t ? t.desc || '' : M3D.CalcSetup.methodLabel(p.model));
+    $('#table-qm-time').textContent = p.jobs.length ? `${num(p.jobs.length, 0)} hesap · toplam yaklaşık ${M3D.QMUnits.duration(p.seconds)}` : '';
+    const skip = $('#table-qm-skip');
+    skip.hidden = !p.skipped.length;
+    skip.innerHTML = p.skipped.slice(0, 50).map((s) => `<li><b data-noi18n>${esc(s.row.name || s.row.smiles || String(s.row.id))}</b>: <span>${esc(s.msg)}</span></li>`).join('');
+    $('#table-qm-start').disabled = !p.jobs.length;
+    return p;
+  }
+  async function openBatch() {
+    const pick = $('#table-qm-pick');
+    const keep = pick.value;
+    pick.innerHTML = M3D.CalcBatch.PICKS.map((id) => M3D.CalcData.TEMPLATES.find((t) => t.id === id)).filter(Boolean).map((t) => `<option value="${t.id}">${esc(t.name)} · ${esc(M3D.CalcSetup.methodLabel(M3D.CalcBatch.modelFor(t.id)))}</option>`).join('')
+      + '<option value="current">Hesap ekranındaki kurulum</option>';
+    if (keep) pick.value = keep;
+    $('#table-qm-start').disabled = true;
+    for (const id of ['desc', 'time']) $(`#table-qm-${id}`).textContent = '';
+    $('#table-qm-skip').hidden = true;
+    const line = $('#table-qm-rows');
+    line.textContent = 'Yapılar hazırlanıyor…';
+    const dlg = $('#table-qm-dialog');
+    dlg.showModal();
+    if (M3D.calcCtl) await M3D.calcCtl.refreshStatus();
+    const r = await batch.prepare((k, n) => { line.textContent = `Yapılar hazırlanıyor… ${num(k, 0)} / ${num(n, 0)}`; });
+    if (!dlg.open) return;
+    const all = tableCtl.viewCount();
+    line.textContent = `${num(r.ok, 0)} satırın 3B yapısı hazır${r.bad ? `, ${num(r.bad, 0)} satır atlanacak` : ''}${all > M3D.CalcBatch.MAX ? ` (ilk ${M3D.CalcBatch.MAX} satır alındı)` : ''}. Süzgeç uygulandıysa yalnız görünen satırlar hesaplanır.`;
+    batchPlan();
+  }
+  $('#table-qm').addEventListener('click', () => {
+    const st = batch && batch.state();
+    if (st && st.busy) batch.stop();
+    else if (batch) openBatch().catch((e) => toast(e.message, 'error'));
+  });
+  $('#table-qm-pick').addEventListener('change', () => batchPlan());
+  $('#table-qm-start').addEventListener('click', () => {
+    $('#table-qm-dialog').close();
+    batch.start($('#table-qm-pick').value).catch((e) => toast(e.message, 'error'));
   });
   $('#table-import').addEventListener('click', () => $('#table-file').click());
   $('#table-file').addEventListener('change', (e) => {
@@ -4980,7 +5042,7 @@
     tableCtl.compute().finally(() => setBusy(false));
   });
   $('#table-filter-preset').addEventListener('change', (e) => tableCtl.setFilter(e.target.value));
-  $('#table-clear').addEventListener('click', () => tableCtl.clear());
+  $('#table-clear').addEventListener('click', () => { tableCtl.clear(); if (batch) batch.clear(); });
   $('#table-export').addEventListener('click', () => {
     if (!tableCtl.hasRows()) return;
     $('#table-export-dialog').showModal();
@@ -5132,6 +5194,7 @@
         }
       },
       addToProject: calcAddToProject,
+      openReport: (id) => { setView('report'); M3D.Report.open(id); },
       openWorkspace: (tab) => M3D.Workspace && M3D.Workspace.open && M3D.Workspace.open({ tab: tab || 'calcs' }),
     });
     M3D.calcCtl.setProjectRecords(projectCalcs);

@@ -71,7 +71,7 @@
     return out;
   }
 
-  function create({ els, resolve, engine, safety, onOpen, num, toast }) {
+  function create({ els, resolve, engine, safety, onOpen, onOpenCalc, onChange, num, toast }) {
     let srcCols = []; // içe aktarılan ek sütun başlıkları
     let rows = []; // { id, name, input, smiles, src:{}, props:{}, ghs, filtered }
     let view = []; // süzülmüş + sıralı satır dizisi
@@ -81,7 +81,10 @@
     let filterPreset = '';
     let nextId = 1;
 
-    const allCols = () => [['name', 'Ad'], ['smiles', 'SMILES'], ...srcCols.map((c) => ['src:' + c, c]), ...CALC.map((c) => [c[0], c[1]])];
+    let qmCols = []; // toplu hesabın sütunları: [anahtar, başlık, sayısal, ondalık] (js/calc-batch.js)
+
+    const allCols = () => [['name', 'Ad'], ['smiles', 'SMILES'], ...qmCols.map((c) => [c[0], c[1]]), ...srcCols.map((c) => ['src:' + c, c]), ...CALC.map((c) => [c[0], c[1]])];
+    const defOf = (key) => CALC.find((c) => c[0] === key) || qmCols.find((c) => c[0] === key);
 
     function setStatus(t) {
       els.status.textContent = t;
@@ -92,7 +95,24 @@
       els.exportBtn.disabled = !has;
       els.clear.disabled = !has;
       els.filter.disabled = !computed;
+      if (onChange) onChange(has);
     }
+
+    /* ---------- Toplu hesap (js/calc-batch.js) ---------- */
+    function setCalcColumns(cols, label) {
+      qmCols = [['qm:status', `Hesap: ${label}`, 0, 0], ...cols.map((c) => [`qm:${c.key}`, c.label, 1, c.digits])];
+      for (const r of rows) r.calc = null;
+      if (sortKey && sortKey.startsWith('qm:')) sortKey = null;
+      render();
+    }
+    let redraw = 0;
+    function setCalc(id, value) {
+      const r = rows.find((x) => x.id === id);
+      if (!r) return;
+      r.calc = value;
+      if (!redraw) redraw = setTimeout(() => { redraw = 0; if (sortKey && sortKey.startsWith('qm:')) applyFilter(); else drawVisible(); }, 60);
+    }
+    function dropCalc() { qmCols = []; for (const r of rows) r.calc = null; }
 
     /* ---------- İçe aktarma ---------- */
     function addStructures(list) {
@@ -196,6 +216,7 @@
       afterLoad();
     }
     function afterLoad() {
+      if (!rows.some((r) => r.calc)) dropCalc();
       sortKey = null;
       applyFilter();
       setStatus(`${num(rows.length, 0)} satır içe aktarıldı. “Özellikleri hesapla” ile ilaç benzerliği, uyarılar ve çözünürlük hesaplanır.`);
@@ -264,6 +285,8 @@
       if (key === 'smiles') return r.smiles || (M3D.ChemCore?.isMolblock?.(r.input) ? '(yapı)' : r.input);
       if (key.startsWith('src:')) return r.src[key.slice(4)] || '';
       if (key === 'ghs') return r.ghs || '';
+      if (key === 'qm:status') return r.calc ? r.calc.text : '';
+      if (key.startsWith('qm:')) return r.calc && r.calc.values ? r.calc.values[key.slice(3)] : null;
       if (key === 'pains') return r.props ? (r.props.pains ? 'var' : '') : '';
       if (key === 'bioaccum') return r.props ? (r.props.bioaccum ? 'var' : '') : '';
       if (key === 'aqAcute') return r.props ? r.props.aqAcute || '' : '';
@@ -279,7 +302,7 @@
       const f = PRESETS[filterPreset];
       view = f ? rows.filter(f) : rows.slice();
       if (sortKey) {
-        const num2 = CALC.find((c) => c[0] === sortKey)?.[2];
+        const num2 = defOf(sortKey)?.[2];
         view.sort((a, b) => {
           let x = cellValue(a, sortKey);
           let y = cellValue(b, sortKey);
@@ -311,7 +334,7 @@
     /* ---------- Sanal kaydırmalı çizim ---------- */
     function headerHTML() {
       return `<div class="trow thead">${allCols()
-        .map(([key, label]) => `<div class="tcell${sortKey === key ? ' sorted ' + (sortDir > 0 ? 'asc' : 'desc') : ''}" data-sort="${key}" title="${esc(label)}">${esc(label)}</div>`)
+        .map(([key, label]) => `<div class="tcell${key.startsWith('qm:') ? ' tcell-qm' : ''}${sortKey === key ? ' sorted ' + (sortDir > 0 ? 'asc' : 'desc') : ''}" data-sort="${key}" title="${esc(label)}">${esc(label)}</div>`)
         .join('')}</div>`;
     }
     function render() {
@@ -330,20 +353,24 @@
         html += `<div class="trow" data-id="${r.id}" style="top:${(i + 1) * ROW_H}px">`;
         for (const [key] of cols) {
           const v = cellValue(r, key);
-          const dec = CALC.find((c) => c[0] === key);
+          const dec = defOf(key);
           let disp = v;
-          if (dec && dec[2] && v != null && v !== '') disp = num(Number(v), dec[3]);
-          const cls = key === 'smiles' ? ' mono small' : dec && dec[2] ? ' numeric' : '';
+          if (dec && dec[2] && v != null && v !== '') disp = key.startsWith('qm:') && M3D.QMUnits ? M3D.QMUnits.fmt(Number(v), dec[3]) : num(Number(v), dec[3]);
+          const cls = (key === 'smiles' ? ' mono small' : dec && dec[2] ? ' numeric' : '') + (key.startsWith('qm:') ? ' tcell-qm' : '');
           const warn =
             (key === 'pains' && v === 'var') ||
             (key === 'alerts' && Number(v) > 0) ||
             (key === 'lipinskiViol' && Number(v) > 1) ||
             (key === 'genotox' && Number(v) > 0) ||
             (key === 'bioaccum' && v === 'var') ||
-            (key === 'aqAcute' && v)
+            (key === 'aqAcute' && v) ||
+            (key === 'qm:status' && r.calc && ['error', 'skipped', 'interrupted'].includes(r.calc.status)) ||
+            (key === 'qm:imag' && Number(v) > 0)
               ? ' warn'
               : '';
-          html += `<div class="tcell${cls}${warn}" title="${esc(disp)}">${esc(disp)}</div>`;
+          const qs = key === 'qm:status' && r.calc;
+          const tip = qs ? [r.calc.note, r.calc.id ? 'Hesabı aç' : ''].filter(Boolean).join(' · ') || disp : disp;
+          html += `<div class="tcell${cls}${warn}${qs && r.calc.id ? ' tcell-open' : ''}"${qs && r.calc.id ? ` data-calc="${esc(r.calc.id)}"` : ''} title="${esc(tip)}">${esc(disp)}</div>`;
         }
         html += '</div>';
       }
@@ -357,7 +384,7 @@
       const body = view.map((r) =>
         cols.map(([key]) => {
           const v = cellValue(r, key);
-          const dec = CALC.find((c) => c[0] === key);
+          const dec = defOf(key);
           return dec && dec[2] && v != null && v !== '' ? Number(v) : v == null ? '' : String(v);
         }),
       );
@@ -377,6 +404,7 @@
           // Yapı yoksa boş molblock yerine SMILES’ı özellik olarak yaz
           sdf += `${r.name || ''}\n  MolView\n\n  0  0  0  0  0  0  0  0  0  0999 V2000\nM  END\n`;
           sdf += `>  <Ad>\n${r.name || ''}\n\n>  <SMILES>\n${r.smiles || ''}\n\n`;
+          for (const [key, label] of qmCols) { const v = cellValue(r, key); if (v != null && v !== '') sdf += `>  <${label}>\n${v}\n\n`; }
           if (r.props) for (const [key, label] of CALC) if (r.props[key] != null) sdf += `>  <${label}>\n${r.props[key]}\n\n`;
           sdf += '$$$$\n';
         }
@@ -389,6 +417,7 @@
       rows = [];
       view = [];
       srcCols = [];
+      qmCols = [];
       computed = false;
       sortKey = null;
       filterPreset = '';
@@ -402,6 +431,8 @@
     els.rows.addEventListener('click', (e) => {
       const th = e.target.closest('[data-sort]');
       if (th) return sortBy(th.dataset.sort);
+      const cell = e.target.closest('[data-calc]');
+      if (cell && onOpenCalc) return onOpenCalc(cell.dataset.calc);
       const tr = e.target.closest('.trow[data-id]');
       if (tr && onOpen) {
         const r = rows.find((x) => x.id === Number(tr.dataset.id));
@@ -409,7 +440,7 @@
       }
     });
 
-    return { importFile, addFromText, compute, setFilter, sortBy, exportData, clear, hasRows: () => rows.length > 0, viewCount: () => view.length, isComputed: () => computed, render };
+    return { batchRows: () => view.slice(), setCalcColumns, setCalc, setStatus, importFile, addFromText, compute, setFilter, sortBy, exportData, clear, hasRows: () => rows.length > 0, viewCount: () => view.length, isComputed: () => computed, render };
   }
 
   M3D.TableView = { create, looksLikeSmiles, parseCSV, parseSDF };

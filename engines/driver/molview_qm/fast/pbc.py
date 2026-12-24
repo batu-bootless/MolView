@@ -25,6 +25,7 @@ from .par import nthreads, pmap
 
 AO_EPS = 1e-9           # |φ|√(hücre hacmi) bundan küçükse temel fonksiyonu blokta atlanır
 LINDEP = 1e-8           # örtüşme özdeğeri eşiği
+HOT = (0.1, 0.02, 1e-2)       # geçici genişletme: kalıntının katı, üst sınır (Eh), bırakıldığı kalıntı
 BAND_EPS = (1e-7, 1e-8)  # bant yolu: temel fonksiyonu eşiği ve |φ_μ φ_ν v| ∫ katkısı atlanan çiftler (özdeğerde < 1e-6 Eh)
 WAVE = 9.0, 0.45, 36    # nokta başına süre (ns): gerçel uzay (görüntü sayısı × (WAVE[0]/nk + WAVE[1])) ve FFT (her fonksiyon ve k için)
 FINER = 1.5, 4.0        # ara düzeylerin kesme enerjisi asıl ızgaranınkinden bu kadar sıkı (GGA; kuyruklardaki τ/ρ oranına duyarlı meta-GGA)
@@ -789,6 +790,7 @@ class Solver:
         self.ns = 1 if spin is None else 2
         self.spin, self.moments = spin, moments
         self.sigma, self.smear, self.auto_sigma = sigma, smear, False
+        self.hot = 0.0                                          # ilk döngülerin geçici genişletmesi
         self.conv, self.maxcycle, self.mem, self.log = conv, maxcycle, max_memory, log
         self.nelec = float(self.cell.atom_charges().sum() - self.cell.charge)
         hf = xc.upper() == 'HF'
@@ -995,7 +997,7 @@ class Solver:
 
     def _inner(self, rho, vx, tol, cyc):
         """Sabit değişim matrisiyle öz tutarlı yoğunluk (DIIS)."""
-        hist, e_last = [], None
+        hist, e_last, cooled = [], None, False
         self.pot = self.potential(rho)
         for i in range(self.maxcycle):
             cyc += 1
@@ -1008,8 +1010,13 @@ class Solver:
                 err = float(np.sqrt(max(np.vdot(r, r).real, 0)))
                 hist = (hist + [(f, r)])[-10:]
                 f = self._diis(hist)
+                # Yoğunluk oturana kadar doluluklar yumuşatılır: metallerde Fermi düzeyi çevresindeki durumların her
+                # döngüde yer değiştirmesi öz tutarlılığı onlarca döngü geciktirir. Son döngüler istenen genişletmeyle.
+                hot = min(HOT[1], HOT[0] * err) if err > HOT[2] else 0.0
+                cooled = bool(hot and i > 2 and not self.hot)           # genişletme kalkınca kalıntı yeniden büyüdü
+                self.hot = hot
             self._solve(f)
-            self._autosmear(i)
+            self._autosmear(i, cooled)
             rho = self.density(self._coeff())
             self.pot = self.potential(rho)
             e = self._band(self.h) + sum(self.pot[2].values()) + self.enn + self.ts
@@ -1020,7 +1027,7 @@ class Solver:
                 tol = max(tol, 4e-9 * abs(e))
             if self.log:
                 self.log(cyc, e, de, err)
-            if de is not None and abs(de) < tol and err < np.sqrt(tol) * 3:
+            if de is not None and abs(de) < tol and err < np.sqrt(tol) and not self.hot:
                 return rho, True, cyc
             e_last = e
             if cyc >= self.maxcycle:
@@ -1070,19 +1077,20 @@ class Solver:
         self.set_occ()
 
     def set_occ(self):
+        sigma = max(self.sigma, self.hot)
         if self.ns == 2 and self.spin not in (None, 'free'):
             na = 0.5 * (self.nelec + self.spin)
-            r = [occupations([self.e[s]], self.k.w, n, self.sigma, self.smear, 1.0) for s, n in enumerate((na, self.nelec - na))]
+            r = [occupations([self.e[s]], self.k.w, n, sigma, self.smear, 1.0) for s, n in enumerate((na, self.nelec - na))]
             self.occ, self.mu = [x[0][0] for x in r], [x[1] for x in r]
             self.ts = sum(x[2] for x in r)
             self.gap = min(x[3] for x in r)
         else:
-            self.occ, mu, self.ts, self.gap = occupations(self.e, self.k.w, self.nelec, self.sigma, self.smear, self.cap)
+            self.occ, mu, self.ts, self.gap = occupations(self.e, self.k.w, self.nelec, sigma, self.smear, self.cap)
             self.mu = [mu] * self.ns
 
-    def _autosmear(self, i):
+    def _autosmear(self, i, cooled=False):
         """Doluluk kademeli çıkarsa (metal) küçük bir Gauss genişletmesi açılır."""
-        if self.sigma <= 0 and self.gap < 1e-3 and i >= 1:
+        if self.sigma <= 0 and i >= 1 and (self.gap < 1e-2 if cooled else not self.hot and self.gap < 1e-3):
             self.sigma, self.auto_sigma = 0.1 / 27.211386, True
             self.set_occ()
 

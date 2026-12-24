@@ -884,6 +884,12 @@
   const kvEmpty = (keys, vals = {}) => `<table class="rp-kv"><tbody>${keys.map((k) => `<tr><th>${k}</th><td>${cell(esc(vals[k]))}</td></tr>`).join('')}</tbody></table><p><br></p>`;
 
   // Şablonlar: ad, açıklama ve içerik üreticisi (arayüz diline göre)
+  // Hesap raporunun kurumsal kapağı ve imza alanı (madde adı hesabın kendisinden gelir)
+  const calcFrame = (ctx) => ({
+    header: (title) => headerBlock({ ...ctx, title: '', meta: { status: (ctx.meta || {}).status, code: (ctx.meta || {}).code } }, title),
+    signature: () => signatureBlock(ctx),
+  });
+
   const TEMPLATES = {
     analiz: {
       label: () => T('Analiz raporu', 'Analysis report'),
@@ -914,6 +920,14 @@
         `<h2>${T('Sonraki adımlar', 'Next steps')}</h2>`, `<ul><li>[${T('Yapılacak', 'To do')}]</li></ul>`,
         signatureBlock(ctx),
       ].join(''),
+    },
+    hesap: {
+      label: () => T('Hesap raporu', 'Calculation report'),
+      desc: () => T('Hesap ekranında açık ya da son biten hesap: yöntem, sonuçlar, grafikler, kaynakça, yeniden üretilebilirlik, imzalar', 'The open or last finished calculation: method, results, plots, references, reproducibility, signatures'),
+      build: async (ctx) => {
+        if (!M3D.calcCtl || !M3D.calcCtl.fullReport) throw new Error(T('Hesap ekranı hazır değil', 'The calculation screen is not ready'));
+        return M3D.calcCtl.fullReport(calcFrame(ctx));
+      },
     },
     kk: {
       label: () => T('Kalite kontrol raporu', 'Quality control report'),
@@ -967,7 +981,7 @@
       build: async (ctx) => `${headerBlock(ctx, T('Rapor başlığı', 'Report title'))}<p><br></p>`,
     },
   };
-  const TEMPLATE_KEYS = ['analiz', 'arge', 'kk', 'mevzuat', 'blank'];
+  const TEMPLATE_KEYS = ['analiz', 'arge', 'hesap', 'kk', 'mevzuat', 'blank'];
 
   const INSERTS = {
     header: async (ctx) => headerBlock(ctx, T('Rapor başlığı', 'Report title')),
@@ -1094,11 +1108,12 @@
       ctx.rev = '00';
       for (const k of TEMPLATE_KEYS) {
         let html = '';
-        try { html = sanitize(await TEMPLATES[k].build(ctx)); } catch { html = ''; }
+        let err = '';
+        try { html = sanitize(await TEMPLATES[k].build(ctx)); } catch (e) { err = (e && e.message) || ''; }
         if (token !== galleryToken) return;
         galleryCache[k] = html;
         const btn = $(`[data-tpl="${k}"] .rp-card-page`, tpls);
-        if (btn) btn.innerHTML = mini(html, null);
+        if (btn) btn.innerHTML = mini(html || `<h1>${esc(TEMPLATES[k].label())}</h1><p class="rp-muted">${esc(err)}</p>`, null);
       }
     })();
   }
@@ -1373,7 +1388,7 @@
     h2 { font-size: 12.5pt; color: #1e3a5f; margin: 18px 0 6px; padding-bottom: 3px; border-bottom: 1px solid #d8e0ea; page-break-after: avoid; }
     h3 { font-size: 11pt; color: #334155; margin: 14px 0 4px; page-break-after: avoid; }
     p { margin: 0 0 6px; } ul, ol { margin: 0 0 8px; padding-left: 22px; } li { margin: 2px 0; }
-    table { width: 100%; border-collapse: collapse; margin: 4px 0 8px; page-break-inside: auto; }
+    table { width: calc(100% - 1px); border-collapse: collapse; margin: 4px 0 8px; page-break-inside: auto; }
     tr { page-break-inside: avoid; }
     .rp-sign, .rp-head, .rp-figs { page-break-inside: avoid; }
     th, td { border: 1px solid #c9d3e0; padding: 4px 7px; vertical-align: top; text-align: left; }
@@ -2715,14 +2730,14 @@
     create: (key) => { wire(); return createReport(key); },
     // Uygulamanın ürettiği belgeyi (GBF, etiket, uygunluk raporu…) projenin raporlarına kaydet. Aynı adlı taslak
     // rapor varsa güncellenir (sürüm geçmişi kayıtta oluşur); taslak değilse (incelemede/onaylı) yeni rapor açılır.
-    upsert({ name, html, template = '' } = {}) {
+    upsert({ name, html, template = '', fresh = false } = {}) {
       wire();
       flush();
       const clean = sanitize(html);
       if (!htmlHasContent(clean)) return null;
       const nm = str(name, 140).trim() || T('Rapor', 'Report');
       const tpl = str(template, 40);
-      let r = reports.find((x) => x.name === nm && x.template === tpl && x.status === 'taslak');
+      let r = fresh ? null : reports.find((x) => x.name === nm && x.template === tpl && x.status === 'taslak');
       if (r) {
         r.html = clean;
         r.updated = new Date().toISOString();
@@ -2735,6 +2750,13 @@
       logRep(r, 'generate');
       if (pane && pane.dataset.mode === 'gallery' && pane.closest('.stage') && pane.closest('.stage').dataset.view === 'report') renderGallery();
       return { id: r.id, name: r.name };
+    },
+    /** Bitmiş bir hesaptan tam hesap raporu: her zaman yeni bir belge (elle düzenlenmiş eskisinin üzerine yazılmaz). */
+    async fromCalc(name, build) {
+      wire();
+      const ctx = await ctxOf();
+      ctx.rev = '00';
+      return this.upsert({ name, html: await build(calcFrame(ctx)), template: 'hesap', fresh: true });
     },
     /**
      * Hazır bir bloğu rapora ekler (Hesap ekranı › Rapora ekle). Düzenleyicide açık rapor varsa sonuna eklenir;

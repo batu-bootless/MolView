@@ -961,17 +961,21 @@
   /* ---------- Rapor blokları (HTML) ---------- */
   const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
+  // Rapor blokları arayüz diliyle yazılır (sözlük js/i18n-en.js)
+  const tr1 = (x) => (M3D.I18N && M3D.I18N.t ? M3D.I18N.t(x) : x);
+  const tx = (x) => esc(tr1(x));
+
   function thermoBlock(rec, th, s, c1m = 0, unit = 'kcal/mol') {
     const title = (rec.state && (rec.state.title || rec.state.formula)) || '';
     const fd = extractFreq(rec);
-    const rows = thermoRows(th, c1m).map((r) => `<tr><th>${esc(r.label)}</th><td>${r.abs == null ? '' : esc(fmt(r.abs, 8))}</td><td>${r.corr == null || r.key === 'E0' ? '' : esc(fmt(eConv(r.corr, unit), unit === 'Eh' ? 6 : 3))}</td></tr>`).join('');
+    const rows = thermoRows(th, c1m).map((r) => `<tr><th>${tx(r.label)}</th><td>${r.abs == null ? '' : esc(fmt(r.abs, 8))}</td><td>${r.corr == null || r.key === 'E0' ? '' : esc(fmt(eConv(r.corr, unit), unit === 'Eh' ? 6 : 3))}</td></tr>`).join('');
     const sU = unit === 'kJ/mol' ? 'J/(mol·K)' : 'cal/(mol·K)';
-    const parts = partRows(th).map((r) => `<tr><th>${esc(r.label)}</th><td>${esc(fmt(eConv(r.U, unit), 3))}</td><td>${esc(fmt(sConv(r.Cv, unit), 3))}</td><td>${esc(fmt(sConv(r.S, unit), 3))}</td></tr>`).join('');
-    const meta = [`T = ${fmt(s.temperature, 2)} K`, `P = ${fmt(s.pressure, 4)} atm`, `σ = ${s.symNumber}`, s.freqScale !== 1 ? `frekans ölçeği ${fmt(s.freqScale, 4)}` : '', s.qrrho ? `yarı-RRHO (${fmt(s.freq0, 0)} cm⁻¹)` : 'RRHO', c1m ? '1 M standart durum' : '', fd && fd.label ? fd.label : '', rec.state && rec.state.id ? `hesap ${rec.state.id}` : ''].filter(Boolean).join(' · ');
-    return `<h2>${esc('Termokimya tablosu')}: ${esc(title)}</h2>`
+    const parts = partRows(th).map((r) => `<tr><th>${tx(r.label)}</th><td>${esc(fmt(eConv(r.U, unit), 3))}</td><td>${esc(fmt(sConv(r.Cv, unit), 3))}</td><td>${esc(fmt(sConv(r.S, unit), 3))}</td></tr>`).join('');
+    const meta = [`T = ${fmt(s.temperature, 2)} K`, `P = ${fmt(s.pressure, 4)} atm`, `σ = ${s.symNumber}`, s.freqScale !== 1 ? `frekans ölçeği ${fmt(s.freqScale, 4)}` : '', s.qrrho ? `yarı-RRHO (${fmt(s.freq0, 0)} cm⁻¹)` : 'RRHO', c1m ? '1 M standart durum' : '', fd && fd.label ? fd.label : '', rec.state && rec.state.id ? `hesap ${rec.state.id}` : ''].filter(Boolean).map(tr1).join(' · ');
+    return `<h2>${tx('Termokimya tablosu')}: ${esc(title)}</h2>`
       + `<p class="rp-meta">${esc(meta)}</p>`
-      + `<table class="rp-kv"><thead><tr><th></th><th>Mutlak (Eₕ)</th><th>E₀'a göre (${esc(unit === 'Eh' ? 'Eₕ' : unit)})</th></tr></thead><tbody>${rows}</tbody></table>`
-      + `<table class="rp-kv"><thead><tr><th>Katkı</th><th>U − E₀ (${esc(unit === 'Eh' ? 'Eₕ' : unit)})</th><th>Cv (${esc(sU)})</th><th>S (${esc(sU)})</th></tr></thead><tbody>${parts}</tbody></table>`
+      + `<table class="rp-kv"><thead><tr><th></th><th>${tx('Mutlak (Eₕ)')}</th><th>${tx(`E₀'a göre (${unit === 'Eh' ? 'Eₕ' : unit})`)}</th></tr></thead><tbody>${rows}</tbody></table>`
+      + `<table class="rp-kv"><thead><tr><th>${tx('Katkı')}</th><th>U − E₀ (${esc(unit === 'Eh' ? 'Eₕ' : unit)})</th><th>Cv (${esc(sU)})</th><th>S (${esc(sU)})</th></tr></thead><tbody>${parts}</tbody></table>`
       + '<p><br></p>';
   }
 
@@ -982,9 +986,9 @@
     const rs = modeRows(fd, scale);
     const hasSym = rs.some((r) => r.sym);
     const rows = rs.map((r) => `<tr><td>${r.no}</td>${hasSym ? `<td>${esc(r.sym || '—')}</td>` : ''}<td>${esc(r.imag ? `${fmt(-r.freq, 2)}i` : fmt(r.freq, 2))}</td>${scale !== 1 ? `<td>${esc(r.imag ? '' : fmt(r.scaled, 1))}</td>` : ''}${fd.ir ? `<td>${esc(fmt(r.ir, 2))}</td>` : ''}${fd.raman ? `<td>${esc(r.raman == null ? '—' : fmt(r.raman, 2))}</td>` : ''}${fd.vcd ? `<td>${esc(r.vcd == null ? '—' : fmt(r.vcd, 2))}</td>` : ''}<td>${esc(fmt(r.mu, 3))}</td></tr>`).join('');
-    return `<h2>${esc('Titreşim tablosu')}: ${esc(title)}</h2>`
-      + `<p class="rp-meta">${esc([fd.label, `${fd.freqs.length} mod`, fd.imaginary ? `${fd.imaginary} sanal` : 'sanal frekans yok', scale !== 1 ? `ölçek ${fmt(scale, 4)}` : '', rec.state && rec.state.id ? `hesap ${rec.state.id}` : ''].filter(Boolean).join(' · '))}</p>`
-      + `<table class="rp-kv"><thead><tr><th>#</th>${hasSym ? '<th>Simetri</th>' : ''}<th>cm⁻¹</th>${scale !== 1 ? '<th>ölçekli</th>' : ''}${fd.ir ? '<th>IR (km/mol)</th>' : ''}${fd.raman ? '<th>Raman (Å⁴/amu)</th>' : ''}${fd.vcd ? '<th>VCD R (10⁻⁴⁴ esu²·cm²)</th>' : ''}<th>μ (amu)</th></tr></thead><tbody>${rows}</tbody></table>`
+    return `<h2>${tx('Titreşim tablosu')}: ${esc(title)}</h2>`
+      + `<p class="rp-meta">${esc([fd.label, `${fd.freqs.length} mod`, fd.imaginary ? `${fd.imaginary} sanal` : 'sanal frekans yok', scale !== 1 ? `ölçek ${fmt(scale, 4)}` : '', rec.state && rec.state.id ? `hesap ${rec.state.id}` : ''].filter(Boolean).map(tr1).join(' · '))}</p>`
+      + `<table class="rp-kv"><thead><tr><th>#</th>${hasSym ? '<th>' + tx('Simetri') + '</th>' : ''}<th>cm⁻¹</th>${scale !== 1 ? '<th>' + tx('ölçekli') + '</th>' : ''}${fd.ir ? '<th>IR (km/mol)</th>' : ''}${fd.raman ? '<th>Raman (Å⁴/amu)</th>' : ''}${fd.vcd ? '<th>VCD R (10⁻⁴⁴ esu²·cm²)</th>' : ''}<th>μ (amu)</th></tr></thead><tbody>${rows}</tbody></table>`
       + '<p><br></p>';
   }
 

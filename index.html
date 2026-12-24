@@ -253,6 +253,7 @@
           <input type="file" id="table-file" accept=".csv,.tsv,.txt,.xlsx,.sdf,.sd,.smi" hidden>
           <button type="button" class="btn ghost small" id="table-paste" title="Her satıra bir SMILES ya da ad yapıştır">Metinden ekle…</button>
           <button type="button" class="btn ghost small" id="table-compute" title="Özellikleri hesapla (ilaç benzerliği, uyarılar, çözünürlük)" disabled>Özellikleri hesapla</button>
+          <button type="button" class="btn ghost small" id="table-qm" title="Görünen satırların yapısını kuantum yöntemiyle hesapla; enerji, HOMO–LUMO, dipol ve serbest enerji sütun olarak eklenir" disabled>Toplu hesap…</button>
           <select id="table-filter-preset" class="table-select" title="Hazır süzgeç" disabled>
             <option value="">Süzgeç yok</option>
             <option value="lipinski">Lipinski uyumlu (≤1 ihlal)</option>
@@ -857,6 +858,19 @@
   </div>
 </dialog>
 
+<dialog id="table-qm-dialog" class="export-dialog" aria-labelledby="tqm-title">
+  <h2 id="tqm-title">Toplu hesap</h2>
+  <p class="pa-note" id="table-qm-rows" role="status" aria-live="polite"></p>
+  <label class="tqm-field"><span>Kurulum</span><select id="table-qm-pick" class="table-select"></select></label>
+  <p class="pa-note" id="table-qm-desc"></p>
+  <p class="tqm-time" id="table-qm-time" aria-live="polite"></p>
+  <ul class="tqm-skip" id="table-qm-skip" hidden></ul>
+  <div class="shot-actions" style="margin-top:10px">
+    <button type="button" id="table-qm-start" class="btn primary" disabled>Hesapları başlat</button>
+    <button type="button" class="btn ghost" data-close-dialog>Vazgeç</button>
+  </div>
+</dialog>
+
 <dialog id="storage-dialog" class="export-dialog storage-dialog" aria-labelledby="storage-title">
   <h2 id="storage-title">Depolama uyumluluğu</h2>
   <p class="pa-note">Sahnedeki ve aşağıya yazdığınız maddelerin birlikte depolanabilirliği, GHS sınıfları ve yaygın ayrım kurallarına göre denetlenir. Sonuç bağlayıcı değildir; yerel mevzuat ve GBF esas alınmalıdır.</p>
@@ -1277,6 +1291,9 @@
 <script src="js/qm-io/export.js"></script>
 <script src="js/calc-elec.js"></script>
 <script src="js/calc-results.js"></script>
+<script src="js/calc-refs.js"></script>
+<script src="js/calc-report.js"></script>
+<script src="js/calc-batch.js"></script>
 <script src="js/calc-ui.js"></script>
 <script src="js/cod.js"></script>
 <script src="js/mixture.js"></script>

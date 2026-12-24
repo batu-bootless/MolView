@@ -80,7 +80,7 @@ class Solver(unittest.TestCase):
 
     def numeric(self, make, dim, xc, k, atom, axis, h=0.004, tol=3e-5, **o):
         """Kuvvet ile enerjinin merkezî farkı."""
-        s = P.Solver(P.Box(make(0.0), dim), xc, k, conv=1e-8, **o)
+        s = P.Solver(P.Box(make(0.0), dim), xc, k, conv=1e-10, **o)
         s.kernel()
         g = s.gradient()
         e = [P.Solver(P.Box(make(d), dim), xc, k, conv=1e-8, **o).kernel() for d in (h, -h)]

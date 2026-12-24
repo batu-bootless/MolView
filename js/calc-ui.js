@@ -1440,6 +1440,8 @@
           if (ctx.addToProject) ctx.addToProject(projectRecord(rec));
         } else if (kind === 'report') {
           await addToReport(rec);
+        } else if (kind === 'fullReport') {
+          await openFullReport(rec);
         } else if (kind === 'resume' && qm) {
           const r = await qm.resume(id);
           if (r && r.error) toast(r.error, 'error');
@@ -1721,16 +1723,28 @@
       const r = M3D.Report.appendBlock(html, { name: 'Hesap raporu' });
       if (r) toast(r.appended ? `Hesap özeti "${r.name}" raporuna eklendi.` : `"${r.name}" raporu oluşturuldu; Rapor ekranından açabilirsiniz.`, 'info');
     }
+    /** Tam hesap raporu: yeni belge olarak oluşturulur ve Rapor ekranında açılır. */
+    async function openFullReport(rec) {
+      if (!M3D.Report || !M3D.Report.fromCalc) { toast('Rapor düzenleyicisi hazır değil.', 'error'); return null; }
+      const unit = results.unit ? results.unit() : 'kcal/mol';
+      const name = `${M3D.I18N ? M3D.I18N.t('Hesap raporu') : 'Hesap raporu'}: ${rec.state.title || rec.state.formula || rec.state.id}`;
+      const r = await M3D.Report.fromCalc(name, (frame) => M3D.CalcReport.build(rec, { ...frame, unit }));
+      if (r && ctx.openReport) ctx.openReport(r.id);
+      return r;
+    }
     /** Rapor düzenleyicisinin Ekle › Hesap özeti düğmesi: açık ya da son biten hesap. */
-    async function reportBlockForCurrent() {
+    async function doneRecord() {
       let rec = results.current();
       if ((!rec || rec.state.status !== 'done') && qm) {
         const done = [...rows.values()].filter((r) => r.status === 'done').sort((a, b) => String(b.finishedAt).localeCompare(String(a.finishedAt)));
         if (done[0]) rec = await qm.get(done[0].id).catch(() => null);
       }
-      if (!rec || !rec.state || rec.state.status !== 'done') throw new Error('Tamamlanmış bir hesap yok; önce Hesap ekranında bir hesap çalıştırın.');
-      return reportBlock(rec);
+      if (!rec || !rec.state || rec.state.status !== 'done') throw new Error(M3D.I18N ? M3D.I18N.t('Tamamlanmış bir hesap yok; önce Hesap ekranında bir hesap çalıştırın.') : 'Tamamlanmış bir hesap yok; önce Hesap ekranında bir hesap çalıştırın.');
+      return rec;
     }
+
+    const reportBlockForCurrent = async () => reportBlock(await doneRecord());
+    const fullReport = async (frame) => M3D.CalcReport.build(await doneRecord(), { ...frame, unit: results.unit ? results.unit() : 'kcal/mol' });
 
     /** Rapor düzenleyicisinin Ekle › Termokimya / Titreşim / Spektrum düğmeleri: açık ya da son biten frekans hesabı. */
     async function reportFreqBlock(kind) {
@@ -2024,7 +2038,7 @@
           } else if (m.row.status === 'done' && prev && !FINISHED.has(prev.status)) {
             qm.get(m.row.id).then((rec) => rec && !rec.error && recordTiming(rec)).catch(() => {});
           }
-          if (prev && !FINISHED.has(prev.status) && FINISHED.has(m.row.status) && els.pane && els.pane.closest('.stage') && els.pane.closest('.stage').dataset.view !== 'calc') {
+          if (!(M3D.calcBatch && M3D.calcBatch.owns(m.row.id)) && prev && !FINISHED.has(prev.status) && FINISHED.has(m.row.status) && els.pane && els.pane.closest('.stage') && els.pane.closest('.stage').dataset.view !== 'calc') {
             const st = (R().STATUS[m.row.status] || {}).label || m.row.status;
             toast(`Hesap: ${m.row.title || m.row.formula} — ${st}`, m.row.status === 'done' ? 'info' : m.row.status === 'error' ? 'error' : 'info');
           }
@@ -2738,6 +2752,8 @@
       refreshList,
       loadSetup,
       reportBlock: reportBlockForCurrent,
+      fullReport,
+      openFullReport,
       reportFreqBlock,
       reportElecBlock,
       reportBlockFor: reportBlock,
@@ -2764,6 +2780,7 @@
       },
       validation: () => check(),
       estimate: () => (mol ? S().estimate(model, mol, { threads: resources.threads, memMB: resources.memMB, scale: timingScale() }) : null),
+      estimateFor: (m, x) => S().estimate(m, x, { threads: resources.threads, memMB: resources.memMB, scale: timingScale() }),
       molecule: () => (mol ? { title: mol.title, natoms: mol.atoms.length, formula: S().formula(mol.atoms.map((a) => a[0])), charge: mol.charge, mult: mol.mult } : null),
       jobs: () => [...rows.values()],
       currentId: () => currentId,

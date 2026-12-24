@@ -293,8 +293,8 @@ const TOOLS = [
   },
   {
     name: 'rapor_olustur',
-    description: 'Şablondan yeni rapor açar: analiz, ar-ge, kalite-kontrol, mevzuat ya da boş.',
-    params: { type: 'object', properties: { sablon: S('analiz, ar-ge, kalite-kontrol, mevzuat ya da boş') } },
+    description: 'Şablondan yeni rapor açar: analiz, ar-ge, hesap (açık ya da son biten hesabın tam raporu), kalite-kontrol, mevzuat ya da boş.',
+    params: { type: 'object', properties: { sablon: S('analiz, ar-ge, hesap, kalite-kontrol, mevzuat ya da boş') } },
   },
   {
     name: 'rapor_alanlari',

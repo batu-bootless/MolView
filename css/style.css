@@ -567,6 +567,13 @@ body.lib-collapsed .view-switch { left: 56px; }
 .trow.thead .tcell.sorted.asc::after { content: ' ▲'; font-size: 9px; }
 .trow.thead .tcell.sorted.desc::after { content: ' ▼'; font-size: 9px; }
 .tcell.warn { color: var(--bad); }
+.tcell-qm { flex: 0 0 118px; width: 118px; }
+.tcell-open { cursor: pointer; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; }
+.tcell-open:hover { color: var(--accent); }
+.tqm-field { display: flex; align-items: center; gap: 10px; font-size: 13px; margin: 12px 0 10px; }
+.tqm-field select { flex: 1; min-width: 0; }
+.tqm-time { font-size: 13px; font-weight: 600; margin: 8px 0 0; }
+.tqm-skip { margin: 8px 0 0; padding-left: 18px; max-height: 110px; overflow: auto; font-size: 12px; color: var(--muted); }
 
 /* Raporlar: galeri + Word benzeri düzenleyici */
 .report-pane { position: absolute; inset: 0; display: none; flex-direction: column; z-index: 3; background: #e7ebf1; }
