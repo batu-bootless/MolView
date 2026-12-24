@@ -469,6 +469,7 @@
   const DOUBLE = { ASP: ['CG', 'OD1'], ASN: ['CG', 'OD1'], GLU: ['CD', 'OE1'], GLN: ['CD', 'OE1'], ARG: ['CZ', 'NH2'], HIS: ['CG', 'CD2', 'ND1', 'CE1'], PHE: ['CG', 'CD1', 'CE1', 'CZ', 'CD2', 'CE2'], TYR: ['CG', 'CD1', 'CE1', 'CZ', 'CD2', 'CE2'],
     TRP: ['CG', 'CD1', 'CD2', 'CE2', 'CE3', 'CZ3', 'CZ2', 'CH2'] };
   const METAL = new Set(['Fe', 'Co', 'Ni', 'Cu', 'Mn', 'Mo', 'Cr', 'V', 'W', 'Ru', 'Pt']);
+  const NUCLEIC = /^(D?[ACGTU]|DI|I)$/;
   const COVALENT = 'Ligand çevresine kovalent bağlı; katman sınırı bu bağdan geçer';
   const PLUS = { Zn: 2, Mg: 2, Ca: 2, Mn: 2, Fe: 2, Na: 1, K: 1, Cl: -1 };
   const CHARGE = { ASP: ['OD2', -1], GLU: ['OE2', -1], LYS: ['NZ', 1], ARG: ['NH2', 1] };
@@ -612,6 +613,37 @@
   }
 
   /**
+   * Ligandın modeli. Yapıda karbonlara bağlı hidrojenler de varsa hidrojenler tamdır: olduğu gibi alınır, yük eksik ya da
+   * fazla hidrojenden bulunur. Yoksa (kristal yapısı, kenetlenme pozu) hidrojenler atılır, sonra yeniden eklenir.
+   */
+  function ligandModel(atoms) {
+    const Bd = B();
+    const heavy = atoms.filter((a) => a.el !== 'H');
+    const H = atoms.filter((a) => a.el === 'H');
+    const model = perceiveBonds(Bd.fromAtoms(heavy));
+    const q = model.atoms.reduce((t, a) => t + (a.charge || 0), 0);
+    const host = H.map((h) => { let k = 0; let d = 9; heavy.forEach((a, i) => { const r = Math.hypot(a.x - h.x, a.y - h.y, a.z - h.z); if (r < d) { d = r; k = i; } }); return k; });
+    if (!host.some((k) => heavy[k].el === 'C')) return { model, complete: false, charge: q };
+    const want = model.atoms.reduce((t, _, i) => t + Bd.implicitH(model, i), 0);
+    H.forEach((h, k) => { model.atoms.push({ ...h, charge: 0 }); model.bonds.push({ a: host[k], b: model.atoms.length - 1, o: 1 }); });
+    return { model, complete: true, charge: q + H.length - want };
+  }
+
+  /** Kenetlenme pozu ve reseptörden küme; reseptörde pozla çakışan (kristaldeki) ligand çıkarılır. */
+  function dockedCluster(receptor, pose, o) {
+    const Pro = PR();
+    const lig = pose.map((a, i) => ({ ...a, atom: `${a.elem}${i + 1}`, resn: 'LIG', chain: '_', resi: 1, inscode: '', hetflag: true }));
+    const heavy = lig.filter((a) => !/^h$/i.test(a.elem));
+    const hit = new Set();
+    for (const a of receptor) if (a.hetflag && heavy.some((b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) < 2)) hit.add(Pro.resKey(a));
+    // Tanınmayan kalıntılar (küçük moleküllü reseptör) hetero grup sayılır
+    const rest = receptor.filter((a) => !hit.has(Pro.resKey(a))).map((a) => (a.hetflag || Pro.AMINO_ONE[Pro.resn(a)] || NUCLEIC.test(Pro.resn(a)) ? a : { ...a, hetflag: true }));
+    const c = pocketCluster([...rest, ...lig], { key: Pro.resKey(lig[0]), resn: 'LIG', chain: '_', resi: 1, atoms: heavy }, o);
+    if (!c.residues) throw new Error('Pozun çevresinde hesaba alınacak kalıntı yok');
+    return c;
+  }
+
+  /**
    * Ligand ve çevresindeki kalıntılardan hesaplanabilir küme. atoms: protein atomları (js/protein.js biçimi).
    * Kalıntılar bütün alınır; kopan peptit bağları ve eksik hidrojenler hidrojenle tamamlanır; Cα atomları yerinde tutulmak
    * üzere işaretlenir. Dönen: {atoms, high, frozen, charge, residues, notes} (numaralar 0'dan).
@@ -641,7 +673,7 @@
     const frozen = [];
     const push = (a, charge = 0) => m.atoms.push({ el: el(a), x: +a.x, y: +a.y, z: +a.z, charge }) - 1;
     // Ligand: bağlar ve bağ mertebeleri uzaklıklardan
-    const lig = perceiveBonds(Bd.fromAtoms(L.map((a) => ({ el: el(a), x: a.x, y: a.y, z: a.z }))));
+    const { model: lig, complete, charge: ligQ } = ligandModel(L.map((a) => ({ el: el(a), x: +a.x, y: +a.y, z: +a.z })));
     lig.atoms.forEach((a) => m.atoms.push(a));
     lig.bonds.forEach((b) => m.bonds.push({ ...b }));
     const nLig = lig.atoms.length;
@@ -709,11 +741,10 @@
       m.bonds.push({ a: i, b: m.atoms.length - 1, o: 1 });
     };
     for (const at of cs) { cap(at.N, 'C', 1.01); cap(at.C, 'N', 1.1); }
-    const done = Bd.addHydrogens(m);
+    const done = Bd.addHydrogens(m, m.atoms.map((_, i) => i).filter((i) => !complete || i >= nLig));
     relieve(done, before);
     const ligH = new Set();
     done.bonds.forEach((b) => { for (const [i, j] of [[b.a, b.b], [b.b, b.a]]) if (j >= before && i < nLig) ligH.add(j); });
-    const ligQ = lig.atoms.reduce((t, a) => t + (a.charge || 0), 0);
     if (ligH.size) notes.push(`Liganda ${ligH.size} hidrojen eklendi (yükü ${ligQ})`);
     if (done.atoms.slice(0, before).some((a) => METAL.has(a.el))) notes.push('Kümede metal var: yükü ve çokluğu siz girin');
     if (before === done.atoms.length) notes.push('Yapıda hidrojenler zaten vardı');
@@ -721,7 +752,7 @@
       atoms: done.atoms.map((a) => [a.el, a.x, a.y, a.z]),
       high: [...Array(nLig).keys(), ...ligH].sort((a, b) => a - b),
       frozen,
-      charge: Bd.netCharge(done),
+      charge: Bd.netCharge(done) - lig.atoms.reduce((t, a) => t + (a.charge || 0), 0) + ligQ,
       ligandCharge: ligQ,
       residues: groups.length,
       waters: water.length,
@@ -729,9 +760,11 @@
     };
   }
 
+  const clusterNote = (c) => `${c.atoms.length} atomlu küme hesaba alındı: ${c.residues} kalıntı${c.waters ? `, ${c.waters} su` : ''}, net yük ${c.charge}.${c.notes.length ? ` ${c.notes.join('. ')}.` : ''} Histidin protonlanmasını ve ligandın yükünü denetleyin.`;
+
   M3D.CalcLayers = {
     label, LOWS, LOW, EMBED, JOBS, COLOR, SETUP_KEYS, STRUCTURE_KEYS, defaults, on, bonds, layersOf, modelMol, levelExtras, solventOf, parsePoints, stepOptions, validate, validatePoints, estimate, sanitize, resetStructure,
-    fixTitle, setupFromLevel, inputRows, around, buildSetup, styles, extract, summaryRows, render, perceiveBonds, pocketCluster,
+    fixTitle, setupFromLevel, inputRows, around, buildSetup, styles, extract, summaryRows, render, perceiveBonds, pocketCluster, dockedCluster, clusterNote,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = M3D.CalcLayers;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -64,6 +64,19 @@ describe('Moleküler kenetlenme', { timeout: 300000 }, () => {
     }
   });
 
+  it('seçili poz katmanlı hesaba alınır: ligand yüksek katmanda', async () => {
+    const { win } = ctx;
+    await win.click('#dock-calc');
+    await win.waitForFunction(() => document.querySelector('.stage').dataset.view === 'calc');
+    const m = await win.evaluate(() => M3D.calcCtl.getModel());
+    assert.equal(m.layersOn, true);
+    assert.ok(m.layHigh.length > 0);
+    const mol = await win.evaluate(() => M3D.calcCtl.molecule());
+    assert.ok(mol.natoms > 12, String(mol.natoms));
+    assert.match(await win.locator('.calc-layer-sum').innerText(), /Yüksek: \d+ atom/);
+    await win.click('[data-view="dock"]');
+  });
+
   it('konsolda hata yok', async () => {
     assert.deepEqual(ctx.errors, [], ctx.errors.join('\n'));
   });

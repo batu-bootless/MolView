@@ -2037,6 +2037,8 @@
     "Yüksek katman, alt düzey (çıkarılır)": "High layer, lower level (subtracted)",
     "Yüksek katman, yüksek düzey": "High layer, high level",
     "Yük–yük etkileşimi (çıkarılır)": "Charge–charge interaction (subtracted)",
+    "Seçili pozu ve çevresindeki kalıntıları katmanlı hesap için Hesap ekranına alır": "Sends the selected pose and the surrounding residues to the Calculation view for a layered calculation",
+    "Pozun çevresinde hesaba alınacak kalıntı yok": "There are no residues around the pose to include in the calculation",
     "Hesaba al (katmanlı)": "Send to Calculation (layered)",
     "Ligandı ve çevresindeki kalıntıları, uçları hidrojenle kapatılmış bir küme olarak Hesap ekranına alır: ligand yüksek katman, çevre düşük katman": "Sends the ligand and surrounding residues to the Calculation view as a hydrogen-capped cluster: ligand in the high layer, surroundings in the low layer",
   };

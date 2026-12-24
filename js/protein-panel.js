@@ -355,7 +355,7 @@
       try {
         const c = M3D.CalcLayers.pocketCluster(S.atoms, lig, { cutoff: S.cutoff });
         api.toCalc(c, `${S.entry.meta.pdbId || 'yapi'} ${lig.resn} cebi`);
-        api.toast(`${c.atoms.length} atomlu küme hesaba alındı: ${c.residues} kalıntı${c.waters ? `, ${c.waters} su` : ''}, net yük ${c.charge}.${c.notes.length ? ` ${c.notes.join('. ')}.` : ''} Histidin protonlanmasını ve ligandın yükünü denetleyin.`);
+        api.toast(M3D.CalcLayers.clusterNote(c));
       } catch (err) {
         api.toast(String((err && err.message) || err), 'error');
       }

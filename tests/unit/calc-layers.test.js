@@ -169,3 +169,23 @@ test('protein cebi: ligandın bağ mertebeleri formülü verir; küme bütün, �
     assert.equal(errs(m, { atoms: c.atoms, charge: c.charge, mult: 1 }), '', id);
   }
 });
+
+test('ligandın hidrojenleri: tamsa olduğu gibi alınır ve yük hidrojen sayısından çıkar; kenetlenme pozu kristal ligandın yerini alır', () => {
+  const atoms = parsePDB(packRecord('pdb:1STP').data);
+  const lig = P.ligandInstances(atoms).find((l) => !l.ion);
+  const a = L.pocketCluster(atoms, lig, { cutoff: 4.5 });
+  // Hidrojenleri tamamlanmış ligand (nötr asit: bir hidrojen fazla) aynı yerde
+  const names = a.high.map((i) => a.atoms[i]);
+  const withH = names.map((x, i) => ({ atom: `${x[0]}${i}`, elem: x[0], x: x[1], y: x[2], z: x[3], resn: 'BTN', chain: 'A', resi: 300, inscode: '', hetflag: true }));
+  const rest = atoms.filter((x) => P.resKey(x) !== lig.key);
+  const b = L.pocketCluster([...rest, ...withH], { key: P.resKey(withH[0]), atoms: withH.filter((x) => x.elem !== 'H') }, { cutoff: 4.5 });
+  assert.equal(b.high.length, a.high.length);
+  assert.equal(b.ligandCharge, -1);
+  assert.equal(b.charge, a.charge);
+  assert.equal(b.atoms.length, a.atoms.length);
+  const pose = withH.filter((x) => x.elem !== 'H' || withH.some((o) => /[NO]/.test(o.elem) && Math.hypot(o.x - x.x, o.y - x.y, o.z - x.z) < 1.15)).map(({ elem, x, y, z }) => ({ elem, x: x + 0.2, y, z }));
+  assert.ok(pose.some((x) => x.elem === 'H') && pose.length < withH.length);
+  const d = L.dockedCluster(atoms, pose, { cutoff: 4.5 });
+  assert.equal(S.formula(d.high.map((i) => d.atoms[i][0])), 'C10H15N2O3S');
+  assert.equal(C.components(d.atoms).filter((x) => x.some((i) => d.high.includes(i))).length, 1);
+});

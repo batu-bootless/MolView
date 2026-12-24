@@ -2633,7 +2633,7 @@
       if (!activated) {
         activated = true;
         await refreshStatus();
-        refreshMolecule(false);
+        if (!mol) refreshMolecule(false); // ekran açılırken bir küme gönderilmiş olabilir
         await refreshList();
       } else {
         refreshStatus();

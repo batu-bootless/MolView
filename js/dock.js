@@ -228,11 +228,25 @@
         if (state.result.poses[state.selected]) drawPose(state.result.poses[state.selected]);
       }));
       if (els.exportBtn) els.exportBtn.disabled = false;
+      if (els.calcBtn) els.calcBtn.disabled = false;
     }
 
     function renderStatus() {
       if (els.recStatus) els.recStatus.textContent = state.receptor ? `${state.receptor.name} · ${state.receptor.atomCount} atom` : 'Seçilmedi';
       if (els.ligStatus) els.ligStatus.textContent = state.ligand ? state.ligand.name : 'Seçilmedi';
+    }
+
+    /** Seçili poz ve cebi, katmanlı hesap için Hesap ekranına alınır (js/calc-layers.js). */
+    function poseToCalc() {
+      const pose = state.result && state.result.poses[state.selected];
+      if (!pose || !recModel || !poseModel || !ctx.toCalc) return;
+      try {
+        const c = M3D.CalcLayers.dockedCluster(recModel.selectedAtoms({}), poseModel.selectedAtoms({}), { cutoff: 4.5 });
+        ctx.toCalc(c, `${state.receptor.name} · ${state.ligand.name} pozu ${state.selected + 1}`);
+        toast(M3D.CalcLayers.clusterNote(c));
+      } catch (err) {
+        toast(String((err && err.message) || err), 'error');
+      }
     }
 
     // ---- Dışa aktarma ----
@@ -288,7 +302,8 @@
     for (const k of ['cx', 'cy', 'cz', 'sx', 'sy', 'sz']) if (els[k]) els[k].addEventListener('input', updateBoxLive);
     if (els.exh) els.exh.addEventListener('change', (e) => { state.exhaustiveness = Number(e.target.value) || 8; });
 
-    return { activate, setReceptor, setLigandText, useOpenReceptor, useOpenLigand, run, exportPose, exportReport, _state: state };
+    if (els.calcBtn) els.calcBtn.addEventListener('click', poseToCalc);
+    return { activate, poseToCalc, setReceptor, setLigandText, useOpenReceptor, useOpenLigand, run, exportPose, exportReport, _state: state };
   }
 
   M3D.Dock = { create, pdbqtToPdb, adElement };
