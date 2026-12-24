@@ -2,13 +2,16 @@
 import numpy as np
 
 from .. import engines, progress
-from ..level import AB_INITIO, BASIS_SET, label, normalize
+from ..errors import QMError
+from ..level import AB_INITIO, BASIS_SET, ONIOM_TASKS, label, normalize
 from ..units import HARTREE_KCAL
 
 
 def prepare(ctx, step):
     """Adımın düzeyini doğrular; önceki adımla aynı düzeyse yoğunluk okunabilsin diye işaretler."""
     level = normalize(step.get('level'))
+    if level.get('oniom') and step.get('type') not in ONIOM_TASKS:
+        raise QMError('E_UNSUP', 'Bu iş türü katmanlı (ONIOM) hesapla yapılmaz', hint='Tek nokta, iyileştirme, frekans, tarama, geçiş durumu, yol ya da dinamik seçin')
     prev = getattr(ctx, 'prev_level', None)
     ctx.prev_level_same = bool(prev) and prev.get('method') == level.get('method') and \
         prev.get('basis') == level.get('basis') and prev.get('xc') == level.get('xc')

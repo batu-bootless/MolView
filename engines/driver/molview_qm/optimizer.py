@@ -55,22 +55,33 @@ class Trajectory:
         self.frames += 1
 
 
+class _Stop(Exception):
+    """run_internal(stop=…) iyileştirmeyi bıraktı."""
+
+
 def run_internal(engine, ctx, mol, conv='normal', maxcycles=200, constraints=None, transition=False,
-                 hessian=None, traj=None, irc=False, irc_direction='both', irc_step=None, out=None, emit=True, known=None):
+                 hessian=None, traj=None, irc=False, irc_direction='both', irc_step=None, out=None, emit=True, known=None,
+                 trust=None, stop=None, state=None, expand=None):
     """İç koordinatlı iyileştirici. Dönüş: (converged, son koordinatlar Å, döngü sayısı, enerjiler).
 
     hessian: None | 'first' | 'each' | (3N×3N dizi, Eh/Bohr²) — dizi verilirse dosyaya yazılıp okunur.
     irc=True: tepkime yolu (iki yön); out sözlüğüne 'path' (Å kareleri) ve 'path_E' (Eh) yazılır.
     emit=False: 'opt' olayları yayınlanmaz (tarama gibi üst görevler kendi olaylarını yayınlar).
     known: önceden hesaplanmış [(koordinat Å, enerji, gradyan)]; ilk adımlar olarak kaydedilir, aynı geometri yeniden
-    hesaplanmaz."""
+    hesaplanmaz. trust: (ilk, en büyük) güven yarıçapı, Å. stop(döngü rms gradyanları) True dönerse iyileştirme bırakılır.
+    state: aynı iyileştirmeyi sürdüren önceki çağrının sözlüğü (döngü sayısı ve kayıtlar oradan devam eder).
+    expand: iyileştirilen bölgenin koordinatlarından bütün molekülünkini veren işlev (olay ve kareler için)."""
     import geometric
     import geometric.molecule
     from geometric.errors import GeomOptNotConvergedError
 
     _patch_units()
     thr = CRITERIA[conv]
-    state = {'cycle': 0, 'e_prev': None, 'x_prev': None, 'energies': [], 'last_x': None}
+    fresh = state is None or not state
+    state = {} if state is None else state
+    if fresh:
+        state.update(cycle=0, e_prev=None, x_prev=None, energies=[], last_x=None)
+    rms = []
 
     def record(x, e, g):
         state['cycle'] += 1
@@ -81,15 +92,18 @@ def run_internal(engine, ctx, mol, conv='normal', maxcycles=200, constraints=Non
             'grms': met['grms'] < thr[1], 'gmax': met['gmax'] < thr[2],
             'drms': 'drms' in met and met['drms'] < thr[3], 'dmax': 'dmax' in met and met['dmax'] < thr[4],
         }
+        whole = expand(x) if expand else x
         if emit:
-            progress.emit('opt', cycle=state['cycle'], E=e, dE=de, converged=flags, xyz=x.round(6).tolist(), **met)
+            progress.emit('opt', cycle=state['cycle'], E=e, dE=de, converged=flags, xyz=whole.round(6).tolist(), **met)
         if traj:
-            traj.add(x, f"cycle {state['cycle']} E={e:.10f}")
+            traj.add(whole, f"cycle {state['cycle']} E={e:.10f}")
         state['e_prev'], state['x_prev'], state['last_x'] = e, x, x
         state['energies'].append(e)
+        state['last'] = (x, e, g)
+        rms.append(met['grms'])
 
     known = list(known or [])
-    for p in known:
+    for p in known if fresh else ():
         record(*p)
 
     class _Engine(geometric.engine.Engine):
@@ -102,6 +116,8 @@ def run_internal(engine, ctx, mol, conv='normal', maxcycles=200, constraints=Non
                     return {'energy': e, 'gradient': np.asarray(g).ravel()}
             e, g = engine.energy_gradient(x)
             record(x, e, g)
+            if stop and stop(rms):
+                raise _Stop
             return {'energy': e, 'gradient': np.asarray(g).ravel()}
 
     gm = geometric.molecule.Molecule()
@@ -121,6 +137,8 @@ def run_internal(engine, ctx, mol, conv='normal', maxcycles=200, constraints=Non
         kw.update(irc=True, irc_direction=irc_direction)
         if irc_step:
             kw['trust'] = float(irc_step)
+    if trust:
+        kw['trust'], kw['tmax'] = trust
     if constraints:
         cpath = os.path.join(tmp, 'constraints.txt')
         with open(cpath, 'w', encoding='utf-8') as f:
@@ -139,7 +157,7 @@ def run_internal(engine, ctx, mol, conv='normal', maxcycles=200, constraints=Non
         if out is not None:
             out['path'] = [np.asarray(xx, dtype=float) for xx in res.xyzs]
             out['path_E'] = [float(e) for e in getattr(res, 'qm_energies', [])]
-    except GeomOptNotConvergedError:
+    except (GeomOptNotConvergedError, _Stop):
         converged = False
         final = state['last_x']
     except QMError:
@@ -155,6 +173,29 @@ def run_internal(engine, ctx, mol, conv='normal', maxcycles=200, constraints=Non
     if final is None:
         raise QMError('E_OPT', 'İyileştirme hiçbir adım üretmedi')
     return converged, np.asarray(final), state['cycle'], state['energies']
+
+
+TS_TRUST = (0.05, 0.15)     # Å: ikinci türevler gerçek olduğundan geçiş durumu adımları varsayılandan (0,01–0,03) uzundur
+TS_ROUNDS = 8
+
+
+def run_ts(engine, ctx, mol, conv, maxcycles, hessian, renew, constraints=None, traj=None):
+    """Geçiş durumu araması. Güncellenen Hessian bozulup arama yerinde saymaya başlarsa (son 4 döngüde rms gradyan
+    öncekilerin en iyisinin %70'ine inmediyse) ikinci türevler o geometride yeniden hesaplanır: renew(koordinat) → Hessian."""
+    def stalled(rms):
+        return len(rms) >= 7 and min(rms[-4:]) > 0.7 * min(rms[:-4])
+    state, x, known = {}, np.asarray(mol.coords, dtype=float), None
+    for k in range(TS_ROUNDS):
+        left = maxcycles - state.get('cycle', 0)
+        ok, x, n, en = run_internal(engine, ctx, mol.with_coords(x.tolist()), conv, left, constraints, True, hessian, traj, known=known,
+                                    trust=TS_TRUST, stop=stalled if k < TS_ROUNDS - 1 else None, state=state)
+        if ok or n >= maxcycles or 'last' not in state:
+            break
+        xk, e, g = state['last']
+        known = [(xk, e, g)]
+        x = xk
+        hessian = renew(x)
+    return ok, x, n, en
 
 
 START_ATOMS = (4, 200)      # GFN2'den başlangıç alınan molekül boyutu

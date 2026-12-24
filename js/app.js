@@ -101,6 +101,7 @@
     viewer,
     toast: (m, k) => toast(m, k),
     save: (name, text, ext, filterName) => saveOutput({ name, text, ext, filterName }),
+    toCalc: M3D.CalcUI ? (cluster, title) => { setView('calc'); return M3D.calcCtl.openCluster(cluster, title); } : null,
   });
   if (M3D.BuilderUI) {
     M3D.BuilderUI.init({

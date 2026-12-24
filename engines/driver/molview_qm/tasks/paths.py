@@ -205,9 +205,14 @@ def transition_state(ctx, step, mol):
             progress.emit('warn', **w)
         else:
             w = None
-        hess_arg = 'each' if hmode == 'each' else h0
-        converged, final, cycles, energies = optimizer.run_internal(
-            eng, ctx, mol, conv, maxcycles, constraints=C.to_text(fixed), transition=True, hessian=hess_arg, traj=traj)
+        if hmode == 'each':
+            converged, final, cycles, energies = optimizer.run_internal(
+                eng, ctx, mol, conv, maxcycles, constraints=C.to_text(fixed), transition=True, hessian='each', traj=traj)
+        else:
+            def renew(x):
+                progress.emit('status', msg='Hessian matrisi son geometride yenileniyor')
+                return _hessian(eng, mol.with_coords(np.asarray(x).tolist()), opts.get('hessian') or 'auto')
+            converged, final, cycles, energies = optimizer.run_ts(eng, ctx, mol, conv, maxcycles, h0, renew, constraints=C.to_text(fixed), traj=traj)
         mol = mol.with_coords(np.asarray(final).tolist())
         eng.energy_gradient(mol.coords, need_grad=False)
         res = {'converged': bool(converged), 'cycles': int(cycles), 'optimizer': 'internal', 'transition': True,

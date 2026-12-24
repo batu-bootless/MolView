@@ -181,6 +181,47 @@ def open_for(engine, count, per_item_s, heavy=False):
         return None
 
 
+def fan(ctx, mol, level, cmds, local, on_done=None, heavy=False, big=100):
+    """Bağımsız alt hesaplar (konformer iyileştirme, frekans, spektrum). Dönen: komut başına sonuç sözlüğü ya da QMError.
+
+    local(k): aynı hesabın bu süreçte yapılışı. big temel fonksiyondan küçük işlerde ilk hesap ölçü alınır:
+    kalanı kısa sürecekse havuz kurulmaz."""
+    from .level import BASIS_SET
+    out = [None] * len(cmds)
+
+    def one(k):
+        try:
+            out[k] = local(k)
+        except QMError as e:
+            out[k] = e
+        if on_done:
+            on_done(k, out[k])
+    first = 0
+    if len(cmds) > 1 and not (level['method'] in BASIS_SET and basis_size(mol, level) >= big):
+        t = time.time()
+        one(0)
+        first = 1 if (len(cmds) - 1) * (time.time() - t) >= MIN_GAIN_S else len(cmds)
+    n = size(ctx, mol, level, len(cmds) - first, heavy) if len(cmds) - first > 1 else 1
+    if n > 1:
+        def done(k, r):
+            out[first + k] = r
+            if on_done:
+                on_done(first + k, r)
+        pool = None
+        try:
+            pool = Pool(ctx, n)
+            pool.map(cmds[first:], done)
+        except Broken:
+            pass
+        finally:
+            if pool is not None:
+                pool.close()
+    for k in range(len(cmds)):
+        if out[k] is None:
+            one(k)
+    return out
+
+
 def gradients(engine, points, dipole=False, on_done=None):
     """[(E, gradyan, dipol ya da None)] — ilk nokta ölçü alınır, kalanı kazançlıysa havuza dağıtılır."""
     out = [None] * len(points)

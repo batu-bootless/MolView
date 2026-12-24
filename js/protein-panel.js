@@ -280,6 +280,7 @@
       <div class="pa-actions">
         <button type="button" class="btn ghost small" data-pocket-show>3B'de göster</button>
         <button type="button" class="btn ghost small" data-pocket-csv${rows.length ? '' : ' disabled'}>CSV indir</button>
+        ${api.toCalc ? `<button type="button" class="btn ghost small" data-pocket-calc title="Ligandı ve çevresindeki kalıntıları, uçları hidrojenle kapatılmış bir küme olarak Hesap ekranına alır: ligand yüksek katman, çevre düşük katman"${rows.length && !lig.ion ? '' : ' disabled'}>Hesaba al (katmanlı)</button>` : ''}
       </div>
       <p class="pa-note">${rows.length} kalıntı${Object.keys(counts).length ? ' · ' + Object.entries(counts).map(([k, n]) => `${esc(k)} ${n}`).join(' · ') : ''}</p>
       ${rows.length
@@ -347,6 +348,17 @@
       const atoms = [...pocketLigand().atoms];
       for (const r of S.pocketRows) atoms.push(...r.atoms);
       api.viewer.focusAtoms(atoms);
+      return;
+    }
+    if (t.closest('[data-pocket-calc]')) {
+      const lig = pocketLigand();
+      try {
+        const c = M3D.CalcLayers.pocketCluster(S.atoms, lig, { cutoff: S.cutoff });
+        api.toCalc(c, `${S.entry.meta.pdbId || 'yapi'} ${lig.resn} cebi`);
+        api.toast(`${c.atoms.length} atomlu küme hesaba alındı: ${c.residues} kalıntı${c.waters ? `, ${c.waters} su` : ''}, net yük ${c.charge}.${c.notes.length ? ` ${c.notes.join('. ')}.` : ''} Histidin protonlanmasını ve ligandın yükünü denetleyin.`);
+      } catch (err) {
+        api.toast(String((err && err.message) || err), 'error');
+      }
       return;
     }
     if (t.closest('[data-pocket-csv]')) {

@@ -74,7 +74,8 @@ class CorrelatedEngine(PySCFEngine):
             if self.method in ('mp2', 'ri-mp2', 'scs-mp2'):
                 e = self._mp2(mf, nfc, info)
             else:
-                e = self._ccsd(mf, nfc, info)
+                e = None if need_grad else self._fast_ccsd(mf, nfc, info)
+                e = self._ccsd(mf, nfc, info, need_grad or bool(self.options.get('keep_integrals'))) if e is None else e
         except MemoryError as ex:
             raise QMError('E_MEM', detail=ex) from ex
         info['E_corr_Eh'] = float(e)
@@ -98,6 +99,8 @@ class CorrelatedEngine(PySCFEngine):
                           hint='Geometriyi gaz fazında ya da DFT ile iyileştirin; çözücüde tek nokta hesaplayın')
         if self.field is not None:
             raise QMError('E_UNSUP', f'{lab} gradyanı dış elektrik alanında sunulmuyor')
+        if self.points is not None:
+            raise QMError('E_UNSUP', f'{lab} gradyanı dış nokta yüklerle sunulmuyor')
         if self.level['scf']['smearing'] > 0:
             raise QMError('E_UNSUP', f'{lab} Fermi bulanıklaştırmasıyla kullanılamaz', hint='Bulanıklaştırmayı kapatın')
 
@@ -142,7 +145,52 @@ class CorrelatedEngine(PySCFEngine):
         o.max_memory = self.ctx.mem_mb
         return o
 
-    def _ccsd(self, mf, nfc, info):
+    def _fast_ccsd(self, mf, nfc, info):
+        """Kapalı kabuk enerjisi kendi çekirdeğimizle (fast.cc); kapsam dışıysa None.
+
+        Referans enerjisi ve orbitaller tam integrallidir; yalnız korelasyon integralleri uydurulur. Genlikler sonradan
+        gerekiyorsa (EOM, yoğunluk) kitaplığın yolu kullanılır."""
+        from pyscf import df
+
+        from ..fast import cc as fcc
+        nmo = mf.mo_coeff.shape[-1]
+        o = self.options
+        if (self.level.get('exact') or self.ref == 'u' or np.ndim(mf.mo_occ) != 1 or self.level['scf']['smearing'] > 0 or o.get('keep_integrals') or o.get('corr_density')
+                or self.level.get('rel') not in (None, '', 'none') or nmo - nfc < fcc.MIN_ACTIVE or (nfc == 0 and max(self.mol.numbers) > 2)):
+            return None
+        aux = fcc.auxiliary(self.level['basis'], self.mol.symbols)
+        if aux is None:
+            return None
+        pmol, nocc = mf.mol, mf.mol.nelectron // 2
+        with_df = df.DF(pmol, {**aux[0], **{'GHOST-' + s: b for s, b in aux[0].items()}})
+        with_df.max_memory, with_df.verbose = 0.5 * self.ctx.mem_mb, 0
+        nv = nmo - nocc
+        if 8e-6 * pmol.nao_nr() ** 2 * 3 * pmol.nao_nr() > 0.5 * self.ctx.mem_mb or 4e-6 * (nocc * nv) ** 2 * 14 > 0.5 * self.ctx.mem_mb:
+            return None
+        progress.emit('status', msg='CCSD genlikleri hesaplanıyor')
+        ints = fcc.Integrals(with_df, mf.mo_coeff[:, nfc:], mf.mo_energy[nfc:], nocc - nfc)
+        with_df.reset()
+        tight = self.level['scf']['conv'] in ('tight', 'verytight')
+        o = fcc.RCCSD(ints, self.ctx.mem_mb, 1e-7, 5e-6 if tight else 1e-5,
+                      callback=lambda k, e: progress.emit('status', msg=f'CCSD yinelemesi {k}: E_kor = {e:.6f} Eh'))
+        e = o.kernel()
+        if not o.converged:
+            return None
+        info.update(E_mp2_corr_Eh=float(o.emp2), E_ccsd_corr_Eh=float(e), integrals='df', auxbasis=aux[1])
+        info['T1'], info['D1'] = _t1_diagnostics(o)
+        if self.method == 'ccsd(t)':
+            last = [0.0]
+
+            def step(x):
+                if x - last[0] >= 0.1:
+                    last[0] = x
+                    progress.emit('status', msg=f'Üçlü uyarılma düzeltmesi (T): %{100 * x:.0f}')
+            progress.emit('status', msg='Üçlü uyarılma düzeltmesi (T) hesaplanıyor')
+            info['E_t_Eh'] = fcc.triples(ints, o.t1, o.t2, self.ctx.mem_mb, step)
+            e += info['E_t_Eh']
+        return e
+
+    def _ccsd(self, mf, nfc, info, need_amplitudes=True):
         from pyscf import cc
         if self.level['scf']['smearing'] > 0:
             raise QMError('E_UNSUP', 'Korelasyonlu yöntemler Fermi bulanıklaştırmasıyla kullanılamaz', hint='Bulanıklaştırmayı kapatın')
@@ -152,8 +200,8 @@ class CorrelatedEngine(PySCFEngine):
         o.stdout = sys.stderr
         o.max_memory = self.ctx.mem_mb
         tight = self.level['scf']['conv'] in ('tight', 'verytight')
-        o.conv_tol = 1e-9 if tight else 1e-8
-        o.conv_tol_normt = 1e-7 if tight else 1e-6
+        o.conv_tol = 1e-9 if tight else 1e-8                    # enerji 1e-7 Eh'ye çok önce iner; yoğunluk ve gradyan genlik ister
+        o.conv_tol_normt = 1e-7 if tight else 1e-6 if need_amplitudes else 1e-5
         o.max_cycle = 100
 
         def cb(env):

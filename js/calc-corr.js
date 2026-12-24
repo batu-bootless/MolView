@@ -28,6 +28,7 @@
 
   const MAX_ACTIVE = 16;
   const NBF_LIMIT = { mp2: 1000, 'ri-mp2': 1000, 'scs-mp2': 1000, ccsd: 300, 'ccsd(t)': 300 };
+  const NBF_LIMIT_FIT = 450; // uydurmalı bağlı küme (fittedCC)
   const EOM_LIMIT = 250;
   const JOBS = ['casscf', 'ipea', 'bsse', 'composite', 'bs'];
   const NO_PROPS = ['casscf', 'ipea', 'bsse']; // ek özellik listesi almayan adımlar
@@ -320,11 +321,28 @@
   /* ---------- Sürücü seçenekleri ---------- */
 
   /** Yöntem düzeyine eklenen alanlar: donmuş çekirdek, göreli Hamiltonyen, kullanıcı temel seti. */
+  /** Bağlı küme enerjisi uydurmalı integrallerle, hızlı yoldan mı (sürücüde corr_eng._fast_ccsd ile aynı koşullar). */
+  function fittedCC(m, basis = m.basis) {
+    return /^ccsd/.test(String(m.method)) && !(Number(m.mult) > 1) && m.ref !== 'u' && m.df !== false && m.rel !== 'x2c' && m.corrFc !== 'none' && m.jobType !== 'ipea'
+      && !GRAD_JOBS.includes(m.jobType) && !/^(aug-)?cc-p(vqz|v\(q|wcv)/.test(String(basis).toLowerCase());
+  }
+
+  /** Donmuş çekirdek dışında kalan elektron çifti sayısı; molekül yoksa null. */
+  function activePairs(m, mol) {
+    const atoms = (mol && mol.atoms) || [];
+    if (!atoms.length) return null;
+    const core = (z) => (z <= 2 ? 0 : z <= 10 ? 1 : z <= 18 ? 5 : z <= 36 ? 9 : z <= 54 ? 18 : 27);
+    const ne = elCount(atoms, atoms.map((_, i) => i)) - (Number(m.charge) || 0);
+    const fc = m.corrFc === 'none' ? 0 : m.corrFc === 'custom' ? Number(m.corrFcN) || 0 : atoms.reduce((t, a) => t + core(D().Z[a[0]] || 0), 0);
+    return Math.max(1, ne / 2 - fc);
+  }
+
   function levelExtras(model) {
     const m = full(model);
     const lv = {};
     if (isCorr(m.method) || m.jobType === 'ipea') lv.fc = m.corrFc === 'none' ? 0 : m.corrFc === 'custom' ? Math.max(0, Math.round(Number(m.corrFcN) || 0)) : 'auto';
     if (m.rel === 'x2c') lv.rel = 'x2c';
+    if (/^ccsd/.test(String(m.method)) && m.df === false) lv.exact = true; // korelasyon integralleri de uydurulmaz
     if (String(m.basisText || '').trim()) lv.basis_text = String(m.basisText);
     return lv;
   }
@@ -410,9 +428,9 @@
       if (m.ref === 'ro') err('E_UNSUP', `${lab} kısıtlı açık kabuk (RO) referansla hesaplanmaz`, { ref: 'u' });
       if (m.scf && Number(m.scf.smearing) > 0) err('E_UNSUP', 'Korelasyonlu yöntemler Fermi bulanıklaştırmasıyla kullanılamaz', { scf: { ...m.scf, smearing: 0 } });
       if (String(m.field || '').trim()) warn('W_FIELD', 'Dış elektrik alanı korelasyonlu yöntemlerde uygulanmaz');
-      const lim = NBF_LIMIT[m.method];
+      const lim = fittedCC(m) ? NBF_LIMIT_FIT : NBF_LIMIT[m.method];
       if (nbf != null && nbf > lim) err('E_UNSUP', `${lab} en çok ${lim} temel fonksiyonla hesaplanır (bu molekülde ${nbf}); daha küçük bir temel set ya da ${m.method.startsWith('ccsd') ? 'RI-MP2' : 'DFT'} seçin`, { method: m.method.startsWith('ccsd') ? 'ri-mp2' : 'dft' });
-      else if (nbf != null && m.method.startsWith('ccsd') && nbf > 200) warn('W_SIZE', `${lab} ${nbf} temel fonksiyonla saatler sürebilir ve çok bellek kullanabilir`);
+      else if (nbf != null && m.method.startsWith('ccsd') && corrSeconds(m.method, nbf, { open: Number(m.mult) > 1, pairs: activePairs(m, mol), fitted: fittedCC(m) }) > 3600) warn('W_SIZE', `${lab} ${nbf} temel fonksiyonla saatler sürebilir ve çok bellek kullanabilir`);
       if (m.corrFc === 'custom' && !intIn(m.corrFcN, 0, 200)) err('E_INPUT', 'Donmuş orbital sayısı 0–200 aralığında tam sayı olmalı');
       if (m.corrFc === 'none' && !/cv/.test(String(m.basis)) && syms.some((s) => d.Z[s] > 2)) warn('W_CORE', 'Çekirdek elektronlarının korelasyonu için cc-pwCVDZ ya da cc-pwCVTZ gibi bir temel set gerekir');
       if (/^(sto-3g|3-21g)$/.test(String(m.basis))) warn('W_BASIS', 'Korelasyon enerjisi bu temel sette çok eksik kalır; en az cc-pVDZ ya da def2-SVP, tercihen üçlü değerlik önerilir');
@@ -458,8 +476,9 @@
       const steps = compositeBasis(m, syms);
       const miss = [...new Set(steps.flatMap((s) => s.missing))];
       if (miss.length) err('E_BASIS', `Korelasyon tutarlı temel setler şu elementleri içermiyor: ${miss.join(', ')}`);
-      const cc = steps.find((s) => s.method === 'ccsd(t)' && s.nbf > NBF_LIMIT['ccsd(t)']);
-      if (cc) err('E_UNSUP', `Bu tarifte CCSD(T) adımı ${cc.nbf} temel fonksiyon ister (en çok ${NBF_LIMIT['ccsd(t)']}); MP2 tabanlı tarifi seçin`, m.cbsScheme !== 'mp2-d' ? { cbsScheme: 'mp2-d' } : null);
+      const ccLim = (s) => (fittedCC({ ...m, method: s.method }, s.basis) ? NBF_LIMIT_FIT : NBF_LIMIT['ccsd(t)']);
+      const cc = steps.find((s) => s.method === 'ccsd(t)' && s.nbf > ccLim(s));
+      if (cc) err('E_UNSUP', `Bu tarifte CCSD(T) adımı ${cc.nbf} temel fonksiyon ister (en çok ${ccLim(cc)}); MP2 tabanlı tarifi seçin`, m.cbsScheme !== 'mp2-d' ? { cbsScheme: 'mp2-d' } : null);
       const mp = steps.find((s) => s.method !== 'ccsd(t)' && s.nbf > NBF_LIMIT.mp2);
       if (mp) err('E_UNSUP', `Bu tarif ${mp.nbf} temel fonksiyonlu bir adım gerektirir (en çok ${NBF_LIMIT.mp2})`);
       if (m.cbsAtoms !== false && (Number(m.charge) || 0) !== 0) warn('W_CBS_ATOM', 'Oluşum entalpisi yalnız yüksüz moleküllerde verilir');
@@ -539,7 +558,9 @@
 
   /* ---------- Maliyet ----------
    * Ölçümler (2026-12-23, 4 iş parçacığı; etilen, HF kısmı hariç, özellikler için korelasyonlu yoğunluk dahil):
-   * cc-pVTZ (116 temel fonksiyon) MP2 0,6 · RI-MP2 0,7 · CCSD 4,5 · CCSD(T) 6 sn; RI-MP2/cc-pVQZ (230) 3 sn. */
+   * cc-pVTZ (116 temel fonksiyon) MP2 0,6 · RI-MP2 0,7 · CCSD 4,5 · CCSD(T) 6 sn; RI-MP2/cc-pVQZ (230) 3 sn.
+   * Uydurmalı bağlı küme, cc-pVTZ (2026-12-24): etanol (10 çift, 161 boş orbital) CCSD 13 · (T) 14 sn;
+   * malonaldehit (14, 187) CCSD 31 · (T) 63 sn. */
   const COST = {
     mp2: { t0: 0.6, n0: 114, p: 4.2, grad: 5 },
     'ri-mp2': { t0: 0.6, n0: 114, p: 3.2, grad: 5 },
@@ -548,9 +569,15 @@
     'ccsd(t)': { t0: 6.5, n0: 114, p: 5.8, grad: 5 },
   };
   /** Korelasyon kısmının süresi (sn). */
-  function corrSeconds(method, nbf, { threads = 4, open = false } = {}) {
+  function corrSeconds(method, nbf, { threads = 4, open = false, pairs = null, fitted = false } = {}) {
     const c = COST[method];
     if (!c || !nbf) return 0;
+    if (fitted && pairs) {
+      const nv = Math.max(1, nbf - pairs);
+      const cc = 1.5 + 13 * Math.pow((pairs * pairs * Math.pow(nv, 4)) / 6.7e10, 0.7);
+      const t = method === 'ccsd(t)' ? (14 * (pairs * (pairs + 1) * (pairs + 2) * Math.pow(nv, 3) * (nv + pairs))) / 9.4e11 : 0;
+      return (cc + t) * Math.pow(4 / threads, 0.9);
+    }
     return c.t0 * Math.pow(nbf / c.n0, c.p) * Math.pow(4 / threads, 0.8) * (open ? 2.5 : 1);
   }
 
@@ -579,7 +606,7 @@
       let t = (m.cbsOpt !== false ? cyc * grad : 0) + hess;
       for (const s of compositeBasis(m, syms)) {
         if (s.nbf == null) continue;
-        const one = hf(s.nbf) + corrSeconds(s.method, s.nbf, { threads, open });
+        const one = hf(s.nbf) + corrSeconds(s.method, s.nbf, { threads, open, pairs: activePairs(m, mol), fitted: fittedCC({ ...m, method: s.method }, s.basis) });
         t += one * (m.cbsAtoms !== false ? 1.3 : 1);
       }
       return t;
@@ -1040,6 +1067,7 @@
       ['Toplam enerji', `${f(d.E_ref_Eh + d.E_corr_Eh, 8)} Eₕ`],
       ['İlişkilendirilen elektron', `${d.nel}${d.frozen ? ` (${d.frozen} iç kabuk orbitali donmuş)` : ' (bütün elektronlar)'}`],
       ['Orbital sayısı', String(d.nmo)],
+      d.integrals === 'df' ? ['Korelasyon integralleri', `Yoğunluk uydurmalı (${d.auxbasis})`] : null,
     ]));
     if (Number.isFinite(d.T1)) {
       const lim = d.reference === 'UHF' ? 0.03 : 0.02;
@@ -1232,7 +1260,7 @@
 
   M3D.CalcCorr = {
     JOBS, NO_PROPS, NO_FIELD, MAX_ACTIVE, NBF_LIMIT, EOM_LIMIT, CAS_SELECT, SCHEMES, SCHEME, TAB_LABEL, COST,
-    defaults, SETUP_KEYS, STRUCTURE_KEYS, isCorr, usesBasis, hasGradient, levelExtras, stepOptions, validate, cost, corrSeconds, memMB, sanitize, resetStructure, fixTitle, inputRows,
+    defaults, SETUP_KEYS, STRUCTURE_KEYS, isCorr, fittedCC, activePairs, usesBasis, hasGradient, levelExtras, stepOptions, validate, cost, corrSeconds, memMB, sanitize, resetStructure, fixTitle, inputRows,
     parseBasisText, basisInfo, components, rangeText, fragmentsOf, parseOrbitals, parseLabels, parseWeights, determinants, spinStates, activeSize, compositeBasis, formulaOf,
     buildSetup, extract, summaryLine, summaryRows, occupationSVG, stateOccupations, strongly, photoelectron, render,
   };

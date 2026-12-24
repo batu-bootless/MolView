@@ -17,6 +17,7 @@
 
   const MG = () => M3D.CalcMagnetic || (typeof require === 'function' ? require('./calc-magnetic.js') : null);
   const CR = () => M3D.CalcCorr || (typeof require === 'function' ? require('./calc-corr.js') : null);
+  const LY = () => M3D.CalcLayers || (typeof require === 'function' ? require('./calc-layers.js') : null);
   const CF = () => M3D.CalcConformers || (typeof require === 'function' ? require('./calc-conformers.js') : null);
 
   const STATUS = {
@@ -194,6 +195,7 @@
     const pz = [...((rec.result && rec.result.steps) || [])].reverse().find((x) => x && x.polarizability && x.polarizability.alpha);
     if (pz) out.push({ key: 'alpha', label: 'Ortalama kutuplanabilirlik ⟨α⟩', value: pz.polarizability.alpha.iso_au, unit: 'au', kind: 'plain', digits: 3, detail: `${fmtS(pz.polarizability.alpha.iso_ang3, 4)} Å³` });
     if (CR()) out.push(...CR().summaryRows(rec));
+    if (LY()) out.push(...LY().summaryRows(rec));
     const fq = freqStep(rec.result);
     if (fq && fq.ok !== false && Array.isArray(fq.freqs_cm)) {
       const th = fq.thermo || null;
@@ -374,6 +376,7 @@
       { key: 'surf', label: 'Yüzeyler' },
       { key: 'charges', label: 'Yükler ve bağlar' },
       { key: 'elec', label: 'Elektrik' },
+      { key: 'layers', label: 'Katmanlar' },
       { key: 'corr', label: 'Korelasyon' },
       { key: 'path', label: 'Yol' },
       { key: 'td', label: 'Uyarılmış durumlar' },
@@ -420,6 +423,7 @@
       if (t.key === 'mag') return !!magData();
       if (t.key === 'conf') return !!confData();
       if (t.key === 'corr') return !!corrData();
+      if (t.key === 'layers') return !!(rec && LY() && LY().extract(rec));
       return true;
     }
 
@@ -914,6 +918,7 @@
       else if (tab === 'td') body.append(renderTdTab());
       else if (tab === 'mag') body.append(renderMagTab());
       else if (tab === 'conf') body.append(renderConfTab());
+      else if (tab === 'layers') { const box = h('div', { class: 'calc-td-tab calc-mag-tab calc-layers-tab' }); LY().render(box, { h }, LY().extract(rec)); body.append(box); }
       else if (tab === 'corr') body.append(renderCorrTab());
       else if (tab === 'vib') body.append(renderVibTab());
       else if (tab === 'thermo') body.append(renderThermoTab());

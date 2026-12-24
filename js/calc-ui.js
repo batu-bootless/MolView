@@ -19,6 +19,7 @@
   const MG = () => M3D.CalcMagnetic;
   const CF = () => M3D.CalcConformers;
   const CR = () => M3D.CalcCorr;
+  const LY = () => M3D.CalcLayers;
   const VIB_FRAMES = 24; // titreşim animasyonunda bir dönemdeki kare
 
   const LS_SETUP = 'molview.calc.setup';
@@ -223,6 +224,11 @@
       h, opt, model: () => model, mol: () => mol, changed: () => changed(), selection: () => picked.slice(), toast: (m, k) => toast(m, k),
       modal: (cls, title) => modalShell(cls, title),
     });
+    // Katmanlı hesap (ONIOM) ve dış nokta yükler
+    const layUI = LY().buildSetup({
+      h, opt, model: () => model, mol: () => mol, changed: () => changed(), selection: () => picked.slice(), toast: (m, k) => toast(m, k),
+      repaint: () => { if (v && drawnAtoms && !currentId) { v.setStyle({}, STYLE); scene.afterDraw(); paintPicks(); v.render(); } },
+    });
 
     const msgs = h('div', { class: 'calc-msgs', role: 'status', 'aria-live': 'polite' });
     const estLine = h('p', { class: 'calc-est', id: 'calc-est' });
@@ -263,7 +269,8 @@
       field('Temel set', basisSel, { wide: true, show: 'basis' }),
       ...corrUI.basisEls,
       ...corrUI.levelEls,
-      field('Çözücü modeli', solvModelSel, { wide: true, title: 'Örtük çözücü: molekül sürekli bir dielektrik ortamda hesaplanır' }),
+      layUI.el,
+      field('Çözücü modeli', solvModelSel, { wide: true, show: 'solv', title: 'Örtük çözücü: molekül sürekli bir dielektrik ortamda hesaplanır' }),
       solvDesc,
       h('div', { class: 'calc-field wide', 'data-show': 'solv-list' }, solvSearch),
       field('Çözücü', solvSel, { wide: true, show: 'solv-list' }),
@@ -283,6 +290,7 @@
       ...magUI.els,
       ...confUI.els,
       ...corrUI.jobEls,
+      layUI.ptEl,
       propBox,
       adv,
       msgs,
@@ -410,10 +418,11 @@
       const sv = model.solvent || { model: 'none' };
       const sm = D().SOLVENT_MODEL[sv.model] || {};
       const hint = fq ? D().freqScaleFor(model) : null;
+      const lay = LY().on(model);
       const show = {
-        ab, basis, props: ab && !CR().NO_PROPS.includes(model.jobType), dft: model.method === 'dft', tb: fam === 'tb', opt: S().hasOpt(model.jobType) || (model.jobType === 'casscf' && model.casOpt) || (model.jobType === 'bsse' && (model.bsseOpt || model.bsseRelax)) || (model.jobType === 'composite' && model.cbsOpt !== false) || ['ts', 'neb'].includes(model.jobType) || (model.jobType === 'scan' && model.scanMode !== 'rigid') || (model.jobType === 'td' && ['opt', 'meci'].includes(model.tdTarget)), sp: model.jobType === 'sp', 'xc-custom': custom,
+        solv: !lay, ab, basis, props: ab && !CR().NO_PROPS.includes(model.jobType), dft: model.method === 'dft', tb: fam === 'tb', opt: S().hasOpt(model.jobType) || (model.jobType === 'casscf' && model.casOpt) || (model.jobType === 'bsse' && (model.bsseOpt || model.bsseRelax)) || (model.jobType === 'composite' && model.cbsOpt !== false) || ['ts', 'neb'].includes(model.jobType) || (model.jobType === 'scan' && model.scanMode !== 'rigid') || (model.jobType === 'td' && ['opt', 'meci'].includes(model.tdTarget)), sp: model.jobType === 'sp', 'xc-custom': custom,
         freq: fq, 'freq-step': fqStep, 'freq-ab': fqStep && ab, qrrho: fq && !!model.qrrho,
-        'solv-list': !!sm.list, 'solv-eps': !!sm.customEps && sv.eps != null,
+        'solv-list': !lay && !!sm.list, 'solv-eps': !lay && !!sm.customEps && sv.eps != null,
         'fscale-hint': !!hint && (Number(model.freqScale) !== hint.freq || Number(model.zpeScale ?? model.freqScale) !== hint.zpe),
         polar: model.jobType === 'polar', stable: model.jobType === 'stable', td: model.jobType === 'td', nmr: model.jobType === 'nmr', epr: model.jobType === 'epr', conformers: model.jobType === 'conformers', cubes: ab && !!model.cubes,
         'esp-props': ab && Array.isArray(model.props) && model.props.some((k) => k === 'mk' || k === 'chelpg' || k === 'resp'),
@@ -451,7 +460,7 @@
       }
       if (doc.activeElement !== solvEps) solvEps.value = sv.eps != null ? String(sv.eps) : '';
       solvDesc.textContent = sm.desc || '';
-      solvDesc.hidden = !sm.desc;
+      solvDesc.hidden = lay || !sm.desc;
       const setNum = (el, val) => { if (doc.activeElement !== el) el.value = val == null || val === '' ? '' : String(val); };
       setNum(tempIn, model.temperature);
       setNum(presIn, model.pressure);
@@ -481,6 +490,7 @@
       magUI.sync();
       confUI.sync();
       corrUI.sync();
+      layUI.sync();
       if (hint) {
         fscaleHint.textContent = `Önerilen ölçek: ${U().fmt(hint.freq, 4)} (ZPE ${U().fmt(hint.zpe, 4)})`;
         fscaleHint.title = `${hint.label || ''} için ${hint.ref}`.trim();
@@ -571,7 +581,7 @@
       if (!keepTemplate) { tplSel.value = ''; tplDel.hidden = true; }
       pendingDup = null;
       clearTimeout(saveTimer);
-      saveTimer = setTimeout(() => LS.set(LS_SETUP, S().pickSetup(model)), 300);
+      saveTimer = setTimeout(() => LS.set(LS_SETUP, { ...S().pickSetup(model), points: '' }), 300);
       sync();
     }
 
@@ -587,7 +597,7 @@
         if (readField(e.target)) {
           pendingDup = null;
           clearTimeout(saveTimer);
-          saveTimer = setTimeout(() => LS.set(LS_SETUP, S().pickSetup(model)), 300);
+          saveTimer = setTimeout(() => LS.set(LS_SETUP, { ...S().pickSetup(model), points: '' }), 300);
           if (e.target === xcCustom) fillDisp();
           check();
         }
@@ -662,6 +672,8 @@
         const row = val.name && M3D.SOLVENTS ? M3D.SOLVENTS.byKey[val.name] : null;
         return `Çözücüyü ${m ? m.label : val.model}${row ? ` · ${row.tr}` : ''} yap`;
       }
+      const lf = LY().fixTitle(k, val);
+      if (lf) return lf;
       const cf = CR().fixTitle(k, val);
       if (cf) return cf;
       if (k === 'raman') return val ? 'Raman hesabını aç' : 'Raman hesabını kapat';
@@ -723,7 +735,7 @@
       model.charge = mol.charge;
       model.mult = mol.mult;
       // Başka bir molekülün parçaları, aktif orbitalleri ve spin atomları yeni moleküle taşınmaz
-      if (before !== mol.atoms.map((a) => a[0]).join()) CR().resetStructure(model);
+      if (before !== mol.atoms.map((a) => a[0]).join()) { CR().resetStructure(model); LY().resetStructure(model); }
       renderMol();
       fillBasis();
       sync();
@@ -982,6 +994,9 @@
       for (const l of pickLabels) v.removeLabel(l);
       pickLabels = [];
       if (!drawnAtoms || !mol || drawnAtoms.length !== mol.atoms.length) return;
+      // Kurulumdaki molekülde katmanlar: yüksek top–çubuk, orta çubuk, düşük tel
+      const lay = currentId ? null : LY().styles(model, mol);
+      if (lay) for (const g of lay) v.setStyle({ index: g.atoms }, g.style);
       picked = picked.filter((i) => i < drawnAtoms.length);
       picked.forEach((i, n) => {
         const a = drawnAtoms[i];
@@ -1531,8 +1546,9 @@
       const o = step.options || {};
       const s = { jobType: step.type || (state && state.jobType) || 'sp', method: lv.method };
       for (const k of ['xc', 'disp', 'basis', 'ref', 'grid', 'guess']) if (lv[k] !== undefined) s[k] = lv[k];
-      if (lv.df !== undefined) s.df = lv.df;
+      if (lv.df !== undefined) s.df = D().METHOD[lv.method] && D().METHOD[lv.method].family === 'corr' && !lv.df && !lv.exact ? null : lv.df;
       if (lv.rel === 'x2c') s.rel = 'x2c';
+      Object.assign(s, LY().setupFromLevel(lv));
       if (lv.fc !== undefined && lv.fc !== 'auto') Object.assign(s, Number(lv.fc) > 0 ? { corrFc: 'custom', corrFcN: Number(lv.fc) } : { corrFc: 'none' });
       if (lv.scf) s.scf = { ...lv.scf };
       if (o.convergence) s.convergence = o.convergence;
@@ -2573,6 +2589,7 @@
       }
       if (model.jobType === 'sp' && model.forces) out.push(['Kuvvetler', 'Hesaplanır']);
       out.push(...CR().inputRows(model, mol));
+      if (mol) out.push(...LY().inputRows(model, mol));
       out.push(['Kaynak', `${resources.threads} iş parçacığı · ${U().fmt(resources.memMB / 1024, 1)} GB bellek`]);
       const est = mol && val && !val.errors.length ? S().estimate(model, mol, { threads: resources.threads, memMB: resources.memMB, scale: timingScale() }) : null;
       if (est) out.push(['Tahmini', S().estimateText(est)]);
@@ -2650,7 +2667,7 @@
         }
         for (const k of ['jobType', 'method', 'xc', 'disp', 'basis', 'charge', 'mult', 'convergence', 'maxcycles', 'ref', 'forces', 'grid', 'df', 'guess', 'etemp',
           'temperature', 'pressure', 'qrrho', 'qrrhoEnthalpy', 'freq0', 'raman', 'freqScale', 'zpeScale', 'symmetryNumber', 'hessian', 'isotopes',
-          'props', 'cubes', 'cubeGrid', 'espDipole', 'field', 'polarBeta', 'polarGamma', 'polarWaves', 'stableExternal', 'stableFollow', ...PA().SETUP_KEYS, ...XE().SETUP_KEYS, ...MG().SETUP_KEYS, ...CF().SETUP_KEYS, ...CR().SETUP_KEYS]) if (p[k] !== undefined) model[k] = Array.isArray(p[k]) ? JSON.parse(JSON.stringify(p[k])) : p[k];
+          'props', 'cubes', 'cubeGrid', 'espDipole', 'field', 'polarBeta', 'polarGamma', 'polarWaves', 'stableExternal', 'stableFollow', ...PA().SETUP_KEYS, ...XE().SETUP_KEYS, ...MG().SETUP_KEYS, ...CF().SETUP_KEYS, ...CR().SETUP_KEYS, ...LY().SETUP_KEYS]) if (p[k] !== undefined) model[k] = Array.isArray(p[k]) ? JSON.parse(JSON.stringify(p[k])) : p[k];
         if (p.scf) model.scf = { ...model.scf, ...p.scf };
         if (p.solvent) model.solvent = { model: 'none', name: 'water', eps: null, ...model.solvent, ...(p.solvent.eps === undefined ? { eps: null } : {}), ...p.solvent };
         if (model.method === 'dft' && !model.xc) model.xc = 'b3lyp';
@@ -2671,6 +2688,19 @@
       displace: (rec, o) => displaceAndRun(rec, o),
       scene: () => scene.state(),
       showOrbital: (item) => results.showOrbital(item),
+      /** Protein cebinden kurulan küme: ligand yüksek katman, Cα atomları yerinde (js/calc-layers.js pocketCluster). */
+      openCluster: (c, title) => {
+        const nel = S().electrons(c.atoms.map((a) => a[0]), c.charge);
+        if (currentId) { currentId = null; results.clear(); renderStrip(); }
+        setMolecule({ atoms: c.atoms }, { charge: c.charge, mult: nel % 2 ? 2 : 1, title });
+        LY().resetStructure(model);
+        CR().resetStructure(model);
+        Object.assign(model, { layersOn: true, layHigh: CR().rangeText(c.high), layLow: c.atoms.length > 250 ? 'gfnff' : 'gfn2', constraints: c.frozen.length ? [{ type: 'atom', atoms: c.frozen.slice(), value: null }] : [] });
+        if (!LY().JOBS.includes(model.jobType)) model.jobType = 'opt';
+        changed();
+        showSetupMolecule();
+        return { natoms: c.atoms.length, high: c.high.length };
+      },
       setMolecule: (m, o) => { setMolecule(m, o || {}); return { natoms: mol.atoms.length, charge: mol.charge, mult: mol.mult }; },
       openReaction: (rec) => openReaction(rec || results.current()),
       openDiagram: (rec) => openDiagram(rec || results.current()),

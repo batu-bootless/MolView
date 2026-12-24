@@ -1,6 +1,6 @@
 """Geometri iyileştirme (minimum). Küçük ve orta sistemlerde iç koordinatlı iyileştirici,
 büyük sistemlerde (ya da istenirse) motorun kendi iyileştiricisi kullanılır."""
-from .. import constraints as C, engines, optimizer, progress
+from .. import constraints as C, engines, oniom_opt, optimizer, progress
 from ..errors import QMError
 from ..job import task
 from ..level import TIGHT_BINDING
@@ -29,7 +29,10 @@ def optimize(ctx, step, mol):
         native = False
     traj = optimizer.Trajectory(ctx, mol)
     try:
-        if native:
+        if level.get('oniom') and which != 'cartesian' and oniom_opt.usable(eng, len({i for c in fixed if c['type'] in ('atom', 'xyz') for i in c['atoms']})):
+            converged, final, cycles, energies = oniom_opt.run(eng, ctx, mol, conv, maxcycles, fixed, traj)
+            which = 'micro'
+        elif native:
             converged, final, cycles, energies = optimizer.run_native(eng, ctx, mol, conv, maxcycles, traj)
         else:
             converged, final, cycles, energies = optimizer.run_smart(
@@ -37,7 +40,7 @@ def optimize(ctx, step, mol):
         mol = mol.with_coords(final.tolist())
         # Son geometrideki özellikler (motor son adımı zaten hesapladıysa aynı geometride yeniden hesap ucuzdur)
         eng.energy_gradient(mol.coords, need_grad=False)
-        res = {'converged': bool(converged), 'cycles': int(cycles), 'optimizer': 'native' if native else 'internal',
+        res = {'converged': bool(converged), 'cycles': int(cycles), 'optimizer': 'micro' if which == 'micro' else 'native' if native else 'internal',
                'convergence': conv, 'trajectory': traj.name, 'opt_energies_Eh': energies,
                'files': [{'name': traj.name, 'kind': 'trajectory'}]}
         if fixed:

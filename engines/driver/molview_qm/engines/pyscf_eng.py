@@ -14,6 +14,7 @@ from .. import disp as disp_mod
 from .. import progress, xcfix
 from ..errors import QMError
 from ..level import SCF_CONV, functional, xc_name
+from ..props import ptchg
 from .base import Engine
 
 EH_EV = 27.211386245988  # CODATA 2018
@@ -50,6 +51,10 @@ class PySCFEngine(Engine):
         self.e_cds = 0.0
         self._smd_desc = None
         self.field = _field_vector(self.options.get('field'))
+        self.points = ptchg.parse(self.options.get('point_charges'))        # sabit dış nokta yükler: (yer Bohr, yük)
+        self._point_grad = None
+        if self.points is not None and self.solv:
+            raise QMError('E_UNSUP', 'Dış nokta yükler örtük çözücüyle birlikte kullanılamaz', hint='Çözücüyü kapatın ya da yükleri kaldırın')
 
     # ---- kurulum ----
     def _pmol(self, coords):
@@ -116,6 +121,8 @@ class PySCFEngine(Engine):
         mf.callback = self._callback
         if self.field is not None:
             _apply_field(mf, pmol, self.field)
+        if self.points is not None:
+            ptchg.apply(mf, pmol, self.points)
         return mf
 
     def adopt(self, donor, coords):
@@ -215,7 +222,9 @@ class PySCFEngine(Engine):
                 g.prune = old['grids'].prune
                 g.verbose = 0
                 m.grids = g
-            m.conv_tol, m.conv_tol_grad, m.max_cycle, m.chkfile = 1e-4, 1e-2, min(30, s['maxcycle']), None
+            # Uydurmalı HF döngüsü tam integralli döngüden onlarca kat ucuz: sonuna dek yakınsatılır, geriye 1-2 pahalı adım kalır
+            cheap = exact and not dft
+            m.conv_tol, m.conv_tol_grad, m.max_cycle, m.chkfile = 1e-9 if cheap else 1e-4, 1e-5 if cheap else 1e-2, min(60 if cheap else 30, s['maxcycle']), None
             m.kernel(dm0=dm0)
             if not m.converged:
                 return dm0
@@ -280,7 +289,7 @@ class PySCFEngine(Engine):
     # ---- hesap ----
     def energy_gradient(self, coords, need_grad=True):
         coords = np.array(coords, dtype=float).reshape(-1, 3)        # kopya: çağıran diziyi yerinde değiştirebilir
-        state = (repr(self.level), repr(self.field), self.ref, self.solv is None)
+        state = (repr(self.level), repr(self.field), self.ref, self.solv is None, None if self.points is None else (self.points[0].tobytes(), self.points[1].tobytes()))
         if self._done == state and self._dm is self._dm_own and self.mf.converged and coords.shape == self.coords.shape \
                 and np.abs(coords - self.coords).max() < 1e-10:
             return self._scf_result(self.mf, coords, need_grad)
@@ -289,6 +298,14 @@ class PySCFEngine(Engine):
         out = self._scf_result(mf, coords, need_grad)
         self._done = state
         return out
+
+    def set_point_charges(self, xyz_ang, q):
+        """Dış nokta yüklerin yerini değiştirir (katmanlı hesapta çevre de hareket eder)."""
+        self.points = ptchg.parse(np.column_stack([np.asarray(xyz_ang, dtype=float), q]))
+
+    def charge_forces(self):
+        """Son gradyan hesabında dE/dR (Eh/Bohr), nokta yük başına."""
+        return self._point_grad
 
     def slim(self):
         """Büyük dizileri bırakır; yoğunluk ve orbitaller kalır (çok sayıda motor aynı anda bellekte tutulurken)."""
@@ -351,6 +368,9 @@ class PySCFEngine(Engine):
                     grad = grad + g_cds
                 if self.field is not None:
                     grad = grad + _field_gradient(pmol, self._dm, self.field)
+                if self.points is not None:
+                    g, self._point_grad = ptchg.gradient(pmol, self._dm, self.points)
+                    grad = grad + g
             except MemoryError as e:
                 raise QMError('E_MEM', detail=e) from e
         return self.e_total, grad
@@ -404,6 +424,8 @@ class PySCFEngine(Engine):
             out['energy']['solv_Eh'] = float(summ['e_solvent']) + float(self.e_cds or 0.0)
         if self.field is not None:
             out['field_au'] = self.field.tolist()
+        if self.points is not None:
+            out['point_charges'] = {'n': int(len(self.points[1])), 'sum': float(self.points[1].sum())}
         out['orbitals'] = _orbitals(mf)
         s = mf.get_ovlp()
         dma, dmb = pop.spin_dms(mf)
@@ -681,6 +703,8 @@ class PySCFEngine(Engine):
             return 'Çözücülü analitik Hessian yoğunluk uydurması ister; analitik gradyanların sayısal türevi alınır'
         if self.field is not None:
             return 'Dış elektrik alanında Hessian, analitik gradyanların sayısal türeviyle alınır'
+        if self.points is not None:
+            return 'Dış nokta yüklerle Hessian, analitik gradyanların sayısal türeviyle alınır'
         if lv['method'] == 'dft':
             from pyscf.dft import libxc
             if libxc.is_nlc(xc_name(lv['xc'])) or functional_builtin(lv['xc']) == 'vv10':

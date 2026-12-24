@@ -48,6 +48,13 @@ def reference(xc, atoms=WATER, basis='def2-svp', spin=0, charge=None, solvent=No
     return mf
 
 
+def engine(level, atoms=WATER, solvent=None, mem=4000):
+    a = [q.split() for q in atoms.split(';')]
+    mol = Molecule([q[0] for q in a], [[float(v) for v in q[1:]] for q in a])
+    ctx = Context(tempfile.mkdtemp(prefix='hiz-'), {'resources': {'threads': int(os.environ['OMP_NUM_THREADS']), 'memMB': mem}})
+    return make(ctx, normalize(level), mol, solvent, {})
+
+
 def close(a, b):
     return float(np.abs(np.asarray(a) - np.asarray(b)).max())
 
@@ -245,6 +252,186 @@ class Scope(unittest.TestCase):
         # n*²/Z_etkin (Slater): H 0,529, C 0,651, O 0,465, Cl 0,781 Å
         for z, r in ((1, 0.5292), (6, 0.6513), (8, 0.4652), (17, 0.7808)):
             self.assertAlmostEqual(ris.slater_radius(z) * 0.529177, r, places=3)
+
+
+class CoupledCluster(unittest.TestCase):
+    def test_energies_match_library(self):
+        """Aynı yardımcı temelle kitaplığın CCSD ve (T) enerjisi."""
+        from pyscf import cc, df, gto, scf
+        from molview_qm.fast import cc as fcc
+        for atoms, frozen in ((WATER, 1), (CH2O, 2)):
+            with self.subTest(atoms=atoms[:2]):
+                m = gto.M(atom=atoms, basis='cc-pvdz', verbose=0)
+                mf = scf.RHF(m).density_fit(auxbasis=df.make_auxbasis(m, mp2fit=True)).run(conv_tol=1e-11)
+                c = cc.CCSD(mf, frozen=frozen).set(conv_tol=1e-9, conv_tol_normt=1e-7, verbose=0)
+                er = c.ao2mo()
+                c.kernel(eris=er)
+                ints = fcc.Integrals(mf.with_df, mf.mo_coeff[:, frozen:], mf.mo_energy[frozen:], m.nelectron // 2 - frozen)
+                o = fcc.RCCSD(ints, 2000)
+                o.kernel()
+                self.assertTrue(o.converged)
+                self.assertAlmostEqual(o.emp2, c.emp2, delta=1e-7)
+                self.assertAlmostEqual(o.e_corr, c.e_corr, delta=5e-7)
+                self.assertLess(close(o.t1, c.t1), 2e-5)
+                et = c.ccsd_t(eris=er)
+                self.assertAlmostEqual(fcc.triples(ints, o.t1, o.t2, 2000), et, delta=1e-7)
+                self.assertAlmostEqual(fcc.triples(ints, o.t1, o.t2, 1), et, delta=1e-7)                 # dilimler tek tek (az bellek)
+                o.ladder, o.mem_mb = fcc.Ladder(ints, 0), 0                                              # integraller saklanmadan
+                r1, r2 = o.residual(o.t1, o.t2)
+                self.assertLess(max(np.abs(r1).max(), np.abs(r2).max()), 1e-4)
+
+    def test_engine_uses_near_exact_integrals(self):
+        """Motorun hızlı yolu: tam integralli CCSD(T)'den farkı molekül başına 0,05 mEh'nin altında."""
+        from pyscf import cc, gto, scf
+        from molview_qm.fast import cc as fcc
+        self.assertEqual(fcc.auxiliary('aug-cc-pVDZ', ['H', 'O'])[1], 'aug-cc-pvtz-ri')
+        self.assertEqual(fcc.auxiliary('def2-tzvp', ['Fe'])[1], 'def2-qzvpp-ri')
+        self.assertIsNone(fcc.auxiliary('cc-pvqz', ['H']))
+        m = gto.M(atom=CH2O, basis='cc-pvtz', verbose=0)
+        c = cc.CCSD(scf.RHF(m).run(conv_tol=1e-10), frozen=2).set(conv_tol=1e-8, verbose=0).run()
+        e = engine({'method': 'ccsd(t)', 'basis': 'cc-pvtz'}, CH2O)
+        t = e.energy_gradient(e.mol.coords, need_grad=False)[0]
+        self.assertEqual((e.corr['integrals'], e.corr['auxbasis']), ('df', 'cc-pvqz-ri'))
+        self.assertAlmostEqual(t, c.e_tot + c.ccsd_t(), delta=5e-5)
+
+    def test_active_space_orbital_step(self):
+        """CASSCF'in orbital tabanındaki integralleri ve küçük adım J/K'sı kitaplıkla aynı."""
+        from pyscf import gto, mcscf, scf
+        from molview_qm.fast import cas
+        m = gto.M(atom=CH2O, basis='def2-svp', verbose=0)
+        mf = scf.RHF(m).density_fit().run(conv_tol=1e-10)
+        a, b = mcscf.CASSCF(mf, 4, 4), mcscf.CASSCF(mf, 4, 4)
+        self.assertTrue(cas.speed_up(b, 4000))
+        self.assertFalse(cas.speed_up(mcscf.CASSCF(mf, 4, 4), 1))
+        x, y = a.ao2mo(mf.mo_coeff), b.ao2mo(mf.mo_coeff)
+        for k in ('ppaa', 'papa', 'vhf_c', 'j_pc', 'k_pc'):
+            self.assertLess(close(getattr(x, k)[:], getattr(y, k)), 1e-10)
+        rng = np.random.default_rng(1)
+        k, d = rng.normal(size=(m.nao, m.nao)), rng.normal(size=(4, 4))
+        k, d = k - k.T, d + d.T
+        for p, q in zip(a.update_jk_in_ah(mf.mo_coeff, k, d, x), b.update_jk_in_ah(mf.mo_coeff, k, d, y)):
+            self.assertLess(close(p, q), 1e-10)
+        dm = rng.normal(size=(2, m.nao, m.nao))
+        dm = dm + dm.transpose(0, 2, 1)
+        for p, q in zip(a.get_jk(m, dm), b.get_jk(m, dm)):
+            self.assertLess(close(p, q), 1e-9)
+        self.assertAlmostEqual(a.kernel()[0], b.kernel()[0], delta=1e-7)
+
+
+class Geometry(unittest.TestCase):
+    """Yapı aramaları: daha az adım, aynı durağan nokta."""
+
+    def test_same_geometry_is_not_solved_twice(self):
+        e = engine({'method': 'dft', 'xc': 'pbe', 'basis': 'sto-3g'})
+        n = []
+        run = e._run_scf
+        e._run_scf = lambda x: n.append(1) or run(x)
+        x = np.array(e.mol.coords, dtype=float)
+        a = e.energy_gradient(x, need_grad=False)[0]
+        b, g = e.energy_gradient(x, need_grad=True)
+        self.assertEqual((len(n), a), (1, b))
+        x[1, 1] += 0.05                                   # dizi yerinde değişirse yeni geometridir
+        c, h = e.energy_gradient(x, need_grad=True)
+        self.assertEqual(len(n), 2)
+        self.assertGreater(abs(c - b), 1e-5)
+        self.assertGreater(close(g, h), 1e-4)
+
+    def test_cheap_start_reaches_the_same_minimum(self):
+        from molview_qm import optimizer
+        bad = 'C 0 0 -.60; O 0 0 .80; H 0 1.05 -1.10; H .05 -.95 -1.25'
+        out = []
+        for smart in (True, False):
+            e = engine({'method': 'hf', 'basis': 'sto-3g'}, bad)
+            run = optimizer.run_smart if smart else optimizer.run_internal
+            ok, x, n, en = run(e, e.ctx, e.mol, 'tight', 60, emit=False)
+            self.assertTrue(ok)
+            out.append((en[-1], n))
+        self.assertAlmostEqual(out[0][0], out[1][0], delta=1e-6)
+        self.assertLessEqual(out[0][1], out[1][1])
+
+    def test_pool_matches_serial_hessian(self):
+        from molview_qm import pool
+        from molview_qm.props import hessian
+        out, seen, saved, fan = [], [], (pool.MIN_GAIN_S, pool.size), pool.Pool.map
+        try:
+            pool.MIN_GAIN_S = 0
+            pool.Pool.map = lambda self, *a, **k: seen.append(len(self.workers)) or fan(self, *a, **k)
+            for n in (2, 1):
+                pool.size = lambda *a, n=n, **k: n
+                e = engine({'method': 'dft', 'xc': 'pbe', 'basis': 'sto-3g', 'scf': {'conv': 'tight'}})
+                out.append(hessian.numeric(e, e.mol.coords, dipole=True))
+        finally:
+            (pool.MIN_GAIN_S, pool.size), pool.Pool.map = saved, fan
+        self.assertEqual(seen, [2])
+        self.assertLess(close(out[0][0], out[1][0]), 1e-4)
+        self.assertLess(close(out[0][1], out[1][1]), 1e-3)
+
+    def test_pool_reports_item_errors(self):
+        from molview_qm import pool
+        from molview_qm.errors import QMError
+        e = engine({'method': 'hf', 'basis': 'sto-3g'})
+        level, good = dict(e.level), pool.molecule(e.mol)
+        cmd = {'cmd': 'opt', 'level': level, 'solvent': None, 'options': {}, 'conv': None, 'maxcycles': 1}
+        with_pool = pool.Pool(e.ctx, 2)
+        try:
+            r = with_pool.map([dict(cmd, molecule=good), dict(cmd, molecule=dict(good, mult=2)), dict(cmd, molecule=good)])
+        finally:
+            with_pool.close()
+        self.assertIsInstance(r[1], QMError)
+        self.assertAlmostEqual(r[0]['E'], r[2]['E'], delta=1e-8)
+        self.assertAlmostEqual(r[0]['E'], e.energy_gradient(e.mol.coords, need_grad=False)[0], delta=1e-7)
+
+    def test_band_barrier(self):
+        """HCN → HNC, GFN2: yarı-Newton bant FIRE ile aynı engeli çok daha az adımda bulur."""
+        from molview_qm import constraints
+        from molview_qm.tasks import neb
+        e = engine({'method': 'gfn2'}, 'C 0 0 0; N 1.1433 0 0; H -1.0660 0 0')
+        xa = np.array(e.mol.coords)
+        xb, _ = constraints.kabsch(xa, np.array([[0, 0, 0], [1.1587, 0, 0], [2.1573, 0, 0]]))
+        band = [np.array(b) for b in neb.idpp(xa, xb, 7)]
+
+        def evaluate(xs):
+            return [e.energy_gradient(x, need_grad=True) for x in xs]
+        ends = evaluate([band[0], band[-1]])
+        out = []
+        for newton in (True, False):
+            h = [neb._curvature(e, x) for x in band[1:-1]] if newton else None
+            _, en, ok, n, ci, _, _ = neb.relax_band([b.copy() for b in band], ends, evaluate, 0.1, 0.05, 600, True, h, None)
+            self.assertTrue(ok)
+            self.assertIsNotNone(ci)
+            out.append(((en.max() - en[0]) * 627.5095, n))
+        self.assertAlmostEqual(out[0][0], out[1][0], delta=0.05)
+        self.assertLess(out[0][1], 40)
+        self.assertLess(out[0][1], out[1][1])
+
+    def test_transition_state_renews_a_stalled_hessian(self):
+        """Malonaldehitte H aktarımı: kaba tahminden tek sanal frekanslı noktaya."""
+        from molview_qm import optimizer
+        from molview_qm.props import hessian
+        from molview_qm.props.vib import harmonic
+        from molview_qm import masses
+        atoms = ('C -1.1900 -.3700 0; C 0 -1.0700 0; C 1.1900 -.3700 0; O -1.2100 .9200 0; O 1.2100 .9200 0; H 0 1.1500 0; '
+                 'H 0 -2.1500 0; H -2.1300 -.9200 0; H 2.1300 -.9200 0')
+        e = engine({'method': 'gfn2'}, atoms)
+        seen = []
+
+        def renew(x):
+            seen.append(1)
+            return hessian.numeric(e, x, dipole=False)[0]
+        ok, x, n, _ = optimizer.run_ts(e, e.ctx, e.mol, 'normal', 60, renew(e.mol.coords), renew)
+        self.assertTrue(ok)
+        self.assertLess(n, 25)
+        f = harmonic(x, renew(x), masses.masses(e.mol.symbols, None))['freqs_cm']
+        self.assertEqual(sum(1 for v in f if v < 0), 1)
+
+    def test_range_separated_solvation_energy(self):
+        """Uzun erimli değişimli fonksiyonelde gaz fazı başvurusu, çözücülü hesabın tensörlerini kendi molekülüyle kullanır."""
+        from molview_qm.tasks.common import solvation_energy
+        e = engine({'method': 'dft', 'xc': 'camb3lyp', 'basis': 'sto-3g', 'disp': 'none'}, solvent={'model': 'pcm', 'name': 'water'})
+        e.energy_gradient(e.mol.coords, need_grad=False)
+        res = {}
+        solvation_energy(e, e.ctx, e.mol, e.level, res)
+        self.assertTrue(-15 < res['solvation']['dG_kcal'] < 0, res)
 
 
 if __name__ == '__main__':

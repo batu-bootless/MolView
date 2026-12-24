@@ -15,6 +15,7 @@ import numpy as np
 
 from .. import progress
 from ..errors import QMError
+from ..fast import cas as fast_cas
 from .pyscf_eng import PySCFEngine
 
 EH_EV = 27.211386245988
@@ -272,6 +273,7 @@ class CasEngine(PySCFEngine):
                 if 'imacro' in env and e is not None:
                     progress.emit('status', msg=f"CASSCF makro yineleme {int(env['imacro'])}: E = {float(np.mean(e)):.6f} Eh")
             mc.callback = cb
+            fast_cas.speed_up(mc, self.ctx.mem_mb)
         try:
             mc.kernel(mo)
         except MemoryError as e:

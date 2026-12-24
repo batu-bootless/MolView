@@ -97,7 +97,8 @@ test('doğrulama: korelasyonlu yöntemlerin sınırları ve düzeltme önerileri
   assert.match(errs(model({ ...CC, ref: 'ro', charge: 1, mult: 2 })), /RO/);
   assert.match(errs(model({ ...CC, scf: { ...S.defaultModel().scf, smearing: 1000 } })), /bulanıklaştırma/);
   const big = { atoms: Array.from({ length: 30 }, (_, i) => ['C', i * 1.5, 0, 0]), charge: 0, mult: 1 };
-  assert.match(errs(model({ ...CC, basis: 'cc-pvtz' }), big), /en çok 300 temel fonksiyonla/);
+  assert.match(errs(model({ ...CC, basis: 'cc-pvtz', jobType: 'sp' }), big), /en çok 450 temel fonksiyonla/);
+  assert.match(errs(model({ ...CC, basis: 'cc-pvtz', jobType: 'sp', df: false }), big), /en çok 300 temel fonksiyonla/);
   assert.match(warns(model({ ...CC, corrFc: 'none' })), /cc-pwCVDZ/);
   assert.match(warns(model({ ...CC, basis: 'sto-3g' })), /çok eksik kalır/);
   // X2C bütün elektronlu temel set ister
@@ -184,6 +185,14 @@ test('tahmin: yöntem sırası, boyutla ölçekleme, bellek', () => {
   const ccsdt = e({ method: 'ccsd(t)', basis: 'cc-pvtz' });
   assert.ok(mp2 < ccsd && ccsd < ccsdt, [mp2, ccsd, ccsdt].join());
   assert.ok(e({ method: 'ccsd(t)', basis: 'cc-pvqz' }) > 10 * ccsdt);
+  // uydurmalı bağlı küme: ölçülen malonaldehit CCSD(T)/cc-pVTZ 110 sn (14 çift, 201 orbital)
+  const t = C.corrSeconds('ccsd(t)', 201, { threads: 4, pairs: 14, fitted: true });
+  assert.ok(t > 70 && t < 130, String(t));
+  assert.ok(e({ method: 'ccsd(t)', basis: 'cc-pvtz', df: false }) > ccsdt);
+  assert.equal(C.activePairs(model(CC), ETHENE), 6);
+  assert.deepEqual([{}, { df: false }, { mult: 3 }, { corrFc: 'none' }, { basis: 'cc-pvqz' }, { rel: 'x2c' }, { jobType: 'opt' }].map((o) => C.fittedCC(model({ ...CC, jobType: 'sp', ...o }))), [true, false, false, false, false, false, false]);
+  assert.equal(S.buildSpec(model({ ...CC, df: false }), WATER).steps[0].level.exact, true);
+  assert.ok(!('exact' in S.buildSpec(model(CC), WATER).steps[0].level));
   assert.ok(e({ method: 'mp2', basis: 'cc-pvdz', jobType: 'bsse' }, DIMER) > e({ method: 'mp2', basis: 'cc-pvdz' }, DIMER));
   assert.ok(C.memMB(model({ ...CC, basis: 'cc-pvqz' }), 230, ETHENE) > 200);
   assert.ok(C.memMB(model({ jobType: 'casscf', method: 'hf', casSelect: 'window', casNel: 14, casNcas: 14 }), 50, ETHENE) > 500);

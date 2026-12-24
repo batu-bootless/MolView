@@ -124,6 +124,8 @@ def normalize(level):
                 if fc < 0:
                     raise QMError('E_INPUT', 'Donmuş çekirdek orbital sayısı geçersiz')
             out['fc'] = fc
+            if level.get('exact'):
+                out['exact'] = True                        # korelasyon integralleri de uydurulmaz
         rel = str(level.get('rel') or 'none').lower()
         if rel not in RELATIVISTIC:
             raise QMError('E_INPUT', f'Bilinmeyen göreli Hamiltonyen: {rel}')
@@ -155,6 +157,42 @@ def normalize(level):
             if not isinstance(text, str) or len(text) > 400000:
                 raise QMError('E_INPUT', 'Kullanıcı temel set metni geçersiz ya da çok uzun')
             out['basis_text'] = text
+    if level.get('oniom'):
+        out['oniom'] = _oniom(level['oniom'], out)
+    return out
+
+
+ONIOM_TASKS = {'sp', 'opt', 'freq', 'scan', 'ts', 'irc', 'neb', 'md'}      # yalnız enerji, gradyan ve Hessian isteyen işler
+EMBED = {'mech', 'charge'}
+
+
+def _oniom(s, high):
+    """Katman tanımı: high, mid (1'den numaralı atomlar), low_level, mid_level, embed, charge, mult, mid_charge, mid_mult, charges."""
+    if not isinstance(s, dict):
+        raise QMError('E_INPUT', 'Katman tanımı geçersiz')
+    out = {}
+    try:
+        out['high'] = sorted({int(i) for i in s.get('high') or []})
+        out['mid'] = sorted({int(i) for i in s.get('mid') or []})
+        for k in ('charge', 'mult', 'mid_charge', 'mid_mult'):
+            if s.get(k) is not None:
+                out[k] = int(s[k])
+        if s.get('charges'):
+            out['charges'] = [float(q) for q in s['charges']]
+    except (TypeError, ValueError) as e:
+        raise QMError('E_INPUT', 'Katman tanımı geçersiz') from e
+    out['embed'] = str(s.get('embed') or 'mech')
+    if out['embed'] not in EMBED:
+        raise QMError('E_INPUT', f"Bilinmeyen gömme türü: {out['embed']}")
+    if out['embed'] == 'charge' and high['method'] not in BASIS_SET:
+        raise QMError('E_UNSUP', 'Elektronik gömme için yüksek katman HF, DFT ya da MP2 olmalı', hint='Mekanik gömme seçin')
+    for k in ('low_level', 'mid_level') if out['mid'] else ('low_level',):
+        lv = s.get(k)
+        if not lv:
+            raise QMError('E_INPUT', 'Katman yöntemi seçilmedi')
+        out[k] = normalize({q: v for q, v in lv.items() if q != 'oniom'})
+        if out[k]['method'] in CORRELATED - CORR_GRADIENT:
+            raise QMError('E_UNSUP', f"{METHOD_LABEL[out[k]['method']]} alt katmanda kullanılamaz")
     return out
 
 
@@ -162,6 +200,10 @@ def label(level):
     """Okunur yöntem satırı: 'B3LYP-D3(BJ)/def2-SVP', 'GFN2', 'PM7'."""
     if not level:
         return ''
+    if level.get('oniom'):
+        o = level['oniom']
+        parts = [{k: v for k, v in level.items() if k != 'oniom'}] + ([o['mid_level']] if o.get('mid') else []) + [o['low_level']]
+        return f"ONIOM({' : '.join(label(p) for p in parts)})" + ('-EE' if o.get('embed') == 'charge' else '')
     m = level.get('method')
     if m == 'dft':
         name = functional(level.get('xc', ''))['label']

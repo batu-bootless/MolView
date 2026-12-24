@@ -17,7 +17,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 import numpy as np
 
 from .. import confgen as CG
-from .. import engines, optimizer, progress
+from .. import engines, optimizer, pool, progress
 from ..errors import QMError
 from ..job import TASKS, task
 from ..level import AB_INITIO, FORCEFIELD, TIGHT_BINDING, label, normalize
@@ -173,32 +173,41 @@ def _run_tb(ctx, stage, level, solvent, mol, coords, conv, maxcycles, opts):
 
 
 def _run_level(ctx, stage, level, solvent, mol, items, conv, maxcycles, opts, refine):
-    """HF/DFT ya da NDDO: konformerler sırayla, bütün çekirdeklerle."""
-    out = []
+    """HF/DFT ya da NDDO: konformerler çekirdeklere bölüştürülerek (bellek yetmezse sırayla, bütün çekirdeklerle)."""
     progress.emit('conf', stage=stage, label=label(level), done=0, total=len(items))
-    best = None
-    for k, x in enumerate(items):
+    keep = {k: v for k, v in opts.items() if k not in ('properties', 'cubes', 'seeds')}
+    at = {'n': 0, 'best': None}
+
+    def local(k):
         sub = SubContext(ctx, f'conf.tmp/{k}')
-        m = mol.with_coords(np.asarray(x).tolist())
+        m = mol.with_coords(np.asarray(items[k]).tolist())
         try:
-            eng = engines.make(sub, level, m, solvent, dict(opts, properties=[], cubes=None))
+            eng = engines.make(sub, level, m, solvent, dict(keep, properties=[], cubes=None))
             try:
-                if refine == 'opt':
-                    ok, final, _, en = optimizer.run_smart(eng, sub, m, conv, maxcycles, emit=False, preopt=False)
-                    out.append((float(en[-1]), np.asarray(final), bool(ok)))
-                else:
-                    out.append((float(eng.energy_gradient(x, need_grad=False)[0]), np.asarray(x), True))
+                if refine != 'opt':
+                    return {'E': float(eng.energy_gradient(m.coords, need_grad=False)[0]), 'x': items[k], 'conv': True}
+                ok, final, _, en = optimizer.run_smart(eng, sub, m, conv, maxcycles, emit=False, preopt=False)
+                return {'E': float(en[-1]), 'x': final, 'conv': bool(ok)}
             finally:
                 eng.close()
-        except QMError as e:
-            if e.code not in ('E_SCF', 'E_OPT'):
-                raise
-            out.append(None)
         finally:
             sub.remove()
-        if out[-1] and (best is None or out[-1][0] < best):
-            best = out[-1][0]
-        progress.emit('conf', stage=stage, done=k + 1, total=len(items), E=best)
+
+    def done(_k, r):
+        at['n'] += 1
+        if not isinstance(r, QMError) and (at['best'] is None or r['E'] < at['best']):
+            at['best'] = r['E']
+        progress.emit('conf', stage=stage, done=at['n'], total=len(items), E=at['best'])
+    cmds = [{'cmd': 'opt', 'level': level, 'solvent': solvent, 'options': keep, 'molecule': pool.molecule(mol, x),
+             'conv': conv if refine == 'opt' else None, 'maxcycles': maxcycles, 'preopt': False} for x in items]
+    out = []
+    for r in pool.fan(ctx, mol, level, cmds, local, done):
+        if isinstance(r, QMError):
+            if r.code not in ('E_SCF', 'E_OPT'):
+                raise r
+            out.append(None)
+        else:
+            out.append((float(r['E']), np.asarray(r['x'], dtype=float), bool(r['conv'])))
     return out
 
 
@@ -243,14 +252,31 @@ def _stat(name, level, n):
 
 # ---------------------------------------------------------------- frekans ve spektrumlar
 
-def _sub_task(ctx, k, name, level, solvent, options, mol, x):
-    sub = SubContext(ctx, f'conf.tmp/{name}-{k}')
-    try:
-        with progress.muted():
-            res, _ = TASKS[name](sub, {'type': name, 'level': level, 'solvent': solvent, 'options': options}, mol.with_coords(np.asarray(x).tolist()))
-        return res
-    finally:
-        sub.remove()
+def _sub_tasks(ctx, mol, todo, on_done, heavy=False):
+    """Alt görevler: [(görev adı, düzey, çözücü, seçenekler, koordinat)] → sonuç sözlükleri; hata olursa yükselir."""
+    def local(k):
+        name, level, solvent, options, x = todo[k]
+        sub = SubContext(ctx, f'conf.tmp/{name}-{k}')
+        try:
+            with progress.muted():
+                return {'res': TASKS[name](sub, {'type': name, 'level': level, 'solvent': solvent, 'options': options}, mol.with_coords(np.asarray(x).tolist()))[0]}
+        finally:
+            sub.remove()
+    cmds = [{'cmd': 'task', 'name': n, 'level': lv, 'solvent': s, 'options': o, 'molecule': pool.molecule(mol, x)} for n, lv, s, o, x in todo]
+    out = pool.fan(ctx, mol, todo[0][1], cmds, local, lambda k, r: isinstance(r, QMError) or on_done(), heavy)
+    for r in out:
+        if isinstance(r, QMError):
+            raise r
+    return [r['res'] for r in out]
+
+
+def _counter(stage, total):
+    n = [0]
+
+    def step():
+        n[0] += 1
+        progress.emit('conf', stage=stage, done=n[0], total=total)
+    return step
 
 
 def _frequencies(ctx, conf, level, solvent, mol, o, opts, res):
@@ -261,15 +287,15 @@ def _frequencies(ctx, conf, level, solvent, mol, o, opts, res):
     keep = {k: opts[k] for k in ('qrrho', 'qrrho_enthalpy', 'qrrho_freq0', 'pressure', 'freq_scale', 'zpe_scale') if k in opts}
     progress.emit('conf', stage='freq', label=label(level), done=0, total=len(todo))
     nimag = 0
-    for k, c in enumerate(todo):
-        r = _sub_task(ctx, k, 'freq', level, solvent, {**keep, 'temperature': o['T'], 'raman': raman, 'solvation_energy': False, 'properties': []}, mol, c['x'])
+    options = {**keep, 'temperature': o['T'], 'raman': raman, 'solvation_energy': False, 'properties': []}
+    rs = _sub_tasks(ctx, mol, [('freq', level, solvent, options, c['x']) for c in todo], _counter('freq', len(todo)), heavy=True)
+    for c, r in zip(todo, rs):
         th = r['thermo']
         c['G'] = c['E'] + float(th['corr']['G'])
         c['zpe'] = float(th['corr']['zpe'])
         c['imaginary'] = int(r['imaginary'])
         nimag += 1 if c['imaginary'] else 0
         c['ir'] = {'freqs_cm': r['freqs_cm'], 'ir_kmmol': r.get('ir_kmmol'), 'raman_activity': r.get('raman_activity')}
-        progress.emit('conf', stage='freq', done=k + 1, total=len(todo))
     if nimag:
         _warn(res, 'W_CONF_IMAG', f'{nimag} konformerde sanal frekans var: bunlar tam minimum değil, serbest enerjileri yaklaşıktır')
 
@@ -298,25 +324,25 @@ def _spectra(ctx, conf, w, level, solvent, mol, o, opts, res, ops):
         raise QMError('E_UNSUP', 'UV-Vis, ECD ve NMR spektrumu için HF ya da DFT düzeyi gerekir', hint='Spektrum düzeyi seçin')
     sel = [k for k in range(len(conf)) if w[k] >= o['min_weight'] or k == int(np.argmax(w))]
     total = len(sel) * len(want)
-    done = 0
     progress.emit('conf', stage='spectra', label=label(level), done=0, total=total)
-    for k in sel:
-        if 'uv' in want:
-            r = _sub_task(ctx, k, 'td', level, solvent, {'kind': opts.get('td_kind') or 'tddft', 'nstates': _num(opts, 'nstates', 15, 1, 100, 'Durum sayısı', True),
-                                                         'spin': 'singlet', 'nto_states': 0, 'properties': [], 'solvation_energy': False}, mol, conf[k]['x'])
+    options = {}
+    if 'uv' in want:
+        options['uv'] = {'kind': opts.get('td_kind') or 'tddft', 'nstates': _num(opts, 'nstates', 15, 1, 100, 'Durum sayısı', True),
+                         'spin': 'singlet', 'nto_states': 0, 'properties': [], 'solvation_energy': False}
+    if 'nmr' in want:
+        options['nmr'] = {'j': bool(opts.get('nmr_j')), 'j_elements': ['H'], 'properties': [], 'solvation_energy': False}
+    jobs = [(q, k) for q in want for k in sel]
+    rs = _sub_tasks(ctx, mol, [('td' if q == 'uv' else q, level, solvent, options[q], conf[k]['x']) for q, k in jobs], _counter('spectra', total))
+    for (q, k), r in zip(jobs, rs):
+        if q == 'uv':
             conf[k]['uv'] = [{'E_eV': s['E_eV'], 'f': s['f'], 'R': s.get('R_velocity') if s.get('R_velocity') is not None else s.get('R_length')}
                              for s in r['excited']['states'] if s.get('f') is not None]
-            done += 1
-            progress.emit('conf', stage='spectra', done=done, total=total)
-        if 'nmr' in want:
-            r = _sub_task(ctx, k, 'nmr', level, solvent, {'j': bool(opts.get('nmr_j')), 'j_elements': ['H'], 'properties': [], 'solvation_energy': False}, mol, conf[k]['x'])
-            n = r['nmr']
-            conf[k]['nmr'] = {'shieldings': [{q: s[q] for q in ('atom', 'el', 'iso', 'aniso', 'principal', 'dia', 'para')} for s in n['shieldings']],
-                              'couplings': n.get('couplings') or []}
-            _exchange(conf[k]['nmr'], ops)
-            res['nmr_refs'] = {'refs': n.get('refs') or {}, 'level_key': n.get('level_key')}
-            done += 1
-            progress.emit('conf', stage='spectra', done=done, total=total)
+            continue
+        n = r['nmr']
+        conf[k]['nmr'] = {'shieldings': [{p: s[p] for p in ('atom', 'el', 'iso', 'aniso', 'principal', 'dia', 'para')} for s in n['shieldings']],
+                          'couplings': n.get('couplings') or []}
+        _exchange(conf[k]['nmr'], ops)
+        res['nmr_refs'] = {'refs': n.get('refs') or {}, 'level_key': n.get('level_key')}
     return {'label': label(level), 'n': len(sel), 'coverage': float(sum(w[k] for k in sel)), 'min_weight': o['min_weight']}
 
 

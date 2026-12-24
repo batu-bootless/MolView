@@ -273,7 +273,7 @@ def _prerelax(cheap, band, k_spring):
         ends = evaluate([band[0], band[-1]])
         hess = [_curvature(cheap, x) for x in band[1:-1]]
         new, e, ok, _, _, _, hess = relax_band([b.copy() for b in band], ends, evaluate, k_spring, 0.1, 100, False, hess, None)
-        return (new, hess) if ok and np.isfinite(e).all() else (band, [_curvature(cheap, x) for x in band[1:-1]])
+        return (new, hess) if ok and hess is not None and np.isfinite(e).all() else (band, [_curvature(cheap, x) for x in band[1:-1]])
     except QMError as err:
         if err.code in ('E_INPUT', 'E_CANCEL', 'E_MEM'):
             raise
@@ -405,6 +405,8 @@ def relax_band(band, ends, evaluate, k_spring, fmax_thr, maxiter, climb, hess=No
         if fm < (fmax_thr if hess is None or ci is None else 5 * fmax_thr) and (not climb or (ci is not None and _climbing_done(fneb, ci, fmax_thr))):
             converged = True
             break
+        if hess is not None and it >= 60 and min(history[-20:]) > 0.8 * min(history[:-20]):
+            hess = None                                                 # yarı-Newton ilerlemiyor: FIRE ile sürer
         if hess is not None:
             if len(history) > 1:
                 trust = max(0.03, 0.5 * trust) if fm > 1.3 * history[-2] else min(0.25, 1.25 * trust)

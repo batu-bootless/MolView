@@ -13,6 +13,9 @@ def make(ctx, level, mol, solvent=None, options=None):
 def _make(ctx, level, mol, solvent, options):
     m = level['method']
     options = options or {}
+    if level.get('oniom'):
+        from .oniom_eng import OniomEngine
+        return OniomEngine(ctx, level, mol, solvent, options)
     if m in AB_INITIO:
         from .pyscf_eng import PySCFEngine
         return PySCFEngine(ctx, level, mol, solvent, options)

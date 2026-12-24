@@ -29,6 +29,7 @@
   const MG = () => M3D.CalcMagnetic || (typeof require === 'function' ? require('./calc-magnetic.js') : null);
   const CF = () => M3D.CalcConformers || (typeof require === 'function' ? require('./calc-conformers.js') : null);
   const CR = () => M3D.CalcCorr || (typeof require === 'function' ? require('./calc-corr.js') : null);
+  const LY = () => M3D.CalcLayers || (typeof require === 'function' ? require('./calc-layers.js') : null);
   const SOLV = () => M3D.SOLVENTS || (typeof require === 'function' ? require('./data/solvents.js') : null);
 
   const AB = new Set(['hf', 'dft']);
@@ -74,11 +75,13 @@
       ...MG().defaults(),
       ...CF().defaults(),
       ...CR().defaults(),
+      ...LY().defaults(),
     };
   }
 
   /** Modelin çözücüsü (eksik alanlar tamamlanır); 'none' ise null. */
   function solventOf(model) {
+    if (LY().on(model)) return LY().solventOf(model);
     const sv = model && model.solvent;
     if (!sv || !sv.model || sv.model === 'none') return null;
     const out = { model: String(sv.model) };
@@ -182,6 +185,7 @@
   function methodLabel(m) {
     const d = D();
     if (!m) return '';
+    if (LY().on(m)) return LY().label(m, methodLabel);
     let name;
     if (m.method === 'dft') name = (d.FUNCTIONAL[m.xc] || { label: String(m.xc || '').toUpperCase() }).label;
     else if (m.method === 'hf') name = 'HF';
@@ -214,6 +218,7 @@
    * @returns {{errors:{code,msg,fix?}[], warnings:{code,msg}[], nel:number|null, nbf:number|null, natoms:number, shell:'closed'|'open'}}
    */
   function validate(model, mol) {
+    if (LY().on(model) && mol && mol.atoms && mol.atoms.length && D().METHOD[model.method] && D().JOB[model.jobType]) return LY().validate(model, mol, validate);
     const d = D();
     const errors = [];
     const warnings = [];
@@ -334,6 +339,7 @@
     const cv = CR().validate(model, mol, res.nbf);
     errors.push(...cv.errors);
     warnings.push(...cv.warnings);
+    LY().validatePoints(model, mol, (code, msg, fix) => errors.push({ code, msg, ...(fix ? { fix } : {}) }), (code, msg) => warnings.push({ code, msg }));
 
     // Çakışan atomlar (büyük yapılarda ızgara ile)
     const clash = findClash(atoms);
@@ -490,6 +496,7 @@
     const d = D();
     const atoms = (mol && mol.atoms) || [];
     if (!atoms.length || !d.METHOD[model.method]) return null;
+    if (LY().on(model)) return LY().estimate(model, mol, res, estimate);
     const syms = atoms.map((a) => a[0]);
     const threads = Math.max(1, Number(res.threads) || 4);
     const k = calKey(model.method);
@@ -519,7 +526,7 @@
     const hfScaled = scaled;
     let grad = scaled; // enerji + gradyan (bir geometri)
     if (isCorr(model.method)) {
-      const e = CR().corrSeconds(model.method, nbf, { threads, open });
+      const e = CR().corrSeconds(model.method, nbf, { threads, open, pairs: CR().activePairs(model, mol), fitted: CR().fittedCC(model) });
       grad = hfScaled + e * CR().COST[model.method].grad;
       scaled = hfScaled + e;
     }
@@ -630,7 +637,7 @@
 
   /* ---------- İş tanımı ---------- */
   function levelOf(model) {
-    if (!usesBasis(model.method)) return { method: model.method };
+    if (!usesBasis(model.method)) return { method: model.method, ...LY().levelExtras(model) };
     const s = model.scf || {};
     const lv = {
       method: model.method,
@@ -649,7 +656,7 @@
       },
     };
     if (model.method === 'dft') lv.xc = String(model.xc).trim().toLowerCase();
-    return Object.assign(lv, CR().levelExtras(model));
+    return Object.assign(lv, CR().levelExtras(model), LY().levelExtras(model));
   }
 
   /** Adım seçenekleri; stepType verilmezse iş türünün ilk adımı. */
@@ -706,6 +713,7 @@
     Object.assign(o, MG().stepOptions(model, type));
     Object.assign(o, CF().stepOptions(model, type));
     Object.assign(o, CR().stepOptions(model, type, mol));
+    Object.assign(o, LY().stepOptions(model));
     return o;
   }
 
@@ -784,7 +792,7 @@
   const SETUP_KEYS = ['jobType', 'method', 'xc', 'disp', 'basis', 'ref', 'convergence', 'maxcycles', 'scf', 'grid', 'df', 'guess', 'etemp', 'forces',
     'solvent', 'temperature', 'pressure', 'qrrho', 'qrrhoEnthalpy', 'freq0', 'raman', 'freqScale', 'zpeScale', 'symmetryNumber', 'hessian',
     'props', 'cubes', 'cubeGrid', 'espDipole', 'field', 'polarBeta', 'polarGamma', 'polarWaves', 'stableExternal', 'stableFollow',
-    ...P().SETUP_KEYS, ...X().SETUP_KEYS.filter((k) => !X().STRUCTURE_KEYS.includes(k)), ...MG().SETUP_KEYS, ...CF().SETUP_KEYS, ...CR().SETUP_KEYS];
+    ...P().SETUP_KEYS, ...X().SETUP_KEYS.filter((k) => !X().STRUCTURE_KEYS.includes(k)), ...MG().SETUP_KEYS, ...CF().SETUP_KEYS, ...CR().SETUP_KEYS, ...LY().SETUP_KEYS];
   const OBJ_KEYS = new Set(['scf', 'solvent']);
 
   /** Şablona yazılacak alanlar (yük, çokluk ve molekül şablona girmez). */
@@ -801,13 +809,16 @@
   function jobSetup(model) {
     const out = pickSetup(model);
     delete out.basisText;
+    delete out.points; // adımın seçeneklerinde var
     return out;
   }
   /** İş kaydındaki kurulum, kullanıcı temel set metniyle birlikte. setup: kayıtta yoksa adımlardan çıkarılan kurulum. */
   function setupOfJob(job, setup) {
     const s = (job && job.setup) || setup || null;
     const lv = job && Array.isArray(job.steps) && job.steps[0] && job.steps[0].level;
-    return s && lv && typeof lv.basis_text === 'string' && !s.basisText ? { ...s, basisText: lv.basis_text } : s;
+    const pts = job && Array.isArray(job.steps) && job.steps[0] && job.steps[0].options && job.steps[0].options.point_charges;
+    const out = s && Array.isArray(pts) && !s.points ? { ...s, points: pts.map((r) => r.join(' ')).join('\n') } : s;
+    return out && lv && typeof lv.basis_text === 'string' && !out.basisText ? { ...out, basisText: lv.basis_text } : out;
   }
 
   /** Şablonu modele uygular; yalnızca tanınan alanlar alınır, ötekiler varsayılanda kalır. */
@@ -869,6 +880,7 @@
     MG().sanitize(s, setup);
     CF().sanitize(s, setup);
     CR().sanitize(s, setup);
+    LY().sanitize(s, setup);
     const pd = P().defaults();
     for (const k of P().SETUP_KEYS) {
       if (P().STRUCTURE_KEYS.includes(k) || s[k] === undefined) continue;
