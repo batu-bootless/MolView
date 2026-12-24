@@ -5558,6 +5558,7 @@
       'view-split': () => setView('split'),
       'view-draw': () => setView('draw'),
       'view-calc': () => setView('calc'),
+      'calc-guide': () => { setView('calc'); if (M3D.calcCtl) M3D.calcCtl.guide(); },
       'calc-import': () => { setView('calc'); if (M3D.calcCtl) M3D.calcCtl.importFile(); },
       'calc-convert': () => { setView('calc'); if (M3D.calcCtl) M3D.calcCtl.showConvert(); },
       workspace: () => M3D.Workspace && M3D.Workspace.open && M3D.Workspace.open(),

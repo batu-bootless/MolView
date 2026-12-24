@@ -99,7 +99,7 @@ const MENU_EN = {
   '3B + 2B yan yana': '3D + 2D side by side', 'Çizim tahtası': 'Drawing board', 'Hesap': 'Calculation', 'Görünümü sıfırla': 'Reset view',
   'Otomatik döndür': 'Auto-rotate', 'Kütüphane panelini göster/gizle': 'Show/hide library panel', 'Tam ekran': 'Full screen',
   'Arayüzü büyüt': 'Zoom in interface', 'Arayüzü küçült': 'Zoom out interface', 'Arayüz boyutunu sıfırla': 'Reset interface zoom',
-  'Yeniden yükle': 'Reload', 'Geliştirici araçları': 'Developer tools', Yardım: 'Help', 'Klavye kısayolları': 'Keyboard shortcuts',
+  'Yeniden yükle': 'Reload', 'Geliştirici araçları': 'Developer tools', Yardım: 'Help', 'Klavye kısayolları': 'Keyboard shortcuts', 'Hesap kılavuzu': 'Calculation guide',
   'Güncellemeleri denetle…': 'Check for updates…', 'Lisanslar ve kaynaklar': 'Licenses and sources', 'Günlük klasörünü aç': 'Open log folder',
   'Hata bildir…': 'Report a problem…', 'MolView hakkında': 'About MolView',
 };
@@ -171,6 +171,7 @@ function menuTemplate() {
       label: L('Yardım'),
       submenu: [
         { label: L('Klavye kısayolları'), accelerator: 'F1', click: menuAction('shortcuts') },
+        { label: L('Hesap kılavuzu'), click: menuAction('calc-guide') },
         { label: L('Güncellemeleri denetle…'), click: () => checkForUpdates(true) },
         { type: 'separator' },
         { label: L('Lisanslar ve kaynaklar'), click: menuAction('licenses') },

@@ -16,6 +16,7 @@
   const EL = () => M3D.CalcElec;
   const PA = () => M3D.CalcPaths;
   const XE = () => M3D.CalcExcited;
+  const GU = () => M3D.CalcGuide;
   const MG = () => M3D.CalcMagnetic;
   const AN = () => M3D.CalcAnharm;
   const CF = () => M3D.CalcConformers;
@@ -27,6 +28,7 @@
   const LS_SETUP = 'molview.calc.setup';
   const LS_TPL = 'molview.calc.templates';
   const LS_TIMES = 'molview.calc.timings';
+  const LS_TOUR = 'molview.calc.tour';
   const TIMES_V = 2; // iş parçacığı düzeltmesinden önceki (yavaş) ölçümler süre tahminine katılmaz
   const LS_VIEW = 'molview.calc.view';
   const ACTIVE = new Set(['queued', 'preparing', 'running']);
@@ -279,7 +281,8 @@
       ));
 
     const form = h('form', { class: 'calc-form', novalidate: true, onsubmit: (e) => { e.preventDefault(); submit(); } },
-      h('h3', { class: 'calc-h', text: 'Kurulum' }),
+      h('div', { class: 'calc-h-row' }, h('h3', { class: 'calc-h', text: 'Kurulum' }),
+        h('button', { type: 'button', class: 'btn ghost small', id: 'calc-guide-open', text: 'Kılavuz', title: 'Hangi hesap, yöntem ve temel set; süreler, sınırlar, sık hatalar, kaynakça', onclick: () => showGuide() })),
       molBox,
       h('div', { class: 'calc-tpl-row' }, field('Şablon', tplSel, { wide: true }), h('div', { class: 'calc-inline' }, tplSave, tplDel)),
       tplSaveRow, tplDelRow,
@@ -2776,6 +2779,24 @@
     loadTemplates();
     renderStrip();
 
+    /* ---------- Kılavuz ve tanıtım turu ---------- */
+    function showGuide(section) {
+      const modelOf = (t) => S().applyTemplate({ ...S().defaultModel(), charge: model.charge, mult: model.mult }, t);
+      return GU().open({
+        h, modal: modalShell, mol: () => mol,
+        estimate: (t) => S().estimate(modelOf(t), mol, { threads: resources.threads, memMB: resources.memMB, scale: timingScale() }),
+        valid: (t) => !S().validate(modelOf(t), mol).errors.length,
+        apply: (id) => { applyTpl(id); tplSel.value = id; tplSel.focus(); },
+        pick: (jobType) => { model.jobType = jobType; changed(); jobSel.focus(); },
+        refs: () => (mol ? M3D.CalcRefs.forJob(S().buildSpec(model, mol)) : []),
+        tour: () => startTour(),
+      }, section);
+    }
+    function startTour() {
+      LS.set(LS_TOUR, 1);
+      return GU().tour({ h, pane: els.pane || side.closest('.calc-pane') });
+    }
+
     async function activate() {
       fitLayout();
       ensureViewer();
@@ -2784,6 +2805,8 @@
         await refreshStatus();
         if (!mol) refreshMolecule(false); // ekran açılırken bir küme gönderilmiş olabilir
         await refreshList();
+        // İlk açılışta bir kez; hesap yapmış kullanıcıya gösterilmez
+        if (!LS.get(LS_TOUR, 0) && !rows.size && !(root.desktop && root.desktop.noTour)) startTour();
       } else {
         refreshStatus();
         if (!mol) refreshMolecule(false);
@@ -2794,6 +2817,8 @@
 
     return {
       activate,
+      guide: showGuide,
+      tour: startTour,
       refreshMolecule,
       submit,
       open,

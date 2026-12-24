@@ -66,9 +66,9 @@ describe('Hesap ekranı: yüksek doğruluklu yöntemler', { timeout: 300000 }, (
     await setModel(win, { basis: 'cc-pvdz' });
     // Kendi temel seti: hatalı metin kaydedilemez, doğru metin yöntemi etiketler
     await win.click('.calc-basis-tools button:has-text("Kendi temel setim")');
-    await win.fill('.calc-basis-text', 'O S\nbozuk');
+    await win.fill('.calc-basis-dlg .calc-basis-text', 'O S\nbozuk');
     assert.ok(await win.locator('button:has-text("Kullan"):visible').last().isDisabled());
-    await win.fill('.calc-basis-text', 'BASIS "ao basis" SPHERICAL PRINT\nO    S\n  130.70932 0.15432897\n  23.808861 0.53532814\n  6.4436083 0.44463454\nO  SP\n  5.0331513 -0.09996723 0.15591627\n  1.1695961 0.39951283 0.60768372\n  0.3803890 0.70011547 0.39195739\nEND');
+    await win.fill('.calc-basis-dlg .calc-basis-text', 'BASIS "ao basis" SPHERICAL PRINT\nO    S\n  130.70932 0.15432897\n  23.808861 0.53532814\n  6.4436083 0.44463454\nO  SP\n  5.0331513 -0.09996723 0.15591627\n  1.1695961 0.39951283 0.60768372\n  0.3803890 0.70011547 0.39195739\nEND');
     assert.match(await win.locator('.calc-basis-prev').innerText(), /O\s+2s 1p\s+5/);
     await win.locator('button:has-text("Kullan"):visible').last().click();
     assert.match(await win.locator('.calc-basis-tools').innerText(), /Kendi temel setiniz: O/);

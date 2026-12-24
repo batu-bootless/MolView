@@ -49,6 +49,7 @@ function subscribe(channel, cb) {
 
 contextBridge.exposeInMainWorld('desktop', {
   isDesktop: true,
+  noTour: !!process.env.MOLVIEW_TEST && !process.env.MOLVIEW_TOUR, // uçtan uca testlerde tanıtım turu kendiliğinden açılmaz
   openFile: () => ipcRenderer.invoke('file:open'),
   saveFile: (opts) => ipcRenderer.invoke('file:save', opts),
   writeFile: (filePath, text) => ipcRenderer.invoke('file:write', { filePath, text }),

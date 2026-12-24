@@ -8,6 +8,14 @@
   const M3D = (root.M3D = root.M3D || {});
 
   const exact = {
+    "Kırık simetri:": "Broken symmetry:",
+    "İyonlaşma:": "Ionization:",
+    "Bileşik enerji:": "Composite energy:",
+    "Etkileşim:": "Interaction:",
+    "Korelasyon:": "Correlation:",
+    "Aktif uzay:": "Active space:",
+    "Kılavuz": "Guide",
+    "Hangi hesap, yöntem ve temel set; süreler, sınırlar, sık hatalar, kaynakça": "Which calculation, method and basis set; run times, limits, common errors, references",
     "Dış elektrik alanını kaldır": "Remove the external electric field",
     "Önceki hesaptan": "From an earlier calculation",
     "Aynı molekülün bitmiş bir HF ya da DFT hesabının orbitalleri; temel set farklıysa izdüşürülür": "Orbitals of a finished HF or DFT calculation on the same molecule; projected if the basis set differs",

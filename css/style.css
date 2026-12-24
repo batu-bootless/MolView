@@ -983,6 +983,33 @@ html[lang='en'] .rp-doc hr.rp-pagebreak::after { content: 'Page break'; }
 /* İşler şeridi */
 .calc-jobs-head { display: flex; align-items: center; gap: 10px; }
 .calc-jobs-head .calc-h { margin: 2px 0; }
+.calc-h-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+/* Hesap kılavuzu ve tanıtım turu (js/calc-guide.js) */
+.calc-input-dlg.calc-guide-dlg { width: min(960px, calc(100vw - 32px)); }
+.calc-guide-dlg .calc-dlg-body { overflow: hidden; }
+.calc-guide { display: grid; grid-template-columns: 170px minmax(0, 1fr); gap: 16px; height: min(620px, calc(100vh - 200px)); }
+.calc-guide-nav { display: flex; flex-direction: column; gap: 2px; overflow: auto; border-right: 1px solid var(--line); padding-right: 12px; }
+.calc-guide-nav button { padding: 7px 10px; border: 0; border-radius: 6px; background: transparent; color: var(--text); text-align: left; font: inherit; font-size: 13px; cursor: pointer; }
+.calc-guide-nav button:hover { background: var(--ink-3); }
+.calc-guide-nav button[aria-selected='true'] { background: var(--accent); color: var(--accent-ink); }
+.calc-guide-pane { overflow: auto; padding: 0 6px 12px 0; font-size: 13px; line-height: 1.5; }
+.calc-guide-pane h3 { margin: 2px 0 8px; font-size: 16px; }
+.calc-guide-pane h4 { margin: 14px 0 4px; font-size: 13.5px; }
+.calc-guide-pane h5 { margin: 8px 0 2px; font-size: 12.5px; color: var(--muted); }
+.calc-guide-pane p { margin: 0 0 6px; max-width: 68ch; }
+.calc-guide-goal { padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+.calc-guide-btns { display: flex; flex-wrap: wrap; gap: 6px; }
+.calc-guide-steps, .calc-guide-list { margin: 0; padding-left: 20px; display: grid; gap: 8px; max-width: 72ch; }
+.calc-guide-list { gap: 5px; }
+.calc-guide-pane input[type='search'] { width: 100%; margin: 4px 0 10px; }
+.calc-guide-table th[scope='row'] { white-space: nowrap; text-align: left; }
+.calc-tour { position: absolute; z-index: 40; width: 280px; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--ink-2, #fff); box-shadow: var(--shadow); font-size: 13px; line-height: 1.45; }
+.calc-tour h4 { margin: 0 0 4px; font-size: 14px; }
+.calc-tour p { margin: 0 0 10px; }
+.calc-tour-foot { display: flex; align-items: center; gap: 6px; }
+.calc-tour-foot .muted { margin-right: auto; font-size: 12px; }
+.calc-tour-target { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 6px; }
+@media (max-width: 760px) { .calc-guide { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); } .calc-guide-nav { flex-direction: row; flex-wrap: wrap; border-right: 0; } }
 .calc-jobs-head .muted { font-size: 12px; }
 .calc-jobs-head .btn { margin-left: auto; }
 .calc-jobs-list { display: flex; flex-direction: column; gap: 2px; margin-top: 4px; }
