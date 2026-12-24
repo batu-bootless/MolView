@@ -188,7 +188,11 @@ def neb(ctx, step, mol):
         def report(it, fm, climbing, imax, e, x):
             progress.emit('neb', iter=it, maxiter=maxiter, fmax=fm, climbing=climbing, highest=imax,
                           rel_kcal=((e - e[0]) * HARTREE_KCAL).tolist(), xyz=np.round(x, 6).tolist())
-        band, e, converged, it, ci, history, _ = relax_band(band, ends, evaluate, k_spring, fmax_thr, maxiter, climb, hess, report)
+        run = (evaluate, k_spring, fmax_thr, maxiter, climb, hess, report)
+        done = None
+        if cheap is not None and len(mol.symbols) <= optimizer.LEARN_ATOMS:
+            done = learned_band(cheap, mol.symbols, band, ends, *run)
+        band, e, converged, it, ci, history, _ = done or relax_band(band, ends, *run)
         imax = int(np.argmax(e[1:-1])) + 1
         s = [0.0]
         for i in range(1, nb):
@@ -359,7 +363,7 @@ def _respace(band, knots):
     return list(y)
 
 
-def relax_band(band, ends, evaluate, k_spring, fmax_thr, maxiter, climb, hess=None, report=None):
+def relax_band(band, ends, evaluate, k_spring, fmax_thr, maxiter, climb, hess=None, report=None, reach=0.25, ci=None):
     """Bant iyileştirmesi. hess verilirse (görüntü başına eV/Å²) yarı-Newton, verilmezse FIRE adımları.
 
     evaluate(iç görüntüler) → [(E, gradyan Eh/Bohr)]. Dönen: (bant, E, yakınsadı, yineleme, tırmanan görüntü, en büyük kuvvetler, hess)."""
@@ -371,8 +375,8 @@ def relax_band(band, ends, evaluate, k_spring, fmax_thr, maxiter, climb, hess=No
     dt, dtmax, nmin, finc, fdec, astart, fa, maxstep = 0.1, 1.0, 5, 1.1, 0.5, 0.1, 0.99, 0.2
     a, nsteps = astart, 0
     v = [np.zeros_like(band[0]) for _ in range(nb)]
-    trust, last = 0.15, None
-    ci, converged, it, history = None, False, 0, []
+    trust, last = min(0.15, 0.6 * reach), None
+    converged, it, history = False, 0, []
     while it < maxiter:
         it += 1
         fold = f
@@ -410,7 +414,7 @@ def relax_band(band, ends, evaluate, k_spring, fmax_thr, maxiter, climb, hess=No
             hess = None                                                 # yarı-Newton ilerlemiyor: FIRE ile sürer
         if hess is not None:
             if len(history) > 1:
-                trust = max(0.03, 0.5 * trust) if fm > 1.3 * history[-2] else min(0.25, 1.25 * trust)
+                trust = max(0.12 * reach, 0.5 * trust) if fm > 1.3 * history[-2] else min(reach, 1.25 * trust)
             old, new = band, list(band)
             for i, dx in enumerate(_newton_steps(band, hess, fneb, tans, ci), 1):
                 m = np.sqrt((dx ** 2).sum(1)).max()
@@ -458,6 +462,78 @@ def relax_band(band, ends, evaluate, k_spring, fmax_thr, maxiter, climb, hess=No
             for i in range(1, nb - 1):
                 v[i] = np.zeros_like(band[0])
     return band, e, converged, it, ci, history, hess
+
+
+class _Far(Exception):
+    """Öğrenilen yüzeydeki bant, hesaplanmış son banttan güven sınırı kadar uzaklaştı."""
+
+
+BAND_STEP = (0.2, 0.5)      # Å: bir turda en çok yer değiştiren atomun yolu (başlangıç, üst sınır)
+
+
+def learned_band(cheap, symbols, band, ends, evaluate, k_spring, fmax_thr, maxiter, climb, hess, report=None):
+    """Bandı GFN2 + öğrenilen fark yüzeyinde (fast/surrogate.py) gevşetir; her turda bütün görüntüler istenen düzeyde
+    hesaplanıp yüzeye eklenir. Yakınsama relax_band'in ölçütüyle, istenen düzeyin kuvvetlerine bakılarak söylenir.
+    Dönen relax_band'inki gibi; yol yürümüyorsa None (bant olağan yolla iyileştirilir)."""
+    from ..fast.surrogate import Difference
+    lim = [np.asarray(b) / BOHR_ANG for b in (band[0], band[-1])]
+    try:
+        with progress.muted():
+            low = [cheap.energy_gradient(b) for b in (band[0], band[-1])]
+        diff = Difference(symbols, *lim)
+        diff.focus = (0, 1, *range(2 - len(band), 0))              # uçlar ve bandın güncel görüntüleri
+        for x, (e, g), (el, gl) in zip(lim, ends, low):
+            diff.add(x, e - el, np.asarray(g) - gl, fit=False)
+        history, limit, best, guess, top = [], BAND_STEP[0], None, None, None
+
+        def surface(xs):
+            out = []
+            for x in xs:
+                e, g = cheap.energy_gradient(x)
+                d, dg = diff.value(x / BOHR_ANG)
+                out.append((e + d, g + dg))
+            return out
+        for it in range(1, min(maxiter, 40) + 1):
+            real = evaluate(band[1:-1])
+            for x, (e, g) in zip(band[1:-1], real):
+                with progress.muted():
+                    el, gl = cheap.energy_gradient(x)
+                diff.add(x / BOHR_ANG, e - el, np.asarray(g).reshape(-1, 3) - gl, fit=False)
+            diff.fit()
+            _, e, ok, _, ci, h, _ = relax_band(band, ends, lambda _xs: real, k_spring, fmax_thr, 1, climb, hess, None, ci=top)
+            history += h
+            if report:
+                imax = int(np.argmax(e[1:-1])) + 1
+                report(it, h[-1], ci is not None, imax, e, band[imax])
+            if ok:
+                return band, e, True, it, ci, history, hess
+            if guess is not None:                            # öngörülen enerjiler tuttuysa adım büyür, tutmadıysa küçülür
+                miss = float(np.abs(e[1:-1] - guess).max()) * HARTREE_KCAL
+                limit = min(BAND_STEP[1], 1.5 * limit) if miss < 0.5 else max(0.05, 0.5 * limit) if miss > 2.0 else limit
+            if best is None or h[-1] < 0.9 * best[0]:
+                best = (h[-1], it)
+            if it - best[1] >= 8:
+                return None                                  # sekiz turdur ilerlemiyor
+            start, last = band, [band]
+
+            def walk(xs):
+                if max(np.sqrt(((C.kabsch(a, b)[0] - a) ** 2).sum(1)).max() for a, b in zip(start[1:-1], xs)) > limit:
+                    raise _Far
+                last[0] = [start[0], *[x.copy() for x in xs], start[-1]]
+                return surface(xs)
+            try:
+                with progress.muted():
+                    new, _, _, _, top, _, _ = relax_band([b.copy() for b in band], surface([band[0], band[-1]]), walk, k_spring, 0.3 * fmax_thr, 150, climb,
+                                     [h.copy() for h in hess] if hess is not None else None, None, reach=0.5 * limit, ci=top)
+            except _Far:
+                new = last[0]
+            band = new
+            with progress.muted():
+                guess = np.array([v for v, _ in surface(band[1:-1])])
+    except QMError as err:
+        if err.code not in optimizer.CHEAP_FAILS:
+            raise
+    return None
 
 
 def _climbing_done(fneb, ci, thr):

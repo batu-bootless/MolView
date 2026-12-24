@@ -405,6 +405,98 @@ class Geometry(unittest.TestCase):
         self.assertLess(out[0][1], 40)
         self.assertLess(out[0][1], out[1][1])
 
+    def test_learned_difference_interpolates(self):
+        """Bilinen bir çift gerilim toplamını öğrenir: noktada birebir, yanında yakın; gradyanı kendi enerjisinin türevidir."""
+        from molview_qm.fast.surrogate import Difference
+        rng = np.random.default_rng(0)
+        x0 = np.array([[0, 0, 0], [1.8, 0, 0], [-.5, 1.75, 0], [5.4, .3, .2], [5.9, 1.6, 1.2], [6.0, -1.5, .4]])
+
+        def truth(x):
+            e, g = 0.0, np.zeros_like(x)
+            for i in range(6):
+                for j in range(i + 1, 6):
+                    d = x[i] - x[j]
+                    r = np.linalg.norm(d)
+                    k = .05 if r < 2.4 else .003
+                    e += k * (r - 1.9) + .5 * k * (r - 1.9) ** 2
+                    g[i] += (k + k * (r - 1.9)) * d / r
+                    g[j] -= (k + k * (r - 1.9)) * d / r
+            return e, g
+        m = Difference(['O', 'H', 'H', 'O', 'H', 'H'], x0)
+        for k in range(5):
+            x = x0 + rng.normal(0, .15 / (k + 1), x0.shape)
+            m.add(x, *truth(x))
+        e, g = m.value(x)
+        self.assertAlmostEqual(e, truth(x)[0], delta=2e-5)
+        self.assertLess(close(g, truth(x)[1]), 2e-5)
+        v = rng.normal(size=x.shape)
+        v /= np.linalg.norm(v)
+        z = x + .1 * v
+        num = (m.value(z + 1e-3 * v)[0] - m.value(z - 1e-3 * v)[0]) / 2e-3
+        self.assertAlmostEqual(num, (m.value(z)[1] * v).sum(), delta=1e-6)
+        self.assertAlmostEqual(num, (truth(z)[1] * v).sum(), delta=2e-3)
+
+    def test_learned_optimisation_needs_fewer_steps(self):
+        """Etanol, sıkı ölçüt: aynı minimum, belirgin biçimde az gradyan; taramada öğrenilen fark sonraki noktaya taşınır."""
+        from molview_qm import optimizer
+        bad = ('C -1.20 -.22 .05; C .05 .60 .00; O 1.15 -.30 -.06; H -1.25 -.92 -.85; H -2.10 .42 -.02; H -1.22 -.80 .95; '
+               'H .10 1.25 .90; H .02 1.25 -.90; H 1.95 .25 .05')
+        out, memory = [], {}
+        for smart in (True, False):                       # ucuz bir yöntem (GFN1) pahalı düzeyin yerine geçer
+            e = engine({'method': 'gfn1'}, bad)
+            run = optimizer.run_smart if smart else optimizer.run_internal
+            ok, x, n, en = run(e, e.ctx, e.mol, 'tight', 80, emit=False, **({'memory': memory, 'method': 'hf'} if smart else {}))
+            self.assertTrue(ok)
+            out.append((en[-1], n))
+        self.assertLess(out[0][0], out[1][0] + 2e-6)
+        self.assertLess(1.5 * out[0][1], out[1][1])
+        self.assertEqual(len(memory['diff'].pts), out[0][1])
+
+    def test_saddle_is_left(self):
+        """Düzlemsel amonyak durağan ama eyerdir: en alt kip gerçek düzeyde aranır. Piramit yapıda aranacak yön yoktur."""
+        from molview_qm import optimizer
+        from molview_qm.fast.surrogate import Difference
+        from molview_qm.units import BOHR_ANG
+        for z in (0.0, 0.35):
+            e = engine({'method': 'hf', 'basis': 'sto-3g', 'df': True, 'scf': {'conv': 'tight'}},
+                       f'N 0 0 {z}; H 1.0 0 0; H -.5 .8660254 0; H -.5 -.8660254 0')
+            cheap = optimizer.cheap_engine(e.ctx, e.mol, 'hf')
+            ok, x, _, _ = optimizer.run_internal(e, e.ctx, e.mol, 'tight', 40, emit=False)
+            self.assertTrue(ok)
+            en, g = e.energy_gradient(x)
+            el, gl = cheap.energy_gradient(x)
+            d = Difference(e.mol.symbols, x / BOHR_ANG)
+            d.add(x / BOHR_ANG, en - el, g - gl)
+            y = optimizer._downhill(e, cheap, d, x, g, e.mol.symbols)
+            if z:
+                self.assertIsNone(y)
+            else:
+                self.assertGreater(np.linalg.svd(y - y.mean(0))[1][2], 0.05)
+                self.assertLess(e.energy_gradient(y, need_grad=False)[0], en)
+        self.assertEqual(optimizer._fragments(Molecule(['O', 'H', 'H'] * 2, [[0, 0, 0], [.96, 0, 0], [-.24, .93, 0], [0, 0, 3], [.96, 0, 3], [-.24, .93, 3]])), 2)
+
+    def test_learned_band(self):
+        """HCN → HNC, pahalı düzey yerine GFN1: öğrenen bant olağan bandın engelini birkaç turda bulur."""
+        from molview_qm import constraints, optimizer
+        from molview_qm.tasks import neb
+        e = engine({'method': 'gfn1'}, 'C 0 0 0; N 1.18 0 0; H -1.09 0 0')
+        cheap = engine({'method': 'gfn2'}, 'C 0 0 0; N 1.18 0 0; H -1.09 0 0')
+        a = optimizer.run_internal(e, e.ctx, e.mol, 'tight', 40, emit=False)[1]
+        b = optimizer.run_internal(e, e.ctx, e.mol.with_coords([[0, 0, 0], [1.19, 0, 0], [2.20, 0, 0]]), 'tight', 40, emit=False)[1]
+        band = [np.array(x) for x in neb.idpp(a, constraints.kabsch(a, b)[0], 7)]
+
+        def evaluate(xs):
+            return [e.energy_gradient(x, need_grad=True) for x in xs]
+        ends = evaluate([band[0], band[-1]])
+        h = [neb._curvature(cheap, x) for x in band[1:-1]]
+        r = neb.learned_band(cheap, e.mol.symbols, [x.copy() for x in band], ends, evaluate, 0.1, 0.05, 200, True, [x.copy() for x in h])
+        self.assertIsNotNone(r)
+        _, en, ok, n, ci, _, _ = r
+        s = neb.relax_band([x.copy() for x in band], ends, evaluate, 0.1, 0.05, 200, True, h, None)
+        self.assertTrue(ok and s[2])
+        self.assertAlmostEqual((en.max() - en[0]) * 627.5095, (s[1].max() - s[1][0]) * 627.5095, delta=0.3)
+        self.assertLess(n, s[3])
+
     def test_transition_state_renews_a_stalled_hessian(self):
         """Malonaldehitte H aktarımı: kaba tahminden tek sanal frekanslı noktaya."""
         from molview_qm import optimizer

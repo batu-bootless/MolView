@@ -12,6 +12,11 @@ def prepare(ctx, step):
     level = normalize(step.get('level'))
     if level.get('oniom') and step.get('type') not in ONIOM_TASKS:
         raise QMError('E_UNSUP', 'Bu iş türü katmanlı (ONIOM) hesapla yapılmaz', hint='Tek nokta, iyileştirme, frekans, tarama, geçiş durumu, yol ya da dinamik seçin')
+    if step.get('type') in ('opt', 'ts', 'td') and 'scf' in level:
+        # Sıkı iyileştirme, gevşek SCF'nin gradyanda bıraktığı titreşimin (~10⁻⁵) altına inemez; bir ek döngü onu ~30 kat düşürür
+        want = (step.get('options') or {}).get('convergence')
+        if want in ('tight', 'verytight') and level['scf']['conv'] in ('loose', 'normal'):
+            level['scf'] = dict(level['scf'], conv='tight')
     prev = getattr(ctx, 'prev_level', None)
     ctx.prev_level_same = bool(prev) and prev.get('method') == level.get('method') and \
         prev.get('basis') == level.get('basis') and prev.get('xc') == level.get('xc')

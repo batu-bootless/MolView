@@ -116,6 +116,7 @@ def scan(ctx, step, mol):
     actual = []          # her noktada ölçülen koordinat değerleri
     frames, comments, order = [], [], []
     conv_flags = []
+    learned = {}         # komşu noktaların öğrettiği GFN2 farkı sonraki noktalarda da kullanılır
     x_row = np.asarray(mol.coords, dtype=float)
     try:
         k = 0
@@ -133,7 +134,7 @@ def scan(ctx, step, mol):
                 else:
                     cons = fixed + [{'type': ax['type'], 'atoms': ax['atoms'], 'value': v} for ax, v in zip(axes, target)]
                     ok, x, _cyc, es = optimizer.run_smart(
-                        eng, ctx, mol.with_coords(x.tolist()), conv, maxcycles, constraints=C.to_text(cons), emit=False)
+                        eng, ctx, mol.with_coords(x.tolist()), conv, maxcycles, constraints=C.to_text(cons), emit=False, fixed=cons, memory=learned)
                     x = np.asarray(x, dtype=float)
                     e = es[-1] if es else eng.energy_gradient(x, need_grad=False)[0]
                 energies[i, j] = e

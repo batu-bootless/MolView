@@ -21,6 +21,7 @@ from .pyscf_eng import PySCFEngine
 EH_EV = 27.211386245988
 MAX_ACTIVE = 16
 MAX_STATES = 20
+TIED = 1e-4        # bundan az ayrılan doğal doluluklar eşit sayılır
 CI_TOL = 0.05
 AVAS_THRESHOLD = 0.2
 LABEL_RE = re.compile(r'^(?:(\d{1,4})\s+)?([A-Z][a-z]?)\s+([1-7])([spdf])([xyz0-9^+\-]{0,8})$')
@@ -352,7 +353,18 @@ class CasEngine(PySCFEngine):
         dm1 = sum(wi * np.asarray(_solver(mc).make_rdm1(c, ncas, nel)) for wi, c in zip(w, cis))
         n, u = np.linalg.eigh(dm1)
         order = np.argsort(-n)
-        u = u[:, order]
+        u, no = u[:, order], n[order]
+        if np.any(np.diff(-no) < TIED):                     # eşit doluluklarda (durum ortalaması) sıra ve yön orbital enerjisinden
+            f = np.asarray(mc.get_fock(ci=cis[0], casdm1=dm1))
+            ca = np.asarray(mc.mo_coeff)[:, ncore:ncore + ncas] @ u
+            f = ca.T @ f @ ca
+            i = 0
+            while i < ncas:
+                j = i + 1
+                while j < ncas and no[j - 1] - no[j] < TIED:
+                    j += 1
+                u[:, i:j] = u[:, i:j] @ np.linalg.eigh(f[i:j, i:j])[1]
+                i = j
         for k in range(u.shape[1]):  # işaret: en büyük katsayı pozitif
             if u[np.argmax(np.abs(u[:, k])), k] < 0:
                 u[:, k] *= -1
