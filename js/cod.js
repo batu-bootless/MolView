@@ -530,6 +530,7 @@
     pageUrl,
     parseOptimade,
     cifSummary,
+    parseSites,
     cifForDisplay,
     expandCrystal,
     crystal,
