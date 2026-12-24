@@ -11,7 +11,7 @@ from pyscf.dft import numint
 
 from .dfskel import Metric
 from .par import nthreads, pmap, psum
-from .xc import NAO, NVAR, ao_blocks
+from .xc import NVAR, ao_blocks
 
 SCF_EPS = 1e-11        # SCF ızgarasında temel fonksiyonu eleme eşiği (|φ|√w)
 

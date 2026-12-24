@@ -41,9 +41,17 @@
 - PBE, PBEsol, r²SCAN gibi fonksiyoneller ve hibritler (HSE06, PBE0). Atom konumları iyileştirilebiliyor; hal denkleminden denge örgü sabiti ve yığın modülü bulunuyor.
 
 **Titreşim spektroskopisi: anharmonik, vibronik, VCD**
-- Anharmonik titreşim (VPT2): temel bantlar, üst tonlar ve birleşim bantları şiddetleriyle; rezonanslar, düzeltilmiş sıfır nokta enerjisi ve dönme sabitleri. Harmonik ve anharmonik IR üst üste çiziliyor.
+- Anharmonik titreşim (VPT2): temel bantlar, üst tonlar ve birleşim bantları şiddetleriyle; rezonanslar, düzeltilmiş sıfır nokta enerjisi ve dönme sabitleri. Harmonik ve anharmonik IR üst üste çiziliyor. 12 atomdan büyük moleküllerde küçük anharmonik terimler kendiliğinden GFN2 ile alınıyor, böylece saatler yerine dakikalar sürüyor; istenirse hepsi seçilen yöntemle hesaplanabiliyor.
 - Vibronik spektrum: iki elektronik durumun titreşim yapılı soğurma ve yayın bandı ile fotoelektron bandı (Franck–Condon ve Herzberg–Teller), 0–0 geçişi, ışınımsal ömür ve modların karışım haritası.
 - VCD (titreşimsel dairesel dikroizm): frekans ayarlarından seçiliyor. Deneysel VCD eğrisi eklenince çizilen yapıyla mı yoksa ayna eşiyle mi uyuştuğu gösteriliyor; mutlak konfigürasyon tayini için. Konformer aramasında topluluk ortalaması da alınıyor.
+
+**Hesap raporu, toplu hesap ve kılavuz**
+- Hesap raporu: bitmiş bir hesaptan tek tıkla düzenli bir belge hazırlanıyor. Yöntem, sonuç tabloları, spektrumlar, uyarılar ve kaynakça içinde; rapor editöründe düzenlenip Word ya da PDF olarak kaydediliyor.
+- Toplu hesap: bir listedeki ya da dosyadaki birçok molekül aynı ayarlarla sıraya konuyor, sonuçlar tek tabloda toplanıyor.
+- Hesap kılavuzu: amaca göre hangi hesabın seçileceği, yöntemler, temel setler, açık moleküle göre tahmini süreler, sık hatalar ve kaynakça. Yardım menüsünden ya da Hesap ekranındaki Kılavuz düğmesinden açılıyor. İlk kullanımda atlanabilen kısa bir tanıtım turu var.
+- Yeni hesaplar: çift melez fonksiyoneller, optik dönme ve spin–yörünge eşleşmesi. Üçünün de hazır şablonu var.
+- Bitmiş bir hesabın orbitalleri yeni hesaba ilk tahmin olarak, frekans hesabındaki Hessian da geometri iyileştirmeye başlangıç olarak verilebiliyor.
+- Başka hesap programlarının girdi dosyaları içe aktarılırken tarama, geçiş durumu, tepkime yolu, uyarılmış durum ve NMR gibi iş türleri de tanınıyor.
 
 **Hesaplar daha hızlı**
 - Hesap motorunun iki iş parçacığı havuzu birbirini bekletiyordu; bu düzeltildi. 4 çekirdekli bir bilgisayarda ölçülen süreler: benzen B3LYP/def2-SVP 12 saniyeden 3 saniyeye, etilen CCSD(T)/cc-pVTZ 74 saniyeden 7 saniyeye indi. Sonuçlar değişmedi. Süre tahminleri de yeni hıza göre ayarlandı.

@@ -53,6 +53,13 @@ describe('Hesap ekranı: anharmonik titreşim ve vibronik spektrum', { timeout: 
     await win.fill('[data-key="vpMin"]', '250');
     await win.press('[data-key="vpMin"]', 'Tab');
     assert.equal(await win.evaluate(() => M3D.calcCtl.getModel().vpMin), 250);
+    // Anharmonik terimlerin düzeyi: seçim modele yazılır, açıklama değişir; yarı deneysel yöntemde gizlenir
+    assert.equal(await win.locator('[data-key="vpField"]').inputValue(), 'auto');
+    await win.selectOption('[data-key="vpField"]', 'gfn2');
+    assert.equal(await win.evaluate(() => M3D.calcCtl.getModel().vpField), 'gfn2');
+    assert.match(await win.locator('[data-show="vpt2"]').innerText(), /türevler GFN2 ile hesaplanacak/);
+    await win.evaluate(() => M3D.calcCtl.setModel({ ...M3D.calcCtl.getModel(), method: 'gfn2', vpField: 'auto' }));
+    assert.ok(await win.locator('[data-key="vpField"]').isHidden());
     v = await win.evaluate(() => M3D.calcCtl.setModel({ convergence: 'normal' }));
     assert.match(JSON.stringify(v.warnings), /Sıkı ölçüt/);
     await win.evaluate((d) => M3D.calcCtl.setModel({ ...d, jobType: 'vibronic', vpMin: 0 }), DFT);

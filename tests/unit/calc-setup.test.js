@@ -204,6 +204,21 @@ test('tahmin: ölçülen benzen sürelerine uyar, iş parçacığı ve iş tür�
   assert.match(S.estimateText(dft), /^≈ \d+ sn · \d+ MB · 114 TF$/);
 });
 
+test('geçmiş süreler: kristal ve katmanlı işler moleküllerin ölçeğini bozmaz', () => {
+  const dft = model({ jobType: 'sp', method: 'dft', xc: 'b3lyp', disp: 'd3bj', basis: 'def2-svp' });
+  const pred = S.estimate(dft, BENZENE, { threads: 4 }).seconds;
+  const st = S.STARTUP_S;
+  const row = (m, mol, k, est) => ({ model: m, mol, threads: 4, seconds: st + (est - st) * k, est });
+  const pbc = model({ jobType: 'pbc', method: 'dft', xc: 'pbe', disp: 'none', pbcCell: { lattice: [[4, 0, 0], [0, 4, 0], [0, 0, 4]], dim: 3 } });
+  const layered = model({ ...dft, layersOn: true, layHigh: '1-3,7-9' });
+  assert.deepEqual([dft, pbc, layered].map(S.timeFamily), ['dft', 'pbc', 'oniom']);
+  const sc = S.calibrate([row(dft, BENZENE, 1.5, pred), row(dft, BENZENE, 1.5, pred), row(pbc, BENZENE, 3, 50), row(pbc, BENZENE, 3, 80), row(layered, BENZENE, 0.5, 20), row(layered, BENZENE, 0.5, 30)]);
+  assert.ok(Math.abs(sc.dft - 1.5) < 1e-9 && Math.abs(sc.pbc - 3) < 1e-9 && Math.abs(sc.oniom - 0.5) < 1e-9, JSON.stringify(sc));
+  const base = S.estimate(layered, BENZENE, { threads: 4 });
+  const scaled = S.estimate(layered, BENZENE, { threads: 4, scale: sc });
+  assert.ok(Math.abs((scaled.seconds - st) / (base.seconds - st) - 0.5) < 1e-6, `${base.seconds} ${scaled.seconds}`);
+});
+
 test('iş tanımı: sürücü biçimi, yöntem satırı, kuyruk doğrulaması', () => {
   const gfn = S.buildSpec(model({ jobType: 'opt', method: 'gfn2' }), WATER);
   assert.equal(gfn.title, 'Su');
@@ -227,8 +242,9 @@ test('iş tanımı: sürücü biçimi, yöntem satırı, kuyruk doğrulaması', 
   assert.equal(odd.steps[0].level.grid, 9);
   assert.equal(odd.steps[0].level.scf.maxcycle, 1);
   assert.equal(odd.steps[0].level.scf.levelshift, 2);
-  assert.equal(odd.steps[0].level.df, false, 'HF\'de yoğunluk uydurma kendiliğinden kapalı (sürücü varsayılanı)');
-  assert.equal(S.buildSpec(model({ method: 'hf', basis: 'sto-3g', df: true }), WATER).steps[0].level.df, true);
+  assert.equal(odd.steps[0].level.df, true, 'yoğunluk uydurma HF\'de de kendiliğinden açık');
+  assert.equal(S.buildSpec(model({ method: 'hf', basis: 'sto-3g', df: false }), WATER).steps[0].level.df, false);
+  assert.equal(S.buildSpec(model({ method: 'mp2', basis: 'cc-pvdz' }), WATER).steps[0].level.df, false, 'korelasyonlu yöntemin HF başvurusu tam integrallerle');
   // Yöntem satırları sürücüdeki level.label ile aynı
   const L = (o) => S.methodLabel(model(o));
   assert.equal(L({ method: 'pm6-d3h4' }), 'PM6-D3H4');
@@ -337,13 +353,19 @@ test('Hessian: çözücüyle de analitik (RI ile); ddCOSMO ve RI kapalıyken say
     assert.equal(S.numericHessian(wet(m)), false, m);
     assert.equal(S.validate({ ...wet(m), hessian: 'analytic' }, WATER).errors.length, 0, m);
   }
-  for (const sv of [wet('ddcosmo'), wet('pcm', { df: false }), wet('smd', { method: 'hf' })]) {
+  for (const sv of [wet('ddcosmo'), wet('pcm', { df: false }), wet('smd', { method: 'hf', df: false })]) {
     assert.equal(S.numericHessian(sv), true);
     const e = S.validate({ ...sv, hessian: 'analytic' }, WATER).errors.find((x) => x.code === 'E_UNSUP' && /sayısal türev/.test(x.msg));
     assert.ok(e);
     assert.deepEqual(e.fix, { hessian: 'auto' });
   }
   assert.equal(S.validate({ ...gas, hessian: 'analytic' }, WATER).errors.length, 0);
+  // Dış alan ve nokta yükler: RI ile analitik
+  for (const o of [{ field: '0,0,0.01' }, { points: '0 0 5 0.5' }]) {
+    assert.equal(S.numericHessian({ ...gas, ...o }), false);
+    assert.equal(S.numericHessian({ ...gas, ...o, df: false }), true);
+    assert.deepEqual(S.validate({ ...gas, ...o, hessian: 'analytic' }, WATER).errors, []);
+  }
 });
 
 test('frekans ölçekleri: yayımlanmış çiftler, bilinen fonksiyonel ve temel setlerle', () => {

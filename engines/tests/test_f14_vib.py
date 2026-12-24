@@ -3,6 +3,7 @@ import itertools
 import math
 import os
 import sys
+import time
 import unittest
 
 os.environ.setdefault('OMP_NUM_THREADS', '2')
@@ -16,6 +17,7 @@ from helpers import run_job  # noqa: E402
 from molview_qm import progress  # noqa: E402
 from molview_qm.props import vibronic as W  # noqa: E402
 from molview_qm.props import vpt2 as V  # noqa: E402
+from molview_qm.tasks import vpt2 as vpt2_task  # noqa: E402
 
 progress._mute = True
 
@@ -108,6 +110,24 @@ class Model(unittest.TestCase):
         self.assertGreater(err[0][0] / err[1][0], 10)         # λ⁴: 16
         self.assertGreater(err[0][1] / err[1][1], 10)         # temel geçişler λ⁴ (ikinci mertebeye kadar tam)
         self.assertGreater(err[0][2] / err[1][2], 6)          # üst tonlar λ³ (birinci mertebeye kadar tam)
+
+    def test_spectators(self):
+        """Bağlaşımsız 40 mod eklemek üç modun sonuçlarını değiştirmez (boyut tutarlılığı) ve süreyi saniyelerde bırakır."""
+        w = np.array([1000.0, 1530.0, 3270.0])
+        f3, f4, q4, z, rot, d1, d2, d3 = model(w, 0.2)
+        a = V.Field(w, f3, q4, z, rot, d1, d2, d3)
+        small = {x['state']: (x['cm'], np.abs(m)) for x, m in ((x, a.moments()[x['index']]) for x in a.solve())}
+        n, k = 43, 3
+        big = [np.zeros((n,) * 3), np.zeros((n,) * 3), np.zeros((3, n, n)), np.zeros((n, 3)), np.zeros((n, n, 3)), np.zeros((n, n, 3))]
+        big[0][:k, :k, :k], big[1][:k, :k, :k], big[2][:, :k, :k], big[3][:k], big[4][:k, :k], big[5][:k, :k] = f3, q4, z, d1, d2, d3
+        t = time.time()
+        b = V.Field(np.concatenate([w, 5000 + 211.0 * np.arange(n - k)]), big[0], big[1], big[2], rot, *big[3:])
+        sol = {x['state']: x for x in b.solve()}
+        mu = b.moments()
+        self.assertLess(time.time() - t, 20)
+        for s, (cm, m) in small.items():
+            self.assertAlmostEqual(sol[s]['cm'], cm, delta=1e-8, msg=str(s))
+            self.assertLess(np.abs(np.abs(mu[sol[s]['index']]) - m).max(), 1e-10, str(s))
 
     def test_resonance(self):
         """Fermi rezonansı (2ω₁ ≈ ω₂): değişimsel sonuca yakın, rezonanssız formül ise bozuk."""
@@ -333,6 +353,23 @@ class Jobs(unittest.TestCase):
             self.assertAlmostEqual(got, exp, delta=0.03 * exp)
         self.assertEqual(len(a['bands']), 9)
         self.assertGreater(a['mirrored'], 0)
+
+    def test_lower_level_field(self):
+        """Melez alan: harmonik bölüm aynı; üçüncü ve dördüncü türevler def2-SVP ya da GFN2 ile alınınca temel bantlar yakın kalır."""
+        lv = {'method': 'dft', 'xc': 'b3lyp', 'basis': 'def2-tzvp'}
+        opt = {'type': 'opt', 'level': lv, 'options': {'convergence': 'tight'}}
+        r = {k: self.last(helpers.mol(), [opt, {'type': 'vpt2', 'level': lv, 'options': {'vpt2_field': k}}])['anharm'] for k in ('auto', 'small', 'gfn2')}
+        self.assertIsNone(r['auto']['field'])                        # 3 mod: seçilen düzey
+        self.assertEqual((r['small']['field'], r['gfn2']['field']), ('B3LYP/def2-SVP', 'GFN2'))
+        for k, tol in (('small', 25), ('gfn2', 60)):
+            self.assertEqual(r[k]['hessians'], r['auto']['hessians'] + 1)
+            for x, y in zip(r['auto']['bands'][:3], r[k]['bands'][:3]):
+                self.assertEqual(x['modes'], y['modes'])
+                self.assertAlmostEqual(x['harm'], y['harm'], delta=0.05)
+                self.assertAlmostEqual(x['cm'], y['cm'], delta=tol, msg=k)
+        lv = {'method': 'gfn2'}
+        self.assertIsNone(vpt2_task.lower_level(lv, 'gfn2', 99))
+        self.refuse(helpers.mol(), {'type': 'vpt2', 'level': LEVEL, 'options': {'vpt2_field': 'pm7'}}, 'E_INPUT')
 
     def test_mirror(self):
         """Bakışımla elde edilen − yönü hesaplananla aynı; izotop verilince (aynı kütle bile olsa) bakışım kullanılmaz."""

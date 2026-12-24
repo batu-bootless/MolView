@@ -55,6 +55,7 @@
     derisim_cevir: 'Derişim çevriliyor',
     kuantum_hesap: 'Kuantum hesap yapılıyor',
     hesap_kur: 'Hesap kuruluyor',
+    hesap_rehberi: 'Uygun hesap aranıyor',
     hesap_baslat: 'Hesap başlatılıyor',
     hesap_durumu: 'Hesap kuyruğu okunuyor',
     hesap_sonucu: 'Hesap sonucu okunuyor',

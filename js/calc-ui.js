@@ -29,7 +29,7 @@
   const LS_TPL = 'molview.calc.templates';
   const LS_TIMES = 'molview.calc.timings';
   const LS_TOUR = 'molview.calc.tour';
-  const TIMES_V = 2; // iş parçacığı düzeltmesinden önceki (yavaş) ölçümler süre tahminine katılmaz
+  const TIMES_V = 3; // tahmin modeli ya da motorun hızı değişince artırılır; eski ölçümler tahmine katılmaz
   const LS_VIEW = 'molview.calc.view';
   const ACTIVE = new Set(['queued', 'preparing', 'running']);
   const FINISHED = new Set(['done', 'error', 'cancelled', 'interrupted']);
@@ -234,7 +234,7 @@
     // NMR ve EPR
     const magUI = MG().buildSetup({ h, opt, model: () => model, changed: () => changed() });
     // Anharmonik titreşim ve vibronik spektrum
-    const anUI = AN().buildSetup({ h, opt, model: () => model, changed: () => changed() });
+    const anUI = AN().buildSetup({ h, opt, model: () => model, changed: () => changed(), mol: () => mol });
     const confUI = CF().buildSetup({ h, opt, model: () => model, mol: () => mol, changed: () => changed() });
     // Yüksek doğruluk: temel set araçları, donmuş çekirdek, X2C, aktif uzay, parçalar, bileşik enerji
     const corrUI = CR().buildSetup({
@@ -525,7 +525,7 @@
       qrrhoHChk.checked = !!model.qrrhoEnthalpy;
       ramanChk.checked = !!model.raman;
       vcdChk.checked = !!model.vcd;
-      for (const o of hessSel.options) o.disabled = o.value === 'analytic' && (!ab || !!S().solventHessianNote(model));
+      for (const o of hessSel.options) o.disabled = o.value === 'analytic' && (!ab || !!S().hessianNote(model));
       hessSel.value = model.hessian || 'auto';
       optHessSel.value = model.optHessian || 'auto';
       if (show['hess-from']) fillFrom(hessFromSel, model.hessFrom, (r) => S().hasFreq(r.jobType), 'Bu molekülün bitmiş frekans hesabı yok');
@@ -693,7 +693,7 @@
       const rowsIn = list.filter((r) => r && r.v === TIMES_V && r.setup && Array.isArray(r.els)).map((r) => ({
         model: S().applyTemplate({ ...S().defaultModel(), charge: r.charge || 0, mult: r.mult || 1 }, { setup: r.setup }),
         mol: { atoms: r.els.map((e) => [e, 0, 0, 0]) },
-        seconds: r.seconds, threads: r.threads,
+        seconds: r.seconds, threads: r.threads, est: r.est,
       }));
       try { return S().calibrate(rowsIn); } catch { return {}; }
     }
@@ -1927,15 +1927,6 @@
       const t1 = r.finishedAt ? Date.parse(r.finishedAt) : Date.now();
       return U().clock((t1 - t0) / 1000);
     }
-    function progressText(r) {
-      const l = r.live || {};
-      const parts = [];
-      if (l.nsteps > 1) parts.push(`adım ${l.step + 1}/${l.nsteps}`);
-      if (l.conf) parts.push(`${CF().STAGE[l.conf.stage] || l.conf.stage} ${l.conf.done}/${l.conf.total}`);
-      else if (l.cycle) parts.push(`döngü ${l.cycle}`);
-      else if (l.scf) parts.push(`SCF ${l.scf}`);
-      return parts.join(' · ');
-    }
     function scheduleStrip() {
       if (stripQueued) return;
       stripQueued = true;
@@ -1985,7 +1976,7 @@
         h('span', { class: 'calc-job-label muted', text: [r.label, R().jobLabel(r.jobType)].filter(Boolean).join(' · ') }));
       row.append(main);
       const info = h('span', { class: 'calc-job-info muted' });
-      if (r.status === 'running' || r.status === 'preparing') info.textContent = [elapsed(r), progressText(r)].filter(Boolean).join(' · ');
+      if (r.status === 'running' || r.status === 'preparing') info.textContent = [elapsed(r), R().liveText(r.live)].filter(Boolean).join(' · ');
       else if (r.status === 'queued') info.textContent = r.queuePos > 0 ? `${r.queuePos + 1}. sırada` : 'sırada';
       else if (r.status === 'error' && r.error) info.textContent = r.error.code || '';
       else info.textContent = elapsed(r);
@@ -2053,7 +2044,12 @@
         if (!(secs > 0)) return;
         const list = LS.get(LS_TIMES, []);
         const arr = Array.isArray(list) ? list.filter((x) => x && x.id !== s.id) : [];
-        arr.push({ v: TIMES_V, id: s.id, setup: rec.job.setup, els: atoms.map((a) => a[0]), charge: rec.job.molecule.charge || 0, mult: rec.job.molecule.mult || 1, seconds: secs, threads: (rec.job.resources && rec.job.resources.threads) || resources.threads });
+        const m2 = S().applyTemplate({ ...S().defaultModel(), charge: rec.job.molecule.charge || 0, mult: rec.job.molecule.mult || 1 }, { setup: setupOfJob(rec.job, s) });
+        const threads = (rec.job.resources && rec.job.resources.threads) || resources.threads;
+        const special = ['pbc', 'oniom'].includes(S().timeFamily(m2));
+        const est = special ? S().estimate(m2, { atoms }, { threads }) : null;
+        if (special && !est) return;
+        arr.push({ ...(est ? { est: est.seconds } : {}), v: TIMES_V, id: s.id, setup: rec.job.setup, els: atoms.map((a) => a[0]), charge: rec.job.molecule.charge || 0, mult: rec.job.molecule.mult || 1, seconds: secs, threads });
         LS.set(LS_TIMES, arr.slice(-60));
       } catch { /* yoksay */ }
     }
@@ -2723,9 +2719,20 @@
         out.push(['SCF', `${(D().SCF_CONV.find((c) => c.key === sc.conv) || {}).label || sc.conv} · en çok ${sc.maxcycle} döngü${sc.levelshift ? ` · seviye kaydırma ${sc.levelshift}` : ''}${sc.soscf ? ' · ikinci derece' : ''}${sc.smearing ? ` · Fermi ${sc.smearing} K` : ''}`]);
         if (model.method === 'dft' || CR().isDouble(model.method)) out.push(['DFT ızgarası', String(model.grid)]);
         out.push(['Yoğunluk uydurma', S().useDf(model) ? 'Açık' : 'Kapalı']);
-        out.push(['İlk tahmin', (D().GUESSES.find((g) => g.key === model.guess) || {}).label || model.guess]);
+        out.push(['İlk tahmin', `${(D().GUESSES.find((g) => g.key === model.guess) || {}).label || model.guess}${S().usesPrevGuess(model) && model.guessFrom ? ` · ${model.guessFrom.title}` : ''}`]);
       }
       if (S().hasOpt(model.jobType)) out.push(['Yakınsama', `${(D().OPT_CONV.find((c) => c.key === model.convergence) || {}).label} · en çok ${model.maxcycles} döngü`]);
+      if (S().hasOpt(model.jobType) && !LY().on(model) && model.optHessian && model.optHessian !== 'auto') {
+        const oh = D().OPT_HESSIANS.find((x) => x.key === model.optHessian);
+        out.push(["Başlangıç Hessian'ı", `${oh ? oh.label : model.optHessian}${model.optHessian === 'each' ? ` · ${model.optHessianEvery} döngüde bir` : ''}${S().usesPrevHessian(model) && model.hessFrom ? ` · ${model.hessFrom.title}` : ''}`]);
+      }
+      if (model.jobType === 'polar') {
+        if (model.polarBeta || model.polarGamma) out.push(['Hiperkutuplanabilirlik', [model.polarBeta ? 'β' : null, model.polarGamma ? 'γ' : null].filter(Boolean).join(', ')]);
+        if (model.polarWaves) out.push(['Dinamik kutuplanabilirlik', `${model.polarWaves} nm`]);
+        if (model.polarRot) out.push(['Optik dönme', `${model.polarRotWaves || '589,3 578 546,1 435,8 365'} nm`]);
+      }
+      if (model.jobType === 'td') out.push(...XE().inputRows(model));
+      if (AN().JOBS.includes(model.jobType)) out.push(...AN().inputRows(model, mol));
       const sv = S().solventOf(model);
       out.push(['Ortam', sv ? S().solventLabel(sv) : 'Gaz fazı']);
       if (S().hasThermo(model.jobType)) {
@@ -2835,6 +2842,23 @@
       setProjectRecords(list) { projectRecs = Array.isArray(list) ? list.filter((p) => p && typeof p.id === 'string') : []; renderStrip(); },
       projectRecords: () => projectRecs.slice(),
       getModel: () => ({ ...model, scf: { ...model.scf }, solvent: { ...model.solvent } }),
+      /** Şablonun açık molekül için tahmini (şablon bu moleküle uygun değilse null). */
+      estimateTemplate(id) {
+        const t = D().TEMPLATES.find((x) => x.id === id);
+        if (!t || !mol) return null;
+        const m = S().applyTemplate({ ...S().defaultModel(), charge: model.charge, mult: model.mult }, t);
+        return S().validate(m, mol).errors.length ? null : S().estimate(m, mol, { threads: resources.threads, memMB: resources.memMB, scale: timingScale() });
+      },
+      /** Sahnedeki kristalin birim hücresiyle Kristal işi kurar. */
+      useCrystal() {
+        model.jobType = 'pbc';
+        model.pbcCell = null;
+        refreshMolecule(true);
+        enterPeriodic();
+        changed();
+        if (!model.pbcCell) toast('Dosyadaki birim hücre okunamadı.', 'error');
+        return !!model.pbcCell;
+      },
       setModel(patch) {
         const p = patch || {};
         if (p.template) {

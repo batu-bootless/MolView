@@ -8,6 +8,7 @@ from ..units import BOHR_ANG
 
 MAX_POINTS = 200000
 MIN_ANG = 0.2
+FAR = 1e4                     # Bohr; düzgün alanı veren yük çiftinin uzaklığı
 
 
 def parse(rows):
@@ -59,6 +60,51 @@ def apply(mf, pmol, pc):
     h0, n0, v, e = mf.get_hcore, mf.energy_nuc, potential_matrix(pmol, pc), nuclear_energy(pmol, pc)
     mf.get_hcore = lambda mol=None: (h0(mol) if mol is not None else h0()) + v
     mf.energy_nuc = lambda *a, **k: n0() + e
+    mf.point_charges = pc
+
+
+def static(mf):
+    """SCF nesnesine bağlı bütün durağan kaynaklar (yerler, yükler) ya da None: nokta yükler ve düzgün dış alan.
+
+    F alanı, ∓FAR uzaklıktaki ±F·FAR²/2 yük çiftidir (molekül boyunda bağıl sapma ~10⁻⁶); ikinci türevler ve GIAO
+    terimleri böylece tek yoldan hesaplanır."""
+    pc, f = getattr(mf, 'point_charges', None), getattr(mf, 'uniform_field', None)
+    if f is None:
+        return pc
+    n = np.linalg.norm(f)
+    u = np.asarray(f) / n
+    q = 0.5 * n * FAR ** 2
+    far = np.array([-u, u]) * FAR, np.array([q, -q])
+    return far if pc is None else (np.vstack([pc[0], far[0]]), np.concatenate([pc[1], far[1]]))
+
+
+def hessian_parts(pmol, dm, pc):
+    """Durağan yüklerin analitik Hessian'a katkısı: (e2 (atom, 3, atom, 3), v1 (3, nao, nao)).
+
+    v1 = ⟨∇μ|V|ν⟩, V = −Σ q/|r − R|; Fock türevi atom a için −v1[μ ∈ a] ve devriğidir."""
+    from pyscf import gto
+    nat, nao, nb = pmol.natm, pmol.nao_nr(), pmol.nbas
+    slices = pmol.aoslice_by_atom()[:, 2:]
+    e2, v1, own = np.zeros((nat, 3, nat, 3)), np.zeros((3, nao, nao)), np.zeros((9, nao))
+    pair = np.zeros((9, nao, nao))
+    for s in _blocks(pmol, pc, 9):
+        fake = gto.fakemol_for_charges(pc[0][s])
+        full = pmol + fake
+        cut = (0, nb, 0, nb, nb, nb + fake.nbas)
+        q = pc[1][s]
+        v1 -= np.einsum('xijk,k->xij', full.intor('int3c2e_ip1', comp=3, aosym='s1', shls_slice=cut), q)
+        own -= np.einsum('xijk,k,ij->xi', full.intor('int3c2e_ipip1', comp=9, aosym='s1', shls_slice=cut), q, dm, optimize=True)
+        pair -= np.einsum('xijk,k->xij', full.intor('int3c2e_ipvip1', comp=9, aosym='s1', shls_slice=cut), q)
+    pair *= dm
+    r = pmol.atom_coords()[:, None] - pc[0][None]
+    d = np.linalg.norm(r, axis=2)
+    w = pmol.atom_charges()[:, None] * pc[1]
+    for a, (p0, p1) in enumerate(slices):
+        e2[a, :, a] += 2 * own[:, p0:p1].sum(1).reshape(3, 3)
+        e2[a, :, a] += np.einsum('k,kx,ky->xy', 3 * w[a] / d[a] ** 5, r[a], r[a]) - np.eye(3) * (w[a] / d[a] ** 3).sum()
+        for b, (q0, q1) in enumerate(slices):
+            e2[a, :, b] += 2 * pair[:, p0:p1, q0:q1].sum((1, 2)).reshape(3, 3)
+    return e2, v1
 
 
 def gradient(pmol, dm, pc):

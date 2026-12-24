@@ -37,3 +37,25 @@ test('kaynakça: bütün kaynaklar soyadına göre sıralı ve DOI ile', () => {
   const sorted = first.filter((c, i) => i === 0 || c >= first[i - 1]).length / first.length;
   assert.ok(sorted > 0.9, `sıralı oranı ${sorted}`);
 });
+
+test('serbest metinden iş türü', () => {
+  const T = { 'tek nokta': 'sp', 'İyileştirme + Frekans': 'optfreq', iyileştirme: 'opt', titreşim: 'freq', 'IR spektrumu': 'optfreq', 'UV-Vis': 'td', ECD: 'td', floresan: 'td', NMR: 'nmr', EPR: 'epr',
+    'geçiş durumu': 'ts', 'iki uçtan geçiş durumu': 'neb', 'tepkime yolu': 'irc', tarama: 'scan', 'moleküler dinamik': 'md', 'konformer araması': 'conformers', 'bant yapısı': 'pbc', kutuplanabilirlik: 'polar',
+    'optik dönme': 'polar', kararlılık: 'stable', 'bileşik enerji': 'composite', 'etkileşim enerjisi': 'bsse', 'kırık simetri': 'bs', iyonlaşma: 'ipea', 'anharmonik titreşim': 'vpt2', 'vibronik spektrum': 'vibronic' };
+  for (const [t, job] of Object.entries(T)) assert.equal((G.jobFromText(t) || {}).jobType, job, t);
+  for (const j of D.JOB_TYPES) assert.equal(G.jobFromText(j.label).jobType, j.key, j.label);
+  assert.equal(G.jobFromText('optik dönme').polarRot, true);
+  assert.equal(G.jobFromText('floresan').tdTarget, 'opt');
+  assert.equal(G.jobFromText('spin-yörünge eşleşmesi').tdSoc, true);
+  assert.equal(G.jobFromText('uçan halı'), null);
+  assert.equal(G.jobFromText(''), null);
+});
+
+test('amaca göre öneri: ayırt edici sözcük öne çıkar, eşleşme yoksa bütün liste', () => {
+  const first = (t) => G.advise(t)[0];
+  assert.deepEqual(first('13C NMR kaymaları').sablonlar, ['nmr-hc']);
+  assert.ok(first('molekülün rengi').sablonlar.includes('uvvis'));
+  assert.ok(first('aktivasyon enerjisi').isler.includes('neb'));
+  assert.ok(first('bant aralığı').sablonlar.includes('bands'));
+  assert.equal(G.advise('').length, G.goals().length);
+});

@@ -151,6 +151,17 @@ function splitArgs(tpl, input) {
   return out;
 }
 
+// Sayılabilir aşamalar: motor olayı → listede gösterilen ilerleme ({k: tür, done, total})
+const count = (k) => (ev) => (ev.done >= ev.total ? null : { k, done: ev.done, total: ev.total });
+const PART = {
+  hess: (ev) => count(ev.kind || 'hess')(ev),
+  raman: count('raman'),
+  scan: (ev) => ({ k: 'scan', done: ev.point, total: ev.total }),
+  irc: (ev) => ({ k: 'irc', done: ev.point }), // üst sınır bilinir, gerçek uzunluk bilinmez
+  neb: (ev) => ({ k: 'neb', done: ev.iter }),
+  md: (ev) => ({ k: 'md', done: ev.step, total: ev.total }),
+};
+
 class JobQueue extends EventEmitter {
   /**
    * @param {object} o
@@ -460,10 +471,11 @@ class JobQueue extends EventEmitter {
   // Liste satırındaki canlı durum (adım, döngü, enerji); state.json en çok saniyede bir yazılır
   _live(rec, ev) {
     const l = rec.live || (rec.live = {});
-    if (ev.ev === 'start') Object.assign(l, { step: ev.step, nsteps: ev.nsteps, type: ev.type, cycle: null, conf: null });
-    else if (ev.ev === 'opt') Object.assign(l, { cycle: ev.cycle, E: ev.E });
+    if (ev.ev === 'start') Object.assign(l, { step: ev.step, nsteps: ev.nsteps, type: ev.type, cycle: null, conf: null, part: null });
+    else if (ev.ev === 'opt') Object.assign(l, { cycle: ev.cycle, E: ev.E, part: null });
     else if (ev.ev === 'scf') Object.assign(l, { scf: ev.iter, E: l.cycle ? l.E : ev.E });
     else if (ev.ev === 'conf') Object.assign(l, { conf: { stage: ev.stage, done: ev.done, total: ev.total }, E: ev.E ?? l.E });
+    else if (PART[ev.ev]) l.part = PART[ev.ev](ev);
     else if (ev.ev === 'error') rec.error = { code: ev.code, msg: ev.msg, hint: ev.hint || null, detail: ev.detail || null };
     else if (ev.ev === 'warn') l.warnings = (l.warnings || 0) + 1;
     else if (ev.ev === 'ext') Object.assign(l, { cycle: ev.n, E: ev.E });

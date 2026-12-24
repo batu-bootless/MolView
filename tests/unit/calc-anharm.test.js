@@ -56,6 +56,19 @@ test('doğrulama', () => {
   assert.match(msgs(A.validate(model({ jobType: 'vpt2', vpStep: 1 }), WATER)), /0,002–0,1/);
   const big = { atoms: Array.from({ length: 40 }, (_x, i) => ['C', i * 1.5, 0, 0]), charge: 0, mult: 1 };
   assert.match(msgs(A.validate(model({ jobType: 'vpt2' }), big)), /en çok 90 titreşim modu/);
+  // 13 atomdan sonra üçüncü ve dördüncü türevler kendiliğinden GFN2 ile; seçilen düzeyde kalınca uyarı ve tek tık çözüm
+  const mid = { atoms: big.atoms.slice(0, 13), charge: 0, mult: 1 };
+  const on = (o, n = 13) => A.fieldLevel(model({ jobType: 'vpt2', ...o }), n);
+  assert.deepEqual([on({}, 12), on({}), on({ vpField: 'same' }), on({ vpField: 'small', basis: 'def2-tzvp' }), on({ vpField: 'small', basis: 'def2-svp' }), on({ method: 'gfn2', vpField: 'gfn2' }), on({ vpField: 'x' })],
+    ['same', 'gfn2', 'same', 'small', 'same', 'same', 'gfn2']);
+  assert.doesNotMatch(wmsgs(A.validate(model({ jobType: 'vpt2' }), mid)), /uzun sürer/);
+  assert.deepEqual(A.validate(model({ jobType: 'vpt2', vpField: 'same' }), mid).warnings.find((w) => w.code === 'W_SIZE').fix, { vpField: 'gfn2' });
+  assert.deepEqual(A.inputRows(model({ jobType: 'vpt2' }), mid), [['Anharmonik terimler', 'GFN2 ile']]);
+  assert.deepEqual(A.inputRows(model({ jobType: 'vibronic', vbFinal: 'charge' }), WATER)[0], ['Son durum', 'yük 1, çokluk 2']);
+  const field = (o) => S.buildSpec(model({ jobType: 'vpt2', ...o }), WATER).steps[1].options.vpt2_field;
+  assert.deepEqual([field({}), field({ vpField: 'small' }), field({ method: 'gfn2' })], ['auto', 'small', undefined]);
+  const sec = (vpField) => S.estimate(model({ jobType: 'vpt2', method: 'dft', xc: 'b3lyp', basis: 'def2-tzvp', vpField }), mid, { threads: 4 }).seconds;
+  assert.ok(sec('gfn2') < sec('small') && sec('small') < sec('same') && sec('auto') === sec('gfn2'), `${sec('gfn2')} ${sec('small')} ${sec('same')}`);
   const vib = (o) => A.validate(model({ jobType: 'vibronic', ...o }), WATER);
   assert.deepEqual(vib({}).errors, []);
   assert.match(msgs(vib({ mult: 3 })), /kapalı kabukta/);

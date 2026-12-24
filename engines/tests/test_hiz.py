@@ -14,7 +14,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(
 
 from molview_qm import progress, xcfix  # noqa: E402
 from molview_qm.engines import make  # noqa: E402
-from molview_qm.fast import cphf, eig, grad, hess, mag, pcm, resp, ris, scf as fscf, td as ftd, tdgrad  # noqa: E402
+from molview_qm.fast import cphf, eig, grad, hess, pcm, resp, ris, scf as fscf, td as ftd, tdgrad  # noqa: E402
 from molview_qm.geom import Molecule  # noqa: E402
 from molview_qm.job import Context  # noqa: E402
 from molview_qm.level import normalize  # noqa: E402
@@ -191,6 +191,38 @@ class Magnetic(unittest.TestCase):
                 for k in jb:
                     ta, tb = np.einsum('kii->k', ja[k]), np.einsum('kii->k', jb[k])
                     self.assertLess(close(ta, tb), 2e-3 * np.abs(tb).max() + 1e-9, k)
+
+
+class SpinOrbitMeanField(unittest.TestCase):
+    def test_two_electron_part_matches_four_centre_integrals(self):
+        from pyscf import gto, scf
+        from pyscf.prop.gtensor import uhf as lib_g
+
+        from molview_qm.fast import mag
+        for atoms, spin in ((CH2O, 0), ('N 0 0 0; O 0 0 1.2; O 1.1 0 -.5', 1)):
+            m = gto.M(atom=atoms, basis='cc-pvdz', spin=spin, verbose=0)
+            mf = (scf.UHF if spin else scf.RHF)(m).density_fit().run()
+            c, o = (mf.mo_coeff, mf.mo_occ) if spin else ([mf.mo_coeff], [mf.mo_occ])
+            d = np.asarray(mf.make_rdm1()) if spin else np.asarray([mf.make_rdm1() / 2] * 2)
+            j, k = lib_g.get_jk(m, d)
+            k = k.sum(0)
+            ref = j.sum(0) - .75 * (k - k.transpose(0, 2, 1))
+            v = mag.somf_two_electron(m, [x[:, y > 0] for x, y in zip(c, o)], 1.0 if spin else 2.0)
+            self.assertLess(close(ref, v) / np.abs(ref).max(), 5e-4)
+            mo = [np.einsum('pi,xpq,qj->xij', c[0][:, 3:], x, c[0][:, 3:]) for x in (ref - v, ref)]       # çekirdek dışı orbitaller
+            self.assertLess(np.abs(mo[0]).max(), 1e-3 * np.abs(mo[1]).max())
+
+
+class AuxiliarySet(unittest.TestCase):
+    def test_derived_set_for_relativistic_and_heavy_all_electron(self):
+        """Göreli hesapta yardımcı set yörünge setinden türetilir; enerji tam integrallerle 0,1 mEh içinde aynıdır."""
+        from pyscf import dft, gto
+        atoms = 'Br 0 0 0; H 0 0 1.414'
+        e = engine({'method': 'dft', 'xc': 'pbe0', 'basis': 'x2c-svpall', 'disp': 'none', 'rel': 'x2c', 'scf': {'conv': 'tight'}}, atoms)
+        v = e.energy_gradient(e.mol.coords, need_grad=False)[0]
+        mf = dft.RKS(gto.M(atom=atoms, basis='x2c-svpall', verbose=0), xc='pbe0').sfx2c1e()
+        mf.grids.level = 5
+        self.assertAlmostEqual(v, mf.run(conv_tol=1e-10).e_tot, delta=2e-4)
 
 
 class Response(unittest.TestCase):

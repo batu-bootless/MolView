@@ -1078,16 +1078,17 @@
     queued: T('Sırada', 'Queued'), preparing: T('Hazırlanıyor', 'Preparing'), running: T('Sürüyor', 'Running'), done: T('Bitti', 'Done'),
     error: T('Hata', 'Error'), cancelled: T('İptal edildi', 'Cancelled'), interrupted: T('Yarıda kaldı', 'Interrupted'),
   });
-  const CALC_JOB = () => ({ sp: T('Tek nokta enerji', 'Single point'), opt: T('Geometri iyileştirme', 'Geometry optimization') });
+  const calcJob = (r) => (M3D.CalcResults ? M3D.CalcResults.jobLabel(r.jobType) : r.jobType) || '';
   async function loadCalcs() {
     const qm = desktop && desktop.qm;
     try { calcList = qm ? await qm.list() : []; } catch { calcList = []; }
     if (!Array.isArray(calcList)) calcList = [];
     for (const id of [...calcSel]) if (!calcList.some((r) => r.id === id && !CALC_ACTIVE.has(r.status))) calcSel.delete(id);
-    const ms = $('#wsc-method');
-    if (ms) {
+    for (const [sel, of] of [['#wsc-method', (r) => r.label], ['#wsc-job', calcJob]]) {
+      const ms = $(sel);
+      if (!ms) continue;
       const cur = ms.value;
-      const labels = [...new Set(calcList.map((r) => r.label).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'tr'));
+      const labels = [...new Set(calcList.map(of).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'tr'));
       ms.innerHTML = `<option value="">${esc(T('Tümü', 'All'))}</option>${labels.map((l) => `<option value="${esc(l)}" data-noi18n>${esc(l)}</option>`).join('')}`;
       ms.value = labels.includes(cur) ? cur : '';
     }
@@ -1105,12 +1106,14 @@
     const q = ($('#wsc-search') ? $('#wsc-search').value : '').trim().toLocaleLowerCase('tr');
     const st = $('#wsc-status') ? $('#wsc-status').value : '';
     const me = $('#wsc-method') ? $('#wsc-method').value : '';
+    const job = $('#wsc-job') ? $('#wsc-job').value : '';
     const days = Number($('#wsc-date') ? $('#wsc-date').value : '') || 0;
     const since = days ? (days === 1 ? new Date(new Date().toDateString()).getTime() : Date.now() - days * 864e5) : 0;
     return calcList.filter((r) => {
-      if (q && ![r.title, r.formula, r.label, r.id, r.createdBy].join(' ').toLocaleLowerCase('tr').includes(q)) return false;
+      if (q && ![r.title, r.formula, r.label, calcJob(r), r.id, r.createdBy].join(' ').toLocaleLowerCase('tr').includes(q)) return false;
       if (st === 'active' ? !CALC_ACTIVE.has(r.status) : st && r.status !== st) return false;
       if (me && r.label !== me) return false;
+      if (job && calcJob(r) !== job) return false;
       if (since && !(Date.parse(r.createdAt || '') >= since)) return false;
       return true;
     }).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
@@ -1127,7 +1130,6 @@
       return;
     }
     const S = CALC_STATUS();
-    const J = CALC_JOB();
     const cls = { done: 'good', error: 'bad', interrupted: 'warn', running: 'run', preparing: 'run', queued: 'wait', cancelled: 'muted' };
     const deletable = list.filter((r) => !CALC_ACTIVE.has(r.status));
     const allOn = deletable.length > 0 && deletable.every((r) => calcSel.has(r.id));
@@ -1145,7 +1147,7 @@
           <td><span class="calc-badge ${cls[r.status] || 'muted'}">${esc(S[r.status] || r.status)}</span>${err}</td>
           <td><b data-noi18n>${esc(r.title || r.formula || r.id)}</b>${r.formula && r.title && r.formula !== r.title ? `<div class="ws-sub muted" data-noi18n>${esc(r.formula)} · ${esc(String(r.natoms || ''))} ${esc(T('atom', 'atoms'))}</div>` : ''}</td>
           <td data-noi18n>${esc(r.label || '')}</td>
-          <td>${esc(J[r.jobType] || r.jobType || '')}</td>
+          <td data-noi18n>${esc(calcJob(r))}</td>
           <td data-noi18n>${esc(shortDate(r.createdAt))}${r.createdBy ? ` · ${esc(r.createdBy)}` : ''}</td>
           <td data-noi18n>${esc(calcDuration(r))}</td>
           <td class="ws-c-act"><button type="button" class="btn primary small" data-cact="open">${esc(T('Aç', 'Open'))}</button></td>
@@ -1415,7 +1417,7 @@
       M3D.project.showReports('gallery');
     });
     $('#wsc-search') && $('#wsc-search').addEventListener('input', renderCalcs);
-    ['#wsc-status', '#wsc-method', '#wsc-date'].forEach((sel) => { const el = $(sel); if (el) el.addEventListener('change', renderCalcs); });
+    ['#wsc-status', '#wsc-method', '#wsc-job', '#wsc-date'].forEach((sel) => { const el = $(sel); if (el) el.addEventListener('change', renderCalcs); });
     $('#ws-pane-calcs') && $('#ws-pane-calcs').addEventListener('click', onCalcsClick);
     $('#wsc-new') && $('#wsc-new').addEventListener('click', () => { dlg.close(); if (M3D.calcOpen) M3D.calcOpen(null); });
     if (desktop && desktop.qm && desktop.qm.onProgress) {

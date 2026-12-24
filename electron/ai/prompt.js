@@ -198,14 +198,14 @@ const TOOLS = [
     params: {
       type: 'object',
       properties: {
-        is_turu: S('tek nokta, iyileştirme, iyileştirme + frekans, frekans, kutuplanabilirlik, kararlılık, CASSCF, iyonlaşma, bileşik enerji, etkileşim enerjisi, kırık simetri, anharmonik titreşim ya da vibronik spektrum; değiştirme yoksa boş'),
+        is_turu: S('tek nokta, iyileştirme, iyileştirme + frekans, frekans, UV-Vis, ECD, floresan, NMR, EPR, konformer araması, tarama, geçiş durumu, IRC, moleküler dinamik, optik dönme, kutuplanabilirlik, kararlılık, CASSCF, iyonlaşma, bileşik enerji, etkileşim enerjisi, kırık simetri, anharmonik titreşim, vibronik spektrum ya da kristal; değiştirme yoksa boş'),
         yontem: S('GFN-FF, GFN2, GFN1, PM7, PM6, AM1, PM3, RM1, HF ya da DFT; boş bırakılabilir'),
         fonksiyonel: S('DFT fonksiyoneli (ör. B3LYP, PBE0, ωB97X-D, M06-2X); yoksa boş'),
         temel_set: S('Temel set (ör. def2-SVP, def2-TZVP, 6-31G(d), cc-pVDZ); yoksa boş'),
         dispersiyon: S('yok, D3(0), D3(BJ) ya da D4; yoksa boş'),
         yuk: S('Net yük tam sayı (ör. 0, -1); değişmeyecekse boş'),
         cokluk: S('Spin çokluğu (1 tekli, 2 ikili, 3 üçlü); değişmeyecekse boş'),
-        sablon: S('Hazır şablon: Hızlı ön iyileştirme, Standart iyileştirme, Doğru tek nokta enerji, Oluşum ısısı, İyileştirme + frekans, Çözeltide iyileştirme + frekans; yoksa boş'),
+        sablon: S('Hazır şablonun adı (hesap_rehberi verir; ör. Standart iyileştirme, UV-Vis spektrumu, NMR spektrumu, Konformer araması); yoksa boş'),
         cozucu: S('Çözücü adı (ör. su, metanol, DMSO, toluen) ya da gaz fazı için "yok"; değişmeyecekse boş'),
         cozucu_modeli: S('SMD, IEF-PCM, C-PCM, ddCOSMO, ALPB, GBSA ya da COSMO; yönteme uygun olanı için boş'),
         sicaklik: S('Termokimya sıcaklığı (K); varsayılan 298,15 için boş'),
@@ -213,6 +213,11 @@ const TOOLS = [
         hacim_verisi: S('HOMO, LUMO, yoğunluk ve ESP hacim verileri hesapla birlikte üretilsin mi: "evet" ya da boş'),
       },
     },
+  },
+  {
+    name: 'hesap_rehberi',
+    description: 'Amaca göre hangi hesabın uygun olduğunu söyler: öneri, hazır şablonlar, düzeyleri ve açık molekül için tahmini süreleri. Kullanıcı hangi yöntemi ya da hesabı seçeceğini sorarsa çağır.',
+    params: { type: 'object', properties: { amac: S('Amaç (ör. "UV spektrumu", "aktivasyon enerjisi", "NMR kaymaları"); bütün öneriler için boş') } },
   },
   {
     name: 'hesap_baslat',
@@ -231,8 +236,8 @@ const TOOLS = [
   },
   {
     name: 'spektrum_goster',
-    description: 'Frekans hesabının IR, Raman ya da VCD spektrumunu Hesap ekranında gösterir; en güçlü tepeleri (ölçekli cm⁻¹, şiddet, mod) döner. Kimlik boşsa son frekans hesabı.',
-    params: { type: 'object', properties: { tur: S('IR, Raman ya da VCD'), id: S('Hesap kimliği; son frekans hesabı için boş') } },
+    description: 'Bitmiş hesabın spektrumunu Hesap ekranında gösterir ve değerlerini döner: IR, Raman, VCD (tepeler), UV-Vis, ECD (geçişler), NMR (sinyaller), EPR (g ve A). Kimlik boşsa uygun son hesap.',
+    params: { type: 'object', properties: { tur: S('IR, Raman, VCD, UV-Vis, ECD, 1H NMR, 13C NMR ya da EPR'), id: S('Hesap kimliği; uygun son hesap için boş') } },
   },
   {
     name: 'orbital_goster',

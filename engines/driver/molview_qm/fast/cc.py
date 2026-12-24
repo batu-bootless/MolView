@@ -5,9 +5,9 @@ Tekli uyarılmalar integrallere giydirilir (T1-dönüştürülmüş Hamiltonyen;
 Kasılmalar tek duyarlıkla ve iş parçacıklarına bölünmüş matris çarpımlarıyla yapılır; genlikler DIIS'te çift duyarlıktır.
 Parçacık–parçacık merdiveni a ≥ b, c ≥ d bakışımlı/karşıt bakışımlı bileşenlerle, (T) ise i ≥ j ≥ k üçlüleri üzerinden
 v² × v boyutlu çarpımlarla hesaplanır. Sonuç, aynı yardımcı temelli kitaplık hesabıyla 10⁻⁶ Eh içinde aynıdır."""
-import numpy as np
-
 import re
+
+import numpy as np
 
 from .par import nthreads, pmap, psum
 
@@ -124,7 +124,7 @@ class RCCSD:
     def __init__(self, ints, mem_mb, conv_tol=1e-7, conv_tol_normt=1e-5, max_cycle=60, callback=None):
         self.i, self.mem_mb = ints, mem_mb
         self.conv_tol, self.conv_tol_normt, self.max_cycle, self.callback = conv_tol, conv_tol_normt, max_cycle, callback
-        no, nv, naux = ints.no, ints.nv, ints.naux
+        nv, naux = ints.nv, ints.naux
         self.dov = ints.eo[:, None] - ints.ev
         ov = ints.ov.reshape(naux, -1)
         self.k = _tdot(ov.T.copy(), ov)                                          # (ia|jb)
@@ -275,7 +275,7 @@ class RCCSD:
 def triples(ints, t1, t2, mem_mb, callback=None):
     """(T) enerjisi: E = ⅓ Σ_ijk Σ_abc (4W_abc + W_bca + W_cab)(V_abc − V_cba)/D.
 
-    İ ≥ j ≥ k üçlülerine indirgenince ve D'nin abc'de tam bakışımlı oluşu kullanılınca üçlü başına
+    i ≥ j ≥ k üçlülerine indirgenince ve D'nin abc'de tam bakışımlı oluşu kullanılınca üçlü başına
         ⅔ Σ_abc (W/D)_abc [12 V_abc + 3 V_bca + 3 V_cab − 6 (V_bac + V_acb + V_cba)]
     kalır (i, j, k'den ikisi eşitse yarısı). (ai|bd) dilimleri üç düzende tutulur; altı terimin hepsi devriksiz toplanır."""
     no, nv, naux = ints.no, ints.nv, ints.naux
@@ -312,7 +312,7 @@ def triples(ints, t1, t2, mem_mb, callback=None):
         i, j, k = ijk
         gi, gj, gk = get(i), get(j), get(k)
         w, x = np.empty((nv, nv, nv), F), np.empty((nv, nv, nv), F)
-        w2, x2, w1, x1 = w.reshape(n2, nv), x.reshape(n2, nv), w.reshape(nv, n2), x.reshape(nv, n2)
+        w2, x2, x1 = w.reshape(n2, nv), x.reshape(n2, nv), x.reshape(nv, n2)
         # Σ_d (ai|bd) t_jk^dc ve öbür beş yer değiştirmesi
         np.matmul(gi[0].reshape(n2, nv), tt[j, k], out=w2)
         np.matmul(gj[1].reshape(n2, nv), tt[i, k], out=x2)

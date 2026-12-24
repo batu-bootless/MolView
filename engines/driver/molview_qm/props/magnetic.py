@@ -16,6 +16,7 @@ Birimler: σ ppm; J Hz; K 10¹⁹ T² J⁻¹ (indirgenmiş eşleşme, SI); χ au
 import numpy as np
 
 from ..errors import QMError
+from . import ptchg
 
 CHI_CGS = 4.752088          # 1 au duygunluk = 4,7521 × 10⁻⁶ cm³/mol
 CQ_MHZ = 234.9647           # 1 au EFG × 1 barn = 234,96 MHz
@@ -155,9 +156,9 @@ class Magnetic:
             h = mag.fock_giao(self.mf)
         else:
             h = self._library_h10()
-        extra = self._solvent_h10()
-        if extra is not None:
-            h = [x + extra for x in h]
+        for extra in (self._solvent_h10(), self._point_h10()):
+            if extra is not None:
+                h = [x + extra for x in h]
         s1 = -self.mol.intor_asymmetric('int1e_igovlp', 3)
         return h, s1
 
@@ -186,16 +187,23 @@ class Magnetic:
         inter, surf = getattr(sv, '_intermediates', None), getattr(sv, 'surface', None)
         if not inter or not surf or 'q_sym' not in inter:
             raise QMError('E_UNSUP', 'Bu çözücü modeliyle manyetik özellik hesaplanamıyor', hint='PCM, C-PCM ya da SMD seçin')
+        return self._charge_h10(np.asarray(surf['grid_coords']), np.asarray(inter['q_sym']).ravel(), np.asarray(surf['charge_exp']) ** 2)
+
+    def _point_h10(self):
+        """Dış nokta yüklerin ve düzgün alanın potansiyelinin GIAO türevi."""
+        pc = ptchg.static(self.mf)
+        return None if pc is None else self._charge_h10(pc[0], pc[1])
+
+    def _charge_h10(self, xyz, q, expnt=None):
+        """V = −Σ q_k ⟨μ|1/|r − R_k||ν⟩ potansiyelinin GIAO türevinin sanal bölümü; expnt: Gauss yayılmış yüklerin üsleri."""
         from pyscf import gto
-        q = np.asarray(inter['q_sym']).ravel()
-        xyz, zeta = np.asarray(surf['grid_coords']), np.asarray(surf['charge_exp'])
         nao = self.mol.nao_nr()
         out = np.zeros((3, nao, nao))
         block = max(20, int(2e8 / (8 * 3 * nao * nao)))
         name = self.mol._add_suffix('int3c2e_ig1')
         for p0 in range(0, len(q), block):
             p1 = min(len(q), p0 + block)
-            fake = gto.fakemol_for_charges(xyz[p0:p1], expnt=zeta[p0:p1] ** 2)
+            fake = gto.fakemol_for_charges(xyz[p0:p1], **({} if expnt is None else {'expnt': expnt[p0:p1]}))
             pm = self.mol + fake
             nb = self.mol.nbas
             v = pm.intor(name, comp=3, aosym='s1', shls_slice=(0, nb, 0, nb, nb, nb + fake.nbas))
@@ -297,11 +305,9 @@ class Magnetic:
             if self.mol.has_ecp():
                 raise QMError('E_UNSUP', 'Spin–yörünge terimleri tüm elektronlu temel set gerektirir',
                               hint='Çekirdek potansiyeli (ECP) içermeyen bir temel set seçin')
-            from pyscf.prop.gtensor import uhf as g
+            from ..fast.mag import somf_two_electron
             h = self.mol.intor_asymmetric('int1e_pnucxp', 3)
-            dm = self.dms()
-            vj, vk = g.get_jk(self.mol, (dm[0], dm[1]))
-            h2 = (vj[0] + vj[1]) - 1.5 * _anti(vk[0] + vk[1])
+            h2 = somf_two_electron(self.mol, [c[:, o > 0] for c, o in zip(self.c, self.occ)], 1.0 if self.unrestricted else 2.0)
             self._somf = (h + h2) * _nist().ALPHA ** 2 / 4
         return self._somf
 
@@ -354,25 +360,24 @@ class Magnetic:
 
     # ---- EFG
     def efg(self, atoms):
-        """Elektrik alan gradyanı tensörü V (au), çekirdek konumunda (elektron + öteki çekirdekler)."""
+        """Elektrik alan gradyanı tensörü V (au), çekirdek konumunda (elektron + öteki çekirdekler + dış nokta yükler)."""
         mol = self.mol
         dm = self.dms().sum(0)
         xyz, z = mol.atom_coords(), mol.atom_charges()
+        pc = getattr(self.mf, 'point_charges', None)
+        if pc is not None:
+            xyz, z = np.vstack([xyz, pc[0]]), np.concatenate([z, pc[1]])
         out = []
         for a in atoms:
             el = np.einsum('xyij,ji->xy', quadrupole_integrals(mol, a), dm)
             nuc = np.zeros((3, 3))
-            for b in range(mol.natm):
+            for b in range(len(z)):
                 if b != a:
                     d = xyz[b] - xyz[a]
                     r = np.linalg.norm(d)
                     nuc += z[b] * (3 * np.outer(d, d) - r * r * np.eye(3)) / r ** 5
             out.append(nuc - el)
         return out
-
-
-def _anti(v):
-    return .5 * (v - np.swapaxes(v, -1, -2))
 
 
 def quadrupole_integrals(mol, a):

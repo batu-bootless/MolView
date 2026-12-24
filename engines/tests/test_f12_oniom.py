@@ -10,7 +10,7 @@ import numpy as np  # noqa: E402
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'driver'))
 
-from molview_qm import geom, job, progress  # noqa: E402
+from molview_qm import job, progress  # noqa: E402
 from molview_qm.engines import make  # noqa: E402
 from molview_qm.engines.oniom_eng import Part, g_factor  # noqa: E402
 from molview_qm.errors import QMError  # noqa: E402
@@ -114,6 +114,18 @@ class Layers(unittest.TestCase):
         self.assertLess(np.abs(h.reshape(12, 3, 12, 3).sum(2)).max(), 1e-3)          # öteleme değişmezliği
         self.assertIsNone(engine(layered(HF, {'method': 'gfn2'}, embed='charge')).hessian())
 
+    def test_pool_memory_counts_the_layer_only(self):
+        """Paralel işçi sayısı: temel set yalnız yüksek katman (bağ atomu dahil) için sayılır."""
+        from molview_qm import pool
+        mol = Molecule([a[0] for a in PROPANOL], [a[1:] for a in PROPANOL], 0)
+        high = {'method': 'dft', 'xc': 'b3lyp', 'basis': 'def2-svp'}
+        lay = normalize(layered(high, {'method': 'gfnff'}))
+        head = Part(mol, [i - 1 for i in HEAD], 0, 1, 'high').mol
+        self.assertEqual(pool.basis_size(mol, lay), pool.basis_size(head, normalize(high)))
+        self.assertAlmostEqual(pool.memory_mb(mol, lay), pool.memory_mb(head, normalize(high)) + 300.0)
+        two = normalize(layered(high, high))
+        self.assertGreater(pool.memory_mb(mol, two), pool.memory_mb(mol, normalize(high)))
+
     def test_errors(self):
         for lv, pat in ((layered(HF, {'method': 'gfn2'}, atoms=[]), 'Yüksek katmanda'), (layered(HF, {'method': 'gfn2'}, atoms=list(range(1, 13))), 'Düşük katmanda atom kalmadı'),
                         (layered(HF, {'method': 'gfn2'}, mid=[4], mid_level={'method': 'gfn2'}), 'iki katmanda'), (layered(HF, {'method': 'gfn2'}, mult=2), 'çokluğu olmaz'),
@@ -140,7 +152,47 @@ class PointCharges(unittest.TestCase):
         self.assertLess(np.abs(g - grad.kernel()).max(), 5e-7)              # iki SCF'nin yakınsama artığı
         self.assertLess(np.abs(g.sum(0) + e.charge_forces().sum(0)).max(), 1e-8)
         self.assertEqual(e.properties()['point_charges']['n'], 3)
-        self.assertIn('nokta yük', e.analytic_hessian_reason())
+        self.assertIn('nokta yük', e.analytic_hessian_reason())               # yoğunluk uydurmasız HF
+
+    def test_analytic_hessian(self):
+        """Nokta yüklerle ve düzgün alanda analitik Hessian, dipol türevleri = analitik gradyanların sayısal türevi."""
+        from molview_qm.props import hessian
+        for lv, opts in ((dict(HF, df=True), {'point_charges': self.ROWS}),
+                         ({'method': 'dft', 'xc': 'pbe0', 'basis': 'def2-svp', 'grid': 4, 'scf': {'conv': 'tight'}}, {'field': [0.004, -0.006, 0.009], 'point_charges': self.ROWS})):
+            with self.subTest(level=lv['method']):
+                e = engine(lv, self.WATER, options=opts)
+                x = np.array(e.mol.coords)
+                e.energy_gradient(x)
+                self.assertIsNone(e.analytic_hessian_reason())
+                h, apt = e.hessian()
+                num, dip = hessian.numeric(e, x, dipole=True)
+                self.assertLess(np.abs(h - num).max(), 2e-4 if lv['method'] == 'dft' else 1e-4)
+                self.assertLess(np.abs(np.reshape(apt, (-1, 3)) - np.reshape(dip, (-1, 3))).max(), 2e-3)
+
+    def test_magnetic_response_includes_charges(self):
+        """Yük potansiyelinin GIAO türevi: çekirdek konumlarına çekirdek yükleri konunca kitaplığın çekirdek terimine eşit; EFG'ye katkı q(3zz − r²)/r⁵."""
+        from molview_qm.props.magnetic import Magnetic
+        e = engine(HF, self.WATER, options={'point_charges': [[0, 0, 3.1173, 0.5]]})
+        e.energy_gradient(np.array(e.mol.coords), need_grad=False)
+        m = Magnetic(e._base_mf())
+        ref = -m.mol.intor_asymmetric('int1e_ignuc', 3)
+        self.assertLess(np.abs(m._charge_h10(m.mol.atom_coords(), m.mol.atom_charges()) - ref).max(), 1e-9)
+        self.assertGreater(np.abs(m._point_h10()).max(), 1e-4)
+        v = m.efg([0])[0]
+        m.mf.point_charges = None
+        self.assertAlmostEqual((v - m.efg([0])[0])[2, 2], 2 * 0.5 / (3 / 0.529177210903) ** 3, delta=1e-10)
+
+    def test_excited_state_gradient_includes_external_terms(self):
+        """Uyarılmış durum ve taban durum–uyarılmış durum ceza işlevi: nokta yük ve dış alan kuvvetleri sayısal türeve eşit."""
+        from molview_qm.tasks.td import ExcitedEngine
+        lv = {'method': 'dft', 'xc': 'camb3lyp', 'basis': 'def2-svp', 'disp': 'none', 'grid': 5, 'scf': {'conv': 'tight'}}
+        for opts, pair in (({'point_charges': self.ROWS}, None), ({'field': [0.0, 0.004, -0.006]}, None), ({'point_charges': self.ROWS}, (0, 1))):
+            with self.subTest(opts=list(opts), pair=pair):
+                x = np.array([a[1:] for a in self.WATER])
+                e = ExcitedEngine(engine(lv, self.WATER, options=opts), 'dft', 'tda', 1, 3, pair)
+                g = e.energy_gradient(x)[1]
+                for (a, c), v in zip([(0, 2), (1, 1)], numeric(e, x, [(0, 2), (1, 1)], 2e-3)):
+                    self.assertAlmostEqual(g[a, c], v, delta=3e-4 if pair else 8e-5)      # ceza işlevi ızgara artığını büyütür
 
     def test_errors(self):
         near = [[0, 0, 0.12, 1.0]]

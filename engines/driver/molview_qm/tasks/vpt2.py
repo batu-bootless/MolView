@@ -13,6 +13,7 @@ import numpy as np
 from .. import engines, pool, progress
 from ..errors import QMError
 from ..job import task
+from ..level import AB_INITIO, label, normalize
 from ..props import hessian as hess_mod
 from ..props import masses as mass_mod
 from ..props import vpt2
@@ -24,6 +25,20 @@ from .freq import _float, frequencies, thermo_options
 
 STEP = 0.02                   # Å·√amu
 MAX_ACTIVE = 90
+AUTO_MODES = 30               # "auto": bundan çok modda üçüncü ve dördüncü türevler GFN2 ile
+SMALL_BASIS = 'def2-svp'
+
+
+def lower_level(level, source, modes):
+    """Üçüncü ve dördüncü türevlerin düzeyi; seçilen düzeyin kendisiyse None."""
+    if source == 'auto':
+        source = 'gfn2' if modes > AUTO_MODES else 'same'
+    if source == 'same' or 'basis' not in level:             # yarı deneysel yöntem ve kuvvet alanı zaten hızlı
+        return None
+    if source == 'small':
+        low = {k: v for k, v in level.items() if k not in ('basis_text', 'ecp', 'rel')}
+        return None if str(level['basis']).lower() == SMALL_BASIS else normalize(dict(low, basis=SMALL_BASIS))
+    return normalize({'method': 'gfn2'})
 
 
 def hessian_at(eng, x, analytic):
@@ -73,6 +88,9 @@ def anharmonic(ctx, step, mol):
     opts = dict(step.get('options') or {})
     delta = _float(opts, 'vpt2_step', STEP, 0.002, 0.1, 'Yer değiştirme adımı')
     floor = _float(opts, 'vpt2_min_cm', 0.0, 0.0, 2000.0, 'En düşük anharmonik mod')
+    source = opts.get('vpt2_field') or 'same'
+    if source not in ('same', 'auto', 'small', 'gfn2'):
+        raise QMError('E_INPUT', f'Bilinmeyen anharmonik alan düzeyi: {source}')
     if len(mol.symbols) < 2:
         raise QMError('E_INPUT', 'Tek atomun titreşimi yok')
     progress.emit('status', msg='Harmonik frekanslar')
@@ -109,7 +127,13 @@ def anharmonic(ctx, step, mol):
                 points.append(x0 + s * cart[k])
 
     level = prepare(ctx, step)
-    eng = engines.make(ctx, level, mol, step.get('solvent'), dict(opts, properties=[], cubes=None))
+    field_level = lower_level(level, source, len(use))
+    hybrid = field_level is not None
+    if hybrid:
+        # Melez alan: ω, normal koordinatlar ve dipol türevleri istenen düzeyde; yalnız üçüncü ve dördüncü türevler alt düzeyde
+        level = field_level
+        points = [x0, *points]
+    eng = engines.make(ctx, level, mol, None if hybrid else step.get('solvent'), dict(opts, properties=[], cubes=None))
     try:
         count = [0]
 
@@ -118,9 +142,10 @@ def anharmonic(ctx, step, mol):
             progress.emit('hess', done=count[0], total=len(points), kind='vpt2')
         progress.emit('status', msg='Yer değiştirmiş geometrilerde ikinci türevler')
         progress.emit('hess', done=0, total=len(points), kind='vpt2')
-        rs = hessians(eng, points, res['hessian'] == 'analytic', tick)
+        rs = hessians(eng, points, level['method'] in AB_INITIO if hybrid else res['hessian'] == 'analytic', tick)
     finally:
         eng.close()
+    base = vpt2.average(ops, np.zeros_like(x0), *rs.pop(0)[:2]) if hybrid else (h0, apt0)
     plus, minus = [None] * len(use), [None] * len(use)
     for (k, s), r in zip(where, rs):
         (plus if s > 0 else minus)[k] = vpt2.average(ops, cart[k], *r[:2])
@@ -128,9 +153,9 @@ def anharmonic(ctx, step, mol):
         if op is not None:
             minus[k] = vpt2.image(op, *plus[k])
     progress.emit('status', msg='Anharmonik düzeyler')
-    ok = apt0 is not None and all(r[1] is not None for r in plus + minus)
-    f, rot = vpt2.field(freqs, vecs.reshape(len(use), -1), h0, [r[0] for r in plus], [r[0] for r in minus], dq, apt0 if ok else None,
-                        [r[1] for r in plus], [r[1] for r in minus], x0 / BOHR_ANG, masses)
+    ok = apt0 is not None and all(r[1] is not None for r in (base, *plus, *minus))
+    f, rot = vpt2.field(freqs, vecs.reshape(len(use), -1), base[0], [r[0] for r in plus], [r[0] for r in minus], dq, base[1] if ok else None,
+                        [r[1] for r in plus], [r[1] for r in minus], x0 / BOHR_ANG, masses, apt0 if ok else None)
     sol = f.solve()
     ir = vpt2.intensities(f.w * 0 + 1, f.d1 * vpt2.R2, IR_KMMOL) * f.w if ok else None        # harmonik
     if ok:
@@ -165,7 +190,7 @@ def anharmonic(ctx, step, mol):
         'darling': [[[names[i] for i in a], [names[i] for i in b], round(v, 3)] for a, b, v in f.pairs if abs(v) > 1],
         'rot': {'axes': ['ABC'[2 - (len(use_ax) - 1 - k)] if len(use_ax) == 3 else 'B' for k in range(len(use_ax))], 'Be_cm': np.round(be, 6).tolist(),
                 'B0_cm': np.round(be - 0.5 * al.sum(axis=0), 6).tolist(), 'alpha_cm': np.round(al, 7).tolist()} if not floor else None,
-        'step': delta, 'hessians': len(points) + 1, 'mirrored': sum(o is not None for o in flip),
+        'step': delta, 'hessians': len(points) + 1, 'field': label(level) if hybrid else None, 'mirrored': sum(o is not None for o in flip),
     }
     if len(use) > 1 and min(np.diff(np.sort(freqs))) < 0.5:
         warnings.append({'code': 'W_VPT2_DEGENERATE', 'msg': 'Eş enerjili modların üst tonları ve birleşimleri yaklaşıktır (dönme–titreşim ayrışması işlenmez); temel frekanslar geçerlidir'})

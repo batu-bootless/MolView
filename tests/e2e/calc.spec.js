@@ -151,8 +151,16 @@ describe('Hesap ekranı', { timeout: 300000 }, () => {
     assert.match(text, /Geometri iyileştirme/);
     await win.fill('#wsc-search', 'bulunmayan-hesap');
     await win.waitForFunction(() => !document.querySelector('#wsc-list tr[data-calc]'));
-    await win.fill('#wsc-search', '');
+    await win.fill('#wsc-search', 'geometri iyi'); // iş türü adıyla da aranır
     await row.waitFor({ timeout: 5000 });
+    await win.fill('#wsc-search', '');
+    const jobs = await win.$$eval('#wsc-job option', (o) => o.map((x) => x.value));
+    assert.ok(jobs[0] === '' && jobs.includes('Geometri iyileştirme'), jobs.join('|'));
+    const other = await win.evaluate(() => { const s = document.getElementById('wsc-job'); s.append(new Option('NMR', 'NMR')); s.value = 'NMR'; s.dispatchEvent(new Event('change')); return document.querySelectorAll('#wsc-list tr[data-calc]').length; });
+    assert.equal(other, 0, 'iş türü süzgeci');
+    await win.selectOption('#wsc-job', 'Geometri iyileştirme');
+    await row.waitFor({ timeout: 5000 });
+    await win.selectOption('#wsc-job', '');
     await row.locator('[data-cact="open"]').click();
     await win.waitForFunction(() => document.querySelector('.stage').dataset.view === 'calc' && M3D.calcCtl.currentId && M3D.calcCtl.currentId(), null, { timeout: 10000 });
     assert.equal(await win.evaluate(() => M3D.calcCtl.currentId()), jobId);
@@ -169,6 +177,19 @@ describe('Hesap ekranı', { timeout: 300000 }, () => {
     assert.equal(md.jobType, 'sp');
     assert.equal(md.method, 'dft');
     assert.equal(md.xc, 'b3lyp');
+    // Yeni iş türleri serbest metinden tanınır; rehber amaca göre şablon ve süre verir
+    const kinds = await win.evaluate(async () => {
+      const out = [];
+      for (const t of ['NMR', 'UV-Vis', 'konformer araması', 'geçiş durumu', 'optik dönme']) { await M3D.assistTools.hesap_kur({ is_turu: t }); const m = M3D.calcCtl.getModel(); out.push([m.jobType, !!m.polarRot]); }
+      return out;
+    });
+    assert.deepEqual(kinds, [['nmr', false], ['td', false], ['conformers', false], ['ts', false], ['polar', true]]);
+    assert.match((await win.evaluate(() => M3D.assistTools.hesap_kur({ is_turu: 'uçan halı' }))).hata, /İş türü tanınmadı.*NMR/);
+    const rehber = await win.evaluate(() => M3D.assistTools.hesap_rehberi({ amac: '13C NMR kaymaları' }));
+    assert.equal(rehber.oneriler.length, 1);
+    assert.equal(rehber.oneriler[0].sablonlar[0].ad, 'NMR spektrumu');
+    assert.match(rehber.oneriler[0].sablonlar[0].tahmini_sure, /sn|dk|sa/);
+    await win.evaluate(() => M3D.assistTools.hesap_kur({ is_turu: 'tek nokta', yontem: 'B3LYP', temel_set: 'def2-SVP', dispersiyon: 'D3(BJ)' }));
     const durum = await win.evaluate(() => M3D.assistTools.hesap_durumu());
     assert.equal(durum.toplam, 1);
     assert.equal(durum.hesaplar[0].kimlik, jobId);

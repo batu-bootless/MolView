@@ -5,7 +5,6 @@ kaynak aralıklarıyla yapılır.
     <paket python> -m unittest discover -s engines/tests -p 'test_f11*.py' -v
 """
 import json
-import math
 import os
 import sys
 import tempfile

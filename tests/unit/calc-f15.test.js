@@ -28,6 +28,13 @@ test('çift melez: düzey, dispersiyon kuralları, kuvvet isteyen iş reddedilir
   assert.equal(S.applyTemplate(S.defaultModel(), { setup: { method: 'revdsd-pbep86', disp: 'd3bj' } }).disp, 'd4', 'izinsiz dispersiyon düzeltilir');
 });
 
+test('dalga boyu listesi: virgül ondalık ya da ayırıcı olabilir', () => {
+  const S = require('../../js/calc-setup.js');
+  assert.deepEqual(S.parseWavelengths('589,3 578 546,1').list, [589.3, 578, 546.1]);
+  assert.deepEqual(S.parseWavelengths('589,578; 400.5').list, [589, 578, 400.5]);
+  assert.equal(S.parseWavelengths('abc').errors.length, 1);
+});
+
 test('optik dönme: seçenekler, dalga boyları, meta-GGA reddi, tablo ve özet', () => {
   const m = model({ ...DFT, basis: 'aug-cc-pvdz', jobType: 'polar', polarRot: true, polarRotWaves: '589.3 365' });
   assert.deepEqual(codes(m), []);

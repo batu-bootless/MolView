@@ -231,6 +231,67 @@
     return { close };
   }
 
-  M3D.CalcGuide = { open, tour, goals, basisRows, limits, steps, tourSteps, sections, allRefs, sizeText };
+  /* ---------- Yardımcı (Mol) ---------- */
+  const plain = (x) => String(x || '').toLocaleLowerCase('tr').replace(/ı/g, 'i').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ğ/g, 'g').replace(/ş/g, 's').replace(/ç/g, 'c').replace(/ö/g, 'o').replace(/ü/g, 'u');
+  const FREQ_WORD = /(frek|freq|termo|titres)/;
+  // Serbest metinden iş türü; sıra önemlidir (özel işler genel sözcüklerden önce gelir)
+  const JOB_WORDS = [
+    [/^(sp$|teknokta|enerji$|singlepoint)/, { jobType: 'sp' }],
+    [/^(anharmon|vpt2|ustton)/, { jobType: 'vpt2' }],
+    [/^(vibron|franckcondon|huangrhys)/, { jobType: 'vibronic' }],
+    [/^(optikdonme|optikcevirme|ozgulcevirme|ord$|opticalrot)/, { jobType: 'polar', polarRot: true }],
+    [/^(soc$|spinyorunge|tekliuclu|fosfor|spinorbit)/, { jobType: 'td', tdSoc: true, tdSpin: 'both', tdTarget: 'vertical' }],
+    [/^(floresan|emisyon|yayin|isima|fluoresc|emission|uyarilmisdurumiyilestir|uyarilmisdurumgeometri)/, { jobType: 'td', tdTarget: 'opt' }],
+    [/^(uv|gorunurbolge|sogurma|absorp|ecd|cd$|dairesel|uyaril|td$|tddft|excited)/, { jobType: 'td', tdTarget: 'vertical' }],
+    [/^(nmr|kimyasalkayma|manyetikperde)/, { jobType: 'nmr' }],
+    [/^(epr|esr|gtensor|asiriince)/, { jobType: 'epr' }],
+    [/^(konformer|conform|konformasyon)/, { jobType: 'conformers' }],
+    [/^(neb|ikiuctan|gerilmisbant)/, { jobType: 'neb' }],
+    [/^(irc|tepkimeyolu|reaksiyonyolu|tepkimekoordinat)/, { jobType: 'irc' }],
+    [/^(ts$|gecisdurum|gecishali|transition)/, { jobType: 'ts' }],
+    [/^(tarama|scan|pestarama|enerjiyuzeyi)/, { jobType: 'scan' }],
+    [/^(md$|dinamik|molekulerdinamik|benzetim|simulasyon)/, { jobType: 'md' }],
+    [/^(kristal|bant|periyodik|dos$|durumyogunlugu|orgusabit|pbc)/, { jobType: 'pbc' }],
+    [/^(cas|nevpt|aktifuzay|cokbasvuru)/, { jobType: 'casscf' }],
+    [/^(eom|iyonlasma|iyonizasyon|elektronilgi|ipea|fotoelektron)/, { jobType: 'ipea' }],
+    [/^(bilesik|cbs|composite|olusumenta|olusumisi)/, { jobType: 'composite' }],
+    [/^(etkilesim|bsse|counterpoise|baglanmaen)/, { jobType: 'bsse' }],
+    [/^(kiriksimetri|brokensym|jeslesme)/, { jobType: 'bs' }],
+    [/^(kutup|polar|alfa|alpha|hiperkutup)/, { jobType: 'polar' }],
+    [/^(kararl|stab|scfkararl)/, { jobType: 'stable' }],
+    [/^(opt|iyilestir|optimiz|geometri)/, (k) => ({ jobType: FREQ_WORD.test(k) ? 'optfreq' : 'opt' })],
+    [FREQ_WORD, { jobType: 'freq' }],
+    [/^(ir$|irspek|raman|kizilotesi)/, { jobType: 'optfreq' }],
+  ];
+  /** "iyileştirme + frekans", "UV-Vis", "geçiş durumu" → kurulum alanları; tanınmazsa null. */
+  function jobFromText(text) {
+    const k = plain(text).replace(/[^a-z0-9]/g, '');
+    if (!k) return null;
+    const lab = D().JOB_TYPES.find((j) => j.key === k || plain(j.label).replace(/[^a-z0-9]/g, '') === k);
+    if (lab) return { jobType: lab.key };
+    const hit = JOB_WORDS.find(([re]) => re.test(k));
+    return hit ? { ...(typeof hit[1] === 'function' ? hit[1](k) : hit[1]) } : null;
+  }
+  // Amaç metninde aranacak ek sözcükler (goals() sırasıyla)
+  const GOAL_WORDS = ['geometri yapi iyilestirme', 'serbest gibbs entalpi entropi ir raman titresim frekans kizilotesi zpe termokimya', 'cozelti cozucu su icinde pka', 'tepkime reaksiyon enerji dogru hassas olusum',
+    'engel aktivasyon gecis mekanizma yol kinetik hiz', 'renk rengi uv gorunur sogurma floresan fosforesans isima uyarilmis bosluk triplet', 'kiral mutlak ecd vcd optik donme cevirme enantiyomer', 'nmr kayma eslesme spektrum c13 h1',
+    'radikal epr esr spin eslesmemis', 'esnek konformer konformasyon boltzmann', 'etkilesim baglanma hidrojen bag dimer istiflenme', 'buyuk protein yuzlerce kuvvet alani cep enzim', 'kristal kati bant yari iletken nanotup katman periyodik metal orgu'];
+  /** Amaca en yakın öneriler: [{amac, oneri, sablonlar, is_turleri}]; eşleşme yoksa hepsi. */
+  function advise(text) {
+    const words = plain(text).split(/[^a-z0-9]+/).filter((w) => w.length > 1);
+    const list = goals();
+    const bags = list.map(([name], i) => `${plain(name)} ${GOAL_WORDS[i] || ''}`.split(/[^a-z0-9]+/).filter((b) => b.length > 1));
+    // Dört harflik ortak başlangıç eşleşmedir (ekler yüzünden); çok amaçta geçen sözcüğün ağırlığı azdır
+    const same = (w, b) => b === w || (Math.min(w.length, b.length) >= 4 && (b.startsWith(w) || w.startsWith(b)));
+    const hits = words.map((w) => bags.map((bag) => bag.some((b) => same(w, b))));
+    const rows = list.map(([name, tip, ids, jobs], i) => {
+      const score = hits.reduce((s, row) => s + (row[i] ? 1 / row.filter(Boolean).length ** 2 : 0), 0);
+      return { score, amac: name, oneri: tip, sablonlar: ids || [], isler: jobs || [] };
+    });
+    const best = Math.max(...rows.map((r) => r.score));
+    return (best > 0 ? rows.filter((r) => r.score >= 0.5 * best).sort((a, b) => b.score - a.score).slice(0, 3) : rows).map(({ score, ...r }) => r);
+  }
+
+  M3D.CalcGuide = { open, tour, goals, basisRows, limits, steps, tourSteps, sections, allRefs, sizeText, jobFromText, advise };
   if (typeof module !== 'undefined' && module.exports) module.exports = M3D.CalcGuide;
 })(typeof window !== 'undefined' ? window : globalThis);

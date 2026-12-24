@@ -237,6 +237,8 @@
     if (L.errors.length) return null;
     const mm = modelMol(m, mol, L);
     const off = { ...m, layersOn: false, solvent: { model: 'none' }, points: '' };
+    const own = res.scale && Number.isFinite(res.scale.oniom) ? res.scale.oniom : null; // katmanlı işlerin kendi geçmişi varsa ailelerinki uygulanmaz
+    if (own != null) res = { ...res, scale: {} };
     const a = base({ ...off, charge: mm.charge, mult: mm.mult, constraints: [] }, mm, res);
     const cheap = { ...off, ...(LOW[m.layLow] || LOW.gfnff).level, raman: false };
     const b = base({ ...cheap, jobType: 'sp' }, mol, res);
@@ -246,7 +248,8 @@
     const hess = ['freq', 'optfreq', 'ts'].includes(m.jobType) ? 6 * mol.atoms.length * 0.2 : 0;
     let extra = (b.seconds - 0.8) * 2 * (1 + (calls + hess) * heavy);
     if (m.layEmbed === 'charge' && ['freq', 'optfreq'].includes(m.jobType)) extra += 6 * mol.atoms.length * Math.max(0.2, base({ ...off, jobType: 'sp', forces: true, charge: mm.charge, mult: mm.mult }, mm, res).seconds - 0.8) * 0.4;
-    return { ...a, seconds: a.seconds + extra, low: a.low + 0.4 * extra, high: a.high + 2.5 * extra, memMB: Math.max(a.memMB, b.memMB) };
+    const f = own ?? 1;
+    return { ...a, seconds: 0.8 + f * (a.seconds - 0.8 + extra), low: 0.8 + f * (a.low - 0.8 + 0.4 * extra), high: 0.8 + f * (a.high - 0.8 + 2.5 * extra), memMB: Math.max(a.memMB, b.memMB) };
   }
 
   /* ---------- Saklama ---------- */

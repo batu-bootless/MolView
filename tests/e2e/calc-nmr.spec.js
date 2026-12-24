@@ -128,6 +128,18 @@ describe('Hesap ekranı: NMR ve EPR', { timeout: 300000 }, () => {
     await win.locator('#calc-results .calc-epr-plot canvas, #calc-results .calc-epr-plot svg').first().waitFor({ timeout: 15000 });
   });
 
+  it('Mol: spektrum_goster NMR sinyallerini ve EPR değerlerini döner', async () => {
+    const { win } = ctx;
+    const n = await win.evaluate(() => M3D.assistTools.spektrum_goster({ tur: '1H NMR', id: '' }));
+    assert.equal(n.cekirdek, 'H', JSON.stringify(n));
+    assert.ok(n.sinyaller.length >= 1 && n.sinyaller.every((s) => Number.isFinite(s.ppm) && s.sayi >= 1), JSON.stringify(n.sinyaller));
+    assert.equal(await win.evaluate(() => M3D.calcCtl.results().getTab()), 'mag');
+    const c = await win.evaluate(() => M3D.assistTools.spektrum_goster({ tur: '13C NMR', id: '' }));
+    assert.equal(c.cekirdek, 'C');
+    const e = await win.evaluate(() => M3D.assistTools.spektrum_goster({ tur: 'EPR', id: '' }));
+    assert.ok(e.g > 1.9 && e.g < 2.1 && e.asiri_ince_yapi_MHz.length, JSON.stringify(e));
+  });
+
   it('İngilizce: kurulum ve sonuç metinleri çevrilir', async () => {
     const { win } = ctx;
     await win.click('#open-settings');

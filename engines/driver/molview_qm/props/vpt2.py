@@ -11,6 +11,7 @@ Kaynaklar: Mills (1972); Martin ve ark. J. Chem. Phys. 103, 2589 (1995); Barone,
 Schuurman ve ark. J. Chem. Phys. 120, 11586 (2004) (rezonanssız sıfır nokta enerjisi).
 """
 import itertools
+import math
 
 import numpy as np
 
@@ -21,6 +22,7 @@ EH_CM = AU2CM * np.sqrt(AMU_ME)     # Eh → cm⁻¹
 FERMI_CM, FERMI_K = 200.0, 1.0     # |ω_a + ω_b − ω_c| ve Martin ölçütü (cm⁻¹)
 DD_CM, DD_K = 100.0, 10.0          # 1–1 ve 2–2 rezonansları: |ΔE| ve bağlaşım (cm⁻¹); bağlaşım |ΔE|/10'u aşarsa da
 R2 = np.sqrt(0.5)
+P3 = R2 / 12                       # ⅙·(1/√2)³
 
 
 # ---------------------------------------------------------------- bakışım
@@ -129,10 +131,7 @@ class Field:
         self.f4 = 0.5 * (q + q.T)                            # φ_iijj
         self.fermi = self._fermi()
         self.pairs = []                                      # Darling–Dennison ve 1–1 rezonansları: (durum, durum, bağlaşım)
-        i, j, k = np.indices(self.f3.shape)
-        keep = (i <= j) & (j <= k) & (np.abs(self.f3) > 1e-2)
-        self.terms = [(a, b, c, float(self.f3[a, b, c]) * (1 / 6 if a == c else 0.5 if a == b or b == c else 1.0)) for a, b, c in zip(i[keep].tolist(), j[keep].tolist(), k[keep].tolist())]
-        self._col, self._ang = {}, {}
+        self._algebra()
 
     def _fermi(self):
         """Fermi rezonansları {(a, b, c)}: ω_a + ω_b ≈ ω_c, a ≤ b (Martin ölçütü)."""
@@ -187,108 +186,125 @@ class Field:
         return float(self.w @ v + a @ up @ a - b @ up @ b)
 
     # ------------------------------------------------ durum cebri
-    @staticmethod
-    def _ladder(vec, i, sign):
-        """√2·q_i (sign = 1) ya da √2·p_i/i (sign = −1) uygulanmış durum sözlüğü."""
-        out = {}
-        for s, c in vec.items():
-            m = s.count(i)
-            up = tuple(sorted(s + (i,)))
-            out[up] = out.get(up, 0) + c * np.sqrt(m + 1)
-            if m:
-                k = s.index(i)
-                dn = s[:k] + s[k + 1:]
-                out[dn] = out.get(dn, 0) + sign * c * np.sqrt(m)
-        return out
+    # x = a + a† ile V₃ = P₃ Σ φ_ijk x_i x_j x_k. Normal sıralanınca a†a†a† + 3a†a†a + 3a†aa + aaa ve büzüşme 3 Σ t_i x_i
+    # (t_i = Σ_k φ_ikk) kalır. İki kuantlık durumlar Σ D_ab a†_a a†_b|0⟩ biçiminde simetrik D ile tutulur; birim boylu
+    # (a, b) durumunun katsayısı N_ab·D_ab'dir (N = 2, a = b için √2). Fermi rezonansı veren öğeler φʳ'de sıfırdır.
 
-    def _resonant(self, a, b):
-        """a ve b durumları bir Fermi rezonansının iki yanı mı (biri c'yi verip a + b'yi alıyor)."""
-        a, b = list(a), list(b)
-        for x in a[:]:
-            if x in b:
-                a.remove(x)
-                b.remove(x)
-        if len(a) > len(b):
-            a, b = b, a
-        return len(a) == 1 and len(b) == 2 and (min(b), max(b), a[0]) in self.fermi
+    def _algebra(self):
+        n, w, f = self.n, self.w, self.f3
+        res = np.zeros((n, n, n), dtype=bool)
+        for a, b, c in self.fermi:
+            res[a, b, c] = res[b, a, c] = True
+        self.fr = np.where(res, 0.0, f)                      # φʳ_abc: a + b ↔ c
+        self.t = np.einsum('ikk->i', f)
+        eye = np.eye(n)
+        half = 0.5 * np.einsum('a,bc->abc', self.t, eye)
+        self.k2 = 3 * P3 * (self.fr + half + half.transpose(1, 0, 2))        # ⟨ab|V₃|c⟩ = N_ab·k2[a, b, c]
+        self.g2 = _inverse(w - w[:, None, None] - w[None, :, None])          # 1/(ω_c − ω_a − ω_b)
+        self.nn = np.where(eye > 0, np.sqrt(2), 2.0)
+        self.tri = np.triu_indices(n)
+        # π_α = Σ S_jk (a†_j a†_k − a_j a_k) + Σ R_jk a†_j a_k
+        m = 0.5 * self.zeta * np.sqrt(w[None, None, :] / w[None, :, None])
+        self.ps, self.pr = 0.5 * (m + m.transpose(0, 2, 1)), m.transpose(0, 2, 1) - m
+        self.rr = np.einsum('x,xji,xjk->ik', self.rot, self.pr, self.pr)
+        self.ss = np.einsum('x,xji,xjk->ik', self.rot, self.ps, self.ps)
+        self._col = {}
 
-    def cubic(self, state):
-        """V₃|durum⟩, rezonans bağlaşımları hariç."""
-        if state not in self._col:
-            out = {}
-            q1 = {k: self._ladder({state: 1.0}, k, 1) for k in range(self.n)}
-            q2 = {}
-            for a, b, c, f in self.terms:
-                if (b, c) not in q2:
-                    q2[b, c] = self._ladder(q1[c], b, 1)
-                for s, x in self._ladder(q2[b, c], a, 1).items():
-                    out[s] = out.get(s, 0) + f * x * R2 / 2
-            self._col[state] = {s: x for s, x in out.items() if abs(x) > 1e-9 and not self._resonant(s, state)}
-        return self._col[state]
-
-    def _angular(self, state):
-        """[π_α|durum⟩]."""
-        if state not in self._ang:
-            w, res = self.w, []
-            for z in self.zeta:
-                out = {}
-                for j in range(self.n):
-                    pj = None
-                    for k in range(self.n):
-                        if abs(z[j, k]) < 1e-6:
-                            continue
-                        for s, x in self._ladder(self._ladder({state: 1.0}, k, -1), j, 1).items():
-                            out[s] = out.get(s, 0) + 0.5 * z[j, k] * np.sqrt(w[k] / w[j]) * x
-                res.append(out)
-            self._ang[state] = res
-        return self._ang[state]
+    def _rotor(self, a, b):
+        """⟨a|Σ B_α π_α²|b⟩; a ≠ b, ikisi de tek ya da çift kuantlık."""
+        if len(a) == 1:
+            i, j = a[0], b[0]
+            return self.rr[i, j] + 4 * self.ss[i, j]
+        (p, m), (r, q) = a, b
+        same = self.rr + 4 * self.ss
+        v = (m == q) * same[p, r] + (m == r) * same[p, q] + (p == q) * same[m, r] + (p == r) * same[m, q]
+        z, s = self.pr, self.ps
+        v += self.rot @ (z[:, q, p] * z[:, m, r] + z[:, r, p] * z[:, m, q] + z[:, q, m] * z[:, p, r] + z[:, r, m] * z[:, p, q] + 8 * s[:, p, m] * s[:, r, q])
+        return v / np.sqrt((1 + (p == m)) * (1 + (r == q)))
 
     def second(self, a, b):
-        """⟨a|V₄ + Σ B_α π_α²|b⟩; a ≠ b, en çok iki kuantlık durumlar."""
-        c = sum(r * _dot(x, y) for r, x, y in zip(self.rot, self._angular(a), self._angular(b)))
+        """⟨a|V₄ + Σ B_α π_α²|b⟩; a ≠ b, ikisi de tek ya da çift kuantlık."""
+        c = self._rotor(a, b)
         x, y = list(a), list(b)
         for m in a:
             if m in y:
                 x.remove(m)
                 y.remove(m)
-        rest = [m for m in a if m not in x] if len(x) < len(a) else []
-        if len(x) == 1 and len(y) == 1:                      # (m, …) ↔ (n, …): ½Σ_k φ_mnkk·½… , seyirci mod varsa onun doluluğu da
+        if len(x) == 1:                                      # (m, …) ↔ (n, …): ½Σ_k φ_mnkk·½… , seyirci mod varsa onun doluluğu da
             m, n = x[0], y[0]
-            occ = np.zeros(self.n)
-            for k in rest:
-                occ[k] += 1
-            amp = np.sqrt((a.count(m)) * (b.count(n)) * 1.0)
+            occ = np.full(self.n, 0.5)
+            if len(a) == 2:
+                occ[a[0] if a[1] == m else a[1]] += 1
             # ⟨m n q_k²⟩: k ≠ m, n için (2n_k + 1)/2; k = m ya da n için q_m³ öğesi 3·n_üst/(2√2)·…
-            v = 0.0
-            for k in range(self.n):
-                f = self.q4[k][m, n]
-                if k in (m, n):
-                    v += f / 6 * 3 * (a.count(m) if k == m else b.count(n)) * 0.5 * 0.5
-                else:
-                    v += f / 2 * (occ[k] + 0.5) * 0.5
-            return c + amp * v
-        lo, hi = sorted((x, y), key=len)
-        if not lo and len(hi) == 2:                          # yalnız () ↔ (m, n)
-            m, n = hi
-            t = sum(self.q4[k][m, n] for k in range(self.n)) / 8
-            return c + (t * R2 if m == n else t)
-        if len(x) == 2 and len(y) == 2 and (x[0] == x[1] or y[0] == y[1]):    # (m, m) ↔ (n, p)
+            occ[m], occ[n] = a.count(m) / 2, b.count(n) / 2
+            return c + np.sqrt(a.count(m) * b.count(n)) * (self.q4[:, m, n] @ occ) / 4
+        if x[0] == x[1] or y[0] == y[1]:                     # (m, m) ↔ (n, p)
             (m, _), (n, p) = (x, y) if x[0] == x[1] else (y, x)
             f = self.q4[m][n, p]
-            return c + (f / 8 if n == p else f / 4 * np.sqrt(2) / 2 / 1.0)
+            return c + (f / 8 if n == p else f / 4 * R2)
         return c
 
+    def _three(self, state):
+        """V₃|(p, m)⟩'nin üç kuantlık bölümü: (sıralı anahtar, katsayı, ara durumun enerjisi)."""
+        got = self._col.pop(state, None)
+        if got is None:
+            n, w, (i, j) = self.n, self.w, self.tri
+            keys, val, en = [], [], []
+            for q in set(state):
+                m = state[0] if state[1] == q else state[1]
+                v = 3 * P3 * np.sqrt(state.count(q)) * self.fr[i, j, q] * np.where(i == j, 1, 2)
+                keys.append(_key(n, m, i, j))
+                val.append(v * np.sqrt((1.0 + (i == m)) * (1 + (j == m) + (i == j))))
+                en.append(w[m] + w[i] + w[j])
+            c = np.arange(n)
+            keys.append(_key(n, c, *state))
+            val.append(3 * P3 * self.t * np.sqrt(1.0 + (c == state[0]) + (c == state[1])))
+            en.append(w + w[list(state)].sum())
+            key, first, inv = np.unique(np.concatenate(keys), return_index=True, return_inverse=True)
+            got = key, np.bincount(inv.ravel(), np.concatenate(val)), np.concatenate(en)[first]
+            if len(self._col) >= 256:
+                self._col.pop(next(iter(self._col)))
+        self._col[state] = got                               # en son kullanılan sona
+        return got
+
     def coupling(self, a, b):
-        """Etkin Hamiltoniyen'in köşegen dışı öğesi (ikinci mertebe Van Vleck)."""
-        w, va, vb = self.w, self.cubic(a), self.cubic(b)
+        """Etkin Hamiltoniyen'in köşegen dışı öğesi (ikinci mertebe Van Vleck); a ≠ b, ikisi de tek ya da çift kuantlık."""
+        w, f = self.w, self.f3
         ea, eb = w[list(a)].sum(), w[list(b)].sum()
+
+        def mean(e):
+            return 0.5 * (_inverse(ea - e) + _inverse(eb - e))
         t = self.second(a, b)
-        for s, x in va.items():
-            y = vb.get(s)
-            if y:
-                e = w[list(s)].sum()
-                t += 0.5 * x * y * (_safe(ea - e) + _safe(eb - e))
-        return t
+        # ortak ara durumlardan a'ya da b'ye de üç kuant eklenerek ulaşılanlar: a ∪ b ∪ (kalan)
+        extra = list(b)
+        for m in a:
+            if m in extra:
+                extra.remove(m)
+        union = list(a) + extra
+        lost = list(union)
+        for m in b:
+            lost.remove(m)                                   # union = b + lost
+        occ = np.bincount(union, minlength=self.n)
+        base = np.prod([math.factorial(v) for v in occ if v > 1]) / np.sqrt((1 + (len(a) == 2 and a[0] == a[1])) * (1 + (len(b) == 2 and b[0] == b[1])))
+        if len(extra) == 1:
+            (r,), (p,), (i, j) = extra, lost, self.tri
+            eq = i == j
+            x, y = f[r, i, j] * _orders(r, i, j), f[p, i, j] * _orders(p, i, j)
+            fac = (occ[i] + 1) * (occ[j] + 1 + eq)
+            t += P3 ** 2 * base * np.sum(x * y * fac * mean(w[union].sum() + w[i] + w[j]))
+        else:
+            k = np.arange(self.n)
+            x, y = f[extra[0], extra[1]] * _orders(extra[0], extra[1], k), f[lost[0], lost[1]] * _orders(lost[0], lost[1], k)
+            t += P3 ** 2 * base * np.sum(x * y * (occ + 1) * mean(w[union].sum() + w))
+        if len(a) == 1:
+            i, j = a[0], b[0]
+            t += 9 * P3 ** 2 * self.t[i] * self.t[j] * mean(0.0)
+            return float(t + np.sum(2 * self.k2[:, :, i] * self.k2[:, :, j] * 0.5 * (self.g2[:, :, i] + self.g2[:, :, j])))
+        t += self.nn[a] * self.nn[b] * np.sum(self.k2[a] * self.k2[b] * mean(w))
+        (ka, xa, en), (kb, xb, _) = self._three(a), self._three(b)
+        at = np.minimum(np.searchsorted(kb, ka), len(kb) - 1)
+        hit = kb[at] == ka
+        return float(t + np.sum(xa[hit] * xb[at[hit]] * mean(en[hit])))
 
     # ------------------------------------------------ durumlar
     def solve(self):
@@ -319,15 +335,19 @@ class Field:
             h[k, m] = h[m, k] = v
         self.pairs = []
         harm = np.array([self.w[list(s)].sum() for s in states])
-        for k in range(len(states)):
-            for m in np.where((np.abs(harm - harm[k]) < DD_CM) & (np.arange(len(states)) > k))[0]:
-                a, b = states[k], states[m]
-                if len(a) != len(b) or len(a) > 2 or (len(a) == 2 and not ((a[0] == a[1]) or (b[0] == b[1]) or set(a) & set(b))):
+        two = np.array([k for k in range(len(states)) if len(states[k]) <= 2])
+        two = two[np.argsort(harm[two])]                     # enerji sırası: yakın durumların ara sonuçları bellekte kalır
+        for i, k in enumerate(two):
+            for m in two[i + 1:i + 1 + np.searchsorted(harm[two[i + 1:]] - harm[k], DD_CM)]:
+                a, b = states[min(k, m)], states[max(k, m)]
+                if len(a) != len(b) or (len(a) == 2 and not ((a[0] == a[1]) or (b[0] == b[1]) or set(a) & set(b))):
                     continue                                 # (a b | c d): φ_abcd bilinmiyor
                 v = self.coupling(a, b)
                 if abs(v) > min(DD_K, 0.1 * abs(harm[k] - harm[m])):      # eş enerjili modlar dahil: karışım değişimsel
                     h[k, m] = h[m, k] = v
                     self.pairs.append((a, b, float(v)))
+        self.pairs.sort(key=lambda p: (at[p[0]], at[p[1]]))
+        self._col.clear()
         val, vec = np.linalg.eigh(h)
         self.chi_, self.states, self.vec, self.deperturbed = chi, states, vec, e
         # her çözüm, en çok benzediği durumun adını alır (her ad bir kez)
@@ -340,7 +360,8 @@ class Field:
         for k in range(len(states)):
             if k not in name or len(states[name[k]]) > 2:
                 continue
-            big = [(states[m], float(vec[m, k] ** 2)) for m in np.argsort(-vec[:, k] ** 2) if vec[m, k] ** 2 > 0.05]
+            big = [(states[m], float(vec[m, k] ** 2)) for m in np.where(vec[:, k] ** 2 > 0.05)[0]]
+            big.sort(key=lambda x: -x[1])
             out.append({'state': states[name[k]], 'harm': float(harm[name[k]]), 'vpt2': float(e[name[k]]), 'cm': float(val[k]), 'mix': big, 'index': k})
         return out
 
@@ -351,81 +372,69 @@ class Field:
         return zip(k[order].tolist(), m[order].tolist())
 
     # ------------------------------------------------ yoğunluk
-    def _apply_dipole(self, vec, order):
-        """μ₁ (order 1) ya da μ₂ (order 2) uygulanmış durum sözlüğü; değerler 3'lü vektör."""
-        out = {}
-        for i in range(self.n):
-            one = self._ladder(vec, i, 1)
-            if order == 1:
-                for s, x in one.items():
-                    out[s] = out.get(s, 0) + x * R2 * self.d1[i]
-                continue
-            for j in range(self.n):
-                if np.abs(self.d2[i, j]).max() < 1e-9:
-                    continue
-                for s, x in self._ladder(one, j, 1).items():
-                    out[s] = out.get(s, 0) + 0.25 * x * self.d2[i, j]
-        return out
-
-    def _first(self, state):
-        """Birinci mertebe dalga fonksiyonu: V₃'ün karıştırdığı durumlar."""
-        w = self.w
-        e = w[list(state)].sum()
-        return {s: x * _safe(e - w[list(s)].sum()) for s, x in self.cubic(state).items()}
-
-    def _order2(self, state, targets):
-        """İkinci mertebe katsayılar, yalnız targets üzerinde."""
-        w, c1 = self.w, self._first(state)
-        e, out = w[list(state)].sum(), {}
-        skip = {frozenset((a, b)) for a, b, _ in self.pairs}
-        for t in targets:
-            d = e - w[list(t)].sum()
-            if t == state or abs(d) < 1e-6 or frozenset((t, state)) in skip:
-                continue
-            v = self.second(t, state)
-            col = self.cubic(t)
-            small, big = (c1, col) if len(c1) < len(col) else (col, c1)
-            v += sum(x * big[s] for s, x in small.items() if s in big)
-            out[t] = v / d
-        return out
-
     def moments(self):
-        """Taban durumundan geçiş dipolleri (durum sırasıyla, rezonans karışımı uygulanmış) (n_durum, 3), e·bohr."""
-        n, gs = self.n, ()
-        g1 = self._first(gs)
-        mu1g, mu2g = self._apply_dipole({gs: 1.0}, 1), self._apply_dipole({gs: 1.0}, 2)
-        mu1g1, mu2g1 = self._apply_dipole(g1, 1), self._apply_dipole(g1, 2)
-        two = [(a, b) for a in range(n) for b in range(a, n)]
-        g2 = self._order2(gs, two)
-        mu1g2 = self._apply_dipole(g2, 1)
-        ng = 0.5 * sum(x * x for x in g1.values())
-        zero, out = np.zeros(3), []
-        for s in self.states:
-            if len(s) > 2:
-                m = zero
-            elif len(s) == 2:
-                c = self._first(s)
-                m = mu2g.get(s, zero) + mu1g1.get(s, zero) + sum((x * mu1g.get(t, zero) for t, x in c.items()), zero)
-            else:
-                i = s[0]
-                c = self._first(s)
-                m = mu1g[s] * (1 - ng - 0.5 * sum(x * x for x in c.values()))
-                m = m + 0.25 * R2 * self.d3[i].sum(axis=0)           # ½μ_ijj q_i q_j²
-                m = m + sum((x * mu2g.get(t, zero) for t, x in c.items()), zero) + mu2g1.get(s, zero)
-                m = m + sum((x * mu1g[t] for t, x in self._order2(s, [(a,) for a in range(n)]).items()), zero)
-                m = m + mu1g2.get(s, zero) + sum((x * mu1g1.get(t, zero) for t, x in c.items()), zero)
-            out.append(m)
-        return self.vec.T @ np.array(out)
+        """Taban durumundan geçiş dipolleri (durum sırasıyla, rezonans karışımı uygulanmış) (n_durum, 3), e·bohr.
+
+        μ = Σ μ_i q_i + ½Σ μ_ij q_i q_j + ½Σ μ_ijj q_i q_j²; dalga fonksiyonları temel geçişler için ikinci, ötekiler için
+        birinci mertebeye kadar. Taban: |0⟩ + (Σ g_i a†_i + Σ T_ijk a†a†a†)|0⟩ + …
+        """
+        n, w, f, t, r = self.n, self.w, self.f3, self.t, R2
+        m1, m2 = self.d1, self.d2
+        eye = np.eye(n)
+        g = -3 * P3 * t / w
+        tt = -P3 * f / (w[:, None, None] + w[None, :, None] + w[None, None, :])
+        flat = tt.reshape(n, -1)
+        c2 = self.k2 * self.g2                               # |c⟩'nin birinci mertebe iki kuantlık bölümü: D_ab = c2[a, b, c]
+        c0 = 3 * P3 * t / w                                  # |c⟩'nin taban durumu bölümü
+        over = 18 * flat @ flat.T                            # ⟨a_i T|a_j T⟩
+        norm3 = 6 * np.sum(tt ** 2)
+        # V₃ ile bir kez karışmış tabanın dipolü: 0, 1 (μ₂) ve 2 kuantlık bölümler
+        z1, tr = r * g @ m1, np.einsum('iix->x', m2)
+        gm = np.einsum('ax,b->abx', m1, g)
+        b2 = r * (3 * np.einsum('mab,mx->abx', tt, m1, optimize=True) + 0.5 * (gm + gm.transpose(1, 0, 2)))
+        single = 0.25 * (2 * np.einsum('inx,n->ix', m2, g) + g[:, None] * tr + 6 * np.einsum('mnx,mni->ix', m2, tt, optimize=True))
+        # ikinci mertebe: |i⟩ → |a⟩ ve |0⟩ → |ab⟩
+        v = 3 * P3 * np.outer(t, c0) + 2 * np.einsum('bca,bci->ai', self.k2, c2, optimize=True) + 18 * P3 * flat @ f.reshape(n, -1).T
+        for a in range(n):
+            for i in range(n):
+                v[a, i] += self.second((a,), (i,)) if a != i else 0.0
+        v *= _inverse(w[None, :] - w[:, None]) * (1 - eye)
+        for a, b, _ in self.pairs:
+            if len(a) == 1:
+                v[a[0], b[0]] = v[b[0], a[0]] = 0.0
+        x = np.einsum('mna,mnk->ak', self.fr, tt, optimize=True)
+        rs = np.einsum('x,xja,xjb->ab', self.rot, self.pr, self.ps)
+        tg = np.outer(t, g)
+        d = np.einsum('kab->ab', self.q4) / 16 + rs + rs.T
+        d += P3 * (3 * self.fr @ g + 1.5 * (tg + tg.T) + 9 * np.einsum('m,mab->ab', t, tt) + 9 * (x + x.T))
+        d /= -(w[:, None] + w[None, :])
+        one = r * m1 * (1 - 0.5 * (g @ g + norm3) - 0.5 * (c0 ** 2 + 2 * np.einsum('abi,abi->i', c2, c2) + norm3 + np.diag(over)))[:, None]
+        one += 0.25 * r * self.d3.sum(axis=1)                                # ½μ_ijj q_i q_j²
+        one += single + 0.25 * c0[:, None] * tr + 0.5 * np.einsum('abi,abx->ix', c2, m2, optimize=True)
+        one += r * v.T @ m1 + 2 * r * d @ m1
+        one += c0[:, None] * z1 + 2 * np.einsum('abi,abx->ix', c2, b2, optimize=True) + r * (norm3 * m1 + over @ m1)
+        two = self.nn[:, :, None] * (0.25 * m2 + b2 - r * c2 @ m1)
+        out = np.array([one[s[0]] if len(s) == 1 else two[s] if len(s) == 2 else np.zeros(3) for s in self.states])
+        return self.vec.T @ out
 
 
-def _dot(a, b):
-    if len(a) > len(b):
-        a, b = b, a
-    return sum(x * b[s] for s, x in a.items() if s in b)
+def _inverse(d):
+    """1/d; sıfıra yakın paydalar düşülür."""
+    d = np.asarray(d, float)
+    ok = np.abs(d) > 1e-6
+    return np.where(ok, 1 / np.where(ok, d, 1.0), 0.0)
 
 
-def _safe(d):
-    return 1 / d if abs(d) > 1e-6 else 0.0
+def _key(n, a, b, c):
+    """(a, b, c) çokkümesinin sıradan bağımsız tamsayı anahtarı."""
+    lo, hi = np.minimum(np.minimum(a, b), c), np.maximum(np.maximum(a, b), c)
+    return (lo * n + a + b + c - lo - hi) * n + hi
+
+
+def _orders(a, b, c):
+    """(a, b, c) üçlüsünün farklı sıralanışlarının sayısı: 6, 3 ya da 1."""
+    same = np.equal(a, b).astype(int) + np.equal(b, c) + np.equal(a, c)
+    return np.where(same == 0, 6, np.where(same == 3, 1, 3))
 
 
 # ---------------------------------------------------------------- Hessian'lardan alan
@@ -438,12 +447,11 @@ def steps(omega_cm, modes, step):
     return np.minimum(dq, 0.04 / cart)
 
 
+def field(omega_cm, vectors, h0, plus, minus, dq, apt0=None, apt_plus=None, apt_minus=None, coords_bohr=None, masses=None, apt=None):
+    """vectors: (mod, 3N) birim normal koordinat (Q, bohr·√mₑ) başına kartezyen yer değiştirme; Hessian'lar Eh/bohr².
 
-
-def field(omega_cm, vectors, h0, plus, minus, dq, apt0=None, apt_plus=None, apt_minus=None, coords_bohr=None, masses=None):
-    """vectors: (mod, 3N) birim normal koordinat (Q, bohr·√mₑ) başına kartezyen yer değiştirme; Hessian'lar Eh/bohr²."""
+    apt: birinci dipol türevleri başka düzeydense (melez alan) onlar; h0 ve apt0 yer değiştirmelerle aynı düzeydedir."""
     w = np.asarray(omega_cm, float)
-    n = len(w)
     s = vectors / np.sqrt(w / EH_CM)[:, None]              # ∂x/∂q
 
     def hq(h):
@@ -462,6 +470,7 @@ def field(omega_cm, vectors, h0, plus, minus, dq, apt0=None, apt_plus=None, apt_
         d2 = (dp - dm) / (2 * dq[:, None, None])
         d2 = 0.5 * (d2 + d2.transpose(1, 0, 2))
         d3 = ((dp + dm - 2 * d1) / (dq ** 2)[:, None, None]).transpose(1, 0, 2)
+        d1 = d1 if apt is None else dv(apt)
     rot = rotation(coords_bohr, masses, vectors)
     return Field(w, f3, q4, rot['zeta'], rot['cm'], d1, d2, d3, nonlinear=len(rot['cm']) == 3), rot
 

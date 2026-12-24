@@ -418,14 +418,20 @@ class PySCFEngine(Engine):
                 grad = self._scf_gradient(base) + self.g_disp
                 if g_cds is not None:
                     grad = grad + g_cds
-                if self.field is not None:
-                    grad = grad + _field_gradient(pmol, self._dm, self.field)
-                if self.points is not None:
-                    g, self._point_grad = ptchg.gradient(pmol, self._dm, self.points)
-                    grad = grad + g
+                grad = grad + self.external_gradient(self._dm)
             except MemoryError as e:
                 raise QMError('E_MEM', detail=e) from e
         return self.e_total, grad
+
+    def external_gradient(self, dm):
+        """Dış alan ve nokta yük terimlerinin gradyanı; dm: durumun (gevşemiş) yoğunluğu."""
+        g = 0.0
+        if self.field is not None:
+            g = g + _field_gradient(self.mf.mol, dm, self.field)
+        if self.points is not None:
+            p, self._point_grad = ptchg.gradient(self.mf.mol, dm, self.points)
+            g = g + p
+        return g
 
     @staticmethod
     def _scf_gradient(base):
@@ -766,10 +772,8 @@ class PySCFEngine(Engine):
             return 'ddCOSMO çözücü modelinde Hessian, analitik gradyanların sayısal türeviyle alınır'
         if self.solv and not lv.get('df'):
             return 'Çözücülü analitik Hessian yoğunluk uydurması ister; analitik gradyanların sayısal türevi alınır'
-        if self.field is not None:
-            return 'Dış elektrik alanında Hessian, analitik gradyanların sayısal türeviyle alınır'
-        if self.points is not None:
-            return 'Dış nokta yüklerle Hessian, analitik gradyanların sayısal türeviyle alınır'
+        if (self.field is not None or self.points is not None) and not lv.get('df'):
+            return 'Dış alanda ve nokta yüklerle analitik Hessian yoğunluk uydurması ister; analitik gradyanların sayısal türevi alınır'
         if lv['method'] == 'dft':
             from pyscf.dft import libxc
             if libxc.is_nlc(xc_name(lv['xc'])) or functional_builtin(lv['xc']) == 'vv10':
@@ -789,7 +793,7 @@ class PySCFEngine(Engine):
                 h4, cap['mo1'] = fast_hess.kernel(mf, progress=lambda _stage, f: progress.emit(
                     'hess', done=round(float(f), 3), total=1, analytic=True))
             except cphf.Unsupported:
-                if self.solv:
+                if self.solv or self.field is not None or self.points is not None:
                     return None
                 h4 = self._library_hessian(mf, cap)
         except MemoryError as e:
@@ -985,6 +989,7 @@ def _apply_field(mf, pmol, field):
     e_nf = -float(np.einsum('i,ix,x->', pmol.atom_charges(), pmol.atom_coords(), field))
     mf.get_hcore = lambda mol=None: h0(mol) + hf if mol is not None else h0() + hf
     mf.energy_nuc = lambda *a, **k: pmol.energy_nuc() + e_nf
+    mf.uniform_field = np.asarray(field, float)
 
 
 def _field_gradient(pmol, dm, field):

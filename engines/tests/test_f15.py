@@ -9,10 +9,8 @@ Başvuru değerleri:
 """
 import os
 import sys
-import tempfile
 import unittest
 
-import numpy as np
 
 from helpers import WATER, mol, run_job
 

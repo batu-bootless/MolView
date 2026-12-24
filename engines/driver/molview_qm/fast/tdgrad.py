@@ -365,7 +365,7 @@ def kernel(td, state, op_kernel=None, tol=1e-6):
     de = np.array(g.grad_nuc(), dtype=float)
     hcore = g.hcore_generator(mol)
     s1 = g.get_ovlp(mol)
-    dt = d0 + dp
+    dt = td.relaxed_dm = d0 + dp                                            # gevşemiş yoğunluk (dış alan ve nokta yük kuvvetleri için)
     ao = mol.aoslice_by_atom()
     for a in range(mol.natm):
         q0, q1 = ao[a, 2:]

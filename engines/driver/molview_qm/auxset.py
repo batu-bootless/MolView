@@ -40,7 +40,7 @@ def _derived(symbol, z, basis):
     """Yörünge setinden düzgün katlı set; yalnız s'li atomda p ve d de bulunur."""
     from pyscf import gto
     from pyscf.df import addons
-    etb = addons._aug_etb_element(z, basis, addons.ETB_BETA)  # noqa: SLF001
+    etb = addons._aug_etb_element(z, basis, 2.0)  # noqa: SLF001
     top = max(t[0] for t in etb)
     if top < 2:
         l, n, e, beta = etb[-1]

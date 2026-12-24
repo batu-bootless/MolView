@@ -14,6 +14,7 @@ require('../../js/calc-setup.js');
 const R = require('../../js/calc-results.js');
 const P = require('../../js/plot.js');
 const { cleanTemplates } = require('../../electron/qm/index.js');
+const { JobQueue } = require('../../electron/qm/jobs.js');
 
 const KCAL = 627.5094740631;
 const WATER = [['O', 0, 0, 0.1173], ['H', 0, 0.7572, -0.4692], ['H', 0, -0.7572, -0.4692]];
@@ -257,4 +258,21 @@ test('cleanTemplates: kimlik, ad, kurulum denetimi; kırpma ve tekilleştirme', 
   assert.equal('extra' in out[1], false);
   const many = Array.from({ length: 150 }, (_, i) => ({ id: `u-${i}`, name: `Ş${i}`, setup }));
   assert.equal(cleanTemplates(many).length, 100);
+});
+
+test('süren işin durum satırı: olaylardan aşama, yüzde ve döngü', () => {
+  const rec = { live: null, lastFlush: 0, id: 'x' };
+  const say = (...evs) => { for (const ev of evs) JobQueue.prototype._live.call({ _setState: async () => {} }, rec, ev); return R.liveText(rec.live); };
+  assert.equal(say({ ev: 'start', step: 0, nsteps: 2, type: 'opt' }, { ev: 'scf', iter: 4, E: -76.1 }), 'adım 1/2 · SCF 4');
+  assert.equal(say({ ev: 'opt', cycle: 3, E: -76.32 }), 'adım 1/2 · döngü 3');
+  assert.equal(R.liveText(rec.live, { E: true }), 'adım 1/2 · döngü 3 · E = -76,320000 Eₕ · SCF 4');
+  assert.equal(say({ ev: 'start', step: 1, nsteps: 2, type: 'freq' }, { ev: 'hess', done: 0.404, total: 1, analytic: true }), 'adım 2/2 · ikinci türevler %40');
+  assert.equal(say({ ev: 'hess', done: 1, total: 1 }, { ev: 'raman', done: 5, total: 18 }), 'adım 2/2 · Raman 5/18');
+  assert.equal(say({ ev: 'start', step: 0, nsteps: 1, type: 'vpt2' }, { ev: 'hess', done: 2, total: 12, kind: 'vpt2' }), 'anharmonik katkılar 2/12');
+  assert.equal(say({ ev: 'start', step: 0, nsteps: 1, type: 'ts' }, { ev: 'hess', done: 3, total: 54 }, { ev: 'opt', cycle: 1, E: -1 }), 'döngü 1');
+  assert.equal(say({ ev: 'start', step: 0, nsteps: 1, type: 'scan' }, { ev: 'scan', point: 3, total: 9 }), 'nokta 3/9');
+  assert.equal(say({ ev: 'start', step: 0, nsteps: 1, type: 'md' }, { ev: 'md', step: 150, total: 400 }), 'dinamik %37');
+  assert.equal(say({ ev: 'neb', iter: 12, maxiter: 200 }), 'yineleme 12');
+  assert.equal(say({ ev: 'start', step: 0, nsteps: 1, type: 'conformers' }, { ev: 'conf', stage: 'freq', done: 1, total: 4 }), 'Frekanslar 1/4');
+  assert.equal(R.liveText(null), '');
 });

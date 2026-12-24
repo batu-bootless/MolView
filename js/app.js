@@ -511,6 +511,7 @@
           ${m.spaceGroup ? `<tr><th>Uzay grubu</th><td>${esc(m.spaceGroup)}</td></tr>` : ''}
           ${m.cell ? `<tr><th>Hücre</th><td>${num(m.cell.a, 3)} × ${num(m.cell.b, 3)} × ${num(m.cell.c, 3)} Å</td></tr>` : ''}
         </table><p class="note">Deneysel kristal koordinatları (kamu malı kaynaktan). Birim hücre içeriği gösterilir.</p></div>` : ''}
+        ${M3D.CalcUI && entry.format === 'cif' && M3D.Crystal ? `<div class="info-actions"><button type="button" class="btn ghost small" data-calc-crystal title="Bu kristalin birim hücresini Hesap ekranına alır: bant yapısı, durum yoğunluğu, örgü sabiti">Kristal hesabı</button></div>` : ''}
         ${m.conformer ? `<p class="note">${esc(CONFORMER_NOTE[m.conformer] || '')}</p>` : ''}
         ${m.description ? `<details class="desc"><summary>Açıklama <span class="muted">(İngilizce)</span></summary><p>${esc(m.description.text)}</p></details>` : ''}`;
     }
@@ -902,6 +903,11 @@
     if (e.target.closest('[data-calc-open]')) {
       setView('calc');
       if (M3D.calcCtl) M3D.calcCtl.refreshMolecule(true);
+      return;
+    }
+    if (e.target.closest('[data-calc-crystal]')) {
+      setView('calc');
+      if (M3D.calcCtl) M3D.calcCtl.useCrystal();
       return;
     }
     const crBtn = e.target.closest('[data-crystal]');
@@ -2655,6 +2661,60 @@
   const AT = (() => {
     const isSmiles = (t) => !!(M3D.TableView && M3D.TableView.looksLikeSmiles && M3D.TableView.looksLikeSmiles(t));
     const curName = () => (current ? current.entry.meta.label || current.entry.meta.title || '' : '');
+    // Bitmiş bir hesabın UV-Vis, ECD, NMR ya da EPR sonucu (spektrum_goster)
+    const NAMES = { uvvis: 'UV-Vis', ecd: 'ECD', nmr: 'NMR', epr: 'EPR' };
+    async function electronicSpectrum(kind, what, id) {
+      const ctl = M3D.calcCtl;
+      const mag = kind === 'nmr' || kind === 'epr';
+      const read = (rec) => {
+        const xd = rec && rec.state && !rec.error ? (mag ? M3D.CalcMagnetic : M3D.CalcExcited).extract(rec) : null;
+        if (!xd) return null;
+        if (mag) return xd.kind === kind ? xd : null;
+        return xd.done && (kind !== 'ecd' || xd.states.some((s) => s.R_velocity || s.R_length)) ? xd : null;
+      };
+      let cid = id;
+      let rec = cid ? await desktop.qm.get(cid) : null;
+      if (cid && (!rec || rec.error || !rec.state)) return { hata: (rec && rec.error) || 'Hesap bulunamadı.' };
+      let xd = read(rec);
+      if (!cid) {
+        const jobs = mag ? [kind] : ['td'];
+        const list = ((await desktop.qm.list()) || []).filter((r) => r.status === 'done' && jobs.includes(r.jobType)).sort((p, q) => String(q.finishedAt || '').localeCompare(String(p.finishedAt || '')));
+        for (const r of list.slice(0, 12)) {
+          rec = await desktop.qm.get(r.id).catch(() => null);
+          xd = read(rec);
+          if (xd) { cid = r.id; break; }
+        }
+      }
+      if (!xd) return { hata: `${id ? 'Bu hesapta' : 'Bitmiş hesaplarda'} ${NAMES[kind]} sonucu yok. hesap_kur ile kurulabilir (şablon: ${{ uvvis: 'UV-Vis spektrumu', ecd: 'ECD spektrumu', nmr: 'NMR spektrumu', epr: 'EPR spektrumu' }[kind]}).` };
+      setView('calc');
+      await ctl.open(cid);
+      ctl.results().setTab(mag ? 'mag' : 'td');
+      const r1 = (x, d) => (Number.isFinite(x) ? Number(x.toFixed(d)) : null);
+      const out = { kimlik: cid, baslik: rec.state.title || '', tur: NAMES[kind] };
+      if (kind === 'nmr') {
+        const has = new Set((xd.nmr.shieldings || []).map((s) => s.el));
+        const want = /13|karbon|¹³c/.test(what) ? 'C' : /15|14|azot/.test(what) ? 'N' : /19|flor/.test(what) ? 'F' : /31|fosfor/.test(what) ? 'P' : null;
+        const el = want && has.has(want) ? want : ['H', 'C', 'F', 'P', 'N'].find((e) => has.has(e)) || [...has][0];
+        const { sys, absolute } = M3D.CalcMagnetic.systemOf(xd, el, { average: 'rotor', exchange: 'decoupled', decouple: el === 'H' ? [] : ['H'] });
+        const sig = M3D.NmrSim.signals(sys);
+        Object.assign(out, { cekirdek: el, olcek: absolute ? 'kayma referansı yok: −σ' : 'aynı düzeyde hesaplanan referansa göre δ (ppm)', sinyaller: sig.slice(0, 30).map((s) => ({ ppm: r1(s.ppm, el === 'H' ? 2 : 1), sayi: s.n, cokluk: s.mult, J_Hz: s.J.map((x) => r1(x.J, 1)), atomlar: s.atoms.map((k) => `${xd.symbols[k]}${k + 1}`).join(', ') })) });
+      } else if (kind === 'epr') {
+        const e = xd.epr;
+        Object.assign(out, { g: e.g ? r1(e.g.iso, 5) : null, g_bilesenleri: e.g && e.g.principal ? e.g.principal.map((v) => r1(v, 5)) : null,
+          asiri_ince_yapi_MHz: (e.hfc || []).slice().sort((p, q) => Math.abs(q.iso_MHz) - Math.abs(p.iso_MHz)).slice(0, 12).map((x) => ({ atom: `${x.el}${x.atom + 1}`, izotop: x.isotope, A_iso: r1(x.iso_MHz, 2) })) });
+      } else {
+        const R = (s) => (Number.isFinite(s.R_velocity) ? s.R_velocity : s.R_length) || 0;
+        const orb = xd.step && xd.step.orbitals;
+        const homo = xd.reference === 'R' && orb && Number.isInteger(orb.homo) ? orb.homo + 1 : null;
+        const size = (s) => (kind === 'ecd' ? Math.abs(R(s)) : s.f || 0);
+        out.gecisler = xd.states.filter((s) => s.spin !== 'triplet').sort((p, q) => size(q) - size(p)).slice(0, 10).sort((p, q) => p.E_eV - q.E_eV)
+          .map((s) => ({ durum: s.label, nm: r1(s.nm, 1), eV: r1(s.E_eV, 3), f: r1(s.f, 4), ...(kind === 'ecd' ? { R: r1(R(s), 2) } : {}), gecis: (s.transitions || []).slice(0, 2).map((t) => `${M3D.CalcExcited.transLabel(t, homo)} %${Math.round(t.weight)}`).join(', ') }));
+        if (kind === 'ecd') out.birim = 'R: 10⁻⁴⁰ cgs; işaret çizilen yapıya ait, ayna eşinde ters';
+      }
+      out.durum = `Spektrum Hesap ekranının ${mag ? 'NMR ve EPR' : 'Uyarılmış durumlar'} sekmesinde gösteriliyor.`;
+      out.not = 'Hesaplamalı sonuçtur; yöntemin hatası göz önünde tutulmalı.';
+      return out;
+    }
     // Sorgu → kimya motoru girdisi {input, name, cid}
     async function target(q) {
       const t = String(q || '').trim();
@@ -3228,22 +3288,9 @@
           patch.template = t.id;
         }
         if (is_turu) {
-          const k = norm(is_turu);
-          const withFreq = /(frek|freq|termo|titres)/.test(k);
-          const jt = /^(sp|teknokta|tekno?ktaenerji|enerji|singlepoint)/.test(k) ? 'sp'
-            : /^(anharmon|vpt2|ustton)/.test(k) ? 'vpt2'
-            : /^(vibron|franckcondon|huangrhys)/.test(k) ? 'vibronic'
-            : /^(opt|iyilestir|optimiz|geometri)/.test(k) ? (withFreq ? 'optfreq' : 'opt')
-              : /^(cas|nevpt|aktifuzay|cokbasvuru)/.test(k) ? 'casscf'
-                : /^(eom|iyonlasma|iyonizasyon|elektronilgi|ipea|fotoelektron)/.test(k) ? 'ipea'
-                  : /^(bilesik|cbs|composite|olusumenta|olusumisi)/.test(k) ? 'composite'
-                    : /^(etkilesim|bsse|counterpoise|baglanmaen)/.test(k) ? 'bsse'
-                      : /^(kiriksimetri|brokensym|jeslesme)/.test(k) ? 'bs'
-              : /^(kutup|polar|alfa|alpha|hiperkutup)/.test(k) ? 'polar'
-                : /^(kararl|stab|scfkararl)/.test(k) ? 'stable'
-                  : withFreq ? 'freq' : null;
-          if (!jt) return { hata: 'İş türü "tek nokta", "iyileştirme", "iyileştirme + frekans", "frekans", "kutuplanabilirlik", "kararlılık", "CASSCF", "iyonlaşma", "bileşik enerji", "etkileşim enerjisi", "anharmonik titreşim", "vibronik spektrum" ya da "kırık simetri" olmalı.' };
-          patch.jobType = jt;
+          const jp = M3D.CalcGuide.jobFromText(is_turu);
+          if (!jp) return { hata: `İş türü tanınmadı: ${is_turu}. Seçenekler: ${D.JOB_TYPES.map((x) => x.label).join(', ')}, UV-Vis, ECD, floresan, optik dönme, spin–yörünge eşleşmesi.` };
+          Object.assign(patch, jp);
         }
         let xcFromMethod = null;
         if (yontem) {
@@ -3341,6 +3388,28 @@
         };
       },
 
+      async hesap_rehberi({ amac } = {}) {
+        const ctl = M3D.calcCtl;
+        const D = M3D.CalcData;
+        if (!ctl || !D || !M3D.CalcGuide) return { hata: 'Hesap ekranı bu sürümde yüklenemedi.' };
+        if (!ctl.molecule()) ctl.refreshMolecule(false);
+        const mol = ctl.molecule();
+        const time = (t) => {
+          const e = ctl.estimateTemplate ? ctl.estimateTemplate(t.id) : null;
+          return e ? { tahmini_sure: M3D.QMUnits.duration(e.seconds) } : {};
+        };
+        const rows = M3D.CalcGuide.advise(amac);
+        return {
+          ...(mol ? { molekul: mol } : { not: 'Açık molekül yok; tahmini süre verilemedi.' }),
+          oneriler: rows.map((r) => ({
+            amac: r.amac, oneri: r.oneri,
+            ...(r.sablonlar.length ? { sablonlar: r.sablonlar.map((id) => D.TEMPLATES.find((t) => t.id === id)).filter(Boolean).map((t) => ({ ad: t.name, duzey: t.desc, ...(rows.length <= 3 ? time(t) : {}) })) } : {}),
+            ...(r.isler.length ? { is_turleri: r.isler.map((k) => D.JOB[k].label) } : {}),
+          })),
+          kullanim: 'Şablonu kurmak için hesap_kur (sablon alanı); başlatmayı kullanıcı onaylar.',
+        };
+      },
+
       async hesap_baslat({ yine_de } = {}) {
         const ctl = M3D.calcCtl;
         if (!ctl) return { hata: 'Hesap ekranı bu sürümde yüklenemedi.' };
@@ -3405,6 +3474,9 @@
         if (!desktop || !desktop.qm) return { hata: 'Hesaplar yalnızca masaüstü uygulamasında çalışır.' };
         const V = M3D.CalcVib;
         let cid = String(id || '').trim();
+        const what = String(tur || '').toLocaleLowerCase('tr');
+        const elec = /nmr/.test(what) ? 'nmr' : /epr|esr/.test(what) ? 'epr' : /ecd|elektronik daire/.test(what) ? 'ecd' : /uv|görünür|soğurma|absor/.test(what) ? 'uvvis' : null;
+        if (elec) return electronicSpectrum(elec, what, cid);
         if (!cid) {
           const list = ((await desktop.qm.list()) || []).filter((r) => r.status === 'done' && ['optfreq', 'freq', 'composite', 'vpt2', 'vibronic'].includes(r.jobType));
           const last = list.sort((a, b) => String(b.finishedAt || '').localeCompare(String(a.finishedAt || '')))[0];

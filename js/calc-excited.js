@@ -581,6 +581,18 @@
     return [head.join(','), ...rows.map((r) => r.join(','))].join('\n') + '\n';
   }
 
+  /** "Girdiyi gör" penceresinin satırları. */
+  function inputRows(model) {
+    const m = { ...defaults(), ...model };
+    const spin = { singlet: 'tekli', triplet: 'üçlü', both: 'tekli ve üçlü' }[m.tdSpin];
+    const closed = !(Number(m.mult) > 1);
+    const out = [['Uyarılmış durumlar', `${(KIND[m.tdKind] || KIND.auto).label} · ${m.tdStates} durum${closed && spin ? ` · ${spin}` : ''}`]];
+    const t = TARGETS.find((x) => x.key === m.tdTarget);
+    if (t && m.tdTarget !== 'vertical') out.push(['Hedef', `${t.label}${m.tdTarget === 'opt' ? ` · ${m.tdOptRoot}. durum` : ''}`]);
+    if (m.tdSoc) out.push(['Spin–yörünge eşleşmesi', 'Hesaplanır']);
+    return out;
+  }
+
   /** Rapor ve özet için kısa satır. */
   function summaryLine(xd) {
     const s = (xd.states || []).filter((x) => x.spin !== 'triplet');
@@ -591,7 +603,7 @@
 
   M3D.CalcExcited = {
     socPairs, socCSV, lifetime, KINDS, KIND, TARGETS, defaults, SETUP_KEYS, STRUCTURE_KEYS, parseStates, stepOptions, validate, cost, sanitize,
-    extract, uvvis, ecd, transLabel, buildSetup, renderExcited, statesCSV, summaryLine, UV_K, ECD_K,
+    extract, uvvis, ecd, transLabel, buildSetup, inputRows, renderExcited, statesCSV, summaryLine, UV_K, ECD_K,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = M3D.CalcExcited;
 })(typeof window !== 'undefined' ? window : globalThis);

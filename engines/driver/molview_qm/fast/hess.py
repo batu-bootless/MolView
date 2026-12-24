@@ -1,8 +1,8 @@
 """Analitik HF/DFT Hessian'ı (yoğunluk uydurmalı, kısıtlı ya da açık kabuk; isteğe bağlı PCM/SMD)."""
 import numpy as np
 
+from ..props import ptchg
 from . import cphf, dfskel, xc
-from .par import pmap
 
 
 def _one_electron(mf, cocc, eocc, g):
@@ -15,6 +15,9 @@ def _one_electron(mf, cocc, eocc, g):
     dme = g * sum((c * e) @ c.T for c, e in zip(cocc, eocc))
     s1aa, s1ab, s1a = rh.get_ovlp(mol)
     e2 = np.zeros((natm, 3, natm, 3))
+    pc, v1 = ptchg.static(mf), 0.0                           # dış nokta yükler ve düzgün alan
+    if pc is not None:
+        e2, v1 = ptchg.hessian_parts(mol, dm, pc)
     base = getattr(mf, 'undo_solvent', lambda: mf)()
     get = rh.HessianBase.hcore_generator(_Hcore(base), mol)
     for i in range(natm):
@@ -32,6 +35,10 @@ def _one_electron(mf, cocc, eocc, g):
     for a in range(natm):
         p0, p1 = aos[a, 2:]
         h = hc(a)
+        if pc is not None:
+            v = np.zeros_like(h)
+            v[:, p0:p1] = v1[:, p0:p1]
+            h = h - v - v.transpose(0, 2, 1)
         s = np.zeros((3, nao, nao))
         s[:, p0:p1] += s1a[:, p0:p1]
         s[:, :, p0:p1] += s1a[:, p0:p1].transpose(0, 2, 1)

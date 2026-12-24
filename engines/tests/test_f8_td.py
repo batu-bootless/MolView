@@ -249,7 +249,7 @@ class ExcitedOptTests(unittest.TestCase):
         start[2][1 + 0] = 0.08          # H'leri düzlem dışına hafifçe it (simetriyi boz)
         start[3][1 + 0] = 0.08
         code, ev, res, d, err = run_job({'molecule': mol(start), 'steps': [
-            {'type': 'td', 'level': dict(B3, df=True), 'options': {'kind': 'tda', 'nstates': 3, 'opt_root': 1,
+            {'type': 'td', 'level': dict(B3, df=True), 'options': {'kind': 'tda', 'nstates': 5, 'opt_root': 1,
                                                                     'nto_states': 0, 'maxcycles': 80}}]}, timeout=3000)
         _ok(self, code, res, err)
         st = res['steps'][0]
@@ -266,6 +266,7 @@ class ExcitedOptTests(unittest.TestCase):
         self.assertLess(o['emission_eV'], o['absorption_eV'])
         self.assertGreater(o['stokes_eV'], 0.3)
         self.assertEqual(o['root'], 1)
+        self.assertEqual(len(_states(res)), 5)                         # ara adımlarda daha az durum çözülür, sonuçta hepsi var
         self.assertIn('td-opt.xyz', [f['name'] for f in st['files']] + [o['trajectory']])
 
 

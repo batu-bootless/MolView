@@ -381,7 +381,8 @@ class ExcitedEngine:
         return best
 
     def _excited(self, coords, root, need_grad):
-        n = max(self.nstates, root + 1)
+        # Ara adımlarda izlenen durum ve üstündeki iki durum yeter (sıra değişimi için); enerji çağrısı hepsini verir
+        n = max(min(self.nstates, root + 2) if need_grad else self.nstates, root + 1)
         if self._at and self._at[1] >= n and np.shape(coords) == self._at[0].shape and np.abs(coords - self._at[0]).max() < 1e-10:
             _, _, e0, td = self._at
         else:
@@ -410,7 +411,10 @@ class ExcitedEngine:
             if td.fast is None:
                 raise cphf.Unsupported('hızlı çekirdek yok')
             g = tdgrad.kernel(td, root, td.fast)
-        except cphf.Unsupported:
+            g = g + self.base.external_gradient(td.relaxed_dm)
+        except cphf.Unsupported as e:
+            if self.base.field is not None or self.base.points is not None:
+                raise QMError('E_UNSUP', 'Bu yöntemde uyarılmış durum gradyanı dış alan ya da nokta yüklerle hesaplanamaz', detail=str(e)) from e
             tg = td.nuc_grad_method()
             tg.verbose = 0
             g = np.asarray(tg.kernel(state=root)).reshape(-1, 3)
@@ -422,7 +426,7 @@ class ExcitedEngine:
         self._guess = [tuple(co @ v @ cv.T for v in _xy(td, k)[0]) for k in range(len(td.e))]
 
     def _start(self, td, mf):
-        if not self._guess or td.fast is None:
+        if not self._guess or td.fast is None or len(self._guess) < td.nstates:      # eksik başlangıç: baştan
             return None
         co, cv, _ = _orb_split(mf)[0]
         s = mf.get_ovlp()
@@ -446,7 +450,7 @@ class ExcitedEngine:
             e_i = e0
             g_i = None
             if need_grad:
-                g_i = self.base._scf_gradient(self.base._base_mf()).reshape(-1, 3) + self.base.g_disp
+                g_i = self.base._scf_gradient(self.base._base_mf()).reshape(-1, 3) + self.base.external_gradient(self.base._dm) + self.base.g_disp
         else:
             e_i = e0 + float(td.e[i - 1])
             g_i = None

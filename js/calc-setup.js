@@ -383,7 +383,7 @@
     if (sn != null && sn !== '' && !(Number.isInteger(Number(sn)) && Number(sn) >= 1 && Number(sn) <= 120)) errors.push({ code: 'E_INPUT', msg: 'Simetri sayısı 1–120 arasında bir tam sayı olmalıdır' });
     if (!D().HESSIANS.some((x) => x.key === (model.hessian || 'auto'))) errors.push({ code: 'E_INPUT', msg: 'Hessian yöntemi geçersiz' });
     if (model.hessian === 'analytic' && !isAb(model.method)) errors.push({ code: 'E_UNSUP', msg: 'Analitik Hessian yalnız HF ve DFT ile hesaplanır', fix: { hessian: 'auto' } });
-    else if (model.hessian === 'analytic' && solventHessianNote(model)) errors.push({ code: 'E_UNSUP', msg: solventHessianNote(model), fix: { hessian: 'auto' } });
+    else if (model.hessian === 'analytic' && hessianNote(model)) errors.push({ code: 'E_UNSUP', msg: hessianNote(model), fix: { hessian: 'auto' } });
     const raman = model.raman && model.jobType !== 'vpt2';
     if (raman && !isAb(model.method)) errors.push({ code: 'E_UNSUP', msg: 'Raman aktiviteleri yalnız HF ve DFT ile hesaplanır', fix: { raman: false } });
     if (raman && isAb(model.method) && nbf != null && nbf > RAMAN_NBF_WARN) warnings.push({ code: 'W_RAMAN', msg: `Raman için kutuplanabilirlik türevleri ${nbf} temel fonksiyonla uzun sürebilir` });
@@ -421,7 +421,6 @@
     if (!ab) return;
     const f = parseField(model.field);
     if (f.error) errors.push({ code: 'E_INPUT', msg: f.error });
-    else if (f.vec && hasFreq(model.jobType) && model.hessian === 'analytic') errors.push({ code: 'E_UNSUP', msg: 'Dış elektrik alanında Hessian, analitik gradyanların sayısal türeviyle alınır', fix: { hessian: 'auto' } });
     else if (f.vec && hasFreq(model.jobType)) warnings.push({ code: 'W_FIELD', msg: 'Dış alanlı frekanslar alanda yönlenmiş molekül içindir; öteleme ve dönme ayrımı bozulabilir' });
     const props = Array.isArray(model.props) ? model.props : [];
     if (props.some((k) => !D().PROPERTY[k])) errors.push({ code: 'E_INPUT', msg: 'Bilinmeyen özellik seçimi', fix: { props: D().DEFAULT_PROPERTIES.slice() } });
@@ -505,9 +504,9 @@
     corr: { fixed: 0.1, t0: 0.5, n0: 114, p: 3.0, cyc: 0.03 }, // HF kısmı; korelasyon CalcCorr.corrSeconds
   };
 
-  /** Yoğunluk uydurma: null → kendiliğinden (DFT ve çift melezlerde açık, HF'de kapalı; sürücünün varsayılanı). */
+  /** Yoğunluk uydurma: null → kendiliğinden (HF, DFT ve çift melezlerde açık; korelasyonlu yöntemlerin HF başvurusunda kapalı). */
   function useDf(model) {
-    return model.df == null ? model.method === 'dft' || CR().isDouble(model.method) : !!model.df;
+    return model.df == null ? model.method === 'dft' || model.method === 'hf' || CR().isDouble(model.method) : !!model.df;
   }
 
   function calKey(method) {
@@ -579,7 +578,10 @@
     total += P().cost(model, atoms.length, { grad: c.cyc + 1.0 * grad, hess: freqCost({ ...model, raman: false }, atoms.length, c, grad), sp: c.cyc + scaled });
     total += X().cost(model, atoms.length, { grad: c.cyc + 1.0 * scaled, sp: c.cyc + scaled });
     total += MG().cost(model, atoms.length, { sp: c.cyc + scaled }, { atoms });
-    if (AN().JOBS.includes(model.jobType)) total += AN().cost(model, atoms.length, { sp: c.cyc + scaled, grad: c.cyc + 1.0 * grad, hess: freqCost({ ...model, raman: false }, atoms.length, c, grad) }, threads);
+    if (AN().JOBS.includes(model.jobType)) {
+      const hessAt = (over) => estimate({ ...model, solvent: { model: 'none' }, ...over, jobType: 'freq', raman: false }, mol, { threads }).seconds - STARTUP_S;
+      total += AN().cost(model, atoms.length, { sp: c.cyc + scaled, grad: c.cyc + 1.0 * grad, hess: freqCost({ ...model, raman: false }, atoms.length, c, grad), hessAt }, threads);
+    }
     total += CF().cost(model, atoms.length, { grad: c.cyc + 1.0 * scaled, sp: c.cyc + scaled, hess: model.jobType === 'conformers' ? freqCost({ ...model, raman: false }, atoms.length, c, scaled) : 0 }, { atoms }, threads);
     if (CR().JOBS.includes(model.jobType)) {
       const hess = model.jobType === 'composite' ? freqCost({ ...model, raman: false }, atoms.length, c, grad) : 0;
@@ -613,8 +615,10 @@
     const sv = model && model.solvent;
     return !!(sv && sv.model && sv.model !== 'none');
   }
-  /** Seçili çözücüyle Hessian analitik alınamıyorsa nedeni; alınabiliyorsa ''. */
-  function solventHessianNote(model) {
+  /** Seçili çözücü, dış alan ya da nokta yüklerle Hessian analitik alınamıyorsa nedeni; alınabiliyorsa ''. */
+  function hessianNote(model) {
+    const text = (v) => String(v || '').trim();
+    if (!useDf(model) && (text(model.field) || text(model.points))) return 'Dış alanda ve nokta yüklerle analitik Hessian yoğunluk uydurması (RI) ister; RI kapalıyken analitik gradyanların sayısal türevi alınır';
     if (!hasSolvent(model)) return '';
     if (model.solvent.model === 'ddcosmo') return 'ddCOSMO çözücü modelinde Hessian, analitik gradyanların sayısal türeviyle alınır';
     if (!useDf(model)) return 'Çözücülü analitik Hessian yoğunluk uydurması (RI) ister; RI kapalıyken analitik gradyanların sayısal türevi alınır';
@@ -624,7 +628,7 @@
   function numericHessian(model) {
     if (model.hessian === 'numeric') return true;
     if (!isAb(model.method)) return true;
-    if (solventHessianNote(model)) return true;
+    if (hessianNote(model)) return true;
     if (model.ref === 'ro') return true;
     if (model.scf && Number(model.scf.smearing) > 0) return true;
     if (model.method === 'dft' && /-v$/.test(String(model.xc || ''))) return true;
@@ -642,16 +646,21 @@
 
   /**
    * Geçmiş hesaplardan aile başına ölçek çarpanı (gerçek / tahmini sürenin ortancası, 0,25–4 arası).
-   * rows: qm.list() satırları + kurulum modeli ve molekül bilgisi {model, natoms|mol, seconds, threads}
+   * rows: {model, mol, seconds, threads, est?}. est: iş bittiğinde gerçek yapıyla yapılan tahmin (kristal ve katmanlı işlerde
+   * tahmin atom konumlarına bağlıdır; kayıtta konumlar tutulmaz).
    */
+  function timeFamily(model) {
+    if (PB().on(model)) return 'pbc';
+    return LY().on(model) ? 'oniom' : calKey(model.method);
+  }
   function calibrate(rows) {
     const by = {};
     for (const r of rows || []) {
       if (!r || !r.model || !(r.seconds > 0) || !r.mol) continue;
-      const e = estimate(r.model, r.mol, { threads: r.threads });
-      if (!e || e.seconds <= STARTUP_S) continue;
-      const ratio = Math.max(0.01, r.seconds - STARTUP_S) / (e.seconds - STARTUP_S);
-      const k = calKey(r.model.method);
+      const e = r.est > 0 ? r.est : (estimate(r.model, r.mol, { threads: r.threads }) || { seconds: 0 }).seconds;
+      if (!(e > STARTUP_S)) continue;
+      const ratio = Math.max(0.01, r.seconds - STARTUP_S) / (e - STARTUP_S);
+      const k = timeFamily(r.model);
       (by[k] = by[k] || []).push(ratio);
     }
     const out = {};
@@ -799,7 +808,9 @@
     if (!t) return { list: [], errors: [] };
     const errors = [];
     const list = [];
-    for (const tok of t.split(/[;,\s]+/).filter(Boolean)) {
+    // "589,3 578": virgülden sonra bir ya da iki rakam ondalıktır; "589,578" iki ayrı değerdir
+    const toks = t.split(/[;\s]+/).flatMap((x) => (/^\d+,\d{1,2}$/.test(x) ? [x.replace(',', '.')] : x.split(','))).filter(Boolean);
+    for (const tok of toks) {
       const v = Number(tok);
       if (!Number.isFinite(v)) errors.push(`"${tok}" sayı değil`);
       else if (v < 100 || v > 100000) errors.push(`${tok} nm aralık dışında (100–100 000 nm)`);
@@ -977,9 +988,9 @@
 
   const api = {
     defaultModel, fromAtoms, electrons, formula, methodLabel, basisLabel, allowedDisp, validate, estimate, estimateText,
-    calibrate, optCycles, buildSpec, usesPrevHessian, usesPrevGuess, levelOf, optionsOf, pickSetup, setupOfJob, applyTemplate, cleanUserTemplate, templateDesc, isAb, isCorr, usesBasis, family,
+    calibrate, timeFamily, optCycles, buildSpec, usesPrevHessian, usesPrevGuess, levelOf, optionsOf, pickSetup, setupOfJob, applyTemplate, cleanUserTemplate, templateDesc, isAb, isCorr, usesBasis, family,
     NBF_WARN, NBF_MAX, CAL, STARTUP_S, useDf, jobSteps, hasFreq, hasOpt, hasThermo, solventFamily, solventOf, solventLabel,
-    parseIsotopes, isotopesText, numericHessian, hasSolvent, solventHessianNote, SETUP_KEYS, parseField, parseWavelengths, propsOf, FIELD_MAX_AU,
+    parseIsotopes, isotopesText, numericHessian, hasSolvent, hessianNote, SETUP_KEYS, parseField, parseWavelengths, propsOf, FIELD_MAX_AU,
   };
   M3D.CalcSetup = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

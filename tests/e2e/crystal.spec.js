@@ -59,6 +59,18 @@ describe('Gerçek kristal yapısı (CIF)', { timeout: 180000 }, () => {
     assert.equal(await ctx.win.$('[data-crystal]'), null, 'kristal düğmesi yok');
   });
 
+  it('bilgi kartındaki "Kristal hesabı" düğmesi birim hücreyi Hesap ekranına alır', async () => {
+    const { win } = ctx;
+    await win.click('[data-calc-crystal]');
+    await win.waitForFunction(() => M3D.calcCtl.getModel().jobType === 'pbc' && M3D.calcCtl.getModel().pbcCell);
+    assert.equal(await win.evaluate(() => document.querySelector('.stage').dataset.view), 'calc');
+    const m = await win.evaluate(() => M3D.calcCtl.getModel());
+    assert.deepEqual([m.method, m.xc], ['dft', 'pbe']);
+    assert.ok(Math.abs(m.pbcCell.lattice[0][0] - 5.6402) < 1e-3, JSON.stringify(m.pbcCell));
+    assert.match(await win.locator('.calc-pbc-sum').innerText(), /8 atom · Yüzey merkezli kübik/);
+    assert.deepEqual(ctx.errors, [], ctx.errors.join('\n'));
+  });
+
   it('çevrimdışı kristal paketi: NaCl gömülü paketten yüklenir (ağsız)', async () => {
     // data/pack/cod.pak uygulamayla gömülür; M3D.COD.offline(formül) onu okur ve
     // internet olmadan gerçek kristal yapıyı döndürür.

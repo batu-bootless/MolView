@@ -78,7 +78,7 @@ def main(argv):
     except MemoryError:
         progress.emit('error', **QMError('E_MEM').to_dict())
         return 1
-    except Exception as e:  # noqa: BLE001 — beklenmeyen her hata olay olarak bildirilir
+    except Exception:  # noqa: BLE001 — beklenmeyen her hata olay olarak bildirilir
         import traceback
         progress.emit('error', **QMError('E_INTERNAL', detail=traceback.format_exc()).to_dict())
         return 1

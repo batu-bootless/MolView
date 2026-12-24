@@ -39,6 +39,25 @@
   const STEP_LABEL = { vpt2: 'Anharmonik', vibronic: 'Vibronik', pbc: 'Kristal', sp: 'Tek nokta', opt: 'İyileştirme', freq: 'Frekans', td: 'Uyarılmış durumlar', nmr: 'NMR', epr: 'EPR', conformers: 'Konformer araması', ipea: 'İyonlaşma', casscf: 'CASSCF', composite: 'Bileşik enerji', bsse: 'Etkileşim enerjisi', bs: 'Kırık simetri', scan: 'Tarama', irc: 'Tepkime yolu', ts: 'Geçiş durumu', neb: 'Bant', md: 'Dinamik', polar: 'Kutuplanabilirlik', stable: 'Kararlılık', external: 'Harici program', cubes: 'Hacim verisi' };
   const STEP_LABEL_EN = { vpt2: 'Anharmonic', vibronic: 'Vibronic', pbc: 'Crystal', sp: 'Single point', opt: 'Optimization', freq: 'Frequencies', td: 'Excited states', nmr: 'NMR', epr: 'EPR', conformers: 'Conformer search', ipea: 'Ionization', casscf: 'CASSCF', composite: 'Composite energy', bsse: 'Interaction energy', bs: 'Broken symmetry', scan: 'Scan', irc: 'Reaction path', ts: 'Transition state', neb: 'Band', md: 'Dynamics', polar: 'Polarizability', stable: 'Stability', external: 'External program', cubes: 'Volume data' };
   const isEn = () => !!(M3D.I18N && M3D.I18N.lang === 'en');
+  const PART_LABEL = {
+    hess: ['ikinci türevler', 'second derivatives'], raman: ['Raman', 'Raman'], vpt2: ['anharmonik katkılar', 'anharmonic terms'], ht: ['geçiş dipolü türevleri', 'transition dipole derivatives'],
+    scan: ['nokta', 'point'], irc: ['nokta', 'point'], neb: ['yineleme', 'iteration'], md: ['dinamik', 'dynamics'],
+  };
+  /** Süren işin tek satırlık durumu: "adım 2/2 · ikinci türevler %40". E: enerji ve SCF adımı da yazılsın. */
+  function liveText(live, { E = false } = {}) {
+    const l = live || {};
+    const p = l.part && PART_LABEL[l.part.k] ? l.part : null;
+    const at = [];
+    if (l.conf) at.push(`${T(CF().STAGE[l.conf.stage] || l.conf.stage, M3D.I18N ? M3D.I18N.t(CF().STAGE[l.conf.stage] || l.conf.stage) : '')} ${l.conf.done}/${l.conf.total}`);
+    else if (p) {
+      const pct = p.total ? Math.floor((100 * p.done) / p.total) : 0;
+      at.push(`${T(...PART_LABEL[p.k])} ${!p.total ? p.done : p.total > 1 && p.k !== 'md' ? `${p.done}/${p.total}` : T(`%${pct}`, `${pct}%`)}`);
+    } else if (l.cycle) at.push(T(`döngü ${l.cycle}`, `cycle ${l.cycle}`));
+    if (E && Number.isFinite(l.E)) at.push(`E = ${U().fmt(l.E, 6)} Eₕ`);
+    if (l.scf && (E || !at.length)) at.push(`SCF ${l.scf}`);
+    if (l.nsteps > 1) at.unshift(T(`adım ${l.step + 1}/${l.nsteps}`, `step ${l.step + 1}/${l.nsteps}`));
+    return at.join(' · ');
+  }
   /** İş türü etiketi; birleşik türler ("opt+freq") adım adlarından kurulur. */
   const jobLabel = (jt) => {
     if (!jt) return '';
@@ -238,7 +257,8 @@
       if (imp.label) rows.push(['Biçim', imp.label]);
       if (imp.source) rows.push(['Kaynak dosya', imp.source]);
     } else if (job.external) rows.push(['Çalıştırma', 'Harici kuantum programı (bu bilgisayarda)']);
-    if (job.molecule) rows.push(['Yük · çokluk', `${job.molecule.charge || 0} · ${job.molecule.mult || 1}`]);
+    const crystal = s.jobType === 'pbc' || !!(st && st.type === 'pbc');
+    if (job.molecule) rows.push(crystal ? ['Yük', String(job.molecule.charge || 0)] : ['Yük · çokluk', `${job.molecule.charge || 0} · ${job.molecule.mult || 1}`]);
     if (s.formula) rows.push(['Formül', `${s.formula} (${s.natoms} atom)`]);
     if (st && Number.isFinite(st.nelectron)) rows.push(['Elektron sayısı', String(st.nelectron)]);
     if (st && Number.isFinite(st.nbasis)) rows.push(['Temel fonksiyon', String(st.nbasis)]);
@@ -262,7 +282,7 @@
       if (fq.isotopes && Object.keys(fq.isotopes).length) rows.push(['İzotoplar', Object.entries(fq.isotopes).map(([k, v]) => `${Number(k) + 1}:${v}`).join(', ')]);
     }
     const sv = (fq && fq.solvent) || (st && st.solvent);
-    rows.push(['Ortam', sv ? solventText(sv) : 'Gaz fazı']);
+    if (!crystal) rows.push(['Ortam', sv ? solventText(sv) : 'Gaz fazı']);
     const t0 = s.startedAt ? Date.parse(s.startedAt) : NaN;
     const t1 = s.finishedAt ? Date.parse(s.finishedAt) : NaN;
     if (Number.isFinite(t0) && Number.isFinite(t1)) rows.push(['Süre', U().duration((t1 - t0) / 1000)]);
@@ -524,13 +544,7 @@
       head.append(title, sub);
       if (imp && imp.source) head.append(h('div', { class: 'calc-res-src muted', text: `${imp.label || T('Kaynak', 'Source')}: ${imp.source}` }));
       if (s.status === 'running' || s.status === 'preparing') {
-        const live = s.live || {};
-        const parts = [];
-        if (live.cycle) parts.push(`döngü ${live.cycle}`);
-        if (Number.isFinite(live.E)) parts.push(`E = ${U().fmt(live.E, 6)} Eₕ`);
-        if (live.scf) parts.push(`SCF ${live.scf}`);
-        if (live.nsteps > 1) parts.unshift(`adım ${live.step + 1}/${live.nsteps}`);
-        head.append(h('div', { class: 'calc-live', role: 'status', 'aria-live': 'polite', text: parts.join(' · ') || 'Hesap sürüyor…' }));
+        head.append(h('div', { class: 'calc-live', role: 'status', 'aria-live': 'polite', text: liveText(s.live, { E: true }) || 'Hesap sürüyor…' }));
       }
       if (s.status === 'queued') head.append(h('div', { class: 'calc-live muted', text: s.queuePos > 0 ? `Sırada ${s.queuePos + 1}. iş` : 'Sırada; birazdan başlar' }));
       const act = h('div', { class: 'calc-res-actions' });
@@ -1072,7 +1086,7 @@
   const api = {
     create, extractOpt, extractScf, extractCriteria, extractSummary, extractInfo, extractWarnings, extractError,
     canResume, finalAtoms, toXYZ, lastStep, stepOf, solventText, STATUS, JOB_LABEL, JOB_LABEL_EN,
-    jobLabel, importedOf, IMPORT_KIND,
+    jobLabel, liveText, importedOf, IMPORT_KIND,
   };
   M3D.CalcResults = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

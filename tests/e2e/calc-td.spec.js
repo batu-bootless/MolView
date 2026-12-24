@@ -113,6 +113,16 @@ describe('Hesap ekranı: uyarılmış durumlar', { timeout: 300000 }, () => {
     assert.match(await win.locator('#calc-results').innerText(), /Enerji \(eV\)|UV-Vis/);
   });
 
+  it('Mol: spektrum_goster UV-Vis geçişlerini döner ve sekmeyi açar', async () => {
+    const { win } = ctx;
+    await win.evaluate(() => M3D.calcCtl.results().setTab('summary'));
+    const r = await win.evaluate(() => M3D.assistTools.spektrum_goster({ tur: 'UV-Vis', id: '' }));
+    assert.equal(r.tur, 'UV-Vis', JSON.stringify(r));
+    assert.ok(r.gecisler.length >= 1 && r.gecisler.every((g) => g.nm > 50 && g.eV > 0), JSON.stringify(r.gecisler));
+    assert.match(r.gecisler.map((g) => g.gecis).join(' '), /H(−\d+)? → L/);
+    assert.equal(await win.evaluate(() => M3D.calcCtl.results().getTab()), 'td');
+  });
+
   it('ECD: rotasyonel şiddetli sonuçta seçenek ve hız/uzunluk ayarı', async () => {
     const { win } = ctx;
     await run(win, { ...DFT, jobType: 'td', tdKind: 'tddft', tdStates: 5, tdNto: 0, tdDensity: '', tdTarget: 'vertical' });

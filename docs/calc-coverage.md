@@ -61,7 +61,7 @@ Durum: ✔ var · ≈ yakın karşılık (farkı yazılı) · ✘ kapsam dışı
 | G-J20 | Önceki hesaptan geometri ve yoğunluk; yeniden başlatma | Sonuç › Kuruluma al; İlk tahmin: Önceki hesaptan; Sürdür | ✔ | yarıda kalan iş | `birim/qm-jobs › çökme sonrası açılış`<br>`birim/qm-jobs › başlangıç orbitalleri`<br>`ekran/calc › süren hesap iptal edilir` |
 | G-J21 | Çok adımlı iş | Adım zinciri (iyileştirme → frekans → özellik) | ✔ | iyileştirme, ardından tek nokta | `test_f2_engines.Jobs.test_chain_opt_then_sp_reuses_density`<br>`birim/qm-jobs › sürdürmede tamamlanmış adımlar atlanır` |
 | G-J22 | Dış elektrik alanı | Gelişmiş › Dış elektrik alanı | ✔ | su | `test_f4_props.Field.test_gradient_matches_finite_difference`<br>`test_f4_props.Field.test_dipole_is_minus_energy_derivative` |
-| G-J23 | Dış nokta yükler | Dış nokta yükler bölümü | ✔ | su + yükler | `test_f12_oniom.PointCharges.test_energy_and_gradient`<br>`birim/calc-layers › dış nokta yükler` |
+| G-J23 | Dış nokta yükler | Dış nokta yükler bölümü | ✔ | su + yükler | `test_f12_oniom.PointCharges.test_analytic_hessian`<br>`test_f12_oniom.PointCharges.test_magnetic_response_includes_charges`<br>`test_f12_oniom.PointCharges.test_energy_and_gradient`<br>`birim/calc-layers › dış nokta yükler` |
 | G-J24 | Simetri | Kurucu › Simetri kartı; frekans ve termokimyada simetri sayısı | ✔ | on iki molekül | `birim/symmetry › nokta grubu: on iki molekül`<br>`test_f3_freq.Thermo.test_symmetry_numbers` |
 | G-J25 | Izgara ve SCF ayarları | Gelişmiş: tümlev ızgarası, yakınsama, döngü, seviye kaydırma, ikinci derece çözücü, Fermi bulanıklaştırma | ✔ | su; uzatılmış H₂ | `test_f15.AdvancedOptions.test_scf_controls`<br>`test_f15.AdvancedOptions.test_fermi_smearing` |
 | G-J26 | Sıcaklık, basınç, izotop | Termokimya sekmesi ve kurulum | ✔ | D₂O | `test_f3_freq.Isotopes.test_d2o_frequencies`<br>`birim/calc-vib › termokimya: izotop değişikliği`<br>`ekran/calc-freq › Termokimya` |
@@ -76,7 +76,7 @@ Durum: ✔ var · ≈ yakın karşılık (farkı yazılı) · ✘ kapsam dışı
 | G-P04 | ROA | — | ✘ gerekli yanıt tensörleri yok | — | — |
 | G-P05 | Termokimya | Termokimya sekmesi (harmonik ve yarı harmonik entropi) | ✔ | su, argon | `test_f3_freq.Thermo.test_matches_direct_rrho_and_qrrho`<br>`test_f3_freq.Thermo.test_water_standard_entropy` |
 | G-P06 | Engelli dönücü | Tarama sonucu › Engelli dönücü | ✔ | üç katlı potansiyel | `birim/thermo › hinderedRotor`<br>`birim/calc-paths › rotorFromScan` |
-| G-P07 | Anharmonik (VPT2) | İş türü: Anharmonik titreşim | ✔ | su, CO₂ | `test_f14_vib.Model.test_second_order`<br>`test_f14_vib.Model.test_resonance`<br>`test_f14_vib.Jobs.test_water_vpt2` |
+| G-P07 | Anharmonik (VPT2) | İş türü: Anharmonik titreşim (üçüncü ve dördüncü türevler aynı düzeyde, küçük temel setle ya da GFN2 ile) | ✔ | su, CO₂ | `test_f14_vib.Model.test_second_order`<br>`test_f14_vib.Model.test_resonance`<br>`test_f14_vib.Jobs.test_water_vpt2`<br>`test_f14_vib.Jobs.test_lower_level_field` |
 | G-P08 | Titreşim–dönme sabitleri | Anharmonik › Dönme sabitleri | ✔ | su | `test_f14_vib.Jobs.test_water_vpt2`<br>`ekran/calc-anharm › anharmonik` |
 | G-P09 | Vibronik (FC, HT, FCHT) | İş türü: Vibronik spektrum | ✔ | formaldehit | `test_f14_vib.Vibronic.test_poisson`<br>`test_f14_vib.Vibronic.test_two_ways`<br>`test_f14_vib.Jobs.test_excited`<br>`ekran/calc-anharm › vibronik` |
 | G-P10 | Rezonans Raman | — | ✘ yanıt tensörleri yok | — | — |
@@ -169,5 +169,7 @@ Durum: ✔ var · ≈ yakın karşılık (farkı yazılı) · ✘ kapsam dışı
 | E-03 | Konformer araması | İş türü: Konformer araması | ✔ | siklohekzan | `test_f10_conf.Search.test_cyclohexane`<br>`ekran/calc-conformers › GFN2 araması` |
 | E-04 | Hesap raporu | Rapor › Hesap raporu şablonu | ✔ | — | `birim/calc-report › rapor: her iş türünün`<br>`ekran/calc-report › kur → hesapla → rapor`<br>`ekran/calc-report › PDF` |
 | E-05 | Tablodan toplu hesap | Tablo › Toplu hesap | ✔ | — | `birim/calc-batch › plan ve çalıştırma`<br>`ekran/calc-batch › hesap: sonuç sütunları` |
-| E-06 | Yardımcıyla hesap kurma | Mol: hesap_kur, hesap_durumu, hesap_sonucu | ✔ | — | `ekran/calc › Mol araçları` |
+| E-06 | Yardımcıyla hesap kurma | Mol: hesap_rehberi, hesap_kur, hesap_durumu, hesap_sonucu, spektrum_goster | ✔ | — | `birim/calc-guide › serbest metinden iş türü`<br>`birim/calc-guide › amaca göre öneri`<br>`ekran/calc › Mol araçları`<br>`ekran/calc-td › Mol: spektrum_goster`<br>`ekran/calc-nmr › Mol: spektrum_goster` |
 | E-07 | Protein cebinden katmanlı hesap | Kenetlenme › Hesaba al (katmanlı) | ✔ | — | `birim/calc-layers › protein cebi`<br>`ekran/dock › seçili poz` |
+| E-08 | Hesap kılavuzu ve tanıtım turu | Yardım › Hesap kılavuzu; Hesap ekranı › Kılavuz | ✔ | — | `birim/calc-guide › amaca göre hesap`<br>`ekran/calc-guide › kılavuz: bölümler` |
+| E-09 | Kristal dosyasından kristal hesabı | Bilgi kartı › Kristal hesabı | ✔ | — | `ekran/crystal › bilgi kartındaki "Kristal hesabı"` |

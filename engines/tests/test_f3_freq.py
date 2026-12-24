@@ -25,7 +25,7 @@ from molview_qm.props import raman as raman_mod  # noqa: E402
 from molview_qm.props import smd_cds  # noqa: E402
 from molview_qm.props.thermo import point_group, symmetry_number, thermo  # noqa: E402
 from molview_qm.props.vib import harmonic, ir_intensities  # noqa: E402
-from molview_qm.units import AVOGADRO, HARTREE_J, HARTREE_KCAL, IR_KMMOL  # noqa: E402
+from molview_qm.units import AVOGADRO, HARTREE_J, IR_KMMOL  # noqa: E402
 
 SLOW = os.environ.get('MOLVIEW_SLOW_TESTS') == '1'
 

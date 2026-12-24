@@ -128,6 +128,10 @@ class Pool:
 def memory_mb(mol, level, heavy=False):
     """Bir işçinin gereksindiği bellek (MB): temel set sayısının küpüyle büyüyen üç merkezli tensör baskındır."""
     from .level import BASIS_SET, scf_xc
+    o = level.get('oniom')
+    if o:                                                              # katmanlı işte motorların hepsi aynı işçide durur
+        mid = memory_mb(mol, dict(o['mid_level'], symbols=_layer(mol, o['high'] + o['mid']))) if o.get('mid') else 0.0
+        return memory_mb(mol, {**{k: v for k, v in level.items() if k != 'oniom'}, 'symbols': _layer(mol, o['high'])}, heavy) + mid + memory_mb(mol, o['low_level'])
     if level['method'] not in BASIS_SET:
         return 300.0
     n = basis_size(mol, level)
@@ -135,12 +139,21 @@ def memory_mb(mol, level, heavy=False):
     return 450.0 + 30e-6 * n ** 3 * x * (2.5 if heavy or scf_xc(level) is None else 1.0)
 
 
+def _layer(mol, atoms):
+    """Katmanın öğeleri (1'den numaralı atomlar), kesilen her bağ için bir hidrojenle."""
+    from .engines.oniom_eng import cut_bonds
+    inside = sorted({i - 1 for i in atoms})
+    return [mol.symbols[i] for i in inside] + ['H'] * len(cut_bonds(mol, inside))
+
+
 def basis_size(mol, level):
+    """Temel fonksiyon sayısı; katmanlı işte yüksek katmanınki."""
     from pyscf import gto
 
     from . import basis as basis_mod
-    basis, ecp = basis_mod.resolve(mol.symbols, level['basis'], level.get('ecp'), level.get('basis_text'))
-    m = gto.M(atom=[[s, (0.0, 0.0, 3.0 * i)] for i, s in enumerate(mol.symbols)], basis=basis, ecp=ecp or {}, spin=None, verbose=0)
+    symbols = level.get('symbols') or (_layer(mol, level['oniom']['high']) if level.get('oniom') else mol.symbols)
+    basis, ecp = basis_mod.resolve(symbols, level['basis'], level.get('ecp'), level.get('basis_text'))
+    m = gto.M(atom=[[s, (0.0, 0.0, 3.0 * i)] for i, s in enumerate(symbols)], basis=basis, ecp=ecp or {}, spin=None, verbose=0)
     return m.nao_nr()
 
 

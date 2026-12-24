@@ -35,11 +35,24 @@
   const MODEL = Object.fromEntries(MODELS.map((m) => [m.key, m]));
   const BANDS = [{ key: 'both', label: 'Soğurma ve yayın' }, { key: 'absorption', label: 'Yalnız soğurma' }, { key: 'emission', label: 'Yalnız yayın' }];
   const KINDS = [{ key: 'tddft', label: 'TDDFT (tam yanıt)' }, { key: 'tda', label: 'TDA (Tamm–Dancoff)' }];
+  const FIELDS = [
+    { key: 'auto', label: 'Kendiliğinden' },
+    { key: 'same', label: 'Seçilen yöntemle (en doğru, en yavaş)' },
+    { key: 'small', label: 'Aynı yöntem, küçük temel set (def2-SVP)' },
+    { key: 'gfn2', label: 'GFN2 ile (en hızlı)' },
+  ];
+  const FIELD_NOTE = {
+    auto: '12 atoma kadar seçilen yöntemle, daha büyük moleküllerde GFN2 ile hesaplanır.',
+    same: 'Bütün terimler seçilen yöntemle hesaplanacak.',
+    small: 'Üçüncü ve dördüncü türevler aynı yöntemin def2-SVP düzeyinde hesaplanacak. Etanol ve metiloksiranda temel bantlar tam hesaptan parmak izi bölgesinde ortalama 4–5, X–H gerilmelerinde 4–22 cm⁻¹ farklıydı.',
+    gfn2: 'Üçüncü ve dördüncü türevler GFN2 ile hesaplanacak. Etanol ve metiloksiranda temel bantlar tam hesaptan parmak izi bölgesinde ortalama 7–13, X–H gerilmelerinde 16–37 cm⁻¹ farklıydı.',
+  };
+  const AUTO_MODES = 30; // sürücüyle aynı sınır (tasks/vpt2.py)
   const has = (list, k) => list.some((x) => x.key === k);
 
   function defaults() {
     return {
-      vpStep: 0.02, vpMin: 0,
+      vpStep: 0.02, vpMin: 0, vpField: 'auto',
       vbFinal: 'excited', vbCharge: null, vbMult: null, vbRoot: 1, vbKind: 'tddft', vbModel: 'vg', vbBand: 'both', vbTemp: 298.15, vbHt: false,
     };
   }
@@ -66,10 +79,32 @@
   /** Titreşim modu sayısı (yaklaşık: doğrusal molekülde bir fazlası). */
   const modeCount = (n) => (n < 2 ? 0 : n === 2 ? 1 : 3 * n - 6);
 
+  /** Üçüncü ve dördüncü türevlerin düzeyi: 'same' | 'small' | 'gfn2'. natoms: atom sayısı. */
+  function fieldLevel(model, natoms) {
+    if (!isAb(model.method)) return 'same';
+    const f = has(FIELDS, model.vpField) ? model.vpField : 'auto';
+    if (f === 'auto') return modeCount(natoms) > AUTO_MODES ? 'gfn2' : 'same';
+    return f === 'small' && String(model.basis || '').toLowerCase() === 'def2-svp' ? 'same' : f;
+  }
+
+  /** Başlatma özetinin satırları. */
+  function inputRows(model, mol) {
+    const m = { ...defaults(), ...model };
+    if (m.jobType === 'vpt2') {
+      if (!isAb(m.method)) return [];
+      const f = fieldLevel(m, mol && mol.atoms ? mol.atoms.length : 2);
+      return [['Anharmonik terimler', f === 'gfn2' ? 'GFN2 ile' : f === 'small' ? 'Aynı yöntem, def2-SVP' : 'Seçilen yöntemle']];
+    }
+    const ion = m.vbFinal === 'charge';
+    const f = ion ? finalState(m) : null;
+    return [['Son durum', ion ? `yük ${f.charge}, çokluk ${f.mult}` : `S${m.vbRoot}`], ['Vibronik model', (MODEL[m.vbModel] || MODEL.vg).label]];
+  }
+
   function stepOptions(model, type) {
     const m = { ...defaults(), ...model };
     if (type === 'vpt2') {
       const o = { vpt2_step: clamp(m.vpStep, 0.002, 0.1, 0.02) };
+      if (isAb(m.method)) o.vpt2_field = has(FIELDS, m.vpField) ? m.vpField : 'auto';
       const f = clamp(m.vpMin, 0, 2000, 0);
       if (f > 0) o.vpt2_min_cm = f;
       return o;
@@ -103,7 +138,7 @@
       if (!numIn(m.vpMin, 0, 2000)) err('E_INPUT', 'En düşük anharmonik mod 0–2000 cm⁻¹ aralığında olmalıdır');
       const k = modeCount(n);
       if (k > MAX_MODES) err('E_INPUT', `Anharmonik hesap en çok ${MAX_MODES} titreşim modu içindir (bu molekülde ${k})`);
-      else if (isAb(model.method) && k > 24) warn('W_SIZE', `Anharmonik hesap ${2 * k} geometride ikinci türev ister; büyük moleküllerde uzun sürer. GFN2 ile dakikalar içinde ön sonuç alınabilir`);
+      else if (k > AUTO_MODES && fieldLevel(m, n) !== 'gfn2' && isAb(model.method)) warn('W_SIZE', `Anharmonik terimler bu düzeyde ${2 * k} geometride ikinci türev ister ve uzun sürer; GFN2 ile alınınca dakikalar sürer`, { vpField: 'gfn2' });
       if (model.scf && Number(model.scf.smearing) > 0) err('E_UNSUP', 'Anharmonik titreşim Fermi bulanıklaştırmasıyla hesaplanamaz');
       return { errors, warnings };
     }
@@ -129,12 +164,16 @@
     return { errors, warnings };
   }
 
-  /** Tahmini süre (sn); sp: bir enerji, grad: bir gradyan, hess: bir ikinci türev hesabı. */
-  function cost(model, natoms, { sp, grad, hess }, threads = 4) {
+  /** Tahmini süre (sn); sp: bir enerji, grad: bir gradyan, hess: bir ikinci türev hesabı, hessAt: başka ayarla ikinci türev. */
+  function cost(model, natoms, { sp, grad, hess, hessAt }, threads = 4) {
     if (!JOBS.includes(model.jobType)) return 0;
     const m = { ...defaults(), ...model };
     const k = modeCount(natoms);
-    if (model.jobType === 'vpt2') return hess * (1 + (2 * k * 0.75) / parallel(threads)); // yaklaşık dörtte biri bakışımdan
+    if (model.jobType === 'vpt2') {
+      const f = fieldLevel(m, natoms);
+      const one = f === 'same' || !hessAt ? hess : hessAt(f === 'small' ? { basis: 'def2-svp' } : { method: 'gfn2', basis: null, disp: 'none' });
+      return hess + (one * 2 * k * 0.75) / parallel(threads); // yaklaşık dörtte biri bakışımdan
+    }
     let t = hess;
     const g = m.vbFinal === 'charge' ? grad : 3.4 * sp;
     if (m.vbModel === 'vg') t += g;
@@ -149,6 +188,7 @@
   function sanitize(s, setup) {
     if (numIn(s.vpStep, 0.002, 0.1)) setup.vpStep = Number(s.vpStep);
     if (numIn(s.vpMin, 0, 2000)) setup.vpMin = Number(s.vpMin);
+    if (has(FIELDS, s.vpField)) setup.vpField = s.vpField;
     if (has(FINALS, s.vbFinal)) setup.vbFinal = s.vbFinal;
     if (MODEL[s.vbModel]) setup.vbModel = s.vbModel;
     if (has(BANDS, s.vbBand)) setup.vbBand = s.vbBand;
@@ -381,8 +421,11 @@
     };
     const step = num('vpStep', 'Yer değiştirme adımı (Å·√amu)', { min: '0.002', max: '0.1', step: '0.005' });
     const floor = num('vpMin', 'En düşük anharmonik mod (cm⁻¹)', { min: '0', max: '2000', step: '50' });
+    const field = sel('vpField', 'Anharmonik terimler', FIELDS);
+    const fieldNote = h('p', { class: 'calc-note muted' });
+    const fieldRow = fieldL('Anharmonik terimler', field, 'Harmonik frekanslar her zaman seçilen yöntemle hesaplanır; burada yalnız üçüncü ve dördüncü türevlerin düzeyi seçilir', 'wide');
     const vp = h('div', { class: 'calc-sub calc-mag', 'data-show': 'vpt2' },
-      h('h4', { text: 'Anharmonik düzeltme' }),
+      h('h4', { text: 'Anharmonik düzeltme' }), fieldRow, fieldNote,
       h('div', { class: 'calc-grid2' },
         fieldL('Yer değiştirme adımı', step, 'Her normal koordinat boyunca ± yer değiştirme (Å·√amu); varsayılan 0,02'),
         fieldL('En düşük mod (cm⁻¹)', floor, 'Bu sınırın altındaki modlar harmonik bırakılır; dönen metil ve gevşek burulmalarda 200–300 önerilir')),
@@ -414,6 +457,10 @@
       const put = (el, v) => { if (el.ownerDocument.activeElement !== el || el.type !== 'number') el.value = v == null ? '' : String(v); };
       put(step, m.vpStep);
       put(floor, m.vpMin);
+      field.value = has(FIELDS, m.vpField) ? m.vpField : 'auto';
+      fieldRow.hidden = fieldNote.hidden = !isAb(m.method);
+      const mol = env.mol ? env.mol() : null;
+      fieldNote.textContent = FIELD_NOTE[mol && mol.atoms ? fieldLevel(m, mol.atoms.length) : m.vpField === 'auto' ? 'auto' : fieldLevel(m, 2)] || '';
       fin.value = m.vbFinal;
       mod.value = MODEL[m.vbModel] ? m.vbModel : 'vg';
       modDesc.textContent = MODEL[mod.value].desc;
@@ -538,6 +585,7 @@
       ['Fark', `${fmt(dz * CM_KCAL, 3)} kcal/mol`],
       ['Temel frekanslarda ortalama kayma', `%${fmt(100 * mean, 1)}`],
       a.fermi && a.fermi.length ? ['Fermi rezonansı', a.fermi.slice(0, 6).map(([i, j, k]) => `ν${sub(k)} ≈ ${stateLabel([i, j])}`).join(', ') + (a.fermi.length > 6 ? ` (+${a.fermi.length - 6})` : '')] : null,
+      a.field ? ['Üçüncü ve dördüncü türevler', a.field, 'Harmonik frekanslar ve birinci dipol türevleri seçilen yöntemle, yalnız bu terimler daha hızlı bir yöntemle'] : null,
       ['İkinci türev hesabı', `${a.hessians}${a.mirrored ? ` (${a.mirrored} yer değiştirme bakışımdan)` : ''}`],
     ])));
 
@@ -846,7 +894,7 @@
   }
 
   M3D.CalcAnharm = {
-    JOBS, FINALS, MODELS, MODEL, BANDS, KINDS, MAX_MODES, SETUP_KEYS, STRUCTURE_KEYS, defaults, finalState, modeCount, stepOptions, validate, cost, sanitize,
+    JOBS, FIELDS, fieldLevel, inputRows, FINALS, MODELS, MODEL, BANDS, KINDS, MAX_MODES, SETUP_KEYS, STRUCTURE_KEYS, defaults, finalState, modeCount, stepOptions, validate, cost, sanitize,
     extractAnharm, extractVibronic, stateLabel, mixText, bandRows, irSeries, mainRange, widen, vibSeries, lineLabel, modeRows, readExperiment, bandsCSV, chiCSV, linesCSV, summaryLine,
     buildSetup, renderAnharm, renderVibronic,
   };
