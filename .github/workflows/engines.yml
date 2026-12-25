@@ -15,6 +15,7 @@ on:
       - engines/PACK_VERSION
       - engines/tools/pack_prune.py
       - engines/tools/collect_licenses.py
+      - engines/tools/check_arch.py
       - .github/workflows/engines.yml
 
 permissions:
@@ -36,11 +37,16 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        # arch: conda-forge'un hangi işlemci düzeyi için derlediği yapıların seçileceği (__archspec). Sabitlenmezse
+        # derleme makinesinin işlemcisi seçer ve paket AVX-512 ya da AVX2 isteyebilir. Temel düzey (x86_64) ikisini de
+        # istemez; paketin alt sınırı numpy'nin istediği SSE4.2'dir (x86-64-v2). engines/tests/test_hiz.py ölçümünde
+        # v3 (AVX2) yapısından ≈%3, v4 (AVX-512) yapısından ≈%10 yavaştır.
+        # level: check_arch.py'nin izin verdiği en yüksek düzey (mac-arm64'te x86-64 düzeyi olmaz).
         include:
-          - { plat: linux-x64, os: ubuntu-latest, conda: linux-64 }
-          - { plat: win-x64, os: windows-latest, conda: win-64 }
-          - { plat: mac-arm64, os: macos-latest, conda: osx-arm64 }
-          - { plat: mac-x64, os: macos-15-intel, conda: osx-64 }
+          - { plat: linux-x64, os: ubuntu-latest, conda: linux-64, arch: x86_64, level: 1 }
+          - { plat: win-x64, os: windows-latest, conda: win-64, arch: x86_64, level: 1 }
+          - { plat: mac-arm64, os: macos-latest, conda: osx-arm64, arch: '', level: 0 }
+          - { plat: mac-x64, os: macos-15-intel, conda: osx-64, arch: x86_64, level: 1 }
     defaults:
       run:
         shell: bash
@@ -66,11 +72,16 @@ jobs:
           MAMBA_ROOT_PREFIX: ${{ runner.temp }}/mamba
         run: |
           ENV_DIR="$RUNNER_TEMP/env"
+          if [ -n "${{ matrix.arch }}" ]; then export CONDA_OVERRIDE_ARCHSPEC="${{ matrix.arch }}"; fi
           "$MM" create -y -q -p "$ENV_DIR" --platform ${{ matrix.conda }} -f engines/environment.yml
           if [ -f "$ENV_DIR/python.exe" ]; then PY="$ENV_DIR/python.exe"; else PY="$ENV_DIR/bin/python"; fi
           echo "ENV_DIR=$ENV_DIR" >> "$GITHUB_ENV"
           echo "PY=$PY" >> "$GITHUB_ENV"
           "$PY" -m pip install -q --no-deps --no-build-isolation "git+https://github.com/pyscf/properties@${PROPS_COMMIT}"
+
+      - name: İşlemci gereksinimi (derleme makinesine bağlı olmamalı)
+        run: |
+          "$PY" -I engines/tools/check_arch.py "$ENV_DIR" ${{ matrix.level }}
 
       - name: Windows düzeltmeleri
         if: runner.os == 'Windows'
@@ -122,6 +133,10 @@ jobs:
             TPY="$T/bin/python"
             [ -f "$T/bin/conda-unpack" ] && "$TPY" "$T/bin/conda-unpack" || true
           fi
+          case "$RUNNER_OS" in   # sınamanın hangi işlemcide geçtiği kayda yazılır
+            Linux) grep -m1 'model name' /proc/cpuinfo; grep -m1 -o 'avx512f' /proc/cpuinfo || echo 'AVX-512 yok' ;;
+            macOS) sysctl -n machdep.cpu.brand_string ;;
+          esac
           "$TPY" -I engines/driver/run.py --selftest --full
           "$TPY" -I engines/driver/run.py --capabilities
           "$TPY" -I -X utf8 -m unittest discover -s engines/tests -v
