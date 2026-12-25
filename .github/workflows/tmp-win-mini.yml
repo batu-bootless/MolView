@@ -1,4 +1,4 @@
-# GEÇİCİ: Windows'taki motor düzeltmesinin yayındaki paketle denenmesi. İş bitince silinecek.
+# GEÇİCİ: Windows'taki motor düzeltmesinin denenmesi. İş bitince silinecek.
 name: Geçici Windows denemesi
 on:
   push:
@@ -10,22 +10,11 @@ jobs:
   dene:
     name: ${{ matrix.is }}
     runs-on: windows-latest
-    timeout-minutes: 60
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
-        is:
-          - koruma 1
-          - koruma 2
-          - koruma 3
-          - koruma 4
-          - test_f10_conf test_driver test_pack_tools
-          - test_f11_corr test_f11_tasks
-          - test_f12_oniom test_f13_pbc
-          - test_f14_vib test_f15
-          - test_f2_engines test_f3_freq test_f4_props
-          - test_f7_paths test_f8_td
-          - test_f9_mag test_hiz test_roa
+        is: [vcd, kitaplık 1, kitaplık 2, kitaplık 3, kitaplık 4]
     defaults:
       run:
         shell: bash
@@ -33,35 +22,44 @@ jobs:
       - uses: actions/checkout@v4
       - name: Yayındaki paket
         run: |
-          python -c "import json;a=json.load(open('engines/manifest.json'))['assets']['win-x64'];print(a['url'],a['sha256'])" > a.txt
-          read -r URL SHA < a.txt; SHA=$(echo "$SHA" | tr -d '\r')
-          curl -fsSL --retry 6 --retry-all-errors -o m.tar.gz "$URL"; echo "$SHA  m.tar.gz" | sha256sum -c -
+          curl -fsSL --retry 6 --retry-all-errors -o m.tar.gz "https://github.com/batu-bootless/MolView/releases/download/motor-1/molview-motor-1-win-x64.tar.gz"
+          echo "43644d4d8993a798b5e4a4589a3c6989c62ac5e8b22865b129e6bead3528398d  m.tar.gz" | sha256sum -c -
           mkdir _sina && tar -xzf m.tar.gz -C _sina && ./_sina/Scripts/conda-unpack.exe
           powershell -c "(Get-CimInstance Win32_Processor).Name"
           python -c "import ctypes;print('AVX-512:', ctypes.windll.kernel32.IsProcessorFeaturePresent(41))"
-      - name: Koruma açık ve kapalı
-        if: startsWith(matrix.is, 'koruma')
+      - name: VCD
+        if: matrix.is == 'vcd'
+        run: |
+          set +e
+          ./_sina/python.exe -I -X utf8 -m unittest discover -s engines/tests -k test_vcd -v 2>&1 | tail -25
+          exit 0
+      - name: Kitaplık sürümleri
+        if: startsWith(matrix.is, 'kitaplık')
         run: |
           set +e
           cat > g.py <<'PY'
-          import sys, numpy as np
+          import sys, time, numpy as np
           r = np.random.default_rng(0)
-          for n, k in ((55, 144), (55, 200), (300, 400), (1200, 900)):
+          t = time.time()
+          for n, k in ((55, 144), (55, 200), (300, 400), (1200, 900), (2000, 2000)):
               a, b = r.normal(size=(n, k)), r.normal(size=(k, n))
               c, d = a @ b, a @ a.T
               assert abs(c[0, 0] - (a[0] * b[:, 0]).sum()) < 1e-9 and abs(d[-1, -1] - (a[-1] ** 2).sum()) < 1e-9
-          print('çarpım doğru')
+          print('doğru', round(time.time() - t, 2), 'sn')
           PY
-          for i in 1 2 3; do
-            ./_sina/python.exe -I -X utf8 g.py; echo "@@ korumasız çıkış $?"
-            OPENBLAS_L2_SIZE=512 ./_sina/python.exe -I -X utf8 g.py; echo "@@ korumalı çıkış $?"
-          done
+          dene() { for i in 1 2 3; do o=$(OPENBLAS_CORETYPE=$2 ./_sina/python.exe -I -X utf8 g.py 2>/dev/null); echo "@@ $1 ${2:-kendi} çıkış $? $o"; done; }
+          for c in "" Sandybridge Nehalem Bulldozer; do dene 0.3.34 $c; done
+          curl -fsSL --retry 6 -o ob.conda "https://conda.anaconda.org/conda-forge/win-64/libopenblas-0.3.33-pthreads_h877e47f_0.conda"
+          python -m pip install -q zstandard
+          python - <<'PY'
+          import io, tarfile, zipfile, zstandard
+          z = zipfile.ZipFile('ob.conda')
+          n = next(x for x in z.namelist() if x.startswith('pkg-'))
+          tarfile.open(fileobj=io.BytesIO(zstandard.ZstdDecompressor().stream_reader(z.open(n)).read())).extractall('ob')
+          PY
+          cp ob/Library/bin/openblas.dll _sina/Library/bin/openblas.dll
+          for c in "" Sandybridge; do dene 0.3.33 $c; done
           for k in test_list_start_and_triplet test_dft_refinement_and_spectra; do
-            ./_sina/python.exe -I -X utf8 -m unittest discover -s engines/tests -k $k -v 2>&1 | tail -20; echo "@@ sürücü $k çıkış ${PIPESTATUS[0]}"
+            ./_sina/python.exe -I -X utf8 -m unittest discover -s engines/tests -k $k 2>&1 | tail -3; echo "@@ 0.3.33 sürücü $k çıkış ${PIPESTATUS[0]}"
           done
           exit 0
-      - name: Testler
-        if: startsWith(matrix.is, 'test')
-        env:
-          OPENBLAS_L2_SIZE: 512   # test süreci kitaplığı doğrudan da çağırır
-        run: ./_sina/python.exe -I -X utf8 engines/tools/run_tests.py ${{ matrix.is }}
