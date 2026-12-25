@@ -10,11 +10,11 @@ jobs:
   dene:
     name: ${{ matrix.is }}
     runs-on: windows-latest
-    timeout-minutes: 25
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
-        is: [vcd, kitaplık 1, kitaplık 2, kitaplık 3, kitaplık 4]
+        is: [1, 2, 3, 4, 5, 6]
     defaults:
       run:
         shell: bash
@@ -27,39 +27,30 @@ jobs:
           mkdir _sina && tar -xzf m.tar.gz -C _sina && ./_sina/Scripts/conda-unpack.exe
           powershell -c "(Get-CimInstance Win32_Processor).Name"
           python -c "import ctypes;print('AVX-512:', ctypes.windll.kernel32.IsProcessorFeaturePresent(41))"
-      - name: VCD
-        if: matrix.is == 'vcd'
-        run: |
-          set +e
-          ./_sina/python.exe -I -X utf8 -m unittest discover -s engines/tests -k test_vcd -v 2>&1 | tail -25
-          exit 0
-      - name: Kitaplık sürümleri
-        if: startsWith(matrix.is, 'kitaplık')
+      - name: Koruma (eski paket)
         run: |
           set +e
           cat > g.py <<'PY'
-          import sys, time, numpy as np
+          import os, sys
+          if sys.argv[1] == 'korumalı':
+              sys.path.insert(0, 'engines/driver')
+              import molview_qm
+          import numpy as np
           r = np.random.default_rng(0)
-          t = time.time()
           for n, k in ((55, 144), (55, 200), (300, 400), (1200, 900), (2000, 2000)):
               a, b = r.normal(size=(n, k)), r.normal(size=(k, n))
               c, d = a @ b, a @ a.T
               assert abs(c[0, 0] - (a[0] * b[:, 0]).sum()) < 1e-9 and abs(d[-1, -1] - (a[-1] ** 2).sum()) < 1e-9
-          print('doğru', round(time.time() - t, 2), 'sn')
+          print('doğru', os.environ.get('OPENBLAS_CORETYPE'))
           PY
-          dene() { for i in 1 2 3; do o=$(OPENBLAS_CORETYPE=$2 ./_sina/python.exe -I -X utf8 g.py 2>/dev/null); echo "@@ $1 ${2:-kendi} çıkış $? $o"; done; }
-          for c in "" Sandybridge Nehalem Bulldozer; do dene 0.3.34 $c; done
-          curl -fsSL --retry 6 -o ob.conda "https://conda.anaconda.org/conda-forge/win-64/libopenblas-0.3.33-pthreads_h877e47f_0.conda"
-          python -m pip install -q zstandard
-          python - <<'PY'
-          import io, tarfile, zipfile, zstandard
-          z = zipfile.ZipFile('ob.conda')
-          n = next(x for x in z.namelist() if x.startswith('pkg-'))
-          tarfile.open(fileobj=io.BytesIO(zstandard.ZstdDecompressor().stream_reader(z.open(n)).read())).extractall('ob')
-          PY
-          cp ob/Library/bin/openblas.dll _sina/Library/bin/openblas.dll
-          for c in "" Sandybridge; do dene 0.3.33 $c; done
-          for k in test_list_start_and_triplet test_dft_refinement_and_spectra; do
-            ./_sina/python.exe -I -X utf8 -m unittest discover -s engines/tests -k $k 2>&1 | tail -3; echo "@@ 0.3.33 sürücü $k çıkış ${PIPESTATUS[0]}"
+          for i in 1 2 3; do for m in korumasız korumalı; do o=$(./_sina/python.exe -I -X utf8 g.py $m 2>/dev/null); echo "@@ $m çıkış $? $o"; done; done
+          for k in test_vcd test_list_start_and_triplet test_dft_refinement_and_spectra test_dft_opt_matches_direct_optimizer; do
+            ./_sina/python.exe -I -X utf8 -m unittest discover -s engines/tests -k $k > o.txt 2>&1; echo "@@ sürücü $k çıkış $?"; tail -12 o.txt | cut -c1-3000
           done
+          exit 0
+      - name: Bütün testler (AMD AVX-512, koruma ayarıyla)
+        run: |
+          set +e
+          powershell -c "(Get-CimInstance Win32_Processor).Name" | grep -q AMD && python -c "import ctypes,sys;sys.exit(not ctypes.windll.kernel32.IsProcessorFeaturePresent(41))" || exit 0
+          OPENBLAS_CORETYPE=Sandybridge ./_sina/python.exe -I -X utf8 engines/tools/run_tests.py test_f2_engines test_f3_freq test_f7_paths test_f8_td test_f9_mag test_hiz test_roa 2>&1 | grep -aE "^(geçti|KALDI|FAIL|ERROR)|AssertionError"
           exit 0
