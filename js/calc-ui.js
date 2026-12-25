@@ -1682,11 +1682,10 @@
 
     async function save(data, name, kind) {
       if (!ctx.saveOutput) return;
+      const ext = name.split('.').pop();
       if (kind === 'dataurl') await ctx.saveOutput({ name, dataUrl: data, filterName: 'PNG resmi', ext: 'png' });
-      else {
-        const ext = name.split('.').pop();
-        await ctx.saveOutput({ name, text: data, filterName: ext === 'svg' ? 'SVG çizimi' : ext === 'csv' ? 'CSV tablosu' : 'Metin', ext });
-      }
+      else if (kind === 'bytes') await ctx.saveOutput({ name, bytes: data, filterName: { tif: 'TIFF görüntüsü', jpg: 'JPEG görüntüsü' }[ext] || 'PNG resmi', ext });
+      else await ctx.saveOutput({ name, text: data, filterName: { svg: 'SVG çizimi', csv: 'CSV tablosu', eps: 'EPS çizimi' }[ext] || 'Metin', ext });
     }
 
     async function open(id, { quiet = false } = {}) {
@@ -2188,6 +2187,7 @@
       stripHead.textContent = '';
       stripHead.append(h('h3', { class: 'calc-h', text: 'İşler' }),
         h('span', { class: 'muted', text: all.length ? `${all.length} hesap${running ? ` · ${running} sürüyor` : ''}${queued ? ` · ${queued} sırada` : ''}` : '' }));
+      if (list.some((r) => r.status === 'done')) stripHead.append(h('button', { type: 'button', class: 'btn ghost small', id: 'calc-table', text: 'Sonuç tablosu…', title: 'Bitmiş hesapların enerji, termokimya, dipol ve orbital değerlerini tek tabloda karşılaştır', onclick: () => openTable() }));
       stripHead.append(h('button', { type: 'button', class: 'btn ghost small', id: 'calc-import', text: 'İçe aktar…', title: 'Harici hesap çıktısı, orbital, hacim verisi ya da girdi dosyası', onclick: () => importFile() }));
       stripHead.append(h('button', { type: 'button', class: 'btn ghost small', id: 'calc-convert', text: 'Dönüştür…', title: 'Geometri dosyasını başka bir biçime çevir (xyz, Z-matris, mol, sdf, pdb, harici program girdisi)', onclick: () => showConvert() }));
       if (ctx.window && ctx.window.available() && !ctx.window.isOpen()) stripHead.append(h('button', { type: 'button', class: 'btn ghost small', id: 'calc-undock', text: 'Ayrı pencerede aç', title: 'Hesap ekranını kendi penceresinde kullan', onclick: () => ctx.setDocked && ctx.setDocked(false) }));
@@ -2358,6 +2358,7 @@
     if (els.pane) {
       els.pane.addEventListener('keydown', (e) => {
         if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); submit(); return; }
+        if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'f' && results.find()) { e.preventDefault(); return; }
         const t = e.target;
         const typing = t && (t.isContentEditable || /^(INPUT|SELECT|TEXTAREA|BUTTON)$/.test(t.tagName));
         if (typing && !(t.closest && t.closest('.calc-player') && t.tagName === 'BUTTON')) return;
@@ -2744,6 +2745,29 @@
           return r && !r.error ? r : p ? recordToRec(p) : null;
         },
         report: (png, label, names) => appendReport(M3D.CalcSpecMix.reportBlock(png, label, names), `${label} spektrumu`),
+      });
+    }
+
+    const tableRows = new Map(); // okunmuş satırlar: iş kimliği ve bitiş anı → satır
+    /** Bitmiş hesapların sonuç tablosu (js/calc-table.js). ids: yalnız bu hesaplar (çalışma alanındaki seçim). */
+    async function openTable({ ids = null } = {}) {
+      await refreshList(); // hesap ekranı ilk kez açılıyorsa liste henüz okunmamış olabilir
+      const list = [...rows.values()].filter((r) => r.status === 'done');
+      const known = new Set(list.map((r) => r.id));
+      for (const p of projectRecs) if (!known.has(p.id) && p.status === 'done') list.push({ ...recordToRec(p).state, fromProject: true });
+      const key = (id) => `${id}|${(list.find((r) => r.id === id) || {}).finishedAt || ''}`;
+      return M3D.CalcTable.open({
+        h, modal: modalShell, toast, save, unit: results.unit(),
+        records: ids ? list.filter((r) => ids.includes(r.id)) : list,
+        cache: { has: (id) => tableRows.has(key(id)), get: (id) => tableRows.get(key(id)), set: (id, r) => tableRows.set(key(id), r) },
+        load: async (id) => {
+          if (memRecs.has(id)) return memRecs.get(id).rec;
+          const p = projectRecs.find((x) => x.id === id);
+          const r = qm && rows.has(id) ? await qm.get(id, { maxEvents: 1 }).catch(() => null) : null;
+          return r && !r.error ? r : p ? recordToRec(p) : null;
+        },
+        clipboard: (text) => paneWin().navigator.clipboard.writeText(text),
+        openRec: (id) => { const p = rows.has(id) ? null : projectRecs.find((x) => x.id === id); if (p) openRecord(recordToRec(p)); else open(id); },
       });
     }
 
@@ -3216,6 +3240,7 @@
       setMolecule: (m, o) => { setMolecule(m, o || {}); return { natoms: mol.atoms.length, charge: mol.charge, mult: mol.mult }; },
       openReaction: (rec) => openReaction(rec || results.current()),
       openDiagram: (rec) => openDiagram(rec || results.current()),
+      openTable: (o) => openTable(o),
       structures: jobStructures,
       openSpecMix: (kind, rec) => openSpecMix(rec || results.current(), kind),
       importFile: (file) => importFile(file),

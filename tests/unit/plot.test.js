@@ -3,6 +3,7 @@
 const { describe, it } = require('node:test');
 const assert = require('node:assert/strict');
 const P = require('../../js/plot.js');
+require('../../js/image-io.js');
 const PP = require('../../js/plot-props.js');
 
 const line = { name: 'Zarf', x: [0, 1, 2, 3], y: [0, 10, 20, 0] };
@@ -60,5 +61,40 @@ describe('Grafik: veri kaydı', () => {
   it('dosya adı', () => {
     assert.equal(PP.slug('IR şiddeti (km/mol) Işık'), 'ir-siddeti-km-mol-isik');
     assert.equal(PP.slug(''), 'grafik');
+  });
+});
+
+describe('Grafik: görüntü kaydı', () => {
+  const q = { format: 'tiff', width: '8,5', height: '', unit: 'cm', dpi: '600' };
+  it('istenen genişlik ve çözünürlükten piksel; yerleşim fiziksel boyuta göre', () => {
+    const s = PP.imageSize(q, [640, 400]);
+    assert.deepEqual([s.vector, s.width, s.height, s.dpi, s.limited], [false, 2008, 1255, 600, false]);
+    assert.deepEqual(s.layout, [321, 201], '8,5 cm = 321 × 1/96 inç: 11 piksellik yazı basılınca 8 punto');
+    assert.ok(Math.abs(s.cm[0] - 8.5) < 0.01 && Math.abs(s.cm[1] - 5.31) < 0.01);
+    assert.equal(PP.imageSize({ ...q, width: '3', unit: 'in', dpi: '300' }, [640, 360]).width, 900);
+    const px = PP.imageSize({ ...q, width: '1200', unit: 'px', dpi: '300' }, [640, 480]);
+    assert.deepEqual([px.width, px.height, px.layout[0]], [1200, 900, 384]);
+    assert.ok(PP.imageSize({ ...q, width: '200' }, [640, 360]).limited, 'üst sınır');
+    assert.equal(PP.imageSize({ ...q, width: '80' }, [640, 360]).layout[0], 960, 'afişte grafik bütünüyle büyür');
+  });
+  it('yükseklik: boşsa ekrandaki oran (çok basık olmaz), verilirse o', () => {
+    assert.ok(Math.abs(PP.imageSize(q, [1000, 400]).cm[1] - 5.1) < 0.01, 'en az 0,6');
+    const s = PP.imageSize({ ...q, height: '8,5' }, [1000, 400]);
+    assert.deepEqual([s.width, s.height, ...s.layout], [2008, 2008, 321, 321]);
+  });
+  it('vektör biçimlerde boyut noktayla, çözünürlük gerekmez', () => {
+    const s = PP.imageSize({ format: 'eps', width: '4', height: '2', unit: 'in', dpi: '' }, [400, 200]);
+    assert.deepEqual([s.vector, s.width, s.height, ...s.layout], [true, 288, 144, 384, 192]);
+  });
+  it('geçersiz değerler', () => {
+    for (const bad of [{ width: '' }, { width: '-3' }, { width: 'on' }, { dpi: '5' }, { dpi: '' }, { height: 'x' }, { height: '0,1' }, { format: 'svg', width: '0,1' }]) assert.equal(PP.imageSize({ ...q, ...bad }, [640, 360]), null, JSON.stringify(bad));
+  });
+  it('SVG dosyası istenen fiziksel boyutu taşır', async () => {
+    const plot = { toSVG: (w, h) => `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" font-size="11">\n<rect width="100%" height="100%"/></svg>` };
+    const o = { format: 'svg', width: '4', height: '2', unit: 'in' };
+    const f = await PP.imageFile(plot, o, PP.imageSize(o, [400, 200]));
+    assert.deepEqual([f.kind, f.ext], ['text', 'svg']);
+    assert.ok(f.data.startsWith('<svg xmlns="http://www.w3.org/2000/svg" width="288.00pt" height="144.00pt" viewBox="0 0 384 192"'), f.data.slice(0, 120));
+    assert.ok(f.data.includes('<rect width="100%"'));
   });
 });

@@ -702,7 +702,7 @@
       }, st.zoom || (st.range === 'main' ? mainRange(xd) : null));
     }
     const sec = h('div', { class: 'calc-spec' }, head(h, `${S.label} spektrumu`, st.exp ? `deneysel: ${st.exp.name}` : 'yatay sürükleyerek yakınlaştırın'),
-      h('div', { class: 'calc-vib-ctl' }, kindSel ? labelled(h, 'Tür', kindSel) : null, labelled(h, 'Biçim', shape), labelled(h, 'FWHM (cm⁻¹)', w), labelled(h, 'Aralık', span), ...expButtons(env, st, 'cm-1')), p.holder);
+      h('div', { class: 'calc-vib-ctl' }, kindSel ? labelled(h, 'Tür', kindSel) : null, labelled(h, 'Çizgi biçimi', shape), labelled(h, 'FWHM (cm⁻¹)', w), labelled(h, 'Aralık', span), ...expButtons(env, st, 'cm-1')), p.holder);
     draw();
     st.redraw = draw;
     sec.append(saveRow(env, () => p.plot, `${env.base}-anharmonik-${st.spec}`, 'Spektrumu kaydet:'));

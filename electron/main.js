@@ -118,7 +118,7 @@ const MENU_EN = {
   Hesapla: 'Calculate', 'Hesap kurulumu…': 'Calculation setup…', 'Tek nokta enerji': 'Single-point energy', 'Geometri iyileştirme': 'Geometry optimization',
   'İyileştirme ve frekans': 'Optimization and frequencies', 'Uyarılmış durumlar (UV-Vis)': 'Excited states (UV-Vis)', NMR: 'NMR', 'Geçiş durumu': 'Transition state', 'Konformer araması': 'Conformer search',
   Sonuçlar: 'Results', Özet: 'Summary', Adımlar: 'Steps', Titreşimler: 'Vibrations', Termokimya: 'Thermochemistry', Yüzeyler: 'Surfaces', Orbitaller: 'Orbitals', 'Yükler ve bağlar': 'Charges and bonds', 'UV-Vis ve ECD': 'UV-Vis and ECD', 'NMR ve EPR': 'NMR and EPR',
-  'Bütün hesaplar…': 'All calculations…', Pencere: 'Window', 'Hesap penceresi': 'Calculation window', 'Hesabı ana pencereye yerleştir / ayır': 'Dock / undock calculation',
+  'Bütün hesaplar…': 'All calculations…', 'Sonuç tablosu…': 'Results table…', Pencere: 'Window', 'Hesap penceresi': 'Calculation window', 'Hesabı ana pencereye yerleştir / ayır': 'Dock / undock calculation',
   'Bilgi panelini göster/gizle': 'Show/hide info panel', 'Simge durumuna küçült': 'Minimize',
 };
 const L = (tr) => (settings.language === 'en' && MENU_EN[tr]) || tr;
@@ -239,6 +239,7 @@ function menuTemplate() {
         { label: L('UV-Vis ve ECD'), click: menuAction('calc-tab:td') },
         { label: L('NMR ve EPR'), click: menuAction('calc-tab:mag') },
         { type: 'separator' },
+        { label: L('Sonuç tablosu…'), click: menuAction('calc-table') },
         { label: L('Bütün hesaplar…'), click: menuAction('calc-all') },
       ],
     },

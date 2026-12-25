@@ -439,6 +439,8 @@
     if ((c.rotors || []).length > rotors.length) box.append(h('p', { class: 'calc-note muted', text: `${c.rotors.length} dönebilir bağın ilk ${rotors.length} tanesi gösteriliyor; hepsi CSV tablosunda.` }));
     if (c.list.some((r) => r.imaginary)) box.append(h('p', { class: 'calc-note muted', text: '* Sanal frekansı olan konformer: tam minimum değil.' }));
 
+    energyChart(box, env, xd, cs, { kj, unit, select });
+
     box.append(h('dl', { class: 'calc-kv calc-conf-ens' },
       h('dt', { text: 'Topluluk ortalaması' }), h('dd', { text: `${fmt(W.mean * kj, 3)} ${unit} (en kararlının üstünde)` }),
       h('dt', { text: 'Konformasyon serbest enerjisi' }), h('dd', { text: `${fmt(W.dG * kj, 3)} ${unit} (−RT ln Q)` }),
@@ -455,6 +457,29 @@
       table(h, ['Aşama', 'Yöntem', num('Giren'), num('Kalan'), 'Elenen'], (c.stages || []).map((s) => h('tr', {}, h('th', { text: STAGE[s.name] || s.name }), h('td', { text: `${s.label}${s.mode === 'sp' ? ' (tek nokta)' : ''}` }), h('td', { class: 'num', text: String(s.in) }), h('td', { class: 'num', text: String(s.out) }), h('td', { class: 'muted', text: lost(s) }))), 'calc-conf-stages')));
 
     renderSpectra(box, env, xd, cs, W, { fmt, lbl });
+  }
+
+  /** Göreli enerjiler konformer sırasına karşı; noktaya tıklamak o konformeri seçer. */
+  function energySeries(list, hasG, kj) {
+    const x = list.map((r, i) => r.id ?? i + 1);
+    const s = [{ name: 'ΔE', x, y: list.map((r) => r.dE_kcal * kj) }];
+    if (hasG) s.push({ name: 'ΔG', x, y: list.map((r) => (r.dG_kcal == null ? NaN : r.dG_kcal * kj)) });
+    return s;
+  }
+  function energyChart(box, env, xd, cs, { kj, unit, select }) {
+    const { h } = env;
+    if (!M3D.Plot || xd.c.list.length < 2) return;
+    const holder = h('div', { class: 'calc-plot calc-conf-energy' });
+    box.append(h('div', { class: 'calc-sec-head' }, h('h4', { text: 'Konformer enerjileri' }), h('span', { class: 'muted', text: 'Noktaya tıklayınca konformer açılır' })), holder);
+    const series = energySeries(xd.c.list, !!xd.has.G, kj);
+    const plot = M3D.Plot.create(holder, {
+      key: 'conf-energy', xLabel: 'Konformer', yLabel: `${series.length > 1 ? 'ΔE, ΔG' : 'ΔE'} (${unit})`, integerX: true, series, zoom: true,
+      ariaLabel: 'Konformerlerin göreli enerjileri', highlight: { s: 0, i: cs.sel },
+      onPick: (_s, i) => { cs.chartFocus = plot.canvas.ownerDocument.activeElement === plot.canvas; select(i); },
+    });
+    if (env.addPlot) env.addPlot(plot);
+    // Seçim sekmeyi yeniden çizer: ok tuşlarıyla gezinirken odak yeni grafiğe geçer
+    if (cs.chartFocus) { cs.chartFocus = false; setTimeout(() => plot.canvas.focus({ preventScroll: true }), 0); }
   }
 
   function toXYZ(xd, frames, W) {
@@ -535,6 +560,6 @@
     return h('p', { class: 'calc-note muted', text: r.n < xd.c.list.length ? `Ortalama ${r.n} konformerle alındı; bunlar topluluğun % ${fmt(100 * r.coverage, 1)} kadarı.` : `Ortalama bütün konformerlerle (${r.n}) alındı.` });
   }
 
-  M3D.CalcConformers = { defaults, SETUP_KEYS, stepOptions, rotorCount, validate, cost, sanitize, chemSeeds, buildSetup, extract, boltzmann, weightsOf, average, averageNmr, conformersCSV, summaryLine, parseXYZ, overlayOf, render, STAGE, COLORS };
+  M3D.CalcConformers = { defaults, SETUP_KEYS, stepOptions, rotorCount, validate, cost, sanitize, chemSeeds, buildSetup, extract, boltzmann, weightsOf, average, averageNmr, conformersCSV, summaryLine, parseXYZ, overlayOf, energySeries, render, STAGE, COLORS };
   if (typeof module !== 'undefined' && module.exports) module.exports = M3D.CalcConformers;
 })(typeof window !== 'undefined' ? window : globalThis);

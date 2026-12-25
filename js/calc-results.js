@@ -384,6 +384,8 @@
     let optData = null;
     let logTimer = null;
     let logText = '';
+    let finder = null; // günlük arama çubuğu
+    const logFind = { q: '', i: 0 };
     let pending = false;
 
     const head = h('div', { class: 'calc-res-head' });
@@ -750,7 +752,8 @@
       const box = h('div', { class: 'calc-log' });
       const pre = h('pre', { class: 'calc-log-text', tabindex: '0', 'aria-label': T('Hesap günlüğü', 'Calculation log') });
       pre.textContent = logText || T('Günlük yükleniyor…', 'Loading the log…');
-      box.append(h('div', { class: 'calc-sec-head' }, h('h4', { text: 'Günlük' }),
+      finder = M3D.TextFind ? M3D.TextFind.bar({ h, target: pre, state: logFind, label: 'Günlükte ara' }) : null;
+      box.append(h('div', { class: 'calc-sec-head' }, h('h4', { text: 'Günlük' }), finder ? finder.el : null,
         h('button', { type: 'button', class: 'btn ghost small', text: 'Yenile', onclick: () => loadLog(true) })), pre);
       const files = (rec.files || []).filter((f) => !['state.json', 'progress.jsonl'].includes(f));
       if (files.length) {
@@ -766,7 +769,7 @@
         summary.textContent = jobText(rec.job);
         box.append(h('h4', { text: 'İş tanımı' }), summary);
       }
-      setTimeout(() => { pre.scrollTop = pre.scrollHeight; }, 0);
+      setTimeout(() => { if (finder && logFind.q) finder.refresh(true); else pre.scrollTop = pre.scrollHeight; }, 0);
       return box;
     }
 
@@ -815,7 +818,8 @@
       if (!rec || !ctx.qm) { logText = ctx.qm ? '' : T('Günlük masaüstü uygulamasında görüntülenir.', 'The log is shown in the desktop application.'); return; }
       const id = rec.state.id;
       try {
-        const t = await ctx.qm.readFile(id, 'log.txt', { maxBytes: 400 * 1024 });
+        const live = ['running', 'preparing'].includes(rec.state.status);
+        const t = await ctx.qm.readFile(id, 'log.txt', { maxBytes: (live ? 400 : 4096) * 1024 }); // sürerken 1,5 s'de bir okunur
         if (!rec || rec.state.id !== id) return;
         logText = typeof t === 'string' ? t : (t && t.error) ? '' : '';
       } catch { logText = ''; }
@@ -824,8 +828,10 @@
         const pre = body.querySelector('.calc-log-text');
         if (pre) {
           const atEnd = pre.scrollTop + pre.clientHeight >= pre.scrollHeight - 20;
-          pre.textContent = logText;
-          if (atEnd || force) pre.scrollTop = pre.scrollHeight;
+          const top = pre.scrollTop;
+          if (pre.textContent !== logText) pre.textContent = logText; // değişmediyse seçim ve kaydırma bozulmaz
+          const searching = finder && logFind.q;
+          if (searching) { pre.scrollTop = top; finder.refresh(force); } else if (atEnd || force) pre.scrollTop = pre.scrollHeight;
         }
       }
     }
@@ -1102,6 +1108,9 @@
       },
       unit: () => unit,
       getTab: () => tab,
+      /** Günlük sekmesi açıksa arama alanına gider (Ctrl+F). */
+      find() { if (!rec || tab !== 'log' || !finder || !finder.el.isConnected) return false; finder.focus(); return true; },
+      findState: () => (finder ? finder.state() : null),
       clear() { rec = null; render(); },
       destroy() { if (logTimer) clearInterval(logTimer); if (optPlot) optPlot.destroy(); if (scfPlot) scfPlot.destroy(); for (const p of extraPlots) p.destroy(); },
     };

@@ -83,6 +83,15 @@ describe('Hesap ekranı: konformer araması', { timeout: 300000 }, () => {
     await win.click('[data-conf-row="2"]');
     await win.waitForFunction(() => document.querySelector('.calc-pl-label').textContent === 'Kare 3/3' && document.querySelector('[data-conf-row="2"]').classList.contains('sel'));
     assert.match(await win.locator('.calc-pl-caption').innerText(), /Konformer 3 · ΔE = 1,90 kcal\/mol/);
+    // Enerji grafiği: seçim tabloyla ortak, ok tuşlarıyla gezilir
+    const picked = (i) => win.waitForFunction((k) => document.querySelector(`[data-conf-row="${k}"]`).classList.contains('sel') && document.activeElement.closest('.calc-conf-energy'), i, { timeout: 5000 });
+    await win.locator('.calc-conf-energy canvas').focus();
+    await win.keyboard.press('ArrowLeft');
+    await picked(1);
+    await win.keyboard.press('Home');
+    await picked(0);
+    await win.keyboard.press('End');
+    await picked(2);
     await win.locator('.calc-conf-tab details summary').click();
     assert.match(await win.locator('.calc-conf-stages').innerText(), /Kuvvet alanı ön elemesi\s+GFN-FF\s+\d+\s+5\s+\d+ yinelenen/);
   });

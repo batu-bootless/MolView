@@ -1783,6 +1783,13 @@ kbd {
 .ex-sec { display: grid; gap: 8px; align-content: start; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--ink-1); }
 .ex-sec h3 { margin: 0; font: 600 11px/1 var(--font-body); letter-spacing: 0.09em; text-transform: uppercase; color: var(--muted); }
 .ex-sec .btn.primary.small { justify-self: start; }
+.ex-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.ex-line[hidden] { display: none; }
+.ex-field { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--text); }
+.ex-line :is(select, input[type='text']) { height: 30px; padding: 0 8px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--ink-0); color: var(--text); font: inherit; font-size: 12.5px; }
+.ex-line input[type='text'] { width: 62px; text-align: right; font-variant-numeric: tabular-nums; }
+.ex-line input[aria-invalid='true'] { border-color: var(--danger, #b42318); }
+.ex-size { margin: 0; font-size: 12.5px; font-variant-numeric: tabular-nums; color: var(--text); }
 .ex-status { min-height: 1.4em; margin: 10px 0 0; font-size: 12.5px; color: var(--muted); }
 @media (max-width: 640px) { .ex-grid { grid-template-columns: 1fr; } }
 
@@ -2694,6 +2701,35 @@ dl.calc-kv dd { margin: 0; font-variant-numeric: tabular-nums; }
 .calc-conf-dot { display: inline-block; width: 10px; height: 10px; margin-left: 5px; border-radius: 50%; vertical-align: middle; }
 .calc-conf-stages .num { text-align: right; }
 .calc-conf-plot { min-height: 260px; }
+.calc-conf-energy { height: 220px; }
+
+/* Günlükte arama: eşleşmeler metnin üstüne boyanır, metin değişmez */
+.calc-find { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; }
+.calc-find-q { width: 190px; height: 28px; font-size: 12.5px; }
+.calc-find-n { min-width: 62px; text-align: right; font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+::highlight(calc-find) { background-color: #ffe9a3; color: #1f2933; }
+::highlight(calc-find-now) { background-color: #f59e0b; color: #111827; }
+
+/* İşler arası sonuç tablosu */
+.calc-table-dlg { width: min(1240px, calc(100vw - 32px)); }
+.calc-jt-ctl { align-items: center; gap: 10px; }
+.calc-jt-ctl .calc-input { flex: 0 1 280px; min-width: 160px; }
+.calc-jt-status { margin-left: auto; font-size: 12px; font-variant-numeric: tabular-nums; }
+.calc-jt-wrap { min-height: 210px; max-height: min(56vh, 560px); overflow: auto; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--ink-0); }
+.calc-jt-wrap > p { padding: 10px 12px; margin: 0; }
+.calc-table.calc-jt { width: auto; min-width: 100%; border-collapse: separate; border-spacing: 0; }
+.calc-jt :is(th, td) { padding: 6px 10px; white-space: nowrap; vertical-align: middle; }
+.calc-jt thead th { position: sticky; top: 0; z-index: 1; width: auto; background: var(--ink-1); }
+.calc-jt tbody th { width: auto; max-width: 260px; overflow: hidden; text-overflow: ellipsis; font-weight: 500; }
+.calc-jt :is(thead, tbody) th:first-child { position: sticky; left: 0; background: var(--ink-0); border-right: 1px solid var(--line); }
+.calc-jt thead th:first-child { z-index: 2; background: var(--ink-1); }
+.calc-jt tbody tr:hover > * { background: var(--ink-1); }
+.calc-jt td.warn { color: #9a3412; font-weight: 600; }
+.calc-jt td.best { font-weight: 600; }
+.calc-jt-sort { display: inline-flex; align-items: center; gap: 4px; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+.calc-jt-sort:hover { color: var(--text); text-decoration: underline; }
+.calc-jt-arrow { width: 10px; font-size: 9px; }
+.calc-jt .link-btn { max-width: 240px; overflow: hidden; text-overflow: ellipsis; text-align: left; }
 /* Korelasyonlu, çok başvurulu ve bileşik yöntemler */
 .calc-basis-tools { display: flex; flex-direction: column; gap: 4px; }
 .calc-basis-text { width: 100%; box-sizing: border-box; min-height: 220px; font: 12px/1.45 var(--font-mono, ui-monospace, monospace); white-space: pre; overflow: auto; resize: vertical; }

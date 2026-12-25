@@ -1092,6 +1092,7 @@
       ms.innerHTML = `<option value="">${esc(T('Tümü', 'All'))}</option>${labels.map((l) => `<option value="${esc(l)}" data-noi18n>${esc(l)}</option>`).join('')}`;
       ms.value = labels.includes(cur) ? cur : '';
     }
+    if ($('#wsc-table')) $('#wsc-table').disabled = !calcList.some((r) => r.status === 'done');
     renderCounts();
     renderCalcs();
   }
@@ -1165,6 +1166,7 @@
          <button type="button" class="btn danger small" data-cbulk="yes">${esc(T('Sil', 'Delete'))}</button>
          <button type="button" class="btn ghost small" data-cbulk="no">${esc(T('Vazgeç', 'Cancel'))}</button>`
       : `<span>${esc(T(`${n} seçili`, `${n} selected`))}</span>
+         <button type="button" class="btn ghost small" data-cbulk="table">${esc(T('Tabloda karşılaştır', 'Compare in a table'))}</button>
          <button type="button" class="btn ghost small" data-cbulk="ask">${esc(T('Seçilenleri sil', 'Delete selected'))}</button>`;
   }
   async function deleteSelectedCalcs() {
@@ -1185,7 +1187,7 @@
     const bulk = e.target.closest('[data-cbulk]');
     if (bulk) {
       const k = bulk.dataset.cbulk;
-      if (k === 'ask') { calcConfirm = true; renderCalcBulk(); } else if (k === 'no') { calcConfirm = false; renderCalcBulk(); } else if (k === 'yes') deleteSelectedCalcs();
+      if (k === 'table') { if (M3D.calcTable) { dlg.close(); M3D.calcTable([...calcSel]); } } else if (k === 'ask') { calcConfirm = true; renderCalcBulk(); } else if (k === 'no') { calcConfirm = false; renderCalcBulk(); } else if (k === 'yes') deleteSelectedCalcs();
       return;
     }
     if (e.target.id === 'wsc-check-all') {
@@ -1419,6 +1421,7 @@
     $('#wsc-search') && $('#wsc-search').addEventListener('input', renderCalcs);
     ['#wsc-status', '#wsc-method', '#wsc-job', '#wsc-date'].forEach((sel) => { const el = $(sel); if (el) el.addEventListener('change', renderCalcs); });
     $('#ws-pane-calcs') && $('#ws-pane-calcs').addEventListener('click', onCalcsClick);
+    $('#wsc-table') && $('#wsc-table').addEventListener('click', () => { dlg.close(); if (M3D.calcTable) M3D.calcTable(); });
     $('#wsc-new') && $('#wsc-new').addEventListener('click', () => { dlg.close(); if (M3D.calcOpen) M3D.calcOpen(null); });
     if (desktop && desktop.qm && desktop.qm.onProgress) {
       let t = 0;

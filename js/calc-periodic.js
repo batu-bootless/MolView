@@ -460,13 +460,13 @@
     const near = h('input', { type: 'checkbox', checked: view.wide, onchange: (e) => { e.stopPropagation(); view = { ...view, wide: near.checked }; env.repaint(); } });
     const structure = h('details', { class: 'calc-sub calc-pbc-structure', open: true }, h('summary', { text: 'Kristal yapısı' }), sum,
       h('div', { class: 'calc-inline' }, srcBtn, btn('Dosyadan…', 'CIF, POSCAR ya da hücreli XYZ dosyası', () => file.click(), 'file'), btn('CIF kaydet', 'Hesaptaki birim hücreyi CIF olarak kaydeder', guard(() => { const c = need(); env.save(X().toCif(c), `${String(c.title || 'kristal').replace(/[^\p{L}\p{N}_-]+/gu, '-')}.cif`); }), 'cif'), file),
-      h('div', { class: 'calc-pbc-row' }, field('Hazır yapı', proto, null, true), field('Elementler', elsIn), field('a (Å)', aIn), cField, btn('Kur', 'Seçilen hazır yapıyı kurar', build, 'build')),
+      h('div', { class: 'calc-pbc-row' }, field('Hazır yapı', proto, null, true), field('Elementler', elsIn), field('a (Å)', aIn), cField, btn('Oluştur', 'Seçilen hazır yapıyı kurar', build, 'build')),
       h('div', { class: 'calc-inline' },
         btn('İlkel hücre', 'En küçük yinelenen birime indirger', guard(() => put(X().standard(need()).crystal, 'İlkel hücreye indirgendi.')), 'primitive'),
         btn('Geleneksel hücre', 'Örgü türünün alışılmış hücresi', guard(() => put(X().conventional(need()), 'Geleneksel hücre kuruldu.')), 'conventional'),
         h('label', { class: 'calc-check' }, near, h('span', { text: 'Komşu hücreleri göster' }))),
       h('div', { class: 'calc-pbc-row' }, h('span', { class: 'calc-label calc-pbc-head', text: 'Süper hücre' }), ...reps, btn('Çoğalt', 'Hücreyi üç yönde verilen sayıda yineler', guard(() => put(X().supercell(need(), reps.map((i) => i.value)), 'Süper hücre kuruldu.')), 'super')),
-      h('details', { class: 'calc-pbc-more' }, h('summary', { text: 'Nanotüp' }), h('div', { class: 'calc-pbc-row' }, field('Nanotüp türü', kindSel, null, true), field('n', nIn), field('m', mIn), btn('Kur', '(n, m) nanotüpünün öteleme hücresini kurar', tube, 'tube'))),
+      h('details', { class: 'calc-pbc-more' }, h('summary', { text: 'Nanotüp' }), h('div', { class: 'calc-pbc-row' }, field('Nanotüp türü', kindSel, null, true), field('n', nIn), field('m', mIn), btn('Oluştur', '(n, m) nanotüpünün öteleme hücresini kurar', tube, 'tube'))),
       h('details', { class: 'calc-pbc-more' }, h('summary', { text: 'Hücreyi elle gir' }), h('div', { class: 'calc-pbc-cell' }, ...cellIns), h('div', { class: 'calc-pbc-row' }, field('Boyut', dimSel, null, true), btn('Uygula', 'Ekrandaki atomlara bu hücreyi verir; katmanda c, zincirde b ve c boşluk yönüdür', manual, 'manual'))));
 
     /* Hesap ayarları */

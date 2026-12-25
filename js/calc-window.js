@@ -56,6 +56,7 @@
       };
       w.addEventListener('mouseup', relay);
       w.addEventListener('keydown', (e) => { if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'w') { e.preventDefault(); bridge.hide(); } });
+      w.addEventListener('keydown', (e) => { if (!e.defaultPrevented && (e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'f' && o.onFind && o.onFind()) e.preventDefault(); });
       w.addEventListener('resize', () => o.onResize && o.onResize());
       w.addEventListener('pagehide', bringHome);
       shown = true;

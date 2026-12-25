@@ -5,6 +5,8 @@
 'use strict';
 const { describe, it, before, after } = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
 const { launch, waitForTitle, idle, search } = require('./harness');
 
@@ -136,6 +138,42 @@ describe('Hesap penceresi', () => {
     await cw.waitForSelector('dialog.calc-guide-dlg[open]');
     await cw.keyboard.press('Escape');
     await cw.waitForFunction(() => !document.querySelector('dialog[open]'), null, { timeout: 5000 });
+  });
+
+  it('sonuç tablosu, günlükte arama ve grafik kaydı hesap penceresinde çalışır', async () => {
+    const { win, app } = ctx;
+    await cw.click('#calc-table');
+    await cw.waitForFunction(() => /^2 hesap$/.test((document.querySelector('.calc-jt-status') || {}).textContent || ''), null, { timeout: 15000 });
+    assert.equal(await win.locator('.calc-table-dlg').count(), 0, 'tablo ana pencerede açılmaz');
+    await cw.focus('.calc-jt-sort[data-col="E"]');
+    await cw.keyboard.press('Enter');
+    assert.equal(await cw.evaluate(() => document.activeElement.dataset.col), 'E', 'sıralayınca odak başlıkta kalır');
+    await cw.click('.calc-table-dlg button:has-text("Tabloyu kopyala")');
+    await cw.waitForFunction(() => /Tablo panoya kopyalandı/.test(document.body.textContent), null, { timeout: 5000 });
+    assert.equal((await app.evaluate(({ clipboard }) => clipboard.readText())).trim().split('\n').length, 3);
+    await cw.locator('.calc-table-dlg tbody .link-btn').first().click();
+    await cw.waitForSelector('.calc-table-dlg', { state: 'detached' });
+    // Günlük: Ctrl+F odağı arama alanına götürür, eşleşme bu pencerede vurgulanır
+    await cw.click('#calc-results [role=tab][data-tab="log"]');
+    await cw.waitForFunction(() => /bitti/.test(document.querySelector('.calc-log-text').textContent), null, { timeout: 10000 });
+    await cw.evaluate(() => document.activeElement && document.activeElement.blur());
+    await cw.keyboard.press('Control+f');
+    await cw.waitForFunction(() => document.activeElement.classList.contains('calc-find-q'), null, { timeout: 5000 });
+    await cw.keyboard.type('BİTTİ');
+    assert.match(await cw.textContent('.calc-find-n'), /^1 \/ \d+$/);
+    assert.equal(await cw.evaluate(() => { const n = CSS.highlights.get('calc-find-now'); return n ? [...n][0].toString() : null; }), 'bitti');
+    // Grafik penceresi: boyut hesabı ve dosya
+    await cw.click('#calc-tab-steps');
+    await cw.locator('#calc-results canvas').first().click({ button: 'right' });
+    await cw.click('.plot-menu [data-plot="image"]');
+    const file = path.join(os.tmpdir(), `molview-pencere-${process.pid}.tif`);
+    fs.rmSync(file, { force: true });
+    await app.evaluate(({ dialog }, f) => { dialog.showSaveDialog = async () => ({ canceled: false, filePath: f }); }, file);
+    await cw.click('.plot-dlg [data-img-act="save"]');
+    await cw.waitForSelector('.plot-dlg', { state: 'detached', timeout: 15000 });
+    for (let k = 0; k < 100 && !(fs.existsSync(file) && fs.statSync(file).size > 8); k++) await new Promise((r) => setTimeout(r, 100));
+    assert.equal(fs.readFileSync(file).toString('latin1', 0, 2), 'II');
+    fs.rmSync(file, { force: true });
   });
 
   it('ana pencereye yerleştirilir, tercih saklanır ve yeniden ayrılır', async () => {

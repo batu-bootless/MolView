@@ -7,7 +7,7 @@
  *     zoom?: false (yakınlaştırmayı kapatır), onZoom?: ({lo, hi, ylo?, yhi?}|null) => {}, key?, ariaLabel?
  *   });
  *   p.update(seçenekler) · p.setHighlight(s, i) · p.setZoom({lo, hi}|null) · p.zoom() · p.toSVG() · p.toPNG(ölçek)
- *   · p.toCSV({lo, hi, step, visible}) · p.undoZoom() · p.format() · p.setFormat({…}|null) · p.destroy()
+ *   · p.toCanvas(ölçek, en, boy) · p.toEPS(en, boy, {width, gray}) · p.toCSV({lo, hi, step, visible}) · p.undoZoom() · p.format() · p.setFormat({…}|null) · p.destroy()
  *
  * Fare: yatay sürükleme x aralığını, çapraz sürükleme dikdörtgeni yakınlaştırır; Shift ile sürükleme kaydırır; çift tık
  * bütününü gösterir; göstergedeki ada tıklamak eğriyi gizler. Sağ tık ya da köşedeki düğme grafik menüsünü açar
@@ -385,6 +385,7 @@
       const base = o.yLog ? yt.lo : Math.max(yt.lo, Math.min(yt.hi, 0));
       const xa = Math.min(xt.lo, xt.hi);
       const xb = Math.max(xt.lo, xt.hi);
+      const dots = []; // kenardaki noktalar yarım kalmasın diye kırpma alanının dışında çizilir
       (o.series || []).forEach((s, k) => {
         const ps = L.pts[k];
         if (!ps || !ps.length) return;
@@ -407,10 +408,10 @@
         const vis = ps.slice(a, b + 1);
         if (s.line !== false) cmds.push({ t: 'path', pts: vis.map((p) => [sx(p.x), sy(p.y)]), c: col, w: s.width || 2, dash: s.dash || null });
         if (s.markers !== false && vis.length <= 400) {
-          for (const p of vis) cmds.push({ t: 'dot', x: sx(p.x), y: sy(p.y), r: 3, c: col, fill: c.bg });
+          for (const p of vis) if (p.x >= xa && p.x <= xb && p.y >= yt.lo && p.y <= yt.hi) dots.push({ t: 'dot', x: sx(p.x), y: sy(p.y), r: 3, c: col, fill: c.bg });
         }
       });
-      cmds.push({ t: 'unclip' });
+      cmds.push({ t: 'unclip' }, ...dots);
       if (drag && !drag.pan && !L.forFile && Math.abs(drag.x1 - drag.x0) > 3) {
         const box = twoWay(drag);
         cmds.push({ t: 'rect', x: Math.min(drag.x0, drag.x1), y: box ? Math.min(drag.y0, drag.y1) : PAD.t, w: Math.abs(drag.x1 - drag.x0), h: box ? Math.abs(drag.y1 - drag.y0) : L.ph, c: c.series(0, {}), a: 0.12 });
@@ -526,18 +527,21 @@
       return parts.join('\n');
     }
 
-    function toPNG(scale = 2, w = 640, h = 360) {
+    function toCanvas(scale = 2, w = 640, h = 360) {
       const cv = doc.createElement('canvas');
-      cv.width = w * scale;
-      cv.height = h * scale;
+      cv.width = Math.round(w * scale);
+      cv.height = Math.round(h * scale);
       const g = cv.getContext('2d');
       const c = colors();
       g.scale(scale, scale);
       g.fillStyle = c.bg;
       g.fillRect(0, 0, w, h);
       paint(g, scene(compute(w, h, true), c));
-      return cv.toDataURL('image/png');
+      return cv;
     }
+    const toPNG = (scale, w, h) => toCanvas(scale, w, h).toDataURL('image/png');
+    /** Vektör EPS: w × h yerleşimi, width nokta (1/72 inç) genişliğe ölçeklenir. */
+    const toEPS = (w, h, q = {}) => M3D.ImageIO.vectorEPS(scene(compute(w, h, true), colors()), { w, h, fontSize: o.fontSize, title: o.title || o.ariaLabel || o.yLabel, ...q });
 
     /** Seriler yan yana; ondalık ayırıcı nokta (hesap tablolarına doğrudan girer). */
     const toCSV = (q) => seriesCSV(q ? o : raw, q);
@@ -744,7 +748,7 @@
       options: () => o, raw: () => raw,
       axes: () => (layout ? { x: [layout.xt.lo, layout.xt.hi], y: o.yLog ? [10 ** layout.yt.lo, 10 ** layout.yt.hi] : [layout.yt.lo, layout.yt.hi] } : null),
       redraw: draw,
-      toSVG, toPNG, toCSV,
+      toSVG, toPNG, toCanvas, toEPS, toCSV,
       destroy() { if (ro) ro.disconnect(); if (root.removeEventListener) root.removeEventListener('mouseup', onUp); wrap.remove(); },
     };
     return api;

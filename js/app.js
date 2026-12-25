@@ -284,7 +284,7 @@
   async function saveOutput({ name, text, dataUrl, bytes, filterName, ext }) {
     if (desktop) {
       try {
-        const saved = await desktop.saveFile({ defaultName: name, text, dataUrl, bytes: bytes ? Array.from(bytes) : undefined, filters: [{ name: filterName, extensions: [ext] }] });
+        const saved = await desktop.saveFile({ defaultName: name, text, dataUrl, bytes: bytes ? new Uint8Array(bytes) : undefined, filters: [{ name: filterName, extensions: [ext] }] });
         if (saved) toast(`Kaydedildi: ${saved}`);
       } catch (e) {
         toast(`Kaydedilemedi: ${e.message}`, 'error');
@@ -4150,12 +4150,41 @@
   /* ---------- Dışa aktar: PNG, STL, GLB, PDF ---------- */
   const exDialog = $('#export-dialog');
   const exStatus = $('#ex-status');
-  let exScale = 1;
+  let exScale = 1; // 0: istenen boyut (genişlik ve nokta/inç)
 
   function openExportDialog() {
     if (!current) return toast('Önce bir yapı açın.', 'error');
     exStatus.textContent = '';
+    paintImageOptions();
     if (!exDialog.open) exDialog.showModal();
+  }
+
+  /** Seçilen biçim ve boyut: { format, gray, transparent, scale, width, height, dpi, limited }; geçersiz sayıda null. */
+  function imagePlan() {
+    const IO = M3D.ImageIO;
+    const canvas = viewer.v.getCanvas();
+    const format = $('#ex-format').value;
+    const o = { format, gray: $('#ex-gray').checked, transparent: IO.FORMATS[format].alpha && $('#ex-transparent').checked };
+    if (exScale) {
+      const k = Math.max(1, Math.min(exScale, IO.MAX_SIDE / Math.max(canvas.width, canvas.height, 1)));
+      return { ...o, scale: k, width: Math.round(canvas.width * k), height: Math.round(canvas.height * k), dpi: Math.round((96 * canvas.width * k) / (canvas.clientWidth || canvas.width)), limited: k < exScale };
+    }
+    const val = (sel) => Number($(sel).value.trim().replace(',', '.'));
+    const dpi = val('#ex-dpi');
+    const width = val('#ex-width');
+    if (!(dpi >= 36 && dpi <= 2400) || !(width > 0)) return null;
+    const s = IO.sizeOf({ width, unit: $('#ex-unit').value, dpi, aspect: canvas.width / canvas.height });
+    return s && { ...o, ...s, dpi: Math.round(dpi), scale: Math.max(1, s.width / canvas.width), exact: true };
+  }
+
+  function paintImageOptions() {
+    const p = imagePlan();
+    $('#ex-custom').hidden = !!exScale;
+    $('#ex-transparent').disabled = !M3D.ImageIO.FORMATS[$('#ex-format').value].alpha;
+    $('#ex-png').disabled = !p;
+    for (const sel of ['#ex-width', '#ex-dpi']) $(sel).setAttribute('aria-invalid', String(!p));
+    const cm = p && p.exact ? `, ${num((p.width / p.dpi) * 2.54, 1)} × ${num((p.height / p.dpi) * 2.54, 1)} cm` : '';
+    $('#ex-size').textContent = !p ? 'Genişlik ve çözünürlük geçerli değil.' : `${p.width} × ${p.height} piksel${cm}${p.limited ? ' (üst sınır)' : ''}`;
   }
 
   $('#ex-scale').addEventListener('click', (e) => {
@@ -4163,7 +4192,10 @@
     if (!b) return;
     exScale = Number(b.dataset.scale);
     $$('#ex-scale [data-scale]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+    paintImageOptions();
+    if (!exScale) $('#ex-width').select();
   });
+  for (const sel of ['#ex-format', '#ex-width', '#ex-unit', '#ex-dpi', '#ex-gray', '#ex-transparent']) $(sel).addEventListener('input', paintImageOptions);
   $('#ex-close').addEventListener('click', () => exDialog.close());
 
   async function saveBinary(name, buffer, filterName, ext) {
@@ -4196,13 +4228,17 @@
     }
   }
 
-  $('#ex-png').addEventListener('click', () =>
-    exportTask('PNG', async () => {
-      const shot = viewer.capture({ scale: exScale, transparent: $('#ex-transparent').checked });
-      await saveOutput({ name: `${safeName()}${exScale > 1 ? `-${exScale}x` : ''}.png`, dataUrl: shot.url, filterName: 'PNG görüntüsü', ext: 'png' });
-      return `PNG: ${shot.width} × ${shot.height} piksel${$('#ex-transparent').checked ? ', şeffaf arka plan' : ''}.`;
-    }),
-  );
+  $('#ex-png').addEventListener('click', () => {
+    const p = imagePlan();
+    if (!p) return;
+    const label = p.format.toUpperCase();
+    exportTask(label, async () => {
+      const shot = viewer.capture({ scale: p.scale, transparent: p.transparent, copy: true });
+      const r = await M3D.ImageIO.encode(shot.canvas, { ...p, width: p.exact ? p.width : shot.width, height: p.exact ? p.height : shot.height, title: safeName() });
+      const saved = await saveBinary(`${safeName()}${p.exact ? `-${r.width}px` : exScale > 1 ? `-${exScale}x` : ''}.${r.ext}`, r.bytes, r.name, r.ext);
+      return saved ? `${label}: ${r.width} × ${r.height} piksel${p.exact ? `, ${p.dpi} nokta/inç` : ''}${p.gray ? ', gri tonlama' : ''}${p.transparent ? ', şeffaf arka plan' : ''}.` : '';
+    });
+  });
 
   $('#ex-stl').addEventListener('click', () =>
     exportTask('STL', async () => {
@@ -5319,6 +5355,7 @@
       pane: $('#calc-pane'), bridge: desktop.calcWindow, toast,
       onResize: () => M3D.calcCtl.relayout(),
       onHome: () => M3D.calcCtl.relayout(),
+      onFind: () => M3D.calcCtl.results().find(),
       onHidden: () => {
         const n = M3D.calcCtl.jobs().filter((j) => ['queued', 'preparing', 'running'].includes(j.status)).length;
         if (n) toast(`${n} hesap arka planda sürüyor. Hesap düğmesi pencereyi yeniden açar.`);
@@ -5355,6 +5392,8 @@
     M3D.calcCtl.setProjectRecords(projectCalcs);
   }
   // Çalışma Alanı › Hesaplar ve Mol: bir hesabı Hesap ekranında açar (kimlik yoksa yalnızca ekrana geçer)
+  /** Çalışma alanından: sonuç tablosu; ids verilirse yalnız o hesaplar. */
+  M3D.calcTable = async (ids = null) => { await setView('calc'); if (M3D.calcCtl) M3D.calcCtl.openTable({ ids }); };
   M3D.calcOpen = async (id) => {
     await setView('calc');
     if (id && M3D.calcCtl) M3D.calcCtl.open(id);
@@ -5727,6 +5766,7 @@
     mirror: () => { if (current && !current.info.isMacro) $('#build-mirror').click(); else toast('Önce bir molekül açın.', 'error'); },
     'calc-guide': async () => { await setView('calc'); if (M3D.calcCtl) M3D.calcCtl.guide(); },
     'calc-import': async () => { await setView('calc'); if (M3D.calcCtl) M3D.calcCtl.importFile(); },
+    'calc-table': async () => { await setView('calc'); if (M3D.calcCtl) M3D.calcCtl.openTable(); },
     'calc-convert': async () => { await setView('calc'); if (M3D.calcCtl) M3D.calcCtl.showConvert(); },
     workspace: () => M3D.Workspace && M3D.Workspace.open && M3D.Workspace.open(),
     'save-project': () => saveProject(false),

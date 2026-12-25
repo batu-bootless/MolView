@@ -4,6 +4,7 @@
  *   M3D.PlotProps.menu(plot, {x, y})   sağ tık menüsü: yakınlaştırma, eğriler, özellikler, veri ve görüntü kaydı
  *   M3D.PlotProps.open(plot)           görünüm özellikleri penceresi
  *   M3D.PlotProps.exportData(plot)     seçilen aralık ve adımla CSV
+ *   M3D.PlotProps.exportImage(plot)    seçilen biçim, genişlik ve çözünürlükte görüntü (PNG, TIFF, JPEG, EPS, SVG)
  *
  * Öğeler grafiğin o an bulunduğu belgede kurulur: hesap ekranı ayrı pencereye taşınabilir.
  */
@@ -38,7 +39,7 @@
     if (host.save) return host.save(data, name, kind);
     const doc = docOf(plot);
     const a = doc.createElement('a');
-    a.href = kind === 'dataurl' ? data : `data:text/plain;charset=utf-8,${encodeURIComponent(data)}`;
+    a.href = kind === 'dataurl' ? data : kind === 'bytes' ? root.URL.createObjectURL(new root.Blob([data])) : `data:text/plain;charset=utf-8,${encodeURIComponent(data)}`;
     a.download = name;
     a.click();
     return null;
@@ -74,6 +75,7 @@
     if (PL().host.copy) item('Verileri kopyala', () => PL().host.copy(plot.toCSV({ visible: true }).replace(/,/g, '\t')), { key: 'copy' });
     item('Görüntüyü kaydet (PNG)', () => save(plot, plot.toPNG(3, ...size(plot)), fileName(plot, 'png'), 'dataurl'), { key: 'png' });
     item('Çizimi kaydet (SVG)', () => save(plot, plot.toSVG(...size(plot)), fileName(plot, 'svg'), 'text'), { key: 'svg' });
+    if (M3D.ImageIO) item('Başka biçim ya da boyutta kaydet…', () => exportImage(plot), { key: 'image' });
     layer(plot).append(box);
     const win = doc.defaultView || root;
     const r = box.getBoundingClientRect();
@@ -171,7 +173,7 @@
           h('label', { class: 'calc-check' }, h('input', { type: 'checkbox', checked: !s.hidden, 'aria-label': 'Göster', 'data-sprop': 'hidden', onchange: (e) => setS('hidden', e.target.checked ? null : true) }), h('span', { text: nm })),
           h('input', { type: 'color', value: hex(plot, own().color || s.color, k), 'aria-label': 'Renk', title: 'Renk', 'data-sprop': 'color', oninput: (e) => setS('color', e.target.value) }),
           h('input', { type: 'number', min: '0.5', max: '8', step: '0.5', class: 'plot-num', value: String(own().width || s.width || (s.sticks ? 1.5 : 2)), 'aria-label': 'Çizgi kalınlığı', title: 'Çizgi kalınlığı', 'data-sprop': 'width', onchange: (e) => setS('width', parse(e.target.value)) }),
-          h('select', { 'aria-label': 'Çizgi biçimi', title: 'Çizgi biçimi', disabled: !line, 'data-sprop': 'dash', onchange: (e) => setS('dash', e.target.value) },
+          h('select', { 'aria-label': 'Çizgi türü', title: 'Çizgi türü', disabled: !line, 'data-sprop': 'dash', onchange: (e) => setS('dash', e.target.value) },
             [['', 'Kendi biçimi'], ['solid', 'Düz'], ['dash', 'Kesikli'], ['dot', 'Noktalı'], ['dashdot', 'Kesik nokta']].map(([v, t]) => h('option', { value: v, text: t, selected: (own().dash || '') === v }))),
           h('label', { class: 'calc-check' }, h('input', { type: 'checkbox', checked: s.markers !== false, disabled: !!s.sticks || s.line === false, 'data-sprop': 'markers', onchange: (e) => setS('markers', e.target.checked) }), h('span', { text: 'Noktalar' }))));
       });
@@ -241,7 +243,84 @@
     return dlg;
   }
 
-  const api = { menu, open, exportData, closeMenu, slug };
+  const IMAGE = { format: 'tiff', width: '8,5', height: '', unit: 'cm', dpi: '600', gray: false }; // son seçilenler (oturum boyunca)
+  const VECTOR = ['eps', 'svg'];
+  /**
+   * Çıktı boyutu ve yerleşim. q: { format, width, height (boş: ekrandaki oran), unit: 'cm'|'in'|'px', dpi } — sayılar metin.
+   * Yerleşim fiziksel boyuttan kurulur (1 piksel = 1/96 inç): yazılar ve çizgiler basılınca okunur kalır; çok dar ve çok
+   * geniş görüntülerde grafik bütünüyle ölçeklenir.
+   * → { vector, layout: [en, boy], width, height (piksel; vektörde nokta), dpi, cm: [en, boy], limited } | null
+   */
+  function imageSize(q, [w0, h0]) {
+    const vector = VECTOR.includes(q.format);
+    const width = parse(q.width);
+    const tall = String(q.height || '').trim() ? parse(q.height) : 0;
+    const dpi = vector ? 96 : parse(q.dpi);
+    if (!(width > 0) || tall == null || tall < 0 || !(dpi >= 36 && dpi <= 2400)) return null;
+    const per = q.unit === 'cm' ? 1 / 2.54 : q.unit === 'in' ? 1 : 1 / dpi;
+    const W = width * per;
+    const H = tall ? tall * per : W * Math.max(0.6, Math.min(1, h0 / w0));
+    if (W < 0.5 || W > 200 || H / W < 0.15 || H / W > 5) return null;
+    const lw = Math.max(260, Math.min(960, W * 96));
+    const base = { vector, layout: [Math.round(lw), Math.round((lw * H) / W)], cm: [W * 2.54, H * 2.54] };
+    if (vector) return { ...base, width: W * 72, height: H * 72, limited: false };
+    const s = M3D.ImageIO.sizeOf({ width: W * dpi, unit: 'px', dpi, aspect: W / H });
+    return s && { ...base, ...s, dpi: Math.round(dpi) };
+  }
+  /** Seçilen biçimde dosya içeriği: { data, kind: 'text'|'bytes', ext }. */
+  async function imageFile(plot, q, S) {
+    const [w, hh] = S.layout;
+    if (q.format === 'eps') return { data: plot.toEPS(w, hh, { width: S.width, gray: q.gray }), kind: 'text', ext: 'eps' };
+    if (q.format === 'svg') return { data: plot.toSVG(w, hh).replace(/^<svg ([^>]*?)width="[^"]*" height="[^"]*"/, (_, a) => `<svg ${a}width="${S.width.toFixed(2)}pt" height="${S.height.toFixed(2)}pt"`), kind: 'text', ext: 'svg' };
+    const r = await M3D.ImageIO.encode(plot.toCanvas(S.width / w, w, hh), { format: q.format, dpi: S.dpi, gray: q.gray, width: S.width, height: S.height });
+    return { data: r.bytes, kind: 'bytes', ext: r.ext };
+  }
+
+  function exportImage(plot) {
+    const { h, body, close, show, dlg } = dialog(plot, 'Grafiği görüntü olarak kaydet', 'plot-data');
+    const q = { ...IMAGE };
+    const lay = size(plot);
+    const row = (label, ...ctl) => h('div', { class: 'plot-prop-row' }, h('span', { class: 'plot-prop-name', text: label }), h('div', { class: 'plot-prop-ctl' }, ctl));
+    const sel = (key, label, list) => h('select', { 'aria-label': label, 'data-img': key, onchange: (e) => { q[key] = e.target.value; paint(); } }, list.map(([v, t]) => h('option', { value: v, text: t, selected: q[key] === v })));
+    const inp = (key, label, mode) => h('input', { type: 'text', inputmode: mode, class: 'plot-num', value: q[key], 'aria-label': label, 'data-img': key, oninput: (e) => { q[key] = e.target.value; paint(); } });
+    const dpi = inp('dpi', 'Çözünürlük (nokta/inç)', 'numeric');
+    const gray = h('input', { type: 'checkbox', checked: q.gray, 'data-img': 'gray', onchange: (e) => { q.gray = e.target.checked; } });
+    const note = h('p', { class: 'calc-note muted', 'aria-live': 'polite', 'data-img': 'size' });
+    const ok = h('button', { type: 'button', class: 'btn primary small', text: 'Kaydet', 'data-img-act': 'save', onclick: async () => {
+      const S = imageSize(q, lay);
+      if (!S) return;
+      Object.assign(IMAGE, q);
+      const f = await imageFile(plot, q, S);
+      await save(plot, f.data, fileName(plot, f.ext), f.kind);
+      close();
+    } });
+    const tall = inp('height', 'Yükseklik', 'decimal');
+    const dpiRow = row('Çözünürlük', dpi, h('span', { class: 'muted', text: 'nokta/inç' }));
+    function paint() {
+      const S = imageSize(q, lay);
+      dpiRow.hidden = VECTOR.includes(q.format);
+      gray.disabled = q.format === 'svg';
+      const auto = imageSize({ ...q, height: '' }, lay);
+      const k = q.unit === 'cm' ? 1 : q.unit === 'in' ? 1 / 2.54 : (auto && auto.dpi ? auto.dpi : 96) / 2.54;
+      tall.placeholder = auto ? (auto.cm[1] * k).toLocaleString((M3D.I18N && M3D.I18N.locale) || 'tr-TR', { maximumFractionDigits: q.unit === 'px' ? 0 : 1, useGrouping: false }) : '';
+      ok.disabled = !S;
+      const f1 = (v) => U1(v);
+      note.textContent = !S ? 'Boyut ya da çözünürlük geçerli değil.' : S.vector ? `Vektör çizim: ${f1(S.cm[0])} × ${f1(S.cm[1])} cm; büyütülünce bozulmaz` : `${S.width} × ${S.height} piksel, ${f1(S.cm[0])} × ${f1(S.cm[1])} cm${S.limited ? ' (üst sınır)' : ''}`;
+    }
+    body.append(
+      row('Biçim', sel('format', 'Biçim', [['tiff', 'TIFF'], ['eps', 'EPS (vektör)'], ['svg', 'SVG (vektör)'], ['png', 'PNG'], ['jpeg', 'JPEG']])),
+      row('Genişlik', inp('width', 'Genişlik', 'decimal'), sel('unit', 'Genişlik birimi', [['cm', 'cm'], ['in', 'inç'], ['px', 'piksel']])),
+      row('Yükseklik', tall, h('span', { class: 'muted', text: 'boş: ekrandaki oran' })),
+      dpiRow,
+      h('label', { class: 'calc-check' }, gray, h('span', { text: 'Gri tonlama' })), note,
+      h('div', { class: 'plot-prop-foot' }, ok));
+    paint();
+    show();
+    return dlg;
+  }
+  const U1 = (v) => v.toLocaleString((M3D.I18N && M3D.I18N.locale) || 'tr-TR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+
+  const api = { menu, open, exportData, exportImage, imageSize, imageFile, closeMenu, slug };
   M3D.PlotProps = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

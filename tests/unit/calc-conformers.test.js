@@ -191,3 +191,13 @@ test('VCD ortalaması: akiral toplulukta yok, kiralde dönme şiddetleri paylar�
   assert.ok(at(500) > 0 && at(550) < 0 && at(1500) < 0, 'işaretler korunur');
   assert.match(S.validate(model({ ...DFT, cfVcd: true, hessian: 'numeric' }), BUTANE).errors.map((x) => x.msg).join('|'), /VCD analitik ikinci türev/);
 });
+
+test('enerji grafiği serileri: tabloyla aynı birim, eksik ΔG boş kalır', () => {
+  const list = [{ id: 1, dE_kcal: 0, dG_kcal: 0 }, { id: 2, dE_kcal: 0.6, dG_kcal: null }, { id: 3, dE_kcal: 1.9, dG_kcal: 1.5 }];
+  const e = C.energySeries(list, false, 1);
+  assert.deepEqual(e.map((s) => [s.name, s.x, s.y]), [['ΔE', [1, 2, 3], [0, 0.6, 1.9]]]);
+  const g = C.energySeries(list, true, 4.184);
+  assert.deepEqual(g.map((s) => s.name), ['ΔE', 'ΔG']);
+  near(g[0].y[2], 1.9 * 4.184, 1e-12);
+  assert.ok(Number.isNaN(g[1].y[1]), 'frekansı olmayan konformer 0 sayılmaz');
+});

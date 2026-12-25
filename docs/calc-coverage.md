@@ -153,6 +153,10 @@ Durum: ✔ var · ≈ yakın karşılık (farkı yazılı) · ✘ kapsam dışı
 | G-V31 | Koordinat eksenleri, sis, önden kesme | Görünüm kartı › Koordinat eksenleri, Derinlik | ✔ | kafein | `ekran/view-tools › eksenler, sis ve önden kesme` |
 | G-V32 | Dikdörtgenle atom seçimi; seçimi bağ, uzaklık, element ve kalıntıya göre genişletme | Araç şeridi; Düzenle › Atom seçimi | ✔ | aspirin, miyoglobin | `birim/builder3d › grow`<br>`ekran/view-tools › dikdörtgenle seçim`<br>`ekran/view-tools › protein: dikdörtgen seçim` |
 | G-V33 | Birkaç yapının birlikte dönen görünümleri | Sahne › Yan yana; Konformerler › Yan yana göster | ✔ | aspirin, salisilik asit | `birim/multi-view › bölme düzeni`<br>`ekran/view-tools › yan yana`<br>`ekran/calc-conformers › konformerler yan yana` |
+| G-V34 | Yayın için görüntü: TIFF, EPS, JPEG; istenen boyut, nokta/inç, gri tonlama | Dışa aktar › Görüntü; her grafiğin sağ tık menüsü › Başka biçim ya da boyutta kaydet | ✔ | kafein | `birim/image-io › TIFF: RGB, saydamlık ve gri`<br>`birim/image-io › vektör EPS`<br>`birim/plot › istenen genişlik ve çözünürlükten piksel`<br>`ekran/calc-table › grafik: TIFF, EPS ve SVG`<br>`ekran/calc-table › 3B sahne: TIFF gri ve saydam` |
+| G-V35 | Hesap günlüğünde arama | Günlük › Günlükte ara; Ctrl+F | ✔ | — | `birim/text-find › büyük/küçük harf`<br>`ekran/calc-table › günlükte arama` |
+| G-V36 | Hesapların sonuç tablosu: enerji, termokimya, dipol, sınır orbitalleri, sanal frekans; göreli enerji, sıralama, süzme | İşler › Sonuç tablosu; Çalışma alanı › Hesaplar; Sonuçlar menüsü | ✔ | kafein | `birim/calc-table › göreli enerjiler`<br>`birim/calc-table › CSV`<br>`ekran/calc-table › tablo: ayrıntılar okunur`<br>`ekran/calc-table › çalışma alanında seçilen` |
+| G-V37 | Konformer enerjileri grafiği | Konformerler › Konformer enerjileri | ✔ | etanol | `birim/calc-conformers › enerji grafiği serileri`<br>`ekran/calc-conformers › GFN2 araması` |
 
 ## 6. Yardımcı araçlar
 

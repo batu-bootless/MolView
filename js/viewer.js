@@ -1142,7 +1142,7 @@
      * Yüksek çözünürlüklü ve/veya şeffaf arka planlı PNG. scale: ekrandaki çizim çözünürlüğünün katı
      * (kenar en çok 8192 piksel). Çizici geçici olarak daha yüksek piksel oranıyla yeniden boyutlanır.
      */
-    capture({ scale = 1, transparent = false, paper = false } = {}) {
+    capture({ scale = 1, transparent = false, paper = false, copy = false } = {}) {
       const v = this.v;
       const canvas = v.getCanvas();
       const cur = (v.renderer && v.renderer.devicePixelRatio) || window.devicePixelRatio || 1;
@@ -1159,6 +1159,13 @@
         if (white) { this.state.bg = '#ffffff'; if (this.state.color === 'ss') this.applyStyle(); }
         if (transparent || white) this.applyBackdrop(transparent);
         v.render();
+        if (copy) { // PNG'ye çevirmeden, piksellerin kopyası
+          const c = document.createElement('canvas');
+          c.width = canvas.width;
+          c.height = canvas.height;
+          c.getContext('2d').drawImage(canvas, 0, 0);
+          return { canvas: c, width: c.width, height: c.height };
+        }
         return { url: v.pngURI(), width: canvas.width, height: canvas.height };
       } finally {
         if (white) { this.state.bg = bg; if (this.state.color === 'ss') this.applyStyle(); }

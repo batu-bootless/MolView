@@ -673,15 +673,33 @@
   <h2 id="export-title">Dışa aktar</h2>
   <div class="ex-grid">
     <section class="ex-sec">
-      <h3>Görüntü (PNG)</h3>
-      <div class="seg" id="ex-scale" role="group" aria-label="Çözünürlük">
-        <button type="button" data-scale="1" aria-pressed="true">1×</button>
-        <button type="button" data-scale="2" aria-pressed="false">2×</button>
-        <button type="button" data-scale="4" aria-pressed="false">4×</button>
+      <h3>Görüntü</h3>
+      <div class="ex-line">
+        <label class="ex-field">Biçim
+          <select id="ex-format">
+            <option value="png" data-noi18n>PNG</option>
+            <option value="tiff" data-noi18n>TIFF</option>
+            <option value="eps" data-noi18n>EPS</option>
+            <option value="jpeg" data-noi18n>JPEG</option>
+          </select>
+        </label>
+        <div class="seg" id="ex-scale" role="group" aria-label="Çözünürlük">
+          <button type="button" data-scale="1" aria-pressed="true">1×</button>
+          <button type="button" data-scale="2" aria-pressed="false">2×</button>
+          <button type="button" data-scale="4" aria-pressed="false">4×</button>
+          <button type="button" data-scale="0" aria-pressed="false">Özel</button>
+        </div>
       </div>
+      <div class="ex-line" id="ex-custom" hidden>
+        <label class="ex-field">Genişlik <input type="text" inputmode="decimal" id="ex-width" value="8,5" spellcheck="false"></label>
+        <select id="ex-unit" aria-label="Genişlik birimi"><option value="cm">cm</option><option value="in">inç</option><option value="px">piksel</option></select>
+        <label class="ex-field"><input type="text" inputmode="numeric" id="ex-dpi" value="300" spellcheck="false" aria-label="Çözünürlük (nokta/inç)"> nokta/inç</label>
+      </div>
+      <label class="check"><input type="checkbox" id="ex-gray"> Gri tonlama</label>
       <label class="check"><input type="checkbox" id="ex-transparent"> Şeffaf arka plan</label>
-      <button type="button" class="btn primary small" id="ex-png">PNG kaydet</button>
-      <p class="pa-note" id="ex-png-note">Ekrandaki görünüm, seçilen katta çözünürlükle (afiş ve yayın için 4×).</p>
+      <p class="ex-size" id="ex-size" aria-live="polite"></p>
+      <button type="button" class="btn primary small" id="ex-png">Görüntüyü kaydet</button>
+      <p class="pa-note" id="ex-png-note">Ekrandaki görünüm aktarılır. Yayın için "Özel" ile sütun genişliğini ve çözünürlüğü verin; EPS ve JPEG'de zemin saydam olamaz.</p>
     </section>
     <section class="ex-sec">
       <h3>3B model</h3>
@@ -1164,6 +1182,7 @@
       </label>
       <div class="ws-tools-right">
         <span id="wsc-bulk" class="wsc-bulk" hidden></span>
+        <button type="button" id="wsc-table" class="btn ghost small" title="Bitmiş hesapların sonuçlarını tek tabloda karşılaştır">Sonuç tablosu…</button>
         <button type="button" id="wsc-new" class="btn primary small">Yeni hesap</button>
       </div>
     </div>
@@ -1316,6 +1335,7 @@
 <script src="js/band-plot.js"></script>
 <script src="js/calc-periodic.js"></script>
 <script src="js/calc-setup.js"></script>
+<script src="js/image-io.js"></script>
 <script src="js/plot.js"></script>
 <script src="js/plot-props.js"></script>
 <script src="js/surface-plot.js"></script>
@@ -1351,6 +1371,8 @@
 <script src="js/calc-elec.js"></script>
 <script src="js/calc-props3d.js"></script>
 <script src="js/calc-specmix.js"></script>
+<script src="js/calc-table.js"></script>
+<script src="js/text-find.js"></script>
 <script src="js/calc-isotopes.js"></script>
 <script src="js/calc-results.js"></script>
 <script src="js/calc-refs.js"></script>

@@ -817,7 +817,7 @@
     sec.append(h('div', { class: 'calc-sec-head' }, h('h4', { text: 'Spektrum' }), h('span', { class: 'muted', text: vs.exp ? `deneysel: ${vs.exp.name}` : 'yatay sürükleyerek yakınlaştırın' })),
       h('div', { class: 'calc-vib-ctl' },
         h('label', { class: 'calc-pl-opt' }, h('span', { text: 'Tür' }), kindSel),
-        h('label', { class: 'calc-pl-opt' }, h('span', { text: 'Biçim' }), shapeSel),
+        h('label', { class: 'calc-pl-opt' }, h('span', { text: 'Çizgi biçimi' }), shapeSel),
         h('label', { class: 'calc-pl-opt' }, h('span', { text: 'FWHM (cm⁻¹)' }), fwhmIn),
         ySel ? h('label', { class: 'calc-pl-opt' }, h('span', { text: 'Birim' }), ySel) : h('label', { class: 'calc-pl-opt', title: 'Çizilen yapının ayna görüntüsünün (öbür enantiyomer) spektrumu' }, mirrorChk, h('span', { text: 'Ayna eşi' })),
         geoSel ? h('label', { class: 'calc-pl-opt' }, h('span', { text: 'Geometri' }), geoSel) : null,
