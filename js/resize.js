@@ -166,7 +166,12 @@
       click() {
         if (o.isHidden() && canShow) {
           setHidden(false);
-          if (size != null) o.apply(Math.round(clamp(size, val(o.min), val(o.max))));
+          if (size != null) {
+            // Önce eski boyutuyla açılır ki yerleşim (iki ya da üç sütun) ona göre kurulsun; sınır ondan sonra bellidir
+            o.apply(size);
+            if (o.onChange) o.onChange();
+            o.apply(Math.round(clamp(size, val(o.min), val(o.max))));
+          }
           changed();
           persist();
         }

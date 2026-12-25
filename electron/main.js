@@ -746,6 +746,8 @@ function createWindow() {
   });
   win.on('closed', () => { win = null; destroyCalcWindow(); });
   if (qmJobs) qmJobs.reopen();
+  // Çıkıştan vazgeçildi: hesap penceresi yok edilmez, gizlenir
+  const keepCalc = () => { if (calcWin && !calcWin.isDestroyed()) calcWin.reallyClose = false; };
   let stopJobs = false; // hesap ancak pencere gerçekten kapanırken durdurulur
   win.on('close', (e) => {
     // Süren hesap: kapatmak hesabı iptal eder (arka planda çalışmaya devam desteklenmez)
@@ -760,7 +762,7 @@ function createWindow() {
         message: en ? 'A calculation is still running.' : 'Süren bir hesap var.',
         detail: en ? 'Closing MolView cancels it. Finished steps and the log are kept.' : 'MolView kapanırsa hesap iptal edilir. Biten adımlar ve günlük korunur.',
       });
-      if (r === 1) { e.preventDefault(); return; }
+      if (r === 1) { keepCalc(); e.preventDefault(); return; }
       stopJobs = true;
     }
     if (!dirty || forceClose || process.env.MOLVIEW_TEST) { // testlerde uyarı penceresi açılmaz
@@ -780,6 +782,7 @@ function createWindow() {
       if (stopJobs) qmJobs.shutdown({ waitMs: 3000 });
       return;
     }
+    keepCalc();
     e.preventDefault();
     if (r === 2) stopJobs = false;
     if (r === 0) win.webContents.send('menu', 'save-and-close');
