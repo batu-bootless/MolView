@@ -2937,3 +2937,15 @@ body.info-collapsed .rz-right { margin-left: calc(var(--gap) * -1); }
 .calc-advice.slow, .calc-advice.stalled { border-color: #fcd34d; }
 .calc-advice p { margin: 0; }
 .calc-advice-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+
+/* Yakınsama çalışması penceresi */
+.calc-study-dlg .calc-dlg-body { display: grid; gap: 10px; min-width: min(720px, 86vw); }
+.study-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.study-steps { display: flex; flex-wrap: wrap; gap: 10px; }
+.study-list td.ok { color: var(--good); font-weight: 600; }
+.study-list tr.best th, .study-list tr.best td { background: color-mix(in srgb, var(--good) 12%, transparent); }
+.study-note { display: grid; gap: 4px; font-size: 13px; }
+.study-note p { margin: 0; }
+.study-plot { min-height: 220px; }
+.study-list { width: 100%; }
+.study-list th, .study-list td { white-space: nowrap; }

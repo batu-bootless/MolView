@@ -2235,6 +2235,7 @@
       stripHead.append(h('h3', { class: 'calc-h', text: 'İşler' }),
         h('span', { class: 'muted', text: all.length ? `${all.length} hesap${running ? ` · ${running} sürüyor` : ''}${queued ? ` · ${queued} sırada` : ''}` : '' }));
       if (list.some((r) => r.status === 'done')) stripHead.append(h('button', { type: 'button', class: 'btn ghost small', id: 'calc-table', text: 'Sonuç tablosu…', title: 'Bitmiş hesapların enerji, termokimya, dipol ve orbital değerlerini tek tabloda karşılaştır', onclick: () => openTable() }));
+      stripHead.append(h('button', { type: 'button', class: 'btn ghost small', id: 'calc-study', text: 'Yakınsama çalışması…', title: 'Temel seti, ızgarayı ya da k noktası ağını basamak basamak artırıp enerjinin ne zaman oturduğunu bulur', onclick: () => openStudy() }));
       stripHead.append(h('button', { type: 'button', class: 'btn ghost small', id: 'calc-import', text: 'İçe aktar…', title: 'Harici hesap çıktısı, orbital, hacim verisi ya da girdi dosyası', onclick: () => importFile() }));
       stripHead.append(h('button', { type: 'button', class: 'btn ghost small', id: 'calc-convert', text: 'Dönüştür…', title: 'Geometri dosyasını başka bir biçime çevir (xyz, Z-matris, mol, sdf, pdb, harici program girdisi)', onclick: () => showConvert() }));
       if (ctx.window && ctx.window.available() && !ctx.window.isOpen()) stripHead.append(h('button', { type: 'button', class: 'btn ghost small', id: 'calc-undock', text: 'Ayrı pencerede aç', title: 'Hesap ekranını kendi penceresinde kullan', onclick: () => ctx.setDocked && ctx.setDocked(false) }));
@@ -2819,6 +2820,45 @@
       });
     }
 
+    /**
+     * Yakınsama çalışması (js/calc-study.js): seçilen ayarı basamak basamak artıran tek nokta hesapları.
+     * Her basamak kurulumun kopyasıyla gönderilir; açık kurulum ancak kullanıcı isterse değişir.
+     */
+    function openStudy() {
+      if (!M3D.CalcStudy || !M3D.ConvStudy) return null;
+      if (!mol) { toast('Önce bir molekül alın.', 'error'); return null; }
+      if (!qm) { toast('Hesap masaüstü uygulamasında çalışır.', 'error'); return null; }
+      return M3D.CalcStudy.open({
+        h, modal: modalShell, toast, save, unit: results.unit(),
+        model: () => ({ ...model }),
+        molecule: () => mol,
+        crystal: PB().on(model) ? PB().crystalOf(model, mol) : null,
+        submit: async (patch, label) => {
+          const m2 = { ...model, ...patch, jobType: 'sp' };
+          const spec = S().buildSpec(m2, { ...mol, title: `${mol.title || 'Molekül'} · ${label}` }, { force: true });
+          const r = await qm.submit(spec);
+          if (r && r.error) throw new Error(r.error);
+          await refreshList();
+          return { id: r.id || r.duplicate };
+        },
+        watch: (id) => new Promise((done) => {
+          const t0 = Date.now();
+          const tick = async () => {
+            const row = rows.get(id);
+            if (!row || ACTIVE.has(row.status)) { setTimeout(tick, 400); return; }
+            if (row.status !== 'done') { done({ error: (row.error && row.error.msg) || R().STATUS[row.status]?.label || 'Hesap bitmedi' }); return; }
+            const rec = await qm.get(id, { maxEvents: 1 }).catch(() => null);
+            const st = rec && rec.result ? R().lastStep(rec.result) : null;
+            const E = st && st.energy && Number.isFinite(st.energy.total_Eh) ? st.energy.total_Eh : null;
+            done({ E, seconds: (rec && rec.state && rec.state.seconds) || (Date.now() - t0) / 1000 });
+          };
+          tick();
+        }),
+        toTable: ctx.table ? (g) => ctx.table.sheet({ origin: `study|${g.title}`, ...g }).then(savedToast, saveFailed) : null,
+        apply: (patch) => { Object.assign(model, patch); changed(); },
+      });
+    }
+
     /** Bitmiş hesapların son yapıları (js/multi-view.js); veri, yapı seçilince okunur. */
     function jobStructures() {
       const list = [...rows.values()].filter((r) => r.status === 'done').sort((a, b) => String(b.finishedAt || '').localeCompare(String(a.finishedAt || '')));
@@ -3257,6 +3297,7 @@
         return check();
       },
       validation: () => check(),
+      model: () => ({ ...model }),
       estimate: () => (mol ? S().estimate(model, mol, { threads: resources.threads, memMB: resources.memMB, scale: timingScale() }) : null),
       estimateFor: (m, x) => S().estimate(m, x, { threads: resources.threads, memMB: resources.memMB, scale: timingScale() }),
       molecule: () => (mol ? { title: mol.title, natoms: mol.atoms.length, formula: S().formula(mol.atoms.map((a) => a[0])), charge: mol.charge, mult: mol.mult } : null),

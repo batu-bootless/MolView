@@ -659,7 +659,9 @@ async function main() {
       process.exit(2);
     }
     const nel = atoms.reduce((s, a) => s + (Z[a[0]] || 6), 0) - Number(job.molecule.charge || 0);
-    const base = -0.5 * nel - 0.0123 * atoms.length;
+    // Temel set büyüdükçe küçülen yapay bir eksiklik: yakınsama çalışması denenebilsin
+    const BASIS_DE = { 'def2-svp': 0.064, 'def2-tzvp': 0.0045, 'def2-qzvp': 0.0005, 'cc-pvdz': 0.064, 'cc-pvtz': 0.019, 'cc-pvqz': 0.008 };
+    const base = -0.5 * nel - 0.0123 * atoms.length + (BASIS_DE[String((level && level.basis) || '').toLowerCase()] || 0);
     for (let it = 1; it <= 6; it++) {
       emit('scf', { calc: 1, iter: it, E: base + 0.1 / it ** 2, dE: it > 1 ? -0.1 / it ** 3 : null, ddm: 0.1 / 10 ** it });
       await sleep(DELAY / 3);
