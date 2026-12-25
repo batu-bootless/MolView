@@ -81,4 +81,8 @@ test('deney dosyası taban birimine çevrilir; boş dosya reddedilir', () => {
 
 test('rapor bölümü adları kaçırır', () => {
   assert.match(X.reportBlock('data:x', 'IR', ['<b>']), /&lt;b&gt;/);
+  assert.match(X.reportBlock('data:x', 'IR'), /<h2>IR spektrumları<\/h2>/);
+  const was = globalThis.M3D.I18N;
+  globalThis.M3D.I18N = { ...was, lang: 'en' };
+  try { assert.match(X.reportBlock('data:x', 'IR'), /<h2>IR spectra<\/h2>/); } finally { globalThis.M3D.I18N = was; }
 });

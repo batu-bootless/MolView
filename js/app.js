@@ -2281,7 +2281,7 @@
         const f = await desktop.openFile();
         if (!f) return null;
         const entry = Sources.fromText(f.name, f.text);
-        return { id: `file:${++sideSeq}`, group: 'Dosyalar', label: entryLabel(entry), entry, isMacro: entry.kind === 'macro' };
+        return { id: `file:${++sideSeq}`, group: 'Dosyalar', label: entryLabel(entry), entry };
       } : null,
       fit: async (a, b) => (await fitStructures(a, b)).fit,
       save: saveDrawing,

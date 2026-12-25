@@ -3217,6 +3217,8 @@
     'Dipol': 'Dipole',
     'Tabloyu kopyala': 'Copy table',
     'ΔE ve ΔG yalnız aynı formül, yük, yöntem ve çözücüyle yapılmış hesaplar arasında verilir; kümenin en düşüğü 0 alınır. Başlığa tıklamak sıralar, hesap adına tıklamak sonucu açar.': 'ΔE and ΔG are given only between calculations with the same formula, charge, method and solvent; the lowest of each group is 0. Click a heading to sort, click a calculation name to open its result.',
+    /* Yan yana görünüm ve dosya açma */
+    'Dosyada okunabilir atom bulunamadı.': 'No readable atoms were found in the file.',
   };
 
   // Çözücü adları: veri dosyasındaki İngilizce ad (js/data/solvents.js)

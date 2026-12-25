@@ -312,4 +312,38 @@ describe('Görüntüleme ve seçim araçları', { timeout: 300000 }, () => {
     await win.click('#sel-none');
     assert.deepEqual(ctx.errors, []);
   });
+
+  it('yan yana: dosyadan eklenen protein dizi hizasıyla aynı yöne getirilir; okunamayan dosya bildirilir', async () => {
+    const { win, app } = ctx;
+    // Sahnedeki proteinin uçları kesilmiş, 90° döndürülmüş ve ötelenmiş kopyası
+    const pdb = await win.evaluate(() => {
+      const p = (v, n) => String(v).padStart(n);
+      return `${M3D.viewer.atoms.filter((a) => !a.hetflag && a.resi >= 6 && a.resi <= 145).map((a, i) => `ATOM  ${p(i + 1, 5)} ${` ${a.atom}`.padEnd(4).slice(0, 4)} ${p(a.resn, 3)} ${a.chain || 'A'}${p(a.resi, 4)}    ${p((-a.y + 30).toFixed(3), 8)}${p((a.x - 12).toFixed(3), 8)}${p((a.z + 7).toFixed(3), 8)}  1.00 10.00          ${p(a.elem, 2)}`).join('\n')}\nEND\n`;
+    });
+    const file = path.join(tmp, 'kesilmis.pdb');
+    fs.writeFileSync(file, pdb);
+    const choose = (f) => app.evaluate(({ dialog }, x) => { dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [x] }); }, f);
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.send('menu', 'multi-view')); // sahnede tek yapı: menüden açılır
+    await win.waitForFunction(() => M3D.MultiView.active && M3D.MultiView.active.state().shown.length === 1, null, { timeout: 20000 });
+    await choose(file);
+    await win.locator('.mv-dialog button', { hasText: 'Dosyadan ekle' }).click();
+    await win.waitForFunction(() => { const s = M3D.MultiView.active.state().shown; return s.length === 2 && s[1].rmsd != null; }, null, { timeout: 30000 });
+    const s = await win.evaluate(() => M3D.MultiView.active.state());
+    assert.equal(s.shown[1].natoms, pdb.trim().split('\n').length - 1);
+    assert.ok(s.shown[1].rmsd < 0.01, String(s.shown[1].rmsd));
+    // Aynı kalıntının Cα'sı iki bölmede aynı yerde
+    const gap = await win.evaluate(() => { const [a, b] = M3D.MultiView.active.cells().map((v) => v.selectedAtoms({ atom: 'CA', resi: 77 })[0]); return Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z); });
+    assert.ok(gap < 0.02, String(gap));
+    assert.match(await win.innerText('.mv-caps'), /kesilmis[\s\S]*RMSD 0,00\d Å/);
+    await shot('yan-yana-protein');
+    const bad = path.join(tmp, 'bozuk.pdb');
+    fs.writeFileSync(bad, 'yapı içermeyen metin\n');
+    await choose(bad);
+    await win.locator('.mv-dialog button', { hasText: 'Dosyadan ekle' }).click();
+    await win.waitForFunction(() => { const x = document.querySelector('#toast'); return x && !x.hidden && /okunamadı|bulunamadı|tanınmadı|atom/i.test(x.textContent); }, null, { timeout: 10000 });
+    assert.equal(await win.evaluate(() => M3D.MultiView.active.state().shown.length), 2, 'eldekiler korunur');
+    await win.locator('.mv-dialog button', { hasText: 'Kapat' }).click();
+    await win.waitForSelector('.mv-dialog', { state: 'detached' });
+    assert.deepEqual(ctx.errors, []);
+  });
 });

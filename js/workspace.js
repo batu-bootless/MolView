@@ -507,6 +507,7 @@
           try { await ws.delete(id); unbindIfOpen(id); n++; } catch (err) { toast(`Silinemedi: ${errMsg(err)}`, 'error'); }
         }
         selected.clear();
+        renderBulk();
         if (n) toast(`${n} proje silindi.`);
         await refresh();
         break;
@@ -679,6 +680,7 @@
     try {
       const r = await ws.moveProjects({ ids, target });
       selected.clear();
+      renderBulk(); // seçim çubuğu listenin yenilenmesini beklemez
       if (r && r.moved) toast(`${r.moved} proje taşındı: ${pathLabel(target)}`);
       await refresh();
     } catch (e) { toast(`Taşınamadı: ${errMsg(e)}`, 'error'); }

@@ -2,7 +2,7 @@
  * Yapıları yan yana karşılaştırma: seçilen yapılar tek bir WebGL yüzeyinin bölmelerinde, birlikte dönen görünümlerle çizilir.
  * Bir bölmede tıklanan 1–4 atomun uzaklığı, açısı ya da dihedrali bütün bölmelerde yazılır.
  *
- * Yapı: { id, group, label, sub?, isMacro?, entry?: { data, format }, atoms?: görüntüleyici atomları, load?: async () => { data, format } }
+ * Yapı: { id, group, label, sub?, isMacro? (verilmezse atomlardan anlaşılır), entry?: { data, format }, atoms?: görüntüleyici atomları, load?: async () => { data, format } }
  */
 (function (root) {
   'use strict';
@@ -146,7 +146,7 @@
       const fit = Math.min(1, (view.clientWidth / grid.cols) / Math.max(1, view.clientHeight / grid.rows)); // dar bölmede kısıt genişliktir
       shown.forEach((c, k) => { c.v.setView([views[k][0], views[k][1], views[k][2], z, ...(q || views[0].slice(4))]); c.v.zoom(fit); c.v.render(); });
     }
-    async function rebuild(keep = true) {
+    async function rebuild(keep = true, view0 = null) {
       const my = ++seq;
       const want = items.filter((x) => on.has(x.id));
       const ready = [];
@@ -154,7 +154,7 @@
         try { await prepare(it); ready.push(it); } catch (e) { on.delete(it.id); renderList(); env.toast(String((e && e.message) || e), 'error'); }
       }
       if (my !== seq || closed) return;
-      const q = keep && shown.length ? shown[0].v.getView().slice(4) : null;
+      const q = view0 || (keep && shown.length ? shown[0].v.getView().slice(4) : null);
       empty.hidden = ready.length > 1;
       const [rows, cols] = gridOf(ready.length);
       if (!grid || grid.rows !== rows || grid.cols !== cols) {
@@ -163,17 +163,26 @@
         grid = { rows, cols, cells: r.flat() };
       }
       shown = [];
+      const unread = [];
       grid.cells.forEach((v, k) => {
         v.removeAllModels(); v.removeAllLabels(); v.removeAllShapes();
         const it = ready[k];
         if (!it) { v.render(); return; }
         const model = v.addModel(it.entry.data, it.entry.format, { keepH: true });
         const atoms = model.selectedAtoms({});
+        if (!atoms.length) { unread.push(it); return; }
+        if (it.isMacro == null) it.isMacro = M3D.MolViewer.analyze(atoms).isMacro;
         // Ana sahnedeki yapı düzenlenmiş olabilir: oradaki konumlar geçerlidir
         if (it.atoms && it.atoms.length === atoms.length) atoms.forEach((a, i) => { a.x = it.atoms[i].x; a.y = it.atoms[i].y; a.z = it.atoms[i].z; });
         v.setClickable({}, true, (a) => pickAtom(a.index));
         shown.push({ it, v, model, atoms, rmsd: null });
       });
+      if (unread.length) { // yapı içermeyen dosya listeden çıkar, ötekiler yerinde kalır
+        for (const it of unread) { on.delete(it.id); items.splice(items.indexOf(it), 1); }
+        renderList();
+        env.toast('Dosyada okunabilir atom bulunamadı.', 'error');
+        return rebuild(keep, q);
+      }
       let missed = 0;
       if (o.align) {
         for (const c of shown.slice(1)) {

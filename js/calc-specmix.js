@@ -179,7 +179,8 @@
   /** Rapor bölümü. names: grafikteki eğrilerin adları. */
   function reportBlock(png, label, names = []) {
     const esc = (t) => String(t == null ? '' : t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-    return `<h2>${esc(label)} spektrumları</h2><p><img src="${esc(png)}" alt="${esc(label)} spektrumları" style="max-width:100%"></p><p class="rp-meta">${names.map(esc).join('; ')}</p><p><br></p>`;
+    const title = esc(T(`${label} spektrumları`, `${label} spectra`));
+    return `<h2>${title}</h2><p><img src="${esc(png)}" alt="${title}" style="max-width:100%"></p><p class="rp-meta">${names.map(esc).join('; ')}</p><p><br></p>`;
   }
 
   const DASH = { solid: [], dash: [6, 4], dot: [2, 3] };

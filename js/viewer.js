@@ -1201,6 +1201,7 @@
 
   MolViewer.DEFAULTS = DEFAULTS;
   MolViewer.coilColor = coilColor;
+  MolViewer.analyze = analyze;
   MolViewer.BACKDROPS = BACKDROPS;
   MolViewer.POLYMER_REPS = POLYMER_REPS;
   MolViewer.GRADIENTS = { RAINBOW, BFACTOR, HYDRO };

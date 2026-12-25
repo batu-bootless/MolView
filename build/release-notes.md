@@ -1,3 +1,38 @@
+## Sonraki sürüm (taslak)
+
+**Spektrumlar**
+- Birkaç hesabın ve deney dosyasının spektrumu tek grafikte: her birine ad, ağırlık, kayma, renk ve çizgi türü verilebiliyor. Ağırlıklar enerjiden Boltzmann payı olarak da hesaplanıyor; birleşik eğri ve deneyle benzerlik gösteriliyor.
+- ROA (Raman optik etkinlik) hesabı ve spektrumu eklendi: geri, ileri ve dik saçılma. Raman ve ROA istenen lazer dalga boyunda hesaplanıyor.
+- Anharmonik hesapta Raman şiddetleri de var; harmonik ve anharmonik Raman ile VCD aynı grafikte karşılaştırılıyor.
+- İzotopolog karşılaştırması: birkaç izotop kümesinin frekansları, kaymaları ve spektrumları yan yana. Yeni hesap gerekmiyor.
+
+**Grafikler**
+- Her grafikte dikdörtgenle yakınlaştırma, Shift ile kaydırma, geri alma ve sağ tık menüsü var. Göstergedeki ada tıklamak eğriyi gizliyor.
+- Grafik özellikleri penceresi: başlık, eksen adları ve aralıkları, ters eksen, ızgara, eğri rengi, kalınlığı ve türü, sayı biçimi, yazı boyu.
+- İyileştirme, tarama, tepkime yolu, bant ve dinamik boyunca seçilen uzaklık, açı ve dihedral grafiğe eklenebiliyor. Gradyan, tepkime kuvveti ve açısal momentum da çizilebiliyor.
+- İki koordinatlı tarama döndürülebilen 3B enerji yüzeyi olarak görünüyor; tıklanan nokta o geometriyi açıyor.
+- Konformer aramasında enerji grafiği.
+
+**Yüzeyler ve 3B gösterim**
+- Yeni yüzeyler: α ve β yoğunluğu, NMR perdeleme yoğunluğu, Laplasyen, elektron yerelleşme işlevi (ELF), indirgenmiş gradyan ve çözücü kovuğu.
+- Hesaplanan her veri her yüzeye renk olarak giydirilebiliyor; renk çubuğu, yalnız artı ya da eksi lob, önden kesme ve ızgara ayarı var. Kontur düzlemi 3B sahnede de gösteriliyor.
+- Yük, spin, NMR kayması, Fukui değeri, kuvvet, bağ uzunluğu ve bağ derecesi yapının üstünde renk ve etiket olarak görünüyor.
+- Titreşimde yapı elle yer değiştirilip yeni molekül olarak açılabiliyor; dipol türevi ok olarak çiziliyor.
+- Titreşimler ve bütün yörüngeler GIF, MP4, WebM ya da tek tek kareler olarak kaydediliyor.
+- Newman izdüşümü, koordinat eksenleri, derinlik sisi ve önden kesme.
+- Yan yana görünüm: birkaç yapı birlikte dönüyor; RMSD ve ortak ölçümler gösteriliyor.
+- Dikdörtgenle atom seçimi; seçim bağa, uzaklığa, elemente ve kalıntıya göre genişletilebiliyor.
+
+**Sonuçlar ve kayıt**
+- Sonuç tablosu: bitmiş hesapların enerjisi, termokimyası, dipolü ve sınır orbitalleri tek tabloda. Sıralanıyor, süzülüyor, CSV olarak kaydediliyor.
+- Hesap günlüğünde arama (Ctrl+F).
+- Sahne ve grafikler TIFF, EPS ve JPEG olarak da kaydediliyor; genişlik ve çözünürlük yazılabiliyor, gri tonlama seçilebiliyor.
+
+**Düzeltmeler**
+- Sağ paneldeki açık kartlar başlık boyuna sıkışmıyor.
+- Grafiğin kenarındaki noktalar yarım çizilmiyor.
+- İngilizce arayüzde birkaç yanlış çeviri düzeltildi.
+
 ## MolView 0.45.1
 
 **Protein cebi hesapları hızlandı**
