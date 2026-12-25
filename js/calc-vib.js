@@ -1042,7 +1042,7 @@
         h('button', { type: 'button', class: 'btn ghost small', text: 'CSV', onclick: () => env.saveOutput && env.saveOutput(thermoCSV(th, s, res.std1M), `${env.base}-termokimya.csv`, 'text') }),
         env.onAction ? h('button', { type: 'button', class: 'btn ghost small', text: 'Rapora ekle', title: 'Termokimya tablosunu rapora blok olarak ekle', onclick: () => env.onAction('reportThermo', env.rec, { thermo: th, settings: { ...s }, std1M: res.std1M }) }) : null,
         env.onAction ? h('button', { type: 'button', class: 'btn ghost small', text: 'Tepkime hesaplayıcı…', title: 'Bitmiş hesaplardan tepkime enerjisi, entalpisi ve serbest enerjisi', onclick: () => env.onAction('reaction', env.rec) }) : null,
-        env.onAction ? h('button', { type: 'button', class: 'btn ghost small', text: 'Enerji diyagramı…', title: 'Bitmiş hesaplardan tepkime enerji diyagramı (girenler, geçiş durumları, ürünler)', onclick: () => env.onAction('diagram', env.rec) }) : null));
+        env.onAction ? h('button', { type: 'button', class: 'btn ghost small', text: 'Enerji profili…', title: 'Bitmiş hesaplardan ya da elle girilen değerlerden çok basamaklı tepkime enerji profili', onclick: () => env.onAction('diagram', env.rec) }) : null));
     }
     update();
   }

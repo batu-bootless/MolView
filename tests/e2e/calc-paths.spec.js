@@ -129,15 +129,50 @@ describe('Hesap ekranı: tepkime yolları ve dinamik', { timeout: 300000 }, () =
     assert.match(await win.textContent('#md-analysis .md-struct > p:last-child'), /kare .+ en büyük RMSD/);
   });
 
-  it('enerji diyagramı: seviye eklenir, SVG önizlemesi çizilir', async () => {
+  it('enerji profili: seviye, elle değer, ikinci yol, engeller ve projeye kayıt', async () => {
     const { win } = ctx;
     await win.evaluate(() => M3D.calcCtl.openDiagram());
     const dlg = win.locator('dialog.calc-diagram-dlg');
     await dlg.waitFor({ timeout: 5000 });
-    await win.selectOption('dialog.calc-diagram-dlg select[aria-label="Nicelik"]', 'E');
+    await win.selectOption('#diag-qty', 'E');
     await dlg.locator('button:has-text("+ Seviye ekle")').click();
     await win.waitForFunction(() => document.querySelectorAll('dialog.calc-diagram-dlg .calc-diag-row').length === 2);
     await win.waitForFunction(() => /Geçiş durumu/.test((document.querySelector('dialog.calc-diagram-dlg .calc-diag-view svg') || {}).textContent || ''), null, { timeout: 5000 });
+    // İkinci seviye elle: geçiş durumu, 20 kcal/mol
+    const row = dlg.locator('.calc-diag-row').nth(1);
+    await row.locator('select[aria-label="2. seviyenin kaynağı"]').selectOption('__elle');
+    await row.locator('input[aria-label="2. seviyenin değeri"]').fill('20');
+    await row.locator('select[aria-label="2. seviyenin türü"]').selectOption('ts');
+    await win.waitForFunction(() => /20,0/.test(document.querySelector('dialog.calc-diagram-dlg .calc-diag-view svg').textContent));
+    // Üçüncü seviye elle: ürünler −8
+    await dlg.locator('button:has-text("+ Seviye ekle")').click();
+    const r3 = dlg.locator('.calc-diag-row').nth(2);
+    await r3.locator('select[aria-label="3. seviyenin kaynağı"]').selectOption('__elle');
+    await r3.locator('input[aria-label="3. seviyenin değeri"]').fill('-8');
+    await win.waitForFunction(() => /Hız belirleyen aralık/.test(document.querySelector('dialog.calc-diagram-dlg .calc-diag-sum').textContent));
+    const sum = await win.textContent('dialog.calc-diagram-dlg .calc-diag-sum');
+    assert.match(sum, /Engeller \(ileri \/ geri\)/);
+    assert.match(sum, /20,0/); // engel ve hız belirleyen aralık
+    assert.match(sum, /-?−?8,0/); // tepkime enerjisi
+    // İkinci yol: şerit düğmesi gelir, göstergede iki ad olur
+    await win.click('#diag-add-path');
+    await win.waitForFunction(() => document.querySelectorAll('dialog.calc-diagram-dlg .calc-diag-tab').length === 2);
+    await win.fill('#diag-path-name', 'B yolu');
+    await win.waitForFunction(() => /B yolu/.test(document.querySelector('dialog.calc-diagram-dlg .calc-diag-view svg').textContent));
+    // Projeye kaydet: profil proje belgesine girer
+    await win.fill('#diag-title', 'Deneme profili');
+    await win.click('#diag-save');
+    const names = await win.evaluate(() => M3D.profiles.list().map((p) => p.name));
+    assert.deepEqual(names, ['Deneme profili']);
+    const stored = await win.evaluate(() => M3D.profiles.list()[0].paths.length);
+    assert.equal(stored, 2);
+    await dlg.locator('button:has-text("Kapat")').click();
+    // Yeniden açıldığında kaydedilen profil listelenir ve geri yüklenir
+    await win.evaluate(() => M3D.calcCtl.openDiagram());
+    await dlg.waitFor({ timeout: 5000 });
+    await win.selectOption('#diag-saved', 'Deneme profili');
+    await win.waitForFunction(() => document.querySelectorAll('dialog.calc-diagram-dlg .calc-diag-tab').length === 2);
+    assert.equal(await win.inputValue('#diag-title'), 'Deneme profili');
     await dlg.locator('button:has-text("Kapat")').click();
   });
 

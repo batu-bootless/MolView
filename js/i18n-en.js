@@ -3707,6 +3707,31 @@
     'Türev eklendi; sıfır geçişleri yerel en büyük ve en küçüklerdir.': 'The derivative was added; its zero crossings are the local maxima and minima.',
     'İkinci türev eklendi; sıfır geçişleri dönüm noktalarıdır.': 'The second derivative was added; its zero crossings are the inflection points.',
     'İkinci dereceden kayan uydurma (Savitzky–Golay) ile düzleştirildi; tepe yükseklikleri korunur.': 'Smoothed with a moving quadratic fit (Savitzky–Golay), which keeps peak heights.',
+    /* Tepkime enerji profili */
+    'Tepkime enerji profili': 'Reaction energy profile',
+    'Enerji profili': 'Energy profile',
+    'Enerji profili…': 'Energy profile…',
+    'Bitmiş hesaplardan ya da elle girilen değerlerden çok basamaklı tepkime enerji profili': 'A multi-step reaction energy profile from finished calculations or values entered by hand',
+    'Profil önizlemesi': 'Profile preview',
+    'Profil başlığı': 'Profile title',
+    'Yollar': 'Paths',
+    'Yolun adı': 'Name of the path',
+    'Aynı eksende ikinci bir tepkime yolu': 'A second reaction path on the same axes',
+    'Yolu kaldır': 'Remove the path',
+    '+ Yol': '+ Path',
+    'Elle değer': 'Value by hand',
+    'Kaydedilmiş profil': 'Saved profile',
+    'Kaydedilmiş profil…': 'Saved profile…',
+    'Kaydedilmiş profil yok': 'No saved profile',
+    'Engel (hız belirleyen)': 'Barrier (rate-determining)',
+    'Tepkime enerjisi': 'Reaction energy',
+    'hız belirleyen aralık': 'rate-determining span',
+    'tepkime': 'reaction',
+    'geri': 'reverse',
+    'Seviyeler ilk yolun ilk seviyesine göre çizilir. Geçiş durumları (tek sanal frekanslı hesaplar) kendiliğinden ‡ ile işaretlenir; engel okları her geçiş durumunu kendinden önceki minimumla karşılaştırır. Hız belirleyen aralık, bir minimumdan sonraki bir geçiş durumuna en büyük tırmanıştır. Bütün hesaplar aynı yöntemle yapılmalıdır.': 'Levels are drawn against the first level of the first path. Transition states (calculations with a single imaginary frequency) are marked ‡ automatically; the barrier arrows compare each transition state with the minimum before it. The rate-determining span is the largest climb from a minimum to a later transition state. Every calculation should use the same method.',
+    /* Tepkime enerji profili */
+    'Engeller (ileri / geri)': 'Barriers (forward / reverse)',
+    'Hız belirleyen aralık': 'Rate-determining span',
   };
 
   // Çözücü adları: veri dosyasındaki İngilizce ad (js/data/solvents.js)
@@ -4514,6 +4539,13 @@
     [/^Eğri (\d+)$/, 'Series $1'],
     [/^(.+) · çözümleme$/, '$1 · analysis'],
     [/^(.+) · tepeler$/, '$1 · peaks'],
+    /* Tepkime enerji profili */
+    [/^(\d+)\. seviyenin kaynağı$/, 'Source of level $1'],
+    [/^(\d+)\. seviyenin değeri$/, 'Value of level $1'],
+    [/^Profil projeye kaydedildi: (.+)$/, 'The profile was saved to the project: $1'],
+    [/^Değer \((.+)\)$/, 'Value ($1)'],
+    [/^Bir öncekine göre \((.+)\)$/, 'Against the previous ($1)'],
+    [/^(.+) seviyede (enerji|frekans \(termokimya\) sonucu) yok; (.*)elle değer girin ya da hesabı değiştirin\.$/, 'Level $1 has no $2; $3enter a value by hand or change the calculation.'],
   ];
 
   M3D.I18N_EN = { exact, subs };

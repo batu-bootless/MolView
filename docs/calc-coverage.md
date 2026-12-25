@@ -173,7 +173,7 @@ Durum: ✔ var · ≈ yakın karşılık (farkı yazılı) · ✘ kapsam dışı
 
 | Kod | Özellik | Uygulamadaki karşılığı | Durum | Örnek | Testler |
 |---|---|---|---|---|---|
-| E-01 | Tepkime enerji diyagramı | Tepkime yolu › Enerji diyagramı | ✔ | — | `birim/calc-paths › diagramSVG`<br>`ekran/calc-paths › enerji diyagramı` |
+| E-01 | Tepkime enerji profili (çok basamaklı, çok yollu; elle değer, engeller, hız belirleyen aralık, projeye kayıt) | Tepkime yolu › Enerji profili | ✔ | — | `birim/rxn-profile › engeller`<br>`birim/rxn-profile › hız belirleyen`<br>`ekran/calc-paths › enerji profili` |
 | E-02 | Tepkime termokimyası | Tepkime hesaplayıcısı | ✔ | — | `birim/calc-vib › tepkime: denkleştirme`<br>`ekran/calc-freq › Tepkime hesaplayıcısı` |
 | E-03 | Konformer araması | İş türü: Konformer araması | ✔ | siklohekzan | `test_f10_conf.Search.test_cyclohexane`<br>`ekran/calc-conformers › GFN2 araması` |
 | E-04 | Hesap raporu | Rapor › Hesap raporu şablonu | ✔ | — | `birim/calc-report › rapor: her iş türünün`<br>`ekran/calc-report › kur → hesapla → rapor`<br>`ekran/calc-report › PDF` |
@@ -182,3 +182,7 @@ Durum: ✔ var · ≈ yakın karşılık (farkı yazılı) · ✘ kapsam dışı
 | E-07 | Protein cebinden katmanlı hesap | Kenetlenme › Hesaba al (katmanlı) | ✔ | — | `birim/calc-layers › protein cebi`<br>`ekran/dock › seçili poz` |
 | E-08 | Hesap kılavuzu ve tanıtım turu | Yardım › Hesap kılavuzu; Hesap ekranı › Kılavuz | ✔ | — | `birim/calc-guide › amaca göre hesap`<br>`ekran/calc-guide › kılavuz: bölümler` |
 | E-09 | Kristal dosyasından kristal hesabı | Bilgi kartı › Kristal hesabı | ✔ | — | `ekran/crystal › bilgi kartındaki "Kristal hesabı"` |
+| E-10 | Yakınsama panosu (ölçüt ÷ eşik, hedefe uzaklık, tanı, kuruluma uygulanan öneri) ve SCF özeti | Sonuçlar › Adımlar | ✔ | — | `birim/converge › tanı`<br>`ekran/converge › düzgün yakınsayan`<br>`ekran/converge › duraksayan` |
+| E-11 | Yakınsama çalışması (temel set, ızgara, k noktası; sınıra uzatma) | İşler › Yakınsama çalışması | ✔ | — | `birim/conv-study › temel set basamakları`<br>`birim/conv-study › Helgaker`<br>`ekran/study › temel set merdiveni` |
+| E-12 | Dinamik çözümlemesi (dengeye geliş, blok hatası, otokorelasyon, RMSF, g(r), RMSD haritası) | Sonuçlar › Yol › Dinamik çözümlemesi | ✔ | — | `birim/traj › dengeye geliş`<br>`birim/traj › RMSF`<br>`birim/traj › g(r)`<br>`ekran/calc-paths › dinamik çözümlemesi` |
+| E-13 | Grafiklerde çözümleme (eğri uydurma, tepe, türev, integral, düzleştirme, iki imleç) | Grafik menüsü › Çözümle | ✔ | — | `birim/fit › doğru ve polinom`<br>`birim/fit › Gauss ve Lorentz`<br>`birim/fit › tepe bulma`<br>`ekran/plot-tools › menüden açılır` |

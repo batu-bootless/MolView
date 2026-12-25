@@ -2509,11 +2509,12 @@
   const defaultProjectName = () => (current && nameOfEntry(current.entry)) || 'Adsız proje';
   const project = { path: null, name: null, id: null, docNo: null, meta: null, dirty: false };
   let projectCalcs = []; // projeye kaydedilmiş hesap özetleri (Hesap ekranı › "Projeye kaydet")
+  let profiles = []; // projeye kaydedilmiş tepkime enerji profilleri (Hesap ekranı › enerji profili)
   const PROJECT_CALCS_MAX = 200;
   let measureCount = 0;
   const notesEl = $('#notes');
 
-  const worthSaving = () => !!(project.path || notesEl.value.trim() || viewer.measure.items.length || viewer.overlays.length || projectCalcs.length ||
+  const worthSaving = () => !!(project.path || notesEl.value.trim() || viewer.measure.items.length || viewer.overlays.length || projectCalcs.length || profiles.length ||
     (reportHere() ? M3D.Report && M3D.Report.hasContent() : heldReports && heldReports.length));
 
   function markDirty() {
@@ -2563,6 +2564,7 @@
       notes: notesEl.value,
       reports: takeReports(opts),
       calcs: projectCalcs,
+      ...(profiles.length ? { profiles: profiles.map((p) => JSON.parse(JSON.stringify(p))) } : {}),
       project: { ...project, meta: project.meta ? cloneMeta(project.meta) : null },
       ...(current && current.qm ? { qm: current.qm } : {}),
       lang: EN ? 'en' : 'tr',
@@ -2681,6 +2683,7 @@
       if (notesEl.value.trim()) $('#notes-card').open = true;
       placeReports(ok && Array.isArray(p.reports) ? p.reports : [], id);
       projectCalcs = ok ? validCalcs(p.calcs) : [];
+      profiles = ok && Array.isArray(p.profiles) ? p.profiles.filter((x) => x && Array.isArray(x.paths)).slice(0, 40) : [];
       if (M3D.calcCtl) M3D.calcCtl.setProjectRecords(projectCalcs);
       if (ok && p.project) Object.assign(project, BLANK_PROJECT, p.project, { meta: p.project.meta ? cloneMeta(p.project.meta) : null });
       if (ok && M3D.BuilderUI) M3D.BuilderUI.setState(p.mem && p.mem.build);
@@ -3155,6 +3158,20 @@
   }
 
   // Test, geliştirici konsolu ve çalışma alanı yöneticisi (js/workspace.js) için
+  /** Tepkime enerji profilleri proje belgesinde saklanır (Hesap ekranı yazar, sekme değişince de kalır). */
+  M3D.profiles = {
+    list: () => profiles.map((p) => JSON.parse(JSON.stringify(p))),
+    save: (p) => {
+      if (!p || !p.name) return null;
+      const i = profiles.findIndex((q) => q.name === p.name);
+      const rec = JSON.parse(JSON.stringify({ ...p, savedAt: new Date().toISOString() }));
+      if (i >= 0) profiles[i] = rec; else profiles.push(rec);
+      if (profiles.length > 40) profiles.shift();
+      markDirty();
+      return rec;
+    },
+    remove: (name) => { const i = profiles.findIndex((q) => q.name === name); if (i >= 0) { profiles.splice(i, 1); markDirty(); } },
+  };
   M3D.project = {
     serialize: () => serializeProject(),
     open: openProject,

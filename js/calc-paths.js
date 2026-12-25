@@ -910,7 +910,7 @@
         endAtoms('first') ? h('button', { type: 'button', class: 'btn ghost', text: 'Girdi ucunu sahneye al', onclick: () => env.onAction('sceneAtoms', { atoms: endAtoms('first'), title: 'tepkime yolu başı' }) }) : null,
         endAtoms('last') ? h('button', { type: 'button', class: 'btn ghost', text: 'Ürün ucunu sahneye al', onclick: () => env.onAction('sceneAtoms', { atoms: endAtoms('last'), title: 'tepkime yolu sonu' }) }) : null,
         endAtoms('first') ? h('button', { type: 'button', class: 'btn ghost', text: 'Uçları iyileştir + frekans', title: 'İki uç için aynı yöntemle İyileştirme + frekans işi açar (termokimya ve enerji diyagramı için)', onclick: () => env.onAction('endsFreq', { ends: [endAtoms('first'), endAtoms('last')].filter(Boolean) }) }) : null,
-        h('button', { type: 'button', class: 'btn ghost', text: 'Enerji diyagramı', onclick: () => env.onAction('diagram', {}) })));
+        h('button', { type: 'button', class: 'btn ghost', text: 'Enerji profili', onclick: () => env.onAction('diagram', {}) })));
       track({ x: P.s_amu_bohr, xLabel: 'Tepkime koordinatı s (amu½·Bohr)', base: 'tepkime-yolu', onPick: (i) => plot.pick(0, i),
         extra: [{ key: 'force', label: 'Tepkime kuvveti −dE/ds', unit: `${uLab}/(amu½·Bohr)`, y: M3D.CalcTrack ? M3D.CalcTrack.reactionForce(P.s_amu_bohr, P.rel_kcal.map(conv)) : null },
           { key: 'grms', label: 'Gradyan (rms)', unit: 'Eₕ/Bohr', y: P.grms_au || null }] });
@@ -961,7 +961,7 @@
       box.append(h('div', { class: 'calc-actions wrap' },
         h('button', { type: 'button', class: 'btn ghost', text: 'Bandı oynat', onclick: async () => { const fr = await frames(P.trajectory); if (fr) env.setFrames(fr.map((a, k) => ({ atoms: a, label: `Görüntü ${k + 1}/${fr.length} · ΔE ${fmt(conv(P.rel_kcal[k]), dig)} ${uLab}` })), P.highest); } }),
         h('button', { type: 'button', class: 'btn ghost', text: 'Geçiş durumundan tepkime yolu (IRC)', title: 'Son geometriden aynı yöntemle IRC işi başlatır', onclick: () => env.onAction('startIRC', {}) }),
-        h('button', { type: 'button', class: 'btn ghost', text: 'Enerji diyagramı', onclick: () => env.onAction('diagram', {}) })));
+        h('button', { type: 'button', class: 'btn ghost', text: 'Enerji profili', onclick: () => env.onAction('diagram', {}) })));
       track({ x: P.s_ang, xLabel: 'Yol uzunluğu (Å)', base: 'bant', onPick: (i) => plot.pick(0, i) });
       if (imag && imag.length !== 1) box.append(h('p', { class: 'calc-msg warn', text: `İnceltilmiş yapıda ${imag.length} sanal frekans var; geçiş durumu için tam olarak bir olmalı.` }));
     }

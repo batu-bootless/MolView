@@ -2882,12 +2882,17 @@
       return M3D.MultiView.open({ mount: els.pane || doc.body, items, on: (extra.on || items.slice(0, 4).map((_x, i) => i)).map((i) => `part:${i}`), jobs: async () => jobStructures(), save, toast });
     }
 
+    /**
+     * Tepkime enerji profili: çok basamaklı, birkaç yol. Seviyeler bitmiş hesaplardan (ΔE, ΔE₀, ΔH, ΔG)
+     * ya da elle girilen değerlerden gelir; engeller ve hız belirleyen aralık yazılır (js/rxn-profile.js).
+     * Profil projeye kaydedilebilir, SVG/PNG/CSV olarak dışa aktarılır, rapora eklenir.
+     */
     async function openDiagram(rec0) {
+      const RP = () => M3D.RxnProfile;
       const cands = [...rows.values()].filter((r) => r.status === 'done')
         .sort((a, b) => String(a.finishedAt || '').localeCompare(String(b.finishedAt || '')));
       const known = new Set(cands.map((r) => r.id));
       for (const p of projectRecs) if (!known.has(p.id) && p.status === 'done') cands.push({ ...recordToRec(p).state, fromProject: true });
-      if (!cands.length) { toast('Diyagram için bitmiş hesap yok.', 'error'); return null; }
       const cache = new Map();
       async function sp(id) {
         if (cache.has(id)) return cache.get(id);
@@ -2901,86 +2906,195 @@
         cache.set(id, x);
         return x;
       }
-      const levels = [];
-      const first = rec0 && rec0.state && rec0.state.status === 'done' ? rec0.state.id : cands[0].id;
-      levels.push({ id: first, label: 'Girenler', kind: null });
+      const MANUAL = '__elle';
+      const first = rec0 && rec0.state && rec0.state.status === 'done' ? rec0.state.id : (cands[0] && cands[0].id) || MANUAL;
+      const paths = [{ name: 'Yol 1', levels: [{ id: first, label: 'Girenler', kind: null, manual: 0 }] }];
+      let active = 0;
       let qty = 'G';
       let unit = results.unit ? results.unit() : 'kcal/mol';
       let svg = '';
-      const dlg = h('dialog', { class: 'calc-input-dlg calc-diagram-dlg', 'aria-label': 'Tepkime enerji diyagramı' });
+      let csv = '';
+      const dlg = h('dialog', { class: 'calc-input-dlg calc-diagram-dlg', 'aria-label': 'Tepkime enerji profili' });
       const close = () => { dlg.close(); dlg.remove(); };
+      const tabs = h('div', { class: 'calc-diag-tabs', role: 'tablist', 'aria-label': 'Yollar' });
       const list = h('div', { class: 'calc-diag-list' });
-      const view = h('div', { class: 'calc-diag-view', role: 'img', 'aria-label': 'Diyagram önizlemesi' });
+      const view = h('div', { class: 'calc-diag-view', role: 'img', 'aria-label': 'Profil önizlemesi' });
       const note = h('p', { class: 'calc-note', 'aria-live': 'polite' });
-      const titleIn = h('input', { type: 'text', value: '', placeholder: 'Başlık (isteğe bağlı)', 'aria-label': 'Diyagram başlığı', oninput: () => paint() });
-      const qSel = h('select', { 'aria-label': 'Nicelik', onchange: () => { qty = qSel.value; paint(); } },
+      const sum = h('div', { class: 'calc-diag-sum' });
+      const titleIn = h('input', { type: 'text', value: '', placeholder: 'Başlık (isteğe bağlı)', 'aria-label': 'Profil başlığı', id: 'diag-title', oninput: () => paint() });
+      const qSel = h('select', { 'aria-label': 'Nicelik', id: 'diag-qty', onchange: () => { qty = qSel.value; paint(); } },
         opt('E', 'ΔE (elektronik)'), opt('E0', 'ΔE₀ (ZPE dahil)'), opt('H', 'ΔH'), opt('G', 'ΔG'));
       qSel.value = qty;
-      const uSel = h('select', { 'aria-label': 'Birim', onchange: () => { unit = uSel.value; paint(); } }, U().UNITS.filter((x) => x !== 'cm⁻¹').map((x) => opt(x, x === 'Eh' ? 'Eₕ' : x)));
+      const uSel = h('select', { 'aria-label': 'Birim', id: 'diag-unit', onchange: () => { unit = uSel.value; paint(); } }, U().UNITS.filter((x) => x !== 'cm⁻¹').map((x) => opt(x, x === 'Eh' ? 'Eₕ' : x)));
       uSel.value = unit === 'cm⁻¹' ? 'kcal/mol' : unit;
       unit = uSel.value;
       const candLabel = (c) => [c.title || c.formula || c.id, c.label, R().JOB_LABEL[c.jobType] || c.jobType].filter(Boolean).join(' · ');
+
+      /** Yol şeridi: seçme, yeniden adlandırma, ekleme, kaldırma. */
+      function tabsUI() {
+        tabs.textContent = '';
+        paths.forEach((p, i) => {
+          tabs.append(h('button', {
+            type: 'button', role: 'tab', class: `calc-diag-tab${i === active ? ' on' : ''}`, 'aria-selected': String(i === active), 'data-path': String(i),
+            onclick: () => { active = i; tabsUI(); rowsUI(); paint(); },
+          }, h('span', { class: 'dot', style: `background:${RP().COLORS[i % RP().COLORS.length]}`, 'aria-hidden': 'true' }), h('span', { text: p.name })));
+        });
+        tabs.append(
+          h('button', { type: 'button', class: 'btn ghost small', id: 'diag-add-path', text: '+ Yol', title: 'Aynı eksende ikinci bir tepkime yolu', onclick: () => {
+            paths.push({ name: `Yol ${paths.length + 1}`, levels: paths[active].levels.map((l) => ({ ...l })) });
+            active = paths.length - 1;
+            tabsUI(); rowsUI(); paint();
+          } }),
+          h('input', { type: 'text', class: 'calc-diag-name', id: 'diag-path-name', value: paths[active].name, 'aria-label': 'Yolun adı', oninput: (e) => { paths[active].name = e.target.value; tabsUI(); paint(); } }),
+          h('button', { type: 'button', class: 'btn ghost small', id: 'diag-del-path', text: 'Yolu kaldır', disabled: paths.length < 2, onclick: () => {
+            paths.splice(active, 1);
+            active = Math.max(0, active - 1);
+            tabsUI(); rowsUI(); paint();
+          } }));
+      }
+
       function rowsUI() {
         list.textContent = '';
-        levels.forEach((lv, k) => {
-          const cs = h('select', { 'aria-label': `${k + 1}. seviyenin hesabı`, onchange: () => { lv.id = cs.value; paint(); } }, cands.map((c) => opt(c.id, candLabel(c))));
-          cs.value = lv.id;
-          const li = h('input', { type: 'text', value: lv.label, 'aria-label': `${k + 1}. seviyenin etiketi`, oninput: () => { lv.label = li.value; paint(); } });
-          const ks = h('select', { 'aria-label': `${k + 1}. seviyenin türü`, onchange: () => { lv.kind = ks.value || null; paint(); } }, opt('', 'Kendiliğinden'), opt('min', 'Minimum'), opt('ts', 'Geçiş durumu'));
-          ks.value = lv.kind || '';
-          const up = h('button', { type: 'button', class: 'btn ghost small', text: '↑', title: 'Yukarı', 'aria-label': 'Yukarı taşı', disabled: k === 0, onclick: () => { levels.splice(k - 1, 0, levels.splice(k, 1)[0]); rowsUI(); paint(); } });
-          const del = h('button', { type: 'button', class: 'btn ghost small', text: '✕', title: 'Kaldır', 'aria-label': 'Seviyeyi kaldır', disabled: levels.length < 2, onclick: () => { levels.splice(k, 1); rowsUI(); paint(); } });
-          list.append(h('div', { class: 'calc-diag-row' }, h('span', { class: 'muted', text: `${k + 1}.` }), cs, li, ks, up, del));
+        const lv = paths[active].levels;
+        lv.forEach((l, k) => {
+          const cs = h('select', { 'aria-label': `${k + 1}. seviyenin kaynağı`, onchange: () => { l.id = cs.value; man.hidden = l.id !== MANUAL; paint(); } },
+            [...cands.map((c) => opt(c.id, candLabel(c))), opt(MANUAL, 'Elle değer')]);
+          cs.value = cands.some((c) => c.id === l.id) ? l.id : MANUAL;
+          l.id = cs.value;
+          const man = h('input', { type: 'number', step: 'any', class: 'calc-num', value: String(l.manual == null ? '' : l.manual), 'aria-label': `${k + 1}. seviyenin değeri`, hidden: l.id !== MANUAL, oninput: () => { l.manual = man.value === '' ? null : Number(man.value); paint(); } });
+          const li = h('input', { type: 'text', value: l.label, 'aria-label': `${k + 1}. seviyenin etiketi`, oninput: () => { l.label = li.value; paint(); } });
+          const ks = h('select', { 'aria-label': `${k + 1}. seviyenin türü`, onchange: () => { l.kind = ks.value || null; paint(); } }, opt('', 'Kendiliğinden'), opt('min', 'Minimum'), opt('ts', 'Geçiş durumu'));
+          ks.value = l.kind || '';
+          const up = h('button', { type: 'button', class: 'btn ghost small', text: '↑', title: 'Yukarı', 'aria-label': 'Yukarı taşı', disabled: k === 0, onclick: () => { lv.splice(k - 1, 0, lv.splice(k, 1)[0]); rowsUI(); paint(); } });
+          const del = h('button', { type: 'button', class: 'btn ghost small', text: '✕', title: 'Kaldır', 'aria-label': 'Seviyeyi kaldır', disabled: lv.length < 2, onclick: () => { lv.splice(k, 1); rowsUI(); paint(); } });
+          list.append(h('div', { class: 'calc-diag-row' }, h('span', { class: 'muted', text: `${k + 1}.` }), cs, man, li, ks, up, del));
         });
-        list.append(h('button', { type: 'button', class: 'btn ghost small', text: '+ Seviye ekle', onclick: () => {
-          const used = new Set(levels.map((l) => l.id));
+        list.append(h('button', { type: 'button', class: 'btn ghost small', id: 'diag-add-level', text: '+ Seviye ekle', onclick: () => {
+          const used = new Set(lv.map((l) => l.id));
           const next = cands.find((c) => !used.has(c.id)) || cands[0];
-          levels.push({ id: next.id, label: levels.length === 1 ? 'Geçiş durumu' : levels.length === 2 ? 'Ürünler' : `Ara ürün ${levels.length - 1}`, kind: null });
+          lv.push({ id: next ? next.id : MANUAL, label: lv.length === 1 ? 'Geçiş durumu' : lv.length === 2 ? 'Ürünler' : `Ara ürün ${lv.length - 1}`, kind: null, manual: null });
           rowsUI();
           paint();
         } }));
       }
+
+      const valOf = (x) => {
+        if (!x) return null;
+        if (qty === 'E') return x.E0;
+        if (!x.thermo) return null;
+        return qty === 'E0' ? x.thermo.E_0K : qty === 'H' ? x.thermo.H : x.thermo.G;
+      };
+
       async function paint() {
-        const sps = await Promise.all(levels.map((l) => sp(l.id)));
-        const val = (x) => {
-          if (!x) return null;
-          if (qty === 'E') return x.E0;
-          if (!x.thermo) return null;
-          return qty === 'E0' ? x.thermo.E_0K : qty === 'H' ? x.thermo.H : x.thermo.G;
-        };
-        const miss = sps.map((x, k) => (val(x) == null ? k + 1 : null)).filter(Boolean);
+        const all = [];
+        for (const p of paths) all.push(await Promise.all(p.levels.map((l) => (l.id === MANUAL ? null : sp(l.id)))));
+        // Hesaptan gelen değerler ilk hesaplı seviyeye göre, elle girilenler olduğu gibi alınır
+        let ref = null;
+        for (const sps of all) for (const x of sps) { const v = valOf(x); if (ref == null && v != null) ref = v; }
+        const raw = paths.map((p, pi) => p.levels.map((l, k) => {
+          if (l.id === MANUAL) return Number.isFinite(l.manual) ? l.manual : NaN;
+          const v = valOf(all[pi][k]);
+          return v == null || ref == null ? NaN : U().fromEh(v - ref, unit);
+        }));
+        const base = Number.isFinite(raw[0][0]) ? raw[0][0] : 0;
+        const data = paths.map((p, pi) => ({
+          name: p.name,
+          color: RP().COLORS[pi % RP().COLORS.length],
+          levels: p.levels.map((l, k) => ({ label: l.label || `${k + 1}`, value: raw[pi][k] - base, kind: l.kind || ((all[pi][k] && all[pi][k].isTS) ? 'ts' : 'min') })),
+        }));
         note.className = 'calc-note';
         note.textContent = '';
+        const miss = [];
+        paths.forEach((p, pi) => p.levels.forEach((l, k) => { if (!Number.isFinite(raw[pi][k])) miss.push(`${p.name} ${k + 1}.`); }));
         if (miss.length) {
           note.className = 'calc-msg warn';
-          note.textContent = `${miss.join(', ')}. seviyede ${qty === 'E' ? 'enerji' : 'frekans (termokimya) sonucu'} yok; ${qty === 'E' ? '' : 'ΔE seçin ya da '}bu seviyeyi değiştirin.`;
+          note.textContent = `${miss.join(', ')} seviyede ${qty === 'E' ? 'enerji' : 'frekans (termokimya) sonucu'} yok; ${qty === 'E' ? '' : 'ΔE seçin, '}elle değer girin ya da hesabı değiştirin.`;
+        } else {
+          const labels = all.flat().map((x) => (x ? x.label : '')).filter(Boolean);
+          if (new Set(labels).size > 1) { note.className = 'calc-msg warn'; note.textContent = 'Seviyeler farklı yöntem ya da temel setle hesaplanmış; enerjiler karşılaştırılamaz.'; }
         }
-        const v0 = val(sps[0]);
-        const L = levels.map((l, k) => ({ label: l.label || `${k + 1}`, kind: l.kind || (sps[k] && sps[k].isTS ? 'ts' : 'min'), value: v0 == null || val(sps[k]) == null ? NaN : U().fromEh(val(sps[k]) - v0, unit) }));
-        const labels = sps.map((x) => (x ? x.label : '')).filter(Boolean);
-        if (!miss.length && new Set(labels).size > 1) { note.className = 'calc-msg warn'; note.textContent = 'Seviyeler farklı yöntem ya da temel setle hesaplanmış; enerjiler karşılaştırılamaz.'; }
         const qname = { E: 'ΔE', E0: 'ΔE₀', H: 'ΔH', G: 'ΔG' }[qty];
-        svg = PA().diagramSVG(L, { unit: unit === 'Eh' ? 'Eₕ' : unit, title: titleIn.value.trim(), quantity: qname, decimals: unit === 'Eh' ? 5 : 1 });
+        const uLab = unit === 'Eh' ? 'Eₕ' : unit;
+        const dec = unit === 'Eh' ? 5 : 1;
+        svg = RP().svg(data, { unit: uLab, title: titleIn.value.trim(), quantity: qname, decimals: dec, width: 760, height: 460 });
+        csv = RP().csv(data, { unit: uLab });
         view.innerHTML = svg;
+        // Engel çizelgesi (başlıklar duruyor, hücreler sayı: çeviri bozulmaz)
+        sum.textContent = '';
+        const many = data.length > 1;
+        const head = [many ? 'Yol' : null, 'Engeller (ileri / geri)', 'Hız belirleyen aralık', 'Tepkime enerjisi'].filter(Boolean);
+        const body = [];
+        data.forEach((p) => {
+          const m = RP().metrics(p.levels);
+          if (!m.barriers.length && m.overall == null) return;
+          const cells = m.barriers.map((b) => `${b.from} → ${b.at}: ${U().fmt(b.value, dec)}${b.back != null ? ` / ${U().fmt(b.back, dec)}` : ''}`);
+          body.push([many ? p.name : null, cells.join(' · ') || '—', m.rate ? U().fmt(m.rate.value, dec) : '—', m.overall != null ? U().fmt(m.overall, dec) : '—'].filter((x) => x !== null));
+        });
+        if (body.length) {
+          sum.append(h('table', { class: 'calc-table calc-diag-tbl' },
+            h('thead', {}, h('tr', {}, head.map((x) => h('th', {}, h('span', { text: x }), h('span', { class: 'unit', text: x === 'Yol' ? '' : ` (${uLab})` }))))),
+            h('tbody', {}, body.map((r) => h('tr', {}, r.map((c, i) => h('td', { class: i && i > (many ? 1 : 0) ? 'num' : '', text: c })))))));
+        }
       }
+
       const esc2 = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+      /** Kaydedilmiş profiller (proje belgesinde durur). */
+      const saved = h('select', { id: 'diag-saved', 'aria-label': 'Kaydedilmiş profil', onchange: () => { if (saved.value) load(saved.value); } });
+      function savedUI() {
+        const have = M3D.profiles ? M3D.profiles.list() : [];
+        saved.textContent = '';
+        saved.append(opt('', have.length ? 'Kaydedilmiş profil…' : 'Kaydedilmiş profil yok'));
+        for (const p of have) saved.append(opt(p.name, p.name));
+        saved.disabled = !have.length;
+      }
+      function load(name) {
+        const rec = (M3D.profiles ? M3D.profiles.list() : []).find((p) => p.name === name);
+        if (!rec) return;
+        paths.length = 0;
+        for (const p of rec.paths) paths.push({ name: p.name, levels: p.levels.map((l) => ({ ...l })) });
+        active = 0;
+        qty = rec.qty || qty;
+        qSel.value = qty;
+        if (rec.unit) { unit = rec.unit === 'Eₕ' ? 'Eh' : rec.unit; uSel.value = unit; }
+        titleIn.value = rec.title || '';
+        tabsUI(); rowsUI(); paint();
+      }
+      savedUI();
+
       dlg.append(
-        h('div', { class: 'calc-dlg-head' }, h('h3', { text: 'Tepkime enerji diyagramı' }), h('button', { type: 'button', class: 'btn ghost small', text: 'Kapat', onclick: close })),
-        list,
-        h('div', { class: 'calc-inline wrap' }, h('label', { class: 'calc-pl-opt' }, h('span', { text: 'Nicelik' }), qSel), h('label', { class: 'calc-pl-opt' }, h('span', { text: 'Birim' }), uSel), titleIn),
-        note, view,
+        h('div', { class: 'calc-dlg-head' }, h('h3', { text: 'Tepkime enerji profili' }), h('button', { type: 'button', class: 'btn ghost small', text: 'Kapat', onclick: close })),
+        tabs, list,
+        h('div', { class: 'calc-inline wrap' }, h('label', { class: 'calc-pl-opt' }, h('span', { text: 'Nicelik' }), qSel), h('label', { class: 'calc-pl-opt' }, h('span', { text: 'Birim' }), uSel), titleIn, saved),
+        note, view, sum,
         h('div', { class: 'calc-actions wrap' },
-          h('button', { type: 'button', class: 'btn ghost', text: 'SVG kaydet', onclick: () => save(svg, 'enerji-diyagrami.svg', 'text') }),
-          h('button', { type: 'button', class: 'btn ghost', text: 'PNG kaydet', onclick: async () => save(await svgToPNG(svg, 720, 420), 'enerji-diyagrami.png', 'dataurl') }),
-          h('button', { type: 'button', class: 'btn primary', text: 'Rapora ekle', onclick: async () => {
-            const png = await svgToPNG(svg, 720, 420);
-            const src = (await Promise.all(levels.map((l) => sp(l.id)))).map((x, k) => (x ? `${esc2(levels[k].label)}: ${esc2(x.title)} (${esc2(x.label)})` : '')).filter(Boolean).join('; ');
-            appendReport(`<h2>${esc2(titleIn.value.trim() || 'Tepkime enerji diyagramı')}</h2><p><img src="${png}" alt="Tepkime enerji diyagramı" style="max-width:100%"></p><p class="rp-meta">${src}</p><p><br></p>`, 'Enerji diyagramı');
+          h('button', { type: 'button', class: 'btn ghost', id: 'diag-svg', text: 'SVG kaydet', onclick: () => save(svg, 'enerji-profili.svg', 'text') }),
+          h('button', { type: 'button', class: 'btn ghost', id: 'diag-png', text: 'PNG kaydet', onclick: async () => save(await svgToPNG(svg, 760, 460), 'enerji-profili.png', 'dataurl') }),
+          h('button', { type: 'button', class: 'btn ghost', id: 'diag-csv', text: 'CSV kaydet', onclick: () => save(csv, 'enerji-profili.csv', 'text') }),
+          ctx.table ? h('button', { type: 'button', class: 'btn ghost', id: 'diag-table', text: 'Tabloya kaydet', onclick: () => {
+            const lines = csv.split('\n').map((r) => r.split(','));
+            ctx.table.sheet({ origin: `profil|${titleIn.value.trim() || 'enerji profili'}`, title: titleIn.value.trim() || 'Enerji profili', head: lines[0], rows: lines.slice(1) }).then(savedToast, saveFailed);
+          } }) : null,
+          M3D.profiles ? h('button', { type: 'button', class: 'btn ghost', id: 'diag-save', text: 'Projeye kaydet', onclick: () => {
+            const name = (titleIn.value.trim() || `Profil ${(M3D.profiles.list().length || 0) + 1}`).slice(0, 80);
+            M3D.profiles.save({ name, title: titleIn.value.trim(), qty, unit, paths: paths.map((p) => ({ name: p.name, levels: p.levels.map((l) => ({ ...l })) })) });
+            savedUI();
+            saved.value = name;
+            toast(`Profil projeye kaydedildi: ${name}`, 'ok');
+          } }) : null,
+          h('button', { type: 'button', class: 'btn primary', id: 'diag-report', text: 'Rapora ekle', onclick: async () => {
+            const png = await svgToPNG(svg, 760, 460);
+            const src = [];
+            for (const p of paths) {
+              const sps = await Promise.all(p.levels.map((l) => (l.id === MANUAL ? null : sp(l.id))));
+              src.push(`${esc2(p.name)}: ${p.levels.map((l, k) => (sps[k] ? `${esc2(l.label)} = ${esc2(sps[k].title)} (${esc2(sps[k].label)})` : `${esc2(l.label)} = elle`)).join('; ')}`);
+            }
+            appendReport(`<h2>${esc2(titleIn.value.trim() || 'Tepkime enerji profili')}</h2><p><img src="${png}" alt="Tepkime enerji profili" style="max-width:100%"></p><p class="rp-meta">${src.join('<br>')}</p><p><br></p>`, 'Enerji profili');
           } })),
-        h('p', { class: 'calc-note muted', text: 'Seviyeler ilk seviyeye göre çizilir. Geçiş durumları (tek sanal frekanslı hesaplar) kendiliğinden ‡ ile işaretlenir; ΔG‡ en yüksek geçiş durumu ile ilk seviye arasındaki farktır. Bütün hesaplar aynı yöntemle yapılmalıdır.' }));
+        h('p', { class: 'calc-note muted', text: 'Seviyeler ilk yolun ilk seviyesine göre çizilir. Geçiş durumları (tek sanal frekanslı hesaplar) kendiliğinden ‡ ile işaretlenir; engel okları her geçiş durumunu kendinden önceki minimumla karşılaştırır. Hız belirleyen aralık, bir minimumdan sonraki bir geçiş durumuna en büyük tırmanıştır. Bütün hesaplar aynı yöntemle yapılmalıdır.' }));
       dlg.addEventListener('close', () => dlg.remove());
       (els.pane || doc.body).append(dlg);
       dlg.showModal();
+      tabsUI();
       rowsUI();
       await paint();
       return dlg;
