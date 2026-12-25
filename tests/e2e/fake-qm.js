@@ -724,6 +724,7 @@ async function main() {
       if (td.excited_opt) out.excited_opt = td.excited_opt;
       out.files.push(...td.files);
     }
+    if (step.type === 'freq' || (step.options && step.options.forces)) out.gradient_EhBohr = atoms.map((_, i) => [0.001 * Math.sin(i), 0.001 * Math.cos(2 * i), 0]);
     if (step.type === 'nmr') {
       out.nmr = fakeNmr(step, atoms);
       fs.writeFileSync(path.join(dir, 'nmr-dm1.npy'), 'sahte yanıt');

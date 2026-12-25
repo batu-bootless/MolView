@@ -77,6 +77,7 @@ def frequencies(ctx, step, mol):
         grms, gmax = float(np.sqrt((gn * gn).mean())), float(gn.max())
         res['force_rms'] = grms
         res['force_max'] = gmax
+        res['gradient_EhBohr'] = np.round(g, 10).tolist()
         collect(eng, ctx, mol, level, res, gas_reference=False)
         warnings = res.setdefault('warnings', [])
         if (grms > STATIONARY[0] or gmax > STATIONARY[1]) and not opts.get('project_gradient'):

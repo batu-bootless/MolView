@@ -245,4 +245,35 @@ describe('Hesap ekranı: analiz araçları', { timeout: 300000 }, () => {
     await win.locator(`${RES} .calc-contour-panel`).getByText('Eş değer listesi sayılardan').waitFor();
     await win.uncheck(`${RES} [data-contour=in3d]`);
   });
+
+  it('atom ve bağ özellikleri: NMR kayması rengi, elle aralık, H toplama, bağ etiketleri, kuvvet ve dipol okları', async () => {
+    const { win } = ctx;
+    await run(win, { method: 'dft', functional: 'b3lyp', basis: '6-31g*', jobType: 'nmr', charge: 0, mult: 1, props: ['hirshfeld', 'wiberg', 'multipoles', 'cdft'] });
+    await tab(win, 'charges');
+    const P = `${RES} .calc-props3d`;
+    await win.selectOption(`${P} [data-prop=key]`, 'nmr:shift');
+    await win.check(`${P} [data-prop=labels]`);
+    await win.check(`${P} [data-prop=colors]`);
+    await win.waitForFunction(() => { const s = M3D.calcCtl.scene(); return s.atomLabels && s.atomColors && new Set(s.atomColors).size > 2; });
+    const c0 = (await scene(win)).atomColors;
+    await win.selectOption(`${P} [data-prop=range]`, 'manual');
+    await win.fill(`${P} [data-prop=hi]`, '5');
+    await win.press(`${P} [data-prop=hi]`, 'Tab');
+    await win.waitForFunction((c) => JSON.stringify(M3D.calcCtl.scene().atomColors) !== c, JSON.stringify(c0));
+    await win.selectOption(`${P} [data-prop=key]`, 'hirshfeld');
+    await win.check(`${P} [data-prop=fold]`);
+    await win.waitForFunction(() => M3D.calcCtl.scene().atomLabels.filter((x) => x == null).length === 10);
+    await win.check(`${P} [data-prop=bondLabels]`);
+    await win.check(`${P} [data-prop=bondColors]`);
+    await win.waitForFunction(() => M3D.calcCtl.scene().bonds === 25);
+    await tab(win, 'elec');
+    await win.locator(`${RES} label:has-text("Sahnede ok") input`).check();
+    await win.selectOption(`${RES} [data-mu=origin]`, 'centroid');
+    await win.check(`${RES} [data-mu=flip]`);
+    await win.waitForFunction(() => { const d = M3D.calcCtl.scene().dipole; return d && d.origin === 'centroid' && d.flip; });
+    await run(win, { method: 'gfn2', jobType: 'optfreq', charge: 0, mult: 1 });
+    await tab(win, 'charges');
+    await win.check(`${P} [data-prop=forces]`);
+    await win.waitForFunction(() => M3D.calcCtl.scene().vectors > 5);
+  });
 });

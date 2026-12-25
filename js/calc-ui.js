@@ -1018,7 +1018,7 @@
 
     /* ---------- Sahne katmanları: yüzeyler, yük renkleri/etiketleri, dipol oku, H-bağları ---------- */
     const scene = (() => {
-      const empty = () => ({ surfaces: [], charges: null, dipole: null, hbonds: null, marks: null, overlay: null, clip: null, cavity: null, plane: null });
+      const empty = () => ({ surfaces: [], charges: null, dipole: null, hbonds: null, marks: null, overlay: null, bonds: null, vectors: null, clip: null, cavity: null, plane: null });
       const SF = () => M3D.CalcSurfaces;
       let want = empty();
       const vols = new Map(); // anahtar → {text, vd, id} (son kullanılan sonda)
@@ -1146,9 +1146,16 @@
             labels.push(v.addLabel(String(t), { position: A3(atoms[i]), fontSize: 11, fontColor: '#111827', backgroundColor: '#ffffff', backgroundOpacity: 0.8, borderThickness: 0, inFront: true, alignment: 'center', showBackground: true }));
           });
         }
-        const dp = want.dipole && EL() ? EL().dipoleArrow(atoms, want.dipole.mu) : null;
+        for (const b of want.bonds || []) {
+          if (!atoms[b.i] || !atoms[b.j]) continue;
+          if (b.color) extra.push(v.addCylinder({ start: A3(atoms[b.i]), end: A3(atoms[b.j]), radius: STYLE.stick.radius * 1.35, color: b.color, fromCap: 2, toCap: 2 }));
+          if (b.label != null) labels.push(v.addLabel(b.label, { position: { x: (atoms[b.i][1] + atoms[b.j][1]) / 2, y: (atoms[b.i][2] + atoms[b.j][2]) / 2, z: (atoms[b.i][3] + atoms[b.j][3]) / 2 }, fontSize: 10, fontColor: '#1e3a8a', backgroundColor: '#eff6ff', backgroundOpacity: 0.85, borderThickness: 0, inFront: true, alignment: 'center', showBackground: true }));
+        }
+        for (const a of want.vectors || []) extra.push(v.addArrow({ start: P(a.start), end: P(a.end), radius: 0.06, radiusRatio: 2.1, mid: 0.75, color: '#ea580c' }));
+        const dw = want.dipole;
+        const dp = !dw ? null : M3D.CalcProps3D ? M3D.CalcProps3D.dipoleArrow(atoms, dw.mu, dw) : EL().dipoleArrow(atoms, dw.mu);
         if (dp) {
-          extra.push(v.addArrow({ start: P(dp.start), end: P(dp.end), radius: 0.07, radiusRatio: 2.2, mid: 0.78, color: '#7c3aed' }));
+          extra.push(v.addArrow({ start: P(dp.start), end: P(dp.end), radius: 0.07, radiusRatio: 2.2, mid: 0.78, color: dw.color || '#7c3aed' }));
           labels.push(v.addLabel(`μ = ${U().fmt(dp.total, 2)} D`, { position: P(dp.end), fontSize: 12, fontColor: '#5b21b6', backgroundColor: '#ffffff', backgroundOpacity: 0.85, borderThickness: 0, inFront: true, showBackground: true }));
         }
         const cell = shownCell();
@@ -1208,7 +1215,7 @@
           atomLayers();
         },
         pngURI: () => (v ? v.pngURI() : null),
-        state: () => ({ surfaces: (want.surfaces || []).map((x) => ({ key: x.key, kind: x.kind, iso: x.iso, style: x.style, map: !!x.map, lobe: x.lobe || 'both', range: x.map && x.map.cube ? [x.map.lo, x.map.hi, x.map.palette] : null })), cavity: want.cavity ? { style: want.cavity.style, color: want.cavity.color, shapes: layer.cavity.shapes.length } : null, plane: want.plane ? { segs: want.plane.segs, shapes: layer.plane.shapes.length } : null, slab: v ? v.getSlab() : null, clip: want.clip, shapes: [...surf.values()].reduce((n, a) => n + a.length, 0), labels: labels.length, extra: extra.length, colored }),
+        state: () => ({ surfaces: (want.surfaces || []).map((x) => ({ key: x.key, kind: x.kind, iso: x.iso, style: x.style, map: !!x.map, lobe: x.lobe || 'both', range: x.map && x.map.cube ? [x.map.lo, x.map.hi, x.map.palette] : null })), cavity: want.cavity ? { style: want.cavity.style, color: want.cavity.color, shapes: layer.cavity.shapes.length } : null, plane: want.plane ? { segs: want.plane.segs, shapes: layer.plane.shapes.length } : null, slab: v ? v.getSlab() : null, clip: want.clip, bonds: want.bonds ? want.bonds.length : 0, vectors: want.vectors ? want.vectors.length : 0, dipole: want.dipole ? { ...want.dipole } : null, atomColors: want.charges && want.charges.colors ? want.charges.colors.slice() : null, atomLabels: want.charges && want.charges.labels ? want.charges.labels.slice() : null, shapes: [...surf.values()].reduce((n, a) => n + a.length, 0), labels: labels.length, extra: extra.length, colored }),
       };
       return api;
     })();

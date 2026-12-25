@@ -1112,8 +1112,7 @@ div.calc-job.on { background: color-mix(in srgb, var(--accent) 8%, #fff); }
 .calc-esp-legend { margin: 6px 0 10px; }
 .calc-esp-bar { height: 12px; border-radius: 3px; border: 1px solid var(--line); background: linear-gradient(90deg, #ff0000 0%, #ffffff 50%, #0000ff 100%); }
 .calc-esp-ticks { display: flex; justify-content: space-between; font-size: 10.5px; color: var(--muted); font-variant-numeric: tabular-nums; margin-top: 2px; }
-.calc-q-legend { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; margin: 4px 0 8px; }
-.calc-q-bar { flex: 1; max-width: 220px; height: 10px; border-radius: 3px; border: 1px solid var(--line); background: linear-gradient(90deg, #dc2626 0%, #e5e7eb 50%, #2563eb 100%); }
+.calc-q-legend { font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; margin: 4px 0 8px; }
 .calc-q-table th { width: auto; white-space: nowrap; }
 .calc-q-table tr.sum :is(th, td) { font-weight: 600; color: var(--text); border-top: 1px solid var(--muted); }
 

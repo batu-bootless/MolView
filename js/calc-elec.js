@@ -493,6 +493,7 @@
   /** İşaretli veri: iki yüzey (±). */
   const signed = (kind) => /^(orbital|spin|esp|diff|calc|lap|shield|signl2)$/.test(kind);
   const SF = () => M3D.CalcSurfaces;
+  const P3 = () => M3D.CalcProps3D;
   /** Yüzey kartlarının (calc-surfaces.js) kullandığı işlevler. */
   const surfApi = () => ({ elecState, loadCube, syncScene, scheduleSync, labelOf: itemLabelShort });
 
@@ -583,7 +584,7 @@
     if (!st.elec) {
       st.elec = {
         window: 6, selected: null,
-        scheme: null, showLabels: false, showColors: false, labelScheme: null,
+        p3: P3() ? P3().defaults() : null,
         surf: { grid: 'medium', want: new Set(['homo', 'lumo']), busy: false, progress: '', error: '', shown: new Map(), derived: [] },
         contour: { cube: null, plane: 'xy', offset: 0, atoms: '1,2,3', levels: 8, normal: '0,0,1', list: '', in3d: false, fill: false, scene: null },
         clip: { near: 0, far: 0 }, cavity: null,
@@ -793,14 +794,16 @@
     env.scene.set('clip', es.clip.near > 0 || es.clip.far > 0 ? { ...es.clip } : null);
     env.scene.set('cavity', SF() ? SF().cavityScene(env, surfApi()) : null);
     env.scene.set('plane', es.contour.in3d ? es.contour.scene : null);
-    const sch = es.labelScheme;
-    if ((es.showLabels || es.showColors) && sch && env.ed.charges && env.ed.charges[sch]) {
-      const vals = env.ed.charges[sch];
-      const range = chargeRange(vals);
-      env.scene.set('charges', { labels: es.showLabels ? vals.map((q) => fmt(q, 3)) : null, colors: es.showColors ? vals.map((q) => chargeColor(q, range)) : null });
-    } else env.scene.set('charges', null);
+    if (es.p3) {
+      const { atoms } = env.ed;
+      const L = P3().layers(es.p3, P3().atomProps(env.ed, env.rec.result), es.p3.bondLabels || es.p3.bondColors ? P3().bondProps(env.ed) : [], atoms || []);
+      env.scene.set('charges', L.charges);
+      env.scene.set('bonds', L.bonds);
+      const g = es.p3.forces ? P3().gradientOf(env.rec.result) : null;
+      env.scene.set('vectors', g && atoms && g.length === atoms.length ? P3().vectorArrows(atoms, g, es.p3.forceScale) : null);
+    }
     const mu = env.ed.multipoles && env.ed.multipoles.dipole ? env.ed.multipoles.dipole.D : env.ed.dipole;
-    env.scene.set('dipole', es.dipole && Array.isArray(mu) ? { mu } : null);
+    env.scene.set('dipole', es.dipole && Array.isArray(mu) ? { mu, ...(es.p3 ? es.p3.mu : {}) } : null);
     env.scene.set('hbonds', es.hb ? { on: true } : null);
     env.scene.apply();
   }
@@ -901,7 +904,7 @@
     };
     const inp = (key, label, min, max, step) => h('input', { type: 'number', class: 'calc-num', min: String(min), max: String(max), step: String(step), value: String(sf[key]), 'aria-label': label, 'data-surf': key, oninput: (e) => { const v = Number(e.target.value); if (v >= min && v <= max) { sf[key] = v; upd(); } } });
     upd();
-    return h('span', { class: 'calc-row' }, h('label', { class: 'calc-unit' }, 'Aralık ', inp('spacing', 'Izgara aralığı (bohr)', 0.03, 1.5, 0.01), ' bohr'), h('label', { class: 'calc-unit' }, 'Kenar payı ', inp('margin', 'Izgara kenar payı (bohr)', 1, 20, 0.5), ' bohr'), note);
+    return h('span', { class: 'calc-row' }, h('label', { class: 'calc-unit' }, 'Adım ', inp('spacing', 'Izgara aralığı (bohr)', 0.03, 1.5, 0.01), ' bohr'), h('label', { class: 'calc-unit' }, 'Kenar payı ', inp('margin', 'Izgara kenar payı (bohr)', 1, 20, 0.5), ' bohr'), note);
   }
 
   function surfRow(env, c, all) {
@@ -1103,17 +1106,8 @@
     const es = elecState(env);
     const sch = chargeSchemes(ed.charges);
     if (!sch.length) { box.append(h('p', { class: 'muted', text: 'Bu hesapta atom yükü yok.' })); return; }
-    if (!es.labelScheme || !sch.some((s) => s.key === es.labelScheme)) es.labelScheme = (sch.find((s) => s.key === 'cm5') || sch.find((s) => s.key === 'npa') || sch[0]).key;
-    const schSel = h('select', { class: 'table-select', 'aria-label': 'Sahnede gösterilecek yük şeması', onchange: (e) => { es.labelScheme = e.target.value; syncScene(env); env.rerender(); } },
-      sch.map((s) => h('option', { value: s.key, selected: s.key === es.labelScheme, text: s.label })));
-    const lab = h('input', { type: 'checkbox', checked: es.showLabels, onchange: (e) => { es.showLabels = e.target.checked; syncScene(env); } });
-    const col = h('input', { type: 'checkbox', checked: es.showColors, onchange: (e) => { es.showColors = e.target.checked; syncScene(env); env.rerender(); } });
-    box.append(sec(h, 'Atom yükleri'),
-      h('div', { class: 'calc-row' }, h('label', { class: 'calc-unit' }, 'Sahnede ', schSel), h('label', { class: 'calc-check' }, lab, h('span', { text: 'Etiketler' })), h('label', { class: 'calc-check' }, col, h('span', { text: 'Renkler' }))));
-    if (es.showColors) {
-      const r = chargeRange(ed.charges[es.labelScheme]);
-      box.append(h('div', { class: 'calc-q-legend', role: 'img', 'aria-label': `−${fmt(r, 2)} … +${fmt(r, 2)} e` }, h('span', { text: `−${fmt(r, 2)}` }), h('div', { class: 'calc-q-bar' }), h('span', { text: `+${fmt(r, 2)} e` })));
-    }
+    box.append(sec(h, 'Atom yükleri'));
+    if (es.p3) box.append(P3().card(env, es.p3, P3().atomProps(ed, env.rec.result), P3().bondProps(ed), { sync: () => syncScene(env), rerender: () => env.rerender() }));
     const sp = ed.spinDensity ? Object.keys(ed.spinDensity).filter((k) => Array.isArray(ed.spinDensity[k])) : [];
     const t = h('table', { class: 'calc-table calc-q-table' });
     t.append(h('thead', {}, h('tr', {}, h('th', { text: 'Atom' }), sch.map((s) => h('th', { class: 'num', title: s.note, text: s.label })), sp.map((k) => h('th', { class: 'num', title: 'Atom spin nüfusu (α − β)', text: `Spin (${SCHEME_LABEL[k] || k})` })))));
@@ -1213,12 +1207,13 @@
     const mrows = multipoleRows(ed.multipoles, ed.dipole);
     const dip = mrows.find((r) => r.key === 'dipole');
     if (dip) {
-      const cb = h('input', { type: 'checkbox', checked: es.dipole, onchange: (e) => { es.dipole = e.target.checked; syncScene(env); } });
+      const cb = h('input', { type: 'checkbox', checked: es.dipole, onchange: (e) => { es.dipole = e.target.checked; syncScene(env); env.rerender(); } });
       box.append(sec(h, 'Dipol momenti', h('label', { class: 'calc-check' }, cb, h('span', { text: 'Sahnede ok' }))));
+      if (es.dipole && es.p3) box.append(P3().dipoleControls(env, es.p3, { sync: () => syncScene(env) }));
       const tot = dip.rows[3][1];
       box.append(h('p', { class: 'calc-big' }, h('b', { text: `${fmt(tot, 3)} D` }), h('span', { class: 'muted', text: ` · ${fmt(tot / 2.541746473, 4)} au · ${fmt(tot * 3.33564, 2)} × 10⁻³⁰ C·m` })),
         h('p', { class: 'muted', text: `x ${fmt(dip.rows[0][1], 4)} · y ${fmt(dip.rows[1][1], 4)} · z ${fmt(dip.rows[2][1], 4)} D` }),
-        h('p', { class: 'calc-note muted', text: 'Başlangıç noktası çekirdek yükü merkezidir; ok fizik uzlaşımında eksi uçtan artı uca doğrudur.' }));
+        h('p', { class: 'calc-note muted', text: 'Ok fizik uzlaşımında eksi uçtan artı uca doğrudur; başlangıcı, ölçeği ve yönü değiştirilebilir.' }));
     }
     for (const t of mrows.filter((r) => r.key !== 'dipole')) {
       const big = t.rows.length > 6;

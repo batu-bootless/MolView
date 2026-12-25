@@ -133,7 +133,7 @@ Durum: ✔ var · ≈ yakın karşılık (farkı yazılı) · ✘ kapsam dışı
 | G-V11 | Şemalar, hızlı başlat | Şablonlar, kendi şablonum | ✔ | — | `birim/calc-setup › şablonlar: uygulama`<br>`birim/calc-results › cleanTemplates` |
 | G-V12 | İş yöneticisi | İşler listesi; Çalışma Alanı › Hesaplar | ✔ | kafein | `birim/qm-jobs › sıra ve eşzamanlılık`<br>`ekran/calc › Çalışma Alanı` |
 | G-V13 | Sonuç özeti | Sonuçlar › Özet | ✔ | kafein | `birim/calc-results › extractSummary` |
-| G-V14 | Yük gösterimi | Yükler › Etiket ve Renk | ✔ | kafein | `ekran/calc-elec › Yükler ve bağlar` |
+| G-V14 | Yük gösterimi; atom ve bağ özelliklerinin (spin, kayma, Fukui, kuvvet, bağ uzunluğu ve derecesi) 3B renk ve etiketi, dipol okunun ayarları | Yükler › Etiket ve Renk; Elektrik › Dipol momenti | ✔ | kafein | `ekran/calc-elec › Yükler ve bağlar`; `ekran/analysis › Atom ve bağ` |
 | G-V15 | Yüzeyler ve küpler | Yüzeyler, Orbitaller sekmeleri: α/β yoğunluğu, NMR perdeleme yoğunluğu, Laplasyen, ELF, indirgenmiş gradyan, her veriyi her yüzeye giydirme, tek lob, kesme, çözücü kovuğu, 3B kontur düzlemi | ✔ | kafein | `ekran/calc-elec › Yüzeyler`<br>`ekran/calc-elec › Orbitaller`<br>`ekran/analysis › yüzeyler: perdeleme yoğunluğu`<br>`birim/calc-surfaces › onSurface` |
 | G-V16 | Küp aritmetiği | Yüzeyler › Küp aritmetiği | ✔ | — | `birim/cube › aritmetik` |
 | G-V17 | Titreşim animasyonu, film | Titreşimler › oynat, oklar, GIF, WebM | ✔ | kafein | `ekran/calc-freq › Titreşimler`<br>`birim/spectrum › GIF: 256 renge kadar` |
