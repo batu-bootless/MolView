@@ -96,6 +96,7 @@ test('türev, integral ve alan', () => {
   const cum = F.integral(x, x.map(() => 2), { cumulative: true });
   near(cum[cum.length - 1], 2 * x[x.length - 1], 1e-9);
   near(F.area(x, x.map(() => 1), 1, 3), 2, 1e-9); // dikdörtgen
+  near(F.area([5, 3, 1, 0], [2, 2, 2, 2], 0.5, 4), 7, 1e-9); // azalan x: uçtaki parçalar da sayılır
   const s = F.stats(x, x.map((v) => v), 2, 4);
   near(s.min, 2, 0.1);
   near(s.max, 4, 0.1);

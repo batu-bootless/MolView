@@ -98,6 +98,9 @@ test('g(r): düzgün dağılmış gazda 1 civarı, kafes atomlarında kabuklar',
   near(gl.r[first], d, 0.06);
   assert.ok(gl.g[first] > 20, String(gl.g[first])); // kafeste keskin kabuk
   near(gl.n[gl.r.findIndex((x) => x > d + 0.1)], 6, 0.3); // basit kübikte altı en yakın komşu
+  // b verilmezse yalnız a–a çiftleri sayılır, öteki elementler karışmaz
+  const mixed = cells.flatMap((p) => [p, ['H', p[1] + 0.3, p[2], p[3]]]);
+  assert.deepEqual(T.rdf([mixed], { a: 'Ar', cell: [n * d, n * d, n * d], rmax: 6, bins: 120 }).g, gl.g);
   assert.deepEqual(T.rdf([], {}).r, []);
   assert.deepEqual(T.rdf(frames, { a: 'Xe' }).g, []);
 });

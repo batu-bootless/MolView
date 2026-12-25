@@ -10,7 +10,7 @@ on:
 jobs:
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 50 # 64 ekran testi dosyası tek sırada koşar
     steps:
       - uses: actions/checkout@v4
 

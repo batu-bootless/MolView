@@ -130,17 +130,18 @@
 
   /**
    * Radyal dağılım işlevi g(r). cell verilirse [a,b,c] kenarlı dik kutuda en yakın görüntü kuralıyla,
-   * verilmezse sonlu küme sayımı (yoğunluk, atomların kapladığı kürenin hacminden kestirilir).
+   * verilmezse sonlu küme sayımı (yoğunluk, atomların sınır kutusu + rmax payından kestirilir).
    */
   function rdf(frames, { a = null, b = null, cell = null, rmax = 8, bins = 100 } = {}) {
     if (!frames || !frames.length) return { r: [], g: [], n: [] };
     const el = frames[0].map((x) => String(x[0]));
     const idxA = el.map((e, i) => [e, i]).filter(([e]) => !a || e === a).map(([, i]) => i);
-    const idxB = el.map((e, i) => [e, i]).filter(([e]) => !b || e === (b || a)).map(([, i]) => i);
+    const eb = b || a; // b verilmezse a–a
+    const idxB = el.map((e, i) => [e, i]).filter(([e]) => !eb || e === eb).map(([, i]) => i);
     if (!idxA.length || !idxB.length) return { r: [], g: [], n: [] };
     const dr = rmax / bins;
     const hist = new Array(bins).fill(0);
-    const same = (!a && !b) || a === (b || a);
+    const same = a === eb;
     let pairs = 0;
     for (const f of frames) {
       const P = xyz(f);

@@ -1,4 +1,30 @@
-## Sonraki sürüm (taslak)
+## MolView 0.46.0
+
+**Pencereler ve sekmeler**
+- En üstte molekül sekmeleri var: her molekül kendi sekmesinde açılıyor, tıklayınca aradaki geçiş anında oluyor. Her sekmenin yapısı, bakış açısı, ölçümleri, notları, raporu ve geri alma geçmişi ayrı. Sekmeler sürüklenip sıralanıyor, kapatılan geri açılıyor, uygulama yeniden başlayınca geri geliyor (Ctrl+T, Ctrl+W, Ctrl+Tab, Ctrl+Shift+T).
+- Tablo ekranında da sekmeler var: birkaç tablo sayfası açılıyor, yeniden adlandırılıyor, aralarında geçiliyor. Sayfalar artık kapatınca kaybolmuyor.
+- "Tabloya kaydet" düğmesi: bilgi panelindeki hesaplanan özellikler, hesap sonuçları ve sonuç tabloları tek tıkla Tablo ekranına yazılıyor.
+- Hesap ve Rapor ekranları kendiliğinden ayrı pencerede açılıyor. Rapor editörünün üst şeridi tek satıra indi, istenirse tümüyle gizleniyor.
+- Rapor, Protokol ve Dosya aç, Çalışma Alanı düğmesinin yanındaki menüye alındı. Şeritte Sonuçlar ve Hesapla yerine Gösterim, Bakış, Çözümleme ve Çıktı araçları var; dar pencerede sığmayanlar "»" menüsünde.
+
+**Yeni görüntüleme araçları**
+- Görünüm kipleri: yumuşak gölge ve ana çizgi. Ortografik izdüşüm ve stereo görünüm (yan yana ya da kırmızı–camgöbeği).
+- Seçime, dikdörtgen alana ya da çift tıklanan atoma yakınlaşma. Bakışlar adıyla saklanıyor, aralarında yumuşak geçiş yapılıyor; döndürme ve görünüm turu video ya da GIF olarak kaydediliyor.
+- Simetri öğeleri 3B'de: dönme eksenleri, ayna düzlemleri ve merkez tek tek açılıp kapatılıyor.
+- Sterik çözümleme: gömülü hacim ve çeyrekleri, sterik harita, koni açısı, katı açı ve Sterimol değerleri.
+- Halka büzülmesi ve konformasyon adı, düzlemler arası açı ve uzaklık, eşgüdüm çokyüzlüsü ve bozulma ölçütleri.
+- Kristaller: hücre doldurma, ısıl elipsoitler, Miller düzlemleri ve benzetimli toz kırınım deseni; deneysel desenle karşılaştırılabiliyor.
+- İlaç benzerliği radar grafiği: altı özellik ve ağızdan alınan ilaçlarda sık görülen aralık.
+
+**Yakınsama araçları**
+- Yakınsama panosu: her ölçütün eşiğine oranı tek grafikte, hedefe kalan uzaklık, "yavaş", "duraksadı", "salınıyor" gibi bir tanı ve tek tıkla kuruluma uygulanan öneriler. SCF için geometri başına yineleme sayısı da çiziliyor.
+- Yakınsama çalışması: temel seti, ızgarayı ya da k noktasını basamak basamak artıran hesap dizisi; sınır değer kestirimi ve hedef duyarlığa yeten en ucuz seçenek.
+- Dinamik çözümlemesi: dengeye geliş noktası, ortalama ve hatası, otokorelasyon, atom başına oynaklık (RMSF), radyal dağılım g(r) ve kareler arası RMSD haritası.
+
+**Yeni grafik araçları**
+- Bütün grafiklerde "Çözümle": eğri uydurma (doğru, polinom, üstel, kuvvet, Gauss, Lorentz), tepe bulma, türev, integral, düzleştirme ve iki imleçle ölçüm.
+- Tepkime enerji profili: çok basamaklı, birkaç yol aynı eksende. Seviyeler hesaplardan ya da elle giriliyor; engeller ve hız belirleyen aralık yazılıyor, profil projeyle birlikte saklanıyor.
+- Tablo grafikleri: dağılım ve regresyon, histogram, kutu grafiği, korelasyon haritası ve sütun istatistikleri. Noktaya tıklayınca o satırın molekülü açılıyor.
 
 **Spektrumlar**
 - Birkaç hesabın ve deney dosyasının spektrumu tek grafikte: her birine ad, ağırlık, kayma, renk ve çizgi türü verilebiliyor. Ağırlıklar enerjiden Boltzmann payı olarak da hesaplanıyor; birleşik eğri ve deneyle benzerlik gösteriliyor.
@@ -6,7 +32,7 @@
 - Anharmonik hesapta Raman şiddetleri de var; harmonik ve anharmonik Raman ile VCD aynı grafikte karşılaştırılıyor.
 - İzotopolog karşılaştırması: birkaç izotop kümesinin frekansları, kaymaları ve spektrumları yan yana. Yeni hesap gerekmiyor.
 
-**Grafikler**
+**Grafiklerde kolaylıklar**
 - Her grafikte dikdörtgenle yakınlaştırma, Shift ile kaydırma, geri alma ve sağ tık menüsü var. Göstergedeki ada tıklamak eğriyi gizliyor.
 - Grafik özellikleri penceresi: başlık, eksen adları ve aralıkları, ters eksen, ızgara, eğri rengi, kalınlığı ve türü, sayı biçimi, yazı boyu.
 - İyileştirme, tarama, tepkime yolu, bant ve dinamik boyunca seçilen uzaklık, açı ve dihedral grafiğe eklenebiliyor. Gradyan, tepkime kuvveti ve açısal momentum da çizilebiliyor.
@@ -29,7 +55,7 @@
 - Sahne ve grafikler TIFF, EPS ve JPEG olarak da kaydediliyor; genişlik ve çözünürlük yazılabiliyor, gri tonlama seçilebiliyor.
 
 **Düzeltmeler**
-- Sağ paneldeki açık kartlar başlık boyuna sıkışmıyor.
+- Sağ paneldeki Tahmini zararlılık, Bul, Simetrileştir, Notlar ve Element bileşimi kartları kapatılınca yeniden açılıyor.
 - Grafiğin kenarındaki noktalar yarım çizilmiyor. Çok noktalı eğrilerde işaretler çizgiyi örtmüyor, yakınlaştırınca görünüyor; uzun eksen adı iki satıra bölünüyor.
 - Yoğunluğun kontur kesitinde dış çizgiler eksik kalmıyor: düzeyler 0,001'den başlayan alışılmış diziyle çiziliyor.
 - 3B sahnedeki yük, uzaklık ve dipol yazıları molekülü örtmüyor.

@@ -267,7 +267,7 @@
     for (let i = 1; i < Math.min(x.length, y.length); i++) {
       const x0 = x[i - 1];
       const x1 = x[i];
-      if (x1 < lo || x0 > hi) continue;
+      if (Math.max(x0, x1) < lo || Math.min(x0, x1) > hi) continue; // x azalan sırada da olabilir
       const p0 = Math.max(Math.min(x0, x1), lo);
       const p1 = Math.min(Math.max(x0, x1), hi);
       const t0 = (p0 - x0) / ((x1 - x0) || 1);
