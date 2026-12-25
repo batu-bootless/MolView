@@ -18,7 +18,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const zlib = require('node:zlib');
-const { launch, waitForTitle, idle } = require('./harness');
+const { launch, waitForTitle, idle, waitFile } = require('./harness');
 
 const FIX = path.join(__dirname, '..', 'fixtures', 'qm');
 const FAKE = path.join(__dirname, 'fake-qm.js');
@@ -96,8 +96,7 @@ describe('Hesap ekranı: içe aktarma, dışa aktarma, dönüştürücü, harici
     await app.evaluate(({ dialog }, fp) => { dialog.showSaveDialog = async () => ({ canceled: false, filePath: fp }); }, out);
     await dlg.locator('button', { hasText: /^Kaydet…$/ }).click();
     await win.waitForFunction(() => /kaydedildi/.test(document.body.innerText), null, { timeout: 10000 }).catch(() => {});
-    for (let i = 0; i < 50 && !fs.existsSync(out); i++) await new Promise((r) => setTimeout(r, 100));
-    const text = fs.readFileSync(out, 'utf8');
+    const text = (await waitFile(out)).toString('utf8');
     assert.match(text, /^Number of atoms\s+I\s+20$/m);
     assert.match(text, /^Cartesian Force Constants\s+R\s+N=\s+1830$/m);
     // Z-matris seçeneği yalnız harici girdide

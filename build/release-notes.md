@@ -1,3 +1,7 @@
+## MolView 0.46.1
+
+- Video kaydında kare kaybı giderildi: titreşim, yörünge, döndürme ve görünüm turu videoları yavaş bilgisayarda da eksiksiz ve doğru hızda kaydediliyor. Kayıt ayrıca daha kısa sürüyor.
+
 ## MolView 0.46.0
 
 **Pencereler ve sekmeler**
