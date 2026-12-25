@@ -61,6 +61,15 @@
     return { shape: [dim, dim], data };
   }
 
+  /* Raman optik etkinliği: I(sağ) − I(sol), 10⁻⁴ Å⁴/amu. inv = [αG', β(G')², β(A)²]; ortak çarpanlar Raman aktivitesiyle aynı. */
+  const HC_NM_EH = 45.56335252767; // λ (nm) = 45.5634 / ω (Eh)
+  const ROA_GEOM = { back: 'Geri saçılma (180°)', forward: 'İleri saçılma (0°)', right: 'Dik saçılma (90°, depolarize)' };
+  function roaOf(inv, geom = 'back') {
+    if (!inv) return null;
+    const [ag, bg, ba] = inv.map(Number);
+    return geom === 'forward' ? 4 * (45 * ag + bg - ba) : geom === 'right' ? 12 * bg - 4 * ba : 24 * bg + 8 * ba;
+  }
+
   function extractFreq(rec) {
     const st = freqStep(rec && rec.result);
     if (!st) return null;
@@ -79,6 +88,9 @@
       raman: Array.isArray(st.raman_activity) ? st.raman_activity.map((v) => (v == null ? null : Number(v))) : null,
       depol: Array.isArray(st.raman_depol) ? st.raman_depol.map((v) => (v == null ? null : Number(v))) : null,
       vcd: Array.isArray(st.vcd_rot) ? st.vcd_rot.map((v) => (v == null ? null : Number(v))) : null,
+      roaInv: Array.isArray(st.roa_invariants) ? st.roa_invariants : null,
+      roa: Array.isArray(st.roa_invariants) ? st.roa_invariants.map((v) => roaOf(v)) : null,
+      ramanNm: Number(st.raman_nm) > 0 ? Number(st.raman_nm) : null,
       redMass: Array.isArray(st.reduced_mass_amu) ? st.reduced_mass_amu.map(Number) : null,
       forceConst: Array.isArray(st.force_const_mdyn) ? st.force_const_mdyn.map(Number) : null,
       modes: normModes(st.modes, n),
@@ -98,7 +110,7 @@
       label: st.method_label || '',
       level: st.level || null,
       energy: st.energy || {},
-      has: { modes: names.has('modes.json'), hessian: names.has('hessian.npy') || hessLower(st, n) != null, apt: names.has('apt.npy'), aat: names.has('aat.npy') },
+      has: { modes: names.has('modes.json'), hessian: names.has('hessian.npy') || hessLower(st, n) != null, apt: names.has('apt.npy'), aat: names.has('aat.npy'), scatter: names.has('scatter.npy') },
       hessianLower: names.has('hessian.npy') ? null : hessLower(st, n),
     };
   }
@@ -141,6 +153,7 @@
       raman: fd.raman ? fd.raman[i] : null,
       depol: fd.depol ? fd.depol[i] : null,
       vcd: fd.vcd ? fd.vcd[i] : null,
+      roa: fd.roa ? fd.roa[i] : null,
       mu: fd.redMass ? fd.redMass[i] : null,
       k: fd.forceConst ? fd.forceConst[i] : null,
       sym: (symOf(fd) && symOf(fd).labels && symOf(fd).labels[i]) || '',
@@ -153,19 +166,20 @@
    * kind: 'ir' (km/mol ya da ε alanı), 'raman' (aktivite Å⁴/amu ya da kesit cm²/sr),
    * 'vcd' (işaretli Δε alanı; mirror: ayna eşi)
    */
-  function sticksFor(fd, kind, { scale = 1, ramanMode = 'activity', laserNm = 532, T = 298.15, irMode = 'kmmol', mirror = false } = {}) {
+  function sticksFor(fd, kind, { scale = 1, ramanMode = 'activity', laserNm = 532, T = 298.15, irMode = 'kmmol', mirror = false, roaGeom = 'back' } = {}) {
     if (!fd) return [];
     const src = kind === 'raman' ? fd.raman : kind === 'vcd' ? fd.vcd : kind === 'roa' ? fd.roa : fd.ir;
     if (!src) return [];
     const out = [];
     fd.freqs.forEach((f, i) => {
-      const v = src[i];
+      const v = kind === 'roa' && fd.roaInv ? roaOf(fd.roaInv[i], roaGeom) : src[i];
       if (!(f > 0) || v == null || !Number.isFinite(v)) return;
       const x = f * scale;
       let y = v;
       if (kind === 'raman' && ramanMode === 'cross') y = SP().ramanCrossSection(x, v, { laserNm, T });
       if (kind === 'ir' && irMode === 'eps') y = SP().irEpsilon(v);
       if (kind === 'vcd') y = SP().vcdEpsilon(x, mirror ? -v : v);
+      if (kind === 'roa' && mirror) y = -v;
       out.push({ x, y, i });
     });
     return out;
@@ -211,10 +225,10 @@
 
   /** Mod tablosu CSV (ondalık nokta). */
   function modesCSV(fd, scale = 1) {
-    const head = ['mod', 'simetri', 'frekans_cm-1', 'olcekli_cm-1', 'IR_km/mol', 'Raman_A4/amu', 'depolarizasyon', 'VCD_R_1e-44_esu2cm2', 'indirgenmis_kutle_amu', 'kuvvet_sabiti_mdyn/A'];
+    const head = ['mod', 'simetri', 'frekans_cm-1', 'olcekli_cm-1', 'IR_km/mol', 'Raman_A4/amu', 'depolarizasyon', 'VCD_R_1e-44_esu2cm2', 'ROA_180_1e-4_A4/amu', 'indirgenmis_kutle_amu', 'kuvvet_sabiti_mdyn/A'];
     const rows = [head.join(',')];
     for (const r of modeRows(fd, scale)) {
-      rows.push([r.no, r.sym, r.freq, +r.scaled.toFixed(4), r.ir ?? '', r.raman ?? '', r.depol ?? '', r.vcd ?? '', r.mu ?? '', r.k ?? ''].join(','));
+      rows.push([r.no, r.sym, r.freq, +r.scaled.toFixed(4), r.ir ?? '', r.raman ?? '', r.depol ?? '', r.vcd ?? '', r.roa ?? '', r.mu ?? '', r.k ?? ''].join(','));
     }
     return `${rows.join('\n')}\n`;
   }
@@ -279,6 +293,7 @@
     let freqs = fd.freqs;
     let ir = fd.ir;
     let vcd = fd.vcd;
+    let sc = { act: fd.raman, depol: fd.depol, roa: fd.roaInv };
     let modes = fd.modes;
     let masses = fd.masses || T.massesFor(fd.symbols, fd.isotopes);
     let redMass = fd.redMass;
@@ -291,6 +306,7 @@
       freqs = Array.from(hm.freqs);
       ir = bin.apt ? Array.from(T.irIntensities(hm.normMode, bin.apt)) : null;
       vcd = bin.apt && bin.aat ? Array.from(T.rotationalStrengths(hm.normMode, bin.apt, bin.aat)) : null;
+      sc = bin.scatter ? T.scattering(hm.normMode, bin.scatter, fd.ramanNm ? HC_NM_EH / fd.ramanNm : 0) : { act: null, depol: null, roa: null };
       modes = hm.modes.map((m) => { const out = []; for (let a = 0; a < fd.n; a++) out.push([m[3 * a], m[3 * a + 1], m[3 * a + 2]]); return out; });
       redMass = Array.from(hm.reducedMass);
       forceConst = Array.from(hm.forceConst);
@@ -303,7 +319,7 @@
       freq_scale: s.freqScale, zpe_scale: s.zpeScale,
     });
     const c1m = s.std1M ? std1MCorrection(s.temperature) : 0;
-    return { freqs, ir, vcd, modes, masses, redMass, forceConst, thermo: th, recomputedModes: redone, std1M: c1m };
+    return { freqs, ir, vcd, raman: sc.act, depol: sc.depol, roaInv: sc.roa, roa: sc.roa ? sc.roa.map((v) => roaOf(v)) : null, modes, masses, redMass, forceConst, thermo: th, recomputedModes: redone, std1M: c1m };
   }
 
   const ROW_LABELS = [
@@ -476,7 +492,7 @@
         mode: null, scale: env.fd.options.freq_scale && env.fd.options.freq_scale !== 1 ? env.fd.options.freq_scale : 1,
         hint, amplitude: 0.25, speed: 1, arrows: true, playing: false,
         kind: env.fd.ir ? 'ir' : env.fd.raman ? 'raman' : 'ir', shape: 'lorentz', fwhm: 10,
-        irMode: 'kmmol', ramanMode: 'activity', laserNm: 532, mirror: false, exp: null, zoom: null,
+        irMode: 'kmmol', ramanMode: 'activity', laserNm: env.fd.ramanNm || 532, roaGeom: 'back', mirror: false, exp: null, zoom: null,
       };
     }
     return st.vib;
@@ -487,7 +503,7 @@
    * o: {kind, scale, shape, fwhm, irMode, ramanMode, laserNm, T, mirror, exp}. match: deneyselle benzerlik (VCD, −1…1)
    */
   function spectrumSeries(fd, o) {
-    const sticks = sticksFor(fd, o.kind, { scale: o.scale || 1, ramanMode: o.ramanMode, laserNm: o.laserNm, T: o.T || 298.15, irMode: o.irMode, mirror: o.mirror });
+    const sticks = sticksFor(fd, o.kind, { scale: o.scale || 1, ramanMode: o.ramanMode, laserNm: o.laserNm, T: o.T || 298.15, irMode: o.irMode, mirror: o.mirror, roaGeom: o.roaGeom });
     if (!sticks.length) return { list: [], sticks, k: 1 };
     const fwhm = o.fwhm || 10;
     const xs = sticks.map((q) => q.x);
@@ -507,14 +523,16 @@
       { name: 'Çizgiler', x: sticks.map((q) => q.x), y: sticks.map((q) => q.y * k), sticks: true, color: '#94a3b8', width: 1.5 },
     ];
     if (o.exp) list.push({ name: 'Deneysel', x: o.exp.x, y: o.exp.y, markers: false, pickable: false, color: '#be185d', dash: [4, 3] });
-    return { list, sticks, k, match: o.exp && o.kind === 'vcd' ? SP().overlap(env1, o.exp) : null };
+    return { list, sticks, k, match: o.exp && signed(o.kind) ? SP().overlap(env1, o.exp) : null };
   }
-  const KIND = { ir: 'IR', raman: 'Raman', vcd: 'VCD' };
+  const KIND = { ir: 'IR', raman: 'Raman', vcd: 'VCD', roa: 'ROA' };
+  const signed = (kind) => kind === 'vcd' || kind === 'roa';
   const specTitle = (kind) => `${KIND[kind] || 'IR'} spektrumu`;
   function specYLabel(o) {
     if (o.exp) return 'Bağıl şiddet';
     if (o.kind === 'ir') return o.irMode === 'eps' ? 'ε (L mol⁻¹ cm⁻¹)' : 'IR (km/mol · cm)';
     if (o.kind === 'vcd') return 'Δε (L mol⁻¹ cm⁻¹)';
+    if (o.kind === 'roa') return 'Iᴿ − Iᴸ (10⁻⁴ Å⁴/amu · cm)';
     return o.ramanMode === 'cross' ? 'dσ/dΩ (cm²/sr · cm)' : 'Raman aktivitesi';
   }
   /** Spektrum görüntüsü (rapor için, ekrana çizmeden). Veri yoksa null. */
@@ -523,7 +541,7 @@
     const s = spectrumSeries(fd, o);
     if (!s.list.length) return null;
     const p = M3D.Plot.create(document.createElement('div'), {
-      xLabel: 'Dalga sayısı (cm⁻¹)', yLabel: specYLabel(o), invertX: o.kind !== 'raman', yMin: o.kind === 'vcd' ? undefined : 0, series: s.list,
+      xLabel: 'Dalga sayısı (cm⁻¹)', yLabel: specYLabel(o), invertX: !/raman|roa/.test(o.kind), yMin: signed(o.kind) ? undefined : 0, series: s.list,
       ariaLabel: specTitle(o.kind),
     });
     try { return p.toPNG(2, width, height); } finally { p.destroy(); }
@@ -535,7 +553,7 @@
     if (!iso) return env.fd;
     return {
       ...env.fd, freqs: iso.freqs, ir: iso.ir, vcd: iso.vcd || null, modes: iso.modes || env.fd.modes, masses: iso.masses,
-      redMass: iso.redMass, forceConst: iso.forceConst, raman: null, depol: null, isotopes: iso.isotopes,
+      redMass: iso.redMass, forceConst: iso.forceConst, raman: iso.raman || null, depol: iso.depol || null, roaInv: iso.roaInv || null, roa: iso.roa || null, isotopes: iso.isotopes,
       imaginary: iso.freqs.filter((f) => f < IMAG_CUT).length, isoRecomputed: true,
     };
   }
@@ -607,6 +625,7 @@
     const hasR = !!fd.raman;
     const hasIR = !!fd.ir;
     const hasV = !!fd.vcd;
+    const hasO = !!fd.roa;
     const scaled = vs.scale !== 1;
     const hasSym = rows.some((r) => r.sym);
     const thead = h('thead', {}, h('tr', {},
@@ -614,6 +633,7 @@
       hasIR ? h('th', { class: 'num', text: 'IR (km/mol)' }) : null,
       hasR ? h('th', { class: 'num', text: 'Raman (Å⁴/amu)' }) : null, hasR ? h('th', { class: 'num', text: 'Dep.' }) : null,
       hasV ? h('th', { class: 'num', text: 'R (10⁻⁴⁴ esu²·cm²)', title: 'VCD dönme şiddeti; ayna eşinde işaret değişir' }) : null,
+      hasO ? h('th', { class: 'num', text: 'ROA (10⁻⁴ Å⁴/amu)', title: 'Geri saçılmada sağ ve sol dairesel polarize ışığın farkı; ayna eşinde işaret değişir' }) : null,
       h('th', { class: 'num', text: 'μ (amu)' }), h('th', { class: 'num', text: 'k (mdyn/Å)' })));
     const tbody = h('tbody');
     const maxIR = hasIR ? Math.max(1e-9, ...fd.ir.filter(Number.isFinite)) : 1;
@@ -627,6 +647,7 @@
         hasR ? h('td', { class: 'num', text: r.raman == null ? '—' : fmt(r.raman, 2) }) : null,
         hasR ? h('td', { class: 'num muted', text: r.depol == null ? '—' : fmt(r.depol, 3) }) : null,
         hasV ? h('td', { class: 'num', text: r.vcd == null ? '—' : fmt(r.vcd, 2) }) : null,
+        hasO ? h('td', { class: 'num', text: r.roa == null ? '—' : fmt(r.roa, 2) }) : null,
         h('td', { class: 'num muted', text: fmt(r.mu, 3) }),
         h('td', { class: 'num muted', text: fmt(r.k, 3) }));
       tbody.append(tr);
@@ -756,7 +777,8 @@
     const kindSel = h('select', { 'aria-label': 'Spektrum türü' },
       fd.ir ? h('option', { value: 'ir', selected: vs.kind === 'ir', text: 'IR' }) : null,
       fd.raman ? h('option', { value: 'raman', selected: vs.kind === 'raman', text: 'Raman' }) : null,
-      fd.vcd ? h('option', { value: 'vcd', selected: vs.kind === 'vcd', text: 'VCD' }) : null);
+      fd.vcd ? h('option', { value: 'vcd', selected: vs.kind === 'vcd', text: 'VCD' }) : null,
+      fd.roa ? h('option', { value: 'roa', selected: vs.kind === 'roa', text: 'ROA' }) : null);
     kindSel.addEventListener('change', () => { vs.kind = kindSel.value; vs.zoom = null; env.rerender(); });
     const shapeSel = h('select', { 'aria-label': 'Çizgi biçimi' },
       [['lorentz', 'Lorentz'], ['gauss', 'Gauss'], ['voigt', 'Voigt']].map(([k, l]) => h('option', { value: k, selected: vs.shape === k, text: l })));
@@ -765,11 +787,12 @@
     fwhmIn.addEventListener('change', () => { const v = Number(fwhmIn.value); if (v >= 1 && v <= 200) { vs.fwhm = v; draw(); } });
     const mirrorChk = h('input', { type: 'checkbox', checked: vs.mirror });
     mirrorChk.addEventListener('change', () => { vs.mirror = mirrorChk.checked; env.rerender(); });
-    const ySel = vs.kind === 'vcd' ? null : vs.kind === 'ir'
+    const geoSel = vs.kind === 'roa' ? h('select', { 'aria-label': 'Saçılma geometrisi', onchange: () => { vs.roaGeom = geoSel.value; draw(); } }, Object.entries(ROA_GEOM).map(([k, l]) => h('option', { value: k, selected: vs.roaGeom === k, text: l }))) : null;
+    const ySel = signed(vs.kind) ? null : vs.kind === 'ir'
       ? h('select', { 'aria-label': 'Yoğunluk birimi' }, h('option', { value: 'kmmol', selected: vs.irMode === 'kmmol', text: 'km/mol' }), h('option', { value: 'eps', selected: vs.irMode === 'eps', text: 'ε (L mol⁻¹ cm⁻¹)' }))
       : h('select', { 'aria-label': 'Raman şiddeti' }, h('option', { value: 'activity', selected: vs.ramanMode === 'activity', text: 'Aktivite (Å⁴/amu)' }), h('option', { value: 'cross', selected: vs.ramanMode === 'cross', text: 'Kesit (cm²/sr)' }));
     if (ySel) ySel.addEventListener('change', () => { if (vs.kind === 'ir') vs.irMode = ySel.value; else vs.ramanMode = ySel.value; env.rerender(); });
-    const laserIn = h('input', { type: 'number', min: '200', max: '2000', step: '1', value: String(vs.laserNm), class: 'calc-num', 'aria-label': 'Uyarıcı lazer dalga boyu (nm)' });
+    const laserIn = h('input', { type: 'number', min: '200', max: '2000', step: '1', value: String(vs.laserNm), class: 'calc-num', 'aria-label': 'Uyarıcı lazer dalga boyu (nm)', disabled: !!fd.ramanNm, title: fd.ramanNm ? 'Aktiviteler bu dalga boyunda hesaplandı' : null });
     laserIn.addEventListener('change', () => { const v = Number(laserIn.value); if (v >= 200 && v <= 2000) { vs.laserNm = v; draw(); } });
     const fileIn = h('input', { type: 'file', accept: '.jdx,.dx,.jcamp,.csv,.txt,.tsv', hidden: true, 'aria-label': 'Deneysel spektrum dosyası' });
     fileIn.addEventListener('change', async () => {
@@ -797,6 +820,7 @@
         h('label', { class: 'calc-pl-opt' }, h('span', { text: 'Biçim' }), shapeSel),
         h('label', { class: 'calc-pl-opt' }, h('span', { text: 'FWHM (cm⁻¹)' }), fwhmIn),
         ySel ? h('label', { class: 'calc-pl-opt' }, h('span', { text: 'Birim' }), ySel) : h('label', { class: 'calc-pl-opt', title: 'Çizilen yapının ayna görüntüsünün (öbür enantiyomer) spektrumu' }, mirrorChk, h('span', { text: 'Ayna eşi' })),
+        geoSel ? h('label', { class: 'calc-pl-opt' }, h('span', { text: 'Geometri' }), geoSel) : null,
         vs.kind === 'raman' && vs.ramanMode === 'cross' ? h('label', { class: 'calc-pl-opt' }, h('span', { text: 'Lazer (nm)' }), laserIn) : null,
         expBtn, expDel, resetZoom, fileIn));
     const holder = h('div', { class: 'calc-plot calc-spec-plot' });
@@ -814,16 +838,16 @@
       const s = series();
       if (!s.list.length) {
         holder.textContent = '';
-        holder.append(h('p', { class: 'muted', text: vs.kind === 'raman' ? 'Raman aktivitesi yok.' : vs.kind === 'vcd' ? 'VCD şiddeti yok.' : 'IR yoğunluğu yok.' }));
+        holder.append(h('p', { class: 'muted', text: vs.kind === 'raman' ? 'Raman aktivitesi yok.' : vs.kind === 'vcd' ? 'VCD şiddeti yok.' : vs.kind === 'roa' ? 'ROA şiddeti yok.' : 'IR yoğunluğu yok.' }));
         return;
       }
       const hlIdx = vs.mode == null ? null : s.sticks.findIndex((q) => q.i === vs.mode);
       const o = {
-        xLabel: 'Dalga sayısı (cm⁻¹)', yLabel: yLabel(), invertX: vs.kind !== 'raman', yMin: vs.kind !== 'vcd' ? 0 : vs.exp ? -1.1 : undefined, yMax: vs.kind === 'vcd' && vs.exp ? 1.1 : undefined,
+        xLabel: 'Dalga sayısı (cm⁻¹)', yLabel: yLabel(), invertX: !/raman|roa/.test(vs.kind), yMin: !signed(vs.kind) ? 0 : vs.exp ? -1.1 : undefined, yMax: signed(vs.kind) && vs.exp ? 1.1 : undefined,
         series: s.list, highlight: hlIdx != null && hlIdx >= 0 ? { s: 1, i: hlIdx } : null, zoom: true,
         ariaLabel: specTitle(vs.kind),
         tipX: (x) => `${fmt(x, 1)} cm⁻¹`,
-        tipY: (y, i) => { const q = s.sticks[i]; const r = q && modeRows(fd, vs.scale)[q.i]; return q ? `Mod ${q.i + 1} · ${vs.kind === 'vcd' ? `R = ${fmt((vs.mirror ? -1 : 1) * fd.vcd[q.i], 2)}` : vs.kind === 'ir' ? `${fmt(fd.ir[q.i], 2)} km/mol` : `${fmt(fd.raman[q.i], 2)} Å⁴/amu`}${r && r.depol != null && vs.kind === 'raman' ? ` · dep. ${fmt(r.depol, 2)}` : ''}` : ''; },
+        tipY: (y, i) => { const q = s.sticks[i]; const r = q && modeRows(fd, vs.scale)[q.i]; return q ? `Mod ${q.i + 1} · ${vs.kind === 'vcd' ? `R = ${fmt((vs.mirror ? -1 : 1) * fd.vcd[q.i], 2)}` : vs.kind === 'roa' ? `ROA = ${fmt((vs.mirror ? -1 : 1) * roaOf(fd.roaInv[q.i], vs.roaGeom), 2)}` : vs.kind === 'ir' ? `${fmt(fd.ir[q.i], 2)} km/mol` : `${fmt(fd.raman[q.i], 2)} Å⁴/amu`}${r && r.depol != null && vs.kind === 'raman' ? ` · dep. ${fmt(r.depol, 2)}` : ''}` : ''; },
         onPick: (_s, i) => { const q = s.sticks[i]; if (q) selectMode(q.i, true); },
         onZoom: (z) => { vs.zoom = z; resetZoom.hidden = !z; },
       };
@@ -850,9 +874,10 @@
       env.onAction ? h('button', { type: 'button', class: 'btn ghost small', text: 'Rapora ekle', title: 'Spektrum görüntüsünü rapora ekle', onclick: () => { if (plot) env.onAction('reportSpectrum', env.rec, { png: plot.toPNG(2), kind: vs.kind }); } }) : null,
       env.openMix ? h('button', { type: 'button', class: 'btn ghost small', text: 'Spektrumları birleştir…', title: 'Birkaç hesabın ve deney dosyasının spektrumlarını tek grafikte karşılaştırır ve ağırlıklı ortalamasını alır', onclick: () => env.openMix(vs.kind) }) : null));
     if (vs.kind === 'raman') sec.append(h('p', { class: 'calc-note muted', text: 'Raman aktiviteleri kutuplanabilirlik türevlerinden; kesit, lazer dalga boyu ve sıcaklıkla (Termokimya sekmesindeki T) hesaplanır.' }));
-    if (vs.kind === 'vcd') {
-      const flat = fd.vcd.every((v) => v == null || Math.abs(v) < 0.02);
-      sec.append(h('p', { class: 'calc-note muted', text: flat ? 'Bu yapı ayna görüntüsüyle çakışır (akiral): VCD sinyali yoktur.' : 'VCD, sol ve sağ dairesel polarize ışığın soğurma farkıdır; işaretler çizilen yapıya aittir. Birden çok konformer varsa Konformer araması ile ortalama alın.' }));
+    if (fd.ramanNm && /raman|roa/.test(vs.kind)) sec.append(h('p', { class: 'calc-note muted', text: `Kutuplanabilirlik ${fmt(fd.ramanNm, 1)} nm lazer dalga boyunda hesaplandı.` }));
+    if (signed(vs.kind)) {
+      const flat = vs.kind === 'vcd' ? fd.vcd.every((v) => v == null || Math.abs(v) < 0.02) : fd.roa.every((v, i) => v == null || Math.abs(v) < 1e-3 * Math.max(1, fd.raman[i] || 0));
+      sec.append(h('p', { class: 'calc-note muted', text: vs.kind === 'roa' ? (flat ? 'Bu yapı ayna görüntüsüyle çakışır (akiral): ROA sinyali yoktur.' : 'ROA, saçılan ışığın sağ ve sol dairesel polarize bileşenlerinin farkıdır (Iᴿ − Iᴸ); işaretler çizilen yapıya aittir. Raman aktivitesinin yaklaşık binde biri kadardır.') : flat ? 'Bu yapı ayna görüntüsüyle çakışır (akiral): VCD sinyali yoktur.' : 'VCD, sol ve sağ dairesel polarize ışığın soğurma farkıdır; işaretler çizilen yapıya aittir. Birden çok konformer varsa Konformer araması ile ortalama alın.' }));
       const m = vs.exp && !flat ? spectrumSeries(fd, vs).match : null;
       if (m != null) {
         const same = (m >= 0) !== !!vs.mirror;
@@ -875,7 +900,7 @@
     }
     if (!env.loadBinary || !fd.has.hessian) throw new Error(fd.has.hessian ? 'Hessian dosyası okunamadı' : 'Bu hesapta Hessian dosyası yok; izotop için yeni hesap gerekir');
     const npy = async (name, on) => { const b = on ? await env.loadBinary(name).catch(() => null) : null; return b ? TH().parseNpy(b) : null; };
-    st.freqBin = { hessian: TH().parseNpy(await env.loadBinary('hessian.npy')), apt: await npy('apt.npy', fd.has.apt), aat: await npy('aat.npy', fd.has.aat) };
+    st.freqBin = { hessian: TH().parseNpy(await env.loadBinary('hessian.npy')), apt: await npy('apt.npy', fd.has.apt), aat: await npy('aat.npy', fd.has.aat), scatter: await npy('scatter.npy', fd.has.scatter) };
     return st.freqBin;
   }
 
@@ -962,7 +987,7 @@
         env.st.thermoResult = res;
         // Titreşimler sekmesi izotoplu frekansları gösterir
         env.st.isoFreqs = res.recomputedModes
-          ? { freqs: res.freqs, ir: res.ir, vcd: res.vcd, modes: res.modes, masses: res.masses, redMass: res.redMass, forceConst: res.forceConst, isotopes: { ...s.isotopes } }
+          ? { freqs: res.freqs, ir: res.ir, vcd: res.vcd, raman: res.raman, depol: res.depol, roaInv: res.roaInv, roa: res.roa, modes: res.modes, masses: res.masses, redMass: res.redMass, forceConst: res.forceConst, isotopes: { ...s.isotopes } }
           : null;
         if (env.st.vib) env.st.vib.select = null;
         paint();
@@ -1062,7 +1087,7 @@
   }
 
   const api = {
-    freqStep, extractFreq, normModes, modeRows, sticksFor, scaleHint, spectrumSeries, specTitle, spectrumPNG, unitMode, displacedAtoms, dipoleDerivative, vibFrames, modesCSV, modeXYZ,
+    freqStep, extractFreq, roaOf, ROA_GEOM, normModes, modeRows, sticksFor, scaleHint, spectrumSeries, specTitle, spectrumPNG, unitMode, displacedAtoms, dipoleDerivative, vibFrames, modesCSV, modeXYZ,
     defaultSettings, recompute, loadBin, thermoRows, partRows, thermoCSV, std1MCorrection, eConv, sConv,
     countsOf, speciesOf, reaction, renderVib, renderThermo, thermoBlock, modesBlock, spectrumBlock,
   };

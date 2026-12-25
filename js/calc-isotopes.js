@@ -169,7 +169,7 @@
         const seg = h('select', { class: 'table-select', 'aria-label': 'Spektrum türü', onchange: () => { st.kind = seg.value; draw(); } }, kinds.map((x) => h('option', { value: x, text: { ir: 'IR', raman: 'Raman', vcd: 'VCD', roa: 'ROA' }[x], selected: x === st.kind })));
         const draw = () => {
           const vs = env.st.vib || {};
-          const o = { key: 'iso-cmp', xLabel: 'Dalga sayısı (cm⁻¹)', yLabel: { ir: 'ε (L mol⁻¹ cm⁻¹)', raman: 'Raman aktivitesi', vcd: 'Δε (L mol⁻¹ cm⁻¹)', roa: 'ROA (Iᴿ − Iᴸ)' }[st.kind], invertX: st.kind === 'ir' || st.kind === 'vcd', yMin: st.kind === 'ir' || st.kind === 'raman' ? 0 : undefined, zoom: true, series: series(c, st.kind, { fwhm: vs.fwhm || 10, scale: vs.scale || 1 }), ariaLabel: 'İzotopolog spektrumları' };
+          const o = { key: 'iso-cmp', xLabel: 'Dalga sayısı (cm⁻¹)', yLabel: { ir: 'ε (L mol⁻¹ cm⁻¹)', raman: 'Raman aktivitesi', vcd: 'Δε (L mol⁻¹ cm⁻¹)', roa: 'Iᴿ − Iᴸ (10⁻⁴ Å⁴/amu · cm)' }[st.kind], invertX: st.kind === 'ir' || st.kind === 'vcd', yMin: st.kind === 'ir' || st.kind === 'raman' ? 0 : undefined, zoom: true, series: series(c, st.kind, { fwhm: vs.fwhm || 10, scale: vs.scale || 1 }), ariaLabel: 'İzotopolog spektrumları' };
           if (plot) plot.update(o); else plot = M3D.Plot.create(holder, o);
         };
         out.append(kinds.length > 1 ? h('label', { class: 'calc-unit' }, 'Spektrum ', seg) : '', holder);

@@ -147,6 +147,8 @@ function fakeFreq(atoms, step, E) {
     zpe_kcal: th.ZPE * 627.5094740631,
     files: [{ name: 'modes.json', kind: 'modes' }, { name: 'hessian.npy', kind: 'hessian' }, { name: 'apt.npy', kind: 'apt' }],
   };
+  if (o.roa || o.raman_nm) { out.raman_nm = o.raman_nm || 532; }
+  if (o.roa) out.roa_invariants = freqs.map((f, i) => (f > 0 ? [0.1 * Math.sin(i), +(2 * Math.sin(2.1 * i + 1)).toFixed(4), +Math.cos(1.3 * i).toFixed(4)] : null));
   if (raman) { out.raman_activity = raman; out.raman_depol = freqs.map((f, i) => (f > 0 ? +(0.75 * Math.abs(Math.cos(0.9 * i))).toFixed(4) : null)); }
   if (o.vcd) {
     // Oyuncak eksenel tensör: sabit yüklerin dönmesi (½ q ε R); kiral yapıda sıfırdan farklı dönme şiddeti verir
@@ -158,14 +160,20 @@ function fakeFreq(atoms, step, E) {
     out.files.push({ name: 'aat.npy', kind: 'aat' });
   }
   if (n <= 60) out.modes = modes;
-  if (o.vcd && !Object.keys(isotopes).length) {
+  if ((o.vcd || o.roa) && !Object.keys(isotopes).length) {
     // (R)-metiloksiran: gerçek sürücü çıktısı
     const mx = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'fixtures', 'qm', 'vcd-methyloxirane.json'), 'utf8'));
     if (mx.atoms.length === n && mx.atoms.every((a, i) => a[0] === symbols[i])) {
-      for (const k of ['freqs_cm', 'ir_kmmol', 'vcd_rot', 'modes', 'thermo', 'masses_amu']) out[k] = mx[k];
+      for (const k of ['freqs_cm', 'ir_kmmol', ...(o.vcd ? ['vcd_rot'] : []), 'modes', 'thermo', 'masses_amu']) out[k] = mx[k];
       writeNpy(path.join(dir, 'hessian.npy'), [30, 30], mx.hessian);
       writeNpy(path.join(dir, 'apt.npy'), [10, 3, 3], mx.apt);
-      writeNpy(path.join(dir, 'aat.npy'), [10, 3, 3], mx.aat);
+      if (o.vcd) writeNpy(path.join(dir, 'aat.npy'), [10, 3, 3], mx.aat);
+      if (o.roa) {
+        const rx = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'fixtures', 'qm', 'roa-methyloxirane.json'), 'utf8'));
+        for (const k of ['raman_nm', 'raman_activity', 'raman_depol', 'roa_invariants']) out[k] = rx[k];
+        writeNpy(path.join(dir, 'scatter.npy'), [30, 45], rx.scatter);
+        out.files.push({ name: 'scatter.npy', kind: 'scatter' });
+      }
     }
   }
   return out;
@@ -782,6 +790,13 @@ async function main() {
       const { vibronic_file: file, ...fx } = step.type === 'vpt2' ? VX.h2co : step.options.final === 'charge' ? VX.water : VX.glyoxal;
       for (let k = 1; k <= 4; k++) { emit('hess', { done: 3 * k, total: 12, kind: step.type === 'vpt2' ? 'vpt2' : 'ht' }); await sleep(DELAY / 2); }
       Object.assign(out, fx);
+      if (step.type === 'vpt2' && step.options.raman) {
+        const rx = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'fixtures', 'qm', 'anharm-raman.json'), 'utf8'));
+        out.raman_activity = rx.raman_activity;
+        out.raman_depol = rx.raman_depol;
+        if (step.options.vcd) out.vcd_rot = rx.vcd_rot;
+        out.anharm = { ...out.anharm, raman_curved: true, bands: out.anharm.bands.map((b, i) => ({ ...b, raman: rx.bands[i][0], depol: rx.bands[i][1] })) };
+      }
       fs.writeFileSync(path.join(dir, 'modes.json'), JSON.stringify({ schema: 1, natoms: fx.natoms, freqs_cm: fx.freqs_cm, modes: fx.modes }));
       if (file) fs.writeFileSync(path.join(dir, 'vibronic.json'), JSON.stringify(file));
     }

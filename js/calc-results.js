@@ -273,7 +273,7 @@
     if (fq && Array.isArray(fq.freqs_cm)) {
       const th = fq.thermo || {};
       const hs = { analytic: 'analitik Hessian', numeric: 'sayısal Hessian' }[fq.hessian] || '';
-      rows.push(['Frekans', [`${fq.freqs_cm.length} mod`, hs, th.point_group ? `nokta grubu ${th.point_group} (σ = ${th.sym_number})` : '', fq.raman_activity ? 'Raman' : '', fq.vcd_rot ? 'VCD' : ''].filter(Boolean).join(' · ')]);
+      rows.push(['Frekans', [`${fq.freqs_cm.length} mod`, hs, th.point_group ? `nokta grubu ${th.point_group} (σ = ${th.sym_number})` : '', fq.raman_activity ? 'Raman' : '', fq.vcd_rot ? 'VCD' : '', fq.roa_invariants ? 'ROA' : ''].filter(Boolean).join(' · ')]);
       const o = fq.thermo_options || {};
       const tp = [`T = ${fmtS(th.T ?? o.temperature, 2)} K`, `P = ${fmtS(th.P_atm ?? o.pressure_atm, 4)} atm`];
       if (o.qrrho) tp.push(`yarı-RRHO (${fmtS(o.freq0, 0)} cm⁻¹)`);
@@ -1088,7 +1088,7 @@
         tab = 'vib';
         render();
         const st = rec && rec.state ? tabState.get(rec.state.id) : null;
-        if (st && st.vib && ['ir', 'raman', 'vcd'].includes(kind) && st.vib.kind !== kind) { st.vib.kind = kind; render(); }
+        if (st && st.vib && ['ir', 'raman', 'vcd', 'roa'].includes(kind) && st.vib.kind !== kind) { st.vib.kind = kind; render(); }
         return true;
       },
       /** Titreşim/termokimya sekme durumu (testler ve Mol için). */

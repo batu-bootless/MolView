@@ -37,3 +37,7 @@ karşılaştırılır. Küresel kapalı kabuk örnekleri için motorun ilkel aç
 `vib-results.json`: anharmonik (formaldehit, B3LYP/def2-SVP) ve vibronik adımların (glioksal S₁, adyabatik Hessian + Herzberg–Teller; suyun iyonlaşması) sürücü çıktısı; `vibronic_file` alanı aynı işin `vibronic.json` dosyasıdır.
 
 `vcd-methyloxirane.json`: (R)-metiloksiran, B3LYP/def2-SVP frekans ve VCD işinin sürücü çıktısı (Hessian, atomik kutup ve eksenel tensörler, dönme şiddetleri).
+
+`roa-methyloxirane.json`: aynı molekülün 532 nm Raman ve ROA işi: aktiviteler, depolarizasyon, ROA değişmezleri ve saçılma tensörlerinin geometriye göre türevleri (30 × 45).
+
+`anharm-raman.json`: formaldehitin (`vib-results.json` ile aynı geometri ve düzey) anharmonik Raman şiddetleri; `bands` satırları [aktivite, depolarizasyon], bant sırası aynıdır.

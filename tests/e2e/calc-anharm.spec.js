@@ -144,6 +144,53 @@ describe('Hesap ekranı: anharmonik titreşim ve vibronik spektrum', { timeout: 
     assert.equal(await win.locator('.calc-vibronic-tab [aria-label="Gösterilen bant"]').count(), 0);
   });
 
+  it('Raman lazeri ve ROA: kurulum, spektrum, saçılma geometrisi, izotop', async () => {
+    const { win } = ctx;
+    await put(win, MX.atoms, 'Metiloksiran');
+    await win.evaluate((d) => M3D.calcCtl.setModel({ ...d, xc: 'b3lyp', jobType: 'optfreq', raman: false, vcd: false }), DFT);
+    assert.ok(await win.locator('#calc-raman-nm').isHidden());
+    await win.locator('#calc-roa').scrollIntoViewIfNeeded();
+    await win.locator('#calc-roa').check();
+    assert.equal(await win.getAttribute('#calc-raman-nm', 'placeholder'), '532');
+    await win.fill('#calc-raman-nm', '20');
+    await win.press('#calc-raman-nm', 'Tab');
+    assert.match(JSON.stringify(await win.evaluate(() => M3D.calcCtl.setModel({}).errors)), /200–100000 nm/);
+    await win.fill('#calc-raman-nm', '532');
+    await win.press('#calc-raman-nm', 'Tab');
+    await run(win, { roa: true });
+    await win.click('#calc-results [role=tab][data-tab="vib"]');
+    await win.selectOption('#calc-results [aria-label="Spektrum türü"]', 'roa');
+    await win.locator('.calc-spec-plot [aria-label*="ROA"]').first().waitFor({ timeout: 10000 });
+    assert.match(await text(win, '.calc-modes thead'), /ROA \(10⁻⁴ Å⁴\/amu\)/);
+    assert.match(await text(win, '.calc-modes tr[data-mode="16"]'), /-213,24/);
+    assert.match(await text(win, '.calc-spec'), /532,0 nm lazer dalga boyunda/);
+    await win.selectOption('#calc-results [aria-label="Saçılma geometrisi"]', 'right');
+    assert.equal(await win.evaluate(() => M3D.calcCtl.results().vibState().vib.roaGeom), 'right');
+    if (SHOTS) { await win.locator('.calc-spec-plot').scrollIntoViewIfNeeded(); await win.waitForTimeout(200); await win.screenshot({ path: path.join(SHOTS, 'roa.png') }); }
+    // İzotopologda Raman ve ROA saçılma tensörlerinden yeniden hesaplanır
+    const cmp = win.locator('#calc-results .calc-iso-cmp');
+    await cmp.locator('summary').click();
+    await cmp.locator('[data-iso="H"]').click();
+    await cmp.locator('.calc-iso-table').waitFor();
+    assert.ok(await cmp.locator('option[value="roa"]').count() > 0);
+  });
+
+  it('anharmonik Raman ve VCD: spektrum türü ve tablo sütunları', async () => {
+    const { win } = ctx;
+    await put(win, FX.h2co.atoms, 'Formaldehit');
+    await win.evaluate((d) => M3D.calcCtl.setModel({ ...d, xc: 'b3lyp', jobType: 'vpt2', roa: false, ramanNm: null }), DFT);
+    assert.ok(await win.locator('#calc-raman').isVisible() && await win.locator('#calc-vcd').isVisible());
+    assert.ok(await win.locator('#calc-roa').isHidden());
+    await run(win, { raman: true, vcd: true });
+    await win.click('#calc-results [role="tab"]:has-text("Anharmonik")');
+    assert.match(await text(win, '.calc-bands thead'), /Raman \(Å⁴\/amu\)\s+R \(10⁻⁴⁴ esu²·cm²\)/);
+    const one = win.locator('.calc-spec select[aria-label="Spektrum türü"]').first();
+    await one.selectOption('raman');
+    await win.locator('.calc-anharm-plot [aria-label*="Raman"]').first().waitFor({ timeout: 10000 });
+    if (SHOTS) { await win.locator('.calc-anharm-plot').scrollIntoViewIfNeeded(); await win.waitForTimeout(200); await win.screenshot({ path: path.join(SHOTS, 'anharm-raman.png') }); }
+    await win.evaluate(() => M3D.calcCtl.setModel({ raman: false, vcd: false }));
+  });
+
   it('VCD: iki işaretli spektrum, ayna eşi, deneyle benzerlik, izotop', async () => {
     const { win } = ctx;
     await put(win, MX.atoms, 'Metiloksiran');

@@ -71,12 +71,12 @@ Durum: ✔ var · ≈ yakın karşılık (farkı yazılı) · ✘ kapsam dışı
 | Kod | Özellik | Uygulamadaki karşılığı | Durum | Örnek | Testler |
 |---|---|---|---|---|---|
 | G-P01 | IR şiddetleri | Frekans › Titreşimler | ✔ | su | `test_f3_freq.AnalyticHessian.test_rhf_hessian_and_apt_match_direct`<br>`test_f3_freq.Harmonic.test_ir_unit_constant` |
-| G-P02 | Raman | Frekans › Raman | ✔ | su | `test_f3_freq.Raman.test_water_activities`<br>`test_hiz.Response.test_raman_field_derivative_matches_mode_displacement` |
+| G-P02 | Raman; lazer dalga boyunda da | Frekans › Raman, Lazer dalga boyu | ✔ | su | `test_f3_freq.Raman.test_water_activities`<br>`test_hiz.Response.test_raman_field_derivative_matches_mode_displacement`<br>`test_roa.Job.test_raman_with_laser_only` |
 | G-P03 | VCD | Frekans › VCD | ✔ | H₂O₂, metiloksiran | `test_f14_vib.Vcd.test_published`<br>`test_f14_vib.Vcd.test_numeric`<br>`ekran/calc-anharm › VCD` |
-| G-P04 | ROA | — | ✘ gerekli yanıt tensörleri yok | — | — |
+| G-P04 | ROA (geri, ileri ve dik saçılma) | Frekans › ROA | ✔ | metiloksiran | `test_roa.Activities.test_enantiomer_changes_sign`<br>`test_roa.Activities.test_origin_does_not_matter`<br>`test_roa.Activities.test_two_separated_groups`<br>`birim/calc-vib › ROA`<br>`ekran/calc-anharm › Raman lazeri ve ROA` |
 | G-P05 | Termokimya | Termokimya sekmesi (harmonik ve yarı harmonik entropi) | ✔ | su, argon | `test_f3_freq.Thermo.test_matches_direct_rrho_and_qrrho`<br>`test_f3_freq.Thermo.test_water_standard_entropy` |
 | G-P06 | Engelli dönücü | Tarama sonucu › Engelli dönücü | ✔ | üç katlı potansiyel | `birim/thermo › hinderedRotor`<br>`birim/calc-paths › rotorFromScan` |
-| G-P07 | Anharmonik (VPT2) | İş türü: Anharmonik titreşim (üçüncü ve dördüncü türevler aynı düzeyde, küçük temel setle ya da GFN2 ile) | ✔ | su, CO₂ | `test_f14_vib.Model.test_second_order`<br>`test_f14_vib.Model.test_resonance`<br>`test_f14_vib.Jobs.test_water_vpt2`<br>`test_f14_vib.Jobs.test_lower_level_field` |
+| G-P07 | Anharmonik (VPT2); IR ve Raman şiddetleri | İş türü: Anharmonik titreşim (üçüncü ve dördüncü türevler aynı düzeyde, küçük temel setle ya da GFN2 ile) | ✔ | su, CO₂ | `test_f14_vib.Model.test_second_order`<br>`test_f14_vib.Model.test_resonance`<br>`test_f14_vib.Jobs.test_water_vpt2`<br>`test_f14_vib.Jobs.test_lower_level_field`<br>`test_f14_vib.Jobs.test_raman` |
 | G-P08 | Titreşim–dönme sabitleri | Anharmonik › Dönme sabitleri | ✔ | su | `test_f14_vib.Jobs.test_water_vpt2`<br>`ekran/calc-anharm › anharmonik` |
 | G-P09 | Vibronik (FC, HT, FCHT) | İş türü: Vibronik spektrum | ✔ | formaldehit | `test_f14_vib.Vibronic.test_poisson`<br>`test_f14_vib.Vibronic.test_two_ways`<br>`test_f14_vib.Jobs.test_excited`<br>`ekran/calc-anharm › vibronik` |
 | G-P10 | Rezonans Raman | — | ✘ yanıt tensörleri yok | — | — |
@@ -137,7 +137,7 @@ Durum: ✔ var · ≈ yakın karşılık (farkı yazılı) · ✘ kapsam dışı
 | G-V15 | Yüzeyler ve küpler | Yüzeyler, Orbitaller sekmeleri: α/β yoğunluğu, NMR perdeleme yoğunluğu, Laplasyen, ELF, indirgenmiş gradyan, her veriyi her yüzeye giydirme, tek lob, kesme, çözücü kovuğu, 3B kontur düzlemi | ✔ | kafein | `ekran/calc-elec › Yüzeyler`<br>`ekran/calc-elec › Orbitaller`<br>`ekran/analysis › yüzeyler: perdeleme yoğunluğu`<br>`birim/calc-surfaces › onSurface` |
 | G-V16 | Küp aritmetiği | Yüzeyler › Küp aritmetiği | ✔ | — | `birim/cube › aritmetik` |
 | G-V17 | Titreşim animasyonu, film | Titreşimler › oynat, oklar, GIF, WebM | ✔ | kafein | `ekran/calc-freq › Titreşimler`<br>`birim/spectrum › GIF: 256 renge kadar` |
-| G-V18 | Spektrumlar; birkaç hesabın ağırlıklı birleşik spektrumu | IR, Raman, VCD, UV-Vis, ECD, NMR, EPR, vibronik, fotoelektron; Spektrumları birleştir | ✔; ✘ ROA | — | `birim/calc-vib › VCD: çizgiler`<br>`ekran/calc-td › dikey uyarılmalar`<br>`ekran/calc-nmr › NMR`<br>`birim/calc-specmix › ağırlıklı ortalama`<br>`ekran/analysis › çoklu spektrum` |
+| G-V18 | Spektrumlar; birkaç hesabın ağırlıklı birleşik spektrumu | IR, Raman, VCD, ROA, UV-Vis, ECD, NMR, EPR, vibronik, fotoelektron; Spektrumları birleştir | ✔ | — | `birim/calc-vib › VCD: çizgiler`<br>`ekran/calc-td › dikey uyarılmalar`<br>`ekran/calc-nmr › NMR`<br>`birim/calc-specmix › ağırlıklı ortalama`<br>`ekran/analysis › çoklu spektrum` |
 | G-V19 | Deneysel spektrumla karşılaştırma | Spektrum › Deneysel dosya (CSV, JCAMP-DX) | ✔ | — | `birim/spectrum › JCAMP`<br>`ekran/calc-freq › deneysel spektrum` |
 | G-V20 | Konformer ortalaması | İş türü: Konformer araması; topluluk spektrumları | ✔ | bütan | `test_f10_conf.Search.test_butane`<br>`birim/calc-conformers › topluluk spektrumu`<br>`ekran/calc-conformers › sıcaklık ve ağırlık türü` |
 | G-V21 | Tarama, IRC, iyileştirme grafikleri | Sonuç grafikleri ve oynatıcı | ✔ | — | `ekran/calc-paths › 1B tarama`<br>`birim/calc-results › extractOpt: olaylardan` |

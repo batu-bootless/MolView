@@ -3504,9 +3504,10 @@
         if (!rec || rec.error || !rec.state) return { hata: (rec && rec.error) || 'Hesap bulunamadı.' };
         const fd = V.extractFreq(rec);
         if (!fd) return { hata: 'Bu hesapta frekans sonucu yok.' };
-        const kind = /raman/i.test(String(tur || '')) ? 'raman' : /vcd|dikroizm/i.test(String(tur || '')) ? 'vcd' : 'ir';
+        const kind = /\broa\b|raman optik/i.test(String(tur || '')) ? 'roa' : /raman/i.test(String(tur || '')) ? 'raman' : /vcd|dikroizm/i.test(String(tur || '')) ? 'vcd' : 'ir';
         if (kind === 'raman' && !fd.raman) return { hata: 'Bu hesapta Raman aktiviteleri yok; frekans ayarlarında "Raman" seçilerek yeniden hesaplanmalı.' };
         if (kind === 'vcd' && !fd.vcd) return { hata: 'Bu hesapta VCD yok; frekans ayarlarında "VCD" seçilerek yeniden hesaplanmalı (HF ya da DFT).' };
+        if (kind === 'roa' && !fd.roa) return { hata: 'Bu hesapta ROA yok; frekans ayarlarında "ROA" seçilerek yeniden hesaplanmalı (HF ya da DFT).' };
         if (kind === 'ir' && !fd.ir) return { hata: 'Bu hesapta IR yoğunlukları yok.' };
         await setView('calc');
         await ctl.open(cid);
@@ -3516,8 +3517,8 @@
         const sticks = V.sticksFor(fd, kind, { scale }).sort((a, b) => Math.abs(b.y) - Math.abs(a.y)).slice(0, 10).sort((a, b) => b.x - a.x);
         const r1 = (x, d) => Number(x.toFixed(d));
         return {
-          kimlik: cid, baslik: rec.state.title || '', tur: { ir: 'IR', raman: 'Raman', vcd: 'VCD' }[kind],
-          olcek: r1(scale, 4), birim: { ir: 'km/mol', raman: 'Å⁴/amu', vcd: 'R, 10⁻⁴⁴ esu²·cm² (işaret çizilen yapıya ait)' }[kind],
+          kimlik: cid, baslik: rec.state.title || '', tur: { ir: 'IR', raman: 'Raman', vcd: 'VCD', roa: 'ROA' }[kind],
+          olcek: r1(scale, 4), birim: { ir: 'km/mol', raman: 'Å⁴/amu', vcd: 'R, 10⁻⁴⁴ esu²·cm² (işaret çizilen yapıya ait)', roa: 'geri saçılma, Iᴿ − Iᴸ, 10⁻⁴ Å⁴/amu (işaret çizilen yapıya ait)' }[kind],
           mod_sayisi: fd.freqs.length, sanal_frekans: fd.imaginary || 0,
           tepeler: sticks.map((p) => ({ dalga_sayisi_cm: r1(p.x, 1), siddet: r1(kind === 'vcd' ? fd.vcd[p.i] : p.y, 2), mod: p.i + 1 })),
           durum: 'Spektrum Hesap ekranının Titreşimler sekmesinde gösteriliyor.',

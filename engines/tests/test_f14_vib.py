@@ -111,6 +111,25 @@ class Model(unittest.TestCase):
         self.assertGreater(err[0][1] / err[1][1], 10)         # temel geçişler λ⁴ (ikinci mertebeye kadar tam)
         self.assertGreater(err[0][2] / err[1][2], 6)          # üst tonlar λ³ (birinci mertebeye kadar tam)
 
+    def test_surface(self):
+        """Dokuz bileşenli yüzey (kutuplanabilirlik) dipolle aynı bağıntıdan geçer; türevler yer değiştirmelerden geri gelir."""
+        w = np.array([1000.0, 1530.0, 3270.0])
+        f3, _, q4, z, rot, d1, d2, d3 = model(w, 0.2)
+        f = V.Field(w, f3, q4, z, rot, d1, d2, d3)
+        f.solve()
+        wide = f.moments(tuple(np.concatenate([d, 2 * d, -d], axis=-1) for d in (d1, d2, d3)))
+        mu = f.moments()
+        np.testing.assert_allclose(wide, np.concatenate([mu, 2 * mu, -mu], axis=1), atol=1e-12)
+        s = np.random.default_rng(1).normal(size=(3, 3))                               # 3 mod, 1 "atom"
+        dq = np.full(3, 0.05)
+        back = np.linalg.inv(s / np.sqrt(w / V.EH_CM)[:, None])
+
+        def at(k, h):                                        # q_k = h iken kartezyen türevler: P_j + P_jk h + ½ P_jkk h²
+            return back @ (d1 + (0 if k is None else d2[:, k] * h + 0.5 * d3[:, k] * h * h))
+        got = V.surface(w, s, at(None, 0), [at(k, 0.05) for k in range(3)], [at(k, -0.05) for k in range(3)], dq)
+        for x, y in zip(got, (d1, d2, d3)):
+            np.testing.assert_allclose(x, y, atol=1e-9)
+
     def test_spectators(self):
         """Bağlaşımsız 40 mod eklemek üç modun sonuçlarını değiştirmez (boyut tutarlılığı) ve süreyi saniyelerde bırakır."""
         w = np.array([1000.0, 1530.0, 3270.0])
@@ -370,6 +389,24 @@ class Jobs(unittest.TestCase):
         lv = {'method': 'gfn2'}
         self.assertIsNone(vpt2_task.lower_level(lv, 'gfn2', 99))
         self.refuse(helpers.mol(), {'type': 'vpt2', 'level': LEVEL, 'options': {'vpt2_field': 'pm7'}}, 'E_INPUT')
+
+    def test_raman(self):
+        """Anharmonik Raman: bakışımlı ve bakışımsız yol aynı; temel bantların şiddeti harmoniğe yakın; hızlı alanda α doğrusal alınır."""
+        lv = {'method': 'hf', 'basis': '6-31g', 'df': True}
+        opt = {'type': 'opt', 'level': lv, 'options': {'convergence': 'verytight'}}
+        r = [self.last(helpers.mol(), [opt, {'type': 'vpt2', 'level': lv, 'options': dict(o, raman=True, vcd=True)}]) for o in ({}, {'isotopes': {'0': 16}}, {'vpt2_field': 'gfn2'})]
+        a, b, c = (x['anharm'] for x in r)
+        self.assertEqual([x['raman_curved'] for x in (a, b, c)], [True, True, False])
+        self.assertLess(max(abs(v) for v in r[0]['vcd_rot']), 1e-3)                    # akiral
+        for x, y in zip(a['bands'], b['bands']):
+            self.assertAlmostEqual(x['raman'], y['raman'], delta=0.02 + 0.01 * y['raman'], msg=f'{x} {y}')
+        harm = r[0]['raman_activity']
+        for q in (a, c):
+            one = {x['modes'][0]: x for x in q['bands'] if len(x['modes']) == 1}
+            for i in (2, 3):                                 # OH gerilmeleri: anharmonik düzeltme küçük
+                self.assertAlmostEqual(one[i]['raman'], harm[i - 1], delta=0.15 * harm[i - 1])
+                self.assertAlmostEqual(one[i]['depol'], r[0]['raman_depol'][i - 1], delta=0.05)
+        self.assertGreater(max(x['raman'] for x in a['bands'] if len(x['modes']) == 2), 0.05)
 
     def test_mirror(self):
         """Bakışımla elde edilen − yönü hesaplananla aynı; izotop verilince (aynı kütle bile olsa) bakışım kullanılmaz."""

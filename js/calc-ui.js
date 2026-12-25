@@ -149,6 +149,9 @@
     symIn.placeholder = 'kendiliğinden';
     const hessSel = sel('calc-hessian', { aria: 'Hessian' });
     const ramanChk = h('input', { type: 'checkbox', id: 'calc-raman' });
+    const roaChk = h('input', { type: 'checkbox', id: 'calc-roa' });
+    const laserIn = numIn('calc-raman-nm', { min: 200, max: 100000, step: '1' });
+    laserIn.placeholder = 'statik';
     const vcdChk = h('input', { type: 'checkbox', id: 'calc-vcd' });
     const isoIn = h('input', { type: 'text', id: 'calc-isotopes', maxlength: '400', placeholder: 'ör. H:2 ya da 3:2, 1:18', 'aria-label': 'İzotoplar', spellcheck: 'false', autocomplete: 'off' });
     const freqBox = h('details', { class: 'calc-adv calc-freq', id: 'calc-freq', open: true, 'data-show': 'freq' },
@@ -165,6 +168,8 @@
         field('Yarı-RRHO eşiği (cm⁻¹)', freq0In, { show: 'qrrho' }),
         h('label', { class: 'calc-check', 'data-show': 'qrrho' }, qrrhoHChk, h('span', { text: 'Entalpide de uygula' })),
         h('label', { class: 'calc-check wide', 'data-show': 'freq-ab' }, ramanChk, h('span', { text: 'Raman aktivitelerini de hesapla (kutuplanabilirlik türevleri; süreyi uzatır)' })),
+        h('label', { class: 'calc-check wide', 'data-show': 'freq-roa', title: 'Kiral moleküllerde Raman saçılmasının sağ ve sol dairesel polarize bileşenlerinin farkı. Her atom için 6 ek geometri hesaplanır; süre tahmini aşağıda gösterilir.' }, roaChk, h('span', { text: 'ROA spektrumunu da hesapla (Raman optik etkinliği, kiral moleküller; uzun sürer)' })),
+        field('Lazer dalga boyu (nm)', laserIn, { show: 'raman-nm', title: 'Kutuplanabilirlik bu dalga boyunda hesaplanır (ör. 532, 785, 1064). Boş: statik sınır, daha hızlı. ROA için boşsa 532 nm.' }),
         h('label', { class: 'calc-check wide', 'data-show': 'freq-vcd', title: 'Mutlak konfigürasyon tayini için: ayna eşi moleküllerin VCD bantları ters işaretlidir' }, vcdChk, h('span', { text: 'VCD spektrumunu da hesapla (titreşimsel dairesel dikroizm, kiral moleküller)' })),
         field('İzotoplar', isoIn, { wide: true, show: 'freq-step', title: 'Atom numarası ya da element : kütle numarası, virgülle. Boşsa her element en bol izotopuyla.' })));
 
@@ -533,7 +538,7 @@
       const lay = LY().on(model) || pbc;
       const show = {
         pbc, mol: !pbc, solv: !lay, ab, basis, props: ab && !pbc && !CR().NO_PROPS.includes(model.jobType), dft: model.method === 'dft', grid: model.method === 'dft' || dh, disp: ab || dh, tb: fam === 'tb', opt: S().hasOpt(model.jobType) || (pbc && model.pbcRelax === 'atoms') || (model.jobType === 'casscf' && model.casOpt) || (model.jobType === 'bsse' && (model.bsseOpt || model.bsseRelax)) || (model.jobType === 'composite' && model.cbsOpt !== false) || ['ts', 'neb'].includes(model.jobType) || (model.jobType === 'scan' && model.scanMode !== 'rigid') || (model.jobType === 'td' && ['opt', 'meci'].includes(model.tdTarget)), sp: model.jobType === 'sp', 'xc-custom': custom,
-        freq: fq, 'freq-step': fqStep || an, fscale: !an, 'freq-ab': fqStep && ab, 'freq-vcd': fqStep && ab && !lay, qrrho: fq && !!model.qrrho,
+        freq: fq, 'freq-step': fqStep || an, fscale: !an, 'freq-ab': (fqStep || an) && ab, 'freq-vcd': (fqStep || an) && ab && !lay, 'freq-roa': fqStep && ab && !lay, 'raman-nm': fqStep && ab && !lay && !!(model.raman || model.roa), qrrho: fq && !!model.qrrho,
         'solv-list': !lay && !!sm.list, 'solv-eps': !lay && !!sm.customEps && sv.eps != null,
         'fscale-hint': !an && !!hint && (Number(model.freqScale) !== hint.freq || Number(model.zpeScale ?? model.freqScale) !== hint.zpe),
         'opt-hess': S().hasOpt(model.jobType) && !lay, 'opt-hess-n': model.optHessian === 'each', optrot: !!model.polarRot, 'hess-from': S().usesPrevHessian(model), 'guess-from': S().usesPrevGuess(model),
@@ -585,6 +590,9 @@
       qrrhoHChk.checked = !!model.qrrhoEnthalpy;
       ramanChk.checked = !!model.raman;
       vcdChk.checked = !!model.vcd;
+      roaChk.checked = !!model.roa;
+      setNum(laserIn, model.ramanNm);
+      laserIn.placeholder = model.roa ? '532' : 'statik';
       for (const o of hessSel.options) o.disabled = o.value === 'analytic' && (!ab || !!S().hessianNote(model));
       hessSel.value = model.hessian || 'auto';
       optHessSel.value = model.optHessian || 'auto';
@@ -686,6 +694,8 @@
       else if (t === qrrhoHChk) model.qrrhoEnthalpy = qrrhoHChk.checked;
       else if (t === ramanChk) model.raman = ramanChk.checked;
       else if (t === vcdChk) model.vcd = vcdChk.checked;
+      else if (t === roaChk) model.roa = roaChk.checked;
+      else if (t === laserIn) model.ramanNm = numOrNull(laserIn.value);
       else if (t === hessSel) model.hessian = hessSel.value;
       else if (t === optHessSel) model.optHessian = optHessSel.value;
       else if (t === hessFromSel || t === guessFromSel) {
@@ -814,6 +824,8 @@
       if (k === 'field') return 'Dış elektrik alanını kaldır';
       if (k === 'tdKind') return `Uyarılmış durum yöntemini ${(XE().KIND[val] || {}).label || val} yap`;
       if (k === 'raman') return val ? 'Raman hesabını aç' : 'Raman hesabını kapat';
+      if (k === 'roa') return val ? 'ROA hesabını aç' : 'ROA hesabını kapat';
+      if (k === 'ramanNm') return val ? `Lazer dalga boyunu ${val} nm yap` : 'Statik Raman hesapla';
       if (k === 'vcd') return val ? 'VCD hesabını aç' : 'VCD hesabını kapat';
       if (k === 'hessian') return `Hessian'ı ${(D().HESSIANS.find((x) => x.key === val) || {}).label || val} yap`;
       if (k === 'convergence') return `Yakınsama ölçütünü ${(D().OPT_CONV.find((c) => c.key === val) || {}).label || val} yap`;
@@ -1895,7 +1907,7 @@
       const fs = steps.find((x) => x.type === 'freq');
       if (fs) {
         const o = fs.options || {};
-        const map = { temperature: 'temperature', pressure: 'pressure', qrrho: 'qrrho', qrrho_enthalpy: 'qrrhoEnthalpy', qrrho_freq0: 'freq0', raman: 'raman', vcd: 'vcd', freq_scale: 'freqScale', zpe_scale: 'zpeScale', symmetry_number: 'symmetryNumber', hessian: 'hessian' };
+        const map = { temperature: 'temperature', pressure: 'pressure', qrrho: 'qrrho', qrrho_enthalpy: 'qrrhoEnthalpy', qrrho_freq0: 'freq0', raman: 'raman', raman_nm: 'ramanNm', roa: 'roa', vcd: 'vcd', freq_scale: 'freqScale', zpe_scale: 'zpeScale', symmetry_number: 'symmetryNumber', hessian: 'hessian' };
         for (const [k, mk] of Object.entries(map)) if (o[k] !== undefined) s[mk] = o[k];
         if (o.etemp != null) s.etemp = o.etemp;
       }
@@ -2989,7 +3001,7 @@
         out.push(['Termokimya', th.join(' · ')]);
         if (model.jobType !== 'vpt2' && (Number(model.freqScale) !== 1 || model.zpeScale != null)) out.push(['Ölçek', `frekans ${U().fmt(Number(model.freqScale), 4)} · ZPE ${U().fmt(Number(model.zpeScale ?? model.freqScale), 4)}`]);
         if (S().hasFreq(model.jobType)) out.push(['Hessian', S().numericHessian(model) ? 'Sayısal (gradyanların sonlu farkı)' : 'Analitik']);
-        if (model.raman && S().isAb(model.method)) out.push(['Raman', 'Hesaplanır']);
+        if ((model.raman || model.roa) && S().isAb(model.method)) out.push([model.roa ? 'Raman ve ROA' : 'Raman', model.ramanNm || model.roa ? `Hesaplanır (${String(model.ramanNm || 532).replace('.', ',')} nm)` : 'Hesaplanır']);
         if (model.vcd && S().hasFreq(model.jobType) && S().isAb(model.method) && !LY().on(model)) out.push(['VCD', 'Hesaplanır']);
         if (model.isotopes) out.push(['İzotoplar', model.isotopes]);
       }
@@ -3137,7 +3149,7 @@
           if (t) model = S().applyTemplate(model, t);
         }
         for (const k of ['jobType', 'method', 'xc', 'disp', 'basis', 'charge', 'mult', 'convergence', 'maxcycles', 'ref', 'forces', 'grid', 'df', 'guess', 'etemp',
-          'temperature', 'pressure', 'qrrho', 'qrrhoEnthalpy', 'freq0', 'raman', 'vcd', 'freqScale', 'zpeScale', 'symmetryNumber', 'hessian', 'isotopes',
+          'temperature', 'pressure', 'qrrho', 'qrrhoEnthalpy', 'freq0', 'raman', 'ramanNm', 'roa', 'vcd', 'freqScale', 'zpeScale', 'symmetryNumber', 'hessian', 'isotopes',
           'props', 'cubes', 'cubeGrid', 'espDipole', 'field', 'polarBeta', 'polarGamma', 'polarWaves', 'polarRot', 'polarRotWaves', 'optHessian', 'optHessianEvery', 'stableExternal', 'stableFollow', ...PA().SETUP_KEYS, ...XE().SETUP_KEYS, ...MG().SETUP_KEYS, ...AN().SETUP_KEYS, ...CF().SETUP_KEYS, ...CR().SETUP_KEYS, ...LY().SETUP_KEYS, ...PB().SETUP_KEYS]) if (p[k] !== undefined) model[k] = Array.isArray(p[k]) ? JSON.parse(JSON.stringify(p[k])) : p[k];
         if (p.scf) model.scf = { ...model.scf, ...p.scf };
         if (p.solvent) model.solvent = { model: 'none', name: 'water', eps: null, ...model.solvent, ...(p.solvent.eps === undefined ? { eps: null } : {}), ...p.solvent };

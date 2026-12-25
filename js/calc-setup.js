@@ -14,7 +14,7 @@
  *   forces                     tek noktada kuvvetler
  *   solvent {model, name, eps} örtük çözücü (model 'none' → gaz fazı)
  *   temperature (K), pressure (atm), qrrho, qrrhoEnthalpy, freq0 (cm⁻¹)   termokimya
- *   raman, vcd, freqScale, zpeScale (null → freqScale), symmetryNumber (null → kendiliğinden), hessian
+ *   raman, ramanNm (lazer, null → statik), roa, vcd, freqScale, zpeScale (null → freqScale), symmetryNumber (null → kendiliğinden), hessian
  *   isotopes                   "2:2, H:2" biçiminde izotop seçimi (atom no ya da element : kütle numarası)
  *   constraints, scan*, ts*, neb*, irc*, md*   tepkime yolları ve dinamik (CalcPaths.defaults)
  *   corrFc, rel, basisText, cas*, frags, …     yüksek doğruluk (CalcCorr.defaults)
@@ -49,6 +49,8 @@
   const CLASH = 0.5; // Å — bundan yakın iki atom büyük olasılıkla yanlış yerleştirilmiş
   const NUM_HESS_WARN = 150; // atom — sayısal Hessian bundan büyükte çok uzun sürer
   const RAMAN_NBF_WARN = 300;
+  const ROA_COST = 1.5; // yer değiştirme başına, SCF'ye göre (ölçüm: metiloksiran B3LYP/def2-SVP, 55 geometri 110 sn)
+  const RAMAN_COST = 1.1;
 
   /** İş türünün sürücü adımları. */
   const jobSteps = (jobType) => ((D().JOB[jobType] || {}).steps || [jobType]);
@@ -70,7 +72,7 @@
       etemp: 300, forces: false,
       solvent: { model: 'none', name: 'water', eps: null },
       temperature: 298.15, pressure: 1, qrrho: false, qrrhoEnthalpy: false, freq0: 100,
-      raman: false, vcd: false, freqScale: 1, zpeScale: null, symmetryNumber: null, hessian: 'auto',
+      raman: false, ramanNm: null, roa: false, vcd: false, freqScale: 1, zpeScale: null, symmetryNumber: null, hessian: 'auto',
       isotopes: '',
       props: ['mayer', 'multipoles', 'orbital_character'], cubes: false, cubeGrid: 'medium', espDipole: false, field: '',
       polarBeta: false, polarGamma: false, polarWaves: '', polarRot: false, polarRotWaves: '', stableExternal: true, stableFollow: true,
@@ -384,10 +386,11 @@
     if (!D().HESSIANS.some((x) => x.key === (model.hessian || 'auto'))) errors.push({ code: 'E_INPUT', msg: 'Hessian yöntemi geçersiz' });
     if (model.hessian === 'analytic' && !isAb(model.method)) errors.push({ code: 'E_UNSUP', msg: 'Analitik Hessian yalnız HF ve DFT ile hesaplanır', fix: { hessian: 'auto' } });
     else if (model.hessian === 'analytic' && hessianNote(model)) errors.push({ code: 'E_UNSUP', msg: hessianNote(model), fix: { hessian: 'auto' } });
-    const raman = model.raman && model.jobType !== 'vpt2';
+    const raman = model.raman;
     if (raman && !isAb(model.method)) errors.push({ code: 'E_UNSUP', msg: 'Raman aktiviteleri yalnız HF ve DFT ile hesaplanır', fix: { raman: false } });
     if (raman && isAb(model.method) && nbf != null && nbf > RAMAN_NBF_WARN) warnings.push({ code: 'W_RAMAN', msg: `Raman için kutuplanabilirlik türevleri ${nbf} temel fonksiyonla uzun sürebilir` });
-    if (model.vcd && hasFreq(model.jobType) && !LY().on(model)) {
+    if ((model.roa || (model.raman && laserNm(model))) && hasFreq(model.jobType)) errors.push(...laserErrors(model));
+    if (model.vcd && (hasFreq(model.jobType) || model.jobType === 'vpt2') && !LY().on(model)) {
       if (!isAb(model.method)) errors.push({ code: 'E_UNSUP', msg: 'VCD yalnız HF ve DFT ile hesaplanır', fix: { vcd: false } });
       else if (numericHessian(model)) errors.push({ code: 'E_UNSUP', msg: 'VCD analitik ikinci türev gerektirir; bu kurulumda Hessian sayısal hesaplanır', fix: model.hessian === 'numeric' && !numericHessian({ ...model, hessian: 'auto' }) ? { hessian: 'auto' } : { vcd: false } });
     }
@@ -638,13 +641,31 @@
     if (model.method === 'dft' && /-v$/.test(String(model.xc || ''))) return true;
     return false;
   }
+  /** Raman lazerinin dalga boyu (nm); 0: statik kutuplanabilirlik. ROA'da boşsa 532. */
+  const laserNm = (model) => (Number(model.ramanNm) > 0 ? Number(model.ramanNm) : model.roa ? 532 : 0);
+  /** Lazer dalga boyuna bağlı Raman ve ROA'nın koşulları (sürücüdekiyle aynı). */
+  function laserErrors(model) {
+    const what = model.roa ? 'ROA' : 'Lazer dalga boyuna bağlı Raman';
+    const off = model.roa ? { roa: false } : { ramanNm: null };
+    const w = laserNm(model);
+    const x = String(model.xc || '').toLowerCase();
+    if (!isAb(model.method)) return model.roa ? [{ code: 'E_UNSUP', msg: 'ROA yalnız HF ve DFT ile hesaplanır', fix: off }] : [];
+    if (!(w >= 200 && w <= 100000)) return [{ code: 'E_INPUT', msg: 'Lazer dalga boyu 200–100000 nm aralığında olmalıdır', fix: { ramanNm: 532 } }];
+    if (LY().on(model)) return [{ code: 'E_UNSUP', msg: `${what} katmanlı hesapta desteklenmiyor`, fix: off }];
+    if (!useDf(model)) return [{ code: 'E_UNSUP', msg: `${what} yoğunluk uydurması (RI) ister`, fix: { df: true } }];
+    if (model.ref === 'ro') return [{ code: 'E_UNSUP', msg: `${what} RO referansta hesaplanamıyor; U referans seçin`, fix: { ref: 'auto' } }];
+    if (model.method === 'dft' && MG().noResponse(x)) return [{ code: 'E_UNSUP', msg: `${what} bu fonksiyonelle hesaplanamıyor (meta-GGA ya da VV10 korelasyonlu); B3LYP, PBE0 ya da ωB97X-D seçin`, fix: off }];
+    if (model.scf && Number(model.scf.smearing) > 0) return [{ code: 'E_UNSUP', msg: `${what} Fermi bulanıklaştırmasıyla hesaplanamaz`, fix: off }];
+    return [];
+  }
   /** Frekans adımının süresi: analitik ≈ N/2 × SP, sayısal ≈ 6N gradyan (+ Raman 6 × CPHF). */
   function freqCost(model, natoms, c, scaled) {
     let t;
     if (!isAb(model.method)) t = 0.8 * natoms * (0.01 + scaled) + c.fixed; // süreçlere bölünür; 105 atomda GFN2 26 sn
     else if (numericHessian(model)) t = 6 * natoms * (c.cyc + 1.0 * scaled) + c.fixed;
     else t = c.fixed + 0.25 * natoms + 0.5 * natoms * scaled; // ölçüm (B3LYP/def2-SVP): benzen 20 sn, aspirin 107 sn
-    if (model.raman && isAb(model.method)) t += 6 * natoms * scaled * 0.2 + 4 * scaled;
+    if ((model.roa || (model.raman && laserNm(model))) && isAb(model.method)) t += (6 * natoms - 5) * scaled * (model.roa ? ROA_COST : RAMAN_COST);
+    else if (model.raman && isAb(model.method)) t += 6 * natoms * scaled * 0.2 + 4 * scaled;
     if (model.vcd && isAb(model.method)) t += 1.5 * scaled;
     return t;
   }
@@ -738,7 +759,15 @@
       if (type !== 'vpt2') o.freq_scale = clampNum(model.freqScale, 0.5, 1.5, 1); // anharmonik sonuç ölçeklenmez
       if (type !== 'vpt2' && model.zpeScale != null && model.zpeScale !== '') o.zpe_scale = clampNum(model.zpeScale, 0.5, 1.5, o.freq_scale);
       if (model.symmetryNumber != null && model.symmetryNumber !== '') o.symmetry_number = clampInt(Number(model.symmetryNumber), 1, 120, 1);
-      if (type === 'freq' && model.raman && isAb(model.method)) o.raman = true;
+      if (type === 'freq' && (model.raman || model.roa) && isAb(model.method)) {
+        o.raman = true;
+        if (model.roa && !LY().on(model)) o.roa = true;
+        if (laserNm(model) && !LY().on(model)) o.raman_nm = clampNum(laserNm(model), 200, 100000, 532);
+      }
+      if (type === 'vpt2' && isAb(model.method)) { // tek adım; Raman statik
+        if (model.raman) o.raman = true;
+        if (model.vcd) o.vcd = true;
+      }
       if (type === 'freq' && model.vcd && isAb(model.method) && !LY().on(model)) o.vcd = true;
       if (type !== 'composite' && model.hessian && model.hessian !== 'auto') o.hessian = model.hessian;
     }
@@ -868,7 +897,7 @@
 
   /* ---------- Şablonlar ---------- */
   const SETUP_KEYS = ['jobType', 'method', 'xc', 'disp', 'basis', 'ref', 'convergence', 'maxcycles', 'optHessian', 'optHessianEvery', 'scf', 'grid', 'df', 'guess', 'etemp', 'forces',
-    'solvent', 'temperature', 'pressure', 'qrrho', 'qrrhoEnthalpy', 'freq0', 'raman', 'vcd', 'freqScale', 'zpeScale', 'symmetryNumber', 'hessian',
+    'solvent', 'temperature', 'pressure', 'qrrho', 'qrrhoEnthalpy', 'freq0', 'raman', 'ramanNm', 'roa', 'vcd', 'freqScale', 'zpeScale', 'symmetryNumber', 'hessian',
     'props', 'cubes', 'cubeGrid', 'espDipole', 'field', 'polarBeta', 'polarGamma', 'polarWaves', 'polarRot', 'polarRotWaves', 'stableExternal', 'stableFollow',
     ...P().SETUP_KEYS, ...X().SETUP_KEYS.filter((k) => !X().STRUCTURE_KEYS.includes(k)), ...MG().SETUP_KEYS, ...AN().SETUP_KEYS, ...CF().SETUP_KEYS, ...CR().SETUP_KEYS, ...LY().SETUP_KEYS, ...PB().SETUP_KEYS];
   const OBJ_KEYS = new Set(['scf', 'solvent']);
@@ -945,7 +974,8 @@
     }
     if (Number.isFinite(s.temperature)) setup.temperature = clampNum(s.temperature, 1, 10000, 298.15);
     if (Number.isFinite(s.pressure)) setup.pressure = clampNum(s.pressure, 1e-6, 1e6, 1);
-    for (const k of ['qrrho', 'qrrhoEnthalpy', 'raman', 'vcd']) if (typeof s[k] === 'boolean') setup[k] = s[k];
+    for (const k of ['qrrho', 'qrrhoEnthalpy', 'raman', 'roa', 'vcd']) if (typeof s[k] === 'boolean') setup[k] = s[k];
+    if (Number.isFinite(s.ramanNm) || s.ramanNm === null) setup.ramanNm = s.ramanNm === null ? null : clampNum(s.ramanNm, 200, 100000, 532);
     if (Number.isFinite(s.freq0)) setup.freq0 = clampNum(s.freq0, 1, 1000, 100);
     if (Number.isFinite(s.freqScale)) setup.freqScale = clampNum(s.freqScale, 0.5, 1.5, 1);
     if (Number.isFinite(s.zpeScale) || s.zpeScale === null) setup.zpeScale = s.zpeScale === null ? null : clampNum(s.zpeScale, 0.5, 1.5, 1);

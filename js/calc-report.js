@@ -225,7 +225,7 @@
     }
     const scale = fd.options && fd.options.freq_scale && fd.options.freq_scale !== 1 ? fd.options.freq_scale : 1;
     const spec = [];
-    for (const [kind, on] of [['ir', fd.ir], ['raman', fd.raman], ['vcd', fd.vcd]]) {
+    for (const [kind, on] of [['ir', fd.ir], ['raman', fd.raman], ['vcd', fd.vcd], ['roa', fd.roa]]) {
       if (!on) continue;
       const png = V().spectrumPNG(fd, { kind, scale, fwhm: 10, shape: 'lorentz', irMode: 'kmmol', ramanMode: 'activity', laserNm: 532, T: 298.15 }, { width: 700, height: 330 });
       if (png) spec.push(figure(png, `${L(V().specTitle(kind))}${scale !== 1 ? ` (${tr2('ölçek', 'scale')} ${fmt(scale, 4)})` : ''}, FWHM 10 cm⁻¹`));

@@ -74,6 +74,44 @@ def optical_rotation(mf, h1, s1, omegas, tol=1e-6):
     return out
 
 
+def scattering(mf, omega, h1=None, s1=None, origin=(0.0, 0.0, 0.0), tol=1e-7):
+    """Işık saçılmasının üç tensörü ω frekansında (au): α (3×3) ve h1 verilirse G' (3×3), A (3×3×3).
+
+    G'_αβ: elektrik (α)–manyetik (β) dipol, GIAO ile; A_α,βγ: elektrik dipol–dört kutup, Θ_βγ = −½(3r_β r_γ − r²δ).
+    İkisi de `origin` noktasına göredir; saçılma şiddetleri bu noktadan bağımsızdır. Üçü de aynı (X, Y) yanıtından gelir.
+    h1 (spin başına) ve s1: magnetic.h10() çıktısı."""
+    op, de, cocc, cvir = operator(mf)
+    mol = mf.mol
+    o = np.asarray(origin, dtype=float)
+
+    def vo(m):
+        return [np.matmul(np.matmul(cv.T, m), co) for co, cv in zip(cocc, cvir)]
+    r = mol.intor_symmetric('int1e_r', comp=3)
+    h = vo(r)
+    if omega:
+        x, y = _electric(op, de, h, omega, tol)
+        xy = [a + b for a, b in zip(x, y)]
+    else:
+        xy = [2 * u for u in cphf.solve(op, de, h, tol)[0]]
+    a = -op.g * sum(np.einsum('xai,yai->xy', p, q) for p, q in zip(h, xy))
+    a = .5 * (a + a.T)
+    if h1 is None:
+        return a, None, None
+    from .mag import magnetic_rhs
+    with mol.with_common_orig(o):
+        rr = mol.intor('int1e_rr', comp=9).reshape(3, 3, *r.shape[1:])
+    th = 1.5 * rr - .5 * np.einsum('xxpq,yz->yzpq', rr, np.eye(3))
+    q = vo(th.reshape(9, *r.shape[1:]))
+    quad = -op.g * sum(np.einsum('xai,yai->xy', p, t) for p, t in zip(xy, q)).reshape(3, 3, 3)
+    b = magnetic_rhs(op, cocc, cvir, cphf.reference(mf)[2], h1, s1)[0]
+    ao = mol.aoslice_by_atom()
+    pos = np.concatenate([np.repeat(mol.atom_coord(i)[None], ao[i, 3] - ao[i, 2], axis=0) for i in range(mol.natm)]) - o
+    t = vo(-np.cross(np.broadcast_to(pos[None], (*r.shape[1:], 3)), r.transpose(1, 2, 0)).transpose(2, 0, 1))
+    g = -op.g * sum(np.einsum('xai,yai->xy', yy - xx, bb) + .5 * omega * np.einsum('xai,yai->xy', p, qq)
+                    for xx, yy, p, bb, qq in zip(x, y, xy, b, t))
+    return a, g, quad
+
+
 def polarizability(mf, omegas=(0.0,), tol=1e-6):
     """[α(ω)] (3×3, au); ω = 0 statik."""
     op, de, cocc, cvir = operator(mf)

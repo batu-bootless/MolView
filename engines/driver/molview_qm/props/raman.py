@@ -66,14 +66,18 @@ def _summary(da):
     return float(45 * a * a + 7 * g2), float(3 * g2 / den) if den > 1e-14 else 0.0
 
 
-def activities(engine, coords_ang, vib, skip_imaginary=True):
-    """Mod başına (aktivite Å⁴/amu, depolarizasyon oranı); sanal modlarda None."""
-    if hasattr(engine, 'with_field') and len(vib['freqs_cm']) > MIN_MODES:
+def activities(engine, coords_ang, vib, skip_imaginary=True, tensors=False, force=False):
+    """Mod başına (aktivite Å⁴/amu, depolarizasyon oranı); sanal modlarda None.
+
+    tensors: üçüncü değer ∂α/∂R (N, 3, 9) olur (modlar boyunca itilen küçük moleküllerde None; force: onlarda da alan türevi)."""
+    if hasattr(engine, 'with_field') and (force or len(vib['freqs_cm']) > MIN_MODES):
         d = alpha_derivatives(engine)
         out = [None if skip_imaginary and w < 0 else _summary(np.einsum('nx,nxij->ij', q, d) * BOHR_ANG ** 2)
                for q, w in zip(vib['norm_mode'], vib['freqs_cm'])]
-        return [o and o[0] for o in out], [o and o[1] for o in out]
-    return activities_by_mode(engine, coords_ang, vib, skip_imaginary)
+        r = [o and o[0] for o in out], [o and o[1] for o in out]
+        return (*r, d.reshape(len(d), 3, 9)) if tensors else r
+    r = activities_by_mode(engine, coords_ang, vib, skip_imaginary)
+    return (*r, None) if tensors else r
 
 
 def activities_by_mode(engine, coords_ang, vib, skip_imaginary=True):

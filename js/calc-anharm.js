@@ -172,7 +172,9 @@
     if (model.jobType === 'vpt2') {
       const f = fieldLevel(m, natoms);
       const one = f === 'same' || !hessAt ? hess : hessAt(f === 'small' ? { basis: 'def2-svp' } : { method: 'gfn2', basis: null, disp: 'none' });
-      return 6 + hess + (one * 2 * k * 0.75) / parallel(threads); // yaklaşık dörtte biri bakışımdan
+      // Raman: yer değiştirme başına alan içinde 13 gradyan (GFN2 alanında yalnız denge geometrisinde)
+      const ram = model.raman && isAb(model.method) ? 13 * grad * (1 + (f === 'gfn2' ? 0 : (2 * k * 0.75) / parallel(threads))) : 0;
+      return 6 + hess + (one * 2 * k * 0.75) / parallel(threads) + ram; // yaklaşık dörtte biri bakışımdan
     }
     let t = hess;
     const g = m.vbFinal === 'charge' ? grad : 3.4 * sp;
@@ -207,7 +209,7 @@
   }
   function extractAnharm(rec) {
     const st = lastWith(rec, 'vpt2', 'anharm');
-    return st && Array.isArray(st.anharm.bands) ? { step: st, a: st.anharm, freqs: (st.freqs_cm || []).map(Number), ir: st.ir_kmmol || null, warnings: st.warnings || [] } : null;
+    return st && Array.isArray(st.anharm.bands) ? { step: st, a: st.anharm, freqs: (st.freqs_cm || []).map(Number), ir: st.ir_kmmol || null, raman: st.raman_activity || null, vcd: st.vcd_rot || null, warnings: st.warnings || [] } : null;
   }
   function extractVibronic(rec) {
     const st = lastWith(rec, 'vibronic', 'vibronic');
@@ -235,36 +237,60 @@
 
   /** Bant satırları (dalga sayısına göre): tür, harmonik, anharmonik, kayma, yoğunluk, karışım. */
   function bandRows(xd, { kind = 'all', min = 0 } = {}) {
+    const vcd = vcdOf(xd);
     const rows = xd.a.bands.map((b, i) => ({
-      i, modes: b.modes, label: stateLabel(b.modes), kind: bandKind(b.modes), harm: b.harm, vpt2: b.vpt2, cm: b.cm, shift: b.cm - b.harm, ir: b.ir,
+      i, modes: b.modes, label: stateLabel(b.modes), kind: bandKind(b.modes), harm: b.harm, vpt2: b.vpt2, cm: b.cm, shift: b.cm - b.harm, ir: b.ir, raman: b.raman ?? null, depol: b.depol ?? null, vcd: vcd ? vcd[i] : null,
       mix: b.mix || null, fermi: Array.isArray(b.mix) && b.mix.length > 1,
     }));
     rows.sort((p, q) => p.cm - q.cm);
     return rows.filter((r) => (kind === 'all' || r.kind === kind) && (r.kind === 'fund' || r.ir == null || r.ir >= min));
   }
 
-  /** Harmonik ve anharmonik IR serileri. o: {fwhm, shape, exp} */
+  /**
+   * Bantların dönme şiddeti: temel geçişin harmonik değeri; Fermi rezonansında karışım payıyla bantlara dağılır.
+   * Üst ton ve birleşimlerin kendi şiddeti hesaplanmaz (0).
+   */
+  function vcdOf(xd) {
+    if (!xd.vcd) return null;
+    const own = (s) => (s.length === 1 ? Number(xd.vcd[s[0] - 1]) || 0 : 0);
+    return xd.a.bands.map((b) => (Array.isArray(b.mix) && b.mix.length > 1 ? b.mix.reduce((t, [s, w]) => t + w * own(s), 0) : own(b.modes)));
+  }
+  const SPEC = {
+    ir: { label: 'IR', unit: 'km/mol', y: 'IR (km/mol · cm)' },
+    raman: { label: 'Raman', unit: 'Å⁴/amu', y: 'Raman aktivitesi (Å⁴/amu · cm)' },
+    vcd: { label: 'VCD', unit: '10⁻⁴⁴ esu²·cm²', y: 'Δε (L mol⁻¹ cm⁻¹)' },
+  };
+  /** Sonuçta bulunan spektrum türleri. */
+  const specKinds = (xd) => [xd.a.bands.some((b) => b.ir != null) && 'ir', xd.raman && xd.a.bands.some((b) => b.raman != null) && 'raman', xd.vcd && 'vcd'].filter(Boolean);
+
+  /** Harmonik ve anharmonik spektrum serileri. o: {kind, fwhm, shape, exp} */
   function irSeries(xd, o = {}) {
     const fwhm = o.fwhm || 10;
+    const kind = o.kind || 'ir';
     const active = xd.a.active || [];
-    const harm = (xd.freqs || []).map((f, i) => ({ x: f, y: xd.ir ? Number(xd.ir[i]) || 0 : 0 })).filter((q) => q.x > 0);
-    const an = xd.a.bands.map((b, i) => ({ x: b.cm, y: Number(b.ir) || 0, i })).filter((q) => q.x > 0);
+    const hv = xd[kind];
+    const av = kind === 'vcd' ? vcdOf(xd) : null;
+    const scale = (x, y) => (kind === 'vcd' ? SP().vcdEpsilon(x, y) : y);
+    const harm = (xd.freqs || []).map((f, i) => ({ x: f, y: hv ? scale(f, Number(hv[i]) || 0) : 0 })).filter((q) => q.x > 0);
+    const an = xd.a.bands.map((b, i) => ({ x: b.cm, y: scale(b.cm, Number(av ? av[i] : b[kind]) || 0), i })).filter((q) => q.x > 0);
     // Harmonik bırakılan (sınırın altındaki) modlar anharmonik spektrumda da yerinde durur
     harm.forEach((q, i) => { if (!active.includes(i + 1)) an.push({ x: q.x, y: q.y, i: -1 }); });
-    if (![...harm, ...an].some((q) => q.y > 0)) return { list: [], sticks: [], k: 1 };
-    const seen = an.filter((q) => q.y > 1e-3);
+    if (![...harm, ...an].some((q) => q.y !== 0)) return { list: [], sticks: [], k: 1 };
+    const big = Math.max(...an.map((q) => Math.abs(q.y)), 1e-12);
+    const low = kind === 'ir' ? 1e-3 : 1e-5 * big;
+    const seen = an.filter((q) => Math.abs(q.y) > low);
     const xs = [...harm, ...seen].map((q) => q.x);
     let xmin = Math.min(400, Math.max(0, Math.min(...xs) - 6 * fwhm));
-    let xmax = Math.max(4000, Math.max(...harm.map((q) => q.x)) + 6 * fwhm, ...seen.filter((q) => q.y > 0.05).map((q) => q.x + 6 * fwhm));
+    let xmax = Math.max(4000, Math.max(...harm.map((q) => q.x)) + 6 * fwhm, ...seen.filter((q) => Math.abs(q.y) > (kind === 'ir' ? 0.05 : 5e-4 * big)).map((q) => q.x + 6 * fwhm));
     if (o.exp) { xmin = Math.min(xmin, Math.max(0, Math.min(...o.exp.x))); xmax = Math.max(xmax, Math.max(...o.exp.x)); }
     const opt = { shape: o.shape || 'lorentz', fwhm, xmin, xmax, step: 1, normalize: 'none' };
     const e1 = SP().broaden(harm, opt);
     const e2 = SP().broaden(an.map((q) => ({ x: q.x, y: q.y })), opt);
-    const top = (y) => { let m = 0; for (const v of y) m = Math.max(m, v); return m || 1; };
+    const top = (y) => { let m = 0; for (const v of y) m = Math.max(m, Math.abs(v)); return m || 1; };
     const n1 = o.exp ? top(e1.y) : 1;
     const n2 = o.exp ? top(e2.y) : 1;
-    const k = (top(e2.y) / n2) / Math.max(1e-12, ...an.map((q) => q.y));
-    const sticks = an.filter((q) => q.i >= 0 && q.y > 1e-3);
+    const k = (top(e2.y) / n2) / Math.max(1e-12, ...an.map((q) => Math.abs(q.y)));
+    const sticks = an.filter((q) => q.i >= 0 && Math.abs(q.y) > low);
     const list = [
       { name: 'Harmonik', x: Array.from(e1.x), y: Array.from(e1.y, (v) => v / n1), markers: false, pickable: false, color: C_REF, dash: [5, 3], width: 1.6 },
       { name: 'Anharmonik', x: Array.from(e2.x), y: Array.from(e2.y, (v) => v / n2), markers: false, pickable: false, color: C_MAIN },
@@ -371,8 +397,8 @@
   const q = (x) => `"${String(x == null ? '' : x).replace(/"/g, '""')}"`;
   const numS = (x) => (x == null || !Number.isFinite(Number(x)) ? '' : String(x));
   function bandsCSV(xd) {
-    const head = ['atama', 'tur', 'harmonik_cm-1', 'vpt2_cm-1', 'anharmonik_cm-1', 'kayma_cm-1', 'ir_km_mol-1', 'karisim'];
-    return `${[head.join(','), ...bandRows(xd).map((r) => [q(r.label), KIND_LABEL[r.kind], numS(r.harm), numS(r.vpt2), numS(r.cm), r.shift.toFixed(3), numS(r.ir), q(mixText(r.mix))].join(','))].join('\n')}\n`;
+    const head = ['atama', 'tur', 'harmonik_cm-1', 'vpt2_cm-1', 'anharmonik_cm-1', 'kayma_cm-1', 'ir_km_mol-1', ...(xd.raman ? ['raman_A4_amu', 'depolarizasyon'] : []), ...(xd.vcd ? ['VCD_R_1e-44_esu2cm2'] : []), 'karisim'];
+    return `${[head.join(','), ...bandRows(xd).map((r) => [q(r.label), KIND_LABEL[r.kind], numS(r.harm), numS(r.vpt2), numS(r.cm), r.shift.toFixed(3), numS(r.ir), ...(xd.raman ? [numS(r.raman), numS(r.depol)] : []), ...(xd.vcd ? [numS(r.vcd)] : []), q(mixText(r.mix))].join(','))].join('\n')}\n`;
   }
   function chiCSV(xd) {
     const names = xd.a.active;
@@ -572,6 +598,10 @@
     const fd = env.fd;
     const st = env.st.anharm = env.st.anharm || { range: 'main', fwhm: 10, shape: 'lorentz', kind: 'all', min: 0.1, sel: null, exp: null, zoom: null };
     const hasIr = a.bands.some((b) => b.ir != null);
+    const kinds = specKinds(xd);
+    const hasRam = kinds.includes('raman');
+    const hasVcd = kinds.includes('vcd');
+    if (!kinds.includes(st.spec)) st.spec = kinds[0];
     box.append(h('p', { class: 'calc-note' }, h('b', { text: 'Anharmonik titreşim: ' }), h('span', { text: ['VPT2', xd.step.method_label].filter(Boolean).join(' · ') })));
     warnRows(box, h, xd.warnings, /^W_VPT2/);
 
@@ -590,7 +620,7 @@
     ])));
 
     // Spektrum
-    if (hasIr) box.append(anharmSpectrum(env, xd, st, (r) => pick(r)));
+    if (kinds.length) box.append(anharmSpectrum(env, xd, st, (r) => pick(r)));
 
     // Bant tablosu
     const kindSel = h('select', { 'aria-label': 'Bant türü' }, [['all', 'Tümü'], ['fund', 'Temel'], ['over', 'Üst ton'], ['comb', 'Birleşim']].map(([k, t]) => h('option', { value: k, selected: st.kind === k, text: t })));
@@ -601,10 +631,10 @@
     const shown = rows.slice(0, ROWS);
     const body = shown.map((r) => h('tr', { class: st.sel === r.i ? 'on' : null, tabindex: '0', 'data-band': r.label, onclick: () => pick(r), onkeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(r); } } },
       td(h, r.label, 'calc-irrep'), h('td', { class: 'muted', text: KIND_LABEL[r.kind] }), td(h, fmt(r.harm, 1), 'num muted'), td(h, fmt(r.cm, 1), 'num'), td(h, fmt(r.shift, 1), 'num muted'),
-      hasIr ? td(h, fmt(r.ir, 2), 'num') : null, td(h, mixText(r.mix), 'muted calc-mix')));
+      hasIr ? td(h, fmt(r.ir, 2), 'num') : null, hasRam ? td(h, fmt(r.raman, 2), 'num') : null, hasVcd ? td(h, fmt(r.vcd, 2), 'num') : null, td(h, mixText(r.mix), 'muted calc-mix')));
     box.append(head(h, 'Bant atamaları', `${rows.length} / ${a.bands.length} bant`),
       h('div', { class: 'calc-vib-ctl' }, labelled(h, 'Tür', kindSel), hasIr ? labelled(h, 'En az IR (km/mol)', minIn, 'Temel frekanslar her zaman gösterilir') : null),
-      h('div', { class: 'calc-modes-wrap' }, table(h, ['Atama', 'Tür', numC('Harmonik (cm⁻¹)'), numC('Anharmonik (cm⁻¹)'), numC('Kayma'), ...(hasIr ? [numC('IR (km/mol)')] : []), 'Karışım'], body, 'calc-modes calc-bands', 'Bant atamaları')),
+      h('div', { class: 'calc-modes-wrap' }, table(h, ['Atama', 'Tür', numC('Harmonik (cm⁻¹)'), numC('Anharmonik (cm⁻¹)'), numC('Kayma'), ...(hasIr ? [numC('IR (km/mol)')] : []), ...(hasRam ? [numC('Raman (Å⁴/amu)')] : []), ...(hasVcd ? [numC('R (10⁻⁴⁴ esu²·cm²)')] : []), 'Karışım'], body, 'calc-modes calc-bands', 'Bant atamaları')),
       ...(rows.length > ROWS ? [h('p', { class: 'calc-note muted', text: `İlk ${ROWS} bant gösteriliyor; tamamı CSV dosyasında.` })] : []),
       h('p', { class: 'calc-note muted', text: 'νₖ: Titreşimler sekmesindeki k numaralı mod. Satıra tıklayınca titreşim 3B sahnede oynar.' }),
       h('div', { class: 'calc-export' }, h('span', { class: 'muted', text: 'Dışa aktar:' }),
@@ -648,6 +678,9 @@
 
   function anharmSpectrum(env, xd, st, onPick) {
     const { h } = env;
+    const kinds = specKinds(xd);
+    const S = SPEC[st.spec];
+    const kindSel = kinds.length > 1 ? h('select', { 'aria-label': 'Spektrum türü', onchange: () => { st.spec = kindSel.value; st.exp = null; env.rerender(); } }, kinds.map((k) => h('option', { value: k, selected: st.spec === k, text: SPEC[k].label }))) : null;
     const shape = h('select', { 'aria-label': 'Çizgi biçimi' }, [['lorentz', 'Lorentz'], ['gauss', 'Gauss'], ['voigt', 'Voigt']].map(([k, l]) => h('option', { value: k, selected: st.shape === k, text: l })));
     shape.addEventListener('change', () => { st.shape = shape.value; draw(); });
     const w = h('input', { type: 'number', min: '1', max: '200', step: '1', value: String(st.fwhm), class: 'calc-num', 'aria-label': 'Yarı yükseklikte tam genişlik (cm⁻¹)' });
@@ -657,22 +690,25 @@
     const p = plotBox(env, 'calc-anharm-plot');
     let cur = null;
     function draw() {
-      cur = irSeries(xd, { fwhm: st.fwhm, shape: st.shape, exp: st.exp ? { x: st.exp.cm, y: st.exp.y } : null });
+      cur = irSeries(xd, { kind: st.spec, fwhm: st.fwhm, shape: st.shape, exp: st.exp ? { x: st.exp.cm, y: st.exp.y } : null });
       const at = st.sel == null ? -1 : cur.sticks.findIndex((s) => s.i === st.sel);
       p.draw({
-        xLabel: 'Dalga sayısı (cm⁻¹)', yLabel: st.exp ? 'Bağıl şiddet' : 'IR (km/mol · cm)', invertX: true, yMin: 0, series: cur.list, zoom: true,
-        highlight: at >= 0 ? { s: 2, i: at } : null, ariaLabel: 'Harmonik ve anharmonik IR spektrumu',
+        xLabel: 'Dalga sayısı (cm⁻¹)', yLabel: st.exp ? 'Bağıl şiddet' : S.y, invertX: st.spec !== 'raman', yMin: st.spec === 'vcd' ? undefined : 0, series: cur.list, zoom: true,
+        highlight: at >= 0 ? { s: 2, i: at } : null, ariaLabel: `Harmonik ve anharmonik ${S.label} spektrumu`,
         tipX: (x) => `${fmt(x, 1)} cm⁻¹`,
-        tipY: (_y, i) => { const b = cur.sticks[i] && xd.a.bands[cur.sticks[i].i]; return b ? `${stateLabel(b.modes)} · ${fmt(b.ir, 2)} km/mol` : ''; },
+        tipY: (_y, i) => { const b = cur.sticks[i] && bandRows(xd).find((r) => r.i === cur.sticks[i].i); return b ? `${b.label} · ${fmt(b[st.spec], 2)} ${S.unit}` : ''; },
         onPick: (_s, i) => { const b = cur.sticks[i]; if (b) onPick(bandRows(xd).find((r) => r.i === b.i)); },
         onZoom: (z) => { st.zoom = z; },
       }, st.zoom || (st.range === 'main' ? mainRange(xd) : null));
     }
-    const sec = h('div', { class: 'calc-spec' }, head(h, 'IR spektrumu', st.exp ? `deneysel: ${st.exp.name}` : 'yatay sürükleyerek yakınlaştırın'),
-      h('div', { class: 'calc-vib-ctl' }, labelled(h, 'Biçim', shape), labelled(h, 'FWHM (cm⁻¹)', w), labelled(h, 'Aralık', span), ...expButtons(env, st, 'cm-1')), p.holder);
+    const sec = h('div', { class: 'calc-spec' }, head(h, `${S.label} spektrumu`, st.exp ? `deneysel: ${st.exp.name}` : 'yatay sürükleyerek yakınlaştırın'),
+      h('div', { class: 'calc-vib-ctl' }, kindSel ? labelled(h, 'Tür', kindSel) : null, labelled(h, 'Biçim', shape), labelled(h, 'FWHM (cm⁻¹)', w), labelled(h, 'Aralık', span), ...expButtons(env, st, 'cm-1')), p.holder);
     draw();
     st.redraw = draw;
-    sec.append(saveRow(env, () => p.plot, `${env.base}-anharmonik-ir`, 'Spektrumu kaydet:'));
+    sec.append(saveRow(env, () => p.plot, `${env.base}-anharmonik-${st.spec}`, 'Spektrumu kaydet:'));
+    const note = st.spec === 'raman' && xd.a.raman_curved === false ? 'Raman: bant konumları ve dalga fonksiyonları anharmonik, kutuplanabilirlik denge geometrisinde doğrusal alındı.'
+      : st.spec === 'vcd' ? 'VCD: bant konumları anharmonik, dönme şiddetleri harmonik; Fermi rezonansında şiddet karışım payıyla bölünür. Üst tonların şiddeti hesaplanmaz.' : '';
+    if (note) sec.append(h('p', { class: 'calc-note muted', text: note }));
     return sec;
   }
 
@@ -895,7 +931,7 @@
 
   M3D.CalcAnharm = {
     JOBS, FIELDS, fieldLevel, inputRows, FINALS, MODELS, MODEL, BANDS, KINDS, MAX_MODES, SETUP_KEYS, STRUCTURE_KEYS, defaults, finalState, modeCount, stepOptions, validate, cost, sanitize,
-    extractAnharm, extractVibronic, stateLabel, mixText, bandRows, irSeries, mainRange, widen, vibSeries, lineLabel, modeRows, readExperiment, bandsCSV, chiCSV, linesCSV, summaryLine,
+    extractAnharm, extractVibronic, stateLabel, mixText, bandRows, specKinds, irSeries, mainRange, widen, vibSeries, lineLabel, modeRows, readExperiment, bandsCSV, chiCSV, linesCSV, summaryLine,
     buildSetup, renderAnharm, renderVibronic,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = M3D.CalcAnharm;

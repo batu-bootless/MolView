@@ -135,6 +135,26 @@ test('IR serileri: harmonik ve anharmonik zarf, çizgiler tablo satırına bağl
   assert.ok(A.irSeries(cut, { fwhm: 2 }).list[1].y[Math.round(xd.freqs[0] - A.irSeries(cut, { fwhm: 2 }).list[1].x[0])] > 0.01);
 });
 
+test('anharmonik Raman ve VCD: tablo, seriler, Fermi payı', () => {
+  const rx = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'fixtures', 'qm', 'anharm-raman.json'), 'utf8'));
+  const r = structuredClone(rec('h2co'));
+  const st = r.result.steps.at(-1);
+  assert.deepEqual(A.specKinds(A.extractAnharm(r)), ['ir']);
+  Object.assign(st, { raman_activity: rx.raman_activity, raman_depol: rx.raman_depol, vcd_rot: [1, 0, 0, 0, -4, 0] });
+  st.anharm.bands.forEach((b, i) => { [b.raman, b.depol] = rx.bands[i]; });
+  const xd = A.extractAnharm(r);
+  assert.deepEqual(A.specKinds(xd), ['ir', 'raman', 'vcd']);
+  const rows = A.bandRows(xd);
+  const at = (m) => rows.find((q) => q.label === m);
+  assert.equal(at('ν₁').vcd, 1);
+  const five = rows.filter((q) => q.vcd < 0).reduce((s, q) => s + q.vcd, 0);
+  assert.ok(five <= -2.5 && five > -4.2, `ν₅'in şiddeti rezonans bantlarına dağılır (${five})`);
+  const s = A.irSeries(xd, { kind: 'raman', fwhm: 10 });
+  assert.ok(Math.max(...s.list[1].y) > 0 && s.sticks.every((q) => q.y > 0));
+  assert.ok(Math.min(...A.irSeries(xd, { kind: 'vcd' }).list[1].y) < 0);
+  assert.match(A.bandsCSV(xd).split('\n')[0], /raman_A4_amu,depolarizasyon,VCD_R/);
+});
+
 test('bandın genişletilmesi: alan korunur, genişlik istenen değere çıkar', () => {
   const nu = Array.from({ length: 401 }, (_x, i) => 20000 + 10 * i);
   const s0 = 40 / Math.sqrt(8 * Math.log(2));

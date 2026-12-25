@@ -86,6 +86,20 @@ def average(ops, disp, hess, apt=None, tol=1e-3):
     return sum(i[0] for i in im) / len(im), None if apt is None else sum(i[1] for i in im) / len(im)
 
 
+def image_alpha(op, da):
+    """Dönüştürülmüş geometrinin kutuplanabilirlik türevleri ∂α/∂R (atom, 3, 3, 3)."""
+    m, p = op
+    a = np.zeros((len(p), 3, 3, 3))
+    a[p] = np.einsum('ab,ibde,cd,fe->iacf', m, np.asarray(da).reshape(len(p), 3, 3, 3), m, m, optimize=True)
+    return a
+
+
+def average_alpha(ops, disp, da, tol=1e-3):
+    """∂α/∂R'nin korunan işlemler üzerinden ortalaması (bkz. average)."""
+    keep = [op for op in ops if np.linalg.norm(moved(op, disp) - disp) <= tol * max(np.linalg.norm(disp), 1e-12)]
+    return np.asarray(da).reshape(-1, 3, 3, 3) if len(keep) < 2 else sum(image_alpha(op, da) for op in keep) / len(keep)
+
+
 def flips(ops, modes, tol=1e-2):
     """Her mod için +Q'yu −Q'ya götüren bir dönüşüm (yoksa None): eksi yöndeki Hessian artı yöndekinin görüntüsüdür.
 
@@ -372,14 +386,16 @@ class Field:
         return zip(k[order].tolist(), m[order].tolist())
 
     # ------------------------------------------------ yoğunluk
-    def moments(self):
+    def moments(self, surface=None):
         """Taban durumundan geçiş dipolleri (durum sırasıyla, rezonans karışımı uygulanmış) (n_durum, 3), e·bohr.
+
+        surface: (P_i, P_ij, P_ijj), konuma bağlı başka bir özelliğin (kutuplanabilirlik) türevleri; verilmezse dipol.
 
         μ = Σ μ_i q_i + ½Σ μ_ij q_i q_j + ½Σ μ_ijj q_i q_j²; dalga fonksiyonları temel geçişler için ikinci, ötekiler için
         birinci mertebeye kadar. Taban: |0⟩ + (Σ g_i a†_i + Σ T_ijk a†a†a†)|0⟩ + …
         """
         n, w, f, t, r = self.n, self.w, self.f3, self.t, R2
-        m1, m2 = self.d1, self.d2
+        m1, m2, m3 = surface or (self.d1, self.d2, self.d3)
         eye = np.eye(n)
         g = -3 * P3 * t / w
         tt = -P3 * f / (w[:, None, None] + w[None, :, None] + w[None, None, :])
@@ -409,12 +425,12 @@ class Field:
         d += P3 * (3 * self.fr @ g + 1.5 * (tg + tg.T) + 9 * np.einsum('m,mab->ab', t, tt) + 9 * (x + x.T))
         d /= -(w[:, None] + w[None, :])
         one = r * m1 * (1 - 0.5 * (g @ g + norm3) - 0.5 * (c0 ** 2 + 2 * np.einsum('abi,abi->i', c2, c2) + norm3 + np.diag(over)))[:, None]
-        one += 0.25 * r * self.d3.sum(axis=1)                                # ½μ_ijj q_i q_j²
+        one += 0.25 * r * m3.sum(axis=1)                                # ½μ_ijj q_i q_j²
         one += single + 0.25 * c0[:, None] * tr + 0.5 * np.einsum('abi,abx->ix', c2, m2, optimize=True)
         one += r * v.T @ m1 + 2 * r * d @ m1
         one += c0[:, None] * z1 + 2 * np.einsum('abi,abx->ix', c2, b2, optimize=True) + r * (norm3 * m1 + over @ m1)
         two = self.nn[:, :, None] * (0.25 * m2 + b2 - r * c2 @ m1)
-        out = np.array([one[s[0]] if len(s) == 1 else two[s] if len(s) == 2 else np.zeros(3) for s in self.states])
+        out = np.array([one[s[0]] if len(s) == 1 else two[s] if len(s) == 2 else np.zeros(m1.shape[1]) for s in self.states])
         return self.vec.T @ out
 
 
@@ -447,6 +463,24 @@ def steps(omega_cm, modes, step):
     return np.minimum(dq, 0.04 / cart)
 
 
+def surface(omega_cm, vectors, p0, plus, minus, dq, first=None):
+    """Özelliğin (3N, bileşen) kartezyen türevlerinden boyutsuz koordinatlarda P_i, P_ij, P_ijj.
+
+    first: birinci türevler başka düzeydense onlar. plus boşsa özellik doğrusal alınır (P_ij = P_ijj = 0)."""
+    s = vectors / np.sqrt(np.asarray(omega_cm, float) / EH_CM)[:, None]
+
+    def dv(a):
+        return s @ np.asarray(a, float).reshape(s.shape[1], -1)
+    if not len(plus):
+        d1 = dv(first if p0 is None else p0)
+        z = np.zeros((len(d1), *d1.shape))
+        return d1, z, z
+    d1, dp, dm = dv(p0), np.array([dv(a) for a in plus]), np.array([dv(a) for a in minus])     # [yer değiştirme][mod, bileşen]
+    d2 = (dp - dm) / (2 * dq[:, None, None])
+    d3 = ((dp + dm - 2 * d1) / (dq ** 2)[:, None, None]).transpose(1, 0, 2)
+    return d1 if first is None else dv(first), 0.5 * (d2 + d2.transpose(1, 0, 2)), d3
+
+
 def field(omega_cm, vectors, h0, plus, minus, dq, apt0=None, apt_plus=None, apt_minus=None, coords_bohr=None, masses=None, apt=None):
     """vectors: (mod, 3N) birim normal koordinat (Q, bohr·√mₑ) başına kartezyen yer değiştirme; Hessian'lar Eh/bohr².
 
@@ -457,8 +491,6 @@ def field(omega_cm, vectors, h0, plus, minus, dq, apt0=None, apt_plus=None, apt_
     def hq(h):
         return s @ h @ s.T * EH_CM
 
-    def dv(a):
-        return s @ np.asarray(a, float).reshape(-1, 3)
     base = hq(h0)
     p, m = np.array([hq(h) for h in plus]), np.array([hq(h) for h in minus])
     t = (p - m) / (2 * dq[:, None, None])
@@ -466,11 +498,7 @@ def field(omega_cm, vectors, h0, plus, minus, dq, apt0=None, apt_plus=None, apt_
     q4 = (p + m - 2 * base) / (dq ** 2)[:, None, None]
     d1 = d2 = d3 = None
     if apt0 is not None and all(a is not None for a in (*apt_plus, *apt_minus)):
-        d1, dp, dm = dv(apt0), np.array([dv(a) for a in apt_plus]), np.array([dv(a) for a in apt_minus])     # [yer değiştirme][mod, 3]
-        d2 = (dp - dm) / (2 * dq[:, None, None])
-        d2 = 0.5 * (d2 + d2.transpose(1, 0, 2))
-        d3 = ((dp + dm - 2 * d1) / (dq ** 2)[:, None, None]).transpose(1, 0, 2)
-        d1 = d1 if apt is None else dv(apt)
+        d1, d2, d3 = surface(omega_cm, vectors, apt0, apt_plus, apt_minus, dq, apt)
     rot = rotation(coords_bohr, masses, vectors)
     return Field(w, f3, q4, rot['zeta'], rot['cm'], d1, d2, d3, nonlinear=len(rot['cm']) == 3), rot
 
@@ -521,3 +549,10 @@ def alphas(fld, rot):
 def intensities(cm, moments, ir_kmmol_unit):
     """km/mol: harmonik sınırda IR_KMMOL·|∂μ/∂Q|² ile aynı; |∂μ/∂Q|² ↔ 2ω|⟨0|μ|1⟩|²."""
     return ir_kmmol_unit * 2 * np.asarray(cm) / EH_CM * AMU_ME * (np.asarray(moments) ** 2).sum(axis=1)
+
+
+def raman(cm, moments):
+    """⟨0|α|n⟩ (bohr³, 9 bileşen) → [(aktivite Å⁴/amu, depolarizasyon)]; harmonik sınırda ∂α/∂Q ile aynı."""
+    from .raman import _summary
+    f = np.sqrt(2 * np.maximum(np.asarray(cm, float), 0) / EH_CM * AMU_ME) * BOHR_ANG ** 2
+    return [_summary(x * np.reshape(m, (3, 3))) for x, m in zip(f, moments)]

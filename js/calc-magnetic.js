@@ -24,6 +24,8 @@
   const J_MODES = [{ key: 'full', label: 'Tam (değme, spin–dipol, yörünge)' }, { key: 'fc', label: 'Yalnız Fermi değme (hızlı)' }];
   const META = new Set(['tpss', 'tpssh', 'm06', 'm06-2x', 'm06-l', 'scan', 'r2scan']);
   const VV10 = new Set(['wb97x-v', 'wb97m-v']);
+  /** Manyetik ve frekansa bağlı yanıtı olmayan fonksiyonel mi. */
+  const noResponse = (xc) => META.has(xc) || VV10.has(xc);
   const FIELDS = [60, 90, 200, 300, 400, 500, 600, 700, 800, 1000];
   const BANDS = [{ ghz: 1.2, label: 'L (1,2 GHz)' }, { ghz: 3.4, label: 'S (3,4 GHz)' }, { ghz: 9.5, label: 'X (9,5 GHz)' }, { ghz: 34, label: 'Q (34 GHz)' }, { ghz: 94, label: 'W (94 GHz)' }];
   const NUCLEI = ['H', 'C', 'N', 'O', 'F', 'Si', 'P', 'B', 'Li', 'Na', 'Al', 'S', 'Cl', 'Se'];
@@ -575,6 +577,6 @@
     return parts.join('; ') || `${(xd.nmr.shieldings || []).length} çekirdeğin perdelemesi`;
   }
 
-  M3D.CalcMagnetic = { META, J_SETS, J_MODES, defaults, SETUP_KEYS, stepOptions, validate, cost, sanitize, extract, refOf, scalesOf, SCALING, shifts, systemOf, readExperiment, buildSetup, render, nmrCSV, eprCSV, summaryLine };
+  M3D.CalcMagnetic = { META, noResponse, J_SETS, J_MODES, defaults, SETUP_KEYS, stepOptions, validate, cost, sanitize, extract, refOf, scalesOf, SCALING, shifts, systemOf, readExperiment, buildSetup, render, nmrCSV, eprCSV, summaryLine };
   if (typeof module !== 'undefined' && module.exports) module.exports = M3D.CalcMagnetic;
 })(typeof window !== 'undefined' ? window : globalThis);

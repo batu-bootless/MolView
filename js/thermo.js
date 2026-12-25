@@ -546,6 +546,39 @@
     });
   }
 
+  /**
+   * Raman aktivitesi (Å⁴/amu), depolarizasyon ve ROA değişmezleri [αG', β(G')², β(A)²] (10⁻⁴ Å⁴/amu).
+   * tens: {shape: [3N, 9 | 45], data} = ∂(α, G', A)/∂R; omega: lazer frekansı (Eh). Sürücüdeki props/roa.py ile aynı.
+   */
+  function scattering(normMode, tens, omega = 0) {
+    const p = tens.shape[1];
+    const d = tens.data;
+    const k2 = BOHR_ANG ** 2;
+    const roa = p === 45 ? [] : null;
+    const act = [];
+    const depol = [];
+    for (const q of normMode) {
+      const t = new Float64Array(p);
+      for (let i = 0; i < q.length; i++) for (let j = 0; j < p; j++) t[j] += q[i] * d[i * p + j];
+      const tr = t[0] + t[4] + t[8];
+      const a = (tr / 3) * k2;
+      const g2 = 0.5 * ((t[0] - t[4]) ** 2 + (t[4] - t[8]) ** 2 + (t[8] - t[0]) ** 2 + 6 * (t[1] ** 2 + t[5] ** 2 + t[2] ** 2)) * k2 * k2;
+      const den = 45 * a * a + 4 * g2;
+      act.push(45 * a * a + 7 * g2);
+      depol.push(den > 1e-14 ? (3 * g2) / den : 0);
+      if (!roa) continue;
+      let ag = 0;
+      let ba = 0;
+      const trG = t[9] + t[13] + t[17];
+      for (let i = 0; i < 9; i++) ag += t[i] * t[9 + i];
+      for (const [i, c, e, s] of LEVI) for (let b = 0; b < 3; b++) ba += s * t[3 * i + b] * t[18 + 9 * c + 3 * e + b];
+      const f = ((k2 * k2) / 137.035999084) * 1e4;
+      roa.push([((tr * trG) / 9) * f, 0.5 * (3 * ag - tr * trG) * f, 0.5 * omega * ba * f]);
+    }
+    return { act, depol, roa };
+  }
+  const LEVI = [[0, 1, 2, 1], [1, 2, 0, 1], [2, 0, 1, 1], [0, 2, 1, -1], [2, 1, 0, -1], [1, 0, 2, -1]];
+
   // ---- Termokimya (thermo.py ile aynı) ----
   const FIXED_SIGMA = { C1: 1, Ci: 1, Cs: 1, Coov: 1, 'C∞v': 1, SO3: 1, Kh: 1, Dooh: 2, 'D∞h': 2, T: 12, Td: 12, Th: 12, O: 24, Oh: 24, I: 60, Ih: 60 };
 
@@ -835,7 +868,7 @@
   M3D.Thermo = {
     CONST: { PLANCK, BOLTZMANN, AVOGADRO, LIGHT, AMU, HARTREE_J, BOHR_ANG, BOHR_M, ATM, CAL, AU2CM, IR_KMMOL, HARTREE_KCAL },
     LINDEP, ROT_ATOM_GHZ, LINEAR_TOL, BAV_DEFAULT, FREQ0_DEFAULT, MAX_ATOMS_JS,
-    eigh, parseNpy, inertia, rotationalConstantsGHz, rotorType, trVectors, asMatrix, harmonic, irIntensities, rotationalStrengths,
+    eigh, parseNpy, inertia, rotationalConstantsGHz, rotorType, trVectors, asMatrix, harmonic, irIntensities, rotationalStrengths, scattering,
     symmetryNumber, thermo, massesFor, perMol, torsionFit, reducedInertia, hinderedRotor,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = M3D.Thermo;

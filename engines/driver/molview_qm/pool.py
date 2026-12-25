@@ -321,10 +321,14 @@ def worker_main():
             if m.get('tag') is not None and hasattr(eng, 'slim'):
                 eng.slim()
             return {'E': float(e), 'g': None if g is None else np.asarray(g).reshape(-1, 3).tolist(), 'mu': None if mu is None else np.asarray(mu).tolist()}
+        if m['cmd'] == 'scatter':
+            eng = engine(None)
+            eng.energy_gradient(np.array(m['x'], dtype=float), need_grad=False)
+            return {'t': eng.scattering_au(m['omega'], m['optical'], m['origin']).tolist()}
         if m['cmd'] == 'hess':
             from .tasks.vpt2 import hessian_at
-            h, apt = hessian_at(engine(None), np.array(m['x'], dtype=float), m['analytic'])
-            return {'h': h.tolist(), 'apt': None if apt is None else apt.tolist()}
+            h, apt, da = hessian_at(engine(None), np.array(m['x'], dtype=float), m['analytic'], m.get('raman'))
+            return {'h': h.tolist(), 'apt': None if apt is None else apt.tolist(), 'da': None if da is None else da.tolist()}
         if m['cmd'] == 'opt':
             from . import engines, optimizer
             mol = Molecule.from_job(m['molecule'])

@@ -20,6 +20,8 @@ from .base import Engine
 EH_EV = 27.211386245988  # CODATA 2018
 K_EH = 3.166811563e-6     # Boltzmann, Eh/K
 
+FIELD_GRAD = 1e-7            # alana göre ikinci fark gradyanın son basamaklarını ister
+
 
 class PySCFEngine(Engine):
     name = 'pyscf'
@@ -98,7 +100,7 @@ class PySCFEngine(Engine):
         mf.verbose = pmol.verbose
         mf.max_memory = self.ctx.mem_mb
         mf.conv_tol = SCF_CONV[s['conv']]
-        mf.conv_tol_grad = np.sqrt(mf.conv_tol)
+        mf.conv_tol_grad = self.options.get('conv_grad') or np.sqrt(mf.conv_tol)
         mf.max_cycle = s['maxcycle']
         mf.level_shift = s['levelshift'] if shift is None else shift
         if s['damp']:
@@ -751,10 +753,25 @@ class PySCFEngine(Engine):
                 raise QMError('E_INPUT', 'Dalga boylarından biri bir elektronik geçişle çakışıyor', hint='Soğurma bandından uzak bir dalga boyu seçin') from e
             raise QMError('E_UNSUP', 'Bu düzeyde optik dönme hesaplanamıyor', hint='Yoğunluk uydurmasını (RI) açın; GGA ya da melez bir fonksiyonel seçin') from e
 
+    def scattering_au(self, omega, optical=False, origin=(0.0, 0.0, 0.0)):
+        """Raman (α) ve istenirse Raman optik etkinliği (G', A) tensörleri ω'da: 9 ya da 45 sayı (fast.resp.scattering)."""
+        from ..fast import cphf, resp
+        from ..props.magnetic import Magnetic
+        mf = self._base_mf()
+        try:
+            h1, s1 = Magnetic(mf).h10() if optical else (None, None)
+            t = resp.scattering(mf, float(omega), h1, s1, origin)
+        except cphf.Unsupported as e:
+            if 'geçiş' in str(e):
+                raise QMError('E_INPUT', 'Lazer dalga boyu bir elektronik geçişle çakışıyor', hint='Soğurma bandından uzak bir dalga boyu seçin') from e
+            raise QMError('E_UNSUP', 'Bu düzeyde lazer dalga boyuna bağlı Raman ve ROA hesaplanamıyor',
+                          hint='Yoğunluk uydurmasını (RI) açın; GGA ya da melez bir fonksiyonel seçin') from e
+        return np.concatenate([np.asarray(x).ravel() for x in t if x is not None])
+
     def with_field(self, field, name='field.h5'):
         """Aynı geometride, dış alanlı ve sıkı yakınsamalı yeni motor; integraller ve ızgara paylaşılır."""
         o = {k: v for k, v in self.options.items() if k not in ('properties', 'cubes')}
-        o.update(field=[float(x) for x in field], chk_name=name)
+        o.update(field=[float(x) for x in field], chk_name=name, conv_grad=FIELD_GRAD)
         lv = dict(self.level, ref=self.ref, scf=dict(self.level['scf'], conv='verytight'))
         eng = PySCFEngine(self.ctx, lv, self.mol.with_coords(np.asarray(self.coords).tolist()), self.solvent, o)
         eng.adopt(self, self.coords)

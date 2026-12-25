@@ -24,7 +24,7 @@
     ir: { label: 'IR', base: 'cm-1', x: 'Dalga sayısı (cm⁻¹)', y: 'ε (L mol⁻¹ cm⁻¹)', invert: true, vib: true },
     raman: { label: 'Raman', base: 'cm-1', x: 'Dalga sayısı (cm⁻¹)', y: 'Raman aktivitesi', vib: true },
     vcd: { label: 'VCD', base: 'cm-1', x: 'Dalga sayısı (cm⁻¹)', y: 'Δε (L mol⁻¹ cm⁻¹)', invert: true, vib: true, signed: true },
-    roa: { label: 'ROA', base: 'cm-1', x: 'Dalga sayısı (cm⁻¹)', y: 'ROA (Iᴿ − Iᴸ)', vib: true, signed: true },
+    roa: { label: 'ROA', base: 'cm-1', x: 'Dalga sayısı (cm⁻¹)', y: 'Iᴿ − Iᴸ (10⁻⁴ Å⁴/amu · cm)', vib: true, signed: true },
     uv: { label: 'UV-Vis', base: 'eV', x: 'Enerji (eV)', y: 'ε (L mol⁻¹ cm⁻¹)' },
     ecd: { label: 'ECD', base: 'eV', x: 'Enerji (eV)', y: 'Δε (L mol⁻¹ cm⁻¹)', signed: true },
   };

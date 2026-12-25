@@ -108,6 +108,8 @@
     vibronic: ['V. Barone, J. Bloino, M. Biczysko et al.', 'J. Chem. Theory Comput.', '5', '540', 2009, '10.1021/ct8004744'],
     vcd: ['P. J. Stephens', 'J. Phys. Chem.', '89', '748', 1985, '10.1021/j100251a006'],
     vcdgiao: ['J. R. Cheeseman, M. J. Frisch, F. J. Devlin et al.', 'Chem. Phys. Lett.', '252', '211', 1996, '10.1016/0009-2614(96)00154-6'],
+    roa: ['L. D. Barron, L. Hecht, I. H. McColl et al.', 'Mol. Phys.', '102', '731', 2004, '10.1080/00268970410001704399'],
+    roagiao: ['T. Helgaker, K. Ruud, K. L. Bak et al.', 'Faraday Discuss.', '99', '165', 1994, '10.1039/FD9949900165'],
     neb: ['G. Henkelman, B. P. Uberuaga, H. Jónsson', 'J. Chem. Phys.', '113', '9901', 2000, '10.1063/1.1329672'],
     irc: ['K. Fukui', 'Acc. Chem. Res.', '14', '363', 1981, '10.1021/ar00072a001'],
     cp: ['S. F. Boys, F. Bernardi', 'Mol. Phys.', '19', '553', 1970, '10.1080/00268977000101561'],
@@ -168,7 +170,7 @@
   const STEP = {
     opt: (o, lv) => (['gfnff'].includes(lv.method) ? [] : [['Geometri iyileştirme', ['tric']]]),
     ts: () => [['Geometri iyileştirme', ['tric']]],
-    freq: (o) => [...(o.qrrho ? [['Termokimya', ['qrrho']]] : []), ...(o.vcd ? [['Titreşimsel dairesel dikroizm', ['vcd', 'vcdgiao']]] : [])],
+    freq: (o) => [...(o.qrrho ? [['Termokimya', ['qrrho']]] : []), ...(o.vcd ? [['Titreşimsel dairesel dikroizm', ['vcd', 'vcdgiao']]] : []), ...(o.roa ? [['Raman optik etkinliği', ['roa', 'roagiao']]] : [])],
     neb: () => [['Tepkime yolu', ['neb']]],
     irc: () => [['Tepkime yolu', ['irc']]],
     md: (o) => [['Moleküler dinamik', [...((o.thermostat || 'csvr') === 'csvr' && o.ensemble !== 'nve' ? ['bussi'] : []), ...(o.mts === false ? [] : ['respa'])]]],

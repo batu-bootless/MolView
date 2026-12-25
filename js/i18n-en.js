@@ -3072,6 +3072,36 @@
     'İzotopolog spektrumları': 'Isotopologue spectra',
     '+ Küme ekle': '+ Add set',
     'Frekanslar bu hesabın ikinci türevlerinden yeniden çözülür; yeni hesap gerekmez.': 'The frequencies are solved again from this calculation\'s second derivatives; no new calculation is needed.',
+    /* Raman ve ROA */
+    'Bu hesapta ROA yok; frekans ayarlarında "ROA" seçilerek yeniden hesaplanmalı (HF ya da DFT).': 'This calculation has no ROA; recalculate with "ROA" selected in the frequency settings (HF or DFT).',
+    'Raman: bant konumları ve dalga fonksiyonları anharmonik, kutuplanabilirlik denge geometrisinde doğrusal alındı.': 'Raman: band positions and wavefunctions are anharmonic; the polarizability was taken as linear around the equilibrium geometry.',
+    'VCD: bant konumları anharmonik, dönme şiddetleri harmonik; Fermi rezonansında şiddet karışım payıyla bölünür. Üst tonların şiddeti hesaplanmaz.': 'VCD: band positions are anharmonic, rotational strengths harmonic; in a Fermi resonance the strength is shared by the mixing weights. Overtone strengths are not calculated.',
+    'Raman optik etkinliği': 'Raman optical activity',
+    'Lazer dalga boyuna bağlı Raman': 'Raman at the laser wavelength',
+    'ROA yalnız HF ve DFT ile hesaplanır': 'ROA is available only for HF and DFT',
+    'Lazer dalga boyu 200–100000 nm aralığında olmalıdır': 'The laser wavelength must be between 200 and 100000 nm',
+    'Kiral moleküllerde Raman saçılmasının sağ ve sol dairesel polarize bileşenlerinin farkı. Her atom için 6 ek geometri hesaplanır; süre tahmini aşağıda gösterilir.': 'Difference between the right and left circularly polarized components of Raman scattering in chiral molecules. Six extra geometries are calculated per atom; the time estimate is shown below.',
+    'ROA spektrumunu da hesapla (Raman optik etkinliği, kiral moleküller; uzun sürer)': 'Also calculate the ROA spectrum (Raman optical activity, chiral molecules; takes long)',
+    'Lazer dalga boyu (nm)': 'Laser wavelength (nm)',
+    'statik': 'static',
+    'Kutuplanabilirlik bu dalga boyunda hesaplanır (ör. 532, 785, 1064). Boş: statik sınır, daha hızlı. ROA için boşsa 532 nm.': 'The polarizability is calculated at this wavelength (e.g. 532, 785, 1064). Empty: static limit, faster. For ROA, empty means 532 nm.',
+    'ROA hesabını aç': 'Turn on ROA',
+    'ROA hesabını kapat': 'Turn off ROA',
+    'Statik Raman hesapla': 'Use static Raman',
+    'Raman ve ROA': 'Raman and ROA',
+    'Geri saçılma (180°)': 'Backscattering (180°)',
+    'İleri saçılma (0°)': 'Forward scattering (0°)',
+    'Dik saçılma (90°, depolarize)': 'Right-angle scattering (90°, depolarized)',
+    'Geri saçılmada sağ ve sol dairesel polarize ışığın farkı; ayna eşinde işaret değişir': 'Difference between right and left circularly polarized light in backscattering; the sign flips in the mirror image',
+    'Saçılma geometrisi': 'Scattering geometry',
+    'Aktiviteler bu dalga boyunda hesaplandı': 'The activities were calculated at this wavelength',
+    'ROA şiddeti yok.': 'No ROA intensity.',
+    'ROA spektrumu': 'ROA spectrum',
+    'Bu yapı ayna görüntüsüyle çakışır (akiral): ROA sinyali yoktur.': 'This structure is superimposable on its mirror image (achiral): there is no ROA signal.',
+    'ROA, saçılan ışığın sağ ve sol dairesel polarize bileşenlerinin farkıdır (Iᴿ − Iᴸ); işaretler çizilen yapıya aittir. Raman aktivitesinin yaklaşık binde biri kadardır.': 'ROA is the difference between the right and left circularly polarized components of the scattered light (Iᴿ − Iᴸ); the signs belong to the drawn structure. It is roughly a thousandth of the Raman activity.',
+    'Bu düzeyde lazer dalga boyuna bağlı Raman ve ROA hesaplanamıyor': 'Laser-wavelength Raman and ROA are not available at this level',
+    'Lazer dalga boyu bir elektronik geçişle çakışıyor': 'The laser wavelength coincides with an electronic transition',
+    'ROA için lazer dalga boyu gerekir': 'ROA needs a laser wavelength',
   };
 
   // Çözücü adları: veri dosyasındaki İngilizce ad (js/data/solvents.js)
@@ -3799,6 +3829,16 @@
     [/^(.+): göster$/, '$1: show'],
     [/^(.+): renk$/, '$1: colour'],
     [/^(.+): Ağırlık$/, '$1: weight'],
+    /* Raman ve ROA */
+    [/^Harmonik ve anharmonik (IR|Raman|VCD) spektrumu$/, 'Harmonic and anharmonic $1 spectrum'],
+    [/^(ROA|Lazer dalga boyuna bağlı Raman) katmanlı hesapta desteklenmiyor$/, (_m, a) => `${a === 'ROA' ? a : 'Raman at the laser wavelength'} is not supported in a layered calculation`],
+    [/^(ROA|Lazer dalga boyuna bağlı Raman) yoğunluk uydurması \(RI\) ister$/, (_m, a) => `${a === 'ROA' ? a : 'Raman at the laser wavelength'} requires density fitting (RI)`],
+    [/^(ROA|Lazer dalga boyuna bağlı Raman) RO referansta hesaplanamıyor; U referans seçin$/, (_m, a) => `${a === 'ROA' ? a : 'Raman at the laser wavelength'} is not available with an RO reference; choose U`],
+    [/^(ROA|Lazer dalga boyuna bağlı Raman) bu fonksiyonelle hesaplanamıyor \(meta-GGA ya da VV10 korelasyonlu\); B3LYP, PBE0 ya da ωB97X-D seçin$/, (_m, a) => `${a === 'ROA' ? a : 'Raman at the laser wavelength'} is not available with this functional (meta-GGA or VV10 correlation); choose B3LYP, PBE0 or ωB97X-D`],
+    [/^(ROA|Lazer dalga boyuna bağlı Raman) Fermi bulanıklaştırmasıyla hesaplanamaz$/, (_m, a) => `${a === 'ROA' ? a : 'Raman at the laser wavelength'} cannot be calculated with Fermi smearing`],
+    [/^Lazer dalga boyunu (.+) nm yap$/, 'Set laser wavelength to $1 nm'],
+    [/^Hesaplanır \((.+) nm\)$/, (_m, a) => `Calculated (${a.replace(',', '.')} nm)`],
+    [/^Kutuplanabilirlik (.+) nm lazer dalga boyunda hesaplandı\.$/, 'The polarizability was calculated at a laser wavelength of $1 nm.'],
   ];
 
   M3D.I18N_EN = { exact, subs };

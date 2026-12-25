@@ -397,3 +397,27 @@ test('VCD seçeneği: yalnız HF/DFT ve analitik Hessian; iş tanımı ve süre'
   assert.match(codes({ method: 'gfn2' }).map((e) => e.msg).join('|'), /VCD yalnız HF ve DFT/);
   assert.deepEqual(codes({ jobType: 'sp', hessian: 'numeric' }), []);
 });
+
+test('Raman lazeri ve ROA: adım seçenekleri, koşullar, süre', () => {
+  const mol = { atoms: [['O', 0, 0, 0.117], ['H', 0, 0.757, -0.469], ['H', 0, -0.757, -0.469]], charge: 0, mult: 1 };
+  const m = { ...S.defaultModel(), jobType: 'freq', method: 'dft', xc: 'b3lyp', disp: 'none', basis: 'def2-svp' };
+  const opts = (x) => S.buildSpec({ ...m, ...x }, mol).steps.at(-1).options;
+  const pick = (o) => [o.raman, o.raman_nm, o.roa];
+  assert.deepEqual(pick(opts({})), [undefined, undefined, undefined]);
+  assert.deepEqual(pick(opts({ raman: true })), [true, undefined, undefined]);
+  assert.deepEqual(pick(opts({ raman: true, ramanNm: 785 })), [true, 785, undefined]);
+  assert.deepEqual(pick(opts({ roa: true })), [true, 532, true]);
+  assert.deepEqual(pick(opts({ jobType: 'vpt2', raman: true, roa: true })), [true, undefined, undefined]);
+  const bad = (x) => S.validate({ ...m, roa: true, ...x }, mol).errors.map((e) => e.msg).join(' | ');
+  assert.equal(bad({}), '');
+  assert.match(bad({ ramanNm: 50 }), /200–100000 nm/);
+  assert.match(bad({ xc: 'm06-2x' }), /ROA bu fonksiyonelle/);
+  assert.match(bad({ df: false }), /yoğunluk uydurması/);
+  assert.match(bad({ method: 'gfn2', basis: null }), /ROA yalnız HF ve DFT/);
+  assert.match(S.validate({ ...m, raman: true, ramanNm: 785, xc: 'r2scan' }, mol).errors[0].msg, /Lazer dalga boyuna bağlı Raman bu fonksiyonelle/);
+  assert.equal(S.validate({ ...m, raman: true, xc: 'r2scan' }, mol).errors.length, 0, 'statik Raman kısıtsız');
+  const t = (x) => S.estimate({ ...m, ...x }, mol, { threads: 4 }).seconds;
+  assert.ok(t({ roa: true }) > t({ raman: true, ramanNm: 532 }) && t({ raman: true, ramanNm: 532 }) > t({}));
+  const u = S.cleanUserTemplate({ name: 'x', setup: { roa: true, ramanNm: 5 } });
+  assert.deepEqual([u.setup.roa, u.setup.ramanNm], [true, 200]);
+});

@@ -45,7 +45,7 @@ test('extractFreq: sürücü sonucundan modlar, IR, Raman, termokimya ve dosyala
   assert.equal(fd.hessian, 'analytic');
   assert.equal(fd.pointGroup, 'C2v');
   assert.equal(fd.symAuto, 2);
-  assert.deepEqual(fd.has, { modes: true, hessian: true, apt: true, aat: false });
+  assert.deepEqual(fd.has, { modes: true, hessian: true, apt: true, aat: false, scatter: false });
   assert.equal(fd.solvent.model, 'pcm');
   // Sürücünün yazdığı su frekansları (HF/STO-3G, IEF-PCM): bükülme ~2164, gerilmeler ~4160 / 4404 cm⁻¹
   near(fd.freqs[0], 2163.77, 0.05, 'bükülme');
@@ -278,4 +278,64 @@ test('VCD: çizgiler, zarf, ayna eşi, deneyle benzerlik, tablo ve CSV', () => {
   assert.match(V.modesBlock(moxRec()), /VCD R \(10⁻⁴⁴ esu²·cm²\)/);
   assert.match(V.spectrumBlock(moxRec(), 'data:,', 'vcd'), /VCD spektrumu/);
   assert.equal(V.extractFreq(moxRec({ vcd_rot: null })).vcd, null);
+});
+
+/* ---------- Frekansa bağlı Raman ve ROA ---------- */
+const rox = JSON.parse(fs.readFileSync(path.join(FIX, 'roa-methyloxirane.json'), 'utf8'));
+const roaRec = () => {
+  const r = moxRec({ raman_nm: rox.raman_nm, raman_activity: rox.raman_activity, raman_depol: rox.raman_depol, roa_invariants: rox.roa_invariants });
+  r.files.push('scatter.npy');
+  return r;
+};
+const roaBin = () => ({ ...moxBin(), scatter: { shape: [30, 45], data: Float64Array.from(rox.scatter) } });
+
+test('ROA: saçılma tensörlerinden değişmezler sürücüyle aynı; ayna eşinde işaret döner; izotopla yeniden hesaplanır', () => {
+  const b = roaBin();
+  const xyz = mox.atoms.map((a) => a.slice(1));
+  const hm = TH.harmonic(xyz, b.hessian, mox.masses_amu);
+  const w = 45.56335252767 / 532;
+  const r = TH.scattering(hm.normMode, b.scatter, w);
+  r.act.forEach((v, i) => near(v, rox.raman_activity[i], 0.02 + 2e-3 * v, `Raman ${i + 1}`));
+  r.depol.forEach((v, i) => near(v, rox.raman_depol[i], 5e-3, `dep. ${i + 1}`));
+  r.roa.forEach((q, i) => q.forEach((v, k) => near(v, rox.roa_invariants[i][k], 0.01, `ROA ${i + 1}.${k}`)));
+  // z → −z: kutuplanabilirlik aynalanır; G' ve A'nın çarpımları işaret değiştirir
+  const s3 = [1, 1, -1];
+  const g = (i) => s3[i % 3];
+  const flip = Float64Array.from(rox.scatter, (v, i) => {
+    const row = Math.floor(i / 45);
+    const c = i % 45;
+    const t = c < 9 ? g(Math.floor(c / 3)) * g(c) : c < 18 ? -g(Math.floor((c - 9) / 3)) * g(c) : g(Math.floor((c - 18) / 9)) * g(Math.floor((c - 18) / 3)) * g(c);
+    return v * g(row) * t;
+  });
+  const mir = hm.normMode.map((q) => Array.from(q, (v, i) => v * g(i)));
+  const m = TH.scattering(mir, { shape: [30, 45], data: flip }, w);
+  m.act.forEach((v, i) => near(v, r.act[i], 1e-9));
+  m.roa.forEach((q, i) => q.forEach((v, k) => near(v, -r.roa[i][k], 1e-9)));
+  assert.equal(TH.scattering(hm.normMode, { shape: [30, 9], data: Float64Array.from({ length: 270 }, (_x, i) => rox.scatter[Math.floor(i / 9) * 45 + (i % 9)]) }).roa, null);
+
+  const fd = V.extractFreq(roaRec());
+  assert.equal(fd.ramanNm, 532);
+  assert.ok(fd.has.scatter);
+  const iso = V.recompute(fd, { ...V.defaultSettings(fd), isotopes: { 4: 2 } }, b);
+  assert.equal(iso.roa.length, 24);
+  assert.ok(iso.roa.some((v, i) => Math.abs(v - fd.roa[i]) > 1) && iso.raman.some((v, i) => Math.abs(v - fd.raman[i]) > 1));
+  assert.equal(V.recompute(fd, { ...V.defaultSettings(fd), isotopes: { 4: 2 } }, moxBin()).raman, null);
+});
+
+test('ROA: saçılma geometrileri, spektrum, ayna eşi, tablo ve CSV', () => {
+  const inv = [1, 2, 3];
+  assert.deepEqual([V.roaOf(inv), V.roaOf(inv, 'forward'), V.roaOf(inv, 'right'), V.roaOf(null)], [72, 176, 12, null]);
+  const fd = V.extractFreq(roaRec());
+  const o = { kind: 'roa', fwhm: 10, shape: 'lorentz', scale: 1 };
+  const st = V.sticksFor(fd, 'roa', o);
+  near(st[16].y, 24 * rox.roa_invariants[16][1] + 8 * rox.roa_invariants[16][2], 1e-9);
+  near(V.sticksFor(fd, 'roa', { ...o, roaGeom: 'right' })[16].y, 12 * rox.roa_invariants[16][1] - 4 * rox.roa_invariants[16][2], 1e-9);
+  const s = V.spectrumSeries(fd, o);
+  const m = V.spectrumSeries(fd, { ...o, mirror: true });
+  assert.ok(Math.min(...s.list[0].y) < 0 && Math.max(...s.list[0].y) > 0);
+  near(m.list[0].y[700], -s.list[0].y[700], 1e-12);
+  assert.equal(V.specTitle('roa'), 'ROA spektrumu');
+  const csv = V.modesCSV(fd).split('\n');
+  const col = csv[0].split(',').indexOf('ROA_180_1e-4_A4/amu');
+  near(Number(csv[17].split(',')[col]), fd.roa[16], 1e-3);
 });
