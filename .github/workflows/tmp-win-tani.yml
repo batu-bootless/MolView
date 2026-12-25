@@ -1,0 +1,47 @@
+# GEÇİCİ tanı: Windows'ta işçi süreç neden takılıyor? İş bitince silinecek.
+name: Geçici Windows tanısı
+on:
+  push:
+    branches: [claude/affectionate-edison-v9vmnn]
+    paths: [.github/workflows/tmp-win-tani.yml]
+permissions:
+  contents: read
+jobs:
+  tani:
+    name: ${{ matrix.kod }} ${{ matrix.n }}
+    runs-on: windows-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        kod: [eski, yeni]
+        n: [1, 2]
+    defaults:
+      run:
+        shell: bash
+    env:
+      OPENBLAS_CORETYPE: Sandybridge   # 0.3.34'ün ayrı çökmesi sonucu karıştırmasın
+    steps:
+      - uses: actions/checkout@v4
+      - name: Yayındaki paket
+        run: |
+          curl -fsSL --retry 6 --retry-all-errors -o m.tar.gz "https://github.com/batu-bootless/MolView/releases/download/motor-1/molview-motor-1-win-x64.tar.gz"
+          echo "43644d4d8993a798b5e4a4589a3c6989c62ac5e8b22865b129e6bead3528398d  m.tar.gz" | sha256sum -c -
+          mkdir _sina && tar -xzf m.tar.gz -C _sina && ./_sina/Scripts/conda-unpack.exe
+          powershell -c "(Get-CimInstance Win32_Processor).Name"
+      - name: Butan DFT konformerleri
+        run: |
+          set +e
+          if [ ${{ matrix.kod }} = eski ]; then git fetch -q --depth 1 origin main; git show FETCH_HEAD:engines/driver/molview_qm/pool.py > engines/driver/molview_qm/pool.py; fi
+          grep -c _own_stdin engines/driver/molview_qm/pool.py
+          mkdir -p iz; IZ=$(cygpath -w "$PWD/iz")
+          cat > _sina/Lib/site-packages/sitecustomize.py <<PY
+          import faulthandler, os, sys
+          if '--worker' in sys.orig_argv:
+              faulthandler.dump_traceback_later(90, file=open(os.path.join(r'$IZ', f'{os.getpid()}.txt'), 'w'))
+          PY
+          s=$(date +%s)
+          timeout 240 ./_sina/python.exe -I -X utf8 -m unittest discover -s engines/tests -k test_butane_dft -k test_pool > o.txt 2>&1
+          echo "@@ ${{ matrix.kod }} çıkış $? süre $(( $(date +%s)-s )) sn"; tail -5 o.txt
+          for f in iz/*; do echo "--- $f"; head -60 "$f"; done
+          exit 0
