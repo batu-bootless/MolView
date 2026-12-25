@@ -136,6 +136,7 @@ jobs:
           case "$RUNNER_OS" in   # sınamanın hangi işlemcide geçtiği kayda yazılır
             Linux) grep -m1 'model name' /proc/cpuinfo; grep -m1 -o 'avx512f' /proc/cpuinfo || echo 'AVX-512 yok' ;;
             macOS) sysctl -n machdep.cpu.brand_string ;;
+            Windows) powershell -c '(Get-CimInstance Win32_Processor).Name' ;;
           esac
           "$TPY" -I engines/driver/run.py --selftest --full
           "$TPY" -I engines/driver/run.py --capabilities

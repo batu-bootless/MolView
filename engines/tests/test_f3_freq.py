@@ -655,7 +655,7 @@ class Solvent(_Quiet):
             self.assertTrue(isolation._is_gpl(smd_py))
         self.assertFalse(isolation._is_gpl(os.path.join(os.path.dirname(spec.origin), 'solvent', 'pcm.py')))
         py = sys.executable
-        r = subprocess.run([py, '-I', '-c', code], capture_output=True, text=True, timeout=1200)
+        r = subprocess.run([py, '-I', '-c', code], capture_output=True, encoding='utf-8', errors='replace', timeout=1200)
         line = [x for x in r.stderr.splitlines() if x.startswith('GPL=')]
         self.assertTrue(line, r.stderr[-3000:])
         self.assertEqual(json.loads(line[-1][4:]), [])

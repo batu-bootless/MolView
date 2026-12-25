@@ -2,6 +2,7 @@
 # Her platformda micromamba ile kurulur, budanır (prune.txt), conda-pack ile paketlenir
 # (.github/workflows/engines.yml). Sürümler sabittir: bir sürümü değiştirince
 # engines/manifest.json'daki paket sürümü (packVersion) de bir artırılmalıdır.
+# libopenblas 0.3.34 kullanılmaz: Windows'ta AVX-512'li AMD işlemcilerde matris çarpımında çöker (OpenBLAS #6013).
 # Ek olarak pip ile: pyscf-properties (Apache-2.0), sabit commit — iş akışında kurulur.
 name: molview-engines
 channels:
@@ -12,6 +13,7 @@ dependencies:
   - scipy
   - h5py
   - libblas=*=*openblas
+  - libopenblas=0.3.33
   - pyscf=2.15.1
   - geometric=1.1.1
   - tblite-python=0.8.0
