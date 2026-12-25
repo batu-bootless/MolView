@@ -61,6 +61,7 @@
     "files": [
       "index.html",
       "hesap.html",
+      "rapor.html",
       "css/**",
       "js/**",
       "vendor/**",

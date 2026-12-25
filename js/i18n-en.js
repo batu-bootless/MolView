@@ -3221,6 +3221,8 @@
     'ΔE ve ΔG yalnız aynı formül, yük, yöntem ve çözücüyle yapılmış hesaplar arasında verilir; kümenin en düşüğü 0 alınır. Başlığa tıklamak sıralar, hesap adına tıklamak sonucu açar.': 'ΔE and ΔG are given only between calculations with the same formula, charge, method and solvent; the lowest of each group is 0. Click a heading to sort, click a calculation name to open its result.',
     /* Yan yana görünüm ve dosya açma */
     'Dosyada okunabilir atom bulunamadı.': 'No readable atoms were found in the file.',
+    /* Ayrı pencereler */
+    'Rapor penceresi açılamadı.': 'The report window could not be opened.',
   };
 
   // Çözücü adları: veri dosyasındaki İngilizce ad (js/data/solvents.js)
@@ -3966,6 +3968,8 @@
     [/^(TIFF|EPS|JPEG|PNG): (\d+) × (\d+) piksel, (\d+) nokta\/inç(, gri tonlama)?(, şeffaf arka plan)?\.$/, (m, f, w, h, d, g, tr) => `${f}: ${w} × ${h} pixels, ${d} dots/inch${g ? ', greyscale' : ''}${tr ? ', transparent background' : ''}.`],
     [/^(PNG|TIFF|EPS|JPEG): (\d+) × (\d+) piksel(, gri tonlama)?(, şeffaf arka plan)?\.$/, (m, f, w, h, g, tr) => `${f}: ${w} × ${h} pixels${g ? ', greyscale' : ''}${tr ? ', transparent background' : ''}.`],
     [/^(PNG|TIFF|EPS|JPEG) oluşturulamadı: (.*)$/s, 'Could not create $1: $2'],
+    /* Ayrı pencereler */
+    [/^(\d+) hesap arka planda sürüyor\. Hesap sekmesi pencereyi yeniden açar\.$/, '$1 calculations are running in the background. The Calculation tab reopens the window.'],
   ];
 
   M3D.I18N_EN = { exact, subs };

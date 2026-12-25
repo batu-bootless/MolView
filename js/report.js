@@ -21,16 +21,20 @@
 (function (root) {
   'use strict';
   const M3D = (root.M3D = root.M3D || {});
-  const doc = root.document;
-  if (!doc) return;
+  if (!root.document) return;
+  let pane = null; // kökleri wire() bulur
+  // Rapor ekranı kendi penceresinde olabilir: seçim, komut ve odak ekranın bulunduğu belgeden alınır
+  const D = () => (pane ? pane.ownerDocument : root.document);
+  const W = () => D().defaultView || root;
 
-  const $ = (s, el = doc) => el.querySelector(s);
-  const $$ = (s, el = doc) => [...el.querySelectorAll(s)];
+  const $ = (s, el = D()) => el.querySelector(s);
+  const $$ = (s, el = D()) => [...el.querySelectorAll(s)];
   const isEn = () => !!(M3D.I18N && M3D.I18N.lang === 'en');
   const T = (tr, en) => (isEn() ? en : tr);
   const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-  const toast = (m, k) => (M3D.ui && M3D.ui.toast ? M3D.ui.toast(m, k) : undefined);
-  const busy = (on, msg) => (M3D.ui && M3D.ui.setBusy ? M3D.ui.setBusy(on, msg) : undefined);
+  const own = () => M3D.reportWindow || null; // ekranın ayrı penceresi (js/pane-window.js)
+  const toast = (m, k) => (own() ? own().toast(m, k) : M3D.ui && M3D.ui.toast ? M3D.ui.toast(m, k) : undefined);
+  const busy = (on, msg) => { if (own() && own().busy(on, msg)) return; if (M3D.ui && M3D.ui.setBusy) M3D.ui.setBusy(on, msg); };
   const locale = () => (M3D.I18N && M3D.I18N.locale) || (isEn() ? 'en-GB' : 'tr-TR');
   const caseLoc = () => (isEn() ? 'en' : 'tr');
   const today = () => new Date().toLocaleDateString(locale(), { year: 'numeric', month: 'long', day: 'numeric' });
@@ -86,7 +90,7 @@
       return `#${[m[1], m[2], m[3]].map((x) => Math.max(0, Math.min(255, +x)).toString(16).padStart(2, '0')).join('')}`;
     }
     try {
-      if (!colorCtx) colorCtx = doc.createElement('canvas').getContext('2d');
+      if (!colorCtx) colorCtx = D().createElement('canvas').getContext('2d');
       colorCtx.fillStyle = '#000000';
       colorCtx.fillStyle = s;
       const out = colorCtx.fillStyle;
@@ -118,7 +122,7 @@
   const stripHandlers = (s) => s.replace(/<[a-zA-Z][^>]*>/g, (tag) => tag.replace(/[\s/]+on[a-z-]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'>]+)?/gi, ' '));
   function sanitize(html) {
     const src = new DOMParser().parseFromString(`<!doctype html><body>${stripHandlers(String(html || ''))}</body>`, 'text/html').body;
-    const out = doc.createElement('div');
+    const out = D().createElement('div');
     copyChildren(src, out, 0);
     return out.innerHTML.replace(/^(\s*<p><br><\/p>)+/, '').trim();
   }
@@ -149,7 +153,7 @@
   function copyChildren(from, to, depth) {
     if (depth > 48) return;
     for (const n of [...from.childNodes]) {
-      if (n.nodeType === 3) { to.appendChild(doc.createTextNode(n.data)); continue; }
+      if (n.nodeType === 3) { to.appendChild(D().createTextNode(n.data)); continue; }
       if (n.nodeType !== 1) continue; // yorumlar, işlem talimatları
       let tag = n.tagName.toUpperCase();
       if (tag.includes(':')) { copyChildren(n, to, depth + 1); continue; } // Word'den gelen o:p gibi etiketler
@@ -165,19 +169,19 @@
       if (tag === 'IMG') {
         const s = (n.getAttribute('src') || '').trim();
         if (!IMG_SRC.test(s) || s.length > MAX_IMG) continue;
-        el = doc.createElement('img');
+        el = D().createElement('img');
         el.setAttribute('src', s);
         const alt = n.getAttribute('alt');
         if (alt) el.setAttribute('alt', alt.slice(0, 200));
         const w = parseInt(n.getAttribute('width'), 10);
         if (w > 0 && w <= 2400) el.setAttribute('width', String(w));
       } else if (tag === 'SPAN' || tag === 'FONT' || tag === 'MARK') {
-        el = doc.createElement('span');
+        el = D().createElement('span');
         const st = inlineStyle(n, tag);
         for (const [k, v] of Object.entries(st)) el.style[k] = v;
       } else {
         const name = { STRONG: 'b', EM: 'i', STRIKE: 's', DEL: 's' }[tag] || tag.toLowerCase();
-        el = doc.createElement(name);
+        el = D().createElement(name);
         if (tag === 'TD' || tag === 'TH') {
           for (const a of ['colspan', 'rowspan']) {
             const v = parseInt(n.getAttribute(a), 10);
@@ -201,7 +205,7 @@
       // Tablo bölümleri doğru yere: tr doğrudan table altına gelirse tbody içine
       if (tag === 'TR' && to.tagName === 'TABLE') {
         let tb = to.lastElementChild && to.lastElementChild.tagName === 'TBODY' ? to.lastElementChild : null;
-        if (!tb) { tb = doc.createElement('tbody'); to.appendChild(tb); }
+        if (!tb) { tb = D().createElement('tbody'); to.appendChild(tb); }
         tb.appendChild(el);
         continue;
       }
@@ -254,7 +258,6 @@
   let reports = [];
   let cur = null;
   let editor = null;
-  let pane = null;
   let sheet = null;
   let savedRange = null;
   let wired = false;
@@ -308,44 +311,44 @@
 
   /* ---------- Seçim (caret) yönetimi ---------- */
   function rememberRange() {
-    const sel = root.getSelection && root.getSelection();
+    const sel = W().getSelection();
     if (!sel || !sel.rangeCount || !editor) return;
     const r = sel.getRangeAt(0);
     if (editor.contains(r.commonAncestorContainer)) savedRange = r.cloneRange();
   }
   function restoreRange() {
     editor.focus({ preventScroll: true });
-    const sel = root.getSelection();
+    const sel = W().getSelection();
     if (savedRange && editor.contains(savedRange.commonAncestorContainer)) {
       sel.removeAllRanges();
       sel.addRange(savedRange);
       return;
     }
-    const r = doc.createRange();
+    const r = D().createRange();
     r.selectNodeContents(editor);
     r.collapse(false);
     sel.removeAllRanges();
     sel.addRange(r);
   }
-  const selRange = () => { const s = root.getSelection(); return s && s.rangeCount && editor && editor.contains(s.getRangeAt(0).commonAncestorContainer) ? s.getRangeAt(0) : null; };
+  const selRange = () => { const s = W().getSelection(); return s && s.rangeCount && editor && editor.contains(s.getRangeAt(0).commonAncestorContainer) ? s.getRangeAt(0) : null; };
   function selectNode(n, contents = true) {
-    const r = doc.createRange();
+    const r = D().createRange();
     if (contents) r.selectNodeContents(n); else r.selectNode(n);
-    const s = root.getSelection();
+    const s = W().getSelection();
     s.removeAllRanges();
     s.addRange(r);
     rememberRange();
   }
   function exec(cmd, val = null) {
     restoreRange();
-    try { doc.execCommand(cmd, false, val); } catch { /* eski motor */ }
+    try { D().execCommand(cmd, false, val); } catch { /* eski motor */ }
     normalizeFonts();
     rememberRange();
     changed();
   }
   function insertHTML(html) {
     restoreRange();
-    doc.execCommand('insertHTML', false, html);
+    D().execCommand('insertHTML', false, html);
     rememberRange();
     changed();
   }
@@ -356,7 +359,7 @@
     const fonts = $$('font', editor);
     const bgSpans = $$('span[style]', editor).filter((s) => s.style.backgroundColor && !toHex(s.style.backgroundColor));
     if (!fonts.length && !bgSpans.length) return;
-    const sel = root.getSelection();
+    const sel = W().getSelection();
     const keep = sel && sel.rangeCount ? [sel.anchorNode, sel.anchorOffset, sel.focusNode, sel.focusOffset] : null;
     const made = [];
     const strip = (el, prop) => {
@@ -366,7 +369,7 @@
       }
     };
     for (const f of fonts) {
-      const span = doc.createElement('span');
+      const span = D().createElement('span');
       const face = fontOf(f.getAttribute('face'));
       if (face) { span.style.fontFamily = cssFont(face); strip(f, 'fontFamily'); }
       const colAttr = f.getAttribute('color');
@@ -401,7 +404,7 @@
     }
     try {
       if (keep && keep[0] && keep[0].isConnected && keep[2] && keep[2].isConnected) sel.setBaseAndExtent(keep[0], keep[1], keep[2], keep[3]);
-      else if (made.length) { const r = doc.createRange(); r.setStartBefore(made[0]); r.setEndAfter(made[made.length - 1]); sel.removeAllRanges(); sel.addRange(r); }
+      else if (made.length) { const r = D().createRange(); r.setStartBefore(made[0]); r.setEndAfter(made[made.length - 1]); sel.removeAllRanges(); sel.addRange(r); }
     } catch { /* seçim geri yüklenemedi */ }
   }
 
@@ -426,7 +429,7 @@
     restoreRange();
     let r = selRange();
     if (!r) return [];
-    if (!blockOf(r.startContainer)) { doc.execCommand('formatBlock', false, '<p>'); r = selRange(); if (!r) return []; }
+    if (!blockOf(r.startContainer)) { D().execCommand('formatBlock', false, '<p>'); r = selRange(); if (!r) return []; }
     const set = new Set();
     const add = (n) => { const b = blockOf(n); if (b) set.add(b); };
     add(r.startContainer);
@@ -442,7 +445,7 @@
     const c = r.commonAncestorContainer;
     if (c.nodeType === 3) return [c];
     const out = [];
-    const w = doc.createTreeWalker(c, NodeFilter.SHOW_TEXT);
+    const w = D().createTreeWalker(c, NodeFilter.SHOW_TEXT);
     let n;
     while ((n = w.nextNode())) if (r.intersectsNode(n) && n.data.length) out.push(n);
     return out;
@@ -460,7 +463,7 @@
     let el = r ? r.startContainer : null;
     if (el && el.nodeType === 3) el = el.parentElement;
     if (!el || !editor.contains(el)) return 11;
-    return Math.round(parseFloat(getComputedStyle(el).fontSize) * 0.75 * 2) / 2 || 11;
+    return Math.round(parseFloat(W().getComputedStyle(el).fontSize) * 0.75 * 2) / 2 || 11;
   }
   function growFont(dir) {
     const p = currentPt();
@@ -475,8 +478,8 @@
   function applyHighlight(hex) {
     if (hex) lastHl = hex.replace('#', '').toUpperCase();
     restoreRange();
-    try { doc.execCommand('styleWithCSS', false, true); doc.execCommand('hiliteColor', false, hex ? `#${hex.replace('#', '')}` : 'transparent'); } catch { /* yoksay */ }
-    try { doc.execCommand('styleWithCSS', false, false); } catch { /* yoksay */ }
+    try { D().execCommand('styleWithCSS', false, true); D().execCommand('hiliteColor', false, hex ? `#${hex.replace('#', '')}` : 'transparent'); } catch { /* yoksay */ }
+    try { D().execCommand('styleWithCSS', false, false); } catch { /* yoksay */ }
     normalizeFonts();
     rememberRange();
     changed();
@@ -510,10 +513,10 @@
       if (out.length !== part.length) out = part; // konumlar korunur (nadir harf dönüşümleri)
       n.data = n.data.slice(0, s) + out + n.data.slice(e);
     }
-    const nr = doc.createRange();
+    const nr = D().createRange();
     nr.setStart(nodes[0], s0);
     nr.setEnd(last, e0);
-    const sel = root.getSelection();
+    const sel = W().getSelection();
     sel.removeAllRanges();
     sel.addRange(nr);
     rememberRange();
@@ -561,8 +564,8 @@
     let el = r ? r.startContainer : null;
     if (el && el.nodeType === 3) el = el.parentElement;
     if (!el) return;
-    const cs = getComputedStyle(el);
-    const st = (c) => { try { return doc.queryCommandState(c); } catch { return false; } };
+    const cs = W().getComputedStyle(el);
+    const st = (c) => { try { return D().queryCommandState(c); } catch { return false; } };
     let bg = null;
     for (let n = el; n && n !== editor; n = n.parentElement) { const h = toHex(n.style && n.style.backgroundColor); if (h && n.tagName === 'SPAN') { bg = h; break; } }
     painter = { bold: st('bold'), italic: st('italic'), underline: st('underline'), strikeThrough: st('strikeThrough'), font: fontOf(cs.fontFamily), pt: Math.round(parseFloat(cs.fontSize) * 0.75 * 2) / 2, color: toHex(cs.color), bg };
@@ -577,7 +580,7 @@
     rememberRange();
     for (const c of ['bold', 'italic', 'underline', 'strikeThrough']) {
       let on = false;
-      try { on = doc.queryCommandState(c); } catch { on = false; }
+      try { on = D().queryCommandState(c); } catch { on = false; }
       if (on !== p[c]) exec(c);
     }
     if (p.font) exec('fontName', p.font);
@@ -590,9 +593,9 @@
     restoreRange();
     const desktop = root.desktop;
     try {
-      if (desktop && desktop.paste) { await desktop.paste(); return; }
-      const t = await navigator.clipboard.readText();
-      if (t) { doc.execCommand('insertText', false, t); changed(); }
+      if (desktop && desktop.paste) { await desktop.paste(pane.ownerDocument === root.document ? null : 'report'); return; }
+      const t = await W().navigator.clipboard.readText();
+      if (t) { D().execCommand('insertText', false, t); changed(); }
     } catch { toast(T('Pano okunamadı: Ctrl+V ile yapıştırın.', 'Could not read the clipboard: paste with Ctrl+V.'), 'error'); }
   }
 
@@ -612,9 +615,9 @@
     const idx = [...row.children].indexOf(cell);
     let caretTo = null; // değiştirilen hücre imleci taşıyorsa imleç yenisine geçer
     const newRow = () => {
-      const r = doc.createElement('tr');
+      const r = D().createElement('tr');
       for (let i = 0; i < row.children.length; i++) {
-        const c = doc.createElement('td');
+        const c = D().createElement('td');
         const span = row.children[i].getAttribute('colspan');
         if (span) c.setAttribute('colspan', span);
         c.innerHTML = '<br>';
@@ -625,7 +628,7 @@
     const addCol = (after) => {
       for (const tr of table.querySelectorAll('tr')) {
         const ref = tr.children[Math.min(idx, tr.children.length - 1)];
-        const c = doc.createElement(ref && ref.tagName === 'TH' ? 'th' : 'td');
+        const c = D().createElement(ref && ref.tagName === 'TH' ? 'th' : 'td');
         c.innerHTML = '<br>';
         if (!ref) tr.appendChild(c); else if (after) ref.after(c); else ref.before(c);
       }
@@ -647,7 +650,7 @@
         const next = cell.nextElementSibling;
         if (!next) { toast(T('Sağda birleştirilecek hücre yok.', 'There is no cell to the right to merge.')); return; }
         const span = (parseInt(cell.getAttribute('colspan'), 10) || 1) + (parseInt(next.getAttribute('colspan'), 10) || 1);
-        if (next.textContent.trim() || next.querySelector('img')) { if (cell.textContent.trim()) cell.appendChild(doc.createElement('br')); cell.append(...next.childNodes); }
+        if (next.textContent.trim() || next.querySelector('img')) { if (cell.textContent.trim()) cell.appendChild(D().createElement('br')); cell.append(...next.childNodes); }
         next.remove();
         cell.setAttribute('colspan', String(Math.min(20, span)));
         break;
@@ -656,7 +659,7 @@
         const span = parseInt(cell.getAttribute('colspan'), 10) || 1;
         if (span < 2) { toast(T('Bu hücre birleştirilmiş değil.', 'This cell is not merged.')); return; }
         if (span === 2) cell.removeAttribute('colspan'); else cell.setAttribute('colspan', String(span - 1));
-        const c = doc.createElement(cell.tagName.toLowerCase());
+        const c = D().createElement(cell.tagName.toLowerCase());
         c.innerHTML = '<br>';
         cell.after(c);
         break;
@@ -665,7 +668,7 @@
         const first = table.querySelector('tr');
         const allTh = [...first.children].every((c) => c.tagName === 'TH');
         for (const c of [...first.children]) {
-          const n = doc.createElement(allTh ? 'td' : 'th');
+          const n = D().createElement(allTh ? 'td' : 'th');
           for (const a of c.attributes) n.setAttribute(a.name, a.value);
           n.append(...c.childNodes);
           c.replaceWith(n);
@@ -677,12 +680,12 @@
       default: return;
     }
     savedRange = null;
-    if (caretTo && caretTo.isConnected) { editor.focus({ preventScroll: true }); const r = doc.createRange(); r.selectNodeContents(caretTo); r.collapse(true); const sel = root.getSelection(); sel.removeAllRanges(); sel.addRange(r); rememberRange(); }
+    if (caretTo && caretTo.isConnected) { editor.focus({ preventScroll: true }); const r = D().createRange(); r.selectNodeContents(caretTo); r.collapse(true); const sel = W().getSelection(); sel.removeAllRanges(); sel.addRange(r); rememberRange(); }
     changed();
     syncToolbar();
   }
   function removeTable(table) {
-    const p = doc.createElement('p');
+    const p = D().createElement('p');
     p.innerHTML = '<br>';
     table.replaceWith(p);
     selectNode(p);
@@ -724,7 +727,7 @@
     else if (op === 'delete') { const p = img.closest('figure'); (p && p.querySelectorAll('img').length === 1 ? p : img).remove(); selectImage(null); }
     else if (op === 'align') {
       let b = blockOf(img);
-      if (!b) { const p = doc.createElement('p'); img.before(p); p.appendChild(img); b = p; }
+      if (!b) { const p = D().createElement('p'); img.before(p); p.appendChild(img); b = p; }
       b.style.textAlign = arg === 'left' ? '' : arg;
       if (!b.getAttribute('style')) b.removeAttribute('style');
     }
@@ -732,7 +735,7 @@
   }
   function pickImage() {
     rememberRange();
-    const inp = doc.createElement('input');
+    const inp = D().createElement('input');
     inp.type = 'file';
     inp.accept = 'image/png,image/jpeg,image/gif,image/webp';
     inp.addEventListener('change', async () => {
@@ -746,7 +749,7 @@
         const k = Math.min(1, 1600 / Math.max(img.width, img.height));
         let src = url;
         if (k < 1 || !/^data:image\/(png|jpeg)/.test(url)) {
-          const c = doc.createElement('canvas');
+          const c = D().createElement('canvas');
           c.width = Math.max(1, Math.round(img.width * k));
           c.height = Math.max(1, Math.round(img.height * k));
           const g = c.getContext('2d');
@@ -868,7 +871,7 @@
     const old = $('ul.rp-toc', editor);
     if (old) {
       const title = old.previousElementSibling && old.previousElementSibling.classList.contains('rp-toc-title') ? old.previousElementSibling : null;
-      const tmp = doc.createElement('div');
+      const tmp = D().createElement('div');
       tmp.innerHTML = tocHTML();
       old.replaceWith(...tmp.childNodes);
       if (title) title.remove();
@@ -1034,10 +1037,10 @@
     flush();
     let html = sanitize(editor.innerHTML);
     if (noImages) {
-      const tmp = doc.createElement('div');
+      const tmp = D().createElement('div');
       tmp.innerHTML = html;
       // Yapı görüntüsü yerine bir yuva kalır: şablondan rapor oluşturulurken açık yapının görüntüleri buraya gelir
-      tmp.querySelectorAll('table.rp-figs').forEach((n) => { const p = doc.createElement('p'); p.className = 'rp-slot'; p.textContent = T('[Yapı görüntüleri — rapor oluşturulurken açık yapıdan eklenir]', '[Structure images — added from the open structure when a report is created]'); n.replaceWith(p); });
+      tmp.querySelectorAll('table.rp-figs').forEach((n) => { const p = D().createElement('p'); p.className = 'rp-slot'; p.textContent = T('[Yapı görüntüleri — rapor oluşturulurken açık yapıdan eklenir]', '[Structure images — added from the open structure when a report is created]'); n.replaceWith(p); });
       tmp.querySelectorAll('figure, p.rp-ghs').forEach((n) => n.remove());
       tmp.querySelectorAll('img').forEach((n) => { if (!n.closest('.rp-logo')) n.remove(); });
       html = tmp.innerHTML;
@@ -1179,7 +1182,7 @@
         if (html.includes('rp-slot')) {
           busy(true, T('Rapor şablonu hazırlanıyor…', 'Preparing report template…'));
           const fig = await structureBlock(await ctxOf());
-          const tmp = doc.createElement('div');
+          const tmp = D().createElement('div');
           tmp.innerHTML = html;
           tmp.querySelectorAll('p.rp-slot').forEach((n) => { n.insertAdjacentHTML('beforebegin', fig); n.remove(); });
           html = sanitize(tmp.innerHTML);
@@ -1234,17 +1237,17 @@
     sc.scrollTop = Math.max(0, top - sc.clientHeight / 3);
   }
   function selectFirstPlaceholder() {
-    const w = doc.createTreeWalker(editor, NodeFilter.SHOW_TEXT);
+    const w = D().createTreeWalker(editor, NodeFilter.SHOW_TEXT);
     let n;
     while ((n = w.nextNode())) {
       const i = n.data.indexOf('[');
       const j = n.data.indexOf(']', i + 1);
       if (i >= 0 && j > i + 1 && !n.parentElement.closest('table')) {
         editor.focus({ preventScroll: true });
-        const r = doc.createRange();
+        const r = D().createRange();
         r.setStart(n, i);
         r.setEnd(n, j + 1);
-        const sel = root.getSelection();
+        const sel = W().getSelection();
         sel.removeAllRanges();
         sel.addRange(r);
         scrollToNode(n.parentElement);
@@ -1285,6 +1288,12 @@
     try {
       res = M3D.project && M3D.project.saveForReport ? await M3D.project.saveForReport({ quiet }) : false;
       if (res === true) lastSavedAt = new Date();
+      // Proje bilgi formu ana penceredir: öne gelir, kapanınca rapor penceresine dönülür
+      if (res === 'dialog' && own() && own().isShown()) {
+        own().focusMain();
+        const form = root.document.querySelector('#dossier-dialog');
+        if (form) form.addEventListener('close', () => { if (own().isOpen()) own().open(); }, { once: true });
+      }
     } catch (e) {
       toast(`${T('Kaydedilemedi', 'Could not save')}: ${e.message}`, 'error');
     } finally {
@@ -1365,6 +1374,7 @@
     if (wasDirty && !d && !saving) lastSavedAt = new Date();
     wasDirty = d;
     syncSaveState();
+    if (own()) own().title(editing() && cur ? cur.name : '');
     const st = $('#rp-status');
     if (!st) return;
     if (!editing()) {
@@ -1461,7 +1471,7 @@
       return desktop.saveFile({ defaultName: name, bytes, text, title, filters: [{ name: filter, extensions: [ext] }], wsId: projectState().id || null, direct });
     }
     const url = URL.createObjectURL(new Blob([bytes || text], { type: mime }));
-    const a = doc.createElement('a');
+    const a = D().createElement('a');
     a.href = url;
     a.download = name;
     a.click();
@@ -1528,7 +1538,7 @@
       return { bytes, ext: type === 'png' ? 'png' : 'jpeg', w, h };
     }
     const k = Math.min(2400 / Math.max(w, h), 2);
-    const c = doc.createElement('canvas');
+    const c = D().createElement('canvas');
     c.width = Math.max(1, Math.round(w * k));
     c.height = Math.max(1, Math.round(h * k));
     const g = c.getContext('2d');
@@ -1726,6 +1736,8 @@
     molFill: sv('<path d="M8 4.5H5.5v15H8M16 4.5h2.5v15H16"/><path d="M9 12h6M12 9v6"/>'),
     trash: sv('<path d="M5 7h14M10 7V4.5h4V7M7 7l1 13h8l1-13"/>'),
     close: sv('<path d="m6 6 12 12M18 6 6 18"/>'),
+    chevUp: sv('<path d="m6 15 6-6 6 6"/>'),
+    chevDown: sv('<path d="m6 9 6 6 6-6"/>'),
     imgSmaller: sv('<rect x="6" y="6" width="12" height="12" rx="1"/><path d="M3 3l3 3M21 3l-3 3M3 21l3-3M21 21l-3-3"/>'),
     imgLarger: sv('<rect x="8" y="8" width="8" height="8" rx="1"/><path d="M8 8 4 4M16 8l4-4M8 16l-4 4M16 16l4 4M4 4h3M4 4v3M20 4h-3M20 4v3M4 20h3M4 20v-3M20 20h-3M20 20v-3"/>'),
     up: sv('<path d="m7 14 5-5 5 5"/>'),
@@ -1736,6 +1748,15 @@
 
   /* ---------- Şerit (ribbon) ---------- */
   // Öğe: { c: komut, i: simge, t: ipucu, l?: etiket, big?, tog?, pop?, arg?, w? }  |  { sel: ad, opts:[[değer, etiket]], w, t }
+  // Ekle › Hesap verisi
+  const calcItems = () => [
+    { c: 'ins:calc', i: ICON.calc, l: T('Hesap özeti', 'Calculation summary'), t: T('Hesap ekranında açık ya da son biten hesabın yöntemi ve sonuçları', 'Method and results of the open or last finished calculation') },
+    { c: 'ins:calcThermo', i: ICON.calc, l: T('Termokimya tablosu', 'Thermochemistry table'), t: T('Son frekans hesabından ZPE, U, H, S ve G', 'ZPE, U, H, S and G from the last frequency calculation') },
+    { c: 'ins:calcModes', i: ICON.calc, l: T('Titreşim tablosu', 'Vibration table'), t: T('Son frekans hesabının modları, IR ve Raman şiddetleri', 'Modes, IR and Raman intensities of the last frequency calculation') },
+    { c: 'ins:calcSpectrum', i: ICON.calc, l: T('Spektrum', 'Spectrum'), t: T('Son frekans hesabının IR ya da Raman spektrumu (görüntü)', 'IR or Raman spectrum of the last frequency calculation (image)') },
+    { c: 'ins:calcOrbital', i: ICON.calc, l: T('Orbital görüntüsü', 'Orbital image'), t: T('Hesap ekranında gösterilen orbital yüzeyi, enerjisi ve HOMO–LUMO aralığı', 'The orbital surface shown on the calculation screen, its energy and the HOMO–LUMO gap') },
+    { c: 'ins:calcCharges', i: ICON.calc, l: T('Yük tablosu', 'Charge table'), t: T('Açık ya da son biten hesabın bütün atom yükü şemaları', 'All atomic charge schemes of the open or last finished calculation') },
+  ];
   function ribbonSpec() {
     const B = T('K', 'B');
     const I = T('İ', 'I');
@@ -1743,24 +1764,24 @@
     return [
       { id: 'file', label: T('Dosya', 'File'), groups: [
         { label: T('Kaydet', 'Save'), big: [{ c: 'save', i: ICON.save, l: T('Kaydet', 'Save'), t: T('Raporu proje altında kaydet (Ctrl+S)', 'Save the report under the project (Ctrl+S)') }],
-          rows: [[{ c: 'saveNote', i: ICON.saveNote, l: T('Sürüm notuyla kaydet', 'Save with version note'), t: T('Açıklamalı bir sürüm oluşturup kaydet', 'Create a version with a note and save') }],
-            [{ c: 'saveCopy', i: ICON.copyDoc, l: T('Kopya olarak kaydet', 'Save as copy'), t: T('Bu raporun kopyasını aynı projede yeni rapor olarak oluştur', 'Create a copy of this report as a new report in the same project') }],
-            [{ c: 'saveTpl', i: ICON.tpl, l: T('Şablon olarak kaydet', 'Save as template'), t: T('Bu düzeni yeni raporlar için şablon olarak sakla', 'Keep this layout as a template for new reports') }]] },
+          rows: [[{ c: 'saveNote', i: ICON.saveNote, l: T('Notla kaydet', 'Save with note'), t: T('Açıklamalı bir sürüm oluşturup kaydet', 'Create a version with a note and save') }],
+            [{ c: 'saveCopy', i: ICON.copyDoc, l: T('Kopya', 'Copy'), t: T('Bu raporun kopyasını aynı projede yeni rapor olarak oluştur', 'Create a copy of this report as a new report in the same project') }],
+            [{ c: 'saveTpl', i: ICON.tpl, l: T('Şablon yap', 'Make template'), t: T('Bu düzeni yeni raporlar için şablon olarak sakla', 'Keep this layout as a template for new reports') }]] },
         { label: T('Dışa aktar', 'Export'), big: [{ c: 'pdf', i: ICON.pdf, l: 'PDF', t: T('PDF olarak kaydet (yer seçerek)', 'Save as PDF (choose location)') }, { c: 'word', i: ICON.word, l: 'Word', t: T('Word (.docx) olarak kaydet (yer seçerek)', 'Save as Word (.docx) (choose location)') }],
-          rows: [[{ c: 'pdfDirect', i: ICON.folderSave, l: T('PDF → proje klasörüne', 'PDF → project folder'), t: T('PDF\'i sormadan projenin klasörüne kaydet', 'Save the PDF straight into the project folder') }],
-            [{ c: 'wordDirect', i: ICON.folderSave, l: T('Word → proje klasörüne', 'Word → project folder'), t: T('Word belgesini sormadan projenin klasörüne kaydet', 'Save the Word document straight into the project folder') }],
-            [{ c: 'html', i: ICON.html, l: T('Web sayfası (.html)', 'Web page (.html)'), t: T('Tek dosyalık web sayfası olarak kaydet', 'Save as a single-file web page') }]] },
-        { label: T('Bilgi', 'Info'), rows: [[{ c: 'props', i: ICON.info, l: T('Belge özellikleri', 'Document properties'), t: T('Ad, durum, revizyon, hazırlayan, anahtar sözcükler', 'Name, status, revision, author, keywords') }],
-          [{ c: 'versions', i: ICON.history, l: T('Sürüm geçmişi', 'Version history'), t: T('Önceki kayıtları görüntüle ve geri yükle', 'View and restore earlier saves') }],
+          rows: [[{ c: 'pdfDirect', i: ICON.folderSave, l: T('PDF → klasör', 'PDF → folder'), t: T('PDF\'i sormadan projenin klasörüne kaydet', 'Save the PDF straight into the project folder') }],
+            [{ c: 'wordDirect', i: ICON.folderSave, l: T('Word → klasör', 'Word → folder'), t: T('Word belgesini sormadan projenin klasörüne kaydet', 'Save the Word document straight into the project folder') }],
+            [{ c: 'html', i: ICON.html, l: 'HTML', t: T('Tek dosyalık web sayfası olarak kaydet', 'Save as a single-file web page') }]] },
+        { label: T('Bilgi', 'Info'), rows: [[{ c: 'props', i: ICON.info, l: T('Özellikler', 'Properties'), t: T('Ad, durum, revizyon, hazırlayan, anahtar sözcükler', 'Name, status, revision, author, keywords') }],
+          [{ c: 'versions', i: ICON.history, l: T('Sürümler', 'Versions'), t: T('Önceki kayıtları görüntüle ve geri yükle', 'View and restore earlier saves') }],
           [{ c: 'gallery', i: ICON.gallery, l: T('Tüm raporlar', 'All reports'), t: T('Projenin raporlarına ve şablonlara dön', 'Back to the project\'s reports and templates') }]] },
-        { label: T('Otomatik kaydetme', 'Autosave'), rows: [[{ sel: 'autosave', w: 150, t: T('Otomatik kaydetme aralığı', 'Autosave interval'), opts: [[0, T('Kapalı', 'Off')], [1, T('Her 1 dakikada', 'Every minute')], [5, T('Her 5 dakikada', 'Every 5 minutes')], [10, T('Her 10 dakikada', 'Every 10 minutes')]] }],
-          [{ note: T('Projesi kayıtlı raporlarda değişiklikler arka planda kaydedilir; her kayıt bir sürüm oluşturur.', 'Changes to reports of saved projects are saved in the background; each save creates a version.') }]] },
+        { label: T('Otomatik kaydetme', 'Autosave'), rows: [[{ sel: 'autosave', w: 148, t: T('Otomatik kaydetme: projesi kayıtlı raporlarda değişiklikler arka planda kaydedilir, her kayıt bir sürüm oluşturur', 'Autosave: changes to reports of saved projects are saved in the background, each save creates a version'), opts: [[0, T('Oto. kayıt kapalı', 'Autosave off')], [1, T('Her 1 dakikada', 'Every minute')], [5, T('Her 5 dakikada', 'Every 5 minutes')], [10, T('Her 10 dakikada', 'Every 10 minutes')]] }]] },
       ] },
       { id: 'home', label: T('Giriş', 'Home'), groups: [
-        { label: T('Pano', 'Clipboard'), big: [{ c: 'paste', i: ICON.paste, l: T('Yapıştır', 'Paste'), t: T('Yapıştır (Ctrl+V)', 'Paste (Ctrl+V)') }],
+        { label: T('Geçmiş', 'History'), rows: [[{ c: 'undo', i: ICON.undo, t: T('Geri al (Ctrl+Z)', 'Undo (Ctrl+Z)') }, { c: 'redo', i: ICON.redo, t: T('Yinele (Ctrl+Y)', 'Redo (Ctrl+Y)') }]] },
+        { label: T('Pano', 'Clipboard'), big: [{ s: 1, c: 'paste', i: ICON.paste, l: T('Yapıştır', 'Paste'), t: T('Yapıştır (Ctrl+V)', 'Paste (Ctrl+V)') }],
           rows: [[{ c: 'cut', i: ICON.cut, t: T('Kes (Ctrl+X)', 'Cut (Ctrl+X)') }], [{ c: 'copy', i: ICON.copy, t: T('Kopyala (Ctrl+C)', 'Copy (Ctrl+C)') }], [{ c: 'painter', i: ICON.painter, t: T('Biçim boyacısı: biçimi kopyala, sonra hedef metni seç', 'Format painter: copy the format, then select the target text'), tog: true }]] },
         { label: T('Yazı tipi', 'Font'), rows: [
-          [{ sel: 'font', w: 142, t: T('Yazı tipi', 'Font'), opts: [['', '—'], ...FONTS.map((f) => [f, f])] }, { sel: 'size', w: 62, t: T('Yazı tipi boyutu', 'Font size'), opts: [['', '—'], ...SIZES.map((s) => [s, String(s).replace('.', isEn() ? '.' : ',')])] },
+          [{ sel: 'font', w: 118, t: T('Yazı tipi', 'Font'), opts: [['', '—'], ...FONTS.map((f) => [f, f])] }, { sel: 'size', w: 62, t: T('Yazı tipi boyutu', 'Font size'), opts: [['', '—'], ...SIZES.map((s) => [s, String(s).replace('.', isEn() ? '.' : ',')])] },
             { c: 'grow', i: glyph('A<small>▲</small>'), t: T('Yazı tipini büyüt', 'Increase font size') }, { c: 'shrink', i: glyph('A<small>▼</small>'), t: T('Yazı tipini küçült', 'Decrease font size') },
             { pop: 'case', i: glyph('Aa'), t: T('Büyük/küçük harf değiştir', 'Change case') }, { c: 'clear', i: ICON.clear, t: T('Tüm biçimlendirmeyi temizle', 'Clear all formatting') }],
           [{ c: 'bold', i: glyph(`<b>${B}</b>`), t: T('Kalın (Ctrl+B)', 'Bold (Ctrl+B)'), tog: true }, { c: 'italic', i: glyph(`<i>${I}</i>`), t: T('İtalik (Ctrl+I)', 'Italic (Ctrl+I)'), tog: true },
@@ -1775,11 +1796,11 @@
           [{ c: 'alignLeft', i: ICON.left, t: T('Sola hizala', 'Align left'), tog: true }, { c: 'alignCenter', i: ICON.center, t: T('Ortala', 'Center'), tog: true },
             { c: 'alignRight', i: ICON.right, t: T('Sağa hizala', 'Align right'), tog: true }, { c: 'alignJustify', i: ICON.justify, t: T('İki yana yasla', 'Justify'), tog: true },
             { c: 'hr', i: ICON.hr, t: T('Yatay çizgi', 'Horizontal line') }]] },
-        { label: T('Stiller', 'Styles'), styles: [['p', T('Normal', 'Normal')], ['h1', T('Başlık 1', 'Heading 1')], ['h2', T('Başlık 2', 'Heading 2')], ['h3', T('Başlık 3', 'Heading 3')], ['blockquote', T('Alıntı', 'Quote')]] },
+        { label: T('Stiller', 'Styles'), rows: [[{ sel: 'style', w: 84, t: T('Paragraf stili', 'Paragraph style'), opts: [['p', T('Normal', 'Normal')], ['h1', T('Başlık 1', 'Heading 1')], ['h2', T('Başlık 2', 'Heading 2')], ['h3', T('Başlık 3', 'Heading 3')], ['blockquote', T('Alıntı', 'Quote')]] }]] },
         { label: T('Düzenleme', 'Editing'), rows: [
-          [{ c: 'find', i: ICON.find, l: T('Bul', 'Find'), t: T('Bul (Ctrl+F)', 'Find (Ctrl+F)') }, { c: 'undo', i: ICON.undo, t: T('Geri al (Ctrl+Z)', 'Undo (Ctrl+Z)') }],
-          [{ c: 'replace', i: ICON.replace, l: T('Değiştir', 'Replace'), t: T('Değiştir (Ctrl+H)', 'Replace (Ctrl+H)') }, { c: 'redo', i: ICON.redo, t: T('Yinele (Ctrl+Y)', 'Redo (Ctrl+Y)') }],
-          [{ c: 'selectAll', i: ICON.selectAll, l: T('Tümünü seç', 'Select all'), t: T('Tümünü seç (Ctrl+A)', 'Select all (Ctrl+A)') }]] },
+          [{ s: 1, c: 'find', i: ICON.find, l: T('Bul', 'Find'), t: T('Bul (Ctrl+F)', 'Find (Ctrl+F)') }],
+          [{ s: 1, c: 'replace', i: ICON.replace, l: T('Değiştir', 'Replace'), t: T('Değiştir (Ctrl+H)', 'Replace (Ctrl+H)') }],
+          [{ s: 1, c: 'selectAll', i: ICON.selectAll, l: T('Tümünü seç', 'Select all'), t: T('Tümünü seç (Ctrl+A)', 'Select all (Ctrl+A)') }]] },
       ] },
       { id: 'insert', label: T('Ekle', 'Insert'), groups: [
         { label: T('Sayfalar', 'Pages'), big: [{ c: 'pageBreak', i: ICON.pageBreak, l: T('Sayfa sonu', 'Page break'), t: T('Sayfa sonu (Ctrl+Enter)', 'Page break (Ctrl+Enter)') }],
@@ -1789,11 +1810,9 @@
         { label: T('Veri blokları', 'Data blocks'), rows: [
           [{ c: 'ins:props', i: ICON.props, l: T('Özellik tablosu', 'Property table'), t: T('Formül, kütle, tanımlayıcılar', 'Formula, mass, identifiers') }, { c: 'ins:dossier', i: ICON.dossier, l: T('Proje bilgileri', 'Project details'), t: T('Proje / dossier bilgileri', 'Project / dossier details') }],
           [{ c: 'ins:safety', i: ICON.safety, l: T('Güvenlik özeti', 'Safety summary'), t: T('GHS sınıflandırma, H/P ifadeleri, mevzuat', 'GHS classification, H/P statements, regulatory') }, { c: 'ins:signature', i: ICON.sign, l: T('İmza bloğu', 'Signature block'), t: T('Hazırlayan, kontrol eden, onaylayan', 'Prepared, reviewed, approved by') }],
-          [{ c: 'ins:calc', i: ICON.calc, l: T('Hesap özeti', 'Calculation summary'), t: T('Hesap ekranında açık ya da son biten hesabın yöntemi ve sonuçları', 'Method and results of the open or last finished calculation') }, { c: 'ins:calcThermo', i: ICON.calc, l: T('Termokimya tablosu', 'Thermochemistry table'), t: T('Son frekans hesabından ZPE, U, H, S ve G', 'ZPE, U, H, S and G from the last frequency calculation') }],
-          [{ c: 'ins:calcModes', i: ICON.calc, l: T('Titreşim tablosu', 'Vibration table'), t: T('Son frekans hesabının modları, IR ve Raman şiddetleri', 'Modes, IR and Raman intensities of the last frequency calculation') }, { c: 'ins:calcSpectrum', i: ICON.calc, l: T('Spektrum', 'Spectrum'), t: T('Son frekans hesabının IR ya da Raman spektrumu (görüntü)', 'IR or Raman spectrum of the last frequency calculation (image)') }],
-          [{ c: 'ins:calcOrbital', i: ICON.calc, l: T('Orbital görüntüsü', 'Orbital image'), t: T('Hesap ekranında gösterilen orbital yüzeyi, enerjisi ve HOMO–LUMO aralığı', 'The orbital surface shown on the calculation screen, its energy and the HOMO–LUMO gap') }, { c: 'ins:calcCharges', i: ICON.calc, l: T('Yük tablosu', 'Charge table'), t: T('Açık ya da son biten hesabın bütün atom yükü şemaları', 'All atomic charge schemes of the open or last finished calculation') }]] },
-        { label: T('Metin', 'Text'), rows: [[{ c: 'ins:date', i: ICON.date, l: T('Tarih', 'Date'), t: T('Bugünün tarihi', 'Today\'s date') }, { c: 'time', i: ICON.time, l: T('Saat', 'Time'), t: T('Şimdiki saat', 'Current time') }],
-          [{ pop: 'special', i: glyph('Ω'), l: T('Simge', 'Symbol'), t: T('Özel karakter ekle', 'Insert special character') }, { c: 'hr', i: ICON.hr, l: T('Çizgi', 'Line'), t: T('Yatay çizgi', 'Horizontal line') }]] },
+          [{ pop: 'calc', i: ICON.calc, l: T('Hesap verisi', 'Calculation data'), t: T('Hesap özeti, termokimya, titreşim, spektrum, orbital, yük tablosu', 'Calculation summary, thermochemistry, vibrations, spectrum, orbital, charge table') }]] },
+        { label: T('Metin', 'Text'), rows: [[{ s: 1, c: 'ins:date', i: ICON.date, l: T('Tarih', 'Date'), t: T('Bugünün tarihi', 'Today\'s date') }, { s: 1, c: 'time', i: ICON.time, l: T('Saat', 'Time'), t: T('Şimdiki saat', 'Current time') }],
+          [{ s: 1, pop: 'special', i: glyph('Ω'), l: T('Simge', 'Symbol'), t: T('Özel karakter ekle', 'Insert special character') }, { s: 1, c: 'hr', i: ICON.hr, l: T('Çizgi', 'Line'), t: T('Yatay çizgi', 'Horizontal line') }]] },
       ] },
       { id: 'table', label: T('Tablo', 'Table'), groups: [
         { label: T('Ekle', 'Insert'), big: [{ pop: 'table', i: ICON.table, l: T('Yeni tablo', 'New table'), t: T('Tablo ekle', 'Insert table') }] },
@@ -1801,7 +1820,7 @@
           [{ c: 'tbl:rowAbove', i: ICON.rowAbove, l: T('Üste satır', 'Row above'), t: T('Üstüne satır ekle', 'Insert row above'), cell: true }, { c: 'tbl:colLeft', i: ICON.colLeft, l: T('Sola sütun', 'Column left'), t: T('Soluna sütun ekle', 'Insert column left'), cell: true }],
           [{ c: 'tbl:rowBelow', i: ICON.rowBelow, l: T('Alta satır', 'Row below'), t: T('Altına satır ekle (Tab: son hücrede)', 'Insert row below (Tab in the last cell)'), cell: true }, { c: 'tbl:colRight', i: ICON.colRight, l: T('Sağa sütun', 'Column right'), t: T('Sağına sütun ekle', 'Insert column right'), cell: true }]] },
         { label: T('Sil', 'Delete'), rows: [[{ c: 'tbl:delRow', i: ICON.delRow, l: T('Satırı sil', 'Delete row'), t: T('Satırı sil', 'Delete row'), cell: true }], [{ c: 'tbl:delCol', i: ICON.delCol, l: T('Sütunu sil', 'Delete column'), t: T('Sütunu sil', 'Delete column'), cell: true }], [{ c: 'tbl:delTable', i: ICON.delTable, l: T('Tabloyu sil', 'Delete table'), t: T('Tabloyu sil', 'Delete table'), cell: true }]] },
-        { label: T('Birleştir', 'Merge'), rows: [[{ c: 'tbl:merge', i: ICON.merge, l: T('Sağdakiyle birleştir', 'Merge right'), t: T('Hücreyi sağdaki hücreyle birleştir', 'Merge the cell with the one on the right'), cell: true }], [{ c: 'tbl:split', i: ICON.split, l: T('Hücreyi böl', 'Split cell'), t: T('Birleştirilmiş hücreyi böl', 'Split a merged cell'), cell: true }]] },
+        { label: T('Birleştir', 'Merge'), rows: [[{ c: 'tbl:merge', i: ICON.merge, l: T('Birleştir', 'Merge'), t: T('Hücreyi sağdaki hücreyle birleştir', 'Merge the cell with the one on the right'), cell: true }], [{ c: 'tbl:split', i: ICON.split, l: T('Böl', 'Split'), t: T('Birleştirilmiş hücreyi böl', 'Split a merged cell'), cell: true }]] },
         { label: T('Biçim', 'Format'), rows: [[{ c: 'tbl:headerRow', i: ICON.headerRow, l: T('Başlık satırı', 'Header row'), t: T('İlk satırı başlık yap / kaldır', 'Toggle first row as header'), cell: true }, { pop: 'cell', i: `${ICON.bucket}<i class="rp-bar" data-bar="cell"></i>`, l: T('Gölgelendirme', 'Shading'), t: T('Hücre rengi', 'Cell colour'), cell: true }],
           [{ c: 'tbl:borders', i: ICON.borders, l: T('Kenarlıklar', 'Borders'), t: T('Tablo kenarlıklarını göster / gizle', 'Show / hide table borders'), cell: true }]] },
       ] },
@@ -1827,6 +1846,7 @@
         { label: T('Yakınlaştır', 'Zoom'), big: [{ c: 'zoom100', i: ICON.zoom100, l: '100%', t: T('Gerçek boyut', 'Actual size') }, { c: 'pageWidth', i: ICON.pageWidth, l: T('Sayfa genişliği', 'Page width'), t: T('Sayfayı pencere genişliğine sığdır', 'Fit the page to the window width') }],
           rows: [[{ c: 'zoomOut', i: ICON.zoomOut, t: T('Uzaklaştır', 'Zoom out') }, { sel: 'zoom', w: 78, t: T('Yakınlaştırma', 'Zoom'), opts: [50, 75, 90, 100, 110, 125, 150, 175, 200].map((z) => [z, `%${z}`]) }, { c: 'zoomIn', i: ICON.zoomIn, t: T('Yakınlaştır', 'Zoom in') }]] },
         { label: T('Göster', 'Show'), big: [{ c: 'nav', i: ICON.nav, l: T('Gezinti bölmesi', 'Navigation pane'), t: T('Başlıklar arasında gezin', 'Move between headings'), tog: true }, { c: 'stats', i: ICON.stats, l: T('Sözcük sayımı', 'Word count'), t: T('Sayfa, sözcük, karakter, tablo, resim sayıları', 'Pages, words, characters, tables, images'), tog: true }] },
+        ...(own() && own().available() ? [{ label: T('Pencere', 'Window'), rows: [[{ c: 'dock', i: ICON.pageWidth, l: own().wanted() ? T('Ana pencereye yerleştir', 'Dock in the main window') : T('Ayrı pencerede aç', 'Open in its own window'), t: T('Rapor ekranını ana pencerenin içine al ya da kendi penceresine ayır', 'Place the report screen inside the main window or give it its own window') }]] }] : []),
       ] },
       { id: 'img', label: T('Resim', 'Picture'), ctx: true, groups: [
         { label: T('Boyut', 'Size'), rows: [[{ c: 'img:grow:-1', i: ICON.imgSmaller, l: T('Küçült', 'Smaller'), t: T('Resmi %10 küçült', 'Shrink the picture by 10%') }, { c: 'img:width:25', i: glyph('25%'), t: T('Sayfa genişliğinin %25\'i', '25% of the page width') }, { c: 'img:width:50', i: glyph('50%'), t: T('Sayfa genişliğinin %50\'si', '50% of the page width') }],
@@ -1837,15 +1857,14 @@
     ];
   }
 
-  function itemHTML(it, big = false) {
-    if (it.note) return `<p class="rp-note-txt">${esc(it.note)}</p>`;
+  function itemHTML(it) {
     if (it.sel) {
       return `<select class="rp-select" data-sel="${it.sel}" title="${esc(it.t)}" aria-label="${esc(it.t)}" style="width:${it.w}px">${it.opts.map(([v, l]) => `<option value="${esc(v)}"${it.sel === 'font' && v ? ` style="font-family:${esc(cssFont(v))}"` : ''}>${esc(l)}</option>`).join('')}</select>`;
     }
-    const cls = ['rp-btn', big ? 'rp-big' : '', it.l && !big ? 'rp-wl' : '', it.pop ? 'rp-has-pop' : ''].filter(Boolean).join(' ');
+    const cls = ['rp-btn', it.l && !it.s ? 'rp-wl' : '', it.pop ? 'rp-has-pop' : ''].filter(Boolean).join(' ');
     const data = it.pop ? `data-pop="${it.pop}"` : `data-cmd="${esc(it.c)}"`;
     const pressed = it.tog ? ' aria-pressed="false"' : '';
-    const label = it.l ? `<span class="rp-lbl">${esc(it.l)}</span>` : '';
+    const label = it.l && !it.s ? `<span class="rp-lbl">${esc(it.l)}</span>` : '';
     const btn = `<button type="button" class="${cls}" ${data}${it.cell ? ' data-cell="1"' : ''} title="${esc(it.t)}" aria-label="${esc(it.l || it.t)}"${pressed}>${it.i}${label}${it.pop && !it.split ? ICON.caret : ''}</button>`;
     if (it.split) {
       return `<span class="rp-split"><button type="button" class="rp-btn" data-cmd="${it.split}" title="${esc(it.t)}" aria-label="${esc(it.t)}">${it.i}</button><button type="button" class="rp-btn rp-split-arrow" data-pop="${it.pop}" title="${esc(it.t)}…" aria-label="${esc(it.t)}…">${ICON.caret}</button></span>`;
@@ -1859,18 +1878,31 @@
     tabs.innerHTML = spec.map((t) => `<button type="button" role="tab" class="rp-tab${t.ctx ? ' is-ctx' : ''}" data-tab="${t.id}" id="rp-tab-${t.id}" aria-controls="rp-tp-${t.id}" aria-selected="false"${t.ctx ? ' hidden' : ''}>${esc(t.label)}</button>`).join('');
     panel.innerHTML = spec.map((t) => `<div class="rp-tabpanel" role="tabpanel" id="rp-tp-${t.id}" data-panel="${t.id}" aria-labelledby="rp-tab-${t.id}" hidden>${t.groups.map((g) => `
       <div class="rp-group" role="group" aria-label="${esc(g.label)}">
-        <div class="rp-group-body">
-          ${(g.big || []).map((it) => itemHTML(it, true)).join('')}
-          ${g.rows ? `<div class="rp-rows">${g.rows.map((r) => `<div class="rp-row">${r.map((it) => itemHTML(it)).join('')}</div>`).join('')}</div>` : ''}
-          ${g.styles ? `<div class="rp-styles">${g.styles.map(([tag, l]) => `<button type="button" class="rp-style" data-cmd="style:${tag}" aria-pressed="false" title="${esc(l)}"><span class="rp-style-${tag}">${esc(l)}</span></button>`).join('')}</div>` : ''}
-        </div>
-        <div class="rp-group-label">${esc(g.label)}</div>
+          ${[...(g.big || []), ...(g.rows || []).flat()].map(itemHTML).join('')}
       </div>`).join('<span class="rp-gsep" aria-hidden="true"></span>')}</div>`).join('');
     if (!spec.some((t) => t.id === ribbonTab) || ribbonTab === 'img') ribbonTab = 'home';
     showTab(ribbonTab);
     syncColorBars();
     const az = $('[data-sel="autosave"]', panel);
     if (az) az.value = String(autosaveMin);
+  }
+  // Şerit katlanınca yalnız sekmeler kalır; sekmeye basınca düğmeler geçici açılır, metne dönünce kapanır
+  let folded = !!LS.get('molview.report.fold', false);
+  function fold(on, { save = true } = {}) {
+    folded = !!on;
+    if (save) LS.set('molview.report.fold', folded);
+    closePop();
+    pane.classList.toggle('rib-folded', folded);
+    pane.classList.remove('rib-peek');
+    const b = $('#rp-fold');
+    b.innerHTML = folded ? ICON.chevDown : ICON.chevUp;
+    b.title = folded ? T('Araç çubuğunu göster (Ctrl+F1)', 'Show the toolbar (Ctrl+F1)') : T('Araç çubuğunu gizle (Ctrl+F1)', 'Hide the toolbar (Ctrl+F1)');
+    b.setAttribute('aria-label', b.title);
+    b.setAttribute('aria-expanded', String(!folded));
+  }
+  function clickTab(id) {
+    if (folded) pane.classList.toggle('rib-peek', !(pane.classList.contains('rib-peek') && ribbonTab === id));
+    showTab(id);
   }
   function showTab(id) {
     ribbonTab = id;
@@ -1891,10 +1923,10 @@
   function syncToolbar() {
     if (!pane || syncQueued) return;
     syncQueued = true;
-    requestAnimationFrame(() => {
+    W().requestAnimationFrame(() => {
       syncQueued = false;
       if (!editing()) return;
-      const st = (c) => { try { return doc.queryCommandState(c); } catch { return false; } };
+      const st = (c) => { try { return D().queryCommandState(c); } catch { return false; } };
       const press = (c, on) => $$(`[data-cmd="${c}"]`, pane).forEach((b) => b.setAttribute('aria-pressed', String(!!on)));
       for (const c of ['bold', 'italic', 'underline', 'strikeThrough', 'subscript', 'superscript', 'insertUnorderedList', 'insertOrderedList']) press(c, st(c));
       const b = currentBlock();
@@ -1905,17 +1937,18 @@
       press('alignJustify', al === 'justify');
       const tg = b ? b.tagName.toLowerCase() : 'p';
       const tag = b && b.closest('blockquote') ? 'blockquote' : (/^h[123]$/.test(tg) ? tg : 'p');
-      for (const t of ['p', 'h1', 'h2', 'h3', 'blockquote']) press(`style:${t}`, t === tag);
+      const styleSel = $('[data-sel="style"]', pane);
+      if (styleSel && D().activeElement !== styleSel) styleSel.value = tag;
       press('painter', !!painter);
       const r = selRange() || savedRange;
       let el = r ? r.startContainer : null;
       if (el && el.nodeType === 3) el = el.parentElement;
       if (el && editor.contains(el)) {
-        const cs = getComputedStyle(el);
+        const cs = W().getComputedStyle(el);
         const fs = $('[data-sel="font"]', pane);
-        if (fs && doc.activeElement !== fs) fs.value = fontOf(cs.fontFamily) || '';
+        if (fs && D().activeElement !== fs) fs.value = fontOf(cs.fontFamily) || '';
         const ss = $('[data-sel="size"]', pane);
-        if (ss && doc.activeElement !== ss) { const pt = Math.round(parseFloat(cs.fontSize) * 0.75 * 2) / 2; ss.value = SIZES.includes(pt) ? String(pt) : ''; }
+        if (ss && D().activeElement !== ss) { const pt = Math.round(parseFloat(cs.fontSize) * 0.75 * 2) / 2; ss.value = SIZES.includes(pt) ? String(pt) : ''; }
       }
       const inCell = !!currentCell();
       $$('[data-cell]', pane).forEach((x) => { x.disabled = !inCell; });
@@ -1972,9 +2005,10 @@
       case 'props': openSide('props'); break;
       case 'versions': openSide('versions'); break;
       case 'gallery': showGallery(); break;
+      case 'dock': if (M3D.reportDock) M3D.reportDock(); break;
       case 'paste': paste(); break;
-      case 'cut': restoreRange(); doc.execCommand('cut'); changed(); break;
-      case 'copy': restoreRange(); doc.execCommand('copy'); break;
+      case 'cut': restoreRange(); D().execCommand('cut'); changed(); break;
+      case 'copy': restoreRange(); D().execCommand('copy'); break;
       case 'painter': if (painter) { painter = null; pane.classList.remove('is-painting'); syncToolbar(); } else startPainter(); break;
       case 'grow': growFont(1); break;
       case 'shrink': growFont(-1); break;
@@ -2041,6 +2075,8 @@
       let cells = '';
       for (let r = 1; r <= 8; r++) for (let c = 1; c <= 10; c++) cells += `<button type="button" class="rp-tg" data-r="${r}" data-c="${c}" aria-label="${r} × ${c}"></button>`;
       html = `<div class="rp-tg-label" id="rp-tg-label">${T('Tablo ekle', 'Insert table')}</div><div class="rp-tgrid">${cells}</div>`;
+    } else if (kind === 'calc') {
+      html = calcItems().map((it) => `<button type="button" class="rp-pop-item" data-cmd="${it.c}" title="${esc(it.t)}">${esc(it.l)}</button>`).join('');
     } else if (kind === 'special') {
       html = `<div class="rp-chars">${SPECIAL.map((ch) => `<button type="button" class="rp-ch" data-ch="${esc(ch)}" data-noi18n>${esc(ch)}</button>`).join('')}</div>`;
     }
@@ -2061,6 +2097,7 @@
     const t = e.target.closest('button');
     if (!t) return;
     const d = t.dataset;
+    if (d.cmd) { closePop(); run(d.cmd); return; }
     if ('color' in d) applyColor(d.color || null);
     else if ('hl' in d) applyHighlight(d.hl || null);
     else if ('cellc' in d) cellColor(d.cellc || null);
@@ -2068,22 +2105,22 @@
     else if (d.line) setLine(parseFloat(d.line));
     else if (d.r) {
       const tc = currentCell();
-      if (tc) { savedRange = null; const tb = tc.closest('table'); const pp = doc.createElement('p'); pp.innerHTML = '<br>'; tb.after(pp); selectNode(pp); }
+      if (tc) { savedRange = null; const tb = tc.closest('table'); const pp = D().createElement('p'); pp.innerHTML = '<br>'; tb.after(pp); selectNode(pp); }
       const had = new Set(editor.querySelectorAll('table'));
       insertHTML(tableHTML(+d.r, +d.c));
       // Word'deki gibi imleç yeni tablonun ilk hücresine gelir
       const nt = [...editor.querySelectorAll('table')].find((x) => !had.has(x));
       const first = nt && nt.querySelector('th, td');
-      if (first) { const r = doc.createRange(); r.selectNodeContents(first); r.collapse(true); const sel = root.getSelection(); sel.removeAllRanges(); sel.addRange(r); rememberRange(); syncToolbar(); }
+      if (first) { const r = D().createRange(); r.selectNodeContents(first); r.collapse(true); const sel = W().getSelection(); sel.removeAllRanges(); sel.addRange(r); rememberRange(); syncToolbar(); }
     }
-    else if (d.ch) { restoreRange(); doc.execCommand('insertText', false, d.ch); rememberRange(); changed(); return; } // simge paneli açık kalır
+    else if (d.ch) { restoreRange(); D().execCommand('insertText', false, d.ch); rememberRange(); changed(); return; } // simge paneli açık kalır
     else return;
     closePop();
   }
 
   /* ---------- Bul ve değiştir ---------- */
-  const hlApi = () => !!(root.CSS && CSS.highlights && root.Highlight);
-  function clearHighlights() { if (hlApi()) { CSS.highlights.delete('rp-find'); CSS.highlights.delete('rp-find-cur'); } }
+  const hlApi = () => !!(W().CSS && W().CSS.highlights && W().Highlight);
+  function clearHighlights() { if (hlApi()) { W().CSS.highlights.delete('rp-find'); W().CSS.highlights.delete('rp-find-cur'); } }
   function openFind(withReplace) {
     const bar = $('#rp-find');
     bar.hidden = false;
@@ -2111,14 +2148,14 @@
     if (q && editor) {
       const loc = caseLoc();
       const needle = find.cs ? q : q.toLocaleLowerCase(loc);
-      const w = doc.createTreeWalker(editor, NodeFilter.SHOW_TEXT);
+      const w = D().createTreeWalker(editor, NodeFilter.SHOW_TEXT);
       let n;
       while ((n = w.nextNode()) && find.ranges.length < 2000) {
         const hay = find.cs ? n.data : n.data.toLocaleLowerCase(loc);
         if (hay.length !== n.data.length) continue;
         let i = hay.indexOf(needle);
         while (i >= 0) {
-          const r = doc.createRange();
+          const r = D().createRange();
           r.setStart(n, i);
           r.setEnd(n, i + needle.length);
           find.ranges.push(r);
@@ -2127,18 +2164,18 @@
       }
     }
     if (!keepIndex || find.i >= find.ranges.length) find.i = find.ranges.length ? 0 : -1;
-    if (hlApi() && find.ranges.length) CSS.highlights.set('rp-find', new Highlight(...find.ranges));
+    if (hlApi() && find.ranges.length) W().CSS.highlights.set('rp-find', new (W().Highlight)(...find.ranges));
     showFindCurrent(false);
   }
   function showFindCurrent(select) {
     const c = $('#rp-find-count');
     c.textContent = find.q ? (find.ranges.length ? `${find.i + 1} / ${find.ranges.length}` : T('Bulunamadı', 'No results')) : '';
-    if (find.i < 0) { if (hlApi()) CSS.highlights.delete('rp-find-cur'); return; }
+    if (find.i < 0) { if (hlApi()) W().CSS.highlights.delete('rp-find-cur'); return; }
     const r = find.ranges[find.i];
-    if (hlApi()) CSS.highlights.set('rp-find-cur', new Highlight(r));
+    if (hlApi()) W().CSS.highlights.set('rp-find-cur', new (W().Highlight)(r));
     const el = r.startContainer.parentElement;
     if (el) scrollToNode(el);
-    if (select) { const s = root.getSelection(); s.removeAllRanges(); s.addRange(r); rememberRange(); }
+    if (select) { const s = W().getSelection(); s.removeAllRanges(); s.addRange(r); rememberRange(); }
   }
   function findStep(d) {
     if (!find.ranges.length) return;
@@ -2150,10 +2187,10 @@
     const rep = $('#rp-find-r').value;
     const r = find.ranges[find.i];
     editor.focus({ preventScroll: true });
-    const s = root.getSelection();
+    const s = W().getSelection();
     s.removeAllRanges();
     s.addRange(r);
-    doc.execCommand('insertText', false, rep);
+    D().execCommand('insertText', false, rep);
     changed();
     runFind(true);
   }
@@ -2162,11 +2199,11 @@
     const rep = $('#rp-find-r').value;
     const n = find.ranges.length;
     editor.focus({ preventScroll: true });
-    const s = root.getSelection();
+    const s = W().getSelection();
     for (let i = find.ranges.length - 1; i >= 0; i--) {
       s.removeAllRanges();
       s.addRange(find.ranges[i]);
-      doc.execCommand('insertText', false, rep);
+      D().execCommand('insertText', false, rep);
     }
     changed();
     runFind();
@@ -2295,7 +2332,7 @@
     if (nav) {
       const hs = $$('h1, h2, h3', editor).filter((h) => h.textContent.trim());
       const h = hs[+nav.dataset.nav];
-      if (h) { scrollToNode(h); editor.focus({ preventScroll: true }); const r = doc.createRange(); r.selectNodeContents(h); r.collapse(false); const s = root.getSelection(); s.removeAllRanges(); s.addRange(r); rememberRange(); }
+      if (h) { scrollToNode(h); editor.focus({ preventScroll: true }); const r = D().createRange(); r.selectNodeContents(h); r.collapse(false); const s = W().getSelection(); s.removeAllRanges(); s.addRange(r); rememberRange(); }
       return;
     }
     const ud = t.closest('[data-utdel]');
@@ -2351,6 +2388,26 @@
     else if (act === 'del-yes') { deleteReport(card.dataset.rid); renderGallery(); syncStatus(); }
   }
 
+  // Ekranın bulunduğu belgeye bağlı olanlar: yazım varsayılanları, seçim izleme, açılır kutuyu kapatma
+  const heard = new WeakSet();
+  function listen() {
+    const d = D();
+    if (heard.has(d)) return;
+    heard.add(d);
+    try { d.execCommand('defaultParagraphSeparator', false, 'p'); d.execCommand('styleWithCSS', false, false); } catch { /* eski motor */ }
+    d.addEventListener('mousedown', (e) => { if (popFor && !e.target.closest('#rp-pop') && !e.target.closest('[data-pop]')) closePop(); });
+    d.addEventListener('selectionchange', () => {
+      if (d !== D() || !editor || !editing() || !onScreen()) return;
+      const sel = W().getSelection();
+      if (sel && sel.rangeCount && editor.contains(sel.getRangeAt(0).commonAncestorContainer)) { rememberRange(); syncToolbar(); }
+    });
+  }
+  /** Rapor ekranı şu an görünüyor mu (ana pencerede Rapor görünümü ya da açık rapor penceresi). */
+  function onScreen() {
+    const st = pane && pane.closest('.stage');
+    return !!st && st.dataset.view === 'report' && !(own() && own().isOpen() && !own().isShown());
+  }
+
   function wire() {
     if (wired) return;
     pane = $('#report-pane');
@@ -2359,8 +2416,9 @@
     if (!pane || !editor) return;
     wired = true;
     pane.dataset.mode = 'gallery';
-    try { doc.execCommand('defaultParagraphSeparator', false, 'p'); doc.execCommand('styleWithCSS', false, false); } catch { /* eski motor */ }
+    listen();
     renderRibbon();
+    fold(folded, { save: false });
     if ($('#rp-molbox')) {
       const lbl = { '#rp-molbox-stop': T('Durdur', 'Stop'), '#rp-molbox-replace': T('Değiştir', 'Replace'), '#rp-molbox-below': T('Altına ekle', 'Add below'), '#rp-molbox-copy': T('Kopyala', 'Copy') };
       for (const [k, v] of Object.entries(lbl)) $(k).textContent = v;
@@ -2381,9 +2439,13 @@
     $('#rp-pdf').addEventListener('click', () => exportPDF());
     $('#rp-word').addEventListener('click', () => exportWord());
     $('#rp-name').addEventListener('input', (e) => { if (cur) { cur.name = e.target.value.trim().slice(0, 140) || cur.name; changed(); } });
-    $('#rp-tabs').addEventListener('click', (e) => { const b = e.target.closest('[data-tab]'); if (b) showTab(b.dataset.tab); });
+    $('#rp-tabs').addEventListener('click', (e) => { const b = e.target.closest('[data-tab]'); if (b) clickTab(b.dataset.tab); });
+    $('#rp-tabs').addEventListener('dblclick', (e) => { if (e.target.closest('[data-tab]')) fold(!folded); });
+    $('#rp-fold').addEventListener('click', () => fold(!folded));
+    $('#rp-scroll').addEventListener('mousedown', () => pane.classList.remove('rib-peek'));
+    pane.addEventListener('keydown', (e) => { if (e.key === 'F1' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); e.stopPropagation(); fold(!folded); } });
     // Sekmeler ve üst çubuk düğmeleri odağı düzenleyiciden almaz (yazmaya kalınan yerden devam edilir)
-    for (const sel of ['#rp-tabs', '#rp-save', '#rp-pdf', '#rp-word']) $(sel).addEventListener('mousedown', (e) => { if (e.target.closest('button')) e.preventDefault(); });
+    for (const sel of ['#rp-tabs', '#rp-save', '#rp-pdf', '#rp-word', '#rp-fold']) $(sel).addEventListener('mousedown', (e) => { if (e.target.closest('button')) e.preventDefault(); });
 
     const panel = $('#rp-panel');
     panel.addEventListener('mousedown', (e) => { if (e.target.closest('button')) e.preventDefault(); }); // düzenleyicinin seçimi korunur
@@ -2399,9 +2461,10 @@
       const v = s.value;
       if (s.dataset.sel === 'font') { if (v) applyFont(v); }
       else if (s.dataset.sel === 'size') { if (v) applySize(parseFloat(v)); }
+      else if (s.dataset.sel === 'style') run(`style:${v}`);
       else if (s.dataset.sel === 'zoom') setZoom(+v);
       else if (s.dataset.sel === 'autosave') { autosaveMin = +v || 0; LS.set('molview.report.autosave', autosaveMin); syncStatus(); toast(autosaveMin ? `${T('Otomatik kaydetme açık', 'Autosave on')}: ${autosaveMin} ${T('dk', 'min')}` : T('Otomatik kaydetme kapalı.', 'Autosave off.')); }
-      if (s.dataset.sel === 'font' || s.dataset.sel === 'size') editor.focus({ preventScroll: true });
+      if (['font', 'size', 'style'].includes(s.dataset.sel)) editor.focus({ preventScroll: true });
     });
     const pop = $('#rp-pop');
     pop.addEventListener('mousedown', (e) => e.preventDefault());
@@ -2415,7 +2478,6 @@
       const lb = $('#rp-tg-label');
       if (lb) lb.textContent = `${R} × ${C} ${T('tablo', 'table')}`;
     });
-    doc.addEventListener('mousedown', (e) => { if (popFor && !e.target.closest('#rp-pop') && !e.target.closest('[data-pop]')) closePop(); });
 
     // Bul / değiştir
     $('#rp-find-q').addEventListener('input', () => runFind());
@@ -2446,20 +2508,15 @@
       selectImage(e.target.tagName === 'IMG' ? e.target : null);
       syncToolbar();
     });
-    doc.addEventListener('selectionchange', () => {
-      if (!editor || !editing() || pane.closest('.stage').dataset.view !== 'report') return;
-      const sel = root.getSelection();
-      if (sel && sel.rangeCount && editor.contains(sel.getRangeAt(0).commonAncestorContainer)) { rememberRange(); syncToolbar(); }
-    });
     editor.addEventListener('paste', (e) => {
       const cd = e.clipboardData;
       if (!cd) return;
       e.preventDefault();
       const html = cd.getData('text/html');
-      if (html) doc.execCommand('insertHTML', false, sanitize(html));
+      if (html) D().execCommand('insertHTML', false, sanitize(html));
       else {
         const text = cd.getData('text/plain');
-        if (text) doc.execCommand('insertText', false, text);
+        if (text) D().execCommand('insertText', false, text);
       }
       changed();
     });
@@ -2518,7 +2575,7 @@
   let molJob = null;
   // Aralığın düz metni; paragraflar satır sonuyla ayrılır
   function rangeText(r) {
-    const d = doc.createElement('div');
+    const d = D().createElement('div');
     d.appendChild(r.cloneContents());
     d.querySelectorAll('br').forEach((n) => n.replaceWith('\n'));
     d.querySelectorAll('p, h1, h2, h3, li, tr, blockquote, div').forEach((n) => n.append('\n'));
@@ -2536,7 +2593,7 @@
     }
     const b = blockOf(r.startContainer);
     if (!b || !b.textContent.trim()) return null;
-    const rr = doc.createRange();
+    const rr = D().createRange();
     rr.selectNodeContents(b);
     return { range: rr, text: rangeText(rr), block: b };
   }
@@ -2590,7 +2647,7 @@
     const j = molJob;
     if (!j || !j.done || !j.out) return;
     if (mode === 'copy') {
-      Promise.resolve(navigator.clipboard && navigator.clipboard.writeText(j.out))
+      Promise.resolve(W().navigator.clipboard && W().navigator.clipboard.writeText(j.out))
         .then(() => toast(T('Panoya kopyalandı.', 'Copied to the clipboard.')))
         .catch(() => toast(T('Kopyalanamadı.', 'Could not copy.'), 'error'));
       return;
@@ -2602,11 +2659,11 @@
     if (mode === 'replace') {
       if (!alive) { toast(T('Seçilen metin artık bulunamadı; öneriyi kopyalayıp yapıştırın.', 'The selected text is gone; copy and paste the suggestion.'), 'error'); return; }
       editor.focus({ preventScroll: true });
-      const sel = root.getSelection();
+      const sel = W().getSelection();
       sel.removeAllRanges();
       sel.addRange(j.range);
-      if (list.length <= 1) doc.execCommand('insertText', false, list[0] || j.out);
-      else doc.execCommand('insertHTML', false, htmlOf());
+      if (list.length <= 1) D().execCommand('insertText', false, list[0] || j.out);
+      else D().execCommand('insertHTML', false, htmlOf());
       rememberRange();
     } else {
       let n = alive ? j.range.endContainer : null;
@@ -2634,7 +2691,7 @@
     if (!editor || !editing()) return [];
     const out = [];
     let head = '';
-    const w = doc.createTreeWalker(editor, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT);
+    const w = D().createTreeWalker(editor, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT);
     let n;
     while ((n = w.nextNode()) && out.length < 120) {
       if (n.nodeType === 1) {
@@ -2701,7 +2758,7 @@
       wasDirty = false;
       if (editor) editor.innerHTML = '';
       if (pane) { pane.dataset.mode = 'gallery'; closeSide(); closeFind(); closePop(); }
-      if (pane && pane.closest('.stage') && pane.closest('.stage').dataset.view === 'report') renderGallery();
+      if (onScreen()) renderGallery();
       syncStatus();
     },
     // Eski arayüzle uyumluluk: ilk rapor
@@ -2711,6 +2768,25 @@
     list: () => reports.map((r) => ({ id: r.id, name: r.name, status: r.status, rev: r.rev, updated: r.updated, versions: r.versions.length })),
     hasContent: () => { flush(); return reports.some((r) => htmlHasContent(r.html)); },
     isEditing: () => editing(),
+    /** Ekran başka bir pencereye taşındı: seçim, açık kutu ve arama vurguları o belgeye göre yenilenir. */
+    moved() {
+      wire();
+      savedRange = null;
+      closePop();
+      closeFind();
+      listen();
+      renderRibbon();
+      if (editing()) { applyPage(); syncToolbar(); }
+    },
+    /** Rapor penceresinin kısayolları (menüsü yoktur); işlendiyse true. */
+    onKey(e) {
+      if (e.altKey || !(e.ctrlKey || e.metaKey)) return false;
+      const k = e.key.toLowerCase();
+      if (k === 's' && !e.shiftKey) { if (editing() || reports.length) save(); return true; }
+      if (k === 'p' && !e.shiftKey) { if (editing()) exportPDF(); return true; }
+      if ((k === 'f' || k === 'h') && !e.shiftKey && editing()) { openFind(k === 'h'); return true; }
+      return false;
+    },
     // Rapor görünümü açıldığında: düzenlenen rapor varsa kalır, yoksa galeri
     activate() {
       wire();
@@ -2748,7 +2824,7 @@
       }
       touched();
       logRep(r, 'generate');
-      if (pane && pane.dataset.mode === 'gallery' && pane.closest('.stage') && pane.closest('.stage').dataset.view === 'report') renderGallery();
+      if (onScreen() && pane.dataset.mode === 'gallery') renderGallery();
       return { id: r.id, name: r.name };
     },
     /** Bitmiş bir hesaptan tam hesap raporu: her zaman yeni bir belge (elle düzenlenmiş eskisinin üzerine yazılmaz). */
@@ -2787,7 +2863,7 @@
       reports.push(nr);
       touched();
       logRep(nr, 'generate');
-      if (pane && pane.dataset.mode === 'gallery' && pane.closest('.stage') && pane.closest('.stage').dataset.view === 'report') renderGallery();
+      if (onScreen() && pane.dataset.mode === 'gallery') renderGallery();
       return { id: nr.id, name: nr.name, appended: false };
     },
     refreshStatus: () => { syncStatus(); syncToolbar(); },
@@ -2820,7 +2896,7 @@
       flush();
       const r = cur || reports.slice().sort((a, b) => String(b.updated || '').localeCompare(String(a.updated || '')))[0];
       if (!r) return null;
-      const tmp = doc.createElement('div');
+      const tmp = D().createElement('div');
       tmp.innerHTML = sanitize(r.html);
       tmp.querySelectorAll('h1,h2,h3').forEach((h) => { h.textContent = `\n## ${h.textContent.trim()}\n`; });
       tmp.querySelectorAll('p,li,tr,div').forEach((n) => n.append('\n'));
@@ -2835,6 +2911,6 @@
     current: () => (cur ? { id: cur.id, name: cur.name, page: { ...cur.page }, status: cur.status, rev: cur.rev, versions: cur.versions.length } : null),
   };
 
-  if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', wire);
+  if (root.document.readyState === 'loading') root.document.addEventListener('DOMContentLoaded', wire);
   else wire();
 })(typeof window !== 'undefined' ? window : globalThis);

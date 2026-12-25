@@ -161,20 +161,20 @@
       <!-- Düzenleyici -->
       <div class="rp-edit" id="rp-edit">
         <div class="rp-topbar">
-          <span class="rp-vs-space" aria-hidden="true"></span>
           <div class="rp-head-main">
-            <button type="button" class="btn ghost small rp-back" id="rp-back" title="Projenin raporlarına ve şablonlara dön">‹ Raporlar</button>
+            <button type="button" class="rp-btn rp-back" id="rp-back" title="Projenin raporlarına ve şablonlara dön">‹ Raporlar</button>
             <input type="text" id="rp-name" class="rp-name" maxlength="140" aria-label="Rapor adı" title="Rapor adı" spellcheck="false" data-noi18n>
-            <span class="rp-savestate" id="rp-savestate" role="status" aria-live="polite" data-noi18n></span>
           </div>
+          <div class="rp-tabs" id="rp-tabs" role="tablist" aria-label="Rapor araçları" data-noi18n></div>
           <div class="rp-head-actions">
+            <span class="rp-savestate" id="rp-savestate" role="status" aria-live="polite" data-noi18n></span>
             <button type="button" id="rp-save" class="btn primary small" title="Raporu proje altında kaydet (Ctrl+S)">Kaydet</button>
             <button type="button" id="rp-pdf" class="btn ghost small" title="Raporu PDF olarak kaydet">PDF</button>
             <button type="button" id="rp-word" class="btn ghost small" title="Raporu Word (.docx) olarak kaydet">Word</button>
+            <button type="button" id="rp-fold" class="rp-btn" aria-controls="rp-panel" data-noi18n></button>
           </div>
         </div>
         <div class="rp-ribbon" id="rp-ribbon" data-noi18n>
-          <div class="rp-tabs" id="rp-tabs" role="tablist" aria-label="Rapor araçları"></div>
           <div class="rp-panel" id="rp-panel"></div>
         </div>
         <div class="rp-find" id="rp-find" role="search" hidden>
@@ -1380,7 +1380,7 @@
 <script src="js/calc-guide.js"></script>
 <script src="js/calc-batch.js"></script>
 <script src="js/calc-ui.js"></script>
-<script src="js/calc-window.js"></script>
+<script src="js/pane-window.js"></script>
 <script src="js/workbench.js"></script>
 <script src="js/cod.js"></script>
 <script src="js/mixture.js"></script>

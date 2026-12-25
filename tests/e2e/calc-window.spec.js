@@ -19,7 +19,7 @@ describe('Hesap penceresi', () => {
   let cw;
   const cwErrors = [];
   before(async () => {
-    ctx = await launch({ offline: true, calcWindow: true, env });
+    ctx = await launch({ offline: true, windows: true, env });
     await waitForTitle(ctx.win, 'Kafein');
     await idle(ctx.win);
   });
@@ -193,7 +193,7 @@ describe('Hesap penceresi', () => {
 
   it('ana pencere yenilenince hesap penceresi kapanır, sonra yeniden açılır', async () => {
     const { win, app } = ctx;
-    await win.evaluate(() => localStorage.removeItem('molview.calc.window'));
+    await win.evaluate(() => localStorage.removeItem('molview.windows'));
     await win.reload();
     await waitForTitle(win, 'Kafein');
     await idle(win);

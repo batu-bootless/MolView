@@ -554,7 +554,7 @@
     const rec = findRec(id);
     switch (btn.dataset.act) {
       case 'select': setSelected(id, btn.checked); break;
-      case 'open': openRecord(rec, 'gallery'); break;
+      case 'open': openRecord(rec, 'gallery', null, { auto: true }); break;
       case 'reports': openRecord(rec, 'gallery'); break;
       case 'edit': openRecord(rec, 'latest'); break;
       case 'dossier': openDossier('edit', rec); break;
@@ -572,12 +572,13 @@
   function onGridDblClick(e) {
     if (e.target.closest('button, input, label, a')) return;
     const item = e.target.closest('[data-id]');
-    if (item) openRecord(findRec(item.dataset.id), 'gallery');
+    if (item) openRecord(findRec(item.dataset.id), 'gallery', null, { auto: true });
   }
 
   // Aç: proje + raporlar sayfası (tüm raporlar ve şablon sayfaları); Düzenle: son rapor düzenleyicide
   // reportId: proje açıldıktan sonra doğrudan o rapor düzenleyicide açılır (Raporlar sekmesi, geçmiş)
-  async function openRecord(rec, mode = 'gallery', reportId = null) {
+  // auto: yalnız proje açılıyor; rapor kendi penceresinde açıksa bile öne çıkmaz
+  async function openRecord(rec, mode = 'gallery', reportId = null, { auto = false } = {}) {
     if (!rec || !M3D.project) return;
     let text;
     try { text = await ws.read(rec.id); } catch (e) { toast(`Proje açılamadı: ${errMsg(e)}`, 'error'); return; }
@@ -586,7 +587,7 @@
     if (M3D.project.setWorkspace) M3D.project.setWorkspace(rec.id, rec.name, rec.meta, rec.docNo);
     dlg.close();
     if (M3D.Activity) M3D.Activity.log({ type: 'project', action: 'open', title: rec.name, ref: { project: rec.id } });
-    if (M3D.project.showReports) M3D.project.showReports(mode);
+    if (M3D.project.showReports) await M3D.project.showReports(mode, { auto });
     if (reportId && M3D.Report && M3D.Report.list().some((r) => r.id === reportId)) M3D.Report.open(reportId);
   }
 
@@ -1026,7 +1027,8 @@
     if (!b || !item) return;
     const rec = findRec(item.dataset.pid);
     if (!rec) { toast(T('Proje çalışma alanında bulunamadı.', 'Project not found in the workspace.'), 'error'); return; }
-    await openRecord(rec, 'gallery', b.dataset.ract === 'open' ? item.dataset.rid : null);
+    const one = b.dataset.ract === 'open' ? item.dataset.rid : null;
+    await openRecord(rec, 'gallery', one, { auto: !one });
   }
 
   /* ----- Protokoller ----- */
@@ -1383,7 +1385,7 @@
     if (target === 'project') {
       const rec = findRec(ref.project);
       const reportId = (e.type === 'report' || e.type === 'safety') && e.action !== 'delete' ? ref.report : null;
-      if (rec) await openRecord(rec, 'gallery', reportId || null);
+      if (rec) await openRecord(rec, 'gallery', reportId || null, { auto: !reportId });
     }
   }
 

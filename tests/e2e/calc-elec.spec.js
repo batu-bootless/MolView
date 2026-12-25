@@ -185,8 +185,10 @@ describe('Hesap ekranı: orbitaller, yüzeyler, yükler ve elektrik', { timeout:
     assert.match(orb, /HOMO–LUMO/);
     const q = await win.evaluate(() => M3D.calcCtl.reportElecBlock('charges'));
     for (const k of ['Mulliken', 'Hirshfeld', 'CM5', 'MK']) assert.match(q, new RegExp(k));
-    // Rapor ekranının Ekle şeridinde iki yeni blok düğmesi
-    for (const c of ['ins:calcOrbital', 'ins:calcCharges']) assert.ok(await win.locator(`[data-cmd="${c}"]`).count(), `şerit düğmesi ${c}`);
+    // Rapor ekranının Ekle şeridinde "Hesap verisi" listesi
+    await win.evaluate(() => { const b = document.querySelector('#rp-tp-insert [data-pop="calc"]'); b.click(); });
+    for (const c of ['ins:calcOrbital', 'ins:calcCharges']) assert.ok(await win.locator(`#rp-pop [data-cmd="${c}"]`).count(), `liste öğesi ${c}`);
+    await win.evaluate(() => document.querySelector('#rp-tp-insert [data-pop="calc"]').click());
   });
 
   it('Mol hesap_kur: kutuplanabilirlik iş türü ve ek özellikler', async () => {

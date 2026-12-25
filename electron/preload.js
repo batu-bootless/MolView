@@ -16,7 +16,7 @@ function subscribe(channel, cb) {
 // yedekten geri yazılır; var olan kayıtlara dokunulmaz. Değişiklikler birkaç saniyede bir ve kapanışta yedeklenir.
 (() => {
   const PREFIX = 'molview.';
-  if (/\/hesap\.html$/.test(window.location.pathname)) return; // depoyu ana pencere yedekler
+  if (/\/(hesap|rapor)\.html$/.test(window.location.pathname)) return; // depoyu ana pencere yedekler
   let ls = null;
   try { ls = window.localStorage; } catch { return; }
   if (!ls) return;
@@ -55,7 +55,7 @@ contextBridge.exposeInMainWorld('desktop', {
   saveFile: (opts) => ipcRenderer.invoke('file:save', opts),
   writeFile: (filePath, text) => ipcRenderer.invoke('file:write', { filePath, text }),
   exportPDF: (html, defaultName, footer, opts = {}) => ipcRenderer.invoke('pdf:export', { html, defaultName, footer, page: opts.page, wsId: opts.wsId, direct: !!opts.direct }),
-  paste: () => ipcRenderer.invoke('edit:paste'),
+  paste: (kind) => ipcRenderer.invoke('edit:paste', kind),
   setDirty: (value) => ipcRenderer.invoke('app:set-dirty', !!value),
   getSettings: () => ipcRenderer.invoke('settings:get'),
   setSettings: (patch) => ipcRenderer.invoke('settings:set', patch),
@@ -100,14 +100,14 @@ contextBridge.exposeInMainWorld('desktop', {
     exportText: (name, text, filters, meta) => ipcRenderer.invoke('qm:exportText', name, text, filters || null, meta || null),
     onProgress: (cb) => subscribe('qm-progress', cb),
   },
-  // Hesap ayrı pencerede açılır; uçtan uca testlerin çoğu ekranı ana pencerede sürer
-  calcWindow: {
-    embed: !!process.env.MOLVIEW_CALC_EMBED,
-    show: () => ipcRenderer.invoke('calcwin:show'),
-    hide: () => ipcRenderer.invoke('calcwin:hide'),
-    destroy: () => ipcRenderer.invoke('calcwin:destroy'),
-    focusMain: () => ipcRenderer.invoke('calcwin:main'),
-    onState: (cb) => subscribe('calcwin', cb),
+  // Hesap ve Rapor ayrı pencerede açılır; uçtan uca testlerin çoğu ekranları ana pencerede sürer
+  paneWindows: {
+    embed: !!process.env.MOLVIEW_EMBED_PANES,
+    show: (kind) => ipcRenderer.invoke('panewin:show', kind),
+    hide: (kind) => ipcRenderer.invoke('panewin:hide', kind),
+    destroy: (kind) => ipcRenderer.invoke('panewin:destroy', kind),
+    focusMain: () => ipcRenderer.invoke('panewin:main'),
+    onState: (cb) => subscribe('panewin', cb),
   },
   onMenu: (cb) => subscribe('menu', cb),
   menuBar: {

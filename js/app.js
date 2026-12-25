@@ -1281,22 +1281,24 @@
     }
   }
 
-  let calcWindow = null; // Hesap ayrı pencerede açılır (js/calc-window.js)
-  async function openCalcWindow() {
+  let calcWindow = null; // Hesap ve Rapor ayrı birer pencerede açılır (js/pane-window.js)
+  let reportWindow = null;
+  async function openPaneWindow(pw) {
     try {
-      await calcWindow.open();
-      if (els.stage.dataset.view === 'calc') setView('3d'); // ekran ana pencereden ayrıldı
-    } catch (e) { // pencere açılamıyorsa ekran ana pencerede kullanılır
-      await calcWindow.dock(true);
-      toast(e.message || 'Hesap penceresi açılamadı.', 'error');
-      return setView('calc');
+      await pw.open();
+      if (els.stage.dataset.view === pw.kind) setView(lastWorkView === pw.kind ? '3d' : lastWorkView); // ekran ana pencereden ayrıldı
+    } catch (e) { // pencere açılamıyorsa ekran bu seferlik ana pencerede gösterilir; sonraki açılışta yine denenir
+      toast(e.message, 'error');
+      return setView(pw.kind, { embed: true });
     }
+    if (pw.kind === 'report') return M3D.Report.activate();
     return M3D.calcCtl ? M3D.calcCtl.activate() : null;
   }
 
   let lastWorkView = '3d'; // Rapor/Protokol düğmesine yeniden basılınca dönülecek görünüm
-  function setView(v) {
-    if (v === 'calc' && calcWindow && calcWindow.wanted()) return openCalcWindow();
+  function setView(v, { embed = false } = {}) {
+    const pw = v === 'calc' ? calcWindow : v === 'report' ? reportWindow : null;
+    if (pw && !embed && pw.wanted()) return openPaneWindow(pw);
     if ((v === '2d' || v === 'split') && current && current.info.isMacro) {
       toast('2B formül yalnızca küçük moleküller için çizilir.', 'error');
       return;
@@ -1456,7 +1458,7 @@
   $$('.top-view[data-view]').forEach((b) => b.addEventListener('click', () => {
     const v = b.dataset.view;
     if (els.stage.dataset.view === v) { setView(lastWorkView); return; }
-    if (v === 'report') { showReports(M3D.Report && M3D.Report.count() ? 'latest' : 'gallery'); return; }
+    if (v === 'report') { openReports(); return; }
     setView(v);
   }));
   $('#formula-modes').addEventListener('click', (e) => {
@@ -2543,11 +2545,16 @@
   }
 
   // Projeyi açtıktan sonra raporlar: 'gallery' (tüm raporlar ve şablonlar) ya da 'latest' (son rapor düzenleyicide)
-  function showReports(mode = 'gallery') {
+  // auto: kullanıcı raporu değil projeyi açtı; rapor kendi penceresindeyse o pencere kendiliğinden öne çıkmaz
+  async function showReports(mode = 'gallery', { auto = false } = {}) {
     if (!M3D.Report) return;
-    setView('report');
+    if (auto && reportWindow && reportWindow.wanted()) return;
+    await setView('report');
     if (mode === 'latest') M3D.Report.openLatest(); else M3D.Report.showGallery();
   }
+
+  /** Rapor düğmesi ve menüsü: yazılan rapor olduğu gibi kalır, yoksa son rapor, hiç yoksa şablonlar. */
+  const openReports = () => (M3D.Report && M3D.Report.isEditing() ? setView('report') : showReports(M3D.Report && M3D.Report.count() ? 'latest' : 'gallery'));
 
   // Küçük önizleme (thumbnail): 3B görüntüde molekülün kapladığı alanı bulup kırpar ve
   // sahne arka planıyla doldurulmuş 16:9 bir tuvale ortalar (kartlarda boşluksuz, net görünür)
@@ -3189,8 +3196,8 @@
         const v = SCREENS[key(ekran)];
         if (!v) return { hata: 'Ekran şunlardan biri olmalı: 3b, 2b, yan-yana, çizim, tablo, kenetlenme, hesap, rapor, protokol.' };
         if ((v === '2d' || v === 'split') && (!current || current.info.isMacro)) return { hata: '2B formül yalnızca açık bir küçük molekül için çizilir.' };
-        if (v === 'report') showReports(M3D.Report && M3D.Report.count() ? 'latest' : 'gallery');
-        else setView(v);
+        if (v === 'report') await showReports(M3D.Report && M3D.Report.count() ? 'latest' : 'gallery');
+        else await setView(v);
         return { acildi: ekran };
       },
 
@@ -3779,7 +3786,7 @@
         if (!M3D.Report) return { hata: 'Rapor modülü yüklenemedi.' };
         const k = TPL[key(sablon)] || (key(sablon) ? null : 'blank');
         if (!k) return { hata: 'Şablon şunlardan biri olmalı: analiz, ar-ge, hesap, kalite-kontrol, mevzuat, boş.' };
-        showReports('gallery');
+        await showReports('gallery');
         await new Promise((r) => requestAnimationFrame(() => r()));
         const id = await M3D.Report.create(k);
         if (!id) return { hata: 'Rapor oluşturulamadı.' };
@@ -3790,7 +3797,7 @@
       async rapor_alanlari() {
         if (!M3D.Report || !M3D.Report.fields) return { hata: 'Rapor modülü yüklenemedi.' };
         if (!M3D.Report.count()) return { sonuc: 'Projede rapor yok; önce rapor_olustur ile bir rapor açın.' };
-        if (!M3D.Report.isEditing()) { showReports('latest'); await new Promise((r) => requestAnimationFrame(() => r())); }
+        if (!M3D.Report.isEditing()) { await showReports('latest'); await new Promise((r) => requestAnimationFrame(() => r())); }
         const cur = M3D.Report.current();
         const list = M3D.Report.fields();
         if (!list.length) return { rapor: cur ? cur.name : '', sonuc: 'Bu raporda doldurulacak köşeli parantezli alan ya da boş bilgi hücresi yok.' };
@@ -3801,7 +3808,7 @@
         if (!M3D.Report || !M3D.Report.fillFields) return { hata: 'Rapor modülü yüklenemedi.' };
         const list = Array.isArray(alanlar) ? alanlar.slice(0, 120) : [];
         if (!list.length) return { hata: 'Doldurulacak alan listesi boş.' };
-        if (!M3D.Report.isEditing()) { showReports('latest'); await new Promise((r) => requestAnimationFrame(() => r())); }
+        if (!M3D.Report.isEditing()) { await showReports('latest'); await new Promise((r) => requestAnimationFrame(() => r())); }
         const cur = M3D.Report.current();
         if (cur && cur.status && cur.status !== 'taslak') return { hata: 'Rapor taslak değil (incelemede ya da onaylı); alanlar değiştirilemez.' };
         const r = M3D.Report.fillFields(list);
@@ -4095,7 +4102,7 @@
       // Onaylanan taslağı rapora ekle (asistan panelindeki "Rapora ekle" düğmesi)
       async insertDraft(html) {
         if (!M3D.Report) return false;
-        showReports('latest');
+        await showReports('latest');
         await new Promise((r) => requestAnimationFrame(() => r()));
         return M3D.Report.insertDraft(html);
       },
@@ -5350,21 +5357,39 @@
     if (M3D.calcCtl) M3D.calcCtl.setProjectRecords(projectCalcs);
     (calcWindow ? calcWindow.toast : toast)(i >= 0 ? 'Projedeki hesap kaydı güncellendi.' : 'Hesap projeye eklendi; projeyi kaydettiğinizde saklanır.');
   }
+  const paneBridge = M3D.PaneWindow && desktop && desktop.paneWindows;
+  // Ayrı penceredeki ekrandan ana pencereye geçen işler ana pencereyi öne getirir
+  if (M3D.Report && $('#report-pane')) {
+    reportWindow = paneBridge ? M3D.PaneWindow.create({
+      kind: 'report', url: 'rapor.html', label: 'Rapor', failed: 'Rapor penceresi açılamadı.',
+      pane: $('#report-pane'), bridge: paneBridge, toast,
+      onAdopt: () => M3D.Report.moved(),
+      onHome: () => M3D.Report.moved(),
+      onKey: (e) => M3D.Report.onKey(e),
+    }) : null;
+    M3D.reportWindow = reportWindow;
+    /** Rapor ekranını ana pencereye alır ya da yeniden kendi penceresine ayırır. */
+    M3D.reportDock = async () => {
+      if (!reportWindow || !reportWindow.available()) return;
+      await reportWindow.dock(reportWindow.wanted());
+      await setView('report');
+    };
+  }
   if (M3D.CalcUI && $('#calc-pane')) {
-    calcWindow = M3D.CalcWindow && desktop && desktop.calcWindow ? M3D.CalcWindow.create({
-      pane: $('#calc-pane'), bridge: desktop.calcWindow, toast,
+    calcWindow = paneBridge ? M3D.PaneWindow.create({
+      kind: 'calc', url: 'hesap.html', label: 'Hesap', failed: 'Hesap penceresi açılamadı.',
+      pane: $('#calc-pane'), bridge: paneBridge, toast,
       onResize: () => M3D.calcCtl.relayout(),
       onHome: () => M3D.calcCtl.relayout(),
       onFind: () => M3D.calcCtl.results().find(),
       onHidden: () => {
         const n = M3D.calcCtl.jobs().filter((j) => ['queued', 'preparing', 'running'].includes(j.status)).length;
-        if (n) toast(`${n} hesap arka planda sürüyor. Hesap düğmesi pencereyi yeniden açar.`);
+        if (n) toast(`${n} hesap arka planda sürüyor. Hesap sekmesi pencereyi yeniden açar.`);
       },
     }) : null;
     M3D.calcWindow = calcWindow;
     const markOwn = () => document.body.classList.toggle('calc-own-window', !!(calcWindow && calcWindow.wanted()));
     markOwn();
-    // Hesap penceresinden ana pencereye geçen işler ana pencereyi öne getirir
     const toMain = (fn) => (...a) => { if (calcWindow) calcWindow.focusMain(); return fn(...a); };
     M3D.calcCtl = M3D.CalcUI.create({
       window: calcWindow,
@@ -5386,7 +5411,7 @@
       }),
       onJobs: (j) => M3D.Workbench && M3D.Workbench.jobs(j),
       addToProject: calcAddToProject,
-      openReport: toMain((id) => { setView('report'); M3D.Report.open(id); }),
+      openReport: async (id) => { if (!(reportWindow && reportWindow.wanted()) && calcWindow) calcWindow.focusMain(); await setView('report'); M3D.Report.open(id); },
       openWorkspace: toMain((tab) => M3D.Workspace && M3D.Workspace.open && M3D.Workspace.open({ tab: tab || 'calcs' })),
     });
     M3D.calcCtl.setProjectRecords(projectCalcs);
@@ -5751,6 +5776,7 @@
     'view-split': () => setView('split'),
     'view-draw': () => setView('draw'),
     'view-calc': () => setView('calc'),
+    'view-report': () => openReports(),
     // Şeritteki Hesapla: sahnedeki molekül değiştiyse hesaba o alınır
     'calc-setup': async () => { await setView('calc'); if (M3D.calcCtl) { M3D.calcCtl.refreshMolecule(false); M3D.calcCtl.showSetup(); } },
     'calc-results': async () => {
@@ -5759,6 +5785,7 @@
     },
     'calc-all': () => M3D.Workspace && M3D.Workspace.open && M3D.Workspace.open({ tab: 'calcs' }),
     'calc-dock': () => { if (calcWindow && calcWindow.available()) M3D.calcCtl.setDocked(calcWindow.wanted()); },
+    'report-dock': () => M3D.reportDock(),
     'toggle-info': () => document.body.classList.toggle('info-collapsed'),
     'coord-tables': () => { if (current && !current.info.isMacro) $('#build-tables').click(); else toast('Önce bir molekül açın.', 'error'); },
     newman: () => { if (current && !current.info.isMacro) M3D.BuilderUI.newman(); else toast('Önce bir molekül açın.', 'error'); },
@@ -5775,7 +5802,10 @@
       if (await saveProject(false)) desktop.closeWindow();
     },
     'export-dialog': () => openExportDialog(),
-    'export-pdf': () => (els.stage.dataset.view === 'report' && M3D.Report && M3D.Report.isEditing() ? M3D.Report.exportPDF() : exportPDF()),
+    'export-pdf': () => {
+      const inReport = els.stage.dataset.view === 'report' || (reportWindow && reportWindow.isShown() && reportWindow.window().document.hasFocus());
+      return inReport && M3D.Report && M3D.Report.isEditing() ? M3D.Report.exportPDF() : exportPDF();
+    },
   };
   function runAction(a) {
     if (actions[a]) return actions[a]();

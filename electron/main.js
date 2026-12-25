@@ -30,11 +30,11 @@ const log = require('electron-log/main');
 const { Workspace, isValidId: validWsId, templateList: wsTemplates, DATA_DIR: WS_DATA_DIR } = require('./workspace');
 const { ActivityLog, projectSaveEvent } = require('./activity');
 const safety = require('./data-safety');
+const { createPanes } = require('./panes');
 
 const APP_ROOT = path.join(__dirname, '..');
 const SCHEME = 'molview';
 const START_URL = `${SCHEME}://app/index.html`;
-const CALC_URL = `${SCHEME}://app/hesap.html`;
 const OPENABLE = ['molview', 'pdb', 'ent', 'sdf', 'sd', 'mol', 'mol2', 'xyz', 'cif', 'mmcif', 'pqr', 'gro'];
 const MAX_FILE_BYTES = 200 * 1024 * 1024;
 
@@ -57,9 +57,10 @@ protocol.registerSchemesAsPrivileged([
 ]);
 
 let win = null;
-let calcWin = null; // hesap penceresi: içeriğini ana pencerenin betikleri yönetir (js/calc-window.js)
+// Ayrı pencerede açılan ekranlar (Hesap, Rapor)
+const panes = createPanes({ app, screen, shell, ipcMain, safety, origin: `${SCHEME}://app`, root: APP_ROOT, getWin: () => win, isEn: () => settings.language === 'en' });
 // Kaydet/aç pencereleri, istek hangi pencereden geldiyse onun önünde açılır
-const dialogWin = () => (calcWin && !calcWin.isDestroyed() && calcWin.isFocused() ? calcWin : win);
+const dialogWin = () => panes.focused() || win;
 let splash = null; // açılış ekranı (ana pencere hazır olana dek görünür)
 let splashShownAt = 0;
 let pendingPath = fileFromArgv(process.argv);
@@ -92,8 +93,9 @@ async function sendOpenFile(filePath) {
 function menuAction(action) {
   return () => {
     if (!win || win.isDestroyed()) return;
-    // Mac'te menü çubuğu ortaktır: hesap penceresindeyken seçilen sahne eylemi ana pencereyi öne getirir
-    if (calcWin && !calcWin.isDestroyed() && calcWin.isFocused() && !/^calc-/.test(action)) win.focus();
+    // Mac'te menü çubuğu ortaktır: hesap ya da rapor penceresindeyken seçilen sahne eylemi ana pencereyi öne getirir
+    const own = { calc: /^calc-/, report: /^(report-|save-project$|export-pdf$)/ }[panes.focusedKind()];
+    if (own && !own.test(action)) win.focus();
     win.webContents.send('menu', action);
   };
 }
@@ -118,7 +120,7 @@ const MENU_EN = {
   Hesapla: 'Calculate', 'Hesap kurulumu…': 'Calculation setup…', 'Tek nokta enerji': 'Single-point energy', 'Geometri iyileştirme': 'Geometry optimization',
   'İyileştirme ve frekans': 'Optimization and frequencies', 'Uyarılmış durumlar (UV-Vis)': 'Excited states (UV-Vis)', NMR: 'NMR', 'Geçiş durumu': 'Transition state', 'Konformer araması': 'Conformer search',
   Sonuçlar: 'Results', Özet: 'Summary', Adımlar: 'Steps', Titreşimler: 'Vibrations', Termokimya: 'Thermochemistry', Yüzeyler: 'Surfaces', Orbitaller: 'Orbitals', 'Yükler ve bağlar': 'Charges and bonds', 'UV-Vis ve ECD': 'UV-Vis and ECD', 'NMR ve EPR': 'NMR and EPR',
-  'Bütün hesaplar…': 'All calculations…', 'Sonuç tablosu…': 'Results table…', Pencere: 'Window', 'Hesap penceresi': 'Calculation window', 'Hesabı ana pencereye yerleştir / ayır': 'Dock / undock calculation',
+  'Bütün hesaplar…': 'All calculations…', 'Sonuç tablosu…': 'Results table…', Pencere: 'Window', 'Hesap penceresi': 'Calculation window', 'Rapor penceresi': 'Report window', 'Hesabı ana pencereye yerleştir / ayır': 'Dock / undock calculation', 'Raporu ana pencereye yerleştir / ayır': 'Dock / undock report',
   'Bilgi panelini göster/gizle': 'Show/hide info panel', 'Simge durumuna küçült': 'Minimize',
 };
 const L = (tr) => (settings.language === 'en' && MENU_EN[tr]) || tr;
@@ -247,7 +249,10 @@ function menuTemplate() {
       label: L('Pencere'),
       submenu: [
         { label: L('Hesap penceresi'), click: menuAction('view-calc') },
+        { label: L('Rapor penceresi'), click: menuAction('view-report') },
+        { type: 'separator' },
         { label: L('Hesabı ana pencereye yerleştir / ayır'), click: menuAction('calc-dock') },
+        { label: L('Raporu ana pencereye yerleştir / ayır'), click: menuAction('report-dock') },
         { type: 'separator' },
         { label: L('Kütüphane panelini göster/gizle'), accelerator: 'CmdOrCtrl+L', click: menuAction('toggle-library') },
         { label: L('Bilgi panelini göster/gizle'), accelerator: 'CmdOrCtrl+Shift+L', click: menuAction('toggle-info') },
@@ -748,10 +753,10 @@ function createWindow() {
     setTimeout(reportRescued, 1500);
     setTimeout(offerPreviousWorkspace, Number(process.env.MOLVIEW_FIND_WS_MS) || 5000);
   });
-  win.on('closed', () => { win = null; destroyCalcWindow(); });
+  win.on('closed', () => { win = null; panes.destroyAll(); });
   if (qmJobs) qmJobs.reopen();
-  // Çıkıştan vazgeçildi: hesap penceresi yok edilmez, gizlenir
-  const keepCalc = () => { if (calcWin && !calcWin.isDestroyed()) calcWin.reallyClose = false; };
+  // Çıkıştan vazgeçildi: hesap ve rapor pencereleri yok edilmez, gizlenir
+  const keepPanes = () => panes.closing(false);
   let stopJobs = false; // hesap ancak pencere gerçekten kapanırken durdurulur
   win.on('close', (e) => {
     // Süren hesap: kapatmak hesabı iptal eder (arka planda çalışmaya devam desteklenmez)
@@ -766,7 +771,7 @@ function createWindow() {
         message: en ? 'A calculation is still running.' : 'Süren bir hesap var.',
         detail: en ? 'Closing MolView cancels it. Finished steps and the log are kept.' : 'MolView kapanırsa hesap iptal edilir. Biten adımlar ve günlük korunur.',
       });
-      if (r === 1) { keepCalc(); e.preventDefault(); return; }
+      if (r === 1) { keepPanes(); e.preventDefault(); return; }
       stopJobs = true;
     }
     if (!dirty || forceClose || process.env.MOLVIEW_TEST) { // testlerde uyarı penceresi açılmaz
@@ -786,7 +791,7 @@ function createWindow() {
       if (stopJobs) qmJobs.shutdown({ waitMs: 3000 });
       return;
     }
-    keepCalc();
+    keepPanes();
     e.preventDefault();
     if (r === 2) stopJobs = false;
     if (r === 0) win.webContents.send('menu', 'save-and-close');
@@ -794,13 +799,14 @@ function createWindow() {
 
   // Dış bağlantılar (PubChem/RCSB sayfaları) sistem tarayıcısında açılır
   win.webContents.setWindowOpenHandler(({ url }) => {
-    if (url === CALC_URL && !(calcWin && !calcWin.isDestroyed())) return { action: 'allow', overrideBrowserWindowOptions: calcWindowOptions() };
+    const pane = panes.allow(url);
+    if (pane) return pane;
     if (/^https?:\/\//.test(url)) shell.openExternal(url);
     return { action: 'deny' };
   });
-  win.webContents.on('did-create-window', (child, d) => { if (d && d.url === CALC_URL) setupCalcWindow(child); });
-  // Ana pencere yeniden yüklenir ya da kapanırsa hesap penceresinin betikleri de gider
-  win.webContents.on('did-start-navigation', (d) => { if (d.isMainFrame && !d.isSameDocument) destroyCalcWindow(); });
+  win.webContents.on('did-create-window', (child, d) => { if (d) panes.attach(child, d.url); });
+  // Ana pencere yeniden yüklenir ya da kapanırsa hesap ve rapor pencerelerinin betikleri de gider
+  win.webContents.on('did-start-navigation', (d) => { if (d.isMainFrame && !d.isSameDocument) panes.destroyAll(); });
   win.webContents.on('will-navigate', (e, url) => {
     if (!url.startsWith(`${SCHEME}://`)) {
       e.preventDefault();
@@ -811,94 +817,6 @@ function createWindow() {
   Menu.setApplicationMenu(buildMenu());
   win.loadURL(START_URL);
 }
-
-/* ---------- Hesap penceresi ---------- */
-const CALC_BOUNDS_FILE = () => path.join(app.getPath('userData'), 'hesap-penceresi.json');
-function calcWindowOptions() {
-  const main = win && !win.isDestroyed() ? win.getBounds() : null;
-  const area = (main ? screen.getDisplayMatching(main) : screen.getPrimaryDisplay()).workArea;
-  const width = Math.min(1360, area.width);
-  const height = Math.min(880, area.height);
-  let b = { width, height, x: Math.round(area.x + (area.width - width) / 2), y: Math.round(area.y + (area.height - height) / 2) };
-  try {
-    const { data } = safety.readJsonSafeSync(CALC_BOUNDS_FILE());
-    const s = data && data.bounds;
-    if (s && [s.x, s.y, s.width, s.height].every(Number.isFinite)) {
-      // Kayıtlı yer artık takılı olmayan bir ekrandaysa kullanılmaz
-      const a = screen.getDisplayMatching(s).workArea;
-      const seen = Math.min(s.x + s.width, a.x + a.width) - Math.max(s.x, a.x) > 200 && s.y >= a.y - 10 && s.y < a.y + a.height - 100;
-      if (seen) b = { x: s.x, y: s.y, width: s.width, height: s.height };
-    }
-  } catch { /* ilk açılış */ }
-  return {
-    ...b,
-    minWidth: 860,
-    minHeight: 560,
-    show: false,
-    title: isEn() ? 'Calculation' : 'Hesap',
-    backgroundColor: '#eef1f6',
-    autoHideMenuBar: true,
-    icon: path.join(APP_ROOT, 'build', 'icon.png'),
-    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true, spellcheck: false, backgroundThrottling: false },
-  };
-}
-function setupCalcWindow(child) {
-  calcWin = child;
-  // Windows/Linux: menü kısayolları (Home, Ctrl+O…) hesap penceresindeki alanlara karışmasın
-  if (process.platform !== 'darwin') child.removeMenu();
-  // Hesap penceresi ana pencereyi bütünüyle örtse de canlandırmalar ve ilerleme durmasın
-  if (win && !win.isDestroyed()) win.webContents.setBackgroundThrottling(false);
-  let max = false;
-  try { max = !!(safety.readJsonSafeSync(CALC_BOUNDS_FILE()).data || {}).maximized; } catch { /* ilk açılış */ }
-  const remember = () => {
-    if (child.isDestroyed()) return;
-    try { safety.writeJsonSafeSync(CALC_BOUNDS_FILE(), { bounds: child.getNormalBounds(), maximized: child.isMaximized() }); } catch { /* önemsiz */ }
-  };
-  child.once('ready-to-show', () => { if (max) child.maximize(); child.show(); });
-  // Kapatma düğmesi pencereyi gizler: süren hesap, açık sonuç ve 3B görünüm olduğu gibi kalır
-  child.on('close', (e) => {
-    remember();
-    if (child.reallyClose || !win || win.isDestroyed()) return;
-    e.preventDefault();
-    child.hide();
-    win.webContents.setBackgroundThrottling(true);
-    win.webContents.send('calcwin', { state: 'hidden' });
-    win.focus();
-  });
-  child.on('closed', () => { if (calcWin === child) calcWin = null; });
-  child.webContents.setWindowOpenHandler(({ url }) => {
-    if (/^https?:\/\//.test(url)) shell.openExternal(url);
-    return { action: 'deny' };
-  });
-  child.webContents.on('will-navigate', (e, url) => {
-    if (url === CALC_URL) return;
-    e.preventDefault();
-    if (/^https?:\/\//.test(url)) shell.openExternal(url);
-  });
-}
-function destroyCalcWindow() {
-  const w = calcWin;
-  calcWin = null;
-  if (!w || w.isDestroyed()) return;
-  w.reallyClose = true;
-  w.close();
-}
-ipcMain.handle('calcwin:show', () => {
-  if (!calcWin || calcWin.isDestroyed()) return false;
-  if (win && !win.isDestroyed()) win.webContents.setBackgroundThrottling(false);
-  if (calcWin.isMinimized()) calcWin.restore();
-  calcWin.show();
-  calcWin.focus();
-  return true;
-});
-ipcMain.handle('calcwin:hide', () => { if (calcWin && !calcWin.isDestroyed()) calcWin.close(); return true; });
-ipcMain.handle('calcwin:destroy', () => { destroyCalcWindow(); return true; });
-ipcMain.handle('calcwin:main', () => {
-  if (!win || win.isDestroyed()) return false;
-  if (win.isMinimized()) win.restore();
-  win.focus();
-  return true;
-});
 
 /* ---------- IPC ---------- */
 ipcMain.handle('file:open', async () => {
@@ -1049,7 +967,8 @@ ipcMain.handle('file:save', async (_e, { defaultName, text, dataUrl, bytes, filt
 });
 
 // Rapor editöründeki "Yapıştır" düğmesi: odaktaki alana panodan yapıştırır (arayüz panoyu okuyamaz)
-ipcMain.handle('edit:paste', (e) => { e.sender.paste(); return true; });
+// Rapor kendi penceresindeyse istek yine ana pencereden gelir; yapıştırma raporun penceresine gider
+ipcMain.handle('edit:paste', (e, kind) => { const w = kind ? panes.get(String(kind)) : null; (w ? w.webContents : e.sender).paste(); return true; });
 
 ipcMain.handle('file:pending', async () => {
   if (!pendingPath) return null;
@@ -1324,8 +1243,8 @@ if (process.argv.includes('--mol-denetle')) {
   app.on('window-all-closed', () => {
     if (process.platform !== 'darwin') app.quit();
   });
-  // Uygulama kapanırken hesap penceresi gizlenmez, gerçekten kapanır
-  app.on('before-quit', () => { if (calcWin && !calcWin.isDestroyed()) calcWin.reallyClose = true; });
+  // Uygulama kapanırken hesap ve rapor pencereleri gizlenmez, gerçekten kapanır
+  app.on('before-quit', () => panes.closing(true));
   // Arayüz deposunda bekleyen yazımlar kapanışta diske işlenir
   app.on('before-quit', flushStorage);
   // Süren hesap süreçleri uygulamayla birlikte sonlanır (ayrı süreç grubu kendiliğinden ölmez)

@@ -96,7 +96,7 @@
     if (n !== v) el.setAttribute(a, n);
   }
 
-  /** Belgeyi çevirir ve değişiklikleri izler (ana pencere; hesap penceresi için js/calc-window.js). */
+  /** Belgeyi çevirir ve değişiklikleri izler (ana pencere; ayrı pencereler için js/pane-window.js). */
   function watch(doc) {
     if (lang !== 'en') return;
     doc.documentElement.lang = 'en';

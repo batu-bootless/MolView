@@ -3,12 +3,12 @@
  * durum çubuğu, ayrı hesap penceresi) sade ve güncel bir dille. style.css'in üstüne biner.
  */
 
-/* ---------- Hesap penceresi ---------- */
+/* ---------- Ayrı pencereler (Hesap, Rapor) ---------- */
 .calc-body, .calc-foot { display: contents; }
 .calc-ctabs, .calc-win-bar { display: none; }
 
-body.calc-window { height: 100%; overflow: hidden; background: var(--app-bg); }
-body.calc-window .stage { position: fixed; inset: 0; margin: 0; border: 0; border-radius: 0; box-shadow: none; background: var(--app-bg); }
+body.pane-window { height: 100%; overflow: hidden; background: var(--app-bg); }
+body.pane-window .stage { position: fixed; inset: 0; height: auto; min-height: 0; margin: 0; border: 0; border-radius: 0; box-shadow: none; background: var(--app-bg); }
 .calc-pane.in-window {
   --calc-gap: 6px;
   padding: 0;
@@ -66,7 +66,7 @@ body.calc-window .stage { position: fixed; inset: 0; margin: 0; border: 0; borde
 .in-window .calc-center { background: #fff; }
 .in-window .calc-results { background: var(--ink-0); padding-top: 2px; }
 .in-window .calc-jobs { background: var(--ink-1); }
-body.calc-window .toast { position: fixed; }
+body.pane-window .toast { position: fixed; }
 
 /* ---------- Ana pencere: düzen ---------- */
 :root {
@@ -180,7 +180,7 @@ body.calc-window .toast { position: fixed; }
   background: var(--chrome);
   z-index: 5;
 }
-body.calc-window .stage::before { display: none; }
+body.pane-window .stage::before { display: none; }
 .view-switch { top: 0; left: 0; max-width: 100%; height: var(--stage-head); align-items: flex-end; gap: 1px; padding: 5px 8px 0; border: 0; border-radius: 0; background: none; box-shadow: none; backdrop-filter: none; }
 .view-switch button { height: 35px; padding: 0 12px; border: 1px solid transparent; border-bottom: 0; border-radius: 7px 7px 0 0; color: var(--muted); }
 .view-switch button:not(:disabled):not([aria-pressed='true']):hover { background: #fff; color: var(--text); }
@@ -198,7 +198,7 @@ body.calc-window .stage::before { display: none; }
 .table-bar { padding-top: calc(var(--stage-head) + 8px); }
 .dock-side { padding-top: calc(var(--stage-head) + 12px); }
 .calc-pane:not(.in-window) { padding-top: var(--stage-head); }
-.report-pane, .protocol-pane, .draw-pane { top: var(--stage-head); }
+.report-pane:not(.in-window), .protocol-pane, .draw-pane { top: var(--stage-head); }
 .draw-pane { padding-top: 10px; }
 .rp-vs-space { display: none; }
 .agent-fab { bottom: 40px; }
