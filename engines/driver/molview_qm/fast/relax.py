@@ -97,10 +97,11 @@ def model_hessian(symbols, x, env):
     return out
 
 
-def minimize(fun, x, env, symbols, gmax, maxcalls=400, state=None):
+def minimize(fun, x, env, symbols, gmax, maxcalls=400, state=None, check=None):
     """env atomlarını indirir. fun(x Å) → (E Eh, g Eh/bohr, hepsi). Döner: (x, E, g, çağrı sayısı, yakınsadı mı).
 
-    state (dict): art arda benzer problemlerde öğrenilen eğrilik buradan alınır ve buraya bırakılır."""
+    state (dict): art arda benzer problemlerde öğrenilen eğrilik buradan alınır ve buraya bırakılır.
+    check(x, e, g): her kabul edilen noktada çağrılır, True dönerse durulur; verilirse gmax yerine ölçüt odur."""
     env = np.asarray(env, dtype=int)
     x = np.array(x, dtype=float)
     e, g = fun(x)
@@ -115,7 +116,7 @@ def minimize(fun, x, env, symbols, gmax, maxcalls=400, state=None):
             best = (top, x, e, g)
         if state is not None:
             state['kept'] = (solve, base, mem)
-        if top < gmax:
+        if check(x, e, g) if check else top < gmax:
             return x, e, g, calls, True
         if solve is None or np.abs(x[env] - base).max() > REBUILD:
             f = cho_factor(model_hessian(symbols, x, env), lower=True)

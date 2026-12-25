@@ -175,6 +175,12 @@ test('protein cebi: metal çevresi, hem, kovalent şeker ve amin oksit', () => {
   }
   // Dosyadan hidrojenli gelen, komşusuna kovalent bağlı şeker yüksüzdür
   assert.equal(cut('1IGT', 'E|1|').ligandCharge, 0);
+  // Sisteine tiyoester bağlı palmitat: S yalnız C1'e bağlanır, elektron sayısı çift kalır
+  const plm = cut('2RH1', 'A|415|');
+  assert.equal(S.electrons(plm.atoms.map((a) => a[0]), plm.charge) % 2, 0);
+  // Dosyada iki azotu da hidrojenli histidin (1FKB His87) +1 yüklüdür
+  const fkb = cut('1FKB', 'A|108|');
+  assert.equal(S.electrons(fkb.atoms.map((a) => a[0]), fkb.charge) % 2, 0);
   // Lauril dimetilamin oksit: C14H31NO, N⁺–O⁻
   const o = cut('1PRC', 'H|616|');
   assert.deepEqual([count(o, 'C'), count(o, 'H'), o.ligandCharge], [14, 31, 0]);
@@ -182,10 +188,10 @@ test('protein cebi: metal çevresi, hem, kovalent şeker ve amin oksit', () => {
   const hiv = cut('1HSG', 'B|902|');
   assert.equal(hiv.charge, -3);
   assert.ok(hiv.notes.some((x) => /ortak proton/.test(x)), hiv.notes.join());
-  // ATP–Mn²⁺: fosfata bağlı iyonlar ligandla birlikte, yüksek spinli (d⁵ × 2)
+  // ATP⁴⁻ · 2 Mn²⁺ (yüksek spinli, d⁵) ve onları tutan Asp184 (−1), Asn171 yan zincirleri birlikte
   const atp = cut('1ATP', 'E|355|');
   assert.ok(!atp.notes.some((x) => /ortak proton/.test(x)));
-  assert.deepEqual([count(atp, 'Mn'), atp.ligandCharge, atp.mult, hiv.mult], [2, 0, 11, 1]);
+  assert.deepEqual([count(atp, 'Mn'), atp.ligandCharge, atp.mult, hiv.mult], [2, -1, 11, 1]);
   // Kalıntıların bütün omurgası kristaldeki yerinde tutulur
   const m = cut('1STP', 'A|300');
   assert.ok(m.frozen.length >= 3.5 * m.residues && m.frozen.every((i) => !m.high.includes(i) && m.atoms[i][0] !== 'H'));

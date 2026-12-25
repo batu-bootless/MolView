@@ -9,6 +9,9 @@ Mekanik gömmede çevrenin en küçüğü yüksek katmanın yönteminden bağım
 GFN2 konan ucuz katmanlı yüzey aynı çevreyi paylaşır, ikisinin farkı yalnız modele bağlıdır; katmansız iyileştirmedeki gibi
 öğrenilir ve yüksek düzey gradyan sayısı birkaç kat azalır (optimizer.run_learned).
 
+Yüksek katman da ucuzsa (GFN2, GFN-FF) mikro yinelemeye gerek yoktur: bütün atomlar aynı model Hessian'ıyla birlikte indirilir
+(together). 300-500 atomlu ceplerde bu, iç bölge adımlarından 3-9 kat hızlıdır.
+
 Elektronik gömmede çevre, son yüksek düzey hesabın nokta yüklere uyguladığı kuvveti de sabit bir terim olarak duyar."""
 import numpy as np
 
@@ -16,6 +19,7 @@ from . import constraints as C, optimizer, progress
 from .errors import QMError
 from .units import BOHR_ANG
 
+TOGETHER = 3                # bütün katmanlar ucuzsa: bir döngü olarak bildirilen adım sayısı
 MICRO_ABOVE = 40            # çevrede bundan çok atom varsa mikro yineleme
 MICRO_STEPS = 400
 MICRO_LOOSE = 0.1, 2e-3     # iç bölge denge dışındayken çevre, iç gradyanın bu oranına dek gevşetilir (Eh/bohr, en çok)
@@ -129,10 +133,69 @@ class _Cheap:
         return self.red.on(self.eng, xi)
 
 
+def _cheap_everywhere(eng, constraints):
+    from .level import FORCEFIELD, TIGHT_BINDING
+    methods = [eng.high.level['method']] + [t[1].level['method'] for t in eng.terms]
+    return not eng.embed and all(m in TIGHT_BINDING or m in FORCEFIELD for m in methods) \
+        and all(c['type'] == 'atom' and c.get('value') is None for c in constraints)
+
+
+def together(eng, mol, conv, maxcycles, constraints, traj, emit=True):
+    """Bütün hareketli atomlar birlikte. Dönüş run() gibi; ilerleyemezse yakınsadı=False ve son nokta."""
+    from .fast import relax
+    thr = optimizer.CRITERIA[conv]
+    fixed = {i for c in constraints for i in c['atoms']}
+    move = np.array([i for i in range(len(mol.symbols)) if i not in fixed])
+    seen = {'step': 0, 'cycle': 0, 'x': None, 'e': None, 'shown': None}
+    energies = []
+
+    def check(x, e, g):
+        gn = np.sqrt((g[move] ** 2).sum(1))
+        met = {'grms': float(np.sqrt((gn ** 2).mean())), 'gmax': float(gn.max())}
+        de = None if seen['e'] is None else e - seen['e']
+        if seen['x'] is not None:
+            d = np.sqrt(((x - seen['x'])[move] ** 2).sum(1))
+            met.update(drms=float(np.sqrt((d ** 2).mean())), dmax=float(d.max()))
+        flags = {'energy': de is not None and abs(de) < thr[0], 'grms': met['grms'] < thr[1], 'gmax': met['gmax'] < thr[2],
+                 'drms': 'drms' in met and met['drms'] < thr[3], 'dmax': 'dmax' in met and met['dmax'] < thr[4]}
+        ok = all(flags.values())
+        if ok or seen['step'] % TOGETHER == 0:
+            seen['cycle'] += 1
+            energies.append(e)
+            if emit:
+                progress.emit('opt', cycle=seen['cycle'], E=e, dE=None if seen['shown'] is None else e - seen['shown'], converged=flags,
+                              xyz=x.round(6).tolist(), **met)
+            if traj:
+                traj.add(x, f"cycle {seen['cycle']} E={e:.10f}")
+            seen['shown'] = e
+        seen.update(step=seen['step'] + 1, x=x, e=e)
+        return ok or seen['cycle'] >= maxcycles
+
+    x0 = np.array(mol.coords, dtype=float)
+    try:
+        x, *_ = relax.minimize(eng.energy_gradient, x0, move, list(mol.symbols), 0.0, 2 * TOGETHER * maxcycles, None, check)
+    except QMError as e:
+        if e.code != 'E_SCF' or seen['x'] is None:
+            raise
+        x = seen['x']                                       # bir adımda elektronik çözüm yakınsamadı: olağan yol oradan sürer
+        return False, x, seen['cycle'], energies
+    gn = np.sqrt((eng.energy_gradient(x)[1][move] ** 2).sum(1))
+    return bool(gn.max() < thr[2] and np.sqrt((gn ** 2).mean()) < thr[1]), x, seen['cycle'], energies
+
+
 def run(eng, ctx, mol, conv, maxcycles, constraints, traj):
     """(yakınsadı mı, son koordinatlar, döngü sayısı, enerjiler)."""
     from .geom import Z_OF, Molecule
+    if _cheap_everywhere(eng, constraints or []):
+        r = together(eng, mol, conv, maxcycles, constraints or [], traj)
+        if r[0] or r[2] >= maxcycles:
+            return r
+        mol = mol.with_coords(r[1].tolist())
     red = Relaxed(eng, ctx, mol, constraints or [], conv)
+    cheap = _Cheap(red, ctx)
+    if cheap.eng is not None and _cheap_everywhere(cheap.eng, constraints or []):
+        progress.emit('status', msg='Yapı önce GFN2 katmanlı yüzeyde gevşetiliyor')
+        red.x = together(cheap.eng, mol, 'loose', maxcycles, constraints or [], None, emit=False)[1]
     if not len(red.env):
         raise QMError('E_INPUT', 'Çevrede hareketli atom yok')
     progress.emit('status', msg=f'Çevre ({len(red.env)} atom) düşük katmanda gevşetiliyor')
@@ -141,7 +204,7 @@ def run(eng, ctx, mol, conv, maxcycles, constraints, traj):
     odd = sum(Z_OF[a.lower()] for a in z) % 2               # iyileştirici yalnız simge ve koordinat kullanır; çokluk geçerli olsun yeter
     inner = Molecule(z, red.x[red.inner].tolist(), 0, 1 + odd)
     kw = dict(constraints=red.constraints, traj=traj, expand=red.whole)
-    cheap, state, known = _Cheap(red, ctx), {}, []
+    state, known = {}, []
     if cheap.eng is not None and len(z) <= optimizer.LEARN_ATOMS:
         x0 = np.asarray(inner.coords, dtype=float)
         first = (x0, *red.energy_gradient(x0))

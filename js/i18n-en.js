@@ -3535,6 +3535,7 @@
     [/^(\d+) atomlu küme hesaba alındı: (\d+) kalıntı/, '$1-atom cluster sent to the calculation: $2 residues'], [/^(\d+-atom cluster .+ residues), (\d+) su, /, '$1, $2 waters, '],
     [/^(\d+-atom cluster .+), net yük (−?-?\d+)\./, '$1, net charge $2.'], [/ Liganda (\d+) hidrojen eklendi \(yükü (-?\d+)\)\./, ' $1 hydrogens added to the ligand (charge $2).'],
     [/ Kümede metal var: yükü ve çokluğu siz girin\./, ' The cluster contains a metal: enter the charge and multiplicity yourself.'], [/ Ligand çevresine kovalent bağlı; katman sınırı bu bağdan geçer\./, ' The ligand is covalently bound to its surroundings; the layer boundary passes through this bond.'],
+    [/^Çevre \((\d+) atom\) düşük katmanda gevşetiliyor$/, 'Relaxing the environment ($1 atoms) in the low layer'], [/^Yapı önce GFN2 katmanlı yüzeyde gevşetiliyor$/, 'Pre-relaxing the structure on the layered GFN2 surface'],
     [/ Liganda bağlı metal iyonu yüksek katmana alındı: ([A-Z][a-z]?(?:, [A-Z][a-z]?)*)\./, ' Metal ion bound to the ligand placed in the high layer: $1.'],
     [/ Ligandın metaline bağlı (\d+) atom \(yan zincir, gaz ya da su\) yüksek katmana alındı\./, ' $1 atoms bound to the metal of the ligand (side chain, gas or water) placed in the high layer.'],
     [/ (\S+ -?\d+) ile (\S+ -?\d+) arasında ortak proton: biri nötr alındı\./g, ' Shared proton between $1 and $2: one of them taken as neutral.'],

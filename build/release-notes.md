@@ -1,8 +1,9 @@
 ## MolView 0.45.1
 
 **Protein cebi hesapları hızlandı**
-- Ligand ve çevresindeki kalıntılardan kurulan katmanlı hesapta geometri iyileştirme çok daha az adımda bitiyor. Ligandı GFN2 ile hesaplanan 300–570 atomlu ceplerde ölçülen süre, test bilgisayarında (Linux, 4 çekirdek) 15 saniye ile iki dakika arası. Windows'ta süre daha uzun olabilir; hesap ekranındaki tahmin bunu hesaba katıyor.
-- Ligandı DFT ile hesaplanan ceplerde de iyileştirme hızlandı.
+- Ligand ve çevresindeki kalıntılardan kurulan katmanlı hesapta geometri iyileştirme çok daha kısa sürüyor. Ligandı GFN2 ile hesaplanan 300–570 atomlu beş cepte ölçülen süre, test bilgisayarında (Linux, 4 çekirdek) 10–36 saniye.
+- Ligandı DFT ile hesaplanan ceplerde yapı önce hızlı yüzeyde gevşetiliyor, DFT adımları yarıya iniyor. Denenen biotin cebinde süre 4 dakikadan 1,5 dakikaya indi.
+- Windows'ta süreler daha uzun olabilir. Hesap ekranındaki tahmin yeni hıza ve Windows'a göre güncellendi.
 
 **Protein cebi daha doğru kuruluyor**
 - Metal içeren cepler düzeltildi: metale bağlı histidin, sistein ve tirozin doğru protonlanıyor, hidrojenler metale bakmıyor.

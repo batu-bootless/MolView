@@ -251,6 +251,42 @@ class Environment(unittest.TestCase):
         self.assertAlmostEqual(out[0][0], out[1][0], delta=2e-4)
         self.assertLess(out[0][1], out[1][1])
 
+    def test_cheap_layers_descend_together(self):
+        """Bütün katmanlar ucuzsa atomlar birlikte iner: ölçütler sağlanır, dondurulan atom kımıldamaz, mikro yinelemeyle aynı en küçük nokta."""
+        from unittest import mock
+        from molview_qm import oniom_opt, optimizer
+        from molview_qm.errors import QMError
+        lv = layered({'method': 'gfn2'}, {'method': 'gfnff'}, [1, 2, 3, 4, 5])
+        mol = Molecule([a[0] for a in self.atoms], self.x.tolist())
+        fixed = [{'type': 'atom', 'atoms': [len(self.atoms) - 1], 'value': None}]
+        go = lambda e: oniom_opt.run(e, e.ctx, mol, 'normal', 120, fixed, optimizer.Trajectory(e.ctx, mol))   # noqa: E731
+        e = engine(lv, self.atoms)
+        with mock.patch.object(optimizer, 'run_internal', side_effect=AssertionError('mikro yinelemeye düşmemeli')):
+            ok, x, _, en = go(e)
+        self.assertTrue(ok)
+        np.testing.assert_array_equal(x[-1], self.x[-1])
+        en2, g = e.energy_gradient(x)
+        self.assertAlmostEqual(en2, en[-1], delta=1e-7)
+        self.assertLess(np.sqrt((g[:-1] ** 2).sum(1)).max(), optimizer.CRITERIA['normal'][2])
+        with mock.patch.object(oniom_opt, '_cheap_everywhere', return_value=False):
+            ok, _, _, ref = go(engine(lv, self.atoms))
+        self.assertTrue(ok)
+        self.assertAlmostEqual(en[-1], ref[-1], delta=2e-4)
+        # Bir adımda elektronik çözüm yakınsamazsa olağan yol son noktadan sürer
+        e, real, count = engine(lv, self.atoms), None, [0]
+        real = e.energy_gradient
+
+        def flaky(c, need_grad=True):
+            count[0] += 1
+            if count[0] == 6:
+                raise QMError('E_SCF')
+            return real(c, need_grad)
+        e.energy_gradient = flaky
+        ok, _, _, en3 = go(e)
+        self.assertTrue(ok)
+        self.assertGreater(count[0], 6)
+        self.assertAlmostEqual(en3[-1], ref[-1], delta=2e-4)
+
     def test_events_stay_clean(self):
         """Kitaplığın ekrana yazdığı tablo olay akışına karışmaz: stdout'un her satırı JSON'dur."""
         import json
