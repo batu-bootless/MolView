@@ -25,11 +25,12 @@
       "unpacked": 949731328
     },
     "win-x64": {
-      "file": "molview-motor-1-win-x64.tar.gz",
-      "url": "https://github.com/batu-bootless/MolView/releases/download/motor-1/molview-motor-1-win-x64.tar.gz",
-      "sha256": "43644d4d8993a798b5e4a4589a3c6989c62ac5e8b22865b129e6bead3528398d",
-      "size": 250208612,
-      "unpacked": 1089894400
+      "file": "molview-motor-1-win-x64-r2.tar.gz",
+      "url": "https://github.com/batu-bootless/MolView/releases/download/motor-1/molview-motor-1-win-x64-r2.tar.gz",
+      "sha256": "cf9a762a7ebe703267684688a90669ef858c6117c59aeade5128f9cf1aff3f9d",
+      "size": 251163189,
+      "unpacked": 1097057280,
+      "packVersion": 2
     }
   }
 }
