@@ -1,0 +1,112 @@
+# GEÇİCİ tanı: Windows'ta OpenBLAS iş parçacığı ayarı okunuyor mu, eşzamanlı çağrılar bozuluyor mu? İş bitince silinecek.
+name: Geçici Windows iş parçacığı tanısı
+on:
+  push:
+    branches: [claude/affectionate-edison-v9vmnn]
+    paths: [.github/workflows/tmp-win-is.yml]
+permissions:
+  contents: read
+jobs:
+  is:
+    name: ${{ matrix.ad }} ${{ matrix.n }}
+    runs-on: windows-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        ad: [blas, testler]
+        n: [1, 2, 3]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - name: Ortam
+        env:
+          MAMBA_ROOT_PREFIX: ${{ runner.temp }}/mamba
+        run: |
+          curl -fsSL --retry 6 --retry-all-errors -o mm.tar.bz2 "https://conda.anaconda.org/conda-forge/win-64/micromamba-2.10.0-0.tar.bz2"
+          python -c "import tarfile; tarfile.open('mm.tar.bz2').extractall('mm')"
+          sed -i 's/^  - pip$/  - pip\n  - threadpoolctl\n  - libxc-c=7.2.0/' engines/environment.yml
+          export CONDA_OVERRIDE_ARCHSPEC=x86_64
+          mm/Library/bin/micromamba.exe create -y -q -p "$RUNNER_TEMP/env" -f engines/environment.yml
+          cp -n "$RUNNER_TEMP/env/Library/bin/libblas.dll" "$RUNNER_TEMP/env/Library/bin/mkl_rt.3.dll" || true
+          if [ ${{ matrix.ad }} = blas ]; then mm/Library/bin/micromamba.exe create -y -q -p "$RUNNER_TEMP/e34" -c conda-forge python=3.12 numpy scipy threadpoolctl "libblas=*=*openblas" "libopenblas=0.3.34=*pthreads*"; fi
+          CPU=$(powershell -c "(Get-CimInstance Win32_Processor).Name"); echo "@@ işlemci $CPU"
+          case "$CPU" in *"EPYC 9"*) echo "ZEN=Sandybridge" >> "$GITHUB_ENV" ;; esac
+      - name: BLAS
+        if: matrix.ad == 'blas'
+        run: |
+          set +e
+          cat > st.py <<'PY'
+          # Eşzamanlı BLAS çağrıları: her sonuç, tek başına yapılan aynı çağrıyla karşılaştırılır
+          import sys, time
+          import numpy as np, scipy.linalg as sl
+          from concurrent.futures import ThreadPoolExecutor
+          from threadpoolctl import threadpool_info
+          import os
+          if os.environ.get('API'):
+              from threadpoolctl import threadpool_limits; threadpool_limits(1)
+          w, sec = int(sys.argv[1]), float(sys.argv[2])
+          rng = np.random.default_rng(1)
+          def c(n, m): return rng.normal(size=(n, m)) + 1j * rng.normal(size=(n, m))
+          J = []
+          for n, m, k in rng.integers(2, 420, size=(70, 3)):
+              a, b = rng.normal(size=(n, k)), rng.normal(size=(k, m))
+              J += [('dgemm', lambda a=a, b=b: a @ b), ('sgemm', lambda a=a.astype('f'), b=b.astype('f'): a @ b), ('dsyrk', lambda a=a: a @ a.T), ('dgemv', lambda a=a, x=b[:, 0]: a @ x)]
+              x, y = c(n, k), c(k, m); J += [('zgemm', lambda x=x, y=y: x @ y), ('cgemm', lambda x=x.astype('F'), y=y.astype('F'): x @ y)]
+          for n in (6, 30, 90, 200):
+              a = rng.normal(size=(n, n)); s = a @ a.T + n * np.eye(n)
+              J += [('eigh', lambda s=s: np.linalg.eigvalsh(s)), ('chol', lambda s=s: np.linalg.cholesky(s)), ('solve', lambda s=s, a=a: np.linalg.solve(s, a)), ('trsm', lambda s=np.linalg.cholesky(s), a=a: sl.solve_triangular(s, a, lower=True))]
+          ref = [f() for _, f in J]
+          bad, tot, worst, t0 = {}, 0, {}, time.time()
+          while time.time() - t0 < sec:
+              p = rng.permutation(len(J))
+              for q in np.array_split(p, len(p) // (3 * w)):
+                  with ThreadPoolExecutor(w) as ex: got = list(ex.map(lambda i: J[i][1](), q))
+                  for i, o in zip(q, got):
+                      r = ref[i]; tot += 1
+                      d = float(np.abs(o - r).max() / (np.abs(r).max() + 1e-300)); lim = 1e-4 if r.dtype.char in 'fF' else 1e-11
+                      if not d < lim:
+                          k = J[i][0]; bad[k] = bad.get(k, 0) + 1; worst[k] = max(worst.get(k, 0), d)
+          i = threadpool_info()[0]
+          print(i['version'], i['architecture'], 'blas iş parçacığı', i['num_threads'], 'eşzamanlı', w, ':', sum(bad.values()), '/', tot, 'bozuk', bad, {k: f'{v:.0e}' for k, v in worst.items()})
+          PY
+          # Sürücünün yaptığı gibi: değişken süreç içinde, numpy yüklenmeden verilir
+          cat > oku.py <<'PY'
+          import os
+          os.environ['OPENBLAS_NUM_THREADS'] = '1'
+          import numpy
+          from threadpoolctl import threadpool_info
+          print([(i['version'], i['num_threads'], os.path.basename(i['filepath'])) for i in threadpool_info()])
+          PY
+          for e in env e34; do
+            P="$RUNNER_TEMP/$e/python.exe"; [ $e = e34 ] && export OPENBLAS_CORETYPE=$ZEN
+            echo "@@ $e süreç içinde verilince: $("$P" -I oku.py 2>&1 | tail -1)"
+            for k in "" 1 api; do for w in 2 4 12; do
+              r=$(API=$([ "$k" = api ] && echo 1) OPENBLAS_NUM_THREADS=$([ "$k" = 1 ] && echo 1) timeout 60 "$P" -I st.py $w 12 2>&1); c=$?
+              echo "@@ $e ayar=${k:-yok} eşzamanlı=$w çıkış $c :: $(echo "$r" | tail -1)"
+            done; done
+          done
+          exit 0
+      - name: Testler, BLAS tek iş parçacıklı
+        if: matrix.ad == 'testler'
+        run: |
+          set +e
+          PYE="$RUNNER_TEMP/env/python.exe"
+          cat > hepsi.py <<'PY'
+          import os, sys, unittest
+          import numpy
+          from threadpoolctl import threadpool_limits, threadpool_info
+          threadpool_limits(1, user_api='blas')
+          print([(i['user_api'], i['num_threads']) for i in threadpool_info()], flush=True)
+          sys.path.insert(0, 'engines/tests')
+          s = unittest.TestSuite(unittest.defaultTestLoader.loadTestsFromName(n) for n in sys.argv[1:])
+          sys.exit(not unittest.TextTestRunner(verbosity=2).run(s).wasSuccessful())
+          PY
+          for i in 1 2 3; do s=$SECONDS
+            timeout 700 "$PYE" -I -X utf8 -X faulthandler hepsi.py test_f11_corr test_f11_tasks test_f12_oniom test_f13_pbc > o.txt 2>&1
+            echo "@@ testler tek iş parçacıklı BLAS deneme $i çıkış $? $((SECONDS-s)) sn :: $(head -1 o.txt) :: $(tail -1 o.txt)"
+            grep -aE "^(FAIL|ERROR)|fatal" o.txt | head
+          done
+          exit 0
