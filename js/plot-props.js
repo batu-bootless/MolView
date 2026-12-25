@@ -1,7 +1,7 @@
 /*
  * Grafik menüsü ve özellikler penceresi (js/plot.js'teki bütün grafikler için).
  *
- *   M3D.PlotProps.menu(plot, {x, y})   sağ tık menüsü: yakınlaştırma, eğriler, özellikler, veri ve görüntü kaydı
+ *   M3D.PlotProps.menu(plot, {x, y})   sağ tık menüsü: yakınlaştırma, eğriler, çözümleme, özellikler, veri ve görüntü kaydı
  *   M3D.PlotProps.open(plot)           görünüm özellikleri penceresi
  *   M3D.PlotProps.exportData(plot)     seçilen aralık ve adımla CSV
  *   M3D.PlotProps.exportImage(plot)    seçilen biçim, genişlik ve çözünürlükte görüntü (PNG, TIFF, JPEG, EPS, SVG)
@@ -66,6 +66,11 @@
     const named = (o.series || []).map((s, k) => ({ s, k })).filter((q) => q.s.name);
     if (named.length > 1 && named.length <= 12) {
       for (const { s, k } of named) item(s.name, () => plot.toggleSeries(k), { role: 'menuitemcheckbox', checked: !s.hidden, key: 'series' });
+      sep();
+    }
+    if (M3D.PlotTools && M3D.Fit) {
+      item('Çözümle…', () => M3D.PlotTools.open(plot), { key: 'tools' });
+      item('Çözümlemeyi temizle', () => M3D.PlotTools.clear(plot), { disabled: !M3D.PlotTools.has(plot), key: 'tools-clear' });
       sep();
     }
     item('Grafik özellikleri…', () => open(plot), { key: 'props' });

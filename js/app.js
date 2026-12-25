@@ -6360,6 +6360,14 @@
     } catch (e) { toast(`Tabloya kaydedilemedi: ${(e && e.message) || e}`, 'error'); }
   };
   const saveData = (data, name, kind) => (kind === 'dataurl' ? saveOutput({ name, dataUrl: data, filterName: 'PNG görüntüsü', ext: 'png' }) : saveOutput({ name, text: data, filterName: 'CSV tablosu', ext: name.split('.').pop() }));
+  // Grafik menüsündeki kaydetme ve "Eğriyi tabloya kaydet" (js/plot-props.js, js/plot-tools.js)
+  if (M3D.Plot && M3D.Plot.host && !M3D.Plot.host.save) {
+    Object.assign(M3D.Plot.host, {
+      save: saveData,
+      copy: async (text) => { try { await navigator.clipboard.writeText(text); toast('Veriler kopyalandı.'); } catch { toast('Kopyalanamadı.', 'error'); } },
+      toTable: (g) => saveSheetOf({ origin: `plot|${g.title}`, name: g.title, head: g.head, rows: g.rows }),
+    });
+  }
   if (M3D.CrystalCard) {
     M3D.CrystalCard.create({
       viewer, toast, crystal: sceneCrystal, sheet: saveSheetOf, save: saveData,

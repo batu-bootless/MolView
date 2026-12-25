@@ -6,6 +6,7 @@
  *     yLog?, invertX?, xMin?, xMax?, yMin?, yMax?, xFormat?, yFormat?, highlight?: {s, i}, onPick?: (s, i) => {},
  *     zoom?: false (yakınlaştırmayı kapatır), onZoom?: ({lo, hi, ylo?, yhi?}|null) => {}, key?, ariaLabel?
  *   });
+ *   (kapsayıcı öğenin __plot özelliği de bu nesneyi verir)
  *   p.update(seçenekler) · p.setHighlight(s, i) · p.setZoom({lo, hi}|null) · p.zoom() · p.toSVG() · p.toPNG(ölçek)
  *   · p.toCanvas(ölçek, en, boy) · p.toEPS(en, boy, {width, gray}) · p.toCSV({lo, hi, step, visible}) · p.undoZoom() · p.format() · p.setFormat({…}|null) · p.destroy()
  *
@@ -427,6 +428,14 @@
         if (showsMarkers(s, vis.length, L.pw)) {
           for (const p of vis) if (p.x >= xa && p.x <= xb && p.y >= yt.lo && p.y <= yt.hi) dots.push({ t: 'dot', x: sx(p.x), y: sy(p.y), r: 3, c: col, fill: c.bg });
         }
+        // Noktaya yazılan etiket (ör. tepe yerleri)
+        if (Array.isArray(s.labels)) {
+          for (const p of vis) {
+            const lab = s.labels[p.i];
+            if (lab == null || lab === '' || p.x < xa || p.x > xb) continue;
+            dots.push({ t: 'text', x: sx(p.x), y: sy(p.y) - 8, s: String(lab), c: col, a: 'middle', b: 'bottom', k: 0.9 });
+          }
+        }
       });
       cmds.push({ t: 'unclip' }, ...dots);
       if (drag && !drag.pan && !L.forFile && Math.abs(drag.x1 - drag.x0) > 3) {
@@ -769,6 +778,7 @@
       toSVG, toPNG, toCanvas, toEPS, toCSV,
       destroy() { if (ro) ro.disconnect(); if (root.removeEventListener) root.removeEventListener('mouseup', onUp); wrap.remove(); },
     };
+    wrap.__plot = api; // kapsayıcıdan grafiğe erişim (menü, çözümleme penceresi, testler)
     return api;
   }
 

@@ -1702,6 +1702,7 @@
         save: (data, name, kind) => save(data, name, kind),
         copy: async (text) => { try { await paneWin().navigator.clipboard.writeText(text); toast('Veriler kopyalandı.', 'ok'); } catch { toast('Kopyalanamadı.', 'error'); } },
         scope: () => { const r = results && results.current(); return (r && r.state && r.state.id) || ''; },
+        toTable: ctx.table ? (g) => ctx.table.sheet({ origin: `plot|${g.title}`, ...g }).then(savedToast, saveFailed) : null,
       });
     }
 
