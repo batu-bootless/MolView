@@ -271,3 +271,47 @@ test('fixHydrogens: bağ derecesi artınca fazla H gider (etan → eten), dizin 
   assert.deepEqual(B.valenceIssues(model), []);
   near(B.angle(model, B.neighbors(model, 0).find((k) => model.atoms[k].el === 'H'), 0, 1), 120, 0.5);
 });
+
+test('grow: komşu, parça, element, uzaklık, tersi, kalıntı', () => {
+  // İki metan: 0–4 ve 5–9, ikincisi x yönünde 6 Å ötede
+  const a = methane();
+  const m = { title: '', atoms: [...a.atoms, ...a.atoms.map((x) => ({ ...x, x: x.x + 6 }))], bonds: [...a.bonds, ...a.bonds.map((b) => ({ ...b, a: b.a + 5, b: b.b + 5 }))] };
+  const h = 1;
+  assert.deepEqual(B.grow(m, [h], 'bonds'), [0, 1]);
+  assert.deepEqual(B.grow(m, [0], 'bonds'), [0, 1, 2, 3, 4]);
+  assert.deepEqual(B.grow(m, [h], 'fragment'), [0, 1, 2, 3, 4]);
+  assert.deepEqual(B.grow(m, [0], 'element'), [0, 5]);
+  assert.deepEqual(B.grow(m, [0, 5], 'invert'), [1, 2, 3, 4, 6, 7, 8, 9]);
+  assert.equal(B.grow(m, [], 'all').length, 10);
+  assert.deepEqual(B.grow(m, [9, 0, 3], 'heavy'), [0]);
+  assert.deepEqual(B.grow(m, [0], 'near', { dist: 0.5 }), [0]);
+  assert.deepEqual(B.grow(m, [0], 'near', { dist: 1.2 }), [0, 1, 2, 3, 4]);
+  assert.equal(B.grow(m, [0], 'near', { dist: 7.2 }).length, 10);
+  // hücre listesi doğrudan aramayla aynı sonucu verir (eksi koordinatlar dahil)
+  let seed = 7;
+  const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  const cloud = { atoms: Array.from({ length: 400 }, () => ({ el: 'C', x: 24 * rnd() - 12, y: 24 * rnd() - 12, z: 24 * rnd() - 12 })), bonds: [] };
+  const from = [3, 77, 250];
+  const direct = cloud.atoms.map((p, i) => (from.some((k) => Math.hypot(p.x - cloud.atoms[k].x, p.y - cloud.atoms[k].y, p.z - cloud.atoms[k].z) <= 4.5) ? i : -1)).filter((i) => i >= 0);
+  assert.deepEqual(B.grow(cloud, from, 'near', { dist: 4.5 }), direct);
+  // kalıntılar: yakınlık bütün kalıntıyı alır
+  const r = { ...m, atoms: m.atoms.map((x, i) => ({ ...x, res: i < 5 ? 'A|1' : 'A|2' })) };
+  assert.deepEqual(B.grow(r, [7], 'residue'), [5, 6, 7, 8, 9]);
+  assert.deepEqual(B.grow(r, [0], 'near', { dist: 5.9, whole: true }).length, 10);
+});
+
+test('inBox ve rangeText', () => {
+  const pts = [{ x: 10, y: 10 }, null, { x: 20, y: 30 }, { x: 31, y: 10 }];
+  assert.deepEqual(B.inBox(pts, { x0: 25, y0: 35, x1: 5, y1: 5 }), [0, 2]);
+  assert.deepEqual(B.inBox(pts, { x0: 0, y0: 0, x1: 5, y1: 5 }), []);
+  assert.equal(B.rangeText([]), '');
+  assert.equal(B.rangeText([8, 0, 1, 2, 3, 5, 6]), '1-4, 6, 7, 9');
+  assert.equal(B.rangeText([4, 4]), '5');
+});
+
+test('inRing: siklopropan bağı halkada, C–H değil', () => {
+  let m = { title: '', atoms: [[0, 0], [1.5, 0], [0.75, 1.3]].map(([x, y]) => ({ el: 'C', x, y, z: 0, charge: 0 })), bonds: [{ a: 0, b: 1, o: 1 }, { a: 1, b: 2, o: 1 }, { a: 0, b: 2, o: 1 }] };
+  m = B.addHydrogens(m);
+  assert.equal(B.inRing(m, 0, 1), true);
+  assert.equal(B.inRing(m, 0, B.neighbors(m, 0).find((i) => m.atoms[i].el === 'H')), false);
+});

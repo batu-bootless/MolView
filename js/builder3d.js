@@ -264,6 +264,70 @@
     }
     return [...seen];
   }
+  /** Bağ bir halkada mı (kesilince iki ucu birbirine bağlı kalır). */
+  const inRing = (m, a, b) => side(m, a, b) === null;
+
+  /* ---------- atom seçimi ---------- */
+  /**
+   * Seçimi genişletir. how: 'all' | 'invert' | 'bonds' (komşu atomlar) | 'fragment' (bağlı bileşen) | 'element' (aynı elementten hepsi)
+   * | 'residue' (aynı kalıntı; atomlarda res alanı) | 'near' (o.dist Å içindekiler; o.whole: kalıntı bütün alınır) | 'heavy' (hidrojenler düşer).
+   */
+  function grow(m, sel, how, o = {}) {
+    const n = m.atoms.length;
+    const on = new Set(sel);
+    const every = (f) => m.atoms.map((_a, i) => i).filter(f);
+    if (how === 'all') return every(() => true);
+    if (how === 'invert') return every((i) => !on.has(i));
+    if (how === 'heavy') return [...on].filter((i) => m.atoms[i].el !== 'H').sort((a, b) => a - b);
+    if (how === 'element') { const els = new Set(sel.map((i) => m.atoms[i].el)); return every((i) => els.has(m.atoms[i].el)); }
+    const residues = (set) => { const r = new Set([...set].map((i) => m.atoms[i].res).filter((x) => x != null)); return every((i) => set.has(i) || r.has(m.atoms[i].res)); };
+    if (how === 'residue') return residues(on);
+    if (how === 'near') {
+      const d = Number(o.dist) > 0 ? Number(o.dist) : 3;
+      // Büyük yapıda bütün çiftlere bakmamak için kenarı d olan hücreler
+      const cell = new Map();
+      const key = (a, x = 0, y = 0, z = 0) => `${Math.floor(a.x / d) + x},${Math.floor(a.y / d) + y},${Math.floor(a.z / d) + z}`;
+      m.atoms.forEach((a, i) => { const k = key(a); if (!cell.has(k)) cell.set(k, []); cell.get(k).push(i); });
+      const out = new Set(on);
+      for (const i of on) {
+        const a = m.atoms[i];
+        for (let x = -1; x <= 1; x++) for (let y = -1; y <= 1; y++) for (let z = -1; z <= 1; z++) {
+          for (const j of cell.get(key(a, x, y, z)) || []) {
+            const b = m.atoms[j];
+            if ((a.x - b.x) ** 2 + (a.y - b.y) ** 2 + (a.z - b.z) ** 2 <= d * d) out.add(j);
+          }
+        }
+      }
+      return o.whole ? residues(out) : [...out].sort((p, q) => p - q);
+    }
+    const nb = Array.from({ length: n }, () => []);
+    for (const b of m.bonds) { nb[b.a].push(b.b); nb[b.b].push(b.a); }
+    const out = new Set(on);
+    let edge = [...on];
+    do {
+      const next = [];
+      for (const i of edge) for (const j of nb[i]) if (!out.has(j)) { out.add(j); next.push(j); }
+      edge = next;
+    } while (how === 'fragment' && edge.length);
+    return [...out].sort((a, b) => a - b);
+  }
+  /** Ekran noktalarından dikdörtgenin içinde kalanların dizinleri. */
+  function inBox(points, r) {
+    const x0 = Math.min(r.x0, r.x1), x1 = Math.max(r.x0, r.x1), y0 = Math.min(r.y0, r.y1), y1 = Math.max(r.y0, r.y1);
+    return points.map((p, i) => (p && p.x >= x0 && p.x <= x1 && p.y >= y0 && p.y <= y1 ? i : -1)).filter((i) => i >= 0);
+  }
+  /** 1'den başlayan numara listesi: [0, 1, 2, 7] → "1-3, 8" (iş penceresindeki atom listelerinin biçimi). */
+  function rangeText(sel) {
+    const v = [...new Set(sel)].sort((a, b) => a - b);
+    const out = [];
+    for (let i = 0; i < v.length; i++) {
+      const s = i;
+      while (i + 1 < v.length && v[i + 1] === v[i] + 1) i++;
+      out.push(i - s >= 2 ? `${v[s] + 1}-${v[i] + 1}` : v.slice(s, i + 1).map((x) => x + 1).join(', '));
+    }
+    return out.join(', ');
+  }
+
   /** Hareket edecek taraf: önce "to" tarafı; halkadaysa yalnızca "to" atomu (ve ona bağlı hidrojenler) */
   function movable(m, from, to) {
     const s = side(m, from, to);
@@ -629,7 +693,7 @@
   M3D.Build = {
     VALENCE, empty, clone, neighbors, bondIndex, implicitH, freeDirection, bondLength,
     addAtom, deleteAtoms, deleteAtomsMap, fixHydrogens, setElement, setBondOrder, setCharge, addHydrogens, removeHydrogens,
-    side, movable, distance, angle, dihedral, setDistance, setAngle, setDihedral, mirror,
+    side, movable, inRing, grow, inBox, rangeText, distance, angle, dihedral, setDistance, setAngle, setDihedral, mirror,
     attachFragment, addMolecule, solvate, fromMolblock, toMolblock, fromAtoms, toXYZ, formula, netCharge, valenceIssues, history,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = M3D.Build;

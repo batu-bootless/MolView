@@ -403,6 +403,7 @@
       <ul class="scene-list" id="scene-list"></ul>
       <div class="pa-actions">
         <button type="button" class="btn primary small" id="scene-align" title="Eklenen yapıları etkin yapının üzerine oturt ve RMSD hesapla">Çakıştır (RMSD)</button>
+        <button type="button" class="btn ghost small" id="scene-side" title="Sahnedeki yapıları ayrı bölmelerde, birlikte dönen görünümlerle karşılaştır">Yan yana…</button>
         <button type="button" class="btn ghost small" id="scene-clear">Eklenenleri kaldır</button>
       </div>
       <p class="pa-note">Küçük moleküller en büyük ortak alt yapıyla, proteinler dizi hizalamasıyla eşleşen Cα atomlarından çakıştırılır. Kütüphanede Shift+tıklama da sahneye ekler.</p>
@@ -473,6 +474,19 @@
         <label class="check macro-only"><input type="checkbox" id="opt-water"> Su moleküllerini göster</label>
         <label class="check macro-only"><input type="checkbox" id="opt-ligands"> Ligandları vurgula</label>
         <label class="check macro-only"><input type="checkbox" id="opt-pocket"> Bağlanma cebi (ligand çevresi 5 Å)</label>
+        <label class="check"><input type="checkbox" id="opt-axes"> Koordinat eksenleri</label>
+      </div>
+
+      <div class="field">
+        <div class="field-label">Derinlik</div>
+        <div class="row">
+          <label for="opt-fog">Sis</label>
+          <input type="range" id="opt-fog" min="0" max="100" step="5" value="0" title="Uzaktaki atomlar zemine karışır">
+        </div>
+        <div class="row">
+          <label for="opt-clip">Önden kes</label>
+          <input type="range" id="opt-clip" min="0" max="95" step="1" value="0" title="Bakış yönünde öndeki bölümü gizler">
+        </div>
       </div>
 
       <div class="field">
@@ -519,8 +533,35 @@
           <button type="button" id="build-redo" class="icon-btn sm" aria-label="Yinele" title="Yinele (Ctrl+Y)" disabled>↷</button>
         </span>
       </div>
+      <div class="build-sec" id="build-select" hidden>
+        <div class="build-label">Atom seçimi</div>
+        <p class="pa-note" id="build-sel" data-noi18n></p>
+        <div class="build-row wrap">
+          <button type="button" class="btn ghost sm" id="sel-box" aria-pressed="false" title="Sahnede sürükleyerek seçin; Shift ekler, Ctrl çıkarır">Dikdörtgenle seç</button>
+          <button type="button" class="btn ghost sm" data-grow="all">Tümü</button>
+          <button type="button" class="btn ghost sm" id="sel-none">Temizle</button>
+        </div>
+        <div id="sel-more" hidden>
+          <div class="build-label sel-grow">Seçimi genişlet</div>
+          <div class="build-row wrap">
+            <button type="button" class="btn ghost sm" data-grow="bonds" title="Seçime bağla bağlı atomlar">Bağlı komşular</button>
+            <button type="button" class="btn ghost sm" data-grow="fragment" title="Bağlarla ulaşılan bütün atomlar">Bağlı parça</button>
+            <button type="button" class="btn ghost sm" data-grow="residue" hidden>Bütün kalıntı</button>
+            <button type="button" class="btn ghost sm" data-grow="element">Aynı element</button>
+            <button type="button" class="btn ghost sm" data-grow="invert">Tersine çevir</button>
+          </div>
+          <div class="build-row">
+            <input type="number" id="sel-dist" class="text-input num" min="0.5" max="30" step="0.5" value="3" aria-label="Uzaklık (Å)">
+            <span class="muted">Å</span>
+            <button type="button" class="btn ghost sm" data-grow="near">Yakındakileri ekle</button>
+          </div>
+          <div class="build-row wrap">
+            <button type="button" class="link-btn" id="sel-zoom">Seçime yakınlaş</button>
+            <button type="button" class="link-btn" id="sel-copy" title="Hesap penceresindeki atom listelerine yapıştırılabilir (1-6, 9)">Numaraları kopyala</button>
+          </div>
+        </div>
+      </div>
       <div id="build-body" hidden>
-        <p class="pa-note" id="build-sel">Seçim yok. Sahnede atomlara tıklayarak en çok dört atom seçin.</p>
         <div class="build-sec">
           <div class="build-label">Element</div>
           <div class="build-elements" id="build-elements" role="group" aria-label="Element">
@@ -566,6 +607,7 @@
             <button type="button" class="btn ghost sm" id="build-clean" title="Kuvvet alanıyla temizle (MMFF94s+)">Temizle</button>
             <button type="button" class="btn ghost sm" id="build-mirror">Ayna görüntüsü</button>
             <button type="button" class="btn ghost sm" id="build-tables">Koordinat tabloları…</button>
+            <button type="button" class="btn ghost sm" id="build-newman" title="Seçili bağ ya da dihedral boyunca izdüşüm; açı pencerede değiştirilebilir">Newman izdüşümü…</button>
           </div>
           <label class="check"><input type="checkbox" id="build-stereo"> R/S ve E/Z etiketlerini göster</label>
           <p class="pa-note" id="build-status" aria-live="polite"></p>
@@ -1284,6 +1326,8 @@
 <script src="js/data/fragments.js"></script>
 <script src="js/builder3d.js"></script>
 <script src="js/builder-ui.js"></script>
+<script src="js/newman.js"></script>
+<script src="js/multi-view.js"></script>
 <script src="js/spectrum.js"></script>
 <script src="js/gif.js"></script>
 <script src="js/calc-vib.js"></script>

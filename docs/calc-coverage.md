@@ -136,11 +136,11 @@ Durum: ✔ var · ≈ yakın karşılık (farkı yazılı) · ✘ kapsam dışı
 | G-V14 | Yük gösterimi; atom ve bağ özelliklerinin (spin, kayma, Fukui, kuvvet, bağ uzunluğu ve derecesi) 3B renk ve etiketi, dipol okunun ayarları | Yükler › Etiket ve Renk; Elektrik › Dipol momenti | ✔ | kafein | `ekran/calc-elec › Yükler ve bağlar`; `ekran/analysis › atom ve bağ` |
 | G-V15 | Yüzeyler ve küpler | Yüzeyler, Orbitaller sekmeleri: α/β yoğunluğu, NMR perdeleme yoğunluğu, Laplasyen, ELF, indirgenmiş gradyan, her veriyi her yüzeye giydirme, tek lob, kesme, çözücü kovuğu, 3B kontur düzlemi | ✔ | kafein | `ekran/calc-elec › Yüzeyler`<br>`ekran/calc-elec › Orbitaller`<br>`ekran/analysis › yüzeyler: perdeleme yoğunluğu`<br>`birim/calc-surfaces › onSurface` |
 | G-V16 | Küp aritmetiği | Yüzeyler › Küp aritmetiği | ✔ | — | `birim/cube › aritmetik` |
-| G-V17 | Titreşim animasyonu, film | Titreşimler › oynat, oklar, GIF, WebM | ✔ | kafein | `ekran/calc-freq › Titreşimler`<br>`birim/spectrum › GIF: 256 renge kadar` |
+| G-V17 | Titreşim animasyonu, elle yer değiştirme, dipol türevi oku, film | Titreşimler › oynat, oklar, sürgü; GIF, WebM, MP4, PNG kareleri | ✔ | kafein | `ekran/calc-freq › Titreşimler`<br>`ekran/analysis › titreşim: elle yer değiştirme`<br>`birim/spectrum › GIF: 256 renge kadar` |
 | G-V18 | Spektrumlar; birkaç hesabın ağırlıklı birleşik spektrumu | IR, Raman, VCD, ROA, UV-Vis, ECD, NMR, EPR, vibronik, fotoelektron; Spektrumları birleştir | ✔ | — | `birim/calc-vib › VCD: çizgiler`<br>`ekran/calc-td › dikey uyarılmalar`<br>`ekran/calc-nmr › NMR`<br>`birim/calc-specmix › ağırlıklı ortalama`<br>`ekran/analysis › çoklu spektrum` |
 | G-V19 | Deneysel spektrumla karşılaştırma | Spektrum › Deneysel dosya (CSV, JCAMP-DX) | ✔ | — | `birim/spectrum › JCAMP`<br>`ekran/calc-freq › deneysel spektrum` |
 | G-V20 | Konformer ortalaması | İş türü: Konformer araması; topluluk spektrumları | ✔ | bütan | `test_f10_conf.Search.test_butane`<br>`birim/calc-conformers › topluluk spektrumu`<br>`ekran/calc-conformers › sıcaklık ve ağırlık türü` |
-| G-V21 | Tarama, IRC, iyileştirme grafikleri | Sonuç grafikleri ve oynatıcı | ✔ | — | `ekran/calc-paths › 1B tarama`<br>`birim/calc-results › extractOpt: olaylardan` |
+| G-V21 | Tarama, IRC, iyileştirme ve dinamik grafikleri; yol boyunca uzaklık, açı, dihedral ve gradyan; 2B taramanın 3B enerji yüzeyi | Sonuç grafikleri ve oynatıcı; Isı haritası / 3B yüzey | ✔ | — | `ekran/calc-paths › 1B tarama`<br>`ekran/analysis › iyileştirme: gradyan grafiği`<br>`ekran/analysis › 2B tarama: 3B enerji yüzeyi`<br>`birim/surface-plot › dörtgenler arkadan öne`<br>`birim/calc-results › extractOpt: olaylardan` |
 | G-V22 | Termokimya tablosu | Termokimya sekmesi | ✔ | — | `ekran/calc-freq › Termokimya` |
 | G-V23 | NMR referansı | NMR › Referans (TMS, CFCl₃, H₃PO₄, NH₃, kendi değerim) | ✔ | — | `test_f9_mag.References.test_computed_then_cached`<br>`birim/calc-magnetic › kayma` |
 | G-V24 | Kristal kurucu | Kristal kutusu: hazır yapılar, dosyadan hücre, süper hücre, ilkel hücre | ✔ | silisyum, POSCAR | `birim/crystal › ilkel ve geleneksel hücre`<br>`ekran/calc-pbc › hücre işlemleri` |
@@ -148,6 +148,11 @@ Durum: ✔ var · ≈ yakın karşılık (farkı yazılı) · ✘ kapsam dışı
 | G-V26 | Resim ve film dışa aktarma | 3B › Görüntü, video; Titreşimler › GIF, WebM | ✔ | — | `birim/export3d › `<br>`birim/spectrum › GIF: küçük palet` |
 | G-V27 | Hidrojen bağı gösterimi | Yükler ve bağlar › Hidrojen bağları | ✔ | su ikilisi | `birim/calc-elec › hbonds`<br>`ekran/calc-elec › Su dimeri` |
 | G-V28 | Nanotüp kurucu | Kristal kutusu › Nanotüp (n, m) | ✔ | (5,5) | `birim/crystal › nanotüp`<br>`ekran/calc-pbc › katman ve nanotüp` |
+| G-V29 | Grafik özellikleri: yakınlaştırma, kaydırma, eksen ve eğri ayarları, veri kaydı | Her grafikte araç düğmeleri ve sağ tık menüsü | ✔ | — | `birim/plot › kullanıcının görünümü`<br>`ekran/analysis › grafik: dikdörtgenle yakınlaştırma` |
+| G-V30 | Newman izdüşümü | Kurucu › Newman izdüşümü; Düzenle menüsü; dihedral ölçümü | ✔ | dopamin | `birim/newman › ön–arka açısı`<br>`ekran/view-tools › Newman` |
+| G-V31 | Koordinat eksenleri, sis, önden kesme | Görünüm kartı › Koordinat eksenleri, Derinlik | ✔ | kafein | `ekran/view-tools › eksenler, sis ve önden kesme` |
+| G-V32 | Dikdörtgenle atom seçimi; seçimi bağ, uzaklık, element ve kalıntıya göre genişletme | Araç şeridi; Düzenle › Atom seçimi | ✔ | aspirin, miyoglobin | `birim/builder3d › grow`<br>`ekran/view-tools › dikdörtgenle seçim`<br>`ekran/view-tools › protein: dikdörtgen seçim` |
+| G-V33 | Birkaç yapının birlikte dönen görünümleri | Sahne › Yan yana; Konformerler › Yan yana göster | ✔ | aspirin, salisilik asit | `birim/multi-view › bölme düzeni`<br>`ekran/view-tools › yan yana`<br>`ekran/calc-conformers › konformerler yan yana` |
 
 ## 6. Yardımcı araçlar
 

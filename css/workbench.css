@@ -223,7 +223,8 @@ body.lib-collapsed .view-switch { left: 40px; }
   z-index: 6;
 }
 .tool-hint kbd { background: rgb(255 255 255 / 0.16); border-color: rgb(255 255 255 / 0.3); color: #fff; }
-.tool-hint .link-btn { color: #bcd0ff; }
+.tool-hint { pointer-events: none; } /* yazının üstünden de seçim ve döndürme başlar */
+.tool-hint .link-btn { color: #bcd0ff; pointer-events: auto; }
 .stage:not([data-view='3d'], [data-view='split']) :is(.tool-hint, .ic-pop) { display: none; }
 .stage[data-view='split'] :is(.tool-hint, .ic-pop) { left: calc((100% - var(--split-r)) / 2); }
 body.build-tool .viewer { cursor: crosshair; }
@@ -254,6 +255,8 @@ body.build-tool .viewer { cursor: crosshair; }
 
 /* ---------- Paneller: araç penceresi başlıkları ---------- */
 details.card { overflow: hidden; }
+/* overflow: hidden kutunun en küçük boyunu sıfırlar; esnemesin ki açık kartlar başlık boyuna sıkışmasın */
+.panel-right > :not(.assistant) { flex-shrink: 0; }
 details.card > summary {
   align-items: center;
   margin: -14px;

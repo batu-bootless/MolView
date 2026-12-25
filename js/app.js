@@ -109,6 +109,7 @@
       getCurrent: () => current,
       apply: (entry) => show(entry, null),
       toast: (m, k) => toast(m, k),
+      save: saveDrawing,
     });
   }
 
@@ -125,15 +126,16 @@
     onBusy: (on, text) => setBusy(on, text),
     onNotice: (msg, kind) => toast(msg, kind),
     onMeasure: (st) => {
+      if (st.mode && M3D.BuilderUI) M3D.BuilderUI.boxSelect(false);
       renderMeasure(st);
       if (st.items.length !== measureCount) {
         measureCount = st.items.length;
         markDirty();
       }
     },
-    onPick: (atom) => {
-      // Düzenle kipinde tıklama atom seçer
-      if (M3D.BuilderUI && M3D.BuilderUI.picked(atom)) return;
+    onPick: (atom, event) => {
+      // Düzenle kipinde ve atom seçimi sürerken tıklama atom seçer
+      if (M3D.BuilderUI && M3D.BuilderUI.picked(atom, event)) return;
       // Sahnedeki ek yapıların atomları dizide işaretlenmez
       if (viewer.model && atom.model === viewer.model.getID()) M3D.ProteinPanel.picked(atom);
     },
@@ -295,6 +297,12 @@
     document.body.appendChild(a);
     a.click();
     a.remove();
+  }
+
+  /** Çizim pencerelerinin (Newman, yan yana görünüm) kaydı: PNG veri adresi ya da SVG metni. */
+  function saveDrawing(data, name, kind) {
+    const ext = name.split('.').pop();
+    return saveOutput({ name, [kind === 'dataurl' ? 'dataUrl' : 'text']: data, filterName: ext === 'png' ? 'PNG görüntüsü' : 'SVG vektör çizimi', ext });
   }
 
   const EXPORT_EXT = { sdf: ['sdf', 'SDF yapı dosyası'], pdb: ['pdb', 'PDB yapı dosyası'], cif: ['cif', 'mmCIF yapı dosyası'], mol2: ['mol2', 'MOL2 yapı dosyası'], xyz: ['xyz', 'XYZ koordinat dosyası'], pqr: ['pqr', 'PQR dosyası'], gro: ['gro', 'GRO dosyası'] };
@@ -1054,6 +1062,9 @@
     $('#surface-opacity').value = Math.round(s.surfaceOpacity * 100);
     $('#surface-opacity-row').hidden = s.surface === 'none';
     $('#opt-h').checked = s.showH;
+    $('#opt-axes').checked = s.axes;
+    $('#opt-fog').value = String(s.fog);
+    $('#opt-clip').value = String(s.clip);
     $('#opt-water').checked = s.showWater;
     $('#opt-water').disabled = !macro || !info.waterCount;
     $('#opt-ligands').checked = s.ligands;
@@ -1092,6 +1103,9 @@
   $('#surface-type').addEventListener('change', (e) => update({ surface: e.target.value }));
   $('#surface-opacity').addEventListener('change', (e) => update({ surfaceOpacity: Number(e.target.value) / 100 }));
   $('#opt-h').addEventListener('change', (e) => update({ showH: e.target.checked }));
+  $('#opt-axes').addEventListener('change', (e) => update({ axes: e.target.checked }));
+  $('#opt-fog').addEventListener('input', (e) => update({ fog: Number(e.target.value) }));
+  $('#opt-clip').addEventListener('input', (e) => update({ clip: Number(e.target.value) }));
   $('#opt-water').addEventListener('change', (e) => update({ showWater: e.target.checked }));
   $('#opt-ligands').addEventListener('change', (e) => update({ ligands: e.target.checked }));
   $('#opt-pocket').addEventListener('change', (e) => update({ pocket: e.target.checked }));
@@ -1488,6 +1502,7 @@
               <span class="m-type">${MEASURE_NAMES[m.type]}</span>
               <span class="m-value mono">${esc(m.text)}</span>
               <span class="m-atoms muted">${m.atoms.map(esc).join(' – ')}</span>
+              ${m.type === 'dihedral' && m.idx && !(current && current.info.isMacro) ? `<button type="button" class="link-btn" data-newman="${m.id}" title="Newman izdüşümü">Newman</button>` : ''}
               <button type="button" class="icon-btn small" data-remove="${m.id}" aria-label="Ölçümü sil">✕</button>
             </li>`)
           .join('')
@@ -1501,6 +1516,12 @@
     viewer.setMeasureMode(viewer.measure.mode === mode ? null : mode);
   });
   els.measureList.addEventListener('click', (e) => {
+    const nw = e.target.closest('[data-newman]');
+    if (nw) {
+      const m = viewer.measure.items.find((x) => x.id === Number(nw.dataset.newman));
+      if (m) M3D.BuilderUI.newman(m.idx);
+      return;
+    }
     const b = e.target.closest('[data-remove]');
     if (b) viewer.removeMeasurement(Number(b.dataset.remove));
   });
@@ -2215,32 +2236,57 @@
       ${ovs.map(row).join('')}`;
   }
 
-  async function alignOverlay(ov) {
+  /** b'yi a'nın üstüne oturtan dönüşüm. Yapı: { atoms, isMacro, entry }. → { fit, text } */
+  async function fitStructures(a, b) {
     const A = M3D.Align;
     const fmt2 = (x) => num(x, 2);
-    if (current.info.isMacro !== ov.isMacro) throw new Error('protein ile küçük molekül çakıştırılamaz');
+    if (a.isMacro !== b.isMacro) throw new Error('protein ile küçük molekül çakıştırılamaz');
     let fit;
     let text;
-    if (ov.isMacro) {
-      const { pairs, chainPairs } = A.proteinPairs(viewer.atoms, ov.atoms);
+    if (b.isMacro) {
+      const { pairs, chainPairs } = A.proteinPairs(a.atoms, b.atoms);
       fit = A.refine(pairs.map((p) => p[1]), pairs.map((p) => p[0]));
       text = `RMSD ${fmt2(fit.rmsd)} Å · ${fit.n}/${fit.total} Cα` +
         (fit.n < fit.total ? ` (tümü ${fmt2(fit.rmsdAll)} Å)` : '') +
         ` · ${chainPairs.map((c) => `${c.b}→${c.a} %${Math.round(c.identity * 100)} özdeş`).join(', ')}`;
     } else {
       if (!Engine) throw new Error('kimya motoru kullanılamıyor');
-      if (current.entry.format !== 'sdf' || ov.entry.format !== 'sdf') throw new Error('küçük moleküller SDF/MOL biçiminde olmalı');
-      const m = await Engine.mcsMap(current.entry.data, ov.entry.data);
-      const Q = m.a.map((i) => viewer.atoms[i]);
+      if (a.entry.format !== 'sdf' || b.entry.format !== 'sdf') throw new Error('küçük moleküller SDF/MOL biçiminde olmalı');
+      const m = await Engine.mcsMap(a.entry.data, b.entry.data);
+      const Q = m.a.map((i) => a.atoms[i]);
       for (const bl of m.b) {
-        const f = A.superpose(bl.map((i) => ov.atoms[i]), Q);
+        const f = A.superpose(bl.map((i) => b.atoms[i]), Q);
         if (!fit || f.rmsd < fit.rmsd) fit = f;
       }
       text = `RMSD ${fmt2(fit.rmsd)} Å · ${m.atoms} ortak ağır atom`;
     }
+    return { fit, text };
+  }
+  async function alignOverlay(ov) {
+    const { fit, text } = await fitStructures({ atoms: viewer.atoms, isMacro: current.info.isMacro, entry: current.entry }, ov);
     viewer.transformOverlay(ov.id, fit);
-    ov.entry.transform = A.compose(fit, ov.entry.transform);
+    ov.entry.transform = M3D.Align.compose(fit, ov.entry.transform);
     return { ok: true, text, rmsd: fit.rmsd };
+  }
+
+  /* Yapıları yan yana karşılaştırma (js/multi-view.js): sahnedekiler, bitmiş hesapların son yapıları ve açılan dosyalar */
+  let sideSeq = 0;
+  function multiEnv() {
+    const scene = current ? [{ id: 'scene:0', label: entryLabel(current.entry), entry: current.entry, isMacro: current.info.isMacro, atoms: viewer.atoms }, ...viewer.overlays.map((o) => ({ id: `scene:${o.id}`, label: o.label, entry: o.entry, isMacro: o.isMacro }))] : [];
+    return {
+      mount: document.body,
+      items: scene.map((x) => ({ ...x, group: 'Sahne', isMacro: !!x.isMacro })),
+      jobs: async () => (M3D.calcCtl ? M3D.calcCtl.structures() : []),
+      addFile: desktop ? async () => {
+        const f = await desktop.openFile();
+        if (!f) return null;
+        const entry = Sources.fromText(f.name, f.text);
+        return { id: `file:${++sideSeq}`, group: 'Dosyalar', label: entryLabel(entry), entry, isMacro: entry.kind === 'macro' };
+      } : null,
+      fit: async (a, b) => (await fitStructures(a, b)).fit,
+      save: saveDrawing,
+      toast,
+    };
   }
 
   async function alignScene() {
@@ -2295,6 +2341,7 @@
     renderScene();
   });
   $('#scene-align').addEventListener('click', alignScene);
+  $('#scene-side').addEventListener('click', () => M3D.MultiView.open(multiEnv()));
   $('#scene-clear').addEventListener('click', () => {
     for (const ov of [...viewer.overlays]) viewer.removeOverlay(ov.id);
     sceneResults.clear();
@@ -2306,7 +2353,7 @@
    * ölçümler, 2B görünüm ve notlar. JSON; sürüm alanı ileride biçim değişirse diye. */
   const PROJECT_FORMAT = 'molview-project';
   const PROJECT_VERSION = 2; // 2: dossier üst verisi (meta) ve görünen ad (name) eklendi
-  const STATE_KEYS = ['rep', 'color', 'uniformColor', 'showH', 'showWater', 'ligands', 'pocket', 'surface', 'surfaceOpacity', 'labels', 'bg'];
+  const STATE_KEYS = ['rep', 'color', 'uniformColor', 'showH', 'showWater', 'ligands', 'pocket', 'surface', 'surfaceOpacity', 'labels', 'bg', 'axes', 'fog', 'clip'];
   const DEFAULT_META = { substance: '', cas: '', code: '', owner: '', status: 'taslak', tags: [], description: '' };
   const cloneMeta = (m) => ({ ...DEFAULT_META, ...(m && typeof m === 'object' ? m : {}), tags: Array.isArray(m && m.tags) ? m.tags.slice() : [] });
   const defaultProjectName = () => {
@@ -5675,6 +5722,8 @@
     'calc-dock': () => { if (calcWindow && calcWindow.available()) M3D.calcCtl.setDocked(calcWindow.wanted()); },
     'toggle-info': () => document.body.classList.toggle('info-collapsed'),
     'coord-tables': () => { if (current && !current.info.isMacro) $('#build-tables').click(); else toast('Önce bir molekül açın.', 'error'); },
+    newman: () => { if (current && !current.info.isMacro) M3D.BuilderUI.newman(); else toast('Önce bir molekül açın.', 'error'); },
+    'multi-view': () => M3D.MultiView.open(multiEnv()),
     mirror: () => { if (current && !current.info.isMacro) $('#build-mirror').click(); else toast('Önce bir molekül açın.', 'error'); },
     'calc-guide': async () => { await setView('calc'); if (M3D.calcCtl) M3D.calcCtl.guide(); },
     'calc-import': async () => { await setView('calc'); if (M3D.calcCtl) M3D.calcCtl.importFile(); },

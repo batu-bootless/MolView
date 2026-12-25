@@ -101,6 +101,25 @@ describe('Hesap ekranı: konformer araması', { timeout: 300000 }, () => {
     await win.click('[data-view="calc"]');
   });
 
+  it('konformerler yan yana: birlikte dönen bölmeler, dihedral karşılaştırması', async () => {
+    const { win } = ctx;
+    await win.locator('.calc-conf-tab button', { hasText: 'Yan yana göster' }).click();
+    await win.waitForFunction(() => { const a = M3D.MultiView.active; return a && a.state().shown.length === 3; }, null, { timeout: 20000 });
+    const s = await win.evaluate(() => M3D.MultiView.active.state());
+    assert.equal(s.shown[0].rmsd, null);
+    // Sahte motorda konformerler yalnız hidroksil hidrojeninde ayrılır: ağır atomlar üst üste
+    assert.ok(s.shown.slice(1).every((x) => Number.isFinite(x.rmsd) && x.rmsd < 0.01), JSON.stringify(s.shown.map((x) => x.rmsd)));
+    // Aynı H–O–C–C dihedrali her bölmede ayrı ölçülür
+    const model = await win.evaluate(() => M3D.MultiView.active.cells()[0].selectedAtoms({}).map((a) => a.elem));
+    assert.equal(model.length, 9);
+    await win.evaluate(() => { const a = M3D.MultiView.active; const at = a.cells()[0].selectedAtoms({}); const O = at.findIndex((x) => x.elem === 'O'); const bonded = (i, el) => at.findIndex((x, j) => j !== i && x.elem === el && Math.hypot(x.x - at[i].x, x.y - at[i].y, x.z - at[i].z) < 1.65); const H = bonded(O, 'H'); const C1 = bonded(O, 'C'); const C2 = at.findIndex((x, j) => j !== C1 && x.elem === 'C'); for (const i of [H, O, C1, C2]) a.pick(i); });
+    const deg = await win.$$eval('.mv-cap .mv-meas', (x) => x.map((e) => Math.abs(parseFloat(/([-−]?\d+,\d)°/.exec(e.textContent)[1].replace('−', '-').replace(',', '.')))));
+    assert.equal(deg.length, 3);
+    assert.equal(new Set(deg.map((d) => Math.round(d / 10))).size >= 2, true, String(deg));
+    await win.locator('.mv-dialog button', { hasText: 'Kapat' }).click();
+    await win.waitForSelector('.mv-dialog', { state: 'detached' });
+  });
+
   it('sıcaklık ve ağırlık türü payları değiştirir; topluluk IR, UV-Vis ve NMR', async () => {
     const { win } = ctx;
     await run(win, { ...DFT, cfUv: true, cfNmr: true, cfNmrJ: true, cfIr: true, cfRaman: true, cfWeights: 'G' });

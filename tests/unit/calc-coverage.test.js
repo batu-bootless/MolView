@@ -10,7 +10,7 @@ const read = (p) => fs.readFileSync(path.join(ROOT, p), 'utf8');
 const rows = read('docs/calc-coverage.md').split('\n').filter((l) => /^\| [A-Z]-/.test(l)).map((l) => l.split(' | ').map((c) => c.replace(/^\| | \|$/g, '')));
 
 test('kapsam belgesi: bütün kodlar sırayla ve bir kez; her satırın durumu ve testi var', () => {
-  const want = { 'G-M': 23, 'G-J': 26, 'G-P': 32, 'G-S': 8, 'G-V': 28, 'G-U': 6, 'E-': 9 };
+  const want = { 'G-M': 23, 'G-J': 26, 'G-P': 32, 'G-S': 8, 'G-V': 33, 'G-U': 6, 'E-': 9 };
   const codes = Object.entries(want).flatMap(([k, n]) => Array.from({ length: n }, (_, i) => k + String(i + 1).padStart(2, '0')));
   assert.deepEqual(rows.map((r) => r[0]), codes);
   for (const [code, , where, state, , tests] of rows) {

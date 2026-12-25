@@ -19,6 +19,7 @@
     undo: '<path d="M9 7 4.5 11.5 9 16"/><path d="M4.5 11.500H14a5 5 0 0 1 0 10h-2"/>',
     redo: '<path d="m15 7 4.5 4.500L15 16"/><path d="M19.5 11.500H10a5 5 0 0 0 0 10h2"/>',
     select: '<path d="m6 3.5 12.5 7.5-5.5 1.5-2.5 5.500z"/><path d="m13 13 4.5 6.5"/>',
+    box: '<path d="M4 4h11v11H4z" stroke-dasharray="2.6 2.2"/><path d="m13 12.500 7.5 3-3.200 1.200-1.300 3.300z" fill="currentColor"/>',
     ring: '<path d="m12 3.5 7.4 4.250v8.500L12 20.500l-7.4-4.250v-8.500z"/><circle cx="12" cy="12" r="4.3"/>',
     group: '<path d="M3 17.5 8.5 14l5.5 3.5"/><path d="M8.5 14V8.5"/><circle cx="8.5" cy="6" r="2.3"/><path d="M17 14.500v6M14 17.500h6" transform="translate(1 -7)"/>',
     residue: '<path d="M3 15c2-6 4-6 6 0s4 6 6 0 4-6 6 0"/><path d="M6 8.500V5M12 21v-2.500M18 8.500V5"/>',
@@ -170,6 +171,7 @@
         button('redo', { title: 'Düzenlemeyi yinele (Ctrl+Y)', run: () => BU().redo() })),
       g('Oluştur',
         button('select', { title: 'Seç ve incele: atoma tıklayınca bilgisi görünür (Esc)', tool: true, run: tool('select') }),
+        button('box', { title: 'Dikdörtgenle seç: sürükleyerek atom seçer (Shift ekler, Ctrl çıkarır)', tool: true, run: () => useTool('box') }),
         button('element', { glyph: 'C', title: 'Element: atomu seçtiğiniz elemente çevirir', menu: true, tool: true, run: () => openPop('element') }),
         button('ring', { title: 'Halka ekle', menu: true, tool: true, run: () => openPop('ring') }),
         button('group', { title: 'Fonksiyonel grup ya da ligand ekle', menu: true, tool: true, run: () => openPop('group') }),
@@ -199,12 +201,20 @@
   };
   function useTool(name, o) {
     closePop();
+    if (name === 'box') {
+      if (ctx.view() !== '3d' && ctx.view() !== 'split') ctx.setView('3d');
+      const card = doc.getElementById('build-card');
+      if (BU().boxSelect() && card && !card.open) openCard('#build-card');
+      return;
+    }
     if (ctx.view() !== '3d' && ctx.view() !== 'split' && name !== 'select') ctx.setView('3d');
     if (name !== 'select' && !current) { BU().startWith(o || {}); }
     if (!BU().setTool(BU().tool === name && !o ? 'select' : name, o)) return;
     if (name !== 'fragment') fragKind = null;
     sync();
   }
+  /** Araçtan çıkar; dikdörtgen seçimde seçilen atomlar kalır. */
+  const leave = () => (BU().boxing ? BU().boxSelect(false) : useTool('select'));
   /** Seçime bağlı olmayan düzenleme (H tamamla, temizle): düzenleme kipi açık değilse de çalışır. */
   function edit(fn) {
     if (!current) { ctx.toast(T('Önce bir molekül açın.'), 'error'); return; }
@@ -372,6 +382,7 @@
   /* ---------- eşitleme ---------- */
   function hintText() {
     const t = BU().tool;
+    if (BU().boxing) return T('Sürükleyerek seçin · Shift ekler, Ctrl çıkarır · sağ tuş döndürür');
     if (t === 'element') return `${T('Element')}: ${BU().element} · ${T('değiştirilecek atoma tıklayın')}`;
     if (t === 'fragment') { const f = BU().fragment(pickedFrag[fragKind || 'group']); return `${f ? BU().fragName(f) : T('Parça')} · ${T('bağlanacağı hidrojene tıklayın')}`; }
     if (t === 'delete') return T('Silinecek atoma tıklayın');
@@ -384,7 +395,7 @@
   function sync() {
     if (!strip) return;
     const t = BU().tool;
-    const on = { select: t === 'select', element: t === 'element', bond: t === 'bond', angle: t === 'angle', dihedral: t === 'dihedral', delete: t === 'delete' };
+    const on = { select: t === 'select' && !BU().boxing, box: BU().boxing, element: t === 'element', bond: t === 'bond', angle: t === 'angle', dihedral: t === 'dihedral', delete: t === 'delete' };
     for (const k of ['ring', 'group', 'residue']) on[k] = t === 'fragment' && fragKind === k;
     for (const [k, v] of Object.entries(on)) if (btns[k]) btns[k].setAttribute('aria-pressed', String(!!v));
     btns.element.querySelector('.ts-glyph').textContent = BU().element;
@@ -410,7 +421,7 @@
     doc.body.append(pop);
     const stage = doc.getElementById('stage');
     ic = h('div', { class: 'ic-pop', id: 'ic-pop', role: 'dialog', 'aria-label': 'Geometriyi değiştir', hidden: true });
-    hint = h('div', { class: 'tool-hint', id: 'tool-hint', role: 'status', hidden: true }, h('span', { 'data-noi18n': true }), h('kbd', { text: 'Esc' }), h('button', { type: 'button', class: 'link-btn', text: 'Bırak', onclick: () => useTool('select') }));
+    hint = h('div', { class: 'tool-hint', id: 'tool-hint', role: 'status', hidden: true }, h('span', { 'data-noi18n': true }), h('kbd', { text: 'Esc' }), h('button', { type: 'button', class: 'link-btn', text: 'Bırak', onclick: leave }));
     stage.append(ic, hint);
     build();
     bar.append(h('div', { class: 'sb-info' }), h('span', { class: 'sb-space' }),
@@ -422,7 +433,7 @@
     }, true);
     doc.addEventListener('keydown', (e) => {
       if (e.key !== 'Escape' || doc.querySelector('dialog[open]')) return;
-      if (!pop.hidden) { const b = popFor; closePop(); if (b) b.focus(); } else if (BU().tool !== 'select') useTool('select');
+      if (!pop.hidden) { const b = popFor; closePop(); if (b) b.focus(); } else if (BU().boxing || BU().tool !== 'select') leave();
     });
     root.addEventListener('resize', closePop);
     sync();

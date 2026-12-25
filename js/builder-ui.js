@@ -1,6 +1,7 @@
 /* 3B kurucu arayüzü: sağ paneldeki "Düzenle" ve "Simetri" kartları, periyodik tablo ve koordinat tabloları.
  * Çekirdek işlemler js/builder3d.js'de (M3D.Build), nokta grubu js/symmetry.js'de (M3D.Symmetry).
- * app.js init({viewer, getCurrent, apply, toast}) ile bağlar; atom tıklamaları picked(atom) ile gelir.
+ * app.js init({viewer, getCurrent, apply, toast, save}) ile bağlar; atom tıklamaları picked(atom, olay) ile gelir.
+ * Atom seçimi (dikdörtgen, genişletme) düzenleme kipi kapalıyken ve proteinlerde de çalışır.
  */
 (function (root) {
   'use strict';
@@ -98,18 +99,107 @@
   }
 
   /* ---------- seçim ---------- */
-  function picked(atom) {
-    if (!editing) return false;
+  const picking = () => editing || !!box || sel.length > 0;
+  function picked(atom, ev) {
+    if (!picking()) return false;
     const v = ctx.viewer;
     if (!v.model || atom.model !== v.model.getID()) return true;
     const i = atom.index;
     if (tool !== 'select' && !macro) { toolPick(i); return true; }
     const k = sel.indexOf(i);
     if (k >= 0) sel.splice(k, 1);
-    else { sel.push(i); if (sel.length > 4) sel.shift(); }
+    // Bağ, açı ve dihedral için sıradan tıklama son dört atomu tutar; Shift ile ya da dikdörtgen kipinde sınır yoktur
+    else { sel.push(i); if (sel.length === 5 && !box && !(ev && ev.shiftKey)) sel.shift(); }
     v.setHighlight(sel);
     updateUI();
     return true;
+  }
+
+  function setSel(list) {
+    sel = list.slice();
+    ctx.viewer.setHighlight(sel);
+    updateUI();
+  }
+  /** Seçim işlemleri için yapı: proteinde kalıntı bilgisiyle, küçük molekülde kurucunun modeli. */
+  function selModel() {
+    if (!macro) return currentModel();
+    const at = ctx.viewer.atoms;
+    return {
+      atoms: at.map((a) => ({ el: normEl(a.elem), x: a.x, y: a.y, z: a.z, res: [a.chain, a.resi, a.icode, a.resn].join('|') })),
+      bonds: at.flatMap((a, i) => (a.bonds || []).filter((j) => j > i).map((j) => ({ a: i, b: j, o: 1 }))),
+    };
+  }
+  /** Seçimi genişletir (js/builder3d.js grow); sahnede gizli olan atomlar seçilmez. */
+  function growSel(how) {
+    const v = ctx.viewer;
+    if (!v.atoms.length) return;
+    const dist = Number(String($('#sel-dist').value).replace(',', '.'));
+    setSel(B().grow(selModel(), sel, how, { dist, whole: macro }).filter((i) => v.isVisible(v.atoms[i])));
+  }
+
+  /* Dikdörtgenle seçim: sahnenin üstünde olayları alan katman. Sağ tuş ve tekerlek sahneye geçirilir. */
+  let box = null;
+  function boxSelect(on) {
+    const want = on === undefined ? !box : !!on;
+    if (!want) {
+      if (box) { box.remove(); box = null; updateUI(); }
+      return false;
+    }
+    if (box) return true;
+    const v = ctx.viewer;
+    if (!ctx.getCurrent() || !v.atoms.length) { ctx.toast(T('Önce bir molekül açın.'), 'error'); return false; }
+    if (tool !== 'select') setTool('select');
+    v.setMeasureMode(null);
+    const layer = document.createElement('div');
+    layer.className = 'box-layer';
+    layer.id = 'box-layer';
+    const rect = document.createElement('div');
+    rect.className = 'box-rect';
+    rect.hidden = true;
+    layer.append(rect);
+    const pass = (type, e) => v.v.getCanvas().dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, button: 0, clientX: e.clientX, clientY: e.clientY, shiftKey: e.shiftKey, ctrlKey: e.ctrlKey }));
+    let from = null; // { x, y } sol tuşla başlayan dikdörtgen
+    let turning = false; // sağ tuş: sahneyi döndürür
+    const isDrag = (e) => Math.hypot(e.clientX - from.x, e.clientY - from.y) >= 4;
+    layer.addEventListener('pointerdown', (e) => {
+      layer.setPointerCapture(e.pointerId);
+      if (e.button === 0) from = { x: e.clientX, y: e.clientY };
+      else { turning = true; pass('mousedown', e); }
+      e.preventDefault();
+    });
+    layer.addEventListener('pointermove', (e) => {
+      if (turning) { pass('mousemove', e); return; }
+      if (!from) return;
+      const r = layer.getBoundingClientRect();
+      rect.hidden = !isDrag(e);
+      Object.assign(rect.style, { left: `${Math.min(from.x, e.clientX) - r.left}px`, top: `${Math.min(from.y, e.clientY) - r.top}px`, width: `${Math.abs(e.clientX - from.x)}px`, height: `${Math.abs(e.clientY - from.y)}px` });
+    });
+    layer.addEventListener('pointerup', (e) => {
+      if (turning) { turning = false; pass('mouseup', e); return; }
+      if (!from) return;
+      rect.hidden = true;
+      if (!isDrag(e)) { from = null; pass('mousedown', e); pass('mouseup', e); return; } // tek atom: sahnenin kendi tıklaması
+      const [x, y] = [root.scrollX, root.scrollY];
+      const inside = B().inBox(v.screenPoints(), { x0: from.x + x, y0: from.y + y, x1: e.clientX + x, y1: e.clientY + y });
+      from = null;
+      const hit = new Set(inside);
+      if (e.ctrlKey || e.metaKey) setSel(sel.filter((i) => !hit.has(i)));
+      else if (e.shiftKey) setSel([...sel, ...inside.filter((i) => !sel.includes(i))]);
+      else setSel(inside);
+    });
+    layer.addEventListener('pointercancel', () => { from = null; turning = false; rect.hidden = true; });
+    layer.addEventListener('contextmenu', (e) => e.preventDefault());
+    layer.addEventListener('wheel', (e) => { e.preventDefault(); v.v.getCanvas().dispatchEvent(new WheelEvent('wheel', e)); }, { passive: false });
+    v.el.append(layer);
+    box = layer;
+    updateUI();
+    return true;
+  }
+
+  /** Newman izdüşümü (js/newman.js). ids: bağın iki ya da dihedralin dört atomu; verilmezse seçim. */
+  function newman(ids) {
+    const pick = ids || (sel.length === 2 || sel.length === 4 ? sel.slice() : []);
+    return M3D.Newman.open({ model: currentModel, viewer: ctx.viewer, commit: (m, status) => commit(m, { keepSel: true, status }), save: ctx.save, toast: ctx.toast }, pick);
   }
 
   function toolPick(i) {
@@ -138,6 +228,7 @@
    * o.el (element aracı), o.frag (parça kimliği). Araç bu yapıda kullanılamıyorsa false döner.
    */
   function setTool(name, o = {}) {
+    boxSelect(false);
     if (name !== 'select') {
       const cur = ctx.getCurrent();
       if (cur && cur.info && cur.info.isMacro) { ctx.toast(T('Kurucu araçları küçük moleküllerde çalışır; önce bir molekül açın ya da Yeni molekül deyin.'), 'error'); return false; }
@@ -197,6 +288,7 @@
     const m = macro ? null : (hist ? hist.current : null) || (editing ? currentModel() : null);
     $('#build-undo').disabled = !(hist && hist.canUndo);
     $('#build-redo').disabled = !(hist && hist.canRedo);
+    renderSel();
     const selEl = $('#build-sel');
     if (!editing) return;
     if (macro) {
@@ -205,13 +297,12 @@
       $('#build-res').hidden = !a;
       if (a) {
         $('#build-res-name').value = (a.resn || '').trim();
-        selEl.textContent = `${T('Seçili kalıntı')}: ${(a.resn || '').trim()} ${a.resi}${a.chain ? `:${a.chain}` : ''}`;
+        if (sel.length === 1) selEl.textContent = `${T('Seçili kalıntı')}: ${(a.resn || '').trim()} ${a.resi}${a.chain ? `:${a.chain}` : ''}`;
       } else selEl.textContent = T('Kalıntı adını değiştirmek için sahnede bir atoma tıklayın.');
       return;
     }
-    selEl.textContent = sel.length && m ? `${T('Seçili')}: ${sel.map((i) => label(m, i)).join(', ')}` : T('Seçim yok. Sahnede atomlara tıklayarak en çok dört atom seçin.');
     const ic = $('#build-ic');
-    ic.hidden = !(sel.length >= 2 && m);
+    ic.hidden = !(sel.length >= 2 && sel.length <= 4 && m);
     if (!ic.hidden) {
       const [lab, step, val] = sel.length === 2 ? ['Uzaklık (Å)', 0.01, B().distance(m, sel[0], sel[1])]
         : sel.length === 3 ? ['Açı (°)', 0.1, B().angle(m, sel[0], sel[1], sel[2])]
@@ -221,6 +312,21 @@
       inp.step = String(step);
       if (document.activeElement !== inp) inp.value = val.toFixed(sel.length === 2 ? 3 : 2);
     }
+  }
+
+  /** Seçim bölümü: düzenleme kipi kapalıyken de görünür. */
+  function renderSel() {
+    const cur = ctx.getCurrent();
+    const at = ctx.viewer.atoms;
+    const n = sel.length;
+    $('#build-select').hidden = !cur;
+    $('#sel-more').hidden = !n;
+    $('#sel-none').disabled = !n;
+    $('#sel-box').setAttribute('aria-pressed', String(!!box));
+    document.querySelectorAll('#build-select [data-grow="residue"]').forEach((b) => { b.hidden = !macro; });
+    const list = n <= 8 ? sel.map((i) => (at[i] ? `${normEl(at[i].elem)}${i + 1}` : '')).join(', ') : B().rangeText(sel);
+    $('#build-sel').textContent = n ? (n <= 4 ? `${T('Seçili')}: ${list}` : `${n} ${T('atom seçili')}: ${list.length > 90 ? `${list.slice(0, 88)}…` : list}`)
+      : T(picking() && !box ? 'Seçim yok. Atomlara tıklayın (dörtten çok atom için Shift ile) ya da dikdörtgenle seçin.' : 'Seçim yok. Dikdörtgenle seçin ya da düzenle kipinde atomlara tıklayın.');
   }
 
   function setStatus(t) { $('#build-status').textContent = t || ''; }
@@ -520,6 +626,7 @@
       if (stereoOn && !macro) refreshStereo(currentModel());
       detectSym();
     }
+    if (!cur) boxSelect(false);
     updateUI();
   }
 
@@ -701,6 +808,15 @@
     on('#build-clean', 'click', cleanOp);
     on('#build-mirror', 'click', () => commit(B().mirror(currentModel()), { keepSel: true }));
     on('#build-stereo', 'change', (e) => { stereoOn = e.target.checked; refreshStereo(macro ? null : currentModel()); });
+    on('#sel-box', 'click', () => boxSelect());
+    on('#sel-none', 'click', () => setSel([]));
+    on('#build-select', 'click', (e) => { const b = e.target.closest('[data-grow]'); if (b) growSel(b.dataset.grow); });
+    on('#sel-dist', 'keydown', (e) => { if (e.key === 'Enter') growSel('near'); });
+    on('#sel-zoom', 'click', () => ctx.viewer.zoomToAtoms(sel));
+    on('#sel-copy', 'click', async () => {
+      try { await navigator.clipboard.writeText(B().rangeText(sel)); ctx.toast(T('Atom numaraları kopyalandı.')); } catch { ctx.toast(T('Kopyalanamadı.'), 'error'); }
+    });
+    on('#build-newman', 'click', () => newman());
     on('#build-solv-add', 'click', solvOp);
     on('#build-res-set', 'click', residueOp);
     on('#build-tables', 'click', () => { showCoordTab('cart'); $('#coord-dialog').showModal(); });
@@ -721,6 +837,7 @@
 
   M3D.BuilderUI = {
     init, picked, update, get editing() { return editing; },
+    boxSelect, get boxing() { return !!box; }, grow: growSel, select: setSel, newman,
     setTool, get tool() { return tool; }, get element() { return element; },
     geometry, setGeometry, bondOrder: bondOp, startWith,
     undo: () => undoOp(false), redo: () => undoOp(true), hydrogens: hydrogensOp, clean: cleanOp,

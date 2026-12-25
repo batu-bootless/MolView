@@ -35,6 +35,9 @@
     pocket: false,
     labels: 'none',
     spin: false,
+    axes: false,
+    fog: 0, // 0–100: arkadaki atomların zemine karışması
+    clip: 0, // 0–100: önden kesilen derinlik (%)
     bg: '#ffffff',
   };
 
@@ -217,6 +220,11 @@
       // preserveDrawingBuffer: bazı sürücülerde arka tampon derlemeden sonra temizlenir; PDF
       // raporundaki 3B görüntü (pngURI) boş çıkmasın diye tamponu koruyoruz.
       this.v = $3Dmol.createViewer(el, { backgroundColor: solidBg(this.state.bg), antialias: true, hoverDuration: 40, preserveDrawingBuffer: true });
+      // Yakınlaştırma kesme sınırlarını sıfırlar: sis ve kesme yeniden uygulanır
+      const zoomTo = this.v.zoomTo.bind(this.v);
+      this.v.zoomTo = (...a) => { const r = zoomTo(...a); this.slab0 = this.v.getSlab(); this.applyDepth(); return r; };
+      this.slab0 = null;
+      this.axisShapes = [];
       this.applyBackdrop();
       this.model = null;
       this.info = null;
@@ -252,6 +260,7 @@
       this.highlight = null;
       this.hlShapes = [];
       this.ixShapes = [];
+      this.axisShapes = [];
       this.overlays = [];
       this.tags = null;
 
@@ -267,6 +276,7 @@
       const I = (this.info = analyze(atoms));
       this.buildColorFns();
 
+      if (!(entry.meta && entry.meta.builder)) this.state.clip = 0; // yeni yapı kesilmiş açılmasın
       const big = I.atomCount > 60000;
       Object.assign(
         this.state,
@@ -278,12 +288,13 @@
       v.setHoverable({}, true,
         (atom, _viewer, event) => this.cb.onHover && this.cb.onHover(atom, event),
         (atom) => this.cb.onUnhover && this.cb.onUnhover(atom));
-      v.setClickable({}, true, (atom) => this.pick(atom));
+      v.setClickable({}, true, (atom, _viewer, event) => this.pick(atom, event));
 
       // CIF/kristal yapılarda koordinatlar deneyseldir (gerçek hücre); kopuk iyonları toplama.
       // repackInorganic yalnızca PubChem gibi kaynakların serpiştirdiği üretilmiş geometriler içindir.
       if (!(entry.format === 'cif' || (entry.meta && entry.meta.crystal))) this.repackInorganic();
       this.applyStyle();
+      this.drawAxes();
       this.applyLabels();
       this.applySurface();
       this.drawCoordination();
@@ -427,7 +438,9 @@
       }
       const styleKeys = ['rep', 'color', 'uniformColor', 'showH', 'showWater', 'ligands', 'pocket'];
       if (styleKeys.some(changed)) this.applyStyle();
-      if (['labels', 'showH', 'showWater', 'rep', 'ligands'].some(changed)) this.applyLabels();
+      if (changed('axes')) this.drawAxes();
+      if (['fog', 'clip', 'bg'].some(changed)) this.applyDepth();
+      if (['labels', 'showH', 'showWater', 'rep', 'ligands', 'axes'].some(changed)) this.applyLabels();
       if (['surface', 'surfaceOpacity', 'color', 'uniformColor', 'showH'].some(changed)) this.applySurface();
       if (this.highlight && ['rep', 'showH'].some(changed)) this.drawHighlight();
       if (changed('showH')) this.overlays.forEach((ov) => this.styleOverlay(ov));
@@ -560,6 +573,12 @@
       if (zoom && idx.length) this.v.zoomTo({ model: this.model, within: { distance: 8, sel: { model: this.model, index: idx } } }, 600);
     }
 
+    /** Verilen atomlara (dizin) yakın çevreleriyle birlikte yaklaşır. */
+    zoomToAtoms(idx) {
+      if (!this.model || !idx.length) return;
+      this.v.zoomTo({ model: this.model, within: { distance: 2.5, sel: { model: this.model, index: idx } } }, 500);
+    }
+
     drawHighlight() {
       const v = this.v;
       for (const sh of this.hlShapes) v.removeShape(sh);
@@ -568,17 +587,23 @@
       const atoms = this.model.selectedAtoms({}).filter((a) => this.highlight.has(a.index) && this.isVisible(a));
       const vdw = this.effectiveRep() === 'spacefill';
       const byIndex = new Map(atoms.map((a) => [a.index, a]));
+      if (!atoms.length) return;
+      // Bütün atomlar tek şekilde: ayrı şekiller binlerce atomda sahneyi yavaşlatır
+      const quality = atoms.length > 600 ? 1 : 2;
+      const all = v.addShape({ color: HIGHLIGHT_COLOR, opacity: 0.5 });
+      this.hlShapes.push(all);
       for (const a of atoms) {
         const h = isHydrogen(a);
-        const radius = vdw ? (h ? 1.35 : 1.95) : h ? 0.36 : 0.56;
-        this.hlShapes.push(v.addSphere({ center: pt(a), radius, color: HIGHLIGHT_COLOR, opacity: 0.5 }));
+        const big = this.info.isMacro && a.hetflag; // ligandın topları omurga çubuklarından iridir
+        const radius = vdw ? (h ? 1.35 : 1.95) : h ? 0.36 : big ? 0.78 : 0.56;
+        all.addSphere({ center: pt(a), radius, color: HIGHLIGHT_COLOR, quality });
       }
       if (!vdw) {
         for (const a of atoms) {
           for (const j of a.bonds || []) {
             const b = byIndex.get(j);
             if (!b || j < a.index) continue;
-            this.hlShapes.push(v.addCylinder({ start: pt(a), end: pt(b), radius: 0.3, color: HIGHLIGHT_COLOR, opacity: 0.5, fromCap: 1, toCap: 1 }));
+            all.addCylinder({ start: pt(a), end: pt(b), radius: 0.3, color: HIGHLIGHT_COLOR, fromCap: 1, toCap: 1 });
           }
         }
       }
@@ -853,6 +878,8 @@
         v.addLabel(t.text, { ...base, fontSize: 12, backgroundColor: '#7c3aed', backgroundOpacity: 0.88, position: pos }, undefined, true);
       }
 
+      if (this.axisShapes.length) for (const x of this.axisEnds) v.addLabel(x.name, { ...base, fontSize: 13, backgroundColor: x.color, backgroundOpacity: 0.9, position: x.at }, undefined, true);
+
       for (const m of this.measure.items) {
         v.addLabel(m.text, {
           fontSize: 13,
@@ -888,10 +915,10 @@
       return `${el}${a.index + 1}`;
     }
 
-    pick(atom) {
+    pick(atom, event) {
       const M = this.measure;
       if (!M.mode) {
-        this.cb.onPick && this.cb.onPick(atom);
+        this.cb.onPick && this.cb.onPick(atom, event);
         return;
       }
       if (M.picks.some((p) => p.index === atom.index)) return;
@@ -993,8 +1020,67 @@
         mode: M.mode,
         picked: M.picks.length,
         need: M.mode ? MEASURE_NEED[M.mode] : 0,
-        items: M.items.map(({ id, type, text, atoms }) => ({ id, type, text, atoms })),
+        items: M.items.map(({ id, type, text, atoms, idx }) => ({ id, type, text, atoms, idx })),
       });
+    }
+
+    /* ----- Eksenler, derinlik ve bakış yönü ----- */
+    /** Koordinat eksenleri: başlangıç noktası yapının içindeyse oradan, değilse yapının köşesinden. */
+    drawAxes() {
+      for (const sh of this.axisShapes) this.v.removeShape(sh);
+      this.axisShapes = [];
+      this.axisEnds = [];
+      if (!this.state.axes || !this.atoms.length) return;
+      const lo = { x: Infinity, y: Infinity, z: Infinity };
+      const hi = { x: -Infinity, y: -Infinity, z: -Infinity };
+      for (const a of this.atoms) for (const k of ['x', 'y', 'z']) { lo[k] = Math.min(lo[k], a[k]); hi[k] = Math.max(hi[k], a[k]); }
+      const size = Math.max(hi.x - lo.x, hi.y - lo.y, hi.z - lo.z);
+      const inside = ['x', 'y', 'z'].every((k) => lo[k] - 1 <= 0 && hi[k] + 1 >= 0);
+      const o = inside ? { x: 0, y: 0, z: 0 } : { x: lo.x - 1, y: lo.y - 1, z: lo.z - 1 };
+      const L = Math.max(1.8, Math.min(0.6 * size, 30));
+      for (const [k, color] of [['x', '#d1242f'], ['y', '#1a7f37'], ['z', '#1d4ed8']]) {
+        const end = { ...o, [k]: o[k] + L };
+        this.axisShapes.push(this.v.addArrow({ start: o, end, radius: Math.max(0.04, L * 0.012), radiusRatio: 2.6, mid: 0.9, color }));
+        this.axisEnds.push({ name: k, color, at: { ...o, [k]: o[k] + L * 1.08 } });
+      }
+    }
+
+    /** Derinlik sisi ve önden kesme: yapının bakış yönündeki kalınlığına göre. */
+    applyDepth() {
+      const v = this.v;
+      const { fog, clip } = this.state;
+      if (!(fog > 0 || clip > 0) || !this.atoms.length) {
+        if (this.depthOn) { this.depthOn = false; if (this.slab0) v.setSlab(this.slab0.near, this.slab0.far); v.enableFog(true); v.render(); }
+        return;
+      }
+      this.depthOn = true;
+      const w = v.getView(); // ilk üç sayı: − sahne merkezi
+      let r2 = 0;
+      for (const a of this.atoms) r2 = Math.max(r2, (a.x + w[0]) ** 2 + (a.y + w[1]) ** 2 + (a.z + w[2]) ** 2);
+      const r = Math.sqrt(r2) + 1.8;
+      v.setSlab(-r + (2 * r * Math.min(clip, 98)) / 100, r);
+      const f = Math.min(fog, 100) / 100;
+      // f = 1: en öndeki atomdan başlar, en arkadaki zemine tümüyle karışır
+      v.enableFog(f > 0 ? { fogStart: 0.55 * (1 - f), fogEnd: 1 + 1.6 * (1 - f) } : { fogStart: 1, fogEnd: 2 });
+      v.render();
+    }
+
+    /** a'dan b'ye doğru bakar (a önde); up: ekranda yukarı gösterilecek yön. */
+    lookAlong(a, b, up) {
+      const len = Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z);
+      if (!(len > 1e-6)) return;
+      const back = [(a.x - b.x) / len, (a.y - b.y) / len, (a.z - b.z) / len]; // ekrandan izleyiciye
+      const right = [up[1] * back[2] - up[2] * back[1], up[2] * back[0] - up[0] * back[2], up[0] * back[1] - up[1] * back[0]];
+      const q = quaternion([right, up, back]);
+      const w = this.v.getView();
+      this.v.setView([-(a.x + b.x) / 2, -(a.y + b.y) / 2, -(a.z + b.z) / 2, w[3], ...q]);
+      this.v.render();
+    }
+
+    /** Atomların sayfa koordinatları; gizli atomlar ve kesilen bölümdekiler null. */
+    screenPoints() {
+      const pts = this.v.modelToScreen(this.atoms.map((a) => ({ x: a.x, y: a.y, z: a.z })));
+      return this.atoms.map((a, i) => (this.isVisible(a) ? pts[i] : null));
     }
 
     /* ----- Kamera ve dışa aktarma ----- */
@@ -1085,6 +1171,21 @@
         v.render();
       }
     }
+  }
+
+  /** Satırları ekran eksenleri olan dönme matrisinden kuaterniyon [x, y, z, w]. */
+  function quaternion(m) {
+    const t = m[0][0] + m[1][1] + m[2][2];
+    if (t > 0) { const s = 2 * Math.sqrt(t + 1); return [(m[2][1] - m[1][2]) / s, (m[0][2] - m[2][0]) / s, (m[1][0] - m[0][1]) / s, s / 4]; }
+    const i = m[0][0] > m[1][1] && m[0][0] > m[2][2] ? 0 : m[1][1] > m[2][2] ? 1 : 2;
+    const j = (i + 1) % 3;
+    const k = (i + 2) % 3;
+    const s = 2 * Math.sqrt(1 + m[i][i] - m[j][j] - m[k][k]);
+    const q = [0, 0, 0, (m[k][j] - m[j][k]) / s];
+    q[i] = s / 4;
+    q[j] = (m[j][i] + m[i][j]) / s;
+    q[k] = (m[k][i] + m[i][k]) / s;
+    return q;
   }
 
   function fmt(x, d) {

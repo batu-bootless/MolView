@@ -413,7 +413,8 @@
     const ov = h('input', { type: 'checkbox', checked: cs.over, 'data-conf': 'overlay', disabled: !ready });
     ov.addEventListener('change', () => { cs.over = ov.checked; applyOverlay(); env.rerender(); });
     const lbl = (t, x) => h('label', { class: 'calc-pl-opt' }, h('span', { text: t }), x);
-    box.append(h('div', { class: 'calc-vib-ctl' }, lbl('Sıcaklık (K)', tIn), lbl('Ağırlık', bSel), h('label', { class: 'calc-check' }, ov, h('span', { text: 'Seçilenleri çakıştır' }))));
+    box.append(h('div', { class: 'calc-vib-ctl' }, lbl('Sıcaklık (K)', tIn), lbl('Ağırlık', bSel), h('label', { class: 'calc-check' }, ov, h('span', { text: 'Seçilenleri çakıştır' })),
+      env.onAction ? h('button', { type: 'button', class: 'btn ghost small', text: 'Yan yana göster…', title: 'Konformerleri ayrı bölmelerde, birlikte dönen görünümlerle karşılaştır', disabled: !ready || c.list.length < 2, onclick: () => env.onAction('sideBySide', { group: 'Konformerler', items: frames.map((f, i) => ({ label: `Konformer ${i + 1}`, sub: `ΔE ${fmt(c.list[i].dE_kcal * kj, 2)} ${unit} · ${fmt(100 * W.w[i], 1)} %`, atoms: f.atoms })), on: cs.over && cs.shown.size > 1 ? [...cs.shown].sort((a, b) => a - b).slice(0, 6) : null }) }) : null));
     if (cs.basis === 'G' && W.basis === 'E') box.append(h('p', { class: 'calc-note', text: `Serbest enerjiler ${fmt(c.temperature, 2)} K için hesaplandı; bu sıcaklıkta ağırlıklar elektronik enerjiden alındı.` }));
 
     /* Tablo */

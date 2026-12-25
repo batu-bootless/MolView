@@ -1773,6 +1773,8 @@
           const title = `${rec.state.title || rec.state.formula || 'Hesap'} (${extra.title})`;
           await ctx.showStructure(title, R().toXYZ(extra.atoms, title), { charge: rec.job && rec.job.molecule ? rec.job.molecule.charge : 0 });
           toast('Yapı ana sahneye yüklendi.', 'info');
+        } else if (kind === 'sideBySide') {
+          await openSideBySide(rec, extra);
         } else if (kind === 'diagram') {
           await openDiagram(rec);
         } else if (kind === 'specMix') {
@@ -2745,6 +2747,28 @@
       });
     }
 
+    /** Bitmiş hesapların son yapıları (js/multi-view.js); veri, yapı seçilince okunur. */
+    function jobStructures() {
+      const list = [...rows.values()].filter((r) => r.status === 'done').sort((a, b) => String(b.finishedAt || '').localeCompare(String(a.finishedAt || '')));
+      const known = new Set(list.map((r) => r.id));
+      for (const p of projectRecs) if (!known.has(p.id) && p.status === 'done') list.push({ ...recordToRec(p).state });
+      return list.slice(0, 200).map((s) => ({
+        id: `job:${s.id}`, group: 'Hesaplar', label: s.title || s.formula || s.id, sub: [R().JOB_LABEL[s.jobType] || s.jobType, s.label].filter(Boolean).join(' · '),
+        load: async () => {
+          const p = projectRecs.find((x) => x.id === s.id);
+          const rec = (await recordOf(s.id)) || (p ? recordToRec(p) : null);
+          const atoms = (rec && (R().finalAtoms(rec) || (rec.job && rec.job.molecule && rec.job.molecule.atoms))) || null;
+          if (!atoms) throw new Error('Bu hesabın yapısı okunamadı.');
+          return { data: R().toXYZ(atoms, s.title || ''), format: 'xyz' };
+        },
+      }));
+    }
+    /** Konformerler (ya da verilen yapılar) yan yana: extra = { items: [{ label, sub, atoms }], on? } */
+    function openSideBySide(rec, extra) {
+      const items = extra.items.map((x, i) => ({ id: `part:${i}`, group: extra.group || 'Yapılar', label: x.label, sub: x.sub, entry: { data: R().toXYZ(x.atoms, x.label), format: 'xyz' } }));
+      return M3D.MultiView.open({ mount: els.pane || doc.body, items, on: (extra.on || items.slice(0, 4).map((_x, i) => i)).map((i) => `part:${i}`), jobs: async () => jobStructures(), save, toast });
+    }
+
     async function openDiagram(rec0) {
       const cands = [...rows.values()].filter((r) => r.status === 'done')
         .sort((a, b) => String(a.finishedAt || '').localeCompare(String(b.finishedAt || '')));
@@ -3192,6 +3216,7 @@
       setMolecule: (m, o) => { setMolecule(m, o || {}); return { natoms: mol.atoms.length, charge: mol.charge, mult: mol.mult }; },
       openReaction: (rec) => openReaction(rec || results.current()),
       openDiagram: (rec) => openDiagram(rec || results.current()),
+      structures: jobStructures,
       openSpecMix: (kind, rec) => openSpecMix(rec || results.current(), kind),
       importFile: (file) => importFile(file),
       refreshStatus: () => refreshStatus(),
