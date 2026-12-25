@@ -65,10 +65,10 @@ jobs:
           # cpu: paketlerin isteyebileceği en yüksek işlemci düzeyi. Verilmezse kurucu, derleme makinesinin işlemcisine
           # göre seçer; AVX-512'li makinede kurulan paket öbür bilgisayarlarda "Illegal instruction" ile çöker.
           every = [
-              {'plat': 'linux-x64', 'os': 'ubuntu-latest', 'conda': 'linux-64', 'cpu': 'x86_64_v3'},
+              {'plat': 'linux-x64', 'os': 'ubuntu-latest', 'conda': 'linux-64', 'cpu': 'x86_64'},
               {'plat': 'win-x64', 'os': 'windows-latest', 'conda': 'win-64', 'cpu': 'x86_64'},
               {'plat': 'mac-arm64', 'os': 'macos-latest', 'conda': 'osx-arm64', 'cpu': ''},
-              {'plat': 'mac-x64', 'os': 'macos-15-intel', 'conda': 'osx-64', 'cpu': 'x86_64_v3'},
+              {'plat': 'mac-x64', 'os': 'macos-15-intel', 'conda': 'osx-64', 'cpu': 'x86_64'},
           ]
           plat, rev = os.environ['PLAT'], os.environ['REV']
           if rev and (plat == 'hepsi' or not re.fullmatch(r'r[0-9]+', rev)):

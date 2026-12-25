@@ -33,6 +33,14 @@ class PackTools(unittest.TestCase):
         with self.assertRaises(SystemExit):
             self.run_check(v4, "haswell")
 
+    def test_dependency_forms(self):
+        """conda-forge düzeyi birkaç biçimde yazar; okunamayan koşul geçmiş sayılmaz."""
+        for dep, n in (("_x86_64-microarch-level >=3", 3), ("_x86_64-microarch-level 4.*", 4), ("x86_64-microarch-level 4.* 2_x86_64_v4", 4),
+                       ("_x86_64-microarch-level >=1,<3", 1), ("_x86_64-microarch-level >2", 3), ("_x86_64-microarch-level", 99),
+                       ("_x86_64-microarch-level bilinmeyen", 99), ("numpy >=2", None), ("_x86_64-microarch-level-ek 4", None)):
+            self.assertEqual(check_cpu_level.required(dep), n, dep)
+        self.assertEqual(self.run_check(["_x86_64-microarch-level 4.*"], "x86_64_v3"), 1)
+
     def test_missing_env_is_an_error(self):
         with tempfile.TemporaryDirectory() as env, self.assertRaises(SystemExit):
             check_cpu_level.main(["x", env, "x86_64"])

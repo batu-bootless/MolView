@@ -17,6 +17,22 @@ def level(name):
     return int(m.group(1) or 1)
 
 
+def required(dep):
+    """Bağımlılığın istediği düzey: ">=3" → 3, "4.*" → 4, ">=1,<3" → 1; başka bağımlılıkta None. Okunamayan koşul
+    gözden kaçmasın diye en yüksek düzeyin üstü sayılır."""
+    m = re.match(r"_?x86_64-microarch-level(?![\w-])\s*(\S*)", dep)
+    if not m:
+        return None
+    low = [0]
+    for part in m.group(1).split(","):
+        n = re.fullmatch(r"(>=|>|==?|~=)?(\d+)(?:\.\d+|\.?\*)*", part)
+        if n:
+            low.append(int(n.group(2)) + (n.group(1) == ">"))
+        elif not re.fullmatch(r"(<=?|!=)[\d.*]+", part):
+            return 99
+    return max(low) or 99
+
+
 def demands(env):
     """[(paket dosyası, istediği düzey)]"""
     out = []
@@ -24,9 +40,9 @@ def demands(env):
         with open(f, encoding="utf-8") as fh:
             d = json.load(fh)
         for dep in d.get("depends", []):
-            m = re.match(r"_x86_64-microarch-level\s*>=\s*(\d+)", dep)
-            if m:
-                out.append((d.get("fn") or d["name"], int(m.group(1))))
+            n = required(dep)
+            if n is not None:
+                out.append((d.get("fn") or d["name"], n))
     return out
 
 
