@@ -297,7 +297,7 @@
       if (!pts.length) return null;
       return {
         kind: 'md', done: false, total: pts[pts.length - 1].total,
-        t_fs: pts.map((e) => e.t_fs), T_K: pts.map((e) => e.T), Epot_Eh: pts.map((e) => e.Epot), Ekin_Eh: pts.map((e) => e.Ekin), Etot_Eh: pts.map((e) => e.Etot), rmsd_ang: pts.map((e) => e.rmsd),
+        t_fs: pts.map((e) => e.t_fs), T_K: pts.map((e) => e.T), Epot_Eh: pts.map((e) => e.Epot), Ekin_Eh: pts.map((e) => e.Ekin), Etot_Eh: pts.map((e) => e.Etot), rmsd_ang: pts.map((e) => e.rmsd), L_hbar: pts.every((e) => Number.isFinite(e.L)) ? pts.map((e) => e.L) : null,
         frames: pts.map((e) => withSym(sym, e.xyz)),
       };
     }
@@ -706,6 +706,13 @@
       } catch { return null; }
     }
 
+    /** Uzaklık, açı ve öteki büyüklüklerin yol boyunca grafiği. */
+    const track = (o) => {
+      if (!M3D.CalcTrack) return;
+      const list = symbolsOf(env.rec);
+      M3D.CalcTrack.card(box, env, { symbols: list, frames: async () => (P.done ? frames(P.trajectory) : P.frames || (P.live || []).map((p) => p.atoms)), sel: () => (Number.isInteger(env.st.sel) ? env.st.sel : null), ...o });
+    };
+
     if (P.kind === 'scan') renderScan();
     else if (P.kind === 'irc') renderIrc();
     else if (P.kind === 'neb') renderNeb();
@@ -751,7 +758,7 @@
         env.addPlot(plot);
         box.append(exportRow(() => plot, 'tarama'));
       } else {
-        box.append(heatmap(P, show, env, uLab, conv, dig));
+        box.append(scanMap(show));
       }
       const mi = P.min;
       const ma = P.max;
@@ -777,8 +784,48 @@
           const k = idxOf(env.st.sel[0], env.st.sel[1]);
           if (fr && fr[k]) env.onAction('startTS', { atoms: fr[k], title: `tarama noktası ${k + 1}` });
         } }) : null));
+      if (!k2) {
+        track({ x: ax[0].values, xLabel: `${KIND_LABEL[ax[0].type]} (${UNIT[ax[0].type]})`, base: 'tarama', sel: () => (env.st.sel ? env.st.sel[0] : null), onPick: (i) => show(i, 0) });
+      } else track({ x: P.order.map((_, k) => k + 1), xLabel: 'Nokta', integerX: true, base: 'tarama', sel: () => (env.st.sel ? idxOf(env.st.sel[0], env.st.sel[1]) : null), onPick: (i) => show(P.order[i][0], P.order[i][1]) });
       // Engelli dönücü (1B dihedral)
       if (!k2 && ax[0].type === 'dihedral') box.append(rotorSection());
+    }
+
+    /** 2B tarama: ısı haritası ya da döndürülen 3B yüzey. */
+    function scanMap(show) {
+      const st = (env.st.scan3d = env.st.scan3d || { on: false, style: 'both', points: true, invertZ: false, view: null });
+      const wrap = h('div', { class: 'calc-scan-map' });
+      const body = h('div');
+      const seg = h('div', { class: 'calc-seg', role: 'group', 'aria-label': 'Tarama görünümü' }, [[false, 'Isı haritası'], [true, '3B yüzey']].map(([v, t]) => h('button', {
+        type: 'button', class: 'btn ghost small', 'aria-pressed': String(st.on === v), 'data-scan-view': v ? '3d' : 'map', text: t, onclick: () => { st.on = v; paint(); },
+      })));
+      let plot = null;
+      function paint() {
+        for (const b of seg.children) b.setAttribute('aria-pressed', String((b.dataset.scanView === '3d') === st.on));
+        if (plot) { plot.destroy(); plot = null; }
+        body.textContent = '';
+        if (!st.on) { body.append(heatmap(P, show, env, uLab, conv, dig)); return; }
+        const holder = h('div', { class: 'calc-plot calc-surf3d' });
+        const name = (a) => `${KIND_LABEL[a.type]} ${a.atoms.map((i) => i + 1).join('–')} (${UNIT[a.type]})`;
+        const style = h('select', { 'aria-label': 'Yüzey biçimi', 'data-scan-opt': 'style', onchange: () => { st.style = style.value; plot.update({ style: st.style }); } },
+          [['both', 'Dolgu ve ağ'], ['fill', 'Dolgu'], ['wire', 'Tel ağ'], ['bars', 'Çubuk']].map(([v, t]) => h('option', { value: v, text: t, selected: st.style === v })));
+        const chk = (k, t) => h('label', { class: 'calc-check' }, h('input', { type: 'checkbox', checked: st[k], 'data-scan-opt': k, onchange: (e) => { st[k] = e.target.checked; plot.update({ [k]: st[k] }); } }), h('span', { text: t }));
+        const act = (t, fn) => h('button', { type: 'button', class: 'btn ghost small', text: t, onclick: fn });
+        body.append(h('div', { class: 'calc-vib-ctl' }, style, chk('points', 'Noktalar'), chk('invertZ', 'Enerji ekseni ters'),
+          act('Üstten', () => plot.view({ az: 0, el: 89 })), act('Yandan', () => plot.view({ az: 0, el: 4 })), act('İlk görünüm', () => plot.view({ az: -52, el: 28, zoom: 1 }))), holder,
+        h('p', { class: 'calc-note muted', text: 'Sürükleyince döner, tekerlekle yakınlaşır; bir düğüme tıklayınca o noktanın geometrisi gösterilir.' }),
+        h('div', { class: 'calc-export' }, h('span', { class: 'muted', text: 'Yüzeyi kaydet:' }),
+          act('PNG', () => env.saveOutput && env.saveOutput(plot.toPNG(2), 'tarama-yuzey.png', 'dataurl')), act('SVG', () => env.saveOutput && env.saveOutput(plot.toSVG(), 'tarama-yuzey.svg', 'text')), act('CSV', () => env.saveOutput && env.saveOutput(plot.toCSV(), 'tarama-yuzey.csv', 'text'))));
+        plot = M3D.SurfacePlot.create(holder, {
+          x: P.axes[0].values, y: P.axes[1].values, z: P.rel_kcal.map((r) => r.map(conv)), xLabel: name(P.axes[0]), yLabel: name(P.axes[1]), zLabel: `ΔE (${uLab})`,
+          style: st.style, points: st.points, invertZ: st.invertZ, view: st.view || undefined, zFormat: (v) => fmt(v, dig), selected: env.st.sel || P.min, ariaLabel: 'Tarama enerji yüzeyi',
+          onPick: (i, j) => show(i, j), onView: (v) => { st.view = v; },
+        });
+        env.addPlot(plot);
+      }
+      wrap.append(seg, body);
+      paint();
+      return wrap;
     }
 
     function rotorSection() {
@@ -864,6 +911,9 @@
         endAtoms('last') ? h('button', { type: 'button', class: 'btn ghost', text: 'Ürün ucunu sahneye al', onclick: () => env.onAction('sceneAtoms', { atoms: endAtoms('last'), title: 'tepkime yolu sonu' }) }) : null,
         endAtoms('first') ? h('button', { type: 'button', class: 'btn ghost', text: 'Uçları iyileştir + frekans', title: 'İki uç için aynı yöntemle İyileştirme + frekans işi açar (termokimya ve enerji diyagramı için)', onclick: () => env.onAction('endsFreq', { ends: [endAtoms('first'), endAtoms('last')].filter(Boolean) }) }) : null,
         h('button', { type: 'button', class: 'btn ghost', text: 'Enerji diyagramı', onclick: () => env.onAction('diagram', {}) })));
+      track({ x: P.s_amu_bohr, xLabel: 'Tepkime koordinatı s (amu½·Bohr)', base: 'tepkime-yolu', onPick: (i) => plot.pick(0, i),
+        extra: [{ key: 'force', label: 'Tepkime kuvveti −dE/ds', unit: `${uLab}/(amu½·Bohr)`, y: M3D.CalcTrack ? M3D.CalcTrack.reactionForce(P.s_amu_bohr, P.rel_kcal.map(conv)) : null },
+          { key: 'grms', label: 'Gradyan (rms)', unit: 'Eₕ/Bohr', y: P.grms_au || null }] });
       if (Array.isArray(P.path_freqs) && P.path_freqs.length) {
         box.append(h('h4', { text: 'Yol boyunca yansıtılmış frekanslar' }));
         const nmax = Math.min(6, Math.max(...P.path_freqs.map((p) => p.freqs_cm.length)));
@@ -912,6 +962,7 @@
         h('button', { type: 'button', class: 'btn ghost', text: 'Bandı oynat', onclick: async () => { const fr = await frames(P.trajectory); if (fr) env.setFrames(fr.map((a, k) => ({ atoms: a, label: `Görüntü ${k + 1}/${fr.length} · ΔE ${fmt(conv(P.rel_kcal[k]), dig)} ${uLab}` })), P.highest); } }),
         h('button', { type: 'button', class: 'btn ghost', text: 'Geçiş durumundan tepkime yolu (IRC)', title: 'Son geometriden aynı yöntemle IRC işi başlatır', onclick: () => env.onAction('startIRC', {}) }),
         h('button', { type: 'button', class: 'btn ghost', text: 'Enerji diyagramı', onclick: () => env.onAction('diagram', {}) })));
+      track({ x: P.s_ang, xLabel: 'Yol uzunluğu (Å)', base: 'bant', onPick: (i) => plot.pick(0, i) });
       if (imag && imag.length !== 1) box.append(h('p', { class: 'calc-msg warn', text: `İnceltilmiş yapıda ${imag.length} sanal frekans var; geçiş durumu için tam olarak bir olmalı.` }));
     }
 
@@ -940,6 +991,8 @@
         env.addPlot(p);
         if (n === 1) box.append(exportRow(() => p, 'dinamik-enerji'));
       });
+      track({ x: t, xLabel: 'Zaman (fs)', base: 'dinamik', onPick: async (i) => { const fr = P.done ? await frames(P.trajectory) : P.frames; if (fr && fr[i]) env.onFrame(fr[i], `t = ${fmt(t[i], 1)} fs · T ${fmt(P.T_K[i], 0)} K`); },
+        extra: [{ key: 'L', label: 'Toplam açısal momentum', unit: 'ħ', y: P.L_hbar || null }] });
       if (P.done) {
         box.append(kv([
           ['Ortalama sıcaklık (ikinci yarı)', `${fmt(P.mean_T, 1)} ± ${fmt(P.std_T, 1)} K`],
@@ -968,16 +1021,7 @@
     const vals = P.rel_kcal.flat().filter((v) => v != null);
     const vmax = Math.max(...vals) || 1;
     const pad = { l: 70, r: 70, t: 10, b: 46 };
-    const color = (f) => {
-      // koyu mavi → camgöbeği → sarı → kırmızı
-      const stops = [[0, [30, 58, 138]], [0.35, [8, 145, 178]], [0.7, [250, 204, 21]], [1, [185, 28, 28]]];
-      let k = 0;
-      while (k < stops.length - 2 && f > stops[k + 1][0]) k++;
-      const [a, ca] = stops[k];
-      const [b, cb] = stops[k + 1];
-      const t = Math.max(0, Math.min(1, (f - a) / (b - a)));
-      return `rgb(${ca.map((c, i) => Math.round(c + (cb[i] - c) * t)).join(',')})`;
-    };
+    const color = (f) => M3D.SurfacePlot.sequential(f);
     function paint() {
       const g = cv.getContext && cv.getContext('2d');
       if (!g) return;

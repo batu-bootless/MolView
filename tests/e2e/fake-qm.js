@@ -563,7 +563,7 @@ async function fakePath(step, atoms, base) {
   }
   if (step.type === 'md') {
     const nfr = 21;
-    const rec = { t_fs: [], T_K: [], Epot_Eh: [], Ekin_Eh: [], Etot_Eh: [], rmsd_ang: [] };
+    const rec = { t_fs: [], T_K: [], Epot_Eh: [], Ekin_Eh: [], Etot_Eh: [], rmsd_ang: [], L_hbar: [] };
     const frames = [];
     const T0 = o.temperature || 298.15;
     const dt = o.timestep_fs || 0.5;
@@ -574,9 +574,9 @@ async function fakePath(step, atoms, base) {
       const ek = 0.0014 * (T / 300);
       const ep = base + 0.001 * Math.cos(k);
       const f = shift(0.02 * Math.sin(k));
-      Object.entries({ t_fs: t, T_K: T, Epot_Eh: ep, Ekin_Eh: ek, Etot_Eh: ep + ek, rmsd_ang: 0.02 * Math.abs(Math.sin(k)) }).forEach(([key, v]) => rec[key].push(v));
+      Object.entries({ t_fs: t, T_K: T, Epot_Eh: ep, Ekin_Eh: ek, Etot_Eh: ep + ek, rmsd_ang: 0.02 * Math.abs(Math.sin(k)), L_hbar: 12 + Math.sin(k) }).forEach(([key, v]) => rec[key].push(v));
       frames.push(f);
-      emit('md', { step: Math.round(t / dt), total: Math.round(time / dt), t_fs: t, T, Epot: ep, Ekin: ek, Etot: ep + ek, rmsd: rec.rmsd_ang[k], xyz: f });
+      emit('md', { step: Math.round(t / dt), total: Math.round(time / dt), t_fs: t, T, Epot: ep, Ekin: ek, Etot: ep + ek, rmsd: rec.rmsd_ang[k], L: rec.L_hbar[k], xyz: f });
       await sleep(DELAY / 6);
     }
     writeFrames('md.xyz', frames, sym, rec.t_fs.map((t) => `t=${t} fs`));

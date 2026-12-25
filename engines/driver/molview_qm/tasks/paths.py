@@ -262,7 +262,7 @@ def reaction_path(ctx, step, mol):
                                                          'tepkime yolu bir geçiş durumundan (tam bir sanal frekans) başlamalı'})
             progress.emit('warn', **warnings[-1])
         out = {}
-        evals = {'n': 0}
+        evals = {'n': 0, 'g': []}
 
         class _Count:
             """İyileştiricinin her enerji hesabında 'irc' olayı (enerji, geometri)."""
@@ -272,6 +272,8 @@ def reaction_path(ctx, step, mol):
             def energy_gradient(self, x, need_grad=True):
                 e, g = self.inner.energy_gradient(x, need_grad)
                 evals['n'] += 1
+                if g is not None:
+                    evals['g'].append((np.asarray(x, float).ravel().copy(), float(np.sqrt(np.mean(np.asarray(g) ** 2)))))
                 progress.emit('irc', point=evals['n'], total=2 * maxpoints if direction == 'both' else maxpoints,
                               E=float(e), dE_kcal=float((e - e_ts) * HARTREE_KCAL), xyz=np.round(np.asarray(x), 6).tolist())
                 return e, g
@@ -293,6 +295,11 @@ def reaction_path(ctx, step, mol):
         for a, b in zip(path[:-1], path[1:]):
             s.append(s[-1] + float(np.linalg.norm((np.asarray(b) - np.asarray(a)).ravel() / 0.529177210903 * m)))
         s = np.asarray(s) - s[its]
+        grms = []                                   # yol noktasının hesaplandığı geometri bulunabildiyse gradyanı
+        for q in path:
+            d = [(float(np.abs(x - np.asarray(q).ravel()).max()), g) for x, g in evals['g']]
+            near = min(d) if d else (1.0, None)
+            grms.append(near[1] if near[0] < 1e-4 else None)
         ends = {'first': path[0], 'last': path[-1]}
         end_res = {}
         if optimize_ends:
@@ -325,7 +332,7 @@ def reaction_path(ctx, step, mol):
                 'direction': direction, 'points': len(path), 'ts_index': its,
                 's_amu_bohr': np.round(s, 6).tolist(), 'energies_Eh': pe,
                 'rel_kcal': [(e - pe[its]) * HARTREE_KCAL for e in pe],
-                'trajectory': 'irc.xyz', 'ends': end_res,
+                'trajectory': 'irc.xyz', 'ends': end_res, 'grms_au': grms,
                 'barrier_forward_kcal': (pe[its] - e_first) * HARTREE_KCAL,
                 'barrier_reverse_kcal': (pe[its] - e_last) * HARTREE_KCAL,
                 'reaction_kcal': (e_last - e_first) * HARTREE_KCAL,

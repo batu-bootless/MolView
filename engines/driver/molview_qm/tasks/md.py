@@ -28,6 +28,8 @@ from .common import collect, prepare
 ACC = HARTREE_J / BOHR_M / AMU_KG * 1e-20
 # Ekin [Eh] = ½ m [amu] v² [(Å/fs)²] · KIN
 KIN = AMU_KG * 1e10 / HARTREE_J
+# Açısal momentum: amu·Å²/fs → ħ
+AMU_A2_FS = AMU_KG * 1e-5 / 1.054571817e-34
 MAX_STEPS = 200000
 MTS_FS = 2.0            # istenen yöntemin kuvveti en çok bu aralıkla hesaplanır
 MINIMAL = {'sto-3g', 'sto-6g', 'minao', '3-21g'}     # bağları GFN2'ninkinden çok sert: fark kuvveti yavaş değildir
@@ -123,7 +125,7 @@ def dynamics(ctx, step, mol):
     else:
         v = np.zeros((n, 3))
     traj = open(ctx.path('md.xyz'), 'w', encoding='utf-8')
-    rec = {'t_fs': [], 'T_K': [], 'Epot_Eh': [], 'Ekin_Eh': [], 'Etot_Eh': [], 'rmsd_ang': []}
+    rec = {'t_fs': [], 'T_K': [], 'Epot_Eh': [], 'Ekin_Eh': [], 'Etot_Eh': [], 'rmsd_ang': [], 'L_hbar': []}
     try:
         e, g = eng.energy_gradient(x, need_grad=True)
         acc = lambda grad: -np.asarray(grad, dtype=float) / m[:, None] * ACC
@@ -138,11 +140,12 @@ def dynamics(ctx, step, mol):
             t = k * dt
             temp = 2 * ek / (ndof * KB_HARTREE)
             _, r = C.kabsch(x0, x)
-            for key, val in (('t_fs', t), ('T_K', temp), ('Epot_Eh', float(e)), ('Ekin_Eh', ek), ('Etot_Eh', float(e) + ek), ('rmsd_ang', r)):
+            ang = float(np.linalg.norm(np.cross(x - (m[:, None] * x).sum(0) / m.sum(), m[:, None] * v).sum(0))) * AMU_A2_FS
+            for key, val in (('t_fs', t), ('T_K', temp), ('Epot_Eh', float(e)), ('Ekin_Eh', ek), ('Etot_Eh', float(e) + ek), ('rmsd_ang', r), ('L_hbar', ang)):
                 rec[key].append(val)
             traj.write(mol.with_coords(x.tolist()).xyz(f't={t:.2f} fs E={e:.10f} T={temp:.2f}'))
             progress.emit('md', step=k, total=nsteps, t_fs=t, T=temp, Epot=float(e), Ekin=ek, Etot=float(e) + ek,
-                          rmsd=r, xyz=np.round(x, 6).tolist())
+                          rmsd=r, L=ang, xyz=np.round(x, 6).tolist())
         record(0)
         for k in range(inner, nsteps + 1, inner):
             if low:

@@ -214,12 +214,14 @@
 
     // Tepkime yolları ve dinamik: kısıtlar, tarama, geçiş durumu, bant, IRC, MD alanları
     let picked = []; // 3B görüntüde seçilen atomlar (0'dan), en çok 4
+    // Kurulum yalnız kendi molekülünün atomlarını alır (açık hesap başka bir molekül olabilir)
+    const setupPicks = () => (mol && drawnAtoms && drawnAtoms.length === mol.atoms.length ? picked.slice() : []);
     const pathsUI = PA().buildSetup({
       h, opt,
       model: () => model,
       changed: () => changed(),
       mol: () => mol,
-      selection: () => picked.slice(),
+      selection: () => setupPicks(),
       toast: (m, k) => toast(m, k),
       candidates: () => [...rows.values()].filter((r) => r.status === 'done')
         .sort((a, b) => String(b.finishedAt || '').localeCompare(String(a.finishedAt || '')))
@@ -241,12 +243,12 @@
     const confUI = CF().buildSetup({ h, opt, model: () => model, mol: () => mol, changed: () => changed() });
     // Yüksek doğruluk: temel set araçları, donmuş çekirdek, X2C, aktif uzay, parçalar, bileşik enerji
     const corrUI = CR().buildSetup({
-      h, opt, model: () => model, mol: () => mol, changed: () => changed(), selection: () => picked.slice(), toast: (m, k) => toast(m, k),
+      h, opt, model: () => model, mol: () => mol, changed: () => changed(), selection: () => setupPicks(), toast: (m, k) => toast(m, k),
       modal: (cls, title) => modalShell(cls, title),
     });
     // Katmanlı hesap (ONIOM) ve dış nokta yükler
     const layUI = LY().buildSetup({
-      h, opt, model: () => model, mol: () => mol, changed: () => changed(), selection: () => picked.slice(), toast: (m, k) => toast(m, k),
+      h, opt, model: () => model, mol: () => mol, changed: () => changed(), selection: () => setupPicks(), toast: (m, k) => toast(m, k),
       repaint: () => { if (v && drawnAtoms && !currentId) { v.setStyle({}, STYLE); scene.afterDraw(); paintPicks(); v.render(); } },
     });
 
@@ -1171,28 +1173,28 @@
     /* Atom seçimi (kısıt ve tarama koordinatları için): tıklanan atomlar sırayla, en çok 4 */
     let pickLabels = [];
     function togglePick(i) {
-      if (!Number.isInteger(i) || !drawnAtoms || !mol || drawnAtoms.length !== mol.atoms.length) return;
+      if (!Number.isInteger(i) || !drawnAtoms || i >= drawnAtoms.length) return;
       const k = picked.indexOf(i);
       if (k >= 0) picked.splice(k, 1);
       else { picked.push(i); if (picked.length > 4) picked.shift(); }
       paintPicks();
       v.render();
-      const sel = picked.map((j) => `${mol.atoms[j][0]}${j + 1}`).join(' – ');
+      const sel = picked.map((j) => `${drawnAtoms[j][0]}${j + 1}`).join(' – ');
       plCaption.textContent = picked.length ? `Seçili atomlar: ${sel}${picked.length > 1 ? ` · ${pickMeasure()}` : ''}` : '';
     }
     function pickMeasure() {
       const kind = ({ 2: 'distance', 3: 'angle', 4: 'dihedral' })[picked.length];
       if (!kind) return '';
-      const val = PA().measure(mol.atoms, kind, picked);
+      const val = PA().measure(drawnAtoms, kind, picked);
       return `${PA().KIND_LABEL[kind]} ${U().fmt(val, kind === 'distance' ? 3 : 1)} ${PA().UNIT[kind]}`;
     }
     function paintPicks() {
       if (!v) return;
       for (const l of pickLabels) v.removeLabel(l);
       pickLabels = [];
-      if (!drawnAtoms || !mol || drawnAtoms.length !== mol.atoms.length) return;
+      if (!drawnAtoms) return;
       // Kurulumdaki molekülde katmanlar: yüksek top–çubuk, orta çubuk, düşük tel
-      const lay = currentId ? null : LY().styles(model, mol);
+      const lay = currentId || !mol || drawnAtoms.length !== mol.atoms.length ? null : LY().styles(model, mol);
       if (lay) for (const g of lay) v.setStyle({ index: g.atoms }, g.style);
       picked = picked.filter((i) => i < drawnAtoms.length);
       picked.forEach((i, n) => {
@@ -1472,6 +1474,7 @@
 
     /* ---------- Sonuçlar ---------- */
     const results = R().create(els.results, {
+      selection: () => picked.slice(),
       // Tarayıcıda yalnız bellekteki (içe aktarılmış) kayıt gösterilirken dosya okunabilir
       get qm() { return qm || memRecs.has(currentId) ? qmx : null; },
       desktop: !!qm,
@@ -1508,6 +1511,14 @@
         };
         img.onerror = () => reject(new Error('Çizim görüntüye çevrilemedi'));
         img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+      });
+    }
+
+    if (M3D.Plot && M3D.Plot.host) {
+      Object.assign(M3D.Plot.host, {
+        save: (data, name, kind) => save(data, name, kind),
+        copy: async (text) => { try { await paneWin().navigator.clipboard.writeText(text); toast('Veriler kopyalandı.', 'ok'); } catch { toast('Kopyalanamadı.', 'error'); } },
+        scope: () => { const r = results && results.current(); return (r && r.state && r.state.id) || ''; },
       });
     }
 

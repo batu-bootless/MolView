@@ -677,6 +677,25 @@
           box.append(h('p', { class: 'calc-note muted', text: 'Grafikte bir noktaya tıklayın (ya da ←/→): o döngünün geometrisi görüntüleyicide gösterilir.' }));
         }
         box.append(exportRow(() => optPlot, 'iyilestirme'));
+        const pickCycle = (i) => { frame = i; optPlot.setHighlight(0, i); showFrame(opt, i); renderCriteria(crit, opt, i); };
+        if (opt.cycles.length > 1 && opt.cycles.some((c) => c.grms != null)) {
+          const gh = h('div', { class: 'calc-plot small calc-grad-plot' });
+          box.append(h('h4', { text: 'Gradyan' }), gh);
+          const col = (k) => opt.cycles.map((c) => (c[k] == null ? NaN : c[k]));
+          const gp = M3D.Plot.create(gh, {
+            xLabel: 'Döngü', yLabel: 'Gradyan (Eₕ/Bohr)', yLog: true, integerX: true, ariaLabel: 'İyileştirme boyunca gradyan (logaritmik)',
+            series: [{ name: 'rms', x: opt.x, y: col('grms') }, { name: 'en büyük', x: opt.x, y: col('gmax') }], onPick: (_s, i) => pickCycle(i),
+          });
+          extraPlots.push(gp);
+          box.append(exportRow(() => gp, 'iyilestirme-gradyan'));
+        }
+        if (opt.hasFrames && opt.cycles.length > 1 && M3D.CalcTrack) {
+          const id = rec.state.id;
+          if (!tabState.has(id)) tabState.set(id, {});
+          M3D.CalcTrack.card(box, { h, st: tabState.get(id), addPlot: (p) => { if (!extraPlots.includes(p)) extraPlots.push(p); }, saveOutput: ctx.saveOutput, selection: ctx.selection || null }, {
+            x: opt.x, xLabel: 'Döngü', integerX: true, base: 'iyilestirme', symbols: rec.job.molecule.atoms.map((a) => a[0]), frames: async () => opt.cycles.map((c) => c.atoms), onPick: pickCycle, sel: () => frame,
+          });
+        }
       }
       const scf = extractScf(rec.events);
       if (scf && (!opt || scf.iter.length > 1)) {
@@ -873,7 +892,7 @@
         onFrame: (atoms, label) => { if (ctx.onFrame) ctx.onFrame(atoms, label); },
         setFrames: (list, index) => { if (ctx.setFrames) ctx.setFrames(list, index); },
         addPlot: (p) => { if (!extraPlots.includes(p)) extraPlots.push(p); },
-        saveOutput: ctx.saveOutput, toast: ctx.toast || (() => {}),
+        saveOutput: ctx.saveOutput, toast: ctx.toast || (() => {}), selection: ctx.selection || null,
         onAction: (kind, extra) => ctx.onAction && ctx.onAction(kind, rec, extra),
         readFile: ctx.qm ? (name) => ctx.qm.readFile(id, name, { maxBytes: 400 * 1024 * 1024 }) : null,
         rerender: render,

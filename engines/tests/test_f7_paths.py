@@ -249,6 +249,9 @@ class DynamicsTests(unittest.TestCase):
         span = max(md['Etot_Eh']) - min(md['Etot_Eh'])
         self.assertLess(span, 2e-4)
         self.assertTrue(any(e.get('ev') == 'md' for e in ev))
+        # Serbest dinamikte toplam açısal momentum korunur
+        self.assertGreater(md['L_hbar'][0], 0)
+        self.assertLess(max(md['L_hbar']) - min(md['L_hbar']), 0.02 * md['L_hbar'][0] + 0.01)
         # Aynı tohum → aynı yörünge
         code2, _ev2, res2, _d2, err2 = run_job({'molecule': mol(WATER), 'steps': [
             {'type': 'md', 'level': GFN2, 'options': {'thermostat': 'none', 'time_fs': 50, 'timestep_fs': 0.5,

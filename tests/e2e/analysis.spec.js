@@ -1,0 +1,143 @@
+'use strict';
+/*
+ * Hesap ekranı › analiz araçları (uçtan uca), sahte motorla (tests/e2e/fake-qm.js): grafik menüsü ve özellikleri,
+ * yol boyunca özellik grafikleri, titreşim araçları, yüzey ve atom özellikleri, spektrum düzenleyici.
+ */
+const { describe, it, before, after } = require('node:test');
+const assert = require('node:assert/strict');
+const path = require('node:path');
+const { launch, waitForTitle, idle } = require('./harness');
+
+const FAKE = path.join(__dirname, 'fake-qm.js');
+const RES = '#calc-results';
+const tab = (win, key) => win.click(`${RES} [role=tab][data-tab="${key}"]`);
+const run = async (win, model, timeout = 90000) => {
+  await win.evaluate((m) => M3D.calcCtl.setModel(m), model);
+  const r = await win.evaluate(() => M3D.calcCtl.submit({ force: true }));
+  assert.ok(r && r.id, JSON.stringify(r));
+  await win.waitForFunction((id) => M3D.calcCtl.jobs().some((j) => j.id === id && (j.status === 'done' || j.status === 'error')), r.id, { timeout });
+  await win.evaluate((id) => M3D.calcCtl.open(id), r.id);
+  return r.id;
+};
+
+describe('Hesap ekranı: analiz araçları', { timeout: 300000 }, () => {
+  let ctx;
+  before(async () => {
+    ctx = await launch({ offline: true, env: { MOLVIEW_QM_FAKE_DRIVER: FAKE, MOLVIEW_QM_FAKE_DELAY: '15' } });
+    await waitForTitle(ctx.win, 'Kafein');
+    await idle(ctx.win);
+    await ctx.win.setViewportSize({ width: 1440, height: 900 });
+    await ctx.win.click('[data-view="calc"]');
+    await ctx.win.waitForFunction(() => document.querySelector('.stage').dataset.view === 'calc');
+  });
+  after(async () => ctx && ctx.app.close());
+
+  it('grafik: dikdörtgenle yakınlaştırma, kaydırma, geri alma, özellikler, eğri gizleme, veri kaydı', async () => {
+    const { win } = ctx;
+    await run(win, { method: 'gfn2', jobType: 'optfreq', charge: 0, mult: 1 });
+    await tab(win, 'vib');
+    const cv = win.locator(`${RES} .calc-spec-plot canvas`);
+    await cv.scrollIntoViewIfNeeded();
+    const zoom = () => win.evaluate(() => M3D.calcCtl.results().vibState().vib.zoom);
+    const b = await cv.boundingBox();
+    const drag = async (x0, y0, x1, y1) => { await win.mouse.move(b.x + x0, b.y + y0); await win.mouse.down(); await win.mouse.move(b.x + (x0 + x1) / 2, b.y + (y0 + y1) / 2); await win.mouse.move(b.x + x1, b.y + y1); await win.mouse.up(); };
+    await drag(120, 40, 260, 120);
+    const z1 = await zoom();
+    assert.ok(z1 && z1.hi > z1.lo && z1.yhi > z1.ylo, `x ve y aralığı (${JSON.stringify(z1)})`);
+    await win.keyboard.down('Shift');
+    await drag(150, 60, 200, 60);
+    await win.keyboard.up('Shift');
+    const z2 = await zoom();
+    assert.ok(Math.abs((z2.hi - z2.lo) - (z1.hi - z1.lo)) < 1e-6 && Math.abs(z2.lo - z1.lo) > 1, `kaydırma aralığı korur (${JSON.stringify(z2)})`);
+    const menu = async (key) => { await cv.click({ button: 'right', position: { x: 200, y: 60 } }); await win.locator('.plot-menu').waitFor(); if (key) await win.click(`.plot-menu [data-plot="${key}"]`); };
+    await menu('undo');
+    const z3 = await zoom();
+    assert.ok(Math.abs(z3.lo - z1.lo) < 1e-6 && Math.abs(z3.ylo - z1.ylo) < 1e-6, 'geri alma önceki pencereye döner');
+    await menu('full');
+    assert.equal(await zoom(), null);
+    await menu('props');
+    await win.fill('.plot-props [data-prop="title"]', 'Kafein IR');
+    await win.fill('.plot-props [data-prop="xMin"]', '500');
+    await win.locator('.plot-props [data-prop="xMin"]').dispatchEvent('change');
+    await win.selectOption('.plot-props [data-prop="grid"]', 'xy');
+    await win.click('.plot-props [data-prop-act="ok"]');
+    // Görünüm yeniden çizimden sonra da sürer (sekme değişimi)
+    await tab(win, 'thermo');
+    await tab(win, 'vib');
+    await cv.scrollIntoViewIfNeeded();
+    const got = await win.evaluate(async () => {
+      const out = {};
+      M3D.Plot.host.save = (data, name) => { out.name = name; out.data = data; };
+      const c = document.querySelector('#calc-results .calc-spec-plot canvas');
+      c.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 300, clientY: 300 }));
+      document.querySelector('.plot-menu [data-plot="svg"]').click();
+      return out;
+    });
+    assert.match(got.data, />Kafein IR</);
+    assert.equal(got.name, 'kafein-ir.svg');
+    const axis = await win.evaluate((svg) => [...svg.matchAll(/text-anchor="middle"[^>]*hanging"[^>]*>([\d,.]+)</g)].map((m) => Number(m[1].replace(',', '.'))), got.data);
+    assert.ok(Math.min(...axis) >= 500, `x ekseni 500'den başlar (${axis})`);
+    const csv = await win.evaluate(() => new Promise((resolve) => {
+      M3D.Plot.host.save = (data) => resolve(data);
+      const c = document.querySelector('#calc-results .calc-spec-plot canvas');
+      c.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 300, clientY: 300 }));
+      document.querySelector('.plot-menu [data-plot="data"]').click();
+      const set = (k, v) => { document.querySelector(`.plot-data [data-exp="${k}"]`).value = v; };
+      set('lo', '1000'); set('hi', '1100'); set('step', '10');
+      document.querySelector('.plot-data [data-exp-act="save"]').click();
+    }));
+    const col = csv.trim().split('\n').slice(1).map((r) => r.split(',')[0]).filter(Boolean).map(Number);
+    assert.deepEqual([col[0], col[1], col[10]], [1000, 1010, 1100]);
+  });
+
+  it('iyileştirme: gradyan grafiği; dinamik: uzaklık, dihedral ve açısal momentum grafikleri', async () => {
+    const { win } = ctx;
+    await tab(win, 'steps');
+    await win.locator(`${RES} .calc-grad-plot canvas`).waitFor({ timeout: 10000 });
+    const track = async (type, atoms) => {
+      await win.evaluate(() => { const d = document.querySelector('#calc-results details.calc-track'); d.open = true; });
+      await win.selectOption(`${RES} [data-track="type"]`, type);
+      if (atoms) await win.fill(`${RES} [data-track="atoms"]`, atoms);
+      await win.click(`${RES} [data-track="add"]`);
+    };
+    await track('distance', '1 2');
+    await win.locator(`${RES} [data-track-unit="Å"] canvas`).waitFor({ timeout: 10000 });
+    await run(win, { method: 'gfn2', jobType: 'md', charge: 0, mult: 1 });
+    await tab(win, 'path');
+    await win.locator(`${RES} details.calc-track`).waitFor({ timeout: 10000 });
+    await track('distance', '1 2');
+    await track('dihedral', '1 2 3 4');
+    await track('x:L');
+    await win.locator(`${RES} [data-track-unit="ħ"] canvas`).waitFor({ timeout: 10000 });
+    assert.equal(await win.locator(`${RES} .calc-track-chip`).count(), 3);
+    await track('dihedral', '1 2 3');
+    assert.match(await win.locator(`${RES} .calc-track .calc-note`).first().innerText(), /4 atom/);
+    // Sekme değişince eklenenler durur
+    await tab(win, 'summary');
+    await tab(win, 'path');
+    await win.locator(`${RES} [data-track-unit="°"] canvas`).waitFor({ timeout: 10000 });
+  });
+
+  it('2B tarama: 3B enerji yüzeyi döner, düğüm geometriyi açar, kaydedilir', async () => {
+    const { win } = ctx;
+    await run(win, { method: 'gfn2', jobType: 'scan', scanMode: 'rigid', scanCoords: [
+      { type: 'distance', atoms: [0, 1], start: 1.2, end: 2.0, points: 5 }, { type: 'angle', atoms: [0, 1, 2], start: 90, end: 130, points: 4 }] });
+    await tab(win, 'path');
+    await win.click(`${RES} [data-scan-view="3d"]`);
+    const cv = win.locator(`${RES} .calc-surf3d canvas`);
+    await cv.scrollIntoViewIfNeeded();
+    const b = await cv.boundingBox();
+    const px = () => win.evaluate(() => document.querySelector('#calc-results .calc-surf3d canvas').toDataURL().length);
+    const p0 = await px();
+    await win.mouse.move(b.x + 200, b.y + 150); await win.mouse.down(); await win.mouse.move(b.x + 260, b.y + 170, { steps: 3 }); await win.mouse.up();
+    assert.notEqual(await px(), p0, 'sürükleyince döndü');
+    for (const v of ['wire', 'bars', 'both']) await win.selectOption(`${RES} [data-scan-opt="style"]`, v);
+    // Bir düğüme rastlayana dek ızgara boyunca tıkla
+    let cap = '';
+    for (let y = 60; y < b.height - 60 && !/Å · .*°/.test(cap); y += 14) for (let x = 80; x < b.width - 120 && !/Å · .*°/.test(cap); x += 28) {
+      await win.mouse.click(b.x + x, b.y + y);
+      cap = await win.evaluate(() => (document.querySelector('.calc-pl-caption') || {}).textContent || '');
+    }
+    assert.match(cap, /Å · .*° · ΔE/);
+  });
+});
