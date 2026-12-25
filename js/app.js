@@ -790,6 +790,8 @@
       return;
     }
     if (!current || current.entry !== entry) return; // başka molekül açıldı
+    current.hazard = r || null;
+    if (current.descriptors) drawRadar();
     if (!r) {
       card.hidden = true;
       return;
@@ -869,6 +871,7 @@
     return p.SMILES || (entry.format === 'sdf' ? entry.data : null);
   }
 
+  let radarOpen = true; // kullanıcı kapatırsa sonraki moleküllerde de kapalı kalır
   async function fillDescriptors() {
     const box = $('#rd-props .rd-body');
     const input = chemInput();
@@ -905,8 +908,35 @@
       ${p.HBondDonorCount === undefined ? lipinski({ MolecularWeight: d.mw, XLogP: d.logP, HBondDonorCount: d.hbd, HBondAcceptorCount: d.hba }) : ''}
       ${!p.SMILES && d.smiles ? `<div class="block"><div class="block-label">SMILES <button type="button" class="link-btn" data-copy="${esc(d.smiles)}">Kopyala</button></div><code class="smiles">${esc(d.smiles)}</code></div>` : ''}
       ${!p.InChIKey && d.inchikey ? `<div class="block"><div class="block-label">InChIKey</div><code class="smiles">${esc(d.inchikey)}</code></div>` : ''}
+      <details class="desc radar-box" id="radar-box" ${radarOpen ? 'open' : ''}>
+        <summary>İlaç benzerliği</summary>
+        <div class="radar-body"></div>
+      </details>
       <div class="info-actions"><button type="button" class="btn ghost small" data-to-table title="Bu molekülün hesaplanan değerlerini Tablo ekranındaki “Kaydedilen veriler” sayfasına satır olarak ekler">Tabloya kaydet</button></div>
       <p class="note">Bu bilgisayarda hesaplandı; veritabanı değerlerinden (XLogP3 vb.) yöntem farkı kadar ayrılabilir.</p>`;
+    const rb = box.querySelector('#radar-box');
+    if (rb) rb.addEventListener('toggle', () => { radarOpen = rb.open; });
+    drawRadar();
+  }
+
+  /**
+   * Ağızdan alınan ilaçlarda sık görülen aralıkla karşılaştıran altı eksenli grafik.
+   * Çözünürlük (logS) tahmini zararlılık hesabından gelir; o henüz bitmediyse ekseni boş çizilir.
+   */
+  function drawRadar() {
+    const box = $('#radar-box .radar-body');
+    const d = current && current.descriptors;
+    if (!box || !d || !M3D.Radar) return;
+    const hz = (current && current.hazard) || null;
+    const list = M3D.Radar.axes({ logP: d.logP, mw: d.mw, tpsa: d.tpsa, logS: hz ? hz.logS : null, fsp3: d.fsp3, rotatable: d.rotatable });
+    const out = list.filter((a) => a.state === 'low' || a.state === 'high');
+    const tr = (s) => (M3D.I18N ? M3D.I18N.t(s) : s);
+    box.innerHTML = `${M3D.Radar.svg(list, { size: 270, title: tr('İlaç benzerliği radar grafiği'), t: tr, fmt: (v, k) => num(v, k) })}
+      <p class="note">${out.length
+        ? `${tr('Aralık dışında')}: ${out.map((a) => esc(tr(a.label).toLocaleLowerCase('tr'))).join(', ')}.`
+        : tr('Altı özelliğin hepsi, ağızdan alınan ilaçlarda sık görülen aralıkta.')}</p>
+      <p class="note">${tr('Yeşil bant, ağızdan alınan ilaçlarda sık görülen aralıktır (Daina, Michielin, Zoete 2017); kural değil, yol göstericidir.')}</p>
+      <div class="info-actions"><button type="button" class="btn ghost small" data-radar-svg>SVG</button><button type="button" class="btn ghost small" data-radar-png>PNG</button></div>`;
   }
 
   /** Bilgi panelindeki hesaplanan değerler (özellikler ve varsa hızlı kuantum sonucu) → tablo satırı. */
@@ -951,6 +981,14 @@
         return;
       }
       StructSearch.run('sub', input, { label: current.entry.meta.label || current.entry.meta.title });
+      return;
+    }
+    if (e.target.closest('[data-radar-svg]') || e.target.closest('[data-radar-png]')) {
+      const svg = $('#radar-box svg');
+      if (!svg) return;
+      const name = `${safeName()}-ilac-benzerligi`;
+      if (e.target.closest('[data-radar-svg]')) saveOutput({ name: `${name}.svg`, text: svg.outerHTML, filterName: 'SVG görüntüsü', ext: 'svg' });
+      else saveOutput({ name: `${name}.png`, dataUrl: await svgToPng({ svg: svg.outerHTML, width: svg.viewBox.baseVal.width, height: svg.viewBox.baseVal.height }, 3), filterName: 'PNG görüntüsü', ext: 'png' });
       return;
     }
     if (e.target.closest('[data-to-table]')) {

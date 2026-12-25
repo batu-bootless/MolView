@@ -5,6 +5,8 @@
  */
 const { describe, it, before, after } = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('fs');
+const os = require('os');
 const path = require('path');
 const { ROOT, launch, waitForTitle, idle, search } = require('./harness');
 
@@ -14,12 +16,14 @@ const total = async (win) => Number((await win.textContent('#ss-status')).match(
 
 describe('Kimya motoru', { timeout: 600000 }, () => {
   let ctx;
+  let tmpDir;
   before(async () => {
+    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'mv-chem-'));
     ctx = await launch({ offline: true });
     await waitForTitle(ctx.win, 'Kafein');
     await idle(ctx.win);
   });
-  after(async () => ctx && ctx.app.close());
+  after(async () => { if (ctx) await ctx.app.close(); fs.rmSync(tmpDir, { recursive: true, force: true }); });
 
   it('internet yokken kütüphanedeki bir molekülün SMILES\'ı adıyla açılır (kanonik eşleşme)', async () => {
     const { win } = ctx;
@@ -49,6 +53,25 @@ describe('Kimya motoru', { timeout: 600000 }, () => {
     assert.match(rd, /208,21/);
     assert.match(rd, /Halka\s*1/);
     assert.match(rd, /Lipinski/);
+  });
+
+  it('ilaç benzerliği radar grafiği: altı eksen, aralık dışı işaretlenir, SVG kaydedilir', async () => {
+    const { win } = ctx;
+    await win.waitForSelector('#radar-box svg [data-axis]', { timeout: 60000 });
+    await win.waitForFunction(() => !/—/.test(document.querySelector('#radar-box').innerText), null, { timeout: 60000 }); // çözünürlük tahmini gelince
+    const ax = await win.$$eval('#radar-box [data-axis]', (g) => g.map((x) => [x.dataset.axis, x.dataset.state, x.querySelector('title').textContent]));
+    assert.deepEqual(ax.map((a) => a[0]), ['logP', 'mw', 'tpsa', 'logS', 'fsp3', 'rotatable']);
+    assert.ok(ax.every((a) => ['in', 'low', 'high'].includes(a[1])), JSON.stringify(ax));
+    assert.match(ax[1][2], /Büyüklük \(MK\): 208 g\/mol · önerilen 150–500 · aralıkta/);
+    const note = await win.textContent('#radar-box .note');
+    assert.match(note, /Aralık dışında: düzlemsellik\.|^Altı özelliğin hepsi/);
+    const file = path.join(tmpDir, 'radar.svg');
+    await ctx.app.evaluate(({ dialog }, f) => { dialog.showSaveDialog = async () => ({ canceled: false, filePath: f }); }, file);
+    await win.click('#radar-box [data-radar-svg]');
+    for (let i = 0; i < 100 && !fs.existsSync(file); i++) await new Promise((r) => setTimeout(r, 100));
+    const svg = fs.readFileSync(file, 'utf8');
+    assert.match(svg, /^<svg xmlns/);
+    assert.equal((svg.match(/data-axis=/g) || []).length, 6);
   });
 
   it('yerelde üretilen yapının 2B formülü RDKit çizimiyle (izdüşüm değil)', async () => {

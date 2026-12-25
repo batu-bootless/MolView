@@ -2919,3 +2919,9 @@ body.info-collapsed .rz-right { margin-left: calc(var(--gap) * -1); }
 .calc-mix-row input[type="color"] { width: 32px; height: 28px; padding: 2px; }
 .calc-mix-row .calc-num { width: 76px; }
 .calc-mix-pct { min-width: 52px; text-align: right; font-variant-numeric: tabular-nums; }
+
+/* İlaç benzerliği radar grafiği (bilgi paneli) */
+.radar-box .radar-body { display: grid; gap: 6px; justify-items: center; }
+.radar-box svg { width: 100%; max-width: 340px; height: auto; }
+.radar-box [data-axis][data-state='low'] text, .radar-box [data-axis][data-state='high'] text { fill: #92400e; }
+.radar-box .note { justify-self: stretch; }
