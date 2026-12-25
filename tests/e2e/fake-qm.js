@@ -7,6 +7,7 @@
  *
  * Davranış ortam değişkenleriyle ayarlanır:
  *   MOLVIEW_QM_FAKE_DELAY  olaylar arası bekleme (ms, varsayılan 25)
+ *   MOLVIEW_QM_FAKE_STALL  1 ise iyileştirme duraksar (yakınsama panosu denemesi)
  *   MOLVIEW_QM_FAKE_HANG   1 → ilk döngüden sonra sonsuza dek bekler (iptal testleri)
  *   MOLVIEW_QM_FAKE_CHILD  1 → bir torun süreç başlatır, pid'ini child.pid dosyasına yazar (süreç ağacı testi)
  *   MOLVIEW_QM_FAKE_FAIL   bir hata kodu (E_SCF vb.) → ilk adımda o hatayla biter
@@ -667,17 +668,19 @@ async function main() {
     const energies = [];
     if (step.type === 'opt') {
       const center = atoms.map((a) => a.slice(1));
-      const n = 5;
+      const stall = process.env.MOLVIEW_QM_FAKE_STALL === '1';
+      const n = stall ? 12 : 5;
       for (let c = 1; c <= n; c++) {
         cycles = c;
         const f = 0.02 * (n - c) / n;
         const xyz = center.map((p, k) => [p[0] + f * Math.cos(k), p[1] + f * Math.sin(k), p[2]]);
-        const E = base - 0.01 * (1 - 1 / c);
+        const E = stall ? base - 0.01 - 1e-8 * c : base - 0.01 * (1 - 1 / c);
         energies.push(E);
-        const conv = c === n;
+        const conv = c === n && !stall;
         writeXyz('traj.xyz', xyz.map((p, k) => [atoms[k][0], ...p]), `cycle ${c} E=${E.toFixed(10)}`);
         emit('opt', {
-          cycle: c, E, dE: c > 1 ? energies[c - 1] - energies[c - 2] : null, grms: 0.01 / c ** 2, gmax: 0.02 / c ** 2, drms: 0.01 / c, dmax: 0.02 / c,
+          cycle: c, E, dE: c > 1 ? energies[c - 1] - energies[c - 2] : null,
+          ...(stall ? { grms: 3e-3 * (1 - 0.002 * c), gmax: 5e-3, drms: 2e-3, dmax: 4e-3 } : { grms: 0.01 / c ** 2, gmax: 0.02 / c ** 2, drms: 0.01 / c, dmax: 0.02 / c }),
           converged: { energy: conv, grms: conv, gmax: conv, drms: conv, dmax: conv }, xyz,
         });
         if (process.env.MOLVIEW_QM_FAKE_HANG === '1') await new Promise(() => setInterval(() => {}, 1 << 30)); // olay döngüsü boş kalmasın

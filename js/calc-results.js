@@ -699,6 +699,7 @@
           extraPlots.push(gp);
           box.append(exportRow(() => gp, 'iyilestirme-gradyan'));
         }
+        box.append(convergePanel(opt, pickCycle));
         if (opt.hasFrames && opt.cycles.length > 1 && M3D.CalcTrack) {
           const id = rec.state.id;
           if (!tabState.has(id)) tabState.set(id, {});
@@ -717,16 +718,114 @@
           series: [{ name: '|ΔE|', x: scf.iter, y: scf.dE }],
           ariaLabel: 'SCF yinelemelerinde enerji değişimi (logaritmik)',
         });
+        box.append(scfPanel());
       }
       return box;
+    }
+
+    /** İyileştirmede her ölçütün eşiğe oranı, hedefe uzaklık ve tanı. */
+    function convergePanel(opt, pickCycle) {
+      const box = h('div', { class: 'calc-conv' });
+      const G = M3D.Converge;
+      if (!G) return box;
+      const s = G.series(opt.cycles, thrOf());
+      if (!s.rows.some((r) => r.worst != null)) return box;
+      const live = ['running', 'preparing'].includes(rec.state.status);
+      const d = G.diagnose(opt.cycles, thrOf(), { maxcycles: maxCyclesOf(), running: live });
+      box.append(h('div', { class: 'calc-sec-head' }, h('h4', { text: 'Yakınsama panosu' }),
+        h('span', { class: `conv-state ${d.state}`, text: d.title })));
+      const ph = h('div', { class: 'calc-plot small' });
+      box.append(ph);
+      const one = s.x.map(() => 1);
+      const p = M3D.Plot.create(ph, {
+        xLabel: 'Döngü', yLabel: 'ölçüt ÷ eşik', yLog: true, integerX: true,
+        ariaLabel: 'Her yakınsama ölçütünün eşiğine oranı (logaritmik); 1 çizgisinin altı karşılandı demektir',
+        series: [
+          { name: 'Kuvvet (rms)', x: s.x, y: s.grms }, { name: 'Kuvvet (en büyük)', x: s.x, y: s.gmax },
+          { name: 'Yer değiştirme (rms)', x: s.x, y: s.drms }, { name: 'Yer değiştirme (en büyük)', x: s.x, y: s.dmax },
+          { name: 'Eşik', x: s.x, y: one, color: '#64748b', dash: [6, 4], markers: false, pickable: false },
+        ],
+        onPick: (_s, i) => pickCycle(i),
+      });
+      extraPlots.push(p);
+      const dh = h('div', { class: 'calc-plot small' });
+      box.append(dh);
+      const dp = M3D.Plot.create(dh, {
+        xLabel: 'Döngü', yLabel: 'hedefe uzaklık (basamak)', integerX: true,
+        ariaLabel: 'Eşiği aşan ölçütlerin kaç basamak uzakta olduğu; sıfır yakınsama demektir',
+        series: [{ name: 'Hedefe uzaklık', x: s.x, y: s.distance }],
+        onPick: (_s, i) => pickCycle(i),
+      });
+      extraPlots.push(dp);
+      box.append(adviceBox(d, 'iyileştirme'));
+      box.append(exportRow(() => p, 'yakinsama'));
+      return box;
+    }
+
+    /** SCF: geometri başına yineleme sayısı ve yakınsama tanısı. */
+    function scfPanel() {
+      const box = h('div', { class: 'calc-conv' });
+      const G = M3D.Converge;
+      if (!G) return box;
+      const runs = G.scfRuns(rec.events);
+      if (!runs.length) return box;
+      const thr = SCF_THR[scfConvOf()] || SCF_THR.normal;
+      const st = G.scfStats(runs[runs.length - 1], thr);
+      if (runs.length > 2) {
+        const ph = h('div', { class: 'calc-plot small' });
+        box.append(h('h4', { text: 'Geometri başına SCF döngüsü' }), ph);
+        const p = M3D.Plot.create(ph, {
+          xLabel: 'Hesap', yLabel: 'SCF yinelemesi', integerX: true, ariaLabel: 'Her geometri adımında kaç SCF yinelemesi gerektiği',
+          series: [{ name: 'Yineleme', x: runs.map((r, i) => i + 1), y: runs.map((r) => r.iters) }],
+        });
+        extraPlots.push(p);
+        const n = runs.map((r) => r.iters);
+        box.append(h('p', { class: 'calc-note muted', text: `Ortalama ${U().fmt(n.reduce((a, b) => a + b, 0) / n.length, 1)} yineleme · en çok ${Math.max(...n)} · toplam ${n.reduce((a, b) => a + b, 0)}` }));
+      }
+      if (st) {
+        const txt = st.oscillating ? 'Son SCF salınıyor: yoğunluk bir ileri bir geri gidiyor.'
+          : st.stalled ? 'Son SCF yavaş yakınsıyor; yineleme başına kazanç küçük.'
+            : `Son SCF düzenli yakınsıyor (yineleme başına ${U().fmt(-st.rate, 2)} basamak).`;
+        box.append(adviceBox({ state: st.oscillating ? 'oscillating' : st.stalled ? 'stalled' : 'converging', title: st.oscillating ? 'Salınıyor' : st.stalled ? 'Yavaş' : 'Düzenli', msg: txt, advice: st.advice }, 'SCF'));
+      }
+      return box;
+    }
+
+    /** Tanı yazısı ve kuruluma uygulanabilen öneriler. */
+    function adviceBox(d, what) {
+      const box = h('div', { class: `calc-advice ${d.state}` });
+      box.append(h('p', {}, h('b', { text: `${what === 'SCF' ? 'SCF' : 'İyileştirme'}: ${d.title}. ` }), h('span', { text: d.msg })));
+      if (d.advice && d.advice.length) {
+        box.append(h('div', { class: 'calc-advice-row' },
+          h('span', { class: 'muted', text: 'Kuruluma uygula:' }),
+          d.advice.map((a) => h('button', {
+            type: 'button', class: 'btn ghost small', 'data-advice': a.key, title: a.why, text: a.label,
+            onclick: () => ctx.onAction && ctx.onAction('advice', rec, a),
+          }))));
+      }
+      return box;
+    }
+
+    const SCF_THR = { loose: 1e-6, normal: 1e-8, tight: 1e-10, verytight: 1e-11 };
+    const optStep = () => (rec.job && rec.job.steps ? rec.job.steps.find((x) => x.type === 'opt' || x.type === 'ts') : null);
+    const thrOf = () => D().OPT_CRITERIA[convOf()] || D().OPT_CRITERIA.normal;
+    function convOf() {
+      const s = optStep();
+      return (s && s.options && s.options.convergence) || 'normal';
+    }
+    function maxCyclesOf() {
+      const s = optStep();
+      return (s && s.options && Number(s.options.maxcycles)) || 200;
+    }
+    function scfConvOf() {
+      const s = (rec.job && rec.job.steps && rec.job.steps[0]) || null;
+      return (s && s.level && s.level.scf && s.level.scf.conv) || 'normal';
     }
 
     function renderCriteria(holder, opt, i) {
       holder.textContent = '';
       const sub = { ...opt, cycles: opt.cycles.slice(0, i + 1) };
-      const ostep = rec.job && rec.job.steps ? rec.job.steps.find((x) => x.type === 'opt') : null;
-      const conv = (ostep && ostep.options && ostep.options.convergence) || 'normal';
-      const c = extractCriteria(sub, conv);
+      const c = extractCriteria(sub, convOf());
       if (!c) return;
       const t = h('table', { class: 'calc-table calc-crit-table' },
         h('thead', {}, h('tr', {}, h('th', { text: `Döngü ${c.cycle}` }), h('th', { class: 'num', text: 'Değer' }), h('th', { class: 'num', text: 'Eşik' }), h('th', { text: '' }))),

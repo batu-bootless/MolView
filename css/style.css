@@ -2925,3 +2925,15 @@ body.info-collapsed .rz-right { margin-left: calc(var(--gap) * -1); }
 .radar-box svg { width: 100%; max-width: 340px; height: auto; }
 .radar-box [data-axis][data-state='low'] text, .radar-box [data-axis][data-state='high'] text { fill: #92400e; }
 .radar-box .note { justify-self: stretch; }
+
+/* Yakınsama panosu (iyileştirme ve SCF) */
+.calc-conv { display: grid; gap: 8px; }
+.conv-state { font-size: 12px; font-weight: 600; padding: 1px 8px; border-radius: 999px; background: var(--ink-1); color: var(--muted); }
+.conv-state.converged, .conv-state.converging { background: #dcfce7; color: #166534; }
+.conv-state.slow, .conv-state.stalled { background: #fef3c7; color: #92400e; }
+.conv-state.oscillating, .conv-state.diverging { background: #fee2e2; color: #991b1b; }
+.calc-advice { display: grid; gap: 6px; padding: 8px 10px; border-radius: var(--radius-sm); border: 1px solid var(--line); background: var(--ink-1); font-size: 13px; }
+.calc-advice.oscillating, .calc-advice.diverging { border-color: #fca5a5; }
+.calc-advice.slow, .calc-advice.stalled { border-color: #fcd34d; }
+.calc-advice p { margin: 0; }
+.calc-advice-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }

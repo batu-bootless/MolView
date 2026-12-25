@@ -1760,6 +1760,8 @@
           await showExport(rec);
         } else if (kind === 'setup') {
           loadSetup(rec);
+        } else if (kind === 'advice') {
+          applyAdvice(rec, extra || {});
         } else if (kind === 'pbcNext') {
           loadSetup(rec);
           Object.assign(model, { pbcRelax: 'none', pbcBands: true, pbcDos: true });
@@ -1908,6 +1910,26 @@
       if (!M3D.Report || !M3D.Report.appendBlock) { toast('Rapor düzenleyicisi hazır değil.', 'error'); return; }
       const r = M3D.Report.appendBlock(html, { name: 'Hesap raporu' });
       if (r) toast(r.appended ? `${label} "${r.name}" raporuna eklendi.` : `"${r.name}" raporu oluşturuldu; Rapor ekranından açabilirsiniz.`, 'info');
+    }
+
+    /** Yakınsama panosundaki öneriyi hesabın kurulumuna uygular (kurulum ekranına geçer, iş başlatmaz). */
+    function applyAdvice(rec, a) {
+      loadSetup(rec);
+      const patch = { ...(a.patch || {}) };
+      if (patch.convergence === 'looser') {
+        const keys = D().OPT_CONV.map((c) => c.key);
+        const i = Math.max(0, keys.indexOf(model.convergence || 'normal') - 1);
+        patch.convergence = keys[i];
+      }
+      for (const [k, v] of Object.entries(patch)) {
+        if (v && typeof v === 'object' && !Array.isArray(v)) model[k] = { ...(model[k] || {}), ...v };
+        else if (k === 'maxcycles' || k === 'grid') model[k] = Math.max(Number(model[k]) || 0, Number(v));
+        else model[k] = v;
+      }
+      if (patch.scf && patch.scf.maxcycle) model.scf.maxcycle = Math.max(Number(model.scf.maxcycle) || 0, patch.scf.maxcycle);
+      changed();
+      showSetupMolecule();
+      toast(`Öneri kuruluma uygulandı: ${a.label || ''}`.trim(), 'info');
     }
 
     function loadSetup(rec) {
