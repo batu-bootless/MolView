@@ -32,5 +32,7 @@ class QMError(Exception):
         if self.hint:
             d['hint'] = self.hint
         if self.detail:
-            d['detail'] = str(self.detail)[:2000]
+            # Uzun hata dökümünde asıl neden sondadır: baştan ve sondan alınır
+            t = str(self.detail)
+            d['detail'] = t if len(t) <= 2000 else f'{t[:500]}\n…\n{t[-1500:]}'
         return d

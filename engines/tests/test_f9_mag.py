@@ -123,6 +123,52 @@ class XcFix(unittest.TestCase):
         self.assertTrue(np.array_equal(lda, np.ones((2, 5))))   # girdi değişmez
 
 
+class ResponseSolver(unittest.TestCase):
+    """linfix: ortak altuzaydan incelme tekil denklem takımına düşünce hesap durmaz, sonuç doğru kalır."""
+
+    def test_singular_refinement_falls_back(self):
+        from pyscf.lib import linalg_helper as la
+        from molview_qm import linfix
+        rng = np.random.default_rng(3)
+        a, b = 0.3 * rng.normal(size=(40, 40)) / 40 ** 0.5, rng.normal(size=(3, 40))
+        ref = np.linalg.solve(np.eye(40) + a, b.T).T
+        wrapped = la._per_rhs_refine
+
+        def singular(*args):
+            raise np.linalg.LinAlgError('Singular matrix')
+        try:
+            la._per_rhs_refine = singular
+            linfix.install()
+            x = la._per_rhs_refine(lambda v: v @ a.T, b, [], [], [], None, None, 1e-10, 1e-20, 40, np.dot, False, 2000, 0, 3)
+            again = la._per_rhs_refine
+            linfix.install()
+            self.assertIs(la._per_rhs_refine, again, 'bir kez sarılır')
+        finally:
+            la._per_rhs_refine = wrapped
+        self.assertLess(abs(x - ref).max(), 1e-8)
+
+    def test_hydrogen_peroxide_geometries(self):
+        """Yoğunluk uydurmasız HF: bu geometrilerin bir bölümünde hesap "Singular matrix" ile duruyordu."""
+        from pyscf import gto, scf
+        from molview_qm import linfix
+        from molview_qm.props.magnetic import Magnetic
+        linfix.install()
+        x0 = np.array([[0.6992447625, 0.0603810666, -0.0487710378], [-0.7026678673, -0.0595883801, -0.0480184251],
+                       [0.9795185782, -0.6213119616, 0.5012171895], [-0.9795899037, 0.6214496091, 0.4994414139]])
+        rng = np.random.default_rng(1)
+        for k in range(8):
+            x = x0 + (rng.normal(size=x0.shape) * 1e-3 if k else 0)
+            mf = scf.RHF(gto.M(atom=list(zip('OOHH', x.tolist())), basis='6-31g(d)', verbose=0)).run(conv_tol=1e-10)
+            mag = Magnetic(mf)
+            u, (h, s1) = mag.mo10()[0], mag.h10()
+            c, e, o = mf.mo_coeff, mf.mo_energy, mf.mo_occ > 0
+            h, s = (np.einsum('xpq,pi,qj->xij', m, c, c[:, o]) for m in (h[0], s1))
+            d = 2 * np.einsum('pi,xij,qj->xpq', c, u, c[:, o])
+            v = np.einsum('xpq,pi,qj->xij', mag._vresp()(d - d.transpose(0, 2, 1)).reshape(3, len(c), -1), c, c[:, o])
+            left = ((e[:, None] - e[o]) * u + h - s * e[o] + v)[:, ~o]
+            self.assertLess(abs(left).max(), 1e-7, 'birinci mertebe denklem sağlanır')
+
+
 class Shielding(unittest.TestCase):
     def test_gauge_invariance_all_functional_kinds(self):
         for xc in ('hf', 'pbe', 'b3lyp', 'cam-b3lyp', 'wb97x-d', 'hse06'):

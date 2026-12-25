@@ -11,7 +11,7 @@ import numpy as np
 
 from .. import basis as basis_mod
 from .. import disp as disp_mod
-from .. import progress, xcfix
+from .. import linfix, progress, xcfix
 from ..errors import QMError
 from ..level import SCF_CONV, functional, scf_xc, xc_name
 from ..props import ptchg
@@ -30,6 +30,7 @@ class PySCFEngine(Engine):
     def __init__(self, ctx, level, mol, solvent=None, options=None):
         super().__init__(ctx, level, mol, solvent, options)
         xcfix.install()
+        linfix.install()
         self.basis, self.ecp = basis_mod.resolve(mol.symbols, level['basis'], level.get('ecp'), level.get('basis_text'))
         if level.get('rel') == 'x2c' and self.ecp:
             raise QMError('E_INPUT', 'Göreli X2C Hamiltonyeni çekirdek potansiyeliyle (ECP) birlikte kullanılamaz',
