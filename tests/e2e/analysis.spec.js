@@ -196,10 +196,22 @@ describe('Hesap ekranı: analiz araçları', { timeout: 300000 }, () => {
     await win.fill(`${RES} [data-surf=spacing]`, '0.7');
     assert.match(await win.locator(`${RES} [data-surf=grid-note]`).innerText(), /milyon nokta/);
     await win.selectOption(`${RES} [data-surf=shield]`, '1');
+    // Satırlar belirir belirmez (küpler henüz yüklenirken) kullanıcı yoğunluğu da açar: seçimi ezilmez
+    await win.evaluate((q) => {
+      const mo = new MutationObserver(() => {
+        const cb = document.querySelector(`${q} .calc-surf-row[data-name="cube-density.cube"] input[type=checkbox]`);
+        if (cb) { mo.disconnect(); cb.click(); }
+      });
+      mo.observe(document.querySelector(q), { childList: true, subtree: true });
+    }, RES);
     await win.click(`${RES} button:has-text("Üret")`);
     const row = (n) => win.locator(`${RES} .calc-surf-row[data-name="${n}"]`);
     await row('cube-shield_1.cube').waitFor({ timeout: 40000 });
     await win.locator(`${RES} .calc-cavity`).waitFor();
+    await row('cube-shield_1.cube').locator('.calc-surf-range').waitFor(); // son küp de yüklendi
+    assert.deepEqual(await win.evaluate(() => M3D.calcCtl.scene().surfaces.map((x) => x.kind).sort()), ['density', 'orbital']);
+    assert.ok(await row('cube-homo.cube').locator('input[type=checkbox]').isChecked());
+    await row('cube-density.cube').locator('input[type=checkbox]').uncheck();
     // Tek lob
     await win.waitForFunction(() => M3D.calcCtl.scene().shapes === 2);
     await row('cube-homo.cube').locator('[data-surf=lobe]').selectOption('pos');
@@ -265,6 +277,8 @@ describe('Hesap ekranı: analiz araçları', { timeout: 300000 }, () => {
     await win.waitForFunction(() => M3D.calcCtl.scene().atomLabels.filter((x) => x == null).length === 10);
     await win.check(`${P} [data-prop=bondLabels]`);
     await win.check(`${P} [data-prop=bondColors]`);
+    await win.waitForFunction(() => M3D.calcCtl.scene().bonds === 15);
+    await win.check(`${P} [data-prop=bondH]`);
     await win.waitForFunction(() => M3D.calcCtl.scene().bonds === 25);
     await tab(win, 'elec');
     await win.locator(`${RES} label:has-text("Sahnede ok") input`).check();

@@ -55,7 +55,11 @@ test('layers: etiket ve renkler, H toplama, bağ uzunluğu ve derecesi', () => {
   assert.match(L.charges.labels[0], /0,200/);
   assert.ok(L.charges.colors.every((c) => /^#[0-9a-f]{6}$/.test(c)));
   assert.notEqual(L.charges.colors[0], L.charges.colors[1]);
-  assert.equal(L.bonds[0].label, '1,420');
+  // Ağır atomlar arasında bağ varken X–H bağları istenince gösterilir
+  assert.deepEqual(L.bonds.map((b) => b.label), ['1,420']);
+  assert.equal(P.layers({ ...st, bondH: true }, props, bonds, CH3OH).bonds.length, 5);
+  const H2O = [['O', 0, 0, 0], ['H', 0.96, 0, 0], ['H', -0.24, 0.93, 0]];
+  assert.equal(P.layers(st, [], [{ key: 'length', unit: 'Å', digits: 3, rows: [{ i: 0, j: 1, v: 0.96 }, { i: 0, j: 2, v: 0.96 }] }], H2O).bonds.length, 2, 'yalnız X–H bağı olan molekülde hepsi');
   assert.equal(P.layers(P.defaults(), props, bonds, CH3OH).charges, null);
 });
 

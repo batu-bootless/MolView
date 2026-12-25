@@ -30,7 +30,9 @@
 
 **Düzeltmeler**
 - Sağ paneldeki açık kartlar başlık boyuna sıkışmıyor.
-- Grafiğin kenarındaki noktalar yarım çizilmiyor.
+- Grafiğin kenarındaki noktalar yarım çizilmiyor. Çok noktalı eğrilerde işaretler çizgiyi örtmüyor, yakınlaştırınca görünüyor; uzun eksen adı iki satıra bölünüyor.
+- Yoğunluğun kontur kesitinde dış çizgiler eksik kalmıyor: düzeyler 0,001'den başlayan alışılmış diziyle çiziliyor.
+- 3B sahnedeki yük, uzaklık ve dipol yazıları molekülü örtmüyor.
 - İngilizce arayüzde birkaç yanlış çeviri düzeltildi.
 
 ## MolView 0.45.1

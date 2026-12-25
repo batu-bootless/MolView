@@ -701,7 +701,14 @@ class Cubes(_Quiet):
         h2.kernel()
         d2 = h2.make_rdm1()
         one = fields.density_fields(h2.mol, d2 / 2, d2 / 2, h2.mol.atom_coords() + 0.3, ['elf'])['elf']
-        np.testing.assert_allclose(one, 1.0, atol=1e-10)
+        np.testing.assert_allclose(one, 1.0, atol=1e-6)
+        # Uzakta tek orbital kalsa da ELF sıfıra iner (ρ = 10⁻³'te 0,5): boşlukta hayalet yüzey çıkmaz
+        ray = h2.mol.atom_coords()[0] + np.linspace(0.5, 9, 30)[:, None] * np.array([0.6, 0.8, 0.0])
+        ao = h2.mol.eval_gto('GTOval', ray)
+        r1 = np.einsum('gi,ij,gj->g', ao, d2, ao)
+        for a, b in ((d2 / 2, d2 / 2), (d2 / 2, d2 / 2 + 1e-14)):
+            np.testing.assert_allclose(fields.density_fields(h2.mol, a, b, ray, ['elf'])['elf'],
+                                       np.where(r1 > 1e-6, 1 / (1 + (fields.ELF_RHO / r1) ** (10 / 3)), 0), atol=1e-6)
         grids = dft.gen_grid.Grids(pm)
         grids.level = 5
         grids.build()

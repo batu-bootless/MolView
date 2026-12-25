@@ -14,7 +14,8 @@
  * (js/plot-props.js): yakınlaştırmayı geri alma, görünüm özellikleri, veri ve görüntü kaydı. Kullanıcının verdiği görünüm
  * (başlık, eksen, renk…) açık hesap ve grafik adına göre oturum boyunca saklanır; varsayılan yapılanlar kalıcıdır.
  *
- * markers: false yalnız çizgi, line: false yalnız nokta çizer. sticks: her nokta tabandan (0) değere dikey çizgi
+ * markers: false yalnız çizgi, line: false yalnız nokta çizer. Çizginin noktaları MARKER_GAP pikselden sık ise işaretlenmez
+ * (yakınlaştırınca ya da özellikler penceresinden istenince görünür). sticks: her nokta tabandan (0) değere dikey çizgi
  * (hesaplanmış spektrum çizgileri). pickable: false olan seri fareyle seçilmez (ör. genişletilmiş zarf ya da deneysel spektrum).
  *
  * Renkler sayfanın CSS değişkenlerinden okunur (--text, --muted, --line, --accent, --ink-0), böylece tema ile
@@ -104,6 +105,16 @@
   }
 
   const seriesKey = (s, k) => s.name || `#${k}`;
+  /** Sığmayan eksen adı ortaya en yakın boşluktan iki satıra bölünür (max: bir satıra sığan harf sayısı). */
+  function wrapTitle(s, max) {
+    const cuts = s.length > max ? [...s.matchAll(/ /g)].map((m) => m.index) : [];
+    if (!cuts.length) return s ? [s] : [];
+    const c = cuts.reduce((a, b) => (Math.abs(b - s.length / 2) < Math.abs(a - s.length / 2) ? b : a));
+    return [s.slice(0, c), s.slice(c + 1)];
+  }
+  const MARKER_GAP = 7;
+  /** Görünen n nokta pw piksele sığıyorsa işaretlenir; kullanıcı açtıysa ya da çizgi yoksa sıklığa bakılmaz. */
+  const showsMarkers = (s, n, pw) => s.markers !== false && n <= 2000 && (s.line === false || !!s.allMarkers || n * MARKER_GAP <= pw);
 
   /**
    * Grafik seçeneklerine kullanıcının görünümünü uygular; seri sırası ve sayısı değişmez.
@@ -128,7 +139,7 @@
         if (w.color) r.color = w.color;
         if (w.width) r.width = Number(w.width);
         if (w.dash && w.dash in DASHES) r.dash = DASHES[w.dash];
-        if (w.markers != null && !s.sticks) r.markers = w.markers;
+        if (w.markers != null && !s.sticks) { r.markers = w.markers; r.allMarkers = w.markers; }
         if (w.hidden) r.hidden = true;
         return r;
       }),
@@ -322,7 +333,8 @@
       if (y0 != null || y1 != null) yt.ticks = yt.ticks.filter((v) => v >= yt.lo - 1e-9 * yt.step && v <= yt.hi + 1e-9 * yt.step);
       // Uzun eksen değerleri (ondalık ya da üstel gösterim) kırpılmasın
       const longest = Math.max(0, ...yt.ticks.map((v) => yLabelOf(v, { yt }).length));
-      PAD.l = Math.min(Math.round(w * 0.45), Math.max(PAD.l, Math.round((longest * 6.1 + 26) * kf)));
+      const yTitle = wrapTitle(o.yLabel ? tr(o.yLabel) : '', (h - PAD.t - PAD.b + 20) / (5.2 * kf));
+      PAD.l = Math.min(Math.round(w * 0.45), Math.max(PAD.l, Math.round((longest * 6.1 + (yTitle.length > 1 ? 34 : 26)) * kf)));
       const pw = Math.max(10, w - PAD.l - PAD.r);
       const ph = Math.max(10, h - PAD.t - PAD.b);
       // Yakınlaştırmada eksen tam seçilen aralıktır (güzel sayılara yuvarlanmaz)
@@ -331,7 +343,7 @@
       const sy = (y) => PAD.t + (o.invertY ? y - yt.lo : yt.hi - y) / (yt.hi - yt.lo || 1) * ph;
       const ix = (px) => (o.invertX ? xt.hi - ((px - PAD.l) / pw) * (xt.hi - xt.lo) : xt.lo + ((px - PAD.l) / pw) * (xt.hi - xt.lo));
       const iy = (py) => (o.invertY ? yt.lo + ((py - PAD.t) / ph) * (yt.hi - yt.lo) : yt.hi - ((py - PAD.t) / ph) * (yt.hi - yt.lo));
-      return { pts, xt, yt, sx, sy, ix, iy, w, h, pw, ph, empty, exactX, forFile };
+      return { pts, xt, yt, sx, sy, ix, iy, w, h, pw, ph, empty, exactX, forFile, yTitle };
     }
 
     function intTicks(lo, hi) {
@@ -359,6 +371,18 @@
     const xLabelOf = (v, L) => (o.xExp ? fmtExp(v, o.xDec ?? 1) : o.xDec != null ? fmtNum(v, o.xDec) : o.xFormat ? o.xFormat(v) : fmtNum(v, o.integerX ? 0 : decimalsFor(L.xt.step)));
     const yLabelOf = (v, L) => (o.yLog ? (Number.isInteger(v) ? pow10(v) : fmtExp(10 ** v, o.yDec ?? 1)) : o.yExp ? fmtExp(v, o.yDec ?? 1) : o.yDec != null ? fmtNum(v, o.yDec) : o.yFormat ? o.yFormat(v) : fmtNum(v, decimalsFor(L.yt.step)));
 
+    /** Görünen aralıktaki noktalar (çizgi kenara dek sürsün diye komşularıyla). */
+    function visible(L, ps) {
+      let a = 0;
+      let b = ps.length - 1;
+      if (L.exactX) {
+        const out = (p) => p.x < Math.min(L.xt.lo, L.xt.hi) || p.x > Math.max(L.xt.lo, L.xt.hi);
+        while (a < ps.length - 1 && out(ps[a + 1]) && out(ps[a])) a++;
+        while (b > a && out(ps[b - 1]) && out(ps[b])) b--;
+      }
+      return ps.slice(a, b + 1);
+    }
+
     /** Çizim komutları: hem tuval hem SVG aynı listeden üretilir. */
     function scene(L, c) {
       const cmds = [];
@@ -379,7 +403,7 @@
       cmds.push({ t: 'line', x1: PAD.l, y1: PAD.t, x2: PAD.l, y2: PAD.t + L.ph, c: c.muted, w: 1 });
       if (o.title) cmds.push({ t: 'text', x: PAD.l + L.pw / 2, y: 8, s: tr(o.title), c: c.text, a: 'middle', b: 'top', k: 1.25, bold: true });
       if (o.xLabel) cmds.push({ t: 'text', x: PAD.l + L.pw / 2, y: L.h - 4, s: tr(o.xLabel), c: c.text, a: 'middle', b: 'bottom' });
-      if (o.yLabel) cmds.push({ t: 'text', x: 12, y: PAD.t + L.ph / 2, s: tr(o.yLabel), c: c.text, a: 'middle', b: 'top', rot: -90 });
+      L.yTitle.forEach((s, i, all) => cmds.push({ t: 'text', x: all.length > 1 ? 3 + i * 13 * (o.fontSize / FONT_SIZE) : 12, y: PAD.t + L.ph / 2, s, c: c.text, a: 'middle', b: 'top', rot: -90 }));
       // Seriler (çizim alanına kırpılır)
       cmds.push({ t: 'clip', x: PAD.l, y: PAD.t - 6, w: L.pw, h: L.ph + 6 });
       const base = o.yLog ? yt.lo : Math.max(yt.lo, Math.min(yt.hi, 0));
@@ -398,16 +422,9 @@
           }
           return;
         }
-        // Görünen aralığın dışındaki noktalar (komşular hariç) çizilmez
-        let a = 0;
-        let b = ps.length - 1;
-        if (L.exactX) {
-          while (a < ps.length - 1 && (ps[a + 1].x < xa || ps[a + 1].x > xb) && (ps[a].x < xa || ps[a].x > xb)) a++;
-          while (b > a && (ps[b - 1].x < xa || ps[b - 1].x > xb) && (ps[b].x < xa || ps[b].x > xb)) b--;
-        }
-        const vis = ps.slice(a, b + 1);
+        const vis = visible(L, ps);
         if (s.line !== false) cmds.push({ t: 'path', pts: vis.map((p) => [sx(p.x), sy(p.y)]), c: col, w: s.width || 2, dash: s.dash || null });
-        if (s.markers !== false && vis.length <= 400) {
+        if (showsMarkers(s, vis.length, L.pw)) {
           for (const p of vis) if (p.x >= xa && p.x <= xb && p.y >= yt.lo && p.y <= yt.hi) dots.push({ t: 'dot', x: sx(p.x), y: sy(p.y), r: 3, c: col, fill: c.bg });
         }
       });
@@ -746,6 +763,7 @@
       undoZoom, canUndo: () => undo.length > 0, resetZoom: () => setZoom(null, true),
       format: () => ({ ...(format() || {}) }), setFormat, toggleSeries,
       options: () => o, raw: () => raw,
+      markersShown: (k) => { const s = (o.series || [])[k]; const ps = layout && layout.pts[k]; return !!s && !s.sticks && !!ps && showsMarkers(s, visible(layout, ps).length, layout.pw); },
       axes: () => (layout ? { x: [layout.xt.lo, layout.xt.hi], y: o.yLog ? [10 ** layout.yt.lo, 10 ** layout.yt.hi] : [layout.yt.lo, layout.yt.hi] } : null),
       redraw: draw,
       toSVG, toPNG, toCanvas, toEPS, toCSV,
@@ -754,7 +772,7 @@
     return api;
   }
 
-  const api = { create, niceTicks, decimalsFor, fmtNum, fmtExp, withFormat, resample, seriesCSV, seriesKey, getDefaults, setDefaults, DASHES, PALETTE, host };
+  const api = { create, niceTicks, decimalsFor, fmtNum, fmtExp, withFormat, showsMarkers, wrapTitle, resample, seriesCSV, seriesKey, getDefaults, setDefaults, DASHES, PALETTE, host };
   M3D.Plot = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

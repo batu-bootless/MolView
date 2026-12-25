@@ -64,6 +64,28 @@ describe('Grafik: veri kaydı', () => {
   });
 });
 
+describe('Grafik: dikey eksen adı', () => {
+  it('sığmazsa ortaya en yakın boşluktan iki satıra bölünür', () => {
+    assert.deepEqual(P.wrapTitle('Sıcaklık (K)', 22), ['Sıcaklık (K)']);
+    assert.deepEqual(P.wrapTitle('Enerji (kcal/mol, ilk toplam enerjiye göre)', 22), ['Enerji (kcal/mol, ilk', 'toplam enerjiye göre)']);
+    assert.deepEqual(P.wrapTitle('BoşluksuzÇokUzunBirAd', 5), ['BoşluksuzÇokUzunBirAd']);
+    assert.deepEqual(P.wrapTitle('', 5), []);
+  });
+});
+
+describe('Grafik: nokta işaretleri', () => {
+  it('sık noktalar yalnız çizgi olur; yakınlaştırınca, istenince ve çizgisiz seride görünür', () => {
+    assert.equal(P.showsMarkers({}, 40, 420), true);
+    assert.equal(P.showsMarkers({}, 250, 420), false);
+    assert.equal(P.showsMarkers({ markers: true }, 250, 420), false);
+    assert.equal(P.showsMarkers({ markers: false }, 5, 420), false);
+    assert.equal(P.showsMarkers({ line: false }, 250, 420), true);
+    const s = (w) => P.withFormat({ series: [{ name: 'T', x: [1], y: [1] }] }, { series: { T: w } }).series[0];
+    assert.equal(P.showsMarkers(s({ markers: true }), 250, 420), true, 'kullanıcı açtı');
+    assert.equal(P.showsMarkers(s({ markers: false }), 5, 420), false, 'kullanıcı kapattı');
+  });
+});
+
 describe('Grafik: görüntü kaydı', () => {
   const q = { format: 'tiff', width: '8,5', height: '', unit: 'cm', dpi: '600' };
   it('istenen genişlik ve çözünürlükten piksel; yerleşim fiziksel boyuta göre', () => {

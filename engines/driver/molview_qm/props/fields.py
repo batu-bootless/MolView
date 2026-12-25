@@ -2,7 +2,8 @@
 
 * Laplasyen ∇²ρ (e/bohr⁵): eksi bölgede yoğunluk yığılır.
 * ELF: Becke, Edgecombe, J. Chem. Phys. 92, 5397 (1990); açık kabukta α ve β paydaları toplanır
-  (Kohout, Savin, Int. J. Quantum Chem. 60, 875 (1996)).
+  (Kohout, Savin, Int. J. Quantum Chem. 60, 875 (1996)). Molekülden uzakta tek orbital kaldığı için ELF yapay olarak
+  1'e gider; Pauli terimine Savin'in sabiti (2,871·10⁻⁵) eklenir ve ELF, ρ = ELF_RHO'nun altında sıfıra iner.
 * İndirgenmiş gradyan s = |∇ρ| / (2(3π²)^⅓ ρ^{4/3}) ve λ₂'nin işaretiyle yoğunluk: Johnson ve ark.,
   J. Am. Chem. Soc. 132, 6498 (2010). Bağ ve çekirdek bölgesi (ρ > RDG_RHO) dışarıda bırakılır.
 * Perdeleme yoğunluğu: Σ(r) = α²/3 Σ_i [(r − R_N) × j_i(r)]_i / |r − R_N|³ (Jameson, Buckingham, J. Chem. Phys. 73,
@@ -16,6 +17,8 @@ ALPHA = 7.2973525693e-3          # ince yapı sabiti (CODATA 2018)
 RDG_RHO = 0.05          # e/bohr³: bunun üstünde s gösterilmez
 RDG_MAX = 10.0
 CF = 0.3 * (6 * np.pi ** 2) ** (2 / 3)      # spin başına Thomas–Fermi: ½ Σ|∇φ|² için
+ELF_RHO = 1e-3          # e/bohr³: tek orbitalli bölgede ELF'nin 0,5'e indiği yoğunluk
+ELF_EPS = 0.3 * (3 * np.pi ** 2) ** (2 / 3) * ELF_RHO ** (5 / 3)        # = 2,871e-5
 SECOND = ((0, 0), (0, 1), (0, 2), (1, 1), (1, 2), (2, 2))
 
 
@@ -45,8 +48,8 @@ def density_fields(mol, dma, dmb, pts, want):
         s = np.sqrt((grad ** 2).sum(0)) / (2 * (3 * np.pi ** 2) ** (1 / 3) * r ** (4 / 3))
         out['rdg'] = np.where((rho > RDG_RHO) | (rho < 1e-12), RDG_MAX, np.minimum(s, RDG_MAX))
     if 'elf' in want:
-        pauli, tf = np.zeros(len(pts)), np.zeros(len(pts))
         same = np.array_equal(dma, dmb)
+        pauli, tf = np.full(len(pts), ELF_EPS / 2 if same else ELF_EPS), np.zeros(len(pts))
         for dm in ((dma,) if same else (dma, dmb)):
             cs = ao[0] @ dm
             r = np.maximum(np.einsum('gi,gi->g', cs, ao[0]), 1e-30)

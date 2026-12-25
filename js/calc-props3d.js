@@ -5,7 +5,7 @@
  *
  * Saf işlevler: atomProps, bondProps, foldHydrogens, rangeOf, layers, vectorArrows, dipoleArrow (DOM'suz sınanır).
  * state (sekme durumu): {key, labels, colors, fold, digits, range: 'auto'|'sym'|'manual', lo, hi, palette,
- *   bond, bondLabels, bondColors, forces, forceScale, mu: {scale, origin, color, flip}}
+ *   bond, bondLabels, bondColors, bondH, forces, forceScale, mu: {scale, origin, color, flip}}
  */
 (function (root) {
   'use strict';
@@ -19,7 +19,7 @@
 
   const defaults = () => ({
     key: null, labels: false, colors: false, fold: false, digits: null, range: 'auto', lo: null, hi: null, palette: 'rwb',
-    bond: 'length', bondLabels: false, bondColors: false, forces: false, forceScale: 1,
+    bond: 'length', bondLabels: false, bondColors: false, bondH: false, forces: false, forceScale: 1,
     mu: { scale: 0.6, origin: 'charge', color: '#7c3aed', flip: false },
   });
 
@@ -33,7 +33,7 @@
       if (Array.isArray(values) && values.length === n && values.some((v) => Number.isFinite(v))) out.push({ key, group, label, unit, digits, values: values.map((v) => (Number.isFinite(v) ? v : null)), ...more });
     };
     for (const s of EL().chargeSchemes(ed.charges)) add(s.key, 'Atom yükleri', s.label, 'e', 3, ed.charges[s.key], { sum: true, note: s.note });
-    for (const k of Object.keys(ed.spinDensity || {})) add(`spin:${k}`, 'Spin yoğunluğu', (EL().SCHEMES.find((s) => s.key === k) || { label: k }).label, 'e', 3, ed.spinDensity[k], { sum: true });
+    for (const k of Object.keys(ed.spinDensity || {})) add(`spin:${k}`, 'Spin yoğunluğu', `Spin (${(EL().SCHEMES.find((s) => s.key === k) || { label: k }).label})`, 'e', 3, ed.spinDensity[k], { sum: true });
     const steps = (result && result.steps) || [];
     const last = (k) => { for (let i = steps.length - 1; i >= 0; i--) if (steps[i] && steps[i][k]) return steps[i][k]; return null; };
     const nmr = last('nmr');
@@ -112,6 +112,10 @@
   const hex = (c) => `#${c.map((x) => x.toString(16).padStart(2, '0')).join('')}`;
   const paletteFor = (st, lo, hi) => (lo < 0 && hi > 0 ? (st.palette === 'seq' ? 'rwb' : st.palette) : st.palette === 'rwb' ? 'seq' : st.palette);
 
+  const hasH = (r, atoms) => atoms[r.i][0] === 'H' || atoms[r.j][0] === 'H';
+  /** Ağır atomlar arasında bağ varsa H bağları yalnız istenince gösterilir (sayılar küçük molekülü örter). */
+  const bondRowsOf = (b, atoms, withH) => { const heavy = withH ? [] : b.rows.filter((r) => !hasH(r, atoms)); return heavy.length ? heavy : b.rows; };
+
   /** Sahneye gidecek katmanlar: {charges: {labels, colors} | null, bonds: {labels, colors} | null}. */
   function layers(st, props, bonds, atoms) {
     const out = { charges: null, bonds: null, range: null, bondRange: null };
@@ -126,9 +130,10 @@
     }
     const b = bonds.find((x) => x.key === st.bond) || bonds[0];
     if (b && b.rows.length && (st.bondLabels || st.bondColors)) {
-      const [lo, hi] = rangeOf(b.rows.map((r) => r.v), {});
+      const rows = bondRowsOf(b, atoms, st.bondH);
+      const [lo, hi] = rangeOf(rows.map((r) => r.v), {});
       out.bondRange = { lo, hi, palette: 'seq', unit: b.unit, digits: b.digits };
-      out.bonds = b.rows.map((r) => ({ i: r.i, j: r.j, label: st.bondLabels ? fmt(r.v, b.digits) : null, color: st.bondColors ? hex(SF().paletteColor('seq', r.v, lo, hi)) : null }));
+      out.bonds = rows.map((r) => ({ i: r.i, j: r.j, label: st.bondLabels ? fmt(r.v, b.digits) : null, color: st.bondColors ? hex(SF().paletteColor('seq', r.v, lo, hi)) : null }));
     }
     return out;
   }
@@ -178,7 +183,8 @@
       }
     }
     if (bonds.length) {
-      box.append(h('div', { class: 'calc-row' }, h('label', { class: 'calc-unit' }, 'Bağlarda ', select('bond', 'Sahnede gösterilecek bağ özelliği', bonds.map((b) => [b.key, b.label]))), check('bondLabels', 'Bağ değerleri'), check('bondColors', 'Bağ rengi')));
+      box.append(h('div', { class: 'calc-row' }, h('label', { class: 'calc-unit' }, 'Bağlarda ', select('bond', 'Sahnede gösterilecek bağ özelliği', bonds.map((b) => [b.key, b.label]))), check('bondLabels', 'Bağ değerleri'), check('bondColors', 'Bağ rengi'),
+        bonds.some((b) => bondRowsOf(b, env.ed.atoms, false).length < b.rows.length) ? check('bondH', 'X–H bağları da', 'Hidrojenle yapılan bağların değeri de gösterilir') : null));
       if (st.bondColors) { const r = layers({ ...st, labels: false, colors: false }, [], bonds, env.ed.atoms).bondRange; box.append(h('div', { class: 'calc-q-legend' }, SF().colorBar(h, { palette: r.palette, lo: r.lo, hi: r.hi, unit: r.unit, digits: r.digits }))); }
     }
     if (gradientOf(env.rec.result)) {

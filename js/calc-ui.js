@@ -1139,6 +1139,19 @@
         for (const shapes of surf.values()) for (const sh of shapes) v.removeShape(sh);
         surf = next;
       }
+      /** Etiket: zemin kutusu yerine harflerin çevresinde beyaz hale; altındaki atom ve bağ örtülmez. */
+      function note(text, position, color = '#111827', size = 11, up = 0) {
+        const c = document.createElement('canvas');
+        const g = c.getContext('2d');
+        const font = `600 ${size}px sans-serif`;
+        g.font = font;
+        c.width = Math.ceil(g.measureText(text).width) + 8;
+        c.height = Math.ceil(size * 1.25) + 6;
+        Object.assign(g, { font, textAlign: 'center', textBaseline: 'middle', lineJoin: 'round', lineWidth: 3.5, strokeStyle: 'rgba(255, 255, 255, 0.9)', fillStyle: color });
+        g.strokeText(text, c.width / 2, c.height / 2);
+        g.fillText(text, c.width / 2, c.height / 2);
+        labels.push(v.addLabel('', { position, backgroundImage: c, showBackground: false, backgroundColor: '#ffffff', backgroundOpacity: 0, inFront: true, alignment: 'center', screenOffset: { x: 0, y: up } }, undefined, true));
+      }
       function atomLayers() {
         for (const sh of extra) v.removeShape(sh);
         for (const l of labels) v.removeLabel(l);
@@ -1155,20 +1168,20 @@
         if (ch && Array.isArray(ch.labels)) {
           ch.labels.forEach((t, i) => {
             if (t == null || i >= atoms.length) return;
-            labels.push(v.addLabel(String(t), { position: A3(atoms[i]), fontSize: 11, fontColor: '#111827', backgroundColor: '#ffffff', backgroundOpacity: 0.8, borderThickness: 0, inFront: true, alignment: 'center', showBackground: true }));
+            note(String(t), A3(atoms[i]), '#111827', 11, 11);
           });
         }
         for (const b of want.bonds || []) {
           if (!atoms[b.i] || !atoms[b.j]) continue;
           if (b.color) extra.push(v.addCylinder({ start: A3(atoms[b.i]), end: A3(atoms[b.j]), radius: STYLE.stick.radius * 1.35, color: b.color, fromCap: 2, toCap: 2 }));
-          if (b.label != null) labels.push(v.addLabel(b.label, { position: { x: (atoms[b.i][1] + atoms[b.j][1]) / 2, y: (atoms[b.i][2] + atoms[b.j][2]) / 2, z: (atoms[b.i][3] + atoms[b.j][3]) / 2 }, fontSize: 10, fontColor: '#1e3a8a', backgroundColor: '#eff6ff', backgroundOpacity: 0.85, borderThickness: 0, inFront: true, alignment: 'center', showBackground: true }));
+          if (b.label != null) note(b.label, { x: (atoms[b.i][1] + atoms[b.j][1]) / 2, y: (atoms[b.i][2] + atoms[b.j][2]) / 2, z: (atoms[b.i][3] + atoms[b.j][3]) / 2 }, '#1e3a8a', 10);
         }
         for (const a of want.vectors || []) extra.push(v.addArrow({ start: P(a.start), end: P(a.end), radius: 0.06, radiusRatio: 2.1, mid: 0.75, color: '#ea580c' }));
         const dw = want.dipole;
         const dp = !dw ? null : M3D.CalcProps3D ? M3D.CalcProps3D.dipoleArrow(atoms, dw.mu, dw) : EL().dipoleArrow(atoms, dw.mu);
         if (dp) {
           extra.push(v.addArrow({ start: P(dp.start), end: P(dp.end), radius: 0.07, radiusRatio: 2.2, mid: 0.78, color: dw.color || '#7c3aed' }));
-          labels.push(v.addLabel(`μ = ${U().fmt(dp.total, 2)} D`, { position: P(dp.end), fontSize: 12, fontColor: '#5b21b6', backgroundColor: '#ffffff', backgroundOpacity: 0.85, borderThickness: 0, inFront: true, showBackground: true }));
+          note(`μ = ${U().fmt(dp.total, 2)} D`, P(dp.end), '#5b21b6', 12);
         }
         const cell = shownCell();
         if (cell && cell.atoms.length === atoms.length) {
@@ -1188,7 +1201,7 @@
             const H = atoms[b.h];
             const X = atoms[b.a];
             extra.push(v.addCylinder({ start: A3(H), end: A3(X), radius: 0.035, color: '#0891b2', dashed: true, dashLength: 0.16, gapLength: 0.12, fromCap: 1, toCap: 1 }));
-            labels.push(v.addLabel(`${U().fmt(b.dist, 2)} Å`, { position: { x: (H[1] + X[1]) / 2, y: (H[2] + X[2]) / 2, z: (H[3] + X[3]) / 2 }, fontSize: 10, fontColor: '#0e7490', backgroundColor: '#ffffff', backgroundOpacity: 0.7, borderThickness: 0, inFront: true, showBackground: true }));
+            note(`${U().fmt(b.dist, 2)} Å`, { x: (H[1] + X[1]) / 2, y: (H[2] + X[2]) / 2, z: (H[3] + X[3]) / 2 }, '#0e7490', 10);
           }
         }
       }

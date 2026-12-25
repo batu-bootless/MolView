@@ -175,7 +175,7 @@
           h('input', { type: 'number', min: '0.5', max: '8', step: '0.5', class: 'plot-num', value: String(own().width || s.width || (s.sticks ? 1.5 : 2)), 'aria-label': 'Çizgi kalınlığı', title: 'Çizgi kalınlığı', 'data-sprop': 'width', onchange: (e) => setS('width', parse(e.target.value)) }),
           h('select', { 'aria-label': 'Çizgi türü', title: 'Çizgi türü', disabled: !line, 'data-sprop': 'dash', onchange: (e) => setS('dash', e.target.value) },
             [['', 'Kendi biçimi'], ['solid', 'Düz'], ['dash', 'Kesikli'], ['dot', 'Noktalı'], ['dashdot', 'Kesik nokta']].map(([v, t]) => h('option', { value: v, text: t, selected: (own().dash || '') === v }))),
-          h('label', { class: 'calc-check' }, h('input', { type: 'checkbox', checked: s.markers !== false, disabled: !!s.sticks || s.line === false, 'data-sprop': 'markers', onchange: (e) => setS('markers', e.target.checked) }), h('span', { text: 'Noktalar' }))));
+          h('label', { class: 'calc-check' }, h('input', { type: 'checkbox', checked: s.line === false || plot.markersShown(k), disabled: !!s.sticks || s.line === false, 'data-sprop': 'markers', onchange: (e) => setS('markers', e.target.checked) }), h('span', { text: 'Noktalar' }))));
       });
       body.append(h('h4', { text: 'Eğriler' }), rowsBox);
     }

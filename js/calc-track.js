@@ -141,7 +141,7 @@
         plots.append(holder);
         const series = list.map((d) => {
           const y = d.type.startsWith('x:') ? extra.find((e) => `x:${e.key}` === d.type).y : values(fr, d);
-          return { name: label(d), x: o.x.slice(0, y.length), y, markers: y.length <= 60 };
+          return { name: label(d), x: o.x.slice(0, y.length), y };
         });
         const plot = M3D.Plot.create(holder, {
           key: `track-${u}`, xLabel: o.xLabel, yLabel: list.length === 1 ? `${label(list[0])} (${u})` : u, integerX: !!o.integerX, series,

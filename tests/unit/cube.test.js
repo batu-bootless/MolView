@@ -108,7 +108,14 @@ test('kesit ve eş-yükselti: daire biçimli Gauss işlevinin eş-yükselti çiz
   // Düzey listeleri işaretli veride simetrik
   const lv = C.contourLevels('orbital');
   assert.deepEqual(lv.map((x) => -x).reverse(), lv);
-  assert.ok(C.contourLevels('density', { count: 5, min: 0.001, max: 1 }).every((x, i, a) => i === 0 || x > a[i - 1]));
+  // Yoğunluk: 0,001 ardından 2, 4, 8 × 10ⁿ; düzey sayısı her türde seçilenle aynı
+  assert.deepEqual(C.contourLevels('density', { count: 4 }), [0.001, 0.002, 0.004, 0.008, 0.02, 0.04, 0.08, 0.2]);
+  assert.deepEqual(C.contourLevels('density').slice(-4), [8, 20, 40, 80]);
+  for (const k of ['orbital', 'density', 'spin', 'esp', 'lap', 'elf', 'rdg', 'signl2', 'shield']) {
+    const a = C.contourLevels(k, { count: 6 });
+    assert.equal(a.length, 12, k);
+    assert.ok(a.every((x, i) => Number.isFinite(x) && (i === 0 || x > a[i - 1])), k);
+  }
 });
 
 test('dosya adları sürücüyle aynı kuralla eşlenir; etiketler', () => {

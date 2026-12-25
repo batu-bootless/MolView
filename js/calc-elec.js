@@ -735,20 +735,21 @@
 
   async function showCube(env, name, patch = {}) {
     const es = elecState(env);
-    let s = es.surf.shown.get(name);
+    let s;
     try {
       const ent = await loadCube(env, name);
+      if (ent.kind === 'rdg' && haveCube(env, 'cube-signl2.cube')) await loadCube(env, 'cube-signl2.cube');
+      s = es.surf.shown.get(name);
       if (!s) {
         s = { name, kind: ent.kind, item: ent.item, visible: true, iso: defaultIso(ent.kind), style: ent.kind === 'orbital' ? 'solid' : 'transparent', opacity: 0.75, colorPos: '#2563eb', colorNeg: '#dc2626', range: null, signed: signed(ent.kind), lobe: 'both', mapName: null, lo: null, hi: null, palette: 'rwb' };
-        if (ent.kind === 'rdg' && haveCube(env, 'cube-signl2.cube')) {
-          await loadCube(env, 'cube-signl2.cube');
+        if (ent.kind === 'rdg' && env.cache.has('cube-signl2.cube')) {
           Object.assign(s, { mapName: 'cube-signl2.cube', style: 'solid' });
           SF().autoRange(env, surfApi(), s, ent);
         }
         if (ent.kind === 'esp_mapped') { s.range = Math.min(0.1, Math.max(0.01, Math.round(Math.max(Math.abs(ent.stats.min), Math.abs(ent.stats.max)) * 0.8 * 1000) / 1000)); s.opacity = 0.9; s.style = 'solid'; }
         es.surf.shown.set(name, s);
       }
-      Object.assign(s, patch);
+      Object.assign(s, typeof patch === 'function' ? patch() : patch);
       syncScene(env);
     } catch (e) {
       es.surf.error = `${e.message || e}`;
@@ -851,11 +852,19 @@
           if (items.includes('rdg') && !items.includes('signl2')) items.push('signl2');
           items = [...new Set(items)].slice(0, 24);
           if (!items.length) return;
+          // Üretim ve yükleme sürerken satırlar kullanılabilir: o arada açılan ya da kapatılan yüzeyin seçimi korunur
+          const touched = (es.surf.touched = new Set());
           const ok = await generate(env, items);
           const lead = items.find((it) => it !== 'cavity' && it !== 'signl2');
           if (ok) {
-            for (const it of items) if (it !== 'cavity' && it !== 'signl2' && (it !== 'density' || !items.includes('esp_mapped'))) await showCube(env, C().nameFromItem(it), { visible: it === lead || it === 'esp_mapped' });
+            for (const it of items) {
+              if (it === 'cavity' || it === 'signl2' || (it === 'density' && items.includes('esp_mapped'))) continue;
+              const name = C().nameFromItem(it);
+              await showCube(env, name, () => (touched.has(name) ? {} : { visible: it === lead || it === 'esp_mapped' }));
+              if (it === lead) env.rerender();
+            }
           }
+          if (es.surf.touched === touched) es.surf.touched = null;
           env.rerender();
         },
       });
@@ -916,6 +925,7 @@
     const vis = h('input', {
       type: 'checkbox', checked: !!(s && s.visible), 'aria-label': `${label}: göster`,
       onchange: async (e) => {
+        if (es.surf.touched) es.surf.touched.add(c.name);
         if (c.derived) { const d = es.surf.derived.find((x) => x.name === c.name); if (!es.surf.shown.has(c.name)) es.surf.shown.set(c.name, d.view); es.surf.shown.get(c.name).visible = e.target.checked; syncScene(env); env.rerender(); return; }
         if (kind === 'esp_mapped' && e.target.checked && !env.cache.has('cube-density.cube')) {
           try { await loadCube(env, 'cube-density.cube'); } catch { es.surf.error = T('ESP haritası için yoğunluk küpü gerekir; Elektron yoğunluğunu da üretin.', 'The ESP map needs the density cube; generate the electron density too.'); env.rerender(); return; }
@@ -1074,7 +1084,7 @@
         const kind = d ? (d.kind === 'diff' ? 'diff' : 'orbital') : ent.kind;
         const own = String(cs.list).trim() ? SF().parseLevels(cs.list) : null;
         if (String(cs.list).trim() && (!own || !own.length)) throw new Error(T('Eş değer listesi sayılardan oluşmalı (ör. ±0.01 ±0.05 0.1)', 'The level list must contain numbers (e.g. ±0.01 ±0.05 0.1)'));
-        const levels = own || C().contourLevels(kind === 'calc' ? 'orbital' : kind, { count: cs.levels, min: Math.max(1e-4, ent.stats.max * 1e-3), max: ent.stats.max });
+        const levels = own || C().contourLevels(kind === 'calc' ? 'orbital' : kind, { count: cs.levels });
         const labels = env.ed.symbols.length === cb.atoms.length ? env.ed.symbols.map((s, i) => `${s}${i + 1}`) : null;
         lastSVG = contourSVG(sl, levels, { size: 420, atomLabels: labels, title: d ? d.label : itemLabelShort(ent.item) });
         cs.svg = lastSVG;

@@ -380,8 +380,11 @@
     return segs;
   }
 
-  /** Eş-yükselti düzeyleri: işaretli veride ±geometrik dizi, pozitif veride geometrik dizi. */
-  function contourLevels(kind, { count = 8, min = null, max = null } = {}) {
+  /**
+   * Eş-yükselti düzeyleri: toplam 2·count tane. İşaretli veride ± dizi; yoğunlukta 0,001 ardından 2, 4, 8 × 10ⁿ
+   * (en büyük değer çekirdekte çok sivri olduğundan ölçü alınmaz); yerleşim işlevinde ve indirgenmiş gradyanda eşit aralık.
+   */
+  function contourLevels(kind, { count = 8 } = {}) {
     if (kind === 'orbital' || kind === 'spin' || kind === 'diff') {
       const base = [0.002, 0.005, 0.01, 0.02, 0.05, 0.1, 0.2, 0.5].slice(0, count);
       return [...base.map((x) => -x).reverse(), ...base];
@@ -391,17 +394,13 @@
       const base = Array.from({ length: count }, (_, i) => +(top / 2.5 ** i).toPrecision(2)).reverse();
       return [...base.map((x) => -x).reverse(), ...base];
     }
-    if (kind === 'elf' || kind === 'rdg') return Array.from({ length: count }, (_, i) => +(((i + 1) * (kind === 'elf' ? 1 : 2)) / (count + 1)).toFixed(3));
+    const n = 2 * count;
+    if (kind === 'elf' || kind === 'rdg') return Array.from({ length: n }, (_, i) => +(((i + 1) * (kind === 'elf' ? 1 : 2)) / (n + 1)).toFixed(3));
     if (kind === 'esp' || kind === 'esp_mapped') {
       const base = [0.005, 0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1].slice(0, count);
       return [...base.map((x) => -x).reverse(), ...base];
     }
-    const lo = min > 0 ? min : 0.001;
-    const hi = max > lo ? max : 1;
-    const out = [];
-    const r = (hi / lo) ** (1 / Math.max(1, count - 1));
-    for (let i = 0; i < count; i++) out.push(lo * r ** i);
-    return out;
+    return Array.from({ length: n }, (_, i) => (i ? +([8, 2, 4][i % 3] * 10 ** (Math.floor((i - 1) / 3) - 3)).toPrecision(1) : 0.001));
   }
 
   /** Dosya adından küp öğesi: cube-homo.cube → homo, cube-a_homom1.cube → a:homo-1, cube-lumop2 → lumo+2. */

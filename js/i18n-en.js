@@ -3045,6 +3045,8 @@
     /* Atom ve bağ özellikleri */
     'Bağ değerleri': 'Bond values',
     'Bağ rengi': 'Bond colour',
+    'X–H bağları da': 'X–H bonds too',
+    'Hidrojenle yapılan bağların değeri de gösterilir': 'Values of bonds to hydrogen are shown too',
     /* Çoklu spektrum */
     'Spektrumları birleştir…': 'Combine spectra…',
     'Spektrumları birleştir': 'Combine spectra',
