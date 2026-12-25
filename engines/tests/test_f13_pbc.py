@@ -39,10 +39,10 @@ def diamond(**o):
     return cell(fcc(a), [['C', (0, 0, 0)], ['C', (a / 4,) * 3]], **o)
 
 
-def chain(dy=0.0):
+def chain(dy=0.0, width=12.0):
     """Trans-poliasetilen benzeri C2H2 zinciri, eksen a."""
-    y = 6.0
-    return cell(np.diag([2.46, 12.0, 12.0]), [['C', (0, y + 0.33 + dy, y)], ['C', (1.23, y - 0.33, y)], ['H', (0, y + 1.42, y)], ['H', (1.23, y - 1.42, y)]])
+    y = width / 2
+    return cell(np.diag([2.46, width, width]), [['C', (0, y + 0.33 + dy, y)], ['C', (1.23, y - 0.33, y)], ['H', (0, y + 1.42, y)], ['H', (1.23, y - 1.42, y)]])
 
 
 class Solver(unittest.TestCase):
@@ -63,14 +63,15 @@ class Solver(unittest.TestCase):
 
     def test_two_levels(self):
         """Yumuşak ve keskin çarpımların ayrı ızgaraları tek ızgarayla aynı enerjiyi, kuvveti ve bantları verir."""
-        c, out = chain(0.05), []
+        c, out = chain(0.05, 10.0), []
         k = np.array([[0.0, 0, 0], [0.13, 0, 0], [0.37, 0, 0], [0.5, 0, 0]])
         split = P.split
         try:
             for one in (False, True):
                 P.split = (lambda b, *a: [P.Term(b.mesh, b.cell)]) if one else split
-                s = P.Solver(P.Box(c, 1), 'pbe', (4, 1, 1), conv=1e-7)
-                self.assertEqual(len(s.ao.levels) == 1, one)
+                # Bellek dar olunca tek ızgara tek duyarlığa geçip erken durur (bantlarda 1e-5 oynar): kıyas çift duyarlıkla
+                s = P.Solver(P.Box(c, 1), 'pbe', (4, 1, 1), conv=1e-8, max_memory=12000)
+                self.assertEqual((len(s.ao.levels) == 1, s.ao.single), (one, False))
                 out.append((s.kernel(), s.gradient(), s.bands(k)[0][:, :5]))
         finally:
             P.split = split
