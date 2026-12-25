@@ -252,7 +252,7 @@
     else renderEpr(box, env, st.mag);
   }
 
-  function saveRow(env, plot, base, label) {
+  function saveRow(env, plot, base, label, mix) {
     const { h } = env;
     return h('div', { class: 'calc-export' }, h('span', { class: 'muted', text: label }),
       ['png', 'svg', 'csv'].map((k) => h('button', { type: 'button', class: 'btn ghost small', text: k.toUpperCase(), onclick: async () => {
@@ -261,7 +261,8 @@
         if (k === 'png') await env.saveOutput(p.toPNG(2), `${base}.png`, 'dataurl');
         if (k === 'svg') await env.saveOutput(p.toSVG(), `${base}.svg`, 'text');
         if (k === 'csv') await env.saveOutput(p.toCSV(), `${base}.csv`, 'text');
-      } })));
+      } })),
+      mix && env.openMix ? h('button', { type: 'button', class: 'btn ghost small', text: 'Spektrumları birleştir…', title: 'Birkaç hesabın ve deney dosyasının spektrumlarını tek grafikte karşılaştırır ve ağırlıklı ortalamasını alır', onclick: () => env.openMix(mix) }) : null);
   }
 
   function expControls(env, ms, unit) {
@@ -375,7 +376,7 @@
       if (env.addPlot) env.addPlot(plot);
     }
     const base = `${env.base}-${S().MASS[el] || ''}${el}-nmr`;
-    sec.append(saveRow(env, () => plot, base, 'Spektrumu kaydet:'));
+    sec.append(saveRow(env, () => plot, base, 'Spektrumu kaydet:', `nmr:${ms.nuc}`));
     box.append(sec);
     if (absolute) box.append(h('p', { class: 'calc-note', text: `${nucLabel(el)} için kayma referansı yok: eksen −σ (mutlak perdeleme). σ referansı alanına kendi değerinizi yazabilirsiniz.` }));
     else if (ref) box.append(h('p', { class: 'calc-note muted', text: ref.source === 'custom' ? `Referans: girilen σ = ${fmt(ref.sigma, 2)} ppm.` : ref.source === 'scaled' ? `Doğrusal ölçekleme: δ = (σ − ${fmt(ref.sigma, 2)}) / ${fmt(ref.slope, 4)} (${ref.cite}). Katsayılar küçük organik moleküllere ve B3LYP/6-311+G(2d,p) geometrisine göre uyduruldu.` : `Referans: ${ref.compound}, aynı düzeyde σ = ${fmt(ref.sigma, 2)} ppm${ref.delta ? ` ve δ = ${fmt(ref.delta, 1)} ppm` : ''} (ölçek: ${ref.scale}).` }));

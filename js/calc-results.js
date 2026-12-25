@@ -836,6 +836,8 @@
       if ((!live || tab !== 'log') && logTimer) { clearInterval(logTimer); logTimer = null; }
     }
 
+    /** Çoklu spektrum penceresi, bu hesabın verilen türüyle açılır. */
+    const openMix = (kind) => { if (ctx.onAction) ctx.onAction('specMix', rec, { kind }); };
     function vibEnv() {
       const fd = freqData();
       const id = rec.state.id;
@@ -845,7 +847,7 @@
         h, rec, fd, st: tabState.get(id), unit, base,
         vib: ctx.vib || null, toast: ctx.toast || null,
         saveOutput: ctx.saveOutput, saveBytes: ctx.saveBytes,
-        onAction: ctx.onAction, rerender: render,
+        onAction: ctx.onAction, rerender: render, openMix,
         onModeSelected: ctx.onModeSelected || null,
         addPlot: (p) => { if (!extraPlots.includes(p)) extraPlots.push(p); },
         loadModes: ctx.qm ? async () => JSON.parse(await ctx.qm.readFile(id, 'modes.json', { maxBytes: 200 * 1024 * 1024 })).modes : null,
@@ -865,7 +867,7 @@
       return {
         h, rec, ed: elecData(), st, unit, base, auxCubes: st.auxCubes, cache: st.cubeCache,
         scene: ctx.scene || null, toast: ctx.toast || null,
-        saveOutput: ctx.saveOutput, onAction: ctx.onAction, rerender: render,
+        saveOutput: ctx.saveOutput, onAction: ctx.onAction, rerender: render, openMix,
         svgToPNG: ctx.svgToPNG || null,
         reportOrbital: ctx.reportOrbital ? (item, iso) => ctx.reportOrbital(rec, item, iso) : null,
         cubes: ctx.qm && ctx.qm.cubes ? (req) => ctx.qm.cubes(id, req) : null,

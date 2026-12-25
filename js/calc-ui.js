@@ -1763,6 +1763,8 @@
           toast('Yapı ana sahneye yüklendi.', 'info');
         } else if (kind === 'diagram') {
           await openDiagram(rec);
+        } else if (kind === 'specMix') {
+          await openSpecMix(rec, extra && extra.kind);
         } else if (kind === 'reportCharges') {
           appendReport(EL().chargesBlock(rec, Array.isArray(extra) ? extra : extra && extra.keys), 'Yük tablosu');
         }
@@ -2711,6 +2713,26 @@
 
     /* ---------- Tepkime termokimyası ---------- */
     /** Tepkime enerji diyagramı: bitmiş hesaplardan seviyeler (girdi, ara ürün, geçiş durumu, ürün). */
+    /** Çoklu spektrum penceresi: rec0'ın spektrumuyla açılır; bitmiş işler ve proje kayıtları eklenebilir. */
+    async function openSpecMix(rec0, kind) {
+      const cands = [...rows.values()].filter((r) => r.status === 'done').sort((a, b) => String(b.finishedAt || '').localeCompare(String(a.finishedAt || '')));
+      const known = new Set(cands.map((r) => r.id));
+      for (const p of projectRecs) if (!known.has(p.id) && p.status === 'done') { cands.push({ ...recordToRec(p).state, fromProject: true }); known.add(p.id); }
+      if (!known.has(rec0.state.id)) cands.unshift(rec0.state);
+      const spectral = (r) => !['sp', 'opt', 'scan', 'neb', 'irc', 'md', 'stable', 'polar', 'epr', 'ipea', 'composite', 'bsse', 'bs', 'pbc'].includes(r.jobType);
+      return M3D.CalcSpecMix.open({
+        h, modal: modalShell, toast, save, start: { id: rec0.state.id, kind },
+        records: cands.filter((r) => r.id === rec0.state.id || spectral(r)).slice(0, 200).map((r) => ({ id: r.id, label: [r.title || r.formula || r.id, r.label, R().JOB_LABEL[r.jobType] || r.jobType].filter(Boolean).join(' · ') })),
+        load: async (id) => {
+          if (id === rec0.state.id) return rec0;
+          const p = projectRecs.find((x) => x.id === id);
+          const r = qm && rows.has(id) ? await qm.get(id).catch(() => null) : null;
+          return r && !r.error ? r : p ? recordToRec(p) : null;
+        },
+        report: (png, label, names) => appendReport(M3D.CalcSpecMix.reportBlock(png, label, names), `${label} spektrumu`),
+      });
+    }
+
     async function openDiagram(rec0) {
       const cands = [...rows.values()].filter((r) => r.status === 'done')
         .sort((a, b) => String(a.finishedAt || '').localeCompare(String(b.finishedAt || '')));
@@ -3158,6 +3180,7 @@
       setMolecule: (m, o) => { setMolecule(m, o || {}); return { natoms: mol.atoms.length, charge: mol.charge, mult: mol.mult }; },
       openReaction: (rec) => openReaction(rec || results.current()),
       openDiagram: (rec) => openDiagram(rec || results.current()),
+      openSpecMix: (kind, rec) => openSpecMix(rec || results.current(), kind),
       importFile: (file) => importFile(file),
       refreshStatus: () => refreshStatus(),
       extInput: () => extInput(),

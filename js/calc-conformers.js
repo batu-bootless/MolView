@@ -525,7 +525,8 @@
       const name = `${env.base}-topluluk-${kind}.${k}`;
       if (k === 'png') await env.saveOutput(plot.toPNG(2), name, 'dataurl');
       else await env.saveOutput(k === 'svg' ? plot.toSVG() : plot.toCSV(), name, 'text');
-    } }))));
+    } })),
+    env.openMix ? h('button', { type: 'button', class: 'btn ghost small', text: 'Spektrumları birleştir…', title: 'Birkaç hesabın ve deney dosyasının spektrumlarını tek grafikte karşılaştırır ve ağırlıklı ortalamasını alır', onclick: () => env.openMix(kind) }) : null));
     sec.append(coverageNote(h, xd, { coverage: r.coverage, n: r.parts.length }, fmt));
     if (xd.has.uv && xd.c.achiral && kind === 'uv') sec.append(h('p', { class: 'calc-note muted', text: 'Akiral molekül: ayna eşi konformerlerin katkıları birbirini götürdüğü için topluluğun ECD spektrumu yoktur.' }));
   }

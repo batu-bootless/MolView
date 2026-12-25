@@ -276,4 +276,37 @@ describe('Hesap ekranı: analiz araçları', { timeout: 300000 }, () => {
     await win.check(`${P} [data-prop=forces]`);
     await win.waitForFunction(() => M3D.calcCtl.scene().vectors > 5);
   });
+
+  it('çoklu spektrum: iki hesap ve deney dosyası tek grafikte; ağırlık, Boltzmann payı, birleşik eğri, kayıt', async () => {
+    const { win } = ctx;
+    await win.evaluate(() => M3D.calcCtl.setModel({ method: 'hf', basis: 'sto-3g', jobType: 'freq' }));
+    await run(win, { method: 'hf', basis: 'sto-3g', jobType: 'freq' });
+    await run(win, { method: 'hf', basis: '3-21g', jobType: 'freq' });
+    await tab(win, 'vib');
+    await win.locator(`${RES} button:has-text("Spektrumları birleştir")`).click();
+    const D = win.locator('.calc-specmix-dlg');
+    await D.locator('canvas').waitFor({ timeout: 15000 });
+    assert.equal(await D.locator('.calc-mix-row').count(), 1);
+    await D.locator('[data-mix-o="add"]').selectOption('*');
+    await win.waitForFunction(() => document.querySelectorAll('.calc-mix-row').length >= 2);
+    const n = await D.locator('.calc-mix-row').count();
+    assert.match(await D.locator('.calc-mix-pct').first().textContent(), /%/);
+    await D.locator('[data-mix="weight"]').first().fill('3');
+    await D.locator('[data-mix="weight"]').first().dispatchEvent('change');
+    assert.equal((await D.locator('.calc-mix-pct').first().textContent()).trim(), `${(300 / (n + 2)).toFixed(1).replace('.', ',')} %`);
+    await D.locator('[data-mix-o="file"]').setInputFiles({ name: 'deney.csv', mimeType: 'text/csv', buffer: Buffer.from(`cm-1,abs\n${Array.from({ length: 300 }, (_, i) => `${600 + 10 * i},${Math.exp(-(((i - 100) / 6) ** 2)).toFixed(5)}`).join('\n')}\n`) });
+    await win.waitForFunction((k) => document.querySelectorAll('.calc-mix-row').length === k + 1, n);
+    assert.match(await D.locator('[role=status]').textContent(), /benzerliği: -?\d/);
+    await D.locator('[data-mix-o="boltzmann"]').click();
+    const w = await D.locator('[data-mix="weight"]').evaluateAll((a) => a.map((x) => Number(x.value)));
+    assert.ok(Math.abs(w.reduce((a, b) => a + b, 0) - 1) < 1e-3, w.join(' '));
+    const file = path.join(ctx.dir || require('node:os').tmpdir(), 'spektrumlar.csv');
+    await ctx.app.evaluate(({ dialog }, f) => { dialog.showSaveDialog = async () => ({ canceled: false, filePath: f }); }, file);
+    await D.locator('.calc-export button:has-text("CSV")').click();
+    await win.waitForTimeout(500);
+    const csv = require('node:fs').readFileSync(file, 'utf8');
+    assert.match(csv.split('\n')[0], /Birleşik/);
+    await D.locator('button:has-text("Kapat")').click();
+    await win.waitForFunction(() => !document.querySelector('.calc-specmix-dlg'));
+  });
 });

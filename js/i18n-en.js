@@ -3045,6 +3045,26 @@
     /* Atom ve bağ özellikleri */
     'Bağ değerleri': 'Bond values',
     'Bağ rengi': 'Bond colour',
+    /* Çoklu spektrum */
+    'Spektrumları birleştir…': 'Combine spectra…',
+    'Spektrumları birleştir': 'Combine spectra',
+    'Birkaç hesabın ve deney dosyasının spektrumlarını tek grafikte karşılaştırır ve ağırlıklı ortalamasını alır': 'Compares the spectra of several calculations and experimental files in one chart and takes their weighted average',
+    'Bu hesapta spektrum yok.': 'This calculation has no spectrum.',
+    'Gösterilecek spektrum yok.': 'No spectrum to show.',
+    'Birleştirilmiş spektrumlar': 'Combined spectra',
+    'Eğrinin adı': 'Curve name',
+    'Ağırlık enerjisi': 'Energy for the weights',
+    'Eklenecek hesap': 'Calculation to add',
+    '+ Hesap ekle…': '+ Add calculation…',
+    '+ Deney dosyası…': '+ Experimental file…',
+    'Üst üste kaydır': 'Stack offset',
+    'En büyük tepe 1': 'Highest peak = 1',
+    'Tek tek': 'Individual',
+    'Birleşik': 'Combined',
+    'deneysel': 'experimental',
+    'Ağırlıkları hesapla': 'Compute weights',
+    '298,15 K\'de seçilen enerjiye göre paylar; aynı molekülün konformerleri için': 'Populations at 298.15 K from the chosen energy; for conformers of one molecule',
+    'Birleşik eğri, görünen hesapların ağırlıklı ortalamasıdır. Deneysel eğri en yüksek tepeye göre ölçeklenir ve ortalamaya girmez.': 'The combined curve is the weighted average of the visible calculations. Experimental curves are scaled to the highest peak and are not part of the average.',
   };
 
   // Çözücü adları: veri dosyasındaki İngilizce ad (js/data/solvents.js)
@@ -3767,6 +3787,11 @@
     [/^Yüzeyde en az (.+) · en çok (.+) · ortalama (.+)$/, 'On the surface: min $1 · max $2 · mean $3'],
     [/^NMR perdeleme yoğunluğu, atom (\d+)$/, 'NMR shielding density, atom $1'],
     [/^Alan (.+) Å² · hacim (.+) Å³ · (\d+) yüzey öğesi · ε (.+) · toplam yüzey yükü (.+) e$/, 'Area $1 Å² · volume $2 Å³ · $3 surface elements · ε $4 · total surface charge $5 e'],
+    /* Çoklu spektrum */
+    [/^(.+): kaldır$/, '$1: remove'],
+    [/^(.+): göster$/, '$1: show'],
+    [/^(.+): renk$/, '$1: colour'],
+    [/^(.+): Ağırlık$/, '$1: weight'],
   ];
 
   M3D.I18N_EN = { exact, subs };

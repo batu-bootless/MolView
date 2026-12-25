@@ -423,7 +423,8 @@
         if (k === 'png') await env.saveOutput(plot.toPNG(2), `${base}.png`, 'dataurl');
         if (k === 'svg') await env.saveOutput(plot.toSVG(), `${base}.svg`, 'text');
         if (k === 'csv') await env.saveOutput(plot.toCSV(), `${base}.csv`, 'text');
-      } }))));
+      } })),
+      env.openMix ? h('button', { type: 'button', class: 'btn ghost small', text: 'Spektrumları birleştir…', title: 'Birkaç hesabın ve deney dosyasının spektrumlarını tek grafikte karşılaştırır ve ağırlıklı ortalamasını alır', onclick: () => env.openMix(ts.kind) }) : null));
     box.append(sec);
 
     // Durum tablosu

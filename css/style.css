@@ -2824,3 +2824,12 @@ body.info-collapsed .rz-right { margin-left: calc(var(--gap) * -1); }
 .calc-anim-row input[type='checkbox'] { justify-self: start; }
 .calc-anim-row select, .calc-anim-row input[type='number'] { height: 30px; padding: 0 8px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: #fff; font: inherit; font-size: 13px; width: 100%; }
 .calc-anim-dlg { width: min(460px, 92vw); }
+/* Çoklu spektrum penceresi */
+.calc-specmix-dlg { width: min(980px, calc(100vw - 32px)); }
+.calc-specmix-dlg .calc-spec-plot { height: 340px; flex: none; }
+.calc-mix-list { display: flex; flex-direction: column; gap: 4px; max-height: 28vh; overflow-y: auto; flex: none; }
+.calc-mix-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.calc-mix-row .calc-input { flex: 1 1 200px; min-width: 120px; }
+.calc-mix-row input[type="color"] { width: 32px; height: 28px; padding: 2px; }
+.calc-mix-row .calc-num { width: 76px; }
+.calc-mix-pct { min-width: 52px; text-align: right; font-variant-numeric: tabular-nums; }

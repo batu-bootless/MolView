@@ -155,7 +155,7 @@
    */
   function sticksFor(fd, kind, { scale = 1, ramanMode = 'activity', laserNm = 532, T = 298.15, irMode = 'kmmol', mirror = false } = {}) {
     if (!fd) return [];
-    const src = kind === 'raman' ? fd.raman : kind === 'vcd' ? fd.vcd : fd.ir;
+    const src = kind === 'raman' ? fd.raman : kind === 'vcd' ? fd.vcd : kind === 'roa' ? fd.roa : fd.ir;
     if (!src) return [];
     const out = [];
     fd.freqs.forEach((f, i) => {
@@ -846,7 +846,8 @@
           await env.saveOutput(SP().toCSV(s.list.filter((q) => !q.sticks).map((q) => ({ name: q.name, x: q.x, y: q.y })), 'dalga_sayisi_cm-1'), `${base}.csv`, 'text');
         }
       } })),
-      env.onAction ? h('button', { type: 'button', class: 'btn ghost small', text: 'Rapora ekle', title: 'Spektrum görüntüsünü rapora ekle', onclick: () => { if (plot) env.onAction('reportSpectrum', env.rec, { png: plot.toPNG(2), kind: vs.kind }); } }) : null));
+      env.onAction ? h('button', { type: 'button', class: 'btn ghost small', text: 'Rapora ekle', title: 'Spektrum görüntüsünü rapora ekle', onclick: () => { if (plot) env.onAction('reportSpectrum', env.rec, { png: plot.toPNG(2), kind: vs.kind }); } }) : null,
+      env.openMix ? h('button', { type: 'button', class: 'btn ghost small', text: 'Spektrumları birleştir…', title: 'Birkaç hesabın ve deney dosyasının spektrumlarını tek grafikte karşılaştırır ve ağırlıklı ortalamasını alır', onclick: () => env.openMix(vs.kind) }) : null));
     if (vs.kind === 'raman') sec.append(h('p', { class: 'calc-note muted', text: 'Raman aktiviteleri kutuplanabilirlik türevlerinden; kesit, lazer dalga boyu ve sıcaklıkla (Termokimya sekmesindeki T) hesaplanır.' }));
     if (vs.kind === 'vcd') {
       const flat = fd.vcd.every((v) => v == null || Math.abs(v) < 0.02);
