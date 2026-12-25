@@ -82,4 +82,4 @@ jobs:
             OPENBLAS_CORETYPE=Haswell ~/molview-motor/bin/python -I -X faulthandler engines/driver/run.py --selftest --full && echo "Haswell ile geçti" || echo "Haswell ile de çöktü"
             exit 1
           fi
-          ~/molview-motor/bin/python -I -X utf8 -m unittest discover -s engines/tests -v
+          ~/molview-motor/bin/python -I -X utf8 engines/tools/run_tests.py

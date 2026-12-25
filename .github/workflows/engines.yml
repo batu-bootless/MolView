@@ -35,7 +35,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: engines
+  group: engines-${{ inputs.plat || 'hepsi' }}
   cancel-in-progress: false
 
 env:
@@ -169,7 +169,7 @@ jobs:
           fi
           "$TPY" -I engines/driver/run.py --selftest --full
           "$TPY" -I engines/driver/run.py --capabilities
-          "$TPY" -I -X utf8 -m unittest discover -s engines/tests -v
+          "$TPY" -I -X utf8 engines/tools/run_tests.py
           UNPACKED=$(du -sk "$T" | cut -f1)
           echo "UNPACKED_KB=$UNPACKED" >> "$GITHUB_ENV"
 
