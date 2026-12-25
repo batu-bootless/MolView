@@ -51,7 +51,7 @@
       st = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false };
       try { el.setPointerCapture(e.pointerId); } catch { /* yoksay */ }
       el.classList.add('rz-active');
-      doc.body.classList.add('rz-dragging', o.axis === 'y' ? 'rz-dragging-y' : 'rz-dragging-x');
+      el.ownerDocument.body.classList.add('rz-dragging', o.axis === 'y' ? 'rz-dragging-y' : 'rz-dragging-x');
       if (o.start) o.start();
     });
     el.addEventListener('pointermove', (e) => {
@@ -66,7 +66,7 @@
       const moved = st.moved;
       st = null;
       el.classList.remove('rz-active');
-      doc.body.classList.remove('rz-dragging', 'rz-dragging-x', 'rz-dragging-y');
+      el.ownerDocument.body.classList.remove('rz-dragging', 'rz-dragging-x', 'rz-dragging-y');
       if (!moved && e && e.type === 'pointerup' && o.click) o.click();
       if (o.end) o.end(moved);
     };

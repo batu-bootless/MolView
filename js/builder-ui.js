@@ -31,6 +31,11 @@
   let stereoOn = false;
   let stereoSeq = 0;
   let coordTab = 'cart';
+  // Araç şeridi (js/workbench.js): tıklanan atoma doğrudan uygulanan araç
+  let tool = 'select';
+  let autoEdit = false; // düzenleme kipini araç açtıysa araç bırakılınca kapanır
+  const listeners = new Set();
+  const PICKS = { bond: 2, angle: 3, dihedral: 4 };
 
   /* ---------- model ↔ sahne ---------- */
   function currentModel() {
@@ -41,7 +46,7 @@
     const e = cur.entry;
     if (/^(sdf|mol)$/i.test(e.format || '') && /V[23]000/.test(String(e.data).split(/\r?\n/)[3] || '')) {
       const m = B().fromMolblock(String(e.data).split(/^\$\$\$\$/m)[0]);
-      if (m.atoms.length === v.atoms.length) return { ...m, title: m.title || titleOf(cur) };
+      if (m.atoms.length === v.atoms.length) return { ...m, title: titleOf(cur) || m.title };
     }
     // Diğer biçimler: görüntüleyicinin atomları ve bağları (dizinler sahneyle aynı)
     const m = B().empty(titleOf(cur));
@@ -98,6 +103,7 @@
     const v = ctx.viewer;
     if (!v.model || atom.model !== v.model.getID()) return true;
     const i = atom.index;
+    if (tool !== 'select' && !macro) { toolPick(i); return true; }
     const k = sel.indexOf(i);
     if (k >= 0) sel.splice(k, 1);
     else { sel.push(i); if (sel.length > 4) sel.shift(); }
@@ -106,9 +112,88 @@
     return true;
   }
 
+  function toolPick(i) {
+    const n = PICKS[tool];
+    if (n) {
+      if (sel.length >= n) sel = [];
+      const k = sel.indexOf(i);
+      if (k >= 0) sel.splice(k, 1); else sel.push(i);
+      ctx.viewer.setHighlight(sel);
+      updateUI();
+      return;
+    }
+    sel = [i];
+    if (tool === 'element') {
+      const m = currentModel();
+      if (m.atoms[i].el === element) { sel = []; return; }
+      setElementOp();
+    } else if (tool === 'fragment') fragOp();
+    else if (tool === 'delete') deleteOp();
+    else if (tool === 'addh') hydrogensOp(true);
+    if (tool !== 'fragment') { sel = []; ctx.viewer.setHighlight([]); updateUI(); }
+  }
+
+  /**
+   * Araç seçer: 'select' | 'element' | 'fragment' | 'delete' | 'addh' | 'bond' | 'angle' | 'dihedral'.
+   * o.el (element aracı), o.frag (parça kimliği). Araç bu yapıda kullanılamıyorsa false döner.
+   */
+  function setTool(name, o = {}) {
+    if (name !== 'select') {
+      const cur = ctx.getCurrent();
+      if (cur && cur.info && cur.info.isMacro) { ctx.toast(T('Kurucu araçları küçük moleküllerde çalışır; önce bir molekül açın ya da Yeni molekül deyin.'), 'error'); return false; }
+      if (o.el) chooseElement(o.el);
+      if (!editing) { fillFragments(); setEditing(true); if (!editing) return false; autoEdit = true; }
+      if (o.frag) { $('#build-frag').value = o.frag; syncFragDel(); }
+    }
+    tool = name;
+    sel = [];
+    ctx.viewer.setHighlight([]);
+    if (name === 'select' && autoEdit) { autoEdit = false; setEditing(false); }
+    document.body.classList.toggle('build-tool', name !== 'select');
+    updateUI();
+    return true;
+  }
+  /** Bağ, açı ve dihedral aracında seçimin ölçüsü: {kind, names, value, order} ya da null. */
+  function geometry() {
+    const n = PICKS[tool];
+    if (!editing || macro || !n || sel.length !== n) return null;
+    const m = currentModel();
+    const [i, j, k, l] = sel;
+    const value = n === 2 ? B().distance(m, i, j) : n === 3 ? B().angle(m, i, j, k) : B().dihedral(m, i, j, k, l);
+    const bi = n === 2 ? B().bondIndex(m, i, j) : -1;
+    return { kind: tool, names: sel.map((x) => label(m, x)), value, order: bi >= 0 ? m.bonds[bi].o : 0 };
+  }
+  function withValue(val) {
+    const m = currentModel();
+    const [i, j, k, l] = sel;
+    return sel.length === 2 ? B().setDistance(m, i, j, val) : sel.length === 3 ? B().setAngle(m, i, j, k, val) : B().setDihedral(m, i, j, k, l, val);
+  }
+  /** Değeri sahnede gösterir; `keep` verilirse geri alınabilir bir adım olarak işler. */
+  function setGeometry(val, keep) {
+    if (!geometry() || !Number.isFinite(val)) return;
+    const out = withValue(val);
+    if (keep) commit(out, { keepSel: true });
+    else ctx.viewer.previewCoords(out.atoms);
+  }
+  /** Seçili parçayı ya da elementi yeni bir molekül olarak başlatır (boş sahne). */
+  function startWith(o = {}) {
+    const m0 = B().empty(T('Yeni yapı'));
+    let m;
+    const f = o.frag ? findFrag(o.frag) : null;
+    if (f) m = B().addMolecule(m0, f).model;
+    else m = B().addHydrogens(B().addAtom(m0, -1, o.el || 'C').model);
+    macro = false;
+    hist = B().history(m);
+    render(m);
+  }
+
   function label(m, i) { return `${m.atoms[i].el}${i + 1}`; }
 
   function updateUI() {
+    renderCard();
+    for (const fn of listeners) fn();
+  }
+  function renderCard() {
     const m = macro ? null : (hist ? hist.current : null) || (editing ? currentModel() : null);
     $('#build-undo').disabled = !(hist && hist.canUndo);
     $('#build-redo').disabled = !(hist && hist.canRedo);
@@ -277,10 +362,12 @@
     if (sel.length === 1) {
       const r = B().attachFragment(m, sel[0], f);
       sel = [];
-      return commit(r.model, { status: `${fragName(f)} ${T('bağlandı')}.` });
+      commit(r.model, { status: `${fragName(f)} ${T('bağlandı')}.` });
+      return ctx.viewer.keepInView();
     }
     const r = B().addMolecule(m, f);
     commit(r.model, { status: `${fragName(f)} ${T('sahneye eklendi')}.` });
+    return ctx.viewer.keepInView();
   }
 
   function fragSaveOp() {
@@ -386,6 +473,7 @@
 
   /* ---------- kip ---------- */
   function setEditing(on) {
+    if (!on && tool !== 'select') { tool = 'select'; autoEdit = false; document.body.classList.remove('build-tool'); }
     const cur = ctx.getCurrent();
     if (on && cur && cur.info && cur.info.isMacro && !/^pdb$/i.test(cur.entry.format || '')) {
       ctx.toast(T('Bu büyük yapı düzenlenemez; yalnızca protein yapı dosyalarında kalıntı adları değiştirilebilir.'), 'error');
@@ -427,6 +515,7 @@
       hist = null;
       sel = [];
       macro = !!(cur && cur.info && cur.info.isMacro);
+      if (macro && tool !== 'select') setTool('select');
       if (editing) setEditing(true);
       if (stereoOn && !macro) refreshStereo(currentModel());
       detectSym();
@@ -529,6 +618,10 @@
     return m.atoms.length ? m : null;
   }
   function detectSym() {
+    detectSymCard();
+    for (const fn of listeners) fn();
+  }
+  function detectSymCard() {
     const S = M3D.Symmetry;
     const card = $('#sym-card');
     if (!S || !card) return;
@@ -618,7 +711,7 @@
     on('#sym-apply', 'click', symApply);
     on('#sym-card', 'toggle', () => { if ($('#sym-card').open) detectSym(); });
     document.addEventListener('keydown', (e) => {
-      if (!editing || !(e.ctrlKey || e.metaKey)) return;
+      if (!(editing || hist) || !(e.ctrlKey || e.metaKey)) return;
       if (e.target.closest && e.target.closest('input, textarea, select, [contenteditable], dialog')) return;
       const k = e.key.toLowerCase();
       if (k === 'z' && !e.shiftKey) { e.preventDefault(); undoOp(false); } else if (k === 'y' || (k === 'z' && e.shiftKey)) { e.preventDefault(); undoOp(true); }
@@ -626,5 +719,15 @@
     if (M3D.I18N && M3D.I18N.lang === 'en') fillFragments();
   }
 
-  M3D.BuilderUI = { init, picked, update, get editing() { return editing; }, currentModel: () => currentModel(), _sel: () => sel.slice() };
+  M3D.BuilderUI = {
+    init, picked, update, get editing() { return editing; },
+    setTool, get tool() { return tool; }, get element() { return element; },
+    geometry, setGeometry, bondOrder: bondOp, startWith,
+    undo: () => undoOp(false), redo: () => undoOp(true), hydrogens: hydrogensOp, clean: cleanOp,
+    history: () => ({ undo: !!(hist && hist.canUndo), redo: !!(hist && hist.canRedo) }),
+    symmetry: () => (symInfo ? { html: prettyGroup(symInfo.r.group), text: String(symInfo.r.group) } : null),
+    fragments: allFragments, fragment: findFrag, fragName, PT,
+    onChange: (fn) => { listeners.add(fn); return () => listeners.delete(fn); },
+    currentModel: () => currentModel(), _sel: () => sel.slice(),
+  };
 })(typeof window !== 'undefined' ? window : globalThis);

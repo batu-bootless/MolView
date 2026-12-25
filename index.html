@@ -8,6 +8,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; worker-src 'self' blob:; connect-src 'self' https://pubchem.ncbi.nlm.nih.gov https://files.rcsb.org https://data.rcsb.org https://cactus.nci.nih.gov https://www.crystallography.net https://qiserver.ugr.es">
 <link rel="stylesheet" href="css/fonts.css">
 <link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/workbench.css">
 </head>
 <body>
 <div class="app">
@@ -59,6 +60,9 @@
       </button>
     </div>
   </header>
+
+  <!-- Araç şeridi ve durum çubuğu js/workbench.js ile doldurulur -->
+  <div class="toolstrip" id="toolstrip" role="toolbar" aria-label="Kurucu ve hesap araçları"></div>
 
   <aside class="panel panel-left" id="library-panel" aria-label="Kütüphane ve yapı araması">
     <div class="panel-top">
@@ -484,6 +488,7 @@
       <div class="field">
         <div class="field-label">Arka plan</div>
         <div class="swatches" id="bg-swatches">
+          <button type="button" data-bg="mavi" style="--sw:linear-gradient(#7486ad, #26314f)" aria-label="Mavi geçiş"></button>
           <button type="button" data-bg="#ffffff" style="--sw:#ffffff" aria-label="Beyaz"></button>
           <button type="button" data-bg="#f1f4f8" style="--sw:#f1f4f8" aria-label="Açık gri"></button>
           <button type="button" data-bg="#3a4150" style="--sw:#3a4150" aria-label="Gri"></button>
@@ -609,6 +614,8 @@
     </details>
 
   </aside>
+
+  <footer class="statusbar" id="statusbar" aria-label="Durum çubuğu"></footer>
 </div>
 
 <dialog id="shot-dialog" class="shot-dialog">
@@ -680,7 +687,7 @@
     </label>
     <label class="pa-field">Arka plan
       <select name="background">
-        <option value="#ffffff">Beyaz</option><option value="#f1f4f8">Açık gri</option><option value="#3a4150">Koyu gri</option>
+        <option value="mavi">Mavi geçiş</option><option value="#ffffff">Beyaz</option><option value="#f1f4f8">Açık gri</option><option value="#3a4150">Koyu gri</option>
         <option value="#0b0f17">Gece mavisi</option><option value="#000000">Siyah</option>
       </select>
     </label>
@@ -1299,6 +1306,8 @@
 <script src="js/calc-guide.js"></script>
 <script src="js/calc-batch.js"></script>
 <script src="js/calc-ui.js"></script>
+<script src="js/calc-window.js"></script>
+<script src="js/workbench.js"></script>
 <script src="js/cod.js"></script>
 <script src="js/mixture.js"></script>
 <script src="js/activity.js"></script>

@@ -7,7 +7,7 @@
  *  - Güvenlik: contextIsolation + sandbox, dış bağlantılar varsayılan tarayıcıda açılır
  */
 'use strict';
-const { app, BrowserWindow, Menu, dialog, ipcMain, shell, protocol, net, nativeTheme, utilityProcess, safeStorage } = require('electron');
+const { app, BrowserWindow, Menu, dialog, ipcMain, shell, protocol, net, nativeTheme, utilityProcess, safeStorage, screen } = require('electron');
 const os = require('node:os');
 const path = require('node:path');
 const fs = require('node:fs/promises');
@@ -34,6 +34,7 @@ const safety = require('./data-safety');
 const APP_ROOT = path.join(__dirname, '..');
 const SCHEME = 'molview';
 const START_URL = `${SCHEME}://app/index.html`;
+const CALC_URL = `${SCHEME}://app/hesap.html`;
 const OPENABLE = ['molview', 'pdb', 'ent', 'sdf', 'sd', 'mol', 'mol2', 'xyz', 'cif', 'mmcif', 'pqr', 'gro'];
 const MAX_FILE_BYTES = 200 * 1024 * 1024;
 
@@ -56,6 +57,9 @@ protocol.registerSchemesAsPrivileged([
 ]);
 
 let win = null;
+let calcWin = null; // hesap penceresi: içeriğini ana pencerenin betikleri yönetir (js/calc-window.js)
+// Kaydet/aç pencereleri, istek hangi pencereden geldiyse onun önünde açılır
+const dialogWin = () => (calcWin && !calcWin.isDestroyed() && calcWin.isFocused() ? calcWin : win);
 let splash = null; // açılış ekranı (ana pencere hazır olana dek görünür)
 let splashShownAt = 0;
 let pendingPath = fileFromArgv(process.argv);
@@ -86,7 +90,12 @@ async function sendOpenFile(filePath) {
 }
 
 function menuAction(action) {
-  return () => win && win.webContents.send('menu', action);
+  return () => {
+    if (!win || win.isDestroyed()) return;
+    // Mac'te menü çubuğu ortaktır: hesap penceresindeyken seçilen sahne eylemi ana pencereyi öne getirir
+    if (calcWin && !calcWin.isDestroyed() && calcWin.isFocused() && !/^calc-/.test(action)) win.focus();
+    win.webContents.send('menu', action);
+  };
 }
 
 // Menü etiketleri: arayüz dili İngilizceyse çevrilir (arayüzün geri kalanı js/i18n.js ile)
@@ -102,11 +111,20 @@ const MENU_EN = {
   'Yeniden yükle': 'Reload', 'Geliştirici araçları': 'Developer tools', Yardım: 'Help', 'Klavye kısayolları': 'Keyboard shortcuts', 'Hesap kılavuzu': 'Calculation guide',
   'Güncellemeleri denetle…': 'Check for updates…', 'Lisanslar ve kaynaklar': 'Licenses and sources', 'Günlük klasörünü aç': 'Open log folder',
   'Hata bildir…': 'Report a problem…', 'MolView hakkında': 'About MolView',
+  Oluştur: 'Build', 'Yeni molekül': 'New molecule', 'Element…': 'Element…', 'Halka…': 'Ring…', 'Grup ya da ligand…': 'Group or ligand…',
+  'Amino asit ya da nükleozit…': 'Amino acid or nucleoside…', 'Bağı değiştir': 'Modify bond', 'Açıyı değiştir': 'Modify angle', 'Dihedrali değiştir': 'Modify dihedral',
+  'Hidrojenleri tamamla': 'Complete hydrogens', 'Hidrojenleri sil': 'Remove hydrogens', 'Atom sil': 'Delete atom', 'Yapıyı temizle (kuvvet alanı)': 'Clean structure (force field)',
+  'Ayna görüntüsü': 'Mirror image', 'Simetri ve nokta grubu…': 'Symmetry and point group…', 'Koordinat tabloları…': 'Coordinate tables…',
+  Hesapla: 'Calculate', 'Hesap kurulumu…': 'Calculation setup…', 'Tek nokta enerji': 'Single-point energy', 'Geometri iyileştirme': 'Geometry optimization',
+  'İyileştirme ve frekans': 'Optimization and frequencies', 'Uyarılmış durumlar (UV-Vis)': 'Excited states (UV-Vis)', NMR: 'NMR', 'Geçiş durumu': 'Transition state', 'Konformer araması': 'Conformer search',
+  Sonuçlar: 'Results', Özet: 'Summary', Adımlar: 'Steps', Titreşimler: 'Vibrations', Termokimya: 'Thermochemistry', Yüzeyler: 'Surfaces', Orbitaller: 'Orbitals', 'Yükler ve bağlar': 'Charges and bonds', 'UV-Vis ve ECD': 'UV-Vis and ECD', 'NMR ve EPR': 'NMR and EPR',
+  'Bütün hesaplar…': 'All calculations…', Pencere: 'Window', 'Hesap penceresi': 'Calculation window', 'Hesabı ana pencereye yerleştir / ayır': 'Dock / undock calculation',
+  'Bilgi panelini göster/gizle': 'Show/hide info panel', 'Simge durumuna küçült': 'Minimize',
 };
 const L = (tr) => (settings.language === 'en' && MENU_EN[tr]) || tr;
 const isEn = () => settings.language === 'en'; // ana süreçteki iletiler ve kayıt başlıkları için
 
-// Dosya / Düzen / Görünüm / Yardım menüleri: hem uygulama menüsü hem de Mac'teki pencere içi menü çubuğu bunu kullanır
+// Dosya / Düzen / Oluştur / Görünüm / Hesapla / Sonuçlar / Pencere / Yardım menüleri: hem uygulama menüsü hem de Mac'teki pencere içi menü çubuğu bunu kullanır
 function menuTemplate() {
   const isMac = process.platform === 'darwin';
   return [
@@ -117,8 +135,6 @@ function menuTemplate() {
         { type: 'separator' },
         { label: L('Aç (yapı dosyası ya da proje)…'), accelerator: 'CmdOrCtrl+O', click: menuAction('open') },
         { label: L('Molekül ara'), accelerator: 'CmdOrCtrl+F', click: menuAction('focus-search') },
-        { label: L('Harici hesap dosyasını içe aktar…'), click: menuAction('calc-import') },
-        { label: L('Biçim dönüştürücü…'), click: menuAction('calc-convert') },
         { type: 'separator' },
         { label: L('Projeyi kaydet'), accelerator: 'CmdOrCtrl+S', click: menuAction('save-project') },
         { label: L('Projeyi farklı kaydet…'), accelerator: 'CmdOrCtrl+Shift+S', click: menuAction('save-project-as') },
@@ -146,17 +162,39 @@ function menuTemplate() {
       ],
     },
     {
+      label: L('Oluştur'),
+      submenu: [
+        { label: L('Yeni molekül'), accelerator: 'CmdOrCtrl+N', click: menuAction('edit:new') },
+        { type: 'separator' },
+        { label: L('Element…'), click: menuAction('pick:element') },
+        { label: L('Halka…'), click: menuAction('pick:ring') },
+        { label: L('Grup ya da ligand…'), click: menuAction('pick:group') },
+        { label: L('Amino asit ya da nükleozit…'), click: menuAction('pick:residue') },
+        { type: 'separator' },
+        { label: L('Bağı değiştir'), click: menuAction('tool:bond') },
+        { label: L('Açıyı değiştir'), click: menuAction('tool:angle') },
+        { label: L('Dihedrali değiştir'), click: menuAction('tool:dihedral') },
+        { type: 'separator' },
+        { label: L('Hidrojenleri tamamla'), click: menuAction('edit:addh') },
+        { label: L('Hidrojenleri sil'), click: menuAction('edit:remh') },
+        { label: L('Atom sil'), click: menuAction('tool:delete') },
+        { label: L('Yapıyı temizle (kuvvet alanı)'), click: menuAction('edit:clean') },
+        { label: L('Ayna görüntüsü'), click: menuAction('mirror') },
+        { type: 'separator' },
+        { label: L('Simetri ve nokta grubu…'), click: menuAction('edit:sym') },
+        { label: L('Koordinat tabloları…'), click: menuAction('coord-tables') },
+        { label: L('Çizim tahtası'), accelerator: 'CmdOrCtrl+4', click: menuAction('view-draw') },
+      ],
+    },
+    {
       label: L('Görünüm'),
       submenu: [
         { label: L('3B görünüm'), accelerator: 'CmdOrCtrl+1', click: menuAction('view-3d') },
         { label: L('2B formül'), accelerator: 'CmdOrCtrl+2', click: menuAction('view-2d') },
         { label: L('3B + 2B yan yana'), accelerator: 'CmdOrCtrl+3', click: menuAction('view-split') },
-        { label: L('Çizim tahtası'), accelerator: 'CmdOrCtrl+4', click: menuAction('view-draw') },
-        { label: L('Hesap'), accelerator: 'CmdOrCtrl+5', click: menuAction('view-calc') },
         { type: 'separator' },
         { label: L('Görünümü sıfırla'), accelerator: 'Home', click: menuAction('reset') },
         { label: L('Otomatik döndür'), accelerator: 'CmdOrCtrl+D', click: menuAction('spin') },
-        { label: L('Kütüphane panelini göster/gizle'), accelerator: 'CmdOrCtrl+L', click: menuAction('toggle-library') },
         { type: 'separator' },
         { role: 'togglefullscreen', label: L('Tam ekran') },
         { role: 'zoomIn', label: L('Arayüzü büyüt') },
@@ -168,10 +206,55 @@ function menuTemplate() {
       ],
     },
     {
+      label: L('Hesapla'),
+      submenu: [
+        { label: L('Hesap kurulumu…'), accelerator: 'CmdOrCtrl+5', click: menuAction('calc-setup') },
+        { type: 'separator' },
+        { label: L('Tek nokta enerji'), click: menuAction('calc-job:sp') },
+        { label: L('Geometri iyileştirme'), click: menuAction('calc-job:opt') },
+        { label: L('İyileştirme ve frekans'), click: menuAction('calc-job:optfreq') },
+        { label: L('Uyarılmış durumlar (UV-Vis)'), click: menuAction('calc-job:td') },
+        { label: L('NMR'), click: menuAction('calc-job:nmr') },
+        { label: L('Geçiş durumu'), click: menuAction('calc-job:ts') },
+        { label: L('Konformer araması'), click: menuAction('calc-job:conformers') },
+        { type: 'separator' },
+        { label: L('Harici hesap dosyasını içe aktar…'), click: menuAction('calc-import') },
+        { label: L('Biçim dönüştürücü…'), click: menuAction('calc-convert') },
+        { label: L('Hesap kılavuzu'), click: menuAction('calc-guide') },
+      ],
+    },
+    {
+      label: L('Sonuçlar'),
+      submenu: [
+        { label: L('Özet'), click: menuAction('calc-tab:summary') },
+        { label: L('Adımlar'), click: menuAction('calc-tab:steps') },
+        { label: L('Titreşimler'), click: menuAction('calc-tab:vib') },
+        { label: L('Termokimya'), click: menuAction('calc-tab:thermo') },
+        { label: L('Orbitaller'), click: menuAction('calc-tab:orb') },
+        { label: L('Yüzeyler'), click: menuAction('calc-tab:surf') },
+        { label: L('Yükler ve bağlar'), click: menuAction('calc-tab:charges') },
+        { label: L('UV-Vis ve ECD'), click: menuAction('calc-tab:td') },
+        { label: L('NMR ve EPR'), click: menuAction('calc-tab:mag') },
+        { type: 'separator' },
+        { label: L('Bütün hesaplar…'), click: menuAction('calc-all') },
+      ],
+    },
+    {
+      label: L('Pencere'),
+      submenu: [
+        { label: L('Hesap penceresi'), click: menuAction('view-calc') },
+        { label: L('Hesabı ana pencereye yerleştir / ayır'), click: menuAction('calc-dock') },
+        { type: 'separator' },
+        { label: L('Kütüphane panelini göster/gizle'), accelerator: 'CmdOrCtrl+L', click: menuAction('toggle-library') },
+        { label: L('Bilgi panelini göster/gizle'), accelerator: 'CmdOrCtrl+Shift+L', click: menuAction('toggle-info') },
+        { type: 'separator' },
+        { role: 'minimize', label: L('Simge durumuna küçült') },
+      ],
+    },
+    {
       label: L('Yardım'),
       submenu: [
         { label: L('Klavye kısayolları'), accelerator: 'F1', click: menuAction('shortcuts') },
-        { label: L('Hesap kılavuzu'), click: menuAction('calc-guide') },
         { label: L('Güncellemeleri denetle…'), click: () => checkForUpdates(true) },
         { type: 'separator' },
         { label: L('Lisanslar ve kaynaklar'), click: menuAction('licenses') },
@@ -213,7 +296,8 @@ const SETTINGS_DEFAULTS = {
   language: 'tr', // 'tr' | 'en'
   smallRep: 'ballstick',
   macroRep: 'cartoon',
-  background: '#ffffff',
+  background: 'mavi', // geçişli mavi ('mavi') ya da düz renk (#rrggbb)
+  look: 2, // görünüm sürümü: 2 = araç şeritli düzen (0.45)
   showH: true,
   startup: 'Kafein', // boş: açılışta molekül yok
   online: true,
@@ -248,6 +332,8 @@ function loadSettings() {
   // Asıl dosya bozuksa (yarım yazılmış) .yedek kullanılır: çalışma alanı yolu ve ayarlar sıfırlanmasın
   const { data, from } = safety.readJsonSafeSync(SETTINGS_FILE());
   settings = { ...SETTINGS_DEFAULTS, ...(data || {}) };
+  // Varsayılan 3B zemin değişti: eski varsayılanla (beyaz) kaydedilmiş ayarlar bir kez yenisine geçer, başka renkler kalır
+  if (data && !data.look && data.background === '#ffffff') settings.background = SETTINGS_DEFAULTS.background;
   if (from === 'backup') {
     log.warn('settings.json okunamadı; yedekten (settings.json.yedek) geri yüklendi');
     try { safety.writeJsonSafeSync(SETTINGS_FILE(), settings); } catch { /* yoksay */ }
@@ -658,7 +744,7 @@ function createWindow() {
     setTimeout(reportRescued, 1500);
     setTimeout(offerPreviousWorkspace, Number(process.env.MOLVIEW_FIND_WS_MS) || 5000);
   });
-  win.on('closed', () => (win = null));
+  win.on('closed', () => { win = null; destroyCalcWindow(); });
   if (qmJobs) qmJobs.reopen();
   let stopJobs = false; // hesap ancak pencere gerçekten kapanırken durdurulur
   win.on('close', (e) => {
@@ -701,9 +787,13 @@ function createWindow() {
 
   // Dış bağlantılar (PubChem/RCSB sayfaları) sistem tarayıcısında açılır
   win.webContents.setWindowOpenHandler(({ url }) => {
+    if (url === CALC_URL && !(calcWin && !calcWin.isDestroyed())) return { action: 'allow', overrideBrowserWindowOptions: calcWindowOptions() };
     if (/^https?:\/\//.test(url)) shell.openExternal(url);
     return { action: 'deny' };
   });
+  win.webContents.on('did-create-window', (child, d) => { if (d && d.url === CALC_URL) setupCalcWindow(child); });
+  // Ana pencere yeniden yüklenir ya da kapanırsa hesap penceresinin betikleri de gider
+  win.webContents.on('did-start-navigation', (d) => { if (d.isMainFrame && !d.isSameDocument) destroyCalcWindow(); });
   win.webContents.on('will-navigate', (e, url) => {
     if (!url.startsWith(`${SCHEME}://`)) {
       e.preventDefault();
@@ -714,6 +804,94 @@ function createWindow() {
   Menu.setApplicationMenu(buildMenu());
   win.loadURL(START_URL);
 }
+
+/* ---------- Hesap penceresi ---------- */
+const CALC_BOUNDS_FILE = () => path.join(app.getPath('userData'), 'hesap-penceresi.json');
+function calcWindowOptions() {
+  const main = win && !win.isDestroyed() ? win.getBounds() : null;
+  const area = (main ? screen.getDisplayMatching(main) : screen.getPrimaryDisplay()).workArea;
+  const width = Math.min(1360, area.width);
+  const height = Math.min(880, area.height);
+  let b = { width, height, x: Math.round(area.x + (area.width - width) / 2), y: Math.round(area.y + (area.height - height) / 2) };
+  try {
+    const { data } = safety.readJsonSafeSync(CALC_BOUNDS_FILE());
+    const s = data && data.bounds;
+    if (s && [s.x, s.y, s.width, s.height].every(Number.isFinite)) {
+      // Kayıtlı yer artık takılı olmayan bir ekrandaysa kullanılmaz
+      const a = screen.getDisplayMatching(s).workArea;
+      const seen = Math.min(s.x + s.width, a.x + a.width) - Math.max(s.x, a.x) > 200 && s.y >= a.y - 10 && s.y < a.y + a.height - 100;
+      if (seen) b = { x: s.x, y: s.y, width: s.width, height: s.height };
+    }
+  } catch { /* ilk açılış */ }
+  return {
+    ...b,
+    minWidth: 860,
+    minHeight: 560,
+    show: false,
+    title: isEn() ? 'Calculation' : 'Hesap',
+    backgroundColor: '#eef1f6',
+    autoHideMenuBar: true,
+    icon: path.join(APP_ROOT, 'build', 'icon.png'),
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true, spellcheck: false, backgroundThrottling: false },
+  };
+}
+function setupCalcWindow(child) {
+  calcWin = child;
+  // Windows/Linux: menü kısayolları (Home, Ctrl+O…) hesap penceresindeki alanlara karışmasın
+  if (process.platform !== 'darwin') child.removeMenu();
+  // Hesap penceresi ana pencereyi bütünüyle örtse de canlandırmalar ve ilerleme durmasın
+  if (win && !win.isDestroyed()) win.webContents.setBackgroundThrottling(false);
+  let max = false;
+  try { max = !!(safety.readJsonSafeSync(CALC_BOUNDS_FILE()).data || {}).maximized; } catch { /* ilk açılış */ }
+  const remember = () => {
+    if (child.isDestroyed()) return;
+    try { safety.writeJsonSafeSync(CALC_BOUNDS_FILE(), { bounds: child.getNormalBounds(), maximized: child.isMaximized() }); } catch { /* önemsiz */ }
+  };
+  child.once('ready-to-show', () => { if (max) child.maximize(); child.show(); });
+  // Kapatma düğmesi pencereyi gizler: süren hesap, açık sonuç ve 3B görünüm olduğu gibi kalır
+  child.on('close', (e) => {
+    remember();
+    if (child.reallyClose || !win || win.isDestroyed()) return;
+    e.preventDefault();
+    child.hide();
+    win.webContents.setBackgroundThrottling(true);
+    win.webContents.send('calcwin', { state: 'hidden' });
+    win.focus();
+  });
+  child.on('closed', () => { if (calcWin === child) calcWin = null; });
+  child.webContents.setWindowOpenHandler(({ url }) => {
+    if (/^https?:\/\//.test(url)) shell.openExternal(url);
+    return { action: 'deny' };
+  });
+  child.webContents.on('will-navigate', (e, url) => {
+    if (url === CALC_URL) return;
+    e.preventDefault();
+    if (/^https?:\/\//.test(url)) shell.openExternal(url);
+  });
+}
+function destroyCalcWindow() {
+  const w = calcWin;
+  calcWin = null;
+  if (!w || w.isDestroyed()) return;
+  w.reallyClose = true;
+  w.close();
+}
+ipcMain.handle('calcwin:show', () => {
+  if (!calcWin || calcWin.isDestroyed()) return false;
+  if (win && !win.isDestroyed()) win.webContents.setBackgroundThrottling(false);
+  if (calcWin.isMinimized()) calcWin.restore();
+  calcWin.show();
+  calcWin.focus();
+  return true;
+});
+ipcMain.handle('calcwin:hide', () => { if (calcWin && !calcWin.isDestroyed()) calcWin.close(); return true; });
+ipcMain.handle('calcwin:destroy', () => { destroyCalcWindow(); return true; });
+ipcMain.handle('calcwin:main', () => {
+  if (!win || win.isDestroyed()) return false;
+  if (win.isMinimized()) win.restore();
+  win.focus();
+  return true;
+});
 
 /* ---------- IPC ---------- */
 ipcMain.handle('file:open', async () => {
@@ -800,7 +978,7 @@ async function targetPath({ defaultName, fallback, wsId, direct, title, filters 
     if (!DIRECT_EXT.has(path.extname(name).toLowerCase())) throw new Error('Bu dosya türü proje klasörüne doğrudan kaydedilemez');
     return uniquePath(pdir, name);
   }
-  const r = await dialog.showSaveDialog(win, { title, defaultPath: path.join(pdir || app.getPath('documents'), name), filters });
+  const r = await dialog.showSaveDialog(dialogWin(), { title, defaultPath: path.join(pdir || app.getPath('documents'), name), filters });
   return r.canceled || !r.filePath ? null : r.filePath;
 }
 // Kenar boşlukları (mm): Dar · Normal · Geniş — rapor editöründeki sayfa yapısıyla aynı
@@ -1043,7 +1221,7 @@ require('./engines').register({ ipcMain, app, net, dialog, shell, getWin: () => 
 
 // Hesap işleri (Hesap ekranı): kuyruk, iptal, sürdürme; iş klasörleri çalışma alanında
 const qmJobs = require('./qm').register({
-  ipcMain, app, shell, dialog, getWin: () => win, getSettings: () => settings,
+  ipcMain, app, shell, dialog, getWin: () => win, getDialogWin: dialogWin, getSettings: () => settings,
   getWorkspaceDir: () => getWorkspace().dir, logActivity, engines: require('./engines'), log,
 });
 
@@ -1139,6 +1317,8 @@ if (process.argv.includes('--mol-denetle')) {
   app.on('window-all-closed', () => {
     if (process.platform !== 'darwin') app.quit();
   });
+  // Uygulama kapanırken hesap penceresi gizlenmez, gerçekten kapanır
+  app.on('before-quit', () => { if (calcWin && !calcWin.isDestroyed()) calcWin.reallyClose = true; });
   // Arayüz deposunda bekleyen yazımlar kapanışta diske işlenir
   app.on('before-quit', flushStorage);
   // Süren hesap süreçleri uygulamayla birlikte sonlanır (ayrı süreç grubu kendiliğinden ölmez)

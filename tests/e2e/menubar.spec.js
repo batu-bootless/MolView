@@ -1,6 +1,6 @@
 'use strict';
 /*
- * Pencere içi menü çubuğu (Mac): Dosya / Düzen / Görünüm / Yardım pencerenin sol üstünde yan yana,
+ * Pencere içi menü çubuğu (Mac): Dosya, Düzen, Oluştur… Yardım pencerenin sol üstünde yan yana,
  * tıklanınca ilgili menü açılır, ok tuşlarıyla gezilir, dil değişince adlar çevrilir.
  * Mac dışında çubuk oluşturulmaz (Windows'ta menü zaten pencerede). Linux'taki testte Mac davranışı
  * MOLVIEW_INAPP_MENU=1 ile açılır.
@@ -25,7 +25,7 @@ describe('Pencere içi menü çubuğu', { timeout: 600000 }, () => {
   it('menüler sol üstte yan yana; uygulama alanı pencereye sığar', async () => {
     const { win } = ctx;
     await win.waitForSelector('#menubar button', { timeout: 15000 });
-    assert.deepEqual(await labels(win), ['Dosya', 'Düzen', 'Görünüm', 'Yardım']);
+    assert.deepEqual(await labels(win), ['Dosya', 'Düzen', 'Oluştur', 'Görünüm', 'Hesapla', 'Sonuçlar', 'Pencere', 'Yardım']);
     const g = await win.evaluate(() => {
       const bar = document.querySelector('#menubar').getBoundingClientRect();
       const first = document.querySelector('#menubar button').getBoundingClientRect();
@@ -42,10 +42,14 @@ describe('Pencere içi menü çubuğu', { timeout: 600000 }, () => {
 
   it('menü adına tıklayınca o menü açılır (Görünüm → 3B görünüm, 2B formül…)', async () => {
     const { win } = ctx;
-    const items = await win.evaluate(() => window.desktop.menuBar.popup(2, 0, 0));
-    for (const s of ['3B görünüm', '2B formül', 'Çizim tahtası', 'Tam ekran']) assert.ok(items.includes(s), s);
+    const items = await win.evaluate(() => window.desktop.menuBar.popup(3, 0, 0));
+    for (const s of ['3B görünüm', '2B formül', '3B + 2B yan yana', 'Tam ekran']) assert.ok(items.includes(s), s);
     const file = await win.evaluate(() => window.desktop.menuBar.popup(0, 0, 0));
     for (const s of ['Çalışma alanı…', 'Projeyi kaydet', 'PDF raporu…']) assert.ok(file.includes(s), s);
+    const build = await win.evaluate(() => window.desktop.menuBar.popup(2, 0, 0));
+    for (const s of ['Yeni molekül', 'Halka…', 'Dihedrali değiştir', 'Çizim tahtası']) assert.ok(build.includes(s), s);
+    const calc = await win.evaluate(() => window.desktop.menuBar.popup(4, 0, 0));
+    for (const s of ['Hesap kurulumu…', 'Geometri iyileştirme', 'Hesap kılavuzu']) assert.ok(calc.includes(s), s);
     await win.click('#menubar button[data-menu="2"]');
     await win.waitForFunction(() => document.querySelector('#menubar button[data-menu="2"]').getAttribute('aria-expanded') === 'false', null, { timeout: 10000 });
   });
@@ -57,7 +61,7 @@ describe('Pencere içi menü çubuğu', { timeout: 600000 }, () => {
     assert.equal(await win.evaluate(() => document.activeElement.dataset.menu), '1');
     await win.keyboard.press('ArrowLeft');
     await win.keyboard.press('ArrowLeft');
-    assert.equal(await win.evaluate(() => document.activeElement.dataset.menu), '3');
+    assert.equal(await win.evaluate(() => document.activeElement.dataset.menu), '7');
     assert.equal(await win.evaluate(() => [...document.querySelectorAll('#menubar button')].filter((b) => b.tabIndex === 0).length), 1);
   });
 
@@ -65,7 +69,7 @@ describe('Pencere içi menü çubuğu', { timeout: 600000 }, () => {
     const { win } = ctx;
     await win.evaluate(() => window.desktop.setSettings({ language: 'en' }));
     await win.waitForFunction(() => document.querySelector('#menubar button').textContent === 'File', null, { timeout: 10000 });
-    assert.deepEqual(await labels(win), ['File', 'Edit', 'View', 'Help']);
+    assert.deepEqual(await labels(win), ['File', 'Edit', 'Build', 'View', 'Calculate', 'Results', 'Window', 'Help']);
     await win.evaluate(() => window.desktop.setSettings({ language: 'tr' }));
     await win.waitForFunction(() => document.querySelector('#menubar button').textContent === 'Dosya', null, { timeout: 10000 });
   });

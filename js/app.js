@@ -248,7 +248,7 @@
       // Kuantum hesap dosyaları (çıktı, ara dosya, orbital, hacim verisi, girdi) Hesap ekranına alınır
       const qk = M3D.QmImport && M3D.calcCtl && /\.(log|out|fchk|fch|molden|wfn|cube|cub|gjf|com|gjc)$/i.test(String(name || '')) ? M3D.QmImport.detect(name, text) : null;
       if (qk && qk.kind !== 'xyz') {
-        setView('calc');
+        await setView('calc');
         await M3D.calcCtl.importFile({ name, text });
         return;
       }
@@ -351,6 +351,7 @@
     applyPendingHighlight();
     renderScene();
     if (M3D.BuilderUI) M3D.BuilderUI.update(current);
+    if (M3D.Workbench) M3D.Workbench.update(current);
     if (project.path || project.id) markDirty(); // bağlı projede yeni yapı yüklemek değişikliktir
     else syncTitle();
   }
@@ -1266,12 +1267,27 @@
     }
   }
 
+  let calcWindow = null; // Hesap ayrı pencerede açılır (js/calc-window.js)
+  async function openCalcWindow() {
+    try {
+      await calcWindow.open();
+      if (els.stage.dataset.view === 'calc') setView('3d'); // ekran ana pencereden ayrıldı
+    } catch (e) { // pencere açılamıyorsa ekran ana pencerede kullanılır
+      await calcWindow.dock(true);
+      toast(e.message || 'Hesap penceresi açılamadı.', 'error');
+      return setView('calc');
+    }
+    return M3D.calcCtl ? M3D.calcCtl.activate() : null;
+  }
+
   let lastWorkView = '3d'; // Rapor/Protokol düğmesine yeniden basılınca dönülecek görünüm
   function setView(v) {
+    if (v === 'calc' && calcWindow && calcWindow.wanted()) return openCalcWindow();
     if ((v === '2d' || v === 'split') && current && current.info.isMacro) {
       toast('2B formül yalnızca küçük moleküller için çizilir.', 'error');
       return;
     }
+    const was = els.stage.dataset.view;
     F2.view = v;
     els.stage.dataset.view = v;
     $$('.view-switch [data-view], .top-view[data-view]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.view === v)));
@@ -1286,6 +1302,7 @@
     requestAnimationFrame(() => {
       fitViewSwitch();
       viewer.v.resize();
+      if (v === 'split' && was !== 'split') viewer.keepInView();
       viewer.v.render();
     });
   }
@@ -2489,7 +2506,7 @@
   // sahne arka planıyla doldurulmuş 16:9 bir tuvale ortalar (kartlarda boşluksuz, net görünür)
   async function makeThumb({ W = 480, H = 270, maxK = 2.5, src: given = null, type = 'image/png' } = {}) {
     try {
-      const src = given || (viewer.screenshot && viewer.screenshot());
+      const src = given || (viewer.screenshot && viewer.screenshot({ paper: true }));
       if (!src) return undefined;
       const img = new Image();
       await new Promise((res, rej) => { img.onload = res; img.onerror = rej; img.src = src; });
@@ -2534,7 +2551,7 @@
   // Rapor görüntüsü: yüksek çözünürlüklü yakalama, moleküle kırpılmış 16:10 JPEG
   async function reportShot() {
     if (!current) return '';
-    const shot = viewer.capture({ scale: 2 });
+    const shot = viewer.capture({ scale: 2, paper: true });
     return (await makeThumb({ W: 1600, H: 1000, maxK: 3, src: shot && shot.url, type: 'image/jpeg' })) || '';
   }
   // 2B çizgi-bağ formülü (SVG veri URI); makromolekülde yok
@@ -3367,7 +3384,7 @@
             patch.solvent = sv;
           }
         }
-        setView('calc');
+        await setView('calc');
         if (!ctl.molecule()) ctl.refreshMolecule(true);
         const v = ctl.setModel(patch);
         const md = ctl.getModel();
@@ -3414,7 +3431,7 @@
         const ctl = M3D.calcCtl;
         if (!ctl) return { hata: 'Hesap ekranı bu sürümde yüklenemedi.' };
         if (!desktop || !desktop.qm) return { hata: 'Hesap yalnızca masaüstü uygulamasında çalışır.' };
-        setView('calc');
+        await setView('calc');
         if (!ctl.molecule()) ctl.refreshMolecule(true);
         if (!ctl.molecule()) return { hata: 'Hesaplanacak molekül yok; önce bir molekül açın.' };
         if (!ctl.engineReady()) return { hata: 'Hesap motoru kurulu değil. Ayarlar › Hesap motorları bölümünden kurulabilir.' };
@@ -3491,7 +3508,7 @@
         if (kind === 'raman' && !fd.raman) return { hata: 'Bu hesapta Raman aktiviteleri yok; frekans ayarlarında "Raman" seçilerek yeniden hesaplanmalı.' };
         if (kind === 'vcd' && !fd.vcd) return { hata: 'Bu hesapta VCD yok; frekans ayarlarında "VCD" seçilerek yeniden hesaplanmalı (HF ya da DFT).' };
         if (kind === 'ir' && !fd.ir) return { hata: 'Bu hesapta IR yoğunlukları yok.' };
-        setView('calc');
+        await setView('calc');
         await ctl.open(cid);
         ctl.results().showVib(kind);
         const hint = V.scaleHint(fd);
@@ -3540,7 +3557,7 @@
         if (ed.openShell) item = `${spin || 'a'}:${item}`; // kapalı kabukta α ve β aynıdır
         const at = EL.indexOfItem(ed.sets, item);
         if (!at) return { hata: `Bu hesapta ${String(hangi || 'HOMO')} yok (orbital sayısı ${ed.sets[0].eps.length}).` };
-        setView('calc');
+        await setView('calc');
         await ctl.open(cid);
         const r = await ctl.showOrbital(item);
         const set = at.set;
@@ -3569,7 +3586,7 @@
         const raw = String(bicim || '').trim().toLowerCase().replace(/^\./, '');
         const hit = raw ? ALIAS.find(([re]) => re.test(raw)) : null;
         if (raw && !hit) return { hata: 'Biçim tanınmadı. Örnekler: gjf, xyz, zmat, mol, sdf, pdb, yörünge, molden, fchk, wfn, cube.' };
-        setView('calc');
+        await setView('calc');
         const cid = String(id || '').trim();
         if (cid) {
           if (!desktop || !desktop.qm) return { hata: 'Kimlikle açma yalnızca masaüstü uygulamasında çalışır.' };
@@ -4167,7 +4184,7 @@
     const m = entry.meta || {};
     const p = m.props || {};
     const c = company();
-    const shot = viewer.capture({ scale: 2 });
+    const shot = viewer.capture({ scale: 2, paper: true });
     const title = m.label || (info.isMacro ? sentenceCase(m.title || '') : m.title) || 'Molekül';
     const row = (k, v, unit = '') => (v === undefined || v === null || v === '' ? '' : `<tr><th>${esc(k)}</th><td>${v}${unit ? ` ${unit}` : ''}</td></tr>`);
     let props = '';
@@ -5247,33 +5264,51 @@
     }
     markDirty();
     if (M3D.calcCtl) M3D.calcCtl.setProjectRecords(projectCalcs);
-    toast(i >= 0 ? 'Projedeki hesap kaydı güncellendi.' : 'Hesap projeye eklendi; projeyi kaydettiğinizde saklanır.');
+    (calcWindow ? calcWindow.toast : toast)(i >= 0 ? 'Projedeki hesap kaydı güncellendi.' : 'Hesap projeye eklendi; projeyi kaydettiğinizde saklanır.');
   }
   if (M3D.CalcUI && $('#calc-pane')) {
+    calcWindow = M3D.CalcWindow && desktop && desktop.calcWindow ? M3D.CalcWindow.create({
+      pane: $('#calc-pane'), bridge: desktop.calcWindow, toast,
+      onResize: () => M3D.calcCtl.relayout(),
+      onHome: () => M3D.calcCtl.relayout(),
+      onHidden: () => {
+        const n = M3D.calcCtl.jobs().filter((j) => ['queued', 'preparing', 'running'].includes(j.status)).length;
+        if (n) toast(`${n} hesap arka planda sürüyor. Hesap düğmesi pencereyi yeniden açar.`);
+      },
+    }) : null;
+    M3D.calcWindow = calcWindow;
+    const markOwn = () => document.body.classList.toggle('calc-own-window', !!(calcWindow && calcWindow.wanted()));
+    markOwn();
+    // Hesap penceresinden ana pencereye geçen işler ana pencereyi öne getirir
+    const toMain = (fn) => (...a) => { if (calcWindow) calcWindow.focusMain(); return fn(...a); };
     M3D.calcCtl = M3D.CalcUI.create({
+      window: calcWindow,
+      windowHidden: () => !!(calcWindow && calcWindow.isOpen() && !calcWindow.isShown()),
       els: { pane: $('#calc-pane'), setup: $('#calc-setup'), viewer: $('#calc-viewer'), player: $('#calc-player'), results: $('#calc-results'), jobs: $('#calc-jobs') },
       desktop,
-      toast,
+      toast: (m, k) => (calcWindow ? calcWindow.toast(m, k) : toast(m, k)),
       getMolecule: calcMolecule,
-      showStructure: calcShowStructure,
+      showStructure: toMain(calcShowStructure),
       saveOutput,
-      openSettings: () => {
+      setDocked: async (on) => { await calcWindow.dock(on); markOwn(); await setView('calc'); },
+      openSettings: toMain(() => {
         openSettings();
         const d = $('#eng-settings');
         if (d) {
           d.open = true;
           d.scrollIntoView({ block: 'nearest' });
         }
-      },
+      }),
+      onJobs: (j) => M3D.Workbench && M3D.Workbench.jobs(j),
       addToProject: calcAddToProject,
-      openReport: (id) => { setView('report'); M3D.Report.open(id); },
-      openWorkspace: (tab) => M3D.Workspace && M3D.Workspace.open && M3D.Workspace.open({ tab: tab || 'calcs' }),
+      openReport: toMain((id) => { setView('report'); M3D.Report.open(id); }),
+      openWorkspace: toMain((tab) => M3D.Workspace && M3D.Workspace.open && M3D.Workspace.open({ tab: tab || 'calcs' })),
     });
     M3D.calcCtl.setProjectRecords(projectCalcs);
   }
   // Çalışma Alanı › Hesaplar ve Mol: bir hesabı Hesap ekranında açar (kimlik yoksa yalnızca ekrana geçer)
-  M3D.calcOpen = (id) => {
-    setView('calc');
+  M3D.calcOpen = async (id) => {
+    await setView('calc');
     if (id && M3D.calcCtl) M3D.calcCtl.open(id);
   };
 
@@ -5450,7 +5485,7 @@
 
   /* ---------- Ayarlar ---------- */
   const SETTINGS_KEY = 'molview.settings';
-  const SETTINGS_DEFAULTS = { language: 'tr', smallRep: 'ballstick', macroRep: 'cartoon', background: '#ffffff', showH: true, startup: 'Kafein', online: true, checkUpdates: true, xl: true, compName: '', compAddr: '', compPhone: '', compEmail: '', compEmergency: '114', compLogo: '', workspaceDir: '', workspaceOnStart: true, docPattern: 'MV-{YYYY}-{NNNN}', userName: '', qmThreads: 0, qmMemMB: 0, qmJobs: 1, qmTempDir: '', qmExtPath: '', qmExtArgs: '{input}' };
+  const SETTINGS_DEFAULTS = { language: 'tr', smallRep: 'ballstick', macroRep: 'cartoon', background: 'mavi', showH: true, startup: 'Kafein', online: true, checkUpdates: true, xl: true, compName: '', compAddr: '', compPhone: '', compEmail: '', compEmergency: '114', compLogo: '', workspaceDir: '', workspaceOnStart: true, docPattern: 'MV-{YYYY}-{NNNN}', userName: '', qmThreads: 0, qmMemMB: 0, qmJobs: 1, qmTempDir: '', qmExtPath: '', qmExtArgs: '{input}' };
   let settings = { ...SETTINGS_DEFAULTS };
   const settingsDialog = $('#settings-dialog');
   const settingsForm = $('#settings-form');
@@ -5610,39 +5645,72 @@
   syncControls();
 
   /* ---------- Masaüstü menüsü ve dosya ilişkilendirme ---------- */
+  const actions = {
+    open: openFileDialog,
+    'focus-search': () => {
+      els.input.focus();
+      els.input.select();
+    },
+    'save-image': saveImage,
+    'export-structure': exportStructure,
+    reset: () => viewer.reset(),
+    spin: () => update({ spin: !viewer.state.spin }),
+    'toggle-library': toggleLibrary,
+    shortcuts: () => $('#help-dialog').showModal(),
+    settings: openSettings,
+    licenses: openLicenses,
+    'view-3d': () => setView('3d'),
+    'view-2d': () => setView('2d'),
+    'view-split': () => setView('split'),
+    'view-draw': () => setView('draw'),
+    'view-calc': () => setView('calc'),
+    // Şeritteki Hesapla: sahnedeki molekül değiştiyse hesaba o alınır
+    'calc-setup': async () => { await setView('calc'); if (M3D.calcCtl) { M3D.calcCtl.refreshMolecule(false); M3D.calcCtl.showSetup(); } },
+    'calc-results': async () => {
+      await setView('calc');
+      if (M3D.calcCtl && !(await M3D.calcCtl.openLatest())) M3D.calcWindow && M3D.calcWindow.isShown() ? M3D.calcWindow.toast('Henüz bitmiş hesap yok.') : toast('Henüz bitmiş hesap yok.');
+    },
+    'calc-all': () => M3D.Workspace && M3D.Workspace.open && M3D.Workspace.open({ tab: 'calcs' }),
+    'calc-dock': () => { if (calcWindow && calcWindow.available()) M3D.calcCtl.setDocked(calcWindow.wanted()); },
+    'toggle-info': () => document.body.classList.toggle('info-collapsed'),
+    'coord-tables': () => { if (current && !current.info.isMacro) $('#build-tables').click(); else toast('Önce bir molekül açın.', 'error'); },
+    mirror: () => { if (current && !current.info.isMacro) $('#build-mirror').click(); else toast('Önce bir molekül açın.', 'error'); },
+    'calc-guide': async () => { await setView('calc'); if (M3D.calcCtl) M3D.calcCtl.guide(); },
+    'calc-import': async () => { await setView('calc'); if (M3D.calcCtl) M3D.calcCtl.importFile(); },
+    'calc-convert': async () => { await setView('calc'); if (M3D.calcCtl) M3D.calcCtl.showConvert(); },
+    workspace: () => M3D.Workspace && M3D.Workspace.open && M3D.Workspace.open(),
+    'save-project': () => saveProject(false),
+    'save-project-as': () => saveProject(true),
+    'save-and-close': async () => {
+      if (await saveProject(false)) desktop.closeWindow();
+    },
+    'export-dialog': () => openExportDialog(),
+    'export-pdf': () => (els.stage.dataset.view === 'report' && M3D.Report && M3D.Report.isEditing() ? M3D.Report.exportPDF() : exportPDF()),
+  };
+  function runAction(a) {
+    if (actions[a]) return actions[a]();
+    const [k, v] = String(a).split(':');
+    if (k === 'calc-job') return actions['calc-setup']().then(() => M3D.calcCtl && M3D.calcCtl.pickJob(v));
+    if (k === 'calc-tab') return actions['calc-results']().then(() => M3D.calcCtl && M3D.calcCtl.results().openTab(v));
+    return M3D.Workbench ? M3D.Workbench.action(a) : null;
+  }
+  if (M3D.Workbench) {
+    M3D.Workbench.init({
+      run: runAction, toast, setView,
+      view: () => els.stage.dataset.view,
+      atoms: () => viewer.atoms || [],
+      title: () => (current ? entryLabel(current.entry) : ''),
+      charge: () => { const q = Number(((current && current.entry.meta && current.entry.meta.props) || {}).Charge); return Number.isFinite(q) ? Math.round(q) : 0; },
+      measure: (kind) => {
+        if (!kind) { viewer.setMeasureMode(null); viewer.clearMeasurements(); return; }
+        if (!['3d', 'split'].includes(els.stage.dataset.view)) setView('3d');
+        viewer.setMeasureMode(kind);
+      },
+      showPanel: () => document.body.classList.remove('info-collapsed'),
+    });
+  }
   if (desktop) {
-    const actions = {
-      open: openFileDialog,
-      'focus-search': () => {
-        els.input.focus();
-        els.input.select();
-      },
-      'save-image': saveImage,
-      'export-structure': exportStructure,
-      reset: () => viewer.reset(),
-      spin: () => update({ spin: !viewer.state.spin }),
-      'toggle-library': toggleLibrary,
-      shortcuts: () => $('#help-dialog').showModal(),
-      settings: openSettings,
-      licenses: openLicenses,
-      'view-3d': () => setView('3d'),
-      'view-2d': () => setView('2d'),
-      'view-split': () => setView('split'),
-      'view-draw': () => setView('draw'),
-      'view-calc': () => setView('calc'),
-      'calc-guide': () => { setView('calc'); if (M3D.calcCtl) M3D.calcCtl.guide(); },
-      'calc-import': () => { setView('calc'); if (M3D.calcCtl) M3D.calcCtl.importFile(); },
-      'calc-convert': () => { setView('calc'); if (M3D.calcCtl) M3D.calcCtl.showConvert(); },
-      workspace: () => M3D.Workspace && M3D.Workspace.open && M3D.Workspace.open(),
-      'save-project': () => saveProject(false),
-      'save-project-as': () => saveProject(true),
-      'save-and-close': async () => {
-        if (await saveProject(false)) desktop.closeWindow();
-      },
-      'export-dialog': () => openExportDialog(),
-      'export-pdf': () => (els.stage.dataset.view === 'report' && M3D.Report && M3D.Report.isEditing() ? M3D.Report.exportPDF() : exportPDF()),
-    };
-    desktop.onMenu((a) => actions[a] && actions[a]());
+    desktop.onMenu(runAction);
     desktop.onOpenFile((f) => showText(f.name, f.text, f.path));
     if (desktop.onUpdater) {
       desktop.onUpdater((u) => {

@@ -1,5 +1,19 @@
 ## MolView 0.45.0
 
+**Hesap artık kendi penceresinde**
+- "Hesapla" düğmesi ya da Hesap sekmesi, hesap ekranını ayrı bir pencerede açıyor. Molekül sahnesi ana pencerede açık kalıyor; iki pencere iki ekrana dağıtılabiliyor. Pencerenin yeri ve boyutu hatırlanıyor.
+- Hesap penceresini kapatmak süren hesabı durdurmuyor: hesap arka planda devam ediyor, ana pencerenin durum çubuğunda görünüyor ve bitince haber veriliyor. Pencere yeniden açılınca kaldığı yerden geliyor.
+- Kurulum sekmelere ayrıldı: İş türü, Yöntem, Çözücü, Özellikler, Sistem ve Gelişmiş. Seçilen işin özeti pencerenin üstünde yazıyor, "Sıfırla" bütün ayarları varsayılana döndürüyor.
+- İsteyen hesap ekranını yine ana pencerenin içinde kullanabiliyor: "Ana pencereye yerleştir" ve "Ayrı pencerede aç" düğmeleri arasında geçiliyor.
+
+**Yeni görünüm**
+- Üstte bir araç şeridi var: yeni molekül, aç, kaydet, geri al; element, halka, fonksiyonel grup, amino asit; bağ, açı ve dihedral; hidrojen tamamla, atom sil, yapıyı temizle, simetri, ölçüm.
+- Halkalar, gruplar ve amino asitler çizimli bir galeriden seçiliyor; sahnedeki hidrojene tıklayınca oraya bağlanıyor. Element periyodik tablodan seçiliyor.
+- Bağ, açı ve dihedral araçları: atomlara sırayla tıklayın, değeri kaydırıcıyla ya da yazarak değiştirin; yapı anında güncelleniyor.
+- Menüler yeniden düzenlendi: Dosya, Düzen, Oluştur, Görünüm, Hesapla, Sonuçlar, Pencere, Yardım.
+- Altta durum çubuğu var: atom ve elektron sayısı, yük, çokluk, nokta grubu ve süren hesaplar.
+- 3B sahnenin zemini mavi geçişli oldu. Beyaz ya da başka bir renk Görünüm kutusundan ve Ayarlar'dan seçilebiliyor. Raporlarda ve PDF'te zemin beyaz kalıyor.
+
 **NMR ve EPR hesapları**
 - Hesap ekranında iki yeni iş türü: NMR ve EPR (HF ve DFT). Hazır şablonları da var: "NMR spektrumu" ve "EPR spektrumu".
 - NMR: kimyasal kaymalar (GIAO), J eşleşmeleri (değme, spin–dipol ve yörünge terimleri ayrı ayrı), isteğe bağlı NICS, manyetik duygunluk ve dört kutup eşleşmesi. Çözücüde de hesaplanıyor (PCM, C-PCM, SMD).

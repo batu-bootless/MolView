@@ -32,7 +32,7 @@ function cleanTemplates(list) {
 
 let queue = null;
 
-function register({ ipcMain, app, shell, dialog, getWin, getSettings, getWorkspaceDir, logActivity, engines, log }) {
+function register({ ipcMain, app, shell, dialog, getWin, getDialogWin = getWin, getSettings, getWorkspaceDir, logActivity, engines, log }) {
   const fake = process.env.MOLVIEW_TEST && process.env.MOLVIEW_QM_FAKE_DRIVER;
   const driverRun = () => {
     const d = app && app.isPackaged ? path.join(process.resourcesPath, 'qm-driver') : path.join(__dirname, '..', '..', 'engines', 'driver');
@@ -136,7 +136,7 @@ function register({ ipcMain, app, shell, dialog, getWin, getSettings, getWorkspa
   }));
   ipcMain.handle('qm:saveFile', wrap(async (id, name) => {
     const text = await queue.readFile(idOk(id), name, { encoding: 'base64', maxBytes: 200 * 1024 * 1024 });
-    const r = await dialog.showSaveDialog(getWin(), { defaultPath: name });
+    const r = await dialog.showSaveDialog(getDialogWin(), { defaultPath: name });
     if (r.canceled || !r.filePath) return { canceled: true };
     await require('node:fs/promises').writeFile(r.filePath, Buffer.from(text, 'base64'));
     return { path: r.filePath };
@@ -147,7 +147,7 @@ function register({ ipcMain, app, shell, dialog, getWin, getSettings, getWorkspa
   ipcMain.handle('qm:importFile', wrap(async () => {
     let p = null;
     {
-      const r = await dialog.showOpenDialog(getWin(), {
+      const r = await dialog.showOpenDialog(getDialogWin(), {
         title: 'Harici hesap çıktısını içe aktar', properties: ['openFile'],
         filters: [
           { name: 'Hesap dosyaları', extensions: require('../../js/qm-io/importer.js').EXTENSIONS },
@@ -171,7 +171,7 @@ function register({ ipcMain, app, shell, dialog, getWin, getSettings, getWorkspa
   }));
   ipcMain.handle('qm:writeFile', wrap((id, name, text) => queue.writeFile(idOk(id), name, text)));
   ipcMain.handle('qm:chooseProgram', wrap(async () => {
-    const r = await dialog.showOpenDialog(getWin(), { title: 'Harici kuantum programını seçin', properties: ['openFile'] });
+    const r = await dialog.showOpenDialog(getDialogWin(), { title: 'Harici kuantum programını seçin', properties: ['openFile'] });
     if (r.canceled || !r.filePaths || !r.filePaths[0]) return { canceled: true };
     return { path: r.filePaths[0] };
   }));
@@ -181,7 +181,7 @@ function register({ ipcMain, app, shell, dialog, getWin, getSettings, getWorkspa
     const safe = String(defaultName || 'hesap.txt').replace(/[\\/:*?"<>|]+/g, '-').slice(0, 160);
     const flt = Array.isArray(filters) ? filters.slice(0, 6).filter((f) => f && typeof f.name === 'string' && Array.isArray(f.extensions))
       .map((f) => ({ name: f.name.slice(0, 80), extensions: f.extensions.slice(0, 6).map((e) => String(e).replace(/[^A-Za-z0-9]/g, '').slice(0, 10)).filter(Boolean) })) : undefined;
-    const r = await dialog.showSaveDialog(getWin(), { defaultPath: safe, filters: flt && flt.length ? flt : undefined });
+    const r = await dialog.showSaveDialog(getDialogWin(), { defaultPath: safe, filters: flt && flt.length ? flt : undefined });
     if (r.canceled || !r.filePath) return { canceled: true };
     await fs.writeFile(r.filePath, text, 'utf8');
     // İşlem geçmişi: hangi hesap hangi biçimde dışa aktarıldı (yalnız dosya adı; tam yol yazılmaz)

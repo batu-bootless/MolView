@@ -218,14 +218,14 @@
       closed = true;
       if (list[i]) list[i].el.classList.remove('calc-tour-target');
       card.remove();
-      root.document.removeEventListener('keydown', onKey, true);
+      pane.ownerDocument.removeEventListener('keydown', onKey, true);
       if (ro) ro.disconnect();
       if (ctx.done) ctx.done();
     }
     card._close = close;
     if (!list.length) { close(); return { close }; }
     pane.append(card);
-    root.document.addEventListener('keydown', onKey, true);
+    pane.ownerDocument.addEventListener('keydown', onKey, true);
     if (ro) ro.observe(pane);
     go(0);
     return { close };

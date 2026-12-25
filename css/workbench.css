@@ -1,0 +1,314 @@
+/*
+ * Çalışma tezgâhı görünümü: moleküler modelleme programlarının alışılmış düzeni (araç şeridi, belge pencereleri,
+ * durum çubuğu, ayrı hesap penceresi) sade ve güncel bir dille. style.css'in üstüne biner.
+ */
+
+/* ---------- Hesap penceresi ---------- */
+.calc-body, .calc-foot { display: contents; }
+.calc-ctabs, .calc-win-bar { display: none; }
+
+body.calc-window { height: 100%; overflow: hidden; background: var(--app-bg); }
+body.calc-window .stage { position: fixed; inset: 0; margin: 0; border: 0; border-radius: 0; box-shadow: none; background: var(--app-bg); }
+.calc-pane.in-window {
+  --calc-gap: 6px;
+  padding: 0;
+  background: var(--app-bg);
+  grid-template-columns: var(--calc-side-col, var(--calc-side, 408px)) minmax(0, 1fr) var(--calc-res-col, var(--calc-res, minmax(330px, 420px)));
+  grid-template-rows: 40px minmax(0, 1fr) var(--calc-jobs-row, auto);
+  grid-template-areas: 'bar bar bar' 'side center res' 'jobs jobs jobs';
+}
+.in-window .calc-win-bar {
+  grid-area: bar;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 10px 0 14px;
+  border-bottom: 1px solid var(--line);
+  background: linear-gradient(#fbfcfe, #eef1f7);
+}
+.calc-win-sum { flex: 1; min-width: 0; display: flex; align-items: center; gap: 0; overflow: hidden; white-space: nowrap; font-size: 12.5px; color: var(--muted); }
+.calc-win-sum span { overflow: hidden; text-overflow: ellipsis; }
+.calc-win-sum span:first-child { flex: none; max-width: 40%; font: 600 14px var(--font-display); color: var(--text); }
+.calc-win-sum span + span::before { content: '·'; margin: 0 8px; color: var(--line-strong); }
+.in-window .calc-side { padding: 0; overflow: hidden; background: var(--ink-1); }
+.in-window .calc-form { height: 100%; gap: 0; }
+.in-window .calc-form > :is(.calc-h-row, .calc-mol, .calc-tpl-row, .calc-inline) { margin: 0 12px 8px; }
+.in-window .calc-form > .calc-h-row { margin-top: 8px; }
+.in-window .calc-form > .calc-h-row .calc-h { margin: 0; }
+.in-window .calc-mol { background: var(--ink-0); }
+.in-window .calc-ctabs { display: flex; flex: none; gap: 2px; padding: 4px 10px 0; border-bottom: 1px solid var(--line); overflow-x: auto; scrollbar-width: none; }
+.calc-ctabs button {
+  flex: 1 0 auto;
+  height: 30px;
+  padding: 0 9px;
+  border: 1px solid transparent;
+  border-bottom: 0;
+  border-radius: 7px 7px 0 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 12.5px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.calc-ctabs button:hover { color: var(--text); background: var(--ink-3); }
+.calc-ctabs button[aria-selected='true'] { background: var(--ink-0); border-color: var(--line); color: var(--accent-strong); font-weight: 600; box-shadow: inset 0 2px 0 var(--accent); margin-bottom: -1px; }
+.calc-ctabs button:focus-visible { outline-offset: -2px; }
+.in-window .calc-body { display: flex; flex-direction: column; gap: 10px; flex: 1; min-height: 0; overflow-y: auto; padding: 14px 14px 16px; background: var(--ink-0); }
+.in-window .calc-body > * { flex: none; }
+.in-window .calc-form[data-ctab='job'] .calc-body > :not([data-ctab='job']),
+.in-window .calc-form[data-ctab='method'] .calc-body > :not([data-ctab='method']),
+.in-window .calc-form[data-ctab='solv'] .calc-body > :not([data-ctab='solv']),
+.in-window .calc-form[data-ctab='props'] .calc-body > :not([data-ctab='props']),
+.in-window .calc-form[data-ctab='system'] .calc-body > :not([data-ctab='system']),
+.in-window .calc-form[data-ctab='adv'] .calc-body > :not([data-ctab='adv']) { display: none; }
+.in-window .calc-foot { display: flex; flex-direction: column; gap: 8px; flex: none; max-height: 45%; overflow-y: auto; padding: 10px 14px 12px; border-top: 1px solid var(--line); background: var(--ink-1); }
+.in-window .calc-actions .btn { height: 36px; }
+.in-window .calc-center { background: #fff; }
+.in-window .calc-results { background: var(--ink-0); padding-top: 2px; }
+.in-window .calc-jobs { background: var(--ink-1); }
+body.calc-window .toast { position: fixed; }
+
+/* ---------- Ana pencere: düzen ---------- */
+:root {
+  --radius: 8px;
+  --radius-sm: 6px;
+  --gap: 6px;
+  --app-bg: #dde2eb;
+  --ink-1: #f4f6fa;
+  --line: #cfd7e3;
+  --chrome: #eef1f6;              /* şerit, başlık ve durum çubuğu zemini */
+  --chrome-line: #c9d1de;
+  --stage-head: 40px;             /* sahnenin üstündeki görünüm çubuğu */
+}
+.app {
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    'top top top'
+    'tools tools tools'
+    'left stage right'
+    'status status status';
+}
+.topbar { padding-top: 7px; padding-bottom: 7px; border-bottom: 0; background: var(--chrome); z-index: 22; }
+.topbar .btn, .topbar .search select, .topbar .search-field input { height: 34px; }
+.topbar .btn.ghost { background: var(--ink-0); }
+.topbar .btn.ghost:hover { background: var(--ink-3); }
+.topbar .btn.top-view[aria-pressed='true'] { background: var(--accent); color: var(--accent-ink); }
+.brand-tile { width: 30px; height: 30px; }
+
+/* ---------- Araç şeridi ---------- */
+.toolstrip {
+  grid-area: tools;
+  display: flex;
+  align-items: center;
+  gap: 0;
+  padding: 4px 10px;
+  border-top: 1px solid #fff;
+  border-bottom: 1px solid var(--chrome-line);
+  background: linear-gradient(#f8f9fc, #e9edf4);
+  overflow-x: auto;
+  scrollbar-width: none;
+  position: relative;
+  z-index: 21;
+}
+.toolstrip:empty { display: none; }
+.ts-group { display: flex; align-items: center; gap: 2px; flex: none; padding: 0 8px; border-right: 1px solid var(--chrome-line); }
+.ts-group:first-child { padding-left: 0; }
+.ts-group:last-child { border-right: 0; padding-right: 0; gap: 6px; }
+.ts-space { flex: 1 1 8px; }
+.ts-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-width: 34px;
+  height: 34px;
+  padding: 0 6px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  color: #33415a;
+}
+.ts-btn > svg { width: 21px; height: 21px; flex: none; }
+.ts-btn > svg.ts-caret { width: 9px; height: 9px; opacity: 0.65; }
+.ts-glyph { min-width: 20px; font: 600 16px/1 var(--font-display); text-align: center; }
+.ts-btn:hover:not(:disabled) { background: #fff; border-color: var(--chrome-line); color: var(--text); }
+.ts-btn[aria-pressed='true'], .ts-btn[aria-expanded='true'] { background: #dbe6fd; border-color: #9db9f2; color: var(--accent-strong); }
+.ts-btn:disabled { opacity: 0.32; }
+.ts-btn:focus-visible { outline-offset: -2px; }
+.ts-btn.has-text { padding: 0 12px 0 9px; gap: 7px; border-color: var(--chrome-line); background: var(--ink-0); font-weight: 600; font-size: 13px; }
+.ts-btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.ts-btn.primary:hover:not(:disabled) { background: var(--accent-strong); border-color: var(--accent-strong); color: var(--accent-ink); }
+
+.ts-pop {
+  position: fixed;
+  z-index: 60;
+  max-width: calc(100vw - 16px);
+  padding: 10px;
+  border: 1px solid var(--chrome-line);
+  border-radius: 10px;
+  background: var(--ink-0);
+  box-shadow: 0 18px 44px rgb(22 32 47 / 0.24);
+}
+.ts-pop-h { margin: 0 0 8px; font-size: 12px; color: var(--muted); }
+.ts-pt { display: grid; grid-template-columns: repeat(18, 29px); gap: 2px; }
+.ts-pt button { height: 29px; padding: 0; border: 1px solid transparent; border-radius: 4px; font: 600 12px var(--font-body); background: #e8edf6; }
+.ts-pt button[data-block='s'] { background: #fde8dd; }
+.ts-pt button[data-block='p'] { background: #e0eefb; }
+.ts-pt button:hover { border-color: var(--accent); }
+.ts-pt button[aria-pressed='true'] { background: var(--accent); color: var(--accent-ink); }
+.ts-frags { width: 560px; max-width: 100%; max-height: min(460px, calc(100vh - 190px)); overflow-y: auto; scrollbar-width: thin; }
+.ts-frags h4 { margin: 8px 0 6px; font-size: 12px; color: var(--muted); font-weight: 600; }
+.ts-frags h4:first-child { margin-top: 0; }
+.ts-frag-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(86px, 1fr)); gap: 4px; }
+.ts-frag { display: flex; flex-direction: column; align-items: center; gap: 1px; min-width: 0; padding: 4px 2px 5px; border: 1px solid var(--line); border-radius: 7px; background: #fff; }
+.ts-frag svg { width: 64px; height: 48px; font-family: var(--font-body); }
+.ts-frag span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; color: var(--muted); }
+.ts-frag:hover { border-color: var(--accent); }
+.ts-frag:hover span { color: var(--text); }
+.ts-frag[aria-pressed='true'] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.ts-item { display: block; width: 100%; height: 32px; padding: 0 12px; border: 0; border-radius: 6px; background: transparent; text-align: left; font-size: 13px; }
+.ts-item:hover { background: var(--ink-3); }
+
+/* ---------- Sahne: belge penceresi ---------- */
+.stage { background: var(--ink-0); border-color: var(--chrome-line); }
+.stage::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: var(--stage-head);
+  border-bottom: 1px solid var(--chrome-line);
+  background: var(--chrome);
+  z-index: 5;
+}
+body.calc-window .stage::before { display: none; }
+.view-switch { top: 0; left: 0; max-width: 100%; height: var(--stage-head); align-items: flex-end; gap: 1px; padding: 5px 8px 0; border: 0; border-radius: 0; background: none; box-shadow: none; backdrop-filter: none; }
+.view-switch button { height: 35px; padding: 0 12px; border: 1px solid transparent; border-bottom: 0; border-radius: 7px 7px 0 0; color: var(--muted); }
+.view-switch button:not(:disabled):not([aria-pressed='true']):hover { background: #fff; color: var(--text); }
+.view-switch button[aria-pressed='true'] { background: var(--ink-0); border-color: var(--chrome-line); color: var(--accent-strong); font-weight: 600; box-shadow: inset 0 2px 0 var(--accent); }
+.toolbar { top: 3px; right: 6px; padding: 0; gap: 2px; border: 0; border-radius: 0; background: none; box-shadow: none; backdrop-filter: none; }
+.toolbar .icon-btn { width: 33px; height: 33px; }
+.toolbar .icon-btn:not([aria-pressed='true']):hover { background: #fff; }
+.viewer { top: var(--stage-head); }
+.stage[data-view='split'] .toolbar { right: 6px; }
+.stage[data-view='split'] .formula-pane, .stage.vs-pane-low[data-view='split'] .formula-pane { top: var(--stage-head); padding-top: 0; }
+.stage[data-view='2d'] .formula-pane { padding-top: var(--stage-head); }
+.stage.vs-tools-low .toolbar { top: calc(var(--stage-head) + 6px); border: 1px solid var(--line); border-radius: 8px; background: var(--overlay); }
+.measure-hint { top: calc(var(--stage-head) + 10px); }
+.stage.vs-tools-low .measure-hint { top: calc(var(--stage-head) + 50px); }
+.table-bar { padding-top: calc(var(--stage-head) + 8px); }
+.dock-side { padding-top: calc(var(--stage-head) + 12px); }
+.calc-pane:not(.in-window) { padding-top: var(--stage-head); }
+.report-pane, .protocol-pane, .draw-pane { top: var(--stage-head); }
+.draw-pane { padding-top: 10px; }
+.rp-vs-space { display: none; }
+.agent-fab { bottom: 40px; }
+.lib-reopen { top: 3px; left: 5px; width: 34px; height: 34px; border-radius: 7px; background: transparent; border-color: transparent; box-shadow: none; }
+body.lib-collapsed .view-switch { left: 40px; }
+
+.tool-hint {
+  position: absolute;
+  top: calc(var(--stage-head) + 10px);
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: calc(100% - 24px);
+  padding: 7px 12px;
+  border-radius: 999px;
+  background: rgb(20 29 48 / 0.86);
+  color: #fff;
+  font-size: 12.5px;
+  white-space: nowrap;
+  z-index: 6;
+}
+.tool-hint kbd { background: rgb(255 255 255 / 0.16); border-color: rgb(255 255 255 / 0.3); color: #fff; }
+.tool-hint .link-btn { color: #bcd0ff; }
+.stage:not([data-view='3d'], [data-view='split']) :is(.tool-hint, .ic-pop) { display: none; }
+.stage[data-view='split'] :is(.tool-hint, .ic-pop) { left: calc((100% - var(--split-r)) / 2); }
+body.build-tool .viewer { cursor: crosshair; }
+
+.ic-pop {
+  position: absolute;
+  left: 50%;
+  bottom: 16px;
+  transform: translateX(-50%);
+  display: grid;
+  gap: 10px;
+  width: min(380px, calc(100% - 24px));
+  padding: 10px 12px 12px;
+  border: 1px solid var(--chrome-line);
+  border-radius: 10px;
+  background: var(--ink-0);
+  box-shadow: 0 14px 34px rgb(22 32 47 / 0.28);
+  z-index: 7;
+}
+.ic-head { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.ic-head .icon-btn { margin-left: auto; }
+.ic-orders button { flex: 1; padding: 0 6px; }
+.ic-row { display: flex; align-items: center; gap: 8px; }
+.ic-row input[type=range] { flex: 1; min-width: 0; accent-color: var(--accent); }
+.ic-row input[type=number] { width: 84px; height: 30px; padding: 0 6px; border: 1px solid var(--line); border-radius: var(--radius-sm); font-variant-numeric: tabular-nums; text-align: right; }
+.ic-foot { display: flex; align-items: center; justify-content: flex-end; gap: 8px; font-size: 12px; }
+.ic-foot > span { margin-right: auto; }
+
+/* ---------- Paneller: araç penceresi başlıkları ---------- */
+details.card { overflow: hidden; }
+details.card > summary {
+  align-items: center;
+  margin: -14px;
+  padding: 9px 12px;
+  background: var(--chrome);
+  color: #3b4a62;
+  letter-spacing: 0.02em;
+  text-transform: none;
+  font-size: 12.5px;
+}
+details.card[open] > summary { border-bottom: 1px solid var(--line); margin-bottom: 14px; }
+details.card > summary:hover { background: var(--ink-3); }
+.card.flash { box-shadow: 0 0 0 2px var(--accent); }
+
+/* ---------- Durum çubuğu ---------- */
+.statusbar {
+  grid-area: status;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  height: 26px;
+  padding: 0 12px;
+  border-top: 1px solid var(--chrome-line);
+  background: var(--chrome);
+  font-size: 12px;
+  color: #3b4a62;
+}
+.statusbar:empty { display: none; }
+.sb-info { display: flex; align-items: center; min-width: 0; overflow: hidden; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.sb-item + .sb-item { margin-left: 10px; padding-left: 10px; border-left: 1px solid var(--chrome-line); }
+.sb-name { font-weight: 600; color: var(--text); overflow: hidden; text-overflow: ellipsis; max-width: 320px; }
+.sb-item sub { font-size: 0.8em; line-height: 0; }
+.sb-space { flex: 1; }
+.sb-jobs { display: inline-flex; align-items: center; gap: 7px; height: 22px; padding: 0 8px; border: 0; border-radius: 5px; background: transparent; color: var(--accent-strong); font-weight: 600; white-space: nowrap; }
+.sb-jobs:hover { background: var(--ink-3); }
+.sb-spin { width: 11px; height: 11px; border: 2px solid #b9cbf3; border-top-color: var(--accent); border-radius: 50%; animation: sb-turn 1s linear infinite; }
+@keyframes sb-turn { to { transform: rotate(360deg); } }
+
+.calc-jobs-head .btn { margin-left: 0; }
+.calc-jobs-head > .calc-h + span { margin-right: auto; }
+
+@media (max-width: 1180px) {
+  .ts-group { padding: 0 4px; gap: 0; }
+  .ts-btn { min-width: 31px; padding: 0 4px; }
+  .ts-btn.has-text { padding: 0 9px; }
+  .app { grid-template-areas: 'top top' 'tools tools' 'stage right' 'status status'; }
+  .view-switch { left: 40px; }
+}
+@media (max-width: 760px) {
+  .app { grid-template-rows: auto auto auto auto auto; grid-template-areas: 'top' 'tools' 'stage' 'right' 'status'; }
+}
+
+/* Hesap kendi penceresinde açılıyorsa sekme yerine geçiş düğmesi gibi görünür */
+body.calc-own-window .view-switch [data-view='calc']::after { content: ''; display: inline-block; width: 9px; height: 9px; margin-left: 6px; border: 1.5px solid currentColor; border-radius: 2px; box-shadow: 3px -3px 0 -1.5px var(--chrome), 3px -3px 0 0 currentColor; opacity: 0.7; }
+
+/* Çalışma Alanı penceresi kendi 12 px kenar boşluğunu korur */
+#workspace-dialog { --gap: 12px; }

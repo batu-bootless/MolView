@@ -395,7 +395,7 @@
     const line = S().reportLine(sig, { nucleus: el, mhz: ms.mhz, solvent: xd.solvent && xd.solvent.name ? xd.solvent.name : '', fmt: (v, d) => fmt(v, d) });
     if (!absolute) {
       box.append(h('div', { class: 'calc-card calc-nmr-line' }, h('p', { text: line }),
-        h('button', { type: 'button', class: 'btn ghost small', text: 'Kopyala', onclick: async () => { try { await root.navigator.clipboard.writeText(line); if (env.toast) env.toast('Sinyal listesi kopyalandı', 'success'); } catch { if (env.toast) env.toast('Panoya kopyalanamadı', 'error'); } } })));
+        h('button', { type: 'button', class: 'btn ghost small', text: 'Kopyala', onclick: async (e) => { try { await (e.target.ownerDocument.defaultView || root).navigator.clipboard.writeText(line); if (env.toast) env.toast('Sinyal listesi kopyalandı', 'success'); } catch { if (env.toast) env.toast('Panoya kopyalanamadı', 'error'); } } })));
     }
 
     /* Perdeleme tablosu */

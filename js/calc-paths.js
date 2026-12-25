@@ -629,7 +629,7 @@
       if (show.irc) { ircDir.value = m.ircDirection; ircMax.value = String(m.ircMaxpoints); ircStep.value = String(m.ircStep); ircPf.value = String(m.ircPathFreqs); }
       if (show.md) {
         mdTh.value = m.mdThermostat;
-        for (const [elx, k] of [[mdT, 'mdTemp'], [mdTime, 'mdTime'], [mdDt, 'mdStep'], [mdTau, 'mdTau'], [mdSave, 'mdSave'], [mdSeed, 'mdSeed']]) if (root.document && root.document.activeElement !== elx) elx.value = String(m[k]);
+        for (const [elx, k] of [[mdT, 'mdTemp'], [mdTime, 'mdTime'], [mdDt, 'mdStep'], [mdTau, 'mdTau'], [mdSave, 'mdSave'], [mdSeed, 'mdSeed']]) if (elx.ownerDocument.activeElement !== elx) elx.value = String(m[k]);
         mdTau.disabled = m.mdThermostat === 'none';
         const steps = Math.round(num(m.mdTime, 1000) / num(m.mdStep, 0.5));
         const mts = mtsOf(M());

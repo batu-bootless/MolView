@@ -983,7 +983,8 @@
     function schedule() {
       if (pending) return;
       pending = true;
-      (root.requestAnimationFrame || ((f) => setTimeout(f, 16)))(() => {
+      // Zamanlayıcı ana pencerenindir: gizli hesap penceresinde kare üretilmez
+      setTimeout(() => {
         pending = false;
         if (!rec) return;
         if (tab === 'steps' && optPlot) {
@@ -1001,7 +1002,7 @@
           if (scf) { scfPlot.update({ series: [{ name: '|ΔE|', x: scf.iter, y: scf.dE }] }); return; }
         }
         render();
-      });
+      }, 16);
     }
 
     return {
@@ -1058,6 +1059,8 @@
       current: () => rec,
       currentId: () => (rec && rec.state ? rec.state.id : null),
       setTab(t) { tab = t; render(); },
+      /** Sekme bu hesapta yoksa özet görünür. */
+      openTab(t) { tab = t; render(); return tab === t; },
       /** Titreşimler sekmesini aç ve spektrum türünü seç (Mol: spektrum_goster). */
       showVib(kind) {
         if (!freqData()) return false;

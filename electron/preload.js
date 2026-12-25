@@ -16,6 +16,7 @@ function subscribe(channel, cb) {
 // yedekten geri yazılır; var olan kayıtlara dokunulmaz. Değişiklikler birkaç saniyede bir ve kapanışta yedeklenir.
 (() => {
   const PREFIX = 'molview.';
+  if (/\/hesap\.html$/.test(window.location.pathname)) return; // depoyu ana pencere yedekler
   let ls = null;
   try { ls = window.localStorage; } catch { return; }
   if (!ls) return;
@@ -98,6 +99,15 @@ contextBridge.exposeInMainWorld('desktop', {
     chooseProgram: () => ipcRenderer.invoke('qm:chooseProgram'),
     exportText: (name, text, filters, meta) => ipcRenderer.invoke('qm:exportText', name, text, filters || null, meta || null),
     onProgress: (cb) => subscribe('qm-progress', cb),
+  },
+  // Hesap ayrı pencerede açılır; uçtan uca testlerin çoğu ekranı ana pencerede sürer
+  calcWindow: {
+    embed: !!process.env.MOLVIEW_CALC_EMBED,
+    show: () => ipcRenderer.invoke('calcwin:show'),
+    hide: () => ipcRenderer.invoke('calcwin:hide'),
+    destroy: () => ipcRenderer.invoke('calcwin:destroy'),
+    focusMain: () => ipcRenderer.invoke('calcwin:main'),
+    onState: (cb) => subscribe('calcwin', cb),
   },
   onMenu: (cb) => subscribe('menu', cb),
   menuBar: {

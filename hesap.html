@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hesap</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'">
+<link rel="stylesheet" href="css/fonts.css">
+<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/workbench.css">
+</head>
+<!-- Hesap penceresi: boş bir kabuktur. Hesap ekranı (#calc-pane) ana pencereden buraya taşınır ve
+     ana pencerenin betikleriyle çalışır (js/calc-window.js); bu yüzden sayfanın kendi betiği yoktur. -->
+<body class="calc-window">
+  <main class="stage" id="cw-stage" data-view="calc"></main>
+  <div id="cw-toast" class="toast" role="status" aria-live="polite" hidden></div>
+</body>
+</html>

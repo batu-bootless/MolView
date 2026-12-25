@@ -61,9 +61,13 @@
     const i = Math.min(n - 1, Math.floor(t * n));
     return mix(stops[i], stops[i + 1], t * n - i);
   }
+  // Geçişli zeminler; `solid` sis ve renk seçimleri içindir
+  const BACKDROPS = { mavi: { top: '#7486ad', bottom: '#26314f', solid: '#4a5a80' } };
+  const solidBg = (bg) => (BACKDROPS[bg] ? BACKDROPS[bg].solid : bg);
+
   // Açık zeminde beyaz kıvrımlar kaybolur: kıvrım rengi zeminin parlaklığına göre seçilir
   function coilColor(bg) {
-    const n = toNum(bg);
+    const n = toNum(solidBg(bg));
     const l = (0.2126 * ((n >> 16) & 255) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255)) / 255;
     return l > 0.6 ? '#8a94a6' : '#ffffff';
   }
@@ -212,7 +216,8 @@
       this.state = { ...DEFAULTS };
       // preserveDrawingBuffer: bazı sürücülerde arka tampon derlemeden sonra temizlenir; PDF
       // raporundaki 3B görüntü (pngURI) boş çıkmasın diye tamponu koruyoruz.
-      this.v = $3Dmol.createViewer(el, { backgroundColor: this.state.bg, antialias: true, hoverDuration: 40, preserveDrawingBuffer: true });
+      this.v = $3Dmol.createViewer(el, { backgroundColor: solidBg(this.state.bg), antialias: true, hoverDuration: 40, preserveDrawingBuffer: true });
+      this.applyBackdrop();
       this.model = null;
       this.info = null;
       this.fn = {};
@@ -410,10 +415,11 @@
       const prev = { ...this.state };
       Object.assign(this.state, patch);
       const changed = (k) => k in patch && patch[k] !== prev[k];
+      if (changed('bg') && !this.model) this.applyBackdrop();
       if (!this.model) return;
 
       if (changed('bg')) {
-        this.v.setBackgroundColor(this.state.bg);
+        this.applyBackdrop();
         if (this.state.color === 'ss') this.applyStyle(); // kıvrım rengi zemine bağlı
       }
       if (changed('spin')) {
@@ -432,6 +438,31 @@
     setTags(tags) {
       this.tags = tags && tags.length ? tags : null;
       this.applyLabels();
+    }
+
+    /** Büyüyen yapı görüş alanından taştıysa (bakış yönünü koruyarak) sığdırır. */
+    keepInView() {
+      if (!this.model || !this.atoms.length) return;
+      const r = this.v.getCanvas().getBoundingClientRect();
+      if (!r.width) return;
+      const pts = this.v.modelToScreen(this.atoms.map((a) => ({ x: a.x, y: a.y, z: a.z })));
+      const x0 = r.left + root.scrollX;
+      const y0 = r.top + root.scrollY;
+      const m = 24;
+      if (pts.some((p) => p.x < x0 + m || p.x > x0 + r.width - m || p.y < y0 + m || p.y > y0 + r.height - m)) {
+        this.v.zoomTo();
+        if (r.width < r.height) this.v.zoom(r.width / r.height); // dar alanda kısıt genişliktir
+        this.v.render();
+      }
+    }
+
+    /** Atomları yeni konumlarında gösterir (kurucunun canlı önizlemesi); yapı verisi değişmez. */
+    previewCoords(atoms) {
+      if (!this.model || atoms.length !== this.atoms.length) return;
+      atoms.forEach((a, i) => { const t = this.atoms[i]; t.x = a.x; t.y = a.y; t.z = a.z; });
+      this.applyStyle();
+      this.drawHighlight();
+      this.v.render();
     }
 
     /* ----- Vurgulama: yapı araması eşleşen atomları yarı saydam mor kabukla gösterir ----- */
@@ -976,32 +1007,76 @@
       this.v.zoomTo({ model: this.model, resn: rn, hetflag: true }, 700);
     }
 
-    screenshot() {
-      this.v.render();
-      return this.v.pngURI();
+    /** Zemin: düz renk ya da geçiş; clear: şeffaf (yakalama sırasında). */
+    applyBackdrop(clear = false) {
+      this.bands = (!clear && BACKDROPS[this.state.bg]) || null;
+      this.hookClear();
+      this.v.setBackgroundColor(solidBg(this.state.bg), clear ? 0 : 1);
+    }
+
+    /**
+     * Geçiş, tuval temizlendikten hemen sonra yatay şeritlerle boyanır (renk farkı kadar şerit: göze sürekli görünür).
+     * Böylece zemin gerçek ve opaktır; yarı saydam yüzeyler, etiketler ve PNG kaydı düz zemindeki gibi çalışır.
+     */
+    hookClear() {
+      const r = this.v.renderer;
+      if (!r || r.mvBands || typeof r.clear !== 'function') return;
+      r.mvBands = true;
+      const clear = r.clear.bind(r);
+      r.clear = (color, ...rest) => {
+        clear(color, ...rest);
+        const g = this.bands;
+        const gl = r._gl;
+        const w = r._viewportWidth;
+        const h = r._viewportHeight;
+        if (!g || !color || !gl || !w || !h) return;
+        const a = toNum(g.bottom);
+        const b = toNum(g.top);
+        const N = Math.min(96, h);
+        const on = gl.isEnabled(gl.SCISSOR_TEST);
+        gl.enable(gl.SCISSOR_TEST);
+        for (let i = 0; i < N; i++) {
+          const c = mix(a, b, (i + 0.5) / N);
+          const y = Math.round((i * h) / N);
+          gl.scissor(0, y, w, Math.round(((i + 1) * h) / N) - y);
+          gl.clearColor(((c >> 16) & 255) / 255, ((c >> 8) & 255) / 255, (c & 255) / 255, 1);
+          gl.clear(gl.COLOR_BUFFER_BIT);
+        }
+        gl.scissor(0, 0, w, h);
+        if (!on) gl.disable(gl.SCISSOR_TEST);
+      };
+    }
+
+    /** paper: geçişli zemin yerine beyaz (rapor, küçük önizleme) */
+    screenshot({ paper = false } = {}) {
+      return this.capture({ paper }).url;
     }
 
     /**
      * Yüksek çözünürlüklü ve/veya şeffaf arka planlı PNG. scale: ekrandaki çizim çözünürlüğünün katı
      * (kenar en çok 8192 piksel). Çizici geçici olarak daha yüksek piksel oranıyla yeniden boyutlanır.
      */
-    capture({ scale = 1, transparent = false } = {}) {
+    capture({ scale = 1, transparent = false, paper = false } = {}) {
       const v = this.v;
       const canvas = v.getCanvas();
       const cur = (v.renderer && v.renderer.devicePixelRatio) || window.devicePixelRatio || 1;
       const k = Math.max(1, Math.min(scale, 8192 / Math.max(canvas.width, canvas.height, 1)));
       // Chromium'da devicePixelRatio pencerenin kendi (yeniden tanımlanabilir) özelliğidir: özgün tanım saklanır
       const orig = Object.getOwnPropertyDescriptor(window, 'devicePixelRatio');
+      const bg = this.state.bg;
+      const white = paper && !!BACKDROPS[bg]; // geçişli zemin kâğıda basılmaz
       try {
         if (k > 1) {
           Object.defineProperty(window, 'devicePixelRatio', { configurable: true, get: () => cur * k });
           v.resize();
         }
-        if (transparent) v.setBackgroundColor(this.state.bg, 0);
+        if (white) { this.state.bg = '#ffffff'; if (this.state.color === 'ss') this.applyStyle(); }
+        if (transparent || white) this.applyBackdrop(transparent);
         v.render();
         return { url: v.pngURI(), width: canvas.width, height: canvas.height };
       } finally {
-        if (transparent) v.setBackgroundColor(this.state.bg, 1);
+        if (white) { this.state.bg = bg; if (this.state.color === 'ss') this.applyStyle(); }
+        if (transparent || white) this.applyBackdrop();
         if (k > 1) {
           if (orig) Object.defineProperty(window, 'devicePixelRatio', orig);
           else delete window.devicePixelRatio;
@@ -1018,6 +1093,7 @@
 
   MolViewer.DEFAULTS = DEFAULTS;
   MolViewer.coilColor = coilColor;
+  MolViewer.BACKDROPS = BACKDROPS;
   MolViewer.POLYMER_REPS = POLYMER_REPS;
   MolViewer.GRADIENTS = { RAINBOW, BFACTOR, HYDRO };
   M3D.MolViewer = MolViewer;

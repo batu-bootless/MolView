@@ -48,6 +48,9 @@
     const qm = desktop && desktop.qm ? desktop.qm : null;
     const doc = (els.pane && els.pane.ownerDocument) || root.document;
     const toast = ctx.toast || (() => {});
+    const paneWin = () => (els.pane && els.pane.ownerDocument.defaultView) || root; // ekran ayrı pencerede olabilir
+    // Gizlenmiş hesap penceresinde kare üretilmez; iş listesi ve bildirimler yine de ilerlemeli
+    const raf = (f) => ((ctx.windowHidden && ctx.windowHidden()) || !paneWin().requestAnimationFrame ? setTimeout(f, 16) : paneWin().requestAnimationFrame(f));
     const h = (tag, attrs = {}, ...kids) => {
       const n = doc.createElement(tag);
       for (const [k, v] of Object.entries(attrs)) {
@@ -280,57 +283,112 @@
         ...corrUI.advEls,
       ));
 
+    // Ayrı pencerede kurulum sekmelere bölünür (css/workbench.css .in-window); ana pencerede bölümler alt alta akar
+    const CTABS = [['job', 'İş türü'], ['method', 'Yöntem'], ['solv', 'Çözücü'], ['props', 'Özellikler'], ['system', 'Sistem'], ['adv', 'Gelişmiş']];
+    const tab = (key, ...nodes) => nodes.map((n) => { n.dataset.ctab = key; return n; });
+    const ctabBtns = CTABS.map(([key, label]) => h('button', { type: 'button', role: 'tab', id: `calc-ctab-${key}`, 'data-ct': key, 'aria-selected': 'false', tabindex: '-1', text: label, onclick: () => showCtab(key) }));
+    const ctabNav = h('div', { class: 'calc-ctabs', role: 'tablist', 'aria-label': 'Kurulum bölümleri' }, ...ctabBtns);
+    ctabNav.addEventListener('keydown', (e) => {
+      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+      const list = ctabBtns.filter((b) => !b.hidden);
+      const b = list[(list.findIndex((x) => x.dataset.ct === form.dataset.ctab) + (e.key === 'ArrowRight' ? 1 : -1) + list.length) % list.length];
+      e.preventDefault();
+      showCtab(b.dataset.ct);
+      b.focus();
+    });
+
     const form = h('form', { class: 'calc-form', novalidate: true, onsubmit: (e) => { e.preventDefault(); submit(); } },
       h('div', { class: 'calc-h-row' }, h('h3', { class: 'calc-h', text: 'Kurulum' }),
-        h('button', { type: 'button', class: 'btn ghost small', id: 'calc-guide-open', text: 'Kılavuz', title: 'Hangi hesap, yöntem ve temel set; süreler, sınırlar, sık hatalar, kaynakça', onclick: () => showGuide() })),
+        h('div', { class: 'calc-inline' },
+          h('button', { type: 'button', class: 'btn ghost small', id: 'calc-reset', text: 'Sıfırla', title: 'Bütün ayarları varsayılana döndür (molekül, yük ve çokluk kalır)', onclick: () => resetSetup() }),
+          h('button', { type: 'button', class: 'btn ghost small', id: 'calc-guide-open', text: 'Kılavuz', title: 'Hangi hesap, yöntem ve temel set; süreler, sınırlar, sık hatalar, kaynakça', onclick: () => showGuide() }))),
       molBox,
       h('div', { class: 'calc-tpl-row' }, field('Şablon', tplSel, { wide: true }), h('div', { class: 'calc-inline' }, tplSave, tplDel)),
       tplSaveRow, tplDelRow,
-      field('İş türü', jobSel, { wide: true }),
-      field('Yöntem', methodSel, { wide: true }),
-      methodDesc,
-      field('Fonksiyonel', xcSel, { wide: true, show: 'dft' }),
-      h('div', { class: 'calc-field wide', 'data-show': 'xc-custom' }, xcCustom),
-      field('Dispersiyon', dispSel, { wide: true, show: 'disp' }),
-      pbcUI.el,
-      h('div', { class: 'calc-stack', 'data-show': 'mol' },
-        field('Temel set', basisSel, { wide: true, show: 'basis' }),
-        ...corrUI.basisEls,
-        ...corrUI.levelEls),
-      layUI.el,
-      field('Çözücü modeli', solvModelSel, { wide: true, show: 'solv', title: 'Örtük çözücü: molekül sürekli bir dielektrik ortamda hesaplanır' }),
-      solvDesc,
-      h('div', { class: 'calc-field wide', 'data-show': 'solv-list' }, solvSearch),
-      field('Çözücü', solvSel, { wide: true, show: 'solv-list' }),
-      field('Dielektrik sabiti (ε)', solvEps, { wide: true, show: 'solv-eps', title: 'Listede olmayan bir ortam için ε (1–1000)' }),
-      h('div', { class: 'calc-grid2' },
-        field('Yük', chargeIn, { title: 'Molekülün net yükü' }),
-        field('Çokluk', multIn, { show: 'mol', title: '2S+1: kapalı kabukta 1, tek eşleşmemiş elektronda 2' })),
-      h('div', { class: 'calc-grid2', 'data-show': 'opt' },
-        field('Yakınsama ölçütü', convSel, { show: 'opt' }),
-        field('En çok döngü', maxcIn, { show: 'opt' })),
-      h('div', { class: 'calc-grid2', 'data-show': 'opt-hess' },
-        field('Başlangıç Hessian\'ı', optHessSel, { title: 'İyileştirmenin ilk ikinci türev tahmini; yakınsamayan ya da yavaş ilerleyen yapılarda hesaplanmış Hessian daha kararlıdır' }),
-        field('Yenileme aralığı (döngü)', optHessN, { show: 'opt-hess-n' })),
-      field('Kaynak frekans hesabı', hessFromSel, { wide: true, show: 'hess-from', title: 'Aynı molekülün bitmiş frekans hesapları; atom sırası aynı olmalıdır' }),
-      h('label', { class: 'calc-check', 'data-show': 'sp' }, forcesChk, h('span', { text: 'Atomlara etkiyen kuvvetleri de hesapla' })),
-      freqBox,
-      polarBox,
-      stableBox,
-      pathsBox,
-      tdUI.el,
-      ...magUI.els,
-      ...anUI.els,
-      ...confUI.els,
-      ...corrUI.jobEls,
-      h('div', { class: 'calc-stack', 'data-show': 'mol' }, layUI.ptEl),
-      propBox,
-      adv,
-      msgs,
-      estLine,
-      notice,
-      extRow,
-      h('div', { class: 'calc-actions' }, inputBtn, runBtn));
+      ctabNav,
+      h('div', { class: 'calc-body' },
+        ...tab('job', field('İş türü', jobSel, { wide: true })),
+        ...tab('method', field('Yöntem', methodSel, { wide: true }), methodDesc,
+          field('Fonksiyonel', xcSel, { wide: true, show: 'dft' }),
+          h('div', { class: 'calc-field wide', 'data-show': 'xc-custom' }, xcCustom),
+          field('Dispersiyon', dispSel, { wide: true, show: 'disp' })),
+        ...tab('system', pbcUI.el),
+        ...tab('method', h('div', { class: 'calc-stack', 'data-show': 'mol' },
+          field('Temel set', basisSel, { wide: true, show: 'basis' }),
+          ...corrUI.basisEls,
+          ...corrUI.levelEls)),
+        ...tab('system', layUI.el),
+        ...tab('solv', field('Çözücü modeli', solvModelSel, { wide: true, show: 'solv', title: 'Örtük çözücü: molekül sürekli bir dielektrik ortamda hesaplanır' }),
+          solvDesc,
+          h('div', { class: 'calc-field wide', 'data-show': 'solv-list' }, solvSearch),
+          field('Çözücü', solvSel, { wide: true, show: 'solv-list' }),
+          field('Dielektrik sabiti (ε)', solvEps, { wide: true, show: 'solv-eps', title: 'Listede olmayan bir ortam için ε (1–1000)' })),
+        ...tab('method', h('div', { class: 'calc-grid2' },
+          field('Yük', chargeIn, { title: 'Molekülün net yükü' }),
+          field('Çokluk', multIn, { show: 'mol', title: '2S+1: kapalı kabukta 1, tek eşleşmemiş elektronda 2' }))),
+        ...tab('job', h('div', { class: 'calc-grid2', 'data-show': 'opt' },
+          field('Yakınsama ölçütü', convSel, { show: 'opt' }),
+          field('En çok döngü', maxcIn, { show: 'opt' })),
+        h('div', { class: 'calc-grid2', 'data-show': 'opt-hess' },
+          field('Başlangıç Hessian\'ı', optHessSel, { title: 'İyileştirmenin ilk ikinci türev tahmini; yakınsamayan ya da yavaş ilerleyen yapılarda hesaplanmış Hessian daha kararlıdır' }),
+          field('Yenileme aralığı (döngü)', optHessN, { show: 'opt-hess-n' })),
+        field('Kaynak frekans hesabı', hessFromSel, { wide: true, show: 'hess-from', title: 'Aynı molekülün bitmiş frekans hesapları; atom sırası aynı olmalıdır' }),
+        h('label', { class: 'calc-check', 'data-show': 'sp' }, forcesChk, h('span', { text: 'Atomlara etkiyen kuvvetleri de hesapla' })),
+        freqBox,
+        polarBox,
+        stableBox,
+        pathsBox,
+        tdUI.el,
+        ...magUI.els,
+        ...anUI.els,
+        ...confUI.els,
+        ...corrUI.jobEls),
+        ...tab('system', h('div', { class: 'calc-stack', 'data-show': 'mol' }, layUI.ptEl)),
+        ...tab('props', propBox),
+        ...tab('adv', adv)),
+      h('div', { class: 'calc-foot' },
+        msgs,
+        estLine,
+        notice,
+        extRow,
+        h('div', { class: 'calc-actions' }, inputBtn, runBtn)));
+    /** Kurulum sekmesini gösterir (yalnız ayrı pencerede görünür etkisi vardır). */
+    function showCtab(key) {
+      form.dataset.ctab = key;
+      for (const b of ctabBtns) { const on = b.dataset.ct === key; b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1; }
+    }
+    /** O anki iş ve yöntemde boş kalan sekmeler gizlenir. */
+    function syncCtabs() {
+      for (const b of ctabBtns) b.hidden = ![...form.querySelectorAll(`[data-ctab="${b.dataset.ct}"]`)].some((n) => !n.hidden);
+      const cur = ctabBtns.find((b) => b.dataset.ct === form.dataset.ctab);
+      if (!cur || cur.hidden) showCtab('job');
+    }
+    const revealField = (el) => { const t = el && el.closest('[data-ctab]'); if (t) showCtab(t.dataset.ctab); };
+    showCtab('job');
+
+    // Ayrı pencerenin üst şeridi: hesabın tek satırlık özeti ve pencere düğmeleri
+    const sumLine = h('div', { class: 'calc-win-sum' });
+    if (els.pane && ctx.window) {
+      els.pane.prepend(h('div', { class: 'calc-win-bar' }, sumLine,
+        h('button', { type: 'button', class: 'btn ghost small', id: 'calc-to-main', text: 'Ana pencere', title: 'Molekül sahnesine dön (hesap penceresi açık kalır)', onclick: () => ctx.window.focusMain() }),
+        h('button', { type: 'button', class: 'btn ghost small', id: 'calc-dock', text: 'Ana pencereye yerleştir', title: 'Hesap ekranını ana pencerenin içinde kullan', onclick: () => ctx.setDocked && ctx.setDocked(true) })));
+    }
+    function syncSummary() {
+      if (!ctx.window) return;
+      const sv = S().solventOf(model);
+      const parts = [mol ? mol.title || S().formula(mol.atoms.map((a) => a[0])) : 'Molekül yok', (D().JOB[model.jobType] || {}).label || model.jobType, S().methodLabel(model), sv ? S().solventLabel(sv) : null];
+      sumLine.textContent = '';
+      for (const t of parts.filter(Boolean)) sumLine.append(h('span', { text: t }));
+      ctx.window.title(mol ? mol.title || '' : '');
+    }
+    /** Molekül, yük ve çokluk dışında her şeyi varsayılana döndürür. */
+    function resetSetup() {
+      model = { ...S().defaultModel(), charge: model.charge, mult: model.mult };
+      tplSel.value = '';
+      solvSearch.value = '';
+      changed();
+      toast('Kurulum varsayılana döndü.', 'info');
+    }
     side.textContent = '';
     side.append(form);
 
@@ -487,7 +545,7 @@
       const m = D().METHOD[model.method];
       methodDesc.textContent = m ? m.desc : '';
       xcSel.value = custom ? '__custom' : xc;
-      if (custom && doc.activeElement !== xcCustom) xcCustom.value = model.xc || '';
+      if (custom && xcCustom.ownerDocument.activeElement !== xcCustom) xcCustom.value = model.xc || '';
       fillDisp();
       if (basisSel.value !== model.basis || !basisSel.options.length) fillBasis();
       chargeIn.value = String(model.charge);
@@ -511,10 +569,10 @@
         fillSolvents();
         solvSel.dataset.for = `${sv.model}|${sv.name}|${sv.eps != null}|${solvSearch.value}`;
       }
-      if (doc.activeElement !== solvEps) solvEps.value = sv.eps != null ? String(sv.eps) : '';
+      if (solvEps.ownerDocument.activeElement !== solvEps) solvEps.value = sv.eps != null ? String(sv.eps) : '';
       solvDesc.textContent = sm.desc || '';
       solvDesc.hidden = lay || !sm.desc;
-      const setNum = (el, val) => { if (doc.activeElement !== el) el.value = val == null || val === '' ? '' : String(val); };
+      const setNum = (el, val) => { if (el.ownerDocument.activeElement !== el) el.value = val == null || val === '' ? '' : String(val); };
       setNum(tempIn, model.temperature);
       setNum(presIn, model.pressure);
       setNum(fscaleIn, model.freqScale);
@@ -531,18 +589,18 @@
       if (show['hess-from']) fillFrom(hessFromSel, model.hessFrom, (r) => S().hasFreq(r.jobType), 'Bu molekülün bitmiş frekans hesabı yok');
       if (show['guess-from']) fillFrom(guessFromSel, model.guessFrom, (r) => !/^(GFN|AM1|PM\d|RM1)/.test(r.label || ''), 'Bu molekülün bitmiş HF ya da DFT hesabı yok');
       optHessN.value = String(model.optHessianEvery ?? 5);
-      if (doc.activeElement !== isoIn) isoIn.value = model.isotopes || '';
+      if (isoIn.ownerDocument.activeElement !== isoIn) isoIn.value = model.isotopes || '';
       const props = Array.isArray(model.props) ? model.props : D().DEFAULT_PROPERTIES;
       for (const [k, cb] of propChecks) cb.checked = props.includes(k);
       espDipChk.checked = !!model.espDipole;
       cubesChk.checked = !!model.cubes;
       cubeGridSel.value = model.cubeGrid || 'medium';
-      if (doc.activeElement !== fieldIn) fieldIn.value = model.field || '';
+      if (fieldIn.ownerDocument.activeElement !== fieldIn) fieldIn.value = model.field || '';
       betaChk.checked = !!model.polarBeta;
       gammaChk.checked = !!model.polarGamma;
-      if (doc.activeElement !== wavesIn) wavesIn.value = model.polarWaves || '';
+      if (wavesIn.ownerDocument.activeElement !== wavesIn) wavesIn.value = model.polarWaves || '';
       rotChk.checked = !!model.polarRot;
-      if (doc.activeElement !== rotWavesIn) rotWavesIn.value = model.polarRotWaves || '';
+      if (rotWavesIn.ownerDocument.activeElement !== rotWavesIn) rotWavesIn.value = model.polarRotWaves || '';
       stabExtChk.checked = model.stableExternal !== false;
       stabFollowChk.checked = model.stableFollow !== false;
       pathsUI.sync();
@@ -553,6 +611,8 @@
       corrUI.sync();
       layUI.sync();
       pbcUI.sync();
+      syncCtabs();
+      syncSummary();
       if (hint) {
         fscaleHint.textContent = `Önerilen ölçek: ${U().fmt(hint.freq, 4)} (ZPE ${U().fmt(hint.zpe, 4)})`;
         fscaleHint.title = `${hint.label || ''} için ${hint.ref}`.trim();
@@ -1088,6 +1148,12 @@
       v = root.$3Dmol.createViewer(els.viewer, { backgroundColor: '#ffffff', antialias: true });
       return v;
     }
+    /** Yapıyı sığdırır; dar ve uzun alanda en kısıtlayıcı kenar genişliktir. */
+    function fitView() {
+      v.zoomTo();
+      const c = v.getCanvas();
+      if (c && c.clientWidth && c.clientWidth < c.clientHeight) v.zoom(c.clientWidth / c.clientHeight);
+    }
     function draw(atoms, { zoom = false } = {}) {
       if (!ensureViewer()) return;
       v.removeAllModels();
@@ -1099,7 +1165,7 @@
       }
       scene.afterDraw();
       paintPicks();
-      if (zoom) v.zoomTo();
+      if (zoom) fitView();
       v.render();
     }
     /* Atom seçimi (kısıt ve tarama koordinatları için): tıklanan atomlar sırayla, en çok 4 */
@@ -1252,7 +1318,7 @@
         v.addModelsAsFrames(fr.map((f) => R().toXYZ(f, '')).join(''), 'xyz');
         v.setStyle({}, STYLE);
         if (o.arrows) addArrows(atoms, mode, amp);
-        if (!vib.active) v.zoomTo();
+        if (!vib.active) fitView();
         v.render();
         v.animate({ loop: 'forward', reps: 0, interval: Math.max(16, Math.round(1000 / (VIB_FRAMES * (Number(o.speed) || 1)))) });
         vib.active = true;
@@ -1630,7 +1696,7 @@
             resolve({ atoms, title: f.name });
           } catch (e) { toast(`Dosya okunamadı: ${String((e && e.message) || e)}`, 'error'); resolve(null); }
         });
-        doc.body.append(inp);
+        (els.pane || doc.body).append(inp);
         inp.click();
       });
     }
@@ -1930,7 +1996,7 @@
     function scheduleStrip() {
       if (stripQueued) return;
       stripQueued = true;
-      (root.requestAnimationFrame || ((f) => setTimeout(f, 16)))(() => { stripQueued = false; renderStrip(); });
+      raf(() => { stripQueued = false; renderStrip(); });
     }
     function renderStrip() {
       if (!strip) return;
@@ -1951,8 +2017,10 @@
         h('span', { class: 'muted', text: all.length ? `${all.length} hesap${running ? ` · ${running} sürüyor` : ''}${queued ? ` · ${queued} sırada` : ''}` : '' }));
       stripHead.append(h('button', { type: 'button', class: 'btn ghost small', id: 'calc-import', text: 'İçe aktar…', title: 'Harici hesap çıktısı, orbital, hacim verisi ya da girdi dosyası', onclick: () => importFile() }));
       stripHead.append(h('button', { type: 'button', class: 'btn ghost small', id: 'calc-convert', text: 'Dönüştür…', title: 'Geometri dosyasını başka bir biçime çevir (xyz, Z-matris, mol, sdf, pdb, harici program girdisi)', onclick: () => showConvert() }));
+      if (ctx.window && ctx.window.available() && !ctx.window.isOpen()) stripHead.append(h('button', { type: 'button', class: 'btn ghost small', id: 'calc-undock', text: 'Ayrı pencerede aç', title: 'Hesap ekranını kendi penceresinde kullan', onclick: () => ctx.setDocked && ctx.setDocked(false) }));
       if (all.length > STRIP_MAX && ctx.openWorkspace) stripHead.append(h('button', { type: 'button', class: 'btn ghost small', text: 'Tümü (Çalışma Alanı)', onclick: () => ctx.openWorkspace('calcs') }));
       stripList.textContent = '';
+      if (ctx.onJobs) ctx.onJobs({ running, queued });
       if (!list.length) {
         stripList.append(h('p', { class: 'muted calc-jobs-empty', text: qm ? 'Henüz hesap yok. Kurulumu yapıp Başlat\'a basın.' : 'Hesaplar masaüstü uygulamasında listelenir.' }));
         return;
@@ -2085,7 +2153,7 @@
           } else if (m.row.status === 'done' && prev && !FINISHED.has(prev.status)) {
             qm.get(m.row.id).then((rec) => rec && !rec.error && recordTiming(rec)).catch(() => {});
           }
-          if (!(M3D.calcBatch && M3D.calcBatch.owns(m.row.id)) && prev && !FINISHED.has(prev.status) && FINISHED.has(m.row.status) && els.pane && els.pane.closest('.stage') && els.pane.closest('.stage').dataset.view !== 'calc') {
+          if (!(M3D.calcBatch && M3D.calcBatch.owns(m.row.id)) && prev && !FINISHED.has(prev.status) && FINISHED.has(m.row.status) && els.pane && els.pane.closest('.stage') && (els.pane.closest('.stage').dataset.view !== 'calc' || (ctx.windowHidden && ctx.windowHidden()))) {
             const st = (R().STATUS[m.row.status] || {}).label || m.row.status;
             toast(`Hesap: ${m.row.title || m.row.formula} — ${st}`, m.row.status === 'done' ? 'info' : m.row.status === 'error' ? 'error' : 'info');
           }
@@ -2150,7 +2218,7 @@
         },
         json: () => h('div', {}, h('pre', { class: 'calc-log-text mono', tabindex: '0', text: json || 'Molekül yok.' }),
           h('button', { type: 'button', class: 'btn ghost small', text: 'Kopyala', onclick: async (e) => {
-            try { await root.navigator.clipboard.writeText(json); e.target.textContent = 'Kopyalandı'; } catch { toast('Kopyalanamadı.', 'error'); }
+            try { await paneWin().navigator.clipboard.writeText(json); e.target.textContent = 'Kopyalandı'; } catch { toast('Kopyalanamadı.', 'error'); }
           } })),
       };
       let cur = 'summary';
@@ -2324,7 +2392,7 @@
       let cur = null;
       const copyBtn = h('button', { type: 'button', class: 'btn ghost small', text: 'Kopyala', disabled: true, onclick: async () => {
         if (!cur) return;
-        try { await root.navigator.clipboard.writeText(cur.out.text); copyBtn.textContent = 'Kopyalandı'; } catch { toast('Kopyalanamadı.', 'error'); }
+        try { await paneWin().navigator.clipboard.writeText(cur.out.text); copyBtn.textContent = 'Kopyalandı'; } catch { toast('Kopyalanamadı.', 'error'); }
       } });
       const saveBtn = h('button', { type: 'button', class: 'btn primary small', text: 'Kaydet…', disabled: true, onclick: async () => {
         if (!cur) return;
@@ -2772,7 +2840,7 @@
       if (pane.classList.contains('w-md') !== (md && !sm) || pane.classList.contains('w-sm') !== sm) {
         pane.classList.toggle('w-md', md && !sm);
         pane.classList.toggle('w-sm', sm);
-        if (v) requestAnimationFrame(() => { v.resize(); v.render(); });
+        if (v) raf(() => { v.resize(); v.render(); });
       }
     }
     if (els.pane && typeof root.ResizeObserver === 'function') new root.ResizeObserver(fitLayout).observe(els.pane);
@@ -2794,7 +2862,7 @@
         estimate: (t) => S().estimate(modelOf(t), mol, { threads: resources.threads, memMB: resources.memMB, scale: timingScale() }),
         valid: (t) => !S().validate(modelOf(t), mol).errors.length,
         apply: (id) => { applyTpl(id); tplSel.value = id; tplSel.focus(); },
-        pick: (jobType) => { model.jobType = jobType; changed(); jobSel.focus(); },
+        pick: (jobType) => { model.jobType = jobType; changed(); revealField(jobSel); jobSel.focus(); },
         refs: () => (mol ? M3D.CalcRefs.forJob(S().buildSpec(model, mol)) : []),
         tour: () => startTour(),
       }, section);
@@ -2802,6 +2870,13 @@
     function startTour() {
       LS.set(LS_TOUR, 1);
       return GU().tour({ h, pane: els.pane || side.closest('.calc-pane') });
+    }
+
+    /** Pencere boyutu değişti ya da ekran başka pencereye taşındı. */
+    function relayout() {
+      fitLayout();
+      renderStrip();
+      if (v) raf(() => { v.resize(); v.render(); });
     }
 
     async function activate() {
@@ -2814,16 +2889,33 @@
         await refreshList();
         // İlk açılışta bir kez; hesap yapmış kullanıcıya gösterilmez
         if (!LS.get(LS_TOUR, 0) && !rows.size && !(root.desktop && root.desktop.noTour)) startTour();
+        // Görüntüleyici ilk kez yerleşti: molekül yeni alana sığdırılır
+        if (v) raf(() => { v.resize(); if (!vib.active) fitView(); v.render(); });
       } else {
         refreshStatus();
         if (!mol) refreshMolecule(false);
         refreshList();
       }
-      if (v) requestAnimationFrame(() => { v.resize(); v.render(); });
+      if (v) raf(() => { v.resize(); v.render(); });
     }
 
     return {
       activate,
+      relayout,
+      setDocked: (on) => ctx.setDocked && ctx.setDocked(on),
+      /** Kurulumun ilk sekmesi (menüden ya da araç şeridinden gelindiğinde) */
+      showSetup() { showCtab('job'); },
+      pickJob(jobType) { if (!D().JOB[jobType]) return; model.jobType = jobType; if (PB().on(model)) enterPeriodic(); changed(); showCtab('job'); jobSel.focus(); },
+      /** Bitmiş son hesabı açar; yoksa false. */
+      async openLatest() {
+        const cur = results.current && results.current();
+        if (cur) return true;
+        await refreshList();
+        const last = [...rows.values()].filter((r) => r.status === 'done').sort((a, b) => String(b.finishedAt || '').localeCompare(String(a.finishedAt || '')))[0];
+        if (!last) return false;
+        await open(last.id);
+        return true;
+      },
       guide: showGuide,
       tour: startTour,
       refreshMolecule,
@@ -2887,6 +2979,7 @@
       engineReady: () => engineReady,
       frames: () => ({ count: frames.length, index: fi, playing, vib: vib.active, vibLabel: vib.label }),
       results: () => results,
+      viewer: () => v,
       displace: (rec, o) => displaceAndRun(rec, o),
       scene: () => scene.state(),
       showOrbital: (item) => results.showOrbital(item),

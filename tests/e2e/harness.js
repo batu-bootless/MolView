@@ -10,7 +10,7 @@ const ROOT = path.join(__dirname, '..', '..');
 const ELECTRON = require(path.join(ROOT, 'node_modules/electron'));
 const IGNORED_CONSOLE = /GL Driver|GPU stall|Autofill|DevTools/;
 
-async function launch({ offline = false, args = [], userData: keep = null, xl = false, env: extraEnv = {} } = {}) {
+async function launch({ offline = false, args = [], userData: keep = null, xl = false, calcWindow = false, env: extraEnv = {} } = {}) {
   // Her çalıştırma temiz bir kullanıcı veri klasörüyle başlar (son açılanlar, ayarlar, tek örnek kilidi);
   // userData verilirse o klasör kullanılır ve silinmez (yeniden başlatma testleri)
   // xl=false (varsayılan): genişletilmiş kütüphane (3M) yüklenmez — açılış hızlı, CI'da kaynak dostu.
@@ -18,6 +18,8 @@ async function launch({ offline = false, args = [], userData: keep = null, xl = 
   const userData = keep || fs.mkdtempSync(path.join(os.tmpdir(), 'molview-userdata-'));
   const env = { ...process.env, MOLVIEW_TEST: '1', MOLVIEW_USER_DATA: userData, ...extraEnv };
   if (!xl) env.MOLVIEW_NO_XL = '1';
+  // Hesap ekranını sınayan paketler onu ana pencerede sürer; ayrı pencereyi calc-window.spec.js sınar
+  if (!calcWindow) env.MOLVIEW_CALC_EMBED = '1';
   // Yavaş/yüklü CI makinelerinde Electron bazen başlatmada takılır; geçici başlatma
   // hatalarında bir kez daha denenir ki bütün paket boşuna kırmızıya düşmesin.
   const launchOpts = { executablePath: ELECTRON, args: ['--no-sandbox', ROOT, ...args], cwd: ROOT, env, timeout: 120000 };

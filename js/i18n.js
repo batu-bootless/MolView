@@ -96,11 +96,12 @@
     if (n !== v) el.setAttribute(a, n);
   }
 
-  function start() {
+  /** Belgeyi çevirir ve değişiklikleri izler (ana pencere; hesap penceresi için js/calc-window.js). */
+  function watch(doc) {
     if (lang !== 'en') return;
-    document.documentElement.lang = 'en';
-    translateNode(document.body);
-    if (document.title) document.title = t(document.title);
+    doc.documentElement.lang = 'en';
+    translateNode(doc.body);
+    if (doc.title) doc.title = t(doc.title);
     const mo = new MutationObserver((list) => {
       for (const m of list) {
         if (m.type === 'characterData') translateNode(m.target);
@@ -108,14 +109,16 @@
         else for (const n of m.addedNodes) translateNode(n);
       }
     });
-    mo.observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ATTRS });
+    mo.observe(doc.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ATTRS });
     // Pencere başlığı da çevrilsin
-    const titleEl = document.querySelector('title');
+    const titleEl = doc.querySelector('title');
     if (titleEl) new MutationObserver(() => {
-      const n = t(document.title);
-      if (n !== document.title) document.title = n;
+      const n = t(doc.title);
+      if (n !== doc.title) doc.title = n;
     }).observe(titleEl, { childList: true, characterData: true, subtree: true });
   }
+
+  const start = () => watch(document);
 
   M3D.I18N = {
     get lang() {
@@ -134,6 +137,7 @@
       }
     },
     start,
+    watch,
   };
   if (typeof document !== 'undefined') {
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
