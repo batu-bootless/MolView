@@ -69,7 +69,9 @@ class Solver(unittest.TestCase):
         try:
             for one in (False, True):
                 P.split = (lambda b, *a: [P.Term(b.mesh, b.cell)]) if one else split
-                s = P.Solver(P.Box(c, 1), 'pbe', (4, 1, 1), conv=1e-7)
+                # Bellek sınırı yüksek: tek düzey tek duyarlığa düşerse SCF gevşek eşikte durur, fark sınırı ara sıra aşar
+                s = P.Solver(P.Box(c, 1), 'pbe', (4, 1, 1), conv=1e-7, max_memory=16000)
+                self.assertFalse(s.ao.single)
                 self.assertEqual(len(s.ao.levels) == 1, one)
                 out.append((s.kernel(), s.gradient(), s.bands(k)[0][:, :5]))
         finally:
