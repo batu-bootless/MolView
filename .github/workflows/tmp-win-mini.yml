@@ -1,0 +1,42 @@
+# GEÇİCİ: Windows'taki motor hatasının yerini bulma. İş bitince silinecek.
+name: Geçici Windows denemesi
+on:
+  push:
+    branches: [claude/stoic-turing-i03p8z]
+    paths: [.github/workflows/tmp-win-mini.yml, engines/tani/**]
+permissions:
+  contents: read
+jobs:
+  dene:
+    name: ${{ matrix.is }}
+    runs-on: windows-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        is: [cekirdek, test_butane_dft, test_dft_refinement_and_spectra, test_vcd, test_solvent_and_messages, test_gradient_and_optimisation, test_list_start_and_triplet]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - name: Yayındaki paket
+        run: |
+          python -c "import json;a=json.load(open('engines/manifest.json'))['assets']['win-x64'];print(a['url'],a['sha256'])" > a.txt
+          read -r URL SHA < a.txt; SHA=$(echo "$SHA" | tr -d '\r')
+          curl -fsSL --retry 6 --retry-all-errors -o m.tar.gz "$URL"; echo "$SHA  m.tar.gz" | sha256sum -c -
+          mkdir _sina && tar -xzf m.tar.gz -C _sina && ./_sina/Scripts/conda-unpack.exe
+      - name: Çekirdek
+        if: matrix.is == 'cekirdek'
+        run: |
+          set +e
+          for e in fci4x4 fci6x6 fci7x8 casscf nevpt; do for t in 1 2 4; do
+            echo "=== $e iş parçacığı $t"; OMP_NUM_THREADS=$t OPENBLAS_NUM_THREADS=1 timeout 200 ./_sina/python.exe -I -X utf8 engines/tani/cekirdek.py $e 2>&1 | tail -45; echo "@@ $e t$t çıkış ${PIPESTATUS[0]}"
+          done; done
+          exit 0
+      - name: Test
+        if: matrix.is != 'cekirdek'
+        run: |
+          set +e
+          for i in 1 2; do timeout 800 ./_sina/python.exe -I -X utf8 -X faulthandler -m unittest discover -s engines/tests -k ${{ matrix.is }} -v 2>&1; echo "@@ ${{ matrix.is }} çıkış $?"; done
+          exit 0
