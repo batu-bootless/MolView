@@ -1,0 +1,55 @@
+# GEÇİCİ tanı: Apple Silicon'da bozuk sayılar OpenBLAS yapısından mı, libxc'den mi? İş bitince silinecek.
+name: Geçici Mac tanısı
+on:
+  push:
+    branches: [claude/affectionate-edison-v9vmnn]
+    paths: [.github/workflows/tmp-mac-blas.yml]
+permissions:
+  contents: read
+jobs:
+  mac:
+    name: mac ${{ matrix.n }}
+    runs-on: macos-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        n: [1, 2]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Dene
+        run: |
+          set +e
+          export MAMBA_ROOT_PREFIX="$RUNNER_TEMP/mamba"
+          sysctl -n machdep.cpu.brand_string hw.ncpu
+          curl -fsSL --retry 6 --retry-all-errors -o mm.tar.bz2 "https://conda.anaconda.org/conda-forge/osx-arm64/micromamba-2.10.0-0.tar.bz2"
+          mkdir mm && tar -xjf mm.tar.bz2 -C mm
+          cat > t.py <<'PY'
+          # Aynı anda birkaç Python iş parçacığından matris çarpımı; başvuru: tek başına yapılan aynı çarpım
+          import numpy as np, sys
+          from concurrent.futures import ThreadPoolExecutor
+          rng = np.random.default_rng(0); bad = tot = 0; worst = 0.0
+          jobs = [(rng.normal(size=(n, k)), rng.normal(size=(k, m))) for n, m, k in rng.integers(5, 700, size=(60, 3))]
+          ref = [a @ b for a, b in jobs]
+          for r in range(8):
+              with ThreadPoolExecutor(int(sys.argv[1])) as ex: out = list(ex.map(lambda x: x[0] @ x[1], jobs))
+              for o, c in zip(out, ref):
+                  d = float(np.abs(o - c).max()); tot += 1
+                  if not d < 1e-9: bad += 1; worst = max(worst, d) if d == d else float('nan')
+          print(f'{bad}/{tot} bozuk, en büyük fark {worst:.1e}')
+          PY
+          if [ ${{ matrix.n }} = 1 ]; then L="0.3.33:7.2.0 0.3.34:7.2.2 0.3.33:7.2.2"; else L="0.3.34:7.2.2 0.3.33:7.2.0 0.3.34:7.2.0"; fi
+          for v in $L; do
+            b=${v%%:*}; x=${v##*:}; E="$RUNNER_TEMP/e-$b-$x"
+            sed "s/libopenblas=.*/libopenblas=$b/; s/^  - pip\$/  - pip\\
+            - libxc-c=$x/" engines/environment.yml | sed 's/^ *- libxc-c/  - libxc-c/' > e.yml
+            mm/bin/micromamba create -y -q -p "$E" -f e.yml || { cat e.yml; continue; }
+            "$E/bin/python" -m pip install -q --no-deps --no-build-isolation "git+https://github.com/pyscf/properties@4eee5a430fb47eca5962f36fdcaf75c2b87e7ede"
+            echo "@@ $v :: $(ls "$E/conda-meta" | grep -E '^(libopenblas|libxc-c|pyscf-2)' | tr '\n' ' ')"
+            for th in "" 1; do for w in 1 3 6; do echo "@@ $v çarpım omp=${th:-hepsi} eşzamanlı=$w: $(OMP_NUM_THREADS=$th "$E/bin/python" -I t.py $w 2>&1 | tail -1)"; done; done
+            for t in test_hiz test_f15; do
+              s=$SECONDS; "$E/bin/python" -I -X utf8 -m unittest discover -s engines/tests -p $t.py > o.txt 2>&1
+              echo "@@ $v $t çıkış $? $((SECONDS-s)) sn $(tail -1 o.txt)"; grep -E "^(FAIL|ERROR):" o.txt | cut -c1-110 | head -8
+            done
+          done
+          exit 0
