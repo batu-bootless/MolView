@@ -1,3 +1,22 @@
+## MolView 0.45.1
+
+**Protein cebi hesapları hızlandı**
+- Ligand ve çevresindeki kalıntılardan kurulan katmanlı hesapta geometri iyileştirme çok daha az adımda bitiyor. Ligandı GFN2 ile hesaplanan 300–570 atomlu ceplerde ölçülen süre, test bilgisayarında (Linux, 4 çekirdek) 15 saniye ile iki dakika arası. Windows'ta süre daha uzun olabilir; hesap ekranındaki tahmin bunu hesaba katıyor.
+- Ligandı DFT ile hesaplanan ceplerde de iyileştirme hızlandı.
+
+**Protein cebi daha doğru kuruluyor**
+- Metal içeren cepler düzeltildi: metale bağlı histidin, sistein ve tirozin doğru protonlanıyor, hidrojenler metale bakmıyor.
+- Hem grubunun bağ düzeni ve yükü, eski ve düşük çözünürlüklü kristal yapılarında da doğru kuruluyor. Demire bağlı yan zincir, gaz ve su hem ile birlikte yüksek katmana alınıyor.
+- ATP gibi ligandlara bağlı metal iyonları (Mg²⁺, Mn²⁺, Zn²⁺) ligandla birlikte hesaplanıyor.
+- Katman sınırı bir metal bağından geçince metalin yerine hidrojen konmuyor.
+- Aspartik proteazlarda yan yana duran iki asidik kalıntının ortak protonu hesaba katılıyor.
+- Proteine kovalent bağlı şekerlerin ve amin oksitlerin yükü düzeltildi.
+- İyileştirme sırasında kalıntıların bütün omurgası kristaldeki yerinde tutuluyor; cebin duvarı artık daha az kayıyor.
+
+**Diğer düzeltmeler**
+- Kristal hesaplarında süre ve bellek tahmini daha isabetli.
+- Konformer aramasında açılan "Arama ayrıntıları" bölümü, arama sürerken kendiliğinden kapanmıyor.
+
 ## MolView 0.45.0
 
 **Hesap artık kendi penceresinde**

@@ -83,6 +83,10 @@ COVALENT = [0.31, 0.28, 1.28, 0.96, 0.84, 0.76, 0.71, 0.66, 0.57, 0.58, 1.66, 1.
             1.50, 1.50, 2.60, 2.21, 2.15, 2.06, 2.00, 1.96, 1.90, 1.87, 1.80, 1.69]
 
 
+# s, d ve f öbeği metalleri: bağları iyonik ya da eşgüdümlüdür; katman sınırı bunları keserse uç hidrojenle kapatılmaz
+METALS = {3, 11, 12, 19, 20, *range(21, 31), 37, 38, *range(39, 49), 55, 56, *range(57, 81), *range(87, 113)}
+
+
 def bonds(mol, scale=1.25):
     """Kovalent bağ çiftleri {(i, j), i < j}."""
     import numpy as np

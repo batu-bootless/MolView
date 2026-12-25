@@ -156,6 +156,41 @@ test('sonuç: özet satırı ve sekme verisi', () => {
 
 // Yayımlanmış formüller (nötr molekül; karboksilat hidrojenleri düşülür)
 const LIGANDS = [['1HSG', 'C36H47N5O4', 0], ['1M17', 'C22H23N3O4', 0], ['1STP', 'C10H15N2O3S', -1], ['4DFR', 'C20H20N8O5', -2], ['1IEP', 'C29H31N7O', 0]];
+test('protein cebi: metal çevresi, hem, kovalent şeker ve amin oksit', () => {
+  const cut = (id, key) => {
+    const atoms = parsePDB(packRecord(`pdb:${id}`).data);
+    const lig = P.ligandInstances(atoms).find((l) => (key ? l.key.startsWith(key) : /^HEM$/.test(String(l.resn).trim())));
+    return L.pocketCluster(atoms, lig, { cutoff: 4.5 });
+  };
+  const count = (c, el) => c.high.filter((i) => c.atoms[i][0] === el).length;
+  const gap = (a, b) => Math.hypot(a[1] - b[1], a[2] - b[2], a[3] - b[3]);
+  // Hem b: C34H30FeN4O4²⁻ (propiyonatlar yüklü). 4HHB ve 1MBN'nin kaba uzaklıklarında da
+  for (const id of ['4HHB', '1A6M', '1MBN']) {
+    const c = cut(id);
+    assert.ok(c.notes.includes('Liganda 30 hidrojen eklendi (yükü -2)') && c.ligandCharge === -2, `${id}: ${c.notes}`);
+    assert.ok(count(c, 'N') >= 6, `${id}: demire bağlı histidinin yan zinciri yüksek katmanda`);
+    assert.ok(!L.layersOf({ ...S.defaultModel(), layersOn: true, layHigh: C.rangeText(c.high) }, { atoms: c.atoms }).cuts.some((k) => [k.inner, k.outer].some((i) => c.atoms[i][0] === 'Fe')), `${id}: demirin bağı kesilmez`);
+    const fe = c.atoms.find((a) => a[0] === 'Fe');
+    for (const h of c.atoms.filter((a) => a[0] === 'H')) assert.ok(gap(fe, h) > 2.25, `${id}: demire bakan hidrojen ${gap(fe, h).toFixed(2)}`);
+  }
+  // Dosyadan hidrojenli gelen, komşusuna kovalent bağlı şeker yüksüzdür
+  assert.equal(cut('1IGT', 'E|1|').ligandCharge, 0);
+  // Lauril dimetilamin oksit: C14H31NO, N⁺–O⁻
+  const o = cut('1PRC', 'H|616|');
+  assert.deepEqual([count(o, 'C'), count(o, 'H'), o.ligandCharge], [14, 31, 0]);
+  // Aspartik proteaz: iki katalitik Asp tek protonu paylaşır; metal bağlayan karboksilatlar yüklü kalır
+  const hiv = cut('1HSG', 'B|902|');
+  assert.equal(hiv.charge, -3);
+  assert.ok(hiv.notes.some((x) => /ortak proton/.test(x)), hiv.notes.join());
+  // ATP–Mn²⁺: fosfata bağlı iyonlar ligandla birlikte, yüksek spinli (d⁵ × 2)
+  const atp = cut('1ATP', 'E|355|');
+  assert.ok(!atp.notes.some((x) => /ortak proton/.test(x)));
+  assert.deepEqual([count(atp, 'Mn'), atp.ligandCharge, atp.mult, hiv.mult], [2, 0, 11, 1]);
+  // Kalıntıların bütün omurgası kristaldeki yerinde tutulur
+  const m = cut('1STP', 'A|300');
+  assert.ok(m.frozen.length >= 3.5 * m.residues && m.frozen.every((i) => !m.high.includes(i) && m.atoms[i][0] !== 'H'));
+});
+
 test('protein cebi: ligandın bağ mertebeleri formülü verir; küme bütün, çakışmasız ve kapalı kabuk', () => {
   for (const [id, formula, q] of LIGANDS) {
     const atoms = parsePDB(packRecord(`pdb:${id}`).data);
@@ -167,7 +202,7 @@ test('protein cebi: ligandın bağ mertebeleri formülü verir; küme bütün, �
     let min = 9;
     for (let i = 0; i < c.atoms.length; i++) for (let j = 0; j < i; j++) min = Math.min(min, Math.hypot(...[1, 2, 3].map((k) => c.atoms[i][k] - c.atoms[j][k])));
     assert.ok(min > 0.93, `${id} en kısa uzaklık ${min}`);
-    assert.ok(c.frozen.length >= 12 && c.frozen.every((i) => c.atoms[i][0] === 'C'), id);
+    assert.ok(c.frozen.length >= 40 && c.frozen.every((i) => /^[CNO]$/.test(c.atoms[i][0])), id);
     assert.equal(C.components(c.atoms).filter((x) => x.some((i) => c.high.includes(i))).length, 1, id);
     const m = { ...S.defaultModel(), method: 'dft', xc: 'pbe', basis: 'def2-svp', disp: 'd3bj', charge: c.charge, mult: 1, jobType: 'opt', layersOn: true, layHigh: C.rangeText(c.high), layLow: 'gfnff', layCharge: c.ligandCharge };
     assert.equal(errs(m, { atoms: c.atoms, charge: c.charge, mult: 1 }), '', id);

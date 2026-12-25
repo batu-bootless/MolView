@@ -32,7 +32,7 @@ LIB_MAX = 1500              # kitaplık bu boyuta dek denendi
 class _ForceField:
     """GFN-FF'nin süreç içi çağrısı (kitaplığın C arayüzü). Dosya yazabildiği için işin klasöründe yüklenir."""
 
-    def __init__(self, path, folder, z, coords, charge, spin):
+    def __init__(self, path, folder, z, coords, charge, spin, solv=None):
         ptr, dbl = ctypes.c_void_p, ctypes.POINTER(ctypes.c_double)
         self.lib, self.n, self._dbl = ctypes.CDLL(path), len(z), dbl
         for f in ('xtb_newEnvironment', 'xtb_newCalculator', 'xtb_newResults', 'xtb_newMolecule'):
@@ -47,6 +47,9 @@ class _ForceField:
         os.chdir(folder)
         try:
             self.lib.xtb_loadGFNFF(self.env, self.mol, self.calc, None)
+            if solv:                                        # başvuru durumu 1 (gsolv), 298,15 K, 230 noktalı yüzey: programın varsayılanları
+                self.lib.xtb_setSolvent(self.env, self.calc, solv['engine_name'].encode(), ctypes.byref(ctypes.c_int(1)),
+                                        ctypes.byref(ctypes.c_double(298.15)), ctypes.byref(ctypes.c_int(230)), solv['model'].encode())
         finally:
             os.chdir(here)
         self._check()
@@ -184,10 +187,10 @@ class XtbEngine(Engine):
         Eşdeğer uçları olan gruplarda (arginin) hangi azotun çift bağ sayılacağı yuvarlamaya kalır; iki yol farklı seçebilir.
         Enerji o noktada aynı, gradyan ~10⁻⁴ farklıdır; ikisi de kendi içinde tutarlıdır. Ölçüt bunu geçirir."""
         path = lib_path('xtb')
-        if self.level['method'] != 'gfnff' or self.solv or not path or self.natoms > LIB_MAX:
+        if self.level['method'] != 'gfnff' or not path or self.natoms > LIB_MAX:
             return False
         try:
-            ff = _ForceField(path, self.dir, self.mol.numbers, coords, self.mol.charge, self.mol.spin)
+            ff = _ForceField(path, self.dir, self.mol.numbers, coords, self.mol.charge, self.mol.spin, self.solv)
             e, h = ff(coords)
         except (RuntimeError, OSError, AttributeError):
             return False

@@ -2983,14 +2983,14 @@
       displace: (rec, o) => displaceAndRun(rec, o),
       scene: () => scene.state(),
       showOrbital: (item) => results.showOrbital(item),
-      /** Protein cebinden kurulan küme: ligand yüksek katman, Cα atomları yerinde (js/calc-layers.js pocketCluster). */
+      /** Protein cebinden kurulan küme: ligand yüksek katman, omurga yerinde (js/calc-layers.js pocketCluster). */
       openCluster: (c, title) => {
         const nel = S().electrons(c.atoms.map((a) => a[0]), c.charge);
         if (currentId) { currentId = null; results.clear(); renderStrip(); }
-        setMolecule({ atoms: c.atoms }, { charge: c.charge, mult: nel % 2 ? 2 : 1, title });
+        setMolecule({ atoms: c.atoms }, { charge: c.charge, mult: c.mult > 1 ? c.mult + (nel % 2) : nel % 2 ? 2 : 1, title });
         LY().resetStructure(model);
         CR().resetStructure(model);
-        Object.assign(model, { layersOn: true, layHigh: CR().rangeText(c.high), layCharge: c.ligandCharge, layMult: 1, layLow: c.atoms.length > 250 ? 'gfnff' : 'gfn2', constraints: c.frozen.length ? [{ type: 'atom', atoms: c.frozen.slice(), value: null }] : [] });
+        Object.assign(model, { layersOn: true, layHigh: CR().rangeText(c.high), layCharge: c.ligandCharge, layMult: c.mult || 1, layLow: c.atoms.length > 250 ? 'gfnff' : 'gfn2', constraints: c.frozen.length ? [{ type: 'atom', atoms: c.frozen.slice(), value: null }] : [] });
         if (!LY().JOBS.includes(model.jobType)) model.jobType = 'opt';
         changed();
         showSetupMolecule();

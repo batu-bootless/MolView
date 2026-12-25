@@ -6,7 +6,7 @@
 Katman sınırında kesilen her bağ, iç parçada bir hidrojenle doldurulur: R_H = R_iç + g (R_dış − R_iç); g, X–H ve X–Y
 bağlarının kovalent yarıçaplardan gelen uzunluk oranıdır (Dapprich ve ark., J. Mol. Struct. THEOCHEM 461–462, 1 (1999)).
 g sabit olduğundan bağ atomunun gradyanı (1 − g) ve g payıyla iki komşusuna dağılır; Hessian da aynı doğrusal
-dönüşümle toplanır.
+dönüşümle toplanır. Metalin bağları kesilince bağ atomu konmaz: verici atomun elektron çifti kendisinde kalır.
 
 Elektronik gömme: iç parçanın yüksek düzey hesabı, dıştaki atomların sabit nokta yükleri içinde yapılır; aynı yüklerle iç
 parçanın düşük düzey yükleri arasındaki Coulomb terimi çıkarılarak iki kez sayım önlenir (Vreven ve ark., J. Chem. Theory
@@ -29,11 +29,12 @@ def g_factor(zi, zo):
 
 
 def cut_bonds(mol, inside, bonds=None):
-    """Parçanın sınırını geçen bağlar [(iç, dış)]."""
+    """Parçanın sınırını geçen kovalent bağlar [(iç, dış)]. Metalin bağları (hem–histidin, fosfat–Mg²⁺) sayılmaz."""
     s = set(inside)
+    metal = [z in geom.METALS for z in mol.numbers]
     out = []
     for i, j in sorted(bonds if bonds is not None else geom.bonds(mol)):
-        if (i in s) != (j in s):
+        if (i in s) != (j in s) and not metal[i] and not metal[j]:
             out.append((i, j) if i in s else (j, i))
     return out
 

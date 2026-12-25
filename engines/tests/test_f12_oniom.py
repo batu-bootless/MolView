@@ -62,6 +62,18 @@ class Layers(unittest.TestCase):
         self.assertEqual(p.mol.symbols, ['C', 'O', 'H', 'H', 'H', 'H'])
         self.assertAlmostEqual(np.linalg.norm(h - x[2]), 1.07, delta=0.03)
 
+    def test_metal_bonds_are_not_capped(self):
+        """Mg²⁺–O eşgüdüm bağı katman sınırında kalınca verici oksijene bağ atomu konmaz; C–C ve Al–O kapatılır."""
+        from molview_qm.engines.oniom_eng import cut_bonds
+        wat = [['O', 2.05, 0, 0], ['H', 2.63, 0.77, 0], ['H', 2.63, -0.77, 0]]
+        mol = Molecule(['Mg'] + [a[0] for a in wat], [[0, 0, 0]] + [a[1:] for a in wat], 2)
+        self.assertEqual(cut_bonds(mol, [1, 2, 3]), [])
+        self.assertEqual(cut_bonds(mol, [0]), [])
+        al = Molecule(['Al'] + [a[0] for a in wat], [[0, 0, 0]] + [[a[1] - 0.2, *a[2:]] for a in wat], 3)
+        self.assertEqual(cut_bonds(al, [1, 2, 3]), [(1, 0)])
+        e = engine({'method': 'gfn2', 'oniom': {'high': [2, 3, 4], 'low_level': {'method': 'gfnff'}, 'charge': 0}}, [['Mg', 0, 0, 0]] + wat, charge=2)
+        self.assertEqual(e.high.natoms, 3)
+
     def test_same_level_equals_full_calculation(self):
         """Bütün katmanlar aynı yöntemdeyse enerji ve gradyan tam hesabınkidir (iki ve üç katman)."""
         for lv, low in ((HF, HF), ({'method': 'gfn2'}, {'method': 'gfn2'})):
