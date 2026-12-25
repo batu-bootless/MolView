@@ -489,6 +489,12 @@
 
   const DOUBLE = { ASP: ['CG', 'OD1'], ASN: ['CG', 'OD1'], GLU: ['CD', 'OE1'], GLN: ['CD', 'OE1'], ARG: ['CZ', 'NH2'], HIS: ['CG', 'CD2', 'ND1', 'CE1'], PHE: ['CG', 'CD1', 'CE1', 'CZ', 'CD2', 'CE2'], TYR: ['CG', 'CD1', 'CE1', 'CZ', 'CD2', 'CE2'],
     TRP: ['CG', 'CD1', 'CD2', 'CE2', 'CE3', 'CZ3', 'CZ2', 'CH2'] };
+  // Bazlar (A ve G/I pürin, C ve T/U pirimidin) ve fosfat: P=O, öteki O eksi yüklü
+  const BASE = { A: ['C6', 'N1', 'C2', 'N3', 'C4', 'C5', 'N7', 'C8'], G: ['C6', 'O6', 'C2', 'N3', 'C4', 'C5', 'N7', 'C8'], I: ['C6', 'O6', 'C2', 'N3', 'C4', 'C5', 'N7', 'C8'],
+    C: ['C2', 'O2', 'N3', 'C4', 'C5', 'C6'], T: ['C2', 'O2', 'C4', 'O4', 'C5', 'C6'], U: ['C2', 'O2', 'C4', 'O4', 'C5', 'C6'] };
+  const PO = ['P', 'OP1', 'P', 'O1P'];
+  const PO_MINUS = /^(OP[23]|O[23]P)$/;
+  const NA_BACKBONE = /^(P|OP[123]|O[123]P|[OC][35]['*]|C4['*])$/;
   const METAL = new Set(['Fe', 'Co', 'Ni', 'Cu', 'Mn', 'Mo', 'Cr', 'V', 'W', 'Ru', 'Pt']);
   const NUCLEIC = /^(D?[ACGTU]|DI|I)$/;
   const COVALENT = 'Ligand çevresine kovalent bağlı; katman sınırı bu bağdan geçer';
@@ -540,6 +546,13 @@
   function perceiveBonds(m, names) {
     const heme = names && HEME.ring.every((k) => names.includes(k)) && !m.atoms.some((a) => a.el === 'H') ? hemeBonds(m, names) : null;
     const n = m.atoms.length;
+    // Kaba yapıda uzun ölçülmüş P–O köprüsü: üç bağlı fosforun yakınındaki, yalnız başka bir fosfora bağlı oksijen
+    const linked = (i) => m.bonds.filter((b) => b.a === i || b.b === i).map((b) => (b.a === i ? b.b : b.a));
+    m.atoms.forEach((p, i) => {
+      if (p.el !== 'P' || linked(i).length !== 3) return;
+      const o = m.atoms.findIndex((a, j) => a.el === 'O' && V3.len(V3.sub(xyz(a), xyz(p))) < 2.35 && !linked(j).includes(i) && linked(j).length === 1 && m.atoms[linked(j)[0]].el === 'P');
+      if (o >= 0) m.bonds.push({ a: i, b: o, o: 1 });
+    });
     const nb = m.atoms.map(() => []);
     m.bonds.forEach((b, k) => { nb[b.a].push([b.b, k]); nb[b.b].push([b.a, k]); });
     if (m.atoms.some((a) => a.el === 'H')) return m;
@@ -763,6 +776,7 @@
       // Dosyada yazılı hidrojenler protonlanmayı belirler: iki azotu da hidrojenli histidin +1, hidrojenli asit nötr
       const has = (k) => list.some((a) => nm(a) === k);
       const hisH = g.resn === 'HIS' ? [has('HD1'), has('HE2')] : [];
+      const nucleic = g.polymer && NUCLEIC.test(g.resn);
       const q = hisH[0] && hisH[1] ? ['ND1', 1] : shared.has(g.key) || (g.resn === 'ASP' && has('HD2')) || (g.resn === 'GLU' && has('HE2')) ? null : CHARGE[g.resn];
       const at = {};
       if (!g.polymer && list.length > 1) {                                // başka bir ligand: bağ mertebeleri geometriden
@@ -776,10 +790,11 @@
       }
       const bound = (k, max) => { const a = list.find((b) => nm(b) === k); return !!a && metals.some((b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) < max); };
       const anion = g.resn === 'CYS' && bound('SG', 2.9) ? 'SG' : g.resn === 'TYR' && bound('OH', 2.4) ? 'OH' : g.resn === 'HIS' && bound('NE2', 2.6) && bound('ND1', 2.6) ? 'NE2' : null;
-      for (const a of list) at[nm(a)] = push(a, nm(a) === anion ? -1 : q && q[0] === nm(a) ? (nm(a) === 'NZ' && bound('NZ', 2.5) ? 0 : q[1]) : nm(a) === 'OXT' ? -1 : !g.polymer ? PLUS[el(a)] || 0 : 0);
+      for (const a of list) at[nm(a)] = push(a, nm(a) === anion || (nucleic && PO_MINUS.test(nm(a))) ? -1 : q && q[0] === nm(a) ? (nm(a) === 'NZ' && bound('NZ', 2.5) ? 0 : q[1]) : nm(a) === 'OXT' ? -1 : !g.polymer ? PLUS[el(a)] || 0 : 0);
       index.set(g.key, at);
       if (lone.includes(g)) { axial.push(at[nm(list[0])]); held.push(el(list[0])); continue; }
-      if (list.some((a) => /^[NOS]$/.test(el(a)) && !BACKBONE.includes(nm(a)) && onCore(a))) axial.push(...Object.keys(at).filter((k) => !g.polymer || !BACKBONE.includes(k)).map((k) => at[k]));
+      if (nucleic) frozen.push(...Object.keys(at).filter((k) => NA_BACKBONE.test(k)).map((k) => at[k]));
+      if (!nucleic && list.some((a) => /^[NOS]$/.test(el(a)) && !BACKBONE.includes(nm(a)) && onCore(a))) axial.push(...Object.keys(at).filter((k) => !g.polymer || !BACKBONE.includes(k)).map((k) => at[k]));
       if (at.CA != null) frozen.push(...BACKBONE.slice(0, 4).map((k) => at[k]).filter((i) => i != null));   // omurga kristaldeki yerinde
       const ids = Object.values(at);
       for (let i = 0; i < ids.length; i++) for (let j = 0; j < i; j++) {
@@ -789,7 +804,7 @@
       const dbl = (x, y) => { const b = m.bonds.find((k) => (k.a === at[x] && k.b === at[y]) || (k.a === at[y] && k.b === at[x])); if (b && at[x] != null && at[y] != null) b.o = 2; };
       dbl('C', 'O');
       // Histidinin metale bağlı azotunda hidrojen olmaz: çift bağ ona, hidrojen öteki azota
-      const D2 = shared.has(g.key) ? [g.resn === 'ASP' ? 'CG' : 'CD', shared.get(g.key)[0]] : g.resn === 'HIS' && !anion && (bound('NE2', 2.6) || (hisH[0] && !hisH[1])) ? ['CG', 'CD2', 'NE2', 'CE1'] : DOUBLE[g.resn] || [];
+      const D2 = nucleic ? [...PO, ...(BASE[g.resn.slice(-1)] || [])] : shared.has(g.key) ? [g.resn === 'ASP' ? 'CG' : 'CD', shared.get(g.key)[0]] : g.resn === 'HIS' && !anion && (bound('NE2', 2.6) || (hisH[0] && !hisH[1])) ? ['CG', 'CD2', 'NE2', 'CE1'] : DOUBLE[g.resn] || [];
       for (let k = 0; k < D2.length; k += 2) dbl(D2[k], D2[k + 1]);
       const heavy = { GLY: 4, ALA: 5, SER: 6, CYS: 6, THR: 7, VAL: 7, PRO: 7, ASP: 8, ASN: 8, ILE: 8, LEU: 8, MET: 8, GLU: 9, GLN: 9, LYS: 9, HIS: 10, PHE: 11, ARG: 11, TYR: 12, TRP: 14 }[g.resn];
       const have = list.filter((a) => el(a) !== 'H' && nm(a) !== 'OXT').length;
@@ -827,6 +842,13 @@
     const near = (a, list, d) => list.some((b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) <= d);
     const water = waters ? atoms.filter((a) => /^(HOH|WAT|H2O|DOD)$/i.test(String(a.resn || '').trim()) && el(a) === 'O' && (near(a, ligand.atoms, 3.4) || near(a, core, 2.6))) : [];
     for (const w of water) { const i = push(w); if (onCore(w)) axial.push(i); }
+    // Zinciri burada kopan nükleotit: fosfata çıkarılan komşunun O3' atomu konur (hidrojeni sonra eklenir)
+    for (const at of cs) {
+      if (at.P == null || m.bonds.filter((b) => (b.a === at.P || b.b === at.P)).length > 3) continue;
+      const p = m.atoms[at.P];
+      const o = atoms.find((a) => /^O3['*]$/.test(nm(a)) && !keys.has(Pro.resKey(a)) && Pro.resKey(a) !== ligand.key && Math.hypot(a.x - p.x, a.y - p.y, a.z - p.z) < 1.9);
+      if (o) { const i = push(o); m.bonds.push({ a: at.P, b: i, o: 1 }); frozen.push(i); }
+    }
     const before = m.atoms.length;
     // Kopan peptit bağlarının ucu: hidrojen, çıkarılan komşu atomun doğrultusuna konur
     const back = atoms.filter((a) => !keys.has(Pro.resKey(a)) && !ions.has(Pro.resKey(a)) && Pro.resKey(a) !== ligand.key && ((nm(a) === 'C' && el(a) === 'C') || (nm(a) === 'N' && el(a) === 'N')) && a.resn);

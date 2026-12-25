@@ -181,6 +181,16 @@ test('protein cebi: metal çevresi, hem, kovalent şeker ve amin oksit', () => {
   // Dosyada iki azotu da hidrojenli histidin (1FKB His87) +1 yüklüdür
   const fkb = cut('1FKB', 'A|108|');
   assert.equal(S.electrons(fkb.atoms.map((a) => a[0]), fkb.charge) % 2, 0);
+  // DNA: her fosfat −1, bazlar aromatik, şeker–fosfat omurgası yerinde. Ayrı duran nükleotit 13 hidrojenlidir (dCMP⁻, dGMP⁻);
+  // üçü art arda olduğundan iki bağın her biri ikişer hidrojen eksiltir
+  const dna = cut('2DCG', 'A|14|');
+  assert.equal(dna.charge, -3);
+  assert.equal(dna.atoms.filter((a) => a[0] === 'H').length, 26 + 3 * 13 - 4 + 2 * dna.waters);
+  assert.ok(dna.frozen.length >= 24 && dna.frozen.every((i) => /^[CPO]$/.test(dna.atoms[i][0])));
+  // Tek Mn²⁺: altılı durum, elektron sayısı tek. AP5A'nın uzun ölçülmüş P–O köprüsü kopuk sayılmaz (beş fosfat, −5)
+  const trna = cut('1EHZ', 'A|16|');
+  assert.deepEqual([trna.mult, S.electrons(trna.atoms.map((a) => a[0]), trna.charge) % 2], [6, 1]);
+  assert.equal(cut('1AKE', 'A|215|').ligandCharge, -5);
   // Lauril dimetilamin oksit: C14H31NO, N⁺–O⁻
   const o = cut('1PRC', 'H|616|');
   assert.deepEqual([count(o, 'C'), count(o, 'H'), o.ligandCharge], [14, 31, 0]);

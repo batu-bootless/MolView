@@ -11,6 +11,7 @@
 - ATP gibi ligandlara bağlı metal iyonları (Mg²⁺, Mn²⁺, Zn²⁺) ligandla birlikte hesaplanıyor.
 - Katman sınırı bir metal bağından geçince metalin yerine hidrojen konmuyor.
 - Aspartik proteazlarda yan yana duran iki asidik kalıntının ortak protonu hesaba katılıyor.
+- DNA ve RNA içeren ceplerde bazların bağ düzeni ve fosfatların yükü doğru kuruluyor; şeker–fosfat omurgası yerinde tutuluyor.
 - Proteine kovalent bağlı şekerlerin ve amin oksitlerin yükü düzeltildi.
 - İyileştirme sırasında kalıntıların bütün omurgası kristaldeki yerinde tutuluyor; cebin duvarı artık daha az kayıyor.
 

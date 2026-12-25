@@ -2987,7 +2987,7 @@
       openCluster: (c, title) => {
         const nel = S().electrons(c.atoms.map((a) => a[0]), c.charge);
         if (currentId) { currentId = null; results.clear(); renderStrip(); }
-        setMolecule({ atoms: c.atoms }, { charge: c.charge, mult: c.mult > 1 ? c.mult + (nel % 2) : nel % 2 ? 2 : 1, title });
+        setMolecule({ atoms: c.atoms }, { charge: c.charge, mult: c.mult > 1 && c.mult % 2 !== nel % 2 ? c.mult : nel % 2 ? 2 : 1, title });
         LY().resetStructure(model);
         CR().resetStructure(model);
         Object.assign(model, { layersOn: true, layHigh: CR().rangeText(c.high), layCharge: c.ligandCharge, layMult: c.mult || 1, layLow: c.atoms.length > 250 ? 'gfnff' : 'gfn2', constraints: c.frozen.length ? [{ type: 'atom', atoms: c.frozen.slice(), value: null }] : [] });
