@@ -89,7 +89,8 @@ class EngineManager extends EventEmitter {
   /**
    * @param {object} o
    * @param {string} o.dir           paket kök klasörü (userData/engines)
-   * @param {object|null} o.manifest {packVersion, minPack, driver, assets:{<plat>:{file,url,sha256,size,unpacked}}}
+   * @param {object|null} o.manifest {packVersion, minPack, driver, assets:{<plat>:{file,url,sha256,size,unpacked,packVersion?}}}
+   *                                 dosyadaki packVersion yalnız o platformda yenilenen paketin sürümüdür (ötekiler yeniden kurmaz)
    * @param {string} o.driverDir     hesap sürücüsü klasörü (run.py)
    * @param {Function} [o.download]  (url, dest, opts) → Promise; varsayılan electron/ai/download.downloadParallel
    * @param {Function} [o.fetch]     ağ işlevi (indirmeye geçirilir)
@@ -99,6 +100,7 @@ class EngineManager extends EventEmitter {
    * @param {string} [o.platform] [o.arch]
    * @param {string} [o.tar]         tar programı
    * @param {object} [o.log]
+   * @param {Function} [o.busy]      () → süren hesap var mı (varken eski paketin klasörü silinmez)
    * @param {string|null} [o.bundled] uygulamayla gelen paket arşivi (kurulumla birlikte; ilk açılışta kendiliğinden kurulur)
    */
   constructor(o) {
@@ -119,6 +121,7 @@ class EngineManager extends EventEmitter {
     this.capCache = null;
     this.lastError = null;
     this.bundled = o.bundled || null;
+    this.busy = o.busy || (() => false);
     this.autoRunning = false;
   }
 
@@ -138,7 +141,11 @@ class EngineManager extends EventEmitter {
     const file = this.bundledArchive();
     if (!file) return { skipped: 'nobundle' };
     const st = this.status();
-    if (st.state === 'ready' && !st.updateAvailable) return { skipped: 'ready' };
+    if (st.state === 'ready' && !st.updateAvailable) {
+      // Hesap sürerken yenilenen paketin eskisi o sırada bırakılmıştı: şimdi kaldır
+      if (st.installed) this._cleanup(st.installed.version, null).catch(() => {});
+      return { skipped: 'ready' };
+    }
     const a = this.asset();
     const mark = path.join(this.dir, '.otomatik-kurulum.json');
     let prev = {};
@@ -159,6 +166,12 @@ class EngineManager extends EventEmitter {
   }
 
   plat() { return platformKey(this.platform, this.arch); }
+
+  /** Bu bilgisayar için geçerli paket sürümü (platformun kendi sürümü varsa o). */
+  packVersion() {
+    const a = this.asset();
+    return (a && a.packVersion) || (this.manifest && this.manifest.packVersion) || null;
+  }
 
   asset() {
     const m = this.manifest;
@@ -235,7 +248,7 @@ class EngineManager extends EventEmitter {
     const out = {
       platform: this.plat(),
       available: !!asset,
-      packVersion: m.packVersion || null,
+      packVersion: this.packVersion(),
       download: asset ? { size: asset.size, unpacked: asset.unpacked || null, file: asset.file } : null,
       installed: inst ? { version: inst.version, path: inst.dir, installedAt: inst.info.installedAt || null, size: inst.info.size || null } : null,
       external: !!process.env.MOLVIEW_ENGINE_PYTHON,
@@ -249,7 +262,7 @@ class EngineManager extends EventEmitter {
     else if (inst) out.state = 'outdated';
     else if (!asset) out.state = 'unavailable';
     else out.state = 'none';
-    out.updateAvailable = !!(inst && m.packVersion && inst.version < m.packVersion && asset);
+    out.updateAvailable = !!(inst && asset && out.packVersion && inst.version < out.packVersion);
     return out;
   }
 
@@ -358,7 +371,7 @@ class EngineManager extends EventEmitter {
           throw err('E_SELFTEST', `Hesap motoru sınaması başarısız: ${why || 'bilinmeyen neden'}`);
         }
         // Yerine koy: aynı sürüm klasörü varsa (bozuk/yarım) önce kaldır
-        const ver = (this.manifest && this.manifest.packVersion) || 1;
+        const ver = this.packVersion() || 1;
         const final = path.join(this.dir, String(ver));
         await fsp.rm(final, { recursive: true, force: true });
         await fsp.rename(work, final);
@@ -395,8 +408,10 @@ class EngineManager extends EventEmitter {
   async _cleanup(keep, archive) {
     let names = [];
     try { names = await fsp.readdir(this.dir); } catch { return; }
+    const busy = this.busy();
     for (const n of names) {
-      if ((/^\d+$/.test(n) && Number(n) !== keep) || n.startsWith('.kurulum-')) {
+      // Süren hesap eski paketin Python'unu kullanıyor olabilir: o klasör sonraki açılışta silinir
+      if ((/^\d+$/.test(n) && Number(n) !== keep && !busy) || n.startsWith('.kurulum-')) {
         await fsp.rm(path.join(this.dir, n), { recursive: true, force: true }).catch(() => {});
       }
     }

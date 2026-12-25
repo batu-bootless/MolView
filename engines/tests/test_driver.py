@@ -32,7 +32,7 @@ class DriverBasics(unittest.TestCase):
         # Matris kitaplığı kendi iş parçacığı havuzunu açarsa hesaplar 5-20 kat yavaşlar: ayar numpy yüklenmeden yapılmalı
         code = ("import os, sys; sys.path.insert(0, sys.argv[1]); from molview_qm import aux_job, job; assert 'numpy' not in sys.modules;"
                 "job.set_threads(4); print(os.environ['OMP_NUM_THREADS'], os.environ['OPENBLAS_NUM_THREADS'], os.environ['MKL_NUM_THREADS'])")
-        r = subprocess.run([sys.executable, '-I', '-c', code, DRIVER], capture_output=True, text=True, timeout=60)
+        r = subprocess.run([sys.executable, '-I', '-c', code, DRIVER], capture_output=True, encoding='utf-8', errors='replace', timeout=60)
         self.assertEqual(r.stdout.split(), ['4', '1', '1'], r.stderr)
 
     def test_selftest_full(self):

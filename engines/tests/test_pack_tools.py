@@ -49,6 +49,29 @@ class PackTools(unittest.TestCase):
         with self.assertRaises(SystemExit):
             manifest_asset.replace(man, {**meta, "plat": "yok"}, "a/b")
 
+    def test_manifest_renewed_platform(self):
+        """--yenile: yalnız o platformun sürümü artar; sonraki düz değişiklik bu sürümü düşürmez."""
+        a = {"file": "e", "url": "u", "sha256": "s", "size": 1, "unpacked": 2}
+        man = {"packVersion": 1, "minPack": 1, "driver": 1, "assets": {"mac-x64": dict(a), "win-x64": dict(a)}}
+        meta = {"plat": "win-x64", "file": "f-r2", "sha256": "yeni", "size": 5, "unpacked": 9}
+        out = manifest_asset.replace(man, meta, "a/b", renew=True)
+        self.assertEqual((out["packVersion"], out["minPack"], out["assets"]["win-x64"]["packVersion"]), (1, 1, 2))
+        self.assertNotIn("packVersion", out["assets"]["mac-x64"])
+        self.assertIn("/motor-1/", out["assets"]["win-x64"]["url"], "dosya aynı ön sürümde durur")
+        out = manifest_asset.replace(out, {**meta, "file": "f-r3"}, "a/b")
+        self.assertEqual(out["assets"]["win-x64"]["packVersion"], 2)
+        self.assertEqual(manifest_asset.replace(out, meta, "a/b", renew=True)["assets"]["win-x64"]["packVersion"], 3)
+
+    def test_next_pack_is_newer_everywhere(self):
+        """Ortak sürüm artırılınca, sürümü tek başına yükselmiş platformlar da yeni paketi görmeli."""
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        with open(os.path.join(root, "PACK_VERSION"), encoding="utf-8") as f:
+            pack = int(f.read())
+        with open(os.path.join(root, "manifest.json"), encoding="utf-8") as f:
+            man = json.load(f)
+        if pack != man["packVersion"]:
+            self.assertGreater(pack, max(manifest_asset.version(man, p) for p in man["assets"]))
+
 
 if __name__ == "__main__":
     unittest.main()

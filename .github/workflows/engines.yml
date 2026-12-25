@@ -4,9 +4,11 @@
 # yükler ve engines/manifest.json'u günceller.
 # Ön sürüm ve "latest değil": uygulamanın güncelleme denetimi (releases/latest) bu sürümü görmez.
 #
-# Tek platformun paketini yeniden kurmak (sürüm numarası artmadan, kurulu uygulamalar yeniden indirmeden):
+# Tek platformun paketini yeniden kurmak (ortak sürüm numarası artmadan):
 # iş akışı elle "plat" ve "revizyon" verilerek çalıştırılır. Dosya aynı ön sürüme
 # molview-motor-N-<plat>-<revizyon>.tar.gz adıyla eklenir, eskisi yerinde kalır; manifestte yalnız o platform değişir.
+# "yenile" işaretlenirse o platformun paket sürümü bir artar: kurulu uygulamalar da güncellemeden sonra yeni paketi
+# uygulamayla gelen arşivden kurar (ek indirme yok). İşaretlenmezse yeni dosya yalnız yeni kurulumlarda kullanılır.
 name: Hesap motorları paketi
 
 on:
@@ -21,6 +23,10 @@ on:
         description: Tek platform için dosya eki (ör. r2); boşsa yalnız kurulup sınanır
         type: string
         default: ''
+      yenile:
+        description: Kurulu uygulamalar da bu dosyayı kursun (revizyonla birlikte)
+        type: boolean
+        default: false
   push:
     branches: [main]
     paths:
@@ -138,9 +144,13 @@ jobs:
           rm -rf xtbwin xtbwin.zip
 
       - name: Paket bilgisi ve budama
+        env:
+          RENEW: ${{ inputs.revizyon && inputs.yenile && 1 || 0 }}
         run: |
+          VER=$("$PY" -c "import json,sys; sys.path.insert(0,'engines/tools'); from manifest_asset import version; m=json.load(open('engines/manifest.json')); print(version(m, sys.argv[1]) + int(sys.argv[2]) if m['packVersion'] == int(sys.argv[3]) else sys.argv[3])" \
+            "${{ matrix.plat }}" "$RENEW" "$PACK" | tr -d '\r')
           "$PY" -I -c "import json,datetime,sys; json.dump({'packVersion': int(sys.argv[1]), 'platform': sys.argv[2], 'built': datetime.datetime.now(datetime.timezone.utc).isoformat(timespec='seconds'), 'commit': sys.argv[3]}, open(sys.argv[4], 'w'))" \
-            "$PACK" "${{ matrix.plat }}" "$GITHUB_SHA" "$ENV_DIR/molview-pack.json"
+            "$VER" "${{ matrix.plat }}" "$GITHUB_SHA" "$ENV_DIR/molview-pack.json"
           "$PY" -I engines/tools/pack_prune.py "$ENV_DIR" engines/prune.txt
           mkdir -p "$ENV_DIR/LICENSES"
           "$PY" -I engines/tools/collect_licenses.py "$ENV_DIR" "$ENV_DIR/LICENSES"
@@ -226,6 +236,7 @@ jobs:
           PLAT: ${{ inputs.plat }}
           REV: ${{ inputs.revizyon }}
           BRANCH: ${{ github.ref_name }}
+          RENEW: ${{ inputs.yenile && '--yenile' || '' }}
         run: |
           F="molview-motor-${PACK}-${PLAT}-${REV}.tar.gz"
           cd art
@@ -238,7 +249,7 @@ jobs:
           cd ..
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          python3 engines/tools/manifest_asset.py engines/manifest.json "art/meta-$PLAT.json" "$GITHUB_REPOSITORY"
+          python3 engines/tools/manifest_asset.py engines/manifest.json "art/meta-$PLAT.json" "$GITHUB_REPOSITORY" $RENEW
           git add engines/manifest.json
           git commit -m "Hesap motoru paketi ${PACK} (${PLAT} ${REV}): manifest"
           for i in 1 2 3 4; do git pull --rebase origin "$BRANCH" && git push origin "HEAD:$BRANCH" && exit 0 || sleep $((i*5)); done

@@ -127,6 +127,8 @@ function register({ ipcMain, app, net, dialog, shell, getWin, getSettings, log }
     fetch: (u, o) => net.fetch(u, o),
     resolveUrl,
     freeBytes,
+    // Sıra yöneticisi motorlardan sonra kurulur: soru sorulduğu anda bakılır
+    busy: () => { const q = require('../qm').getQueue(); return !!q && q.active(); },
     log: { info: (t) => log && log.info && log.info(t), warn: (t) => log && log.warn && log.warn(t) },
   });
 
