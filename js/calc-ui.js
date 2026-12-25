@@ -1223,12 +1223,13 @@
     plLoop.checked = loop;
     plLoop.addEventListener('change', () => { loop = plLoop.checked; LS.set(LS_VIEW, { loop }); });
     const plCaption = h('span', { class: 'calc-pl-caption muted' });
+    const plSave = h('button', { type: 'button', class: 'btn ghost small', text: 'Kaydet…', title: 'Kareleri GIF, video, görüntü ya da koordinat olarak kaydet', 'data-player': 'save', onclick: () => saveAnimation() });
     const player = els.player;
     if (player) {
       player.textContent = '';
       player.append(h('div', { class: 'calc-pl-ctl', role: 'group', 'aria-label': 'Kare oynatıcı' }, plFirst, plPrev, plPlay, plNext, plLast, plLabel,
         h('label', { class: 'calc-pl-opt' }, h('span', { text: 'Hız' }), plSpeed),
-        h('label', { class: 'calc-pl-opt' }, plLoop, h('span', { text: 'Döngü' }))), plCaption);
+        h('label', { class: 'calc-pl-opt' }, plLoop, h('span', { text: 'Döngü' })), plSave), plCaption);
     }
 
     function setFrames(list, { index = null, zoom = false, key = '' } = {}) {
@@ -1258,7 +1259,7 @@
       const n = frames.length;
       const multi = n > 1;
       if (player) player.hidden = !n;
-      for (const b of [plFirst, plPrev, plPlay, plNext, plLast, plSpeed, plLoop]) b.disabled = !multi;
+      for (const b of [plFirst, plPrev, plPlay, plNext, plLast, plSpeed, plLoop, plSave]) b.disabled = !multi;
       plLabel.textContent = n ? `Kare ${fi + 1}/${n}` : '';
       plCaption.textContent = n ? frames[fi].label || '' : '';
       plPlay.textContent = playing ? '⏸' : '▶';
@@ -1316,20 +1317,55 @@
         v.removeAllShapes();
         scene.invalidate();
         const amp = Number(o.amplitude) || 0.25;
-        const fr = V().vibFrames(atoms, mode, { amplitude: amp, frames: VIB_FRAMES });
+        const fr = V().vibFrames(atoms, mode, { amplitude: amp, frames: o.frames || VIB_FRAMES });
         v.addModelsAsFrames(fr.map((f) => R().toXYZ(f, '')).join(''), 'xyz');
         v.setStyle({}, STYLE);
         if (o.arrows) addArrows(atoms, mode, amp);
+        if (o.dipole) addDipoleDerivative(atoms, o.dipole);
         if (!vib.active) fitView();
         v.render();
         v.animate({ loop: 'forward', reps: 0, interval: Math.max(16, Math.round(1000 / (VIB_FRAMES * (Number(o.speed) || 1)))) });
         vib.active = true;
-        vib.label = o.label || '';
+        vib.now = { atoms, mode, o };
+        vib.begin(o.label);
+        return true;
+      },
+      begin(label) {
+        vib.label = label || '';
         for (const b of [plFirst, plPrev, plPlay, plNext, plLast, plSpeed, plLoop]) b.disabled = true;
+        plSave.disabled = false;
         if (player) player.hidden = false;
         plLabel.textContent = 'Titreşim';
         plCaption.textContent = vib.label;
+      },
+      /** Mod boyunca x Å itilmiş yapıyı durağan gösterir. */
+      still(atoms, mode, x, o = {}) {
+        if (!ensureViewer() || !V()) return false;
+        stopPlay();
+        v.stopAnimate();
+        v.removeAllModels();
+        v.removeAllShapes();
+        scene.invalidate();
+        v.addModel(R().toXYZ(V().displacedAtoms(atoms, mode, x), ''), 'xyz');
+        v.setStyle({}, STYLE);
+        if (o.arrows) addArrows(atoms, mode, Number(o.amplitude) || 0.25);
+        if (o.dipole) addDipoleDerivative(atoms, o.dipole);
+        if (!vib.active) fitView();
+        v.render();
+        vib.active = true;
+        vib.now = { atoms, mode, o, x };
+        vib.begin(o.label);
         return true;
+      },
+      /** Biçim, kare ve boyut seçilen kayıt penceresi. */
+      save(atoms, mode, o, base) {
+        const prev = vib.active ? vib.now : null;
+        return M3D.CalcAnim.dialog(animIO(), {
+          base, period: VIB_FRAMES, delay: Math.round(1000 / (VIB_FRAMES * (Number(o.speed) || 1)) / 10) * 10,
+          frames: async ({ period }) => V().vibFrames(atoms, mode, { amplitude: Number(o.amplitude) || 0.25, frames: period }).map((a) => ({ atoms: a, label: o.label })),
+          shoot: (list, { width }) => vib.capture(atoms, mode, { ...o, frames: list.length, width }),
+          after: () => { if (prev) { if (prev.x != null) vib.still(prev.atoms, prev.mode, prev.x, prev.o); else vib.play(prev.atoms, prev.mode, prev.o); } },
+        });
       },
       stop() {
         if (!vib.active) return;
@@ -1361,39 +1397,73 @@
         const wasActive = vib.active;
         vib.play(atoms, mode, { ...o });
         v.stopAnimate();
-        const gl = v.getCanvas();
-        const sc = Math.min(1, 640 / Math.max(1, gl.width));
-        const w = Math.max(2, Math.round(gl.width * sc));
-        const hh = Math.max(2, Math.round(gl.height * sc));
-        const c = doc.createElement('canvas');
-        c.width = w;
-        c.height = hh;
-        const g = c.getContext('2d', { willReadFrequently: true });
-        const out = [];
         try {
-          for (let i = 0; i < VIB_FRAMES; i++) {
-            await v.setFrame(i);
-            v.render();
-            g.fillStyle = '#ffffff';
-            g.fillRect(0, 0, w, hh);
-            g.drawImage(gl, 0, 0, w, hh);
-            out.push(g.getImageData(0, 0, w, hh));
-          }
+          return await grab(o.frames || VIB_FRAMES, async (i) => { await v.setFrame(i); }, o.width);
         } finally {
           if (!wasActive) vib.stop();
         }
-        return out;
       },
     };
+
+    /** n kareyi sırayla gösterip görüntüleyici tuvalinden alır (genişlik en çok width; video için çift sayılı boyut). */
+    async function grab(n, show, width = 640) {
+      const gl = v.getCanvas();
+      const sc = Math.min(1, width / Math.max(1, gl.width));
+      const even = (x) => Math.max(2, 2 * Math.round(x / 2));
+      const w = even(gl.width * sc);
+      const hh = even(gl.height * sc);
+      const c = doc.createElement('canvas');
+      c.width = w;
+      c.height = hh;
+      const g = c.getContext('2d', { willReadFrequently: true });
+      const out = [];
+      for (let i = 0; i < n; i++) {
+        await show(i);
+        v.render();
+        g.fillStyle = '#ffffff';
+        g.fillRect(0, 0, w, hh);
+        g.drawImage(gl, 0, 0, w, hh);
+        out.push(g.getImageData(0, 0, w, hh));
+      }
+      return out;
+    }
+    const animIO = () => ({
+      h, doc, toast, modal: modalShell, saveText: (text, name) => save(text, name, 'text'),
+      saveBytes: (bytes, name, ext, filterName) => (ctx.saveOutput ? ctx.saveOutput({ name, bytes, filterName, ext }) : null),
+    });
+    /** Oynatıcıdaki kareleri (iyileştirme, tarama, tepkime yolu, bant, dinamik) ya da oynayan titreşimi kaydeder. */
+    function saveAnimation() {
+      const cur = results.current();
+      const base = String((cur && cur.state && (cur.state.title || cur.state.formula)) || 'animasyon').replace(/[^\p{L}\p{N}_-]+/gu, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'animasyon';
+      if (vib.active && vib.now) return vib.save(vib.now.atoms, vib.now.mode, vib.now.o, `${base}-titresim`);
+      if (frames.length < 2) return null;
+      stopPlay();
+      const list = frames.slice();
+      const at = fi;
+      return M3D.CalcAnim.dialog(animIO(), {
+        base: `${base}-kareler`, delay: Math.round(Math.max(60, 400 / speed) / 10) * 10, count: () => list.length, frames: async () => list,
+        shoot: (use, { width }) => grab(use.length, async (i) => draw(use[i].atoms), width),
+        after: () => { if (frames.length === list.length) go(at); },
+      });
+    }
+
     function addArrows(atoms, mode, amp) {
       const u = V().unitMode(mode);
       atoms.forEach((a, k) => {
         const d = u[k];
         const len = Math.hypot(d[0], d[1], d[2]);
         if (len < 0.08) return;
-        const s = 1.6 * amp;
-        v.addArrow({ start: { x: a[1], y: a[2], z: a[3] }, end: { x: a[1] + s * d[0], y: a[2] + s * d[1], z: a[3] + s * d[2] }, radius: 0.045, radiusRatio: 2.2, mid: 0.72, color: '#db2777' });
+        const s = 1.1 + 1.6 * amp; // kısa ok atomun küresinde kaybolur
+        v.addArrow({ start: { x: a[1], y: a[2], z: a[3] }, end: { x: a[1] + s * d[0], y: a[2] + s * d[1], z: a[3] + s * d[2] }, radius: 0.06, radiusRatio: 2.2, mid: 0.72, color: '#db2777' });
       });
+    }
+
+    /** Dipol türevinin yönü: atomların ortasından 2,4 Å'luk ok. */
+    function addDipoleDerivative(atoms, d) {
+      const n = atoms.length || 1;
+      const c = [1, 2, 3].map((k) => atoms.reduce((s, a) => s + a[k], 0) / n);
+      const len = Math.hypot(...d) || 1;
+      v.addArrow({ start: { x: c[0], y: c[1], z: c[2] }, end: { x: c[0] + (2.4 * d[0]) / len, y: c[1] + (2.4 * d[1]) / len, z: c[2] + (2.4 * d[2]) / len }, radius: 0.08, radiusRatio: 2.2, mid: 0.74, color: '#7c3aed' });
     }
 
     /* ---------- İçe aktarılan hesaplar: yerel yüzey üretimi ---------- */

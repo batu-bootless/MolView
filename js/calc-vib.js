@@ -195,6 +195,20 @@
     return out;
   }
 
+  /**
+   * Mod boyunca dipol türevi ∂μ/∂Q (yönü ve göreli büyüklüğü). mode: atom başına yer değiştirme, apt[A,x,y] = ∂μ_y/∂R_Ax (e).
+   * IR'de etkin olmayan modda null.
+   */
+  function dipoleDerivative(mode, apt) {
+    const p = (apt && apt.data) || apt;
+    if (!p || p.length !== 9 * mode.length) return null;
+    const out = [0, 0, 0];
+    let len = 0;
+    mode.forEach((d, A) => { for (let x = 0; x < 3; x++) { len += d[x] * d[x]; for (let t = 0; t < 3; t++) out[t] += d[x] * p[9 * A + 3 * x + t]; } });
+    const s = Math.hypot(...out);
+    return s > 5e-3 * Math.sqrt(len) ? out : null;
+  }
+
   /** Mod tablosu CSV (ondalık nokta). */
   function modesCSV(fd, scale = 1) {
     const head = ['mod', 'simetri', 'frekans_cm-1', 'olcekli_cm-1', 'IR_km/mol', 'Raman_A4/amu', 'depolarizasyon', 'VCD_R_1e-44_esu2cm2', 'indirgenmis_kutle_amu', 'kuvvet_sabiti_mdyn/A'];
@@ -563,19 +577,30 @@
     ampIn.addEventListener('input', () => { vs.amplitude = Number(ampIn.value); if (vs.playing) play(); });
     const speedSel = h('select', { 'aria-label': 'Animasyon hızı' }, [0.25, 0.5, 1, 2].map((s) => h('option', { value: String(s), selected: s === vs.speed, text: `${String(s).replace('.', ',')}×` })));
     speedSel.addEventListener('change', () => { vs.speed = Number(speedSel.value); if (vs.playing) play(); });
+    const canDip = !!(fd.modes && fd.has.apt && env.loadBinary);
+    const dipChk = h('input', { type: 'checkbox', checked: !!vs.dipole, disabled: !canDip, 'aria-label': 'Dipol türevi oku', 'data-vib': 'dipole' });
+    dipChk.addEventListener('change', async () => {
+      vs.dipole = dipChk.checked;
+      if (vs.dipole && !vs.apt) { try { vs.apt = TH().parseNpy(await env.loadBinary('apt.npy')); } catch { vs.apt = null; vs.dipole = false; dipChk.checked = false; if (env.toast) env.toast('Dipol türevleri okunamadı', 'error'); } }
+      reshow();
+    });
     const arrowChk = h('input', { type: 'checkbox', checked: vs.arrows, 'aria-label': 'Yer değiştirme okları' });
     arrowChk.addEventListener('change', () => { vs.arrows = arrowChk.checked; if (vs.playing) play(); });
     const playBtn = h('button', { type: 'button', class: 'btn ghost small', id: 'calc-vib-play', text: vs.playing ? '⏸ Durdur' : '▶ Oynat', disabled: vs.mode == null || !fd.modes, onclick: () => { if (vs.playing) stop(); else play(); } });
     const gifBtn = h('button', { type: 'button', class: 'btn ghost small', text: 'GIF', title: 'Seçili modun animasyonunu GIF olarak kaydet', disabled: vs.mode == null || !fd.modes || !env.vib, onclick: () => exportAnim('gif') });
     const webmBtn = h('button', { type: 'button', class: 'btn ghost small', text: 'Video', title: 'Seçili modun animasyonunu WebM video olarak kaydet', disabled: vs.mode == null || !fd.modes || !env.vib, onclick: () => exportAnim('webm') });
+    const moreBtn = h('button', { type: 'button', class: 'btn ghost small', text: 'Kaydet…', title: 'Biçim, kare sayısı, süre ve boyut seçerek kaydet', 'data-vib': 'save', disabled: vs.mode == null || !fd.modes || !env.vib, onclick: () => env.vib.save(fd.atoms, fd.modes[vs.mode], opts(), `${env.base}-mod${rows[vs.mode].no}`) });
     const ctl = h('div', { class: 'calc-vib-ctl' },
       h('label', { class: 'calc-pl-opt', title: 'Harmonik frekansları deneyle karşılaştırmak için çarpan' }, h('span', { text: 'Ölçek' }), scaleIn,
         vs.hint ? h('button', { type: 'button', class: 'btn ghost small', text: `Önerilen ${fmt(vs.hint.freq, 4)}`, title: `${vs.hint.ref}`, onclick: () => { vs.scale = vs.hint.freq; env.rerender(); } }) : null),
       h('label', { class: 'calc-pl-opt' }, h('span', { text: 'Genlik' }), ampIn),
       h('label', { class: 'calc-pl-opt' }, h('span', { text: 'Hız' }), speedSel),
       h('label', { class: 'calc-pl-opt' }, arrowChk, h('span', { text: 'Oklar' })),
-      playBtn, gifBtn, webmBtn);
+      canDip ? h('label', { class: 'calc-pl-opt', title: 'Titreşim sırasında dipol momentinin değiştiği yön (sabit uzunlukta ok)' }, dipChk, h('span', { text: 'Dipol türevi' })) : null,
+      playBtn, gifBtn, webmBtn, moreBtn);
     cards.append(ctl);
+    const manual = fd.modes && env.vib ? manualCard() : null;
+    if (manual) cards.append(manual.el);
     if (!fd.modes && !fd.has.modes) cards.append(h('p', { class: 'calc-note muted', text: 'Bu sonuçta mod vektörleri yok; animasyon gösterilemez.' }));
 
     // Mod tablosu
@@ -643,17 +668,52 @@
       playBtn.disabled = !fd.modes;
       gifBtn.disabled = !fd.modes || !env.vib;
       webmBtn.disabled = !fd.modes || !env.vib;
+      moreBtn.disabled = !fd.modes || !env.vib;
+      if (manual) manual.sync();
       if (env.onModeSelected) env.onModeSelected(i);
       if (start && fd.modes) play();
     }
+    const modeLabel = (r) => `Mod ${r.no} · ${r.imag ? `${fmt(-r.freq, 1)}i` : fmt(r.freq, 1)} cm⁻¹`;
+    function opts() {
+      const dip = vs.dipole && vs.apt ? dipoleDerivative(fd.modes[vs.mode], vs.apt) : null;
+      return { amplitude: vs.amplitude, speed: vs.speed, arrows: vs.arrows, dipole: dip, label: `${modeLabel(rows[vs.mode])}${vs.dipole && vs.apt && !dip ? ' · dipol değişmiyor' : ''}` };
+    }
+    function reshow() { if (vs.playing) play(); else if (vs.still != null && vs.mode != null) still(vs.still); }
+    function still(x) {
+      if (vs.mode == null || !fd.modes || !env.vib) return;
+      vs.still = x;
+      vs.playing = false;
+      playBtn.textContent = '▶ Oynat';
+      env.vib.still(fd.atoms, fd.modes[vs.mode], x, { ...opts(), label: `${opts().label} · ${x < 0 ? '−' : '+'}${fmt(Math.abs(x), 2)} Å` });
+    }
+    /** Seçili mod boyunca elle yer değiştirme: sürgü, kaydetme, yeni molekül, yeni hesap. */
+    function manualCard() {
+      const rng = h('input', { type: 'range', min: '-1', max: '1', step: '0.01', value: String(vs.still || 0), 'aria-label': 'Yer değiştirme (Å)', 'data-vib': 'shift' });
+      const box2 = h('input', { type: 'number', min: '-3', max: '3', step: '0.05', value: String(vs.still || 0), class: 'calc-num', 'aria-label': 'Yer değiştirme (Å)' });
+      const name = () => `${env.base}-mod${rows[vs.mode].no}-${vs.still < 0 ? 'eksi' : 'arti'}${Math.abs(vs.still || 0).toFixed(2)}`;
+      const atoms = () => displacedAtoms(fd.atoms, fd.modes[vs.mode], vs.still || 0);
+      const act = (text, title, fn, key) => h('button', { type: 'button', class: 'btn ghost small', text, title, 'data-vib': key, onclick: () => vs.mode != null && fn() });
+      const btns = [
+        act('XYZ kaydet', 'Bu geometriyi dosyaya yazar', () => env.saveOutput && env.saveOutput(`${fd.n}\n${name()}\n${atoms().map((a) => `${a[0].padEnd(2)} ${a.slice(1).map((v) => v.toFixed(6).padStart(12)).join(' ')}`).join('\n')}\n`, `${name()}.xyz`, 'text'), 'shift-xyz'),
+        env.onAction ? act('Yeni molekül olarak aç', 'Bu geometriyi ana sahnede yeni molekül olarak açar', () => env.onAction('sceneAtoms', env.rec, { atoms: atoms(), title: `mod ${rows[vs.mode].no}, ${(vs.still || 0).toFixed(2)} Å` }), 'shift-open') : null,
+        env.onAction ? act('Buradan iyileştir', 'Bu geometriden aynı kurulumla İyileştirme + frekans hesabı başlatır', () => env.onAction('displace', env.rec, { mode: vs.mode, step: vs.still || 0 }), 'shift-run') : null,
+      ].filter(Boolean);
+      const el = h('details', { class: 'calc-sub calc-vib-shift', open: !!vs.shiftOpen }, h('summary', { text: 'Elle yer değiştirme' }),
+        h('div', { class: 'calc-vib-ctl' }, h('span', { class: 'muted', text: 'Mod boyunca' }), rng, box2, h('span', { class: 'muted', text: 'Å' })),
+        h('div', { class: 'calc-inline wrap' }, btns));
+      el.addEventListener('toggle', () => { vs.shiftOpen = el.open; });
+      const set = (x) => { const y = Math.max(-3, Math.min(3, Number(x) || 0)); rng.value = String(y); box2.value = String(y); still(y); };
+      rng.addEventListener('input', () => set(rng.value));
+      box2.addEventListener('change', () => set(box2.value));
+      const sync = () => { for (const b of [rng, box2, ...btns]) b.disabled = vs.mode == null; };
+      sync();
+      return { el, sync };
+    }
     function play() {
       if (vs.mode == null || !fd.modes || !env.vib) return;
-      const r = rows[vs.mode];
-      env.vib.play(fd.atoms, fd.modes[vs.mode], {
-        amplitude: vs.amplitude, speed: vs.speed, arrows: vs.arrows,
-        label: `Mod ${r.no} · ${r.imag ? `${fmt(-r.freq, 1)}i` : fmt(r.freq, 1)} cm⁻¹`,
-      });
+      env.vib.play(fd.atoms, fd.modes[vs.mode], opts());
       vs.playing = true;
+      vs.still = null;
       playBtn.textContent = '⏸ Durdur';
     }
     function stop() {
@@ -670,12 +730,11 @@
       btn.disabled = true;
       btn.textContent = 'Hazırlanıyor…';
       try {
-        const opts = { amplitude: vs.amplitude, speed: vs.speed, arrows: vs.arrows, label: `Mod ${r.no}` };
         if (kind === 'gif') {
-          const bytes = await env.vib.gif(fd.atoms, fd.modes[vs.mode], opts);
+          const bytes = await env.vib.gif(fd.atoms, fd.modes[vs.mode], opts());
           if (env.saveBytes) await env.saveBytes(bytes, `${name}.gif`, 'gif', 'GIF animasyonu');
         } else {
-          const bytes = await env.vib.webm(fd.atoms, fd.modes[vs.mode], opts);
+          const bytes = await env.vib.webm(fd.atoms, fd.modes[vs.mode], opts());
           if (env.saveBytes) await env.saveBytes(bytes, `${name}.webm`, 'webm', 'WebM video');
         }
       } catch (e) {
@@ -998,7 +1057,7 @@
   }
 
   const api = {
-    freqStep, extractFreq, normModes, modeRows, sticksFor, scaleHint, spectrumSeries, specTitle, spectrumPNG, unitMode, displacedAtoms, vibFrames, modesCSV, modeXYZ,
+    freqStep, extractFreq, normModes, modeRows, sticksFor, scaleHint, spectrumSeries, specTitle, spectrumPNG, unitMode, displacedAtoms, dipoleDerivative, vibFrames, modesCSV, modeXYZ,
     defaultSettings, recompute, thermoRows, partRows, thermoCSV, std1MCorrection, eConv, sConv,
     countsOf, speciesOf, reaction, renderVib, renderThermo, thermoBlock, modesBlock, spectrumBlock,
   };

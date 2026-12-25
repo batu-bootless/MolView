@@ -2931,6 +2931,37 @@
     'Sürükleyince döner, tekerlekle yakınlaşır; bir düğüme tıklayınca o noktanın geometrisi gösterilir.': 'Drag to rotate, scroll to zoom; click a node to show the geometry of that point.',
     'Yüzeyi kaydet:': 'Save surface:',
     'Tarama enerji yüzeyi': 'Scan energy surface',
+    /* Animasyon kaydı ve titreşim araçları */
+    'Animasyonu kaydet': 'Save animation',
+    'GIF animasyonu': 'GIF animation',
+    'Video (MP4)': 'Video (MP4)',
+    'Video (WebM)': 'Video (WebM)',
+    'Tek tek kareler (PNG, ZIP içinde)': 'Single frames (PNG, in a ZIP)',
+    'Koordinatlar (çok kareli XYZ)': 'Coordinates (multi-frame XYZ)',
+    'Kareler arası süre (ms)': 'Time between frames (ms)',
+    'Genişlik (piksel)': 'Width (pixels)',
+    'Bir dönemdeki kare': 'Frames per period',
+    'Dönem sayısı (video)': 'Number of periods (video)',
+    'Kare atlama': 'Frame step',
+    'Her kaçıncı kare': 'Every n-th frame',
+    'Sürekli tekrarla': 'Repeat forever',
+    'ZIP arşivi': 'ZIP archive',
+    'Dipol türevi oku': 'Dipole derivative arrow',
+    'Dipol türevleri okunamadı': 'The dipole derivatives could not be read',
+    'Dipol türevi': 'Dipole derivative',
+    'Biçim, kare sayısı, süre ve boyut seçerek kaydet': 'Save with a choice of format, frame count, timing and size',
+    'Titreşim sırasında dipol momentinin değiştiği yön (sabit uzunlukta ok)': 'Direction in which the dipole moment changes during the vibration (arrow of fixed length)',
+    'Yer değiştirme (Å)': 'Displacement (Å)',
+    'XYZ kaydet': 'Save XYZ',
+    'Bu geometriyi dosyaya yazar': 'Writes this geometry to a file',
+    'Yeni molekül olarak aç': 'Open as new molecule',
+    'Bu geometriyi ana sahnede yeni molekül olarak açar': 'Opens this geometry as a new molecule in the main scene',
+    'Buradan iyileştir': 'Optimize from here',
+    'Bu geometriden aynı kurulumla İyileştirme + frekans hesabı başlatır': 'Starts an optimization + frequency job with the same setup from this geometry',
+    'Elle yer değiştirme': 'Manual displacement',
+    'Mod boyunca': 'Along the mode',
+    'Kareleri GIF, video, görüntü ya da koordinat olarak kaydet': 'Save the frames as GIF, video, images or coordinates',
+    'Yüzey grafiği': 'Surface chart',
   };
 
   // Çözücü adları: veri dosyasındaki İngilizce ad (js/data/solvents.js)
@@ -3320,7 +3351,7 @@
     [/^Kendiliğinden: nokta grubu (\S+) → (\d+)$/, 'Automatic: point group $1 → $2'],
     [/^Hessian sayısal: (.+)$/, 'Numerical Hessian: $1'],
     [/^Mod (\d+)$/, 'Mode $1'],
-    [/^Mod (\d+) · (.+)$/, (m, n, r) => `Mode ${n} · ${r.replace('dep.', 'depol.')}`],
+    [/^Mod (\d+) · (.+)$/, (m, n, r) => `Mode ${n} · ${r.replace('dep.', 'depol.').replace('dipol değişmiyor', 'dipole unchanged')}`],
     [/^Animasyon kaydedilemedi: (.+)$/, 'The animation could not be saved: $1'],
     [/^Spektrum okunamadı: (.+)$/, 'The spectrum could not be read: $1'],
     [/^deneysel: (.+)$/, 'experimental: $1'],
@@ -3646,6 +3677,9 @@
     [/^(\d+) katman \(ONIOM\)$/, '$1 layers (ONIOM)'],
     /* Analiz araçları: grafikler ve yol boyunca özellikler */
     [/^(\d) atom numarası yazın\.$/, 'Enter $1 atom numbers.'],
+    /* Animasyon kaydı ve titreşim araçları */
+    [/^(\d+) kare$/, '$1 frames'],
+    [/^(\d+) kare · (\d+),(\d) sn$/, '$1 frames · $2.$3 s'],
   ];
 
   M3D.I18N_EN = { exact, subs };

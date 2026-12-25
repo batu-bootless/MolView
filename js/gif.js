@@ -5,7 +5,7 @@
  *     frames: [{data: RGBA (Uint8ClampedArray), width, height, delay: ms}]
  *     Bütün kareler için ortak bir renk tablosu (en çok 256 renk) medyan kesimle seçilir; kareler 256
  *     ya da daha az farklı renk içeriyorsa tablo bu renklerin kendisidir (kayıpsız).
- *   M3D.GIF.recordWebM(canvas, {fps, frames, draw}) → Promise<Blob> (yalnız tarayıcıda)
+ *   M3D.GIF.recordVideo(canvas, {type: 'webm'|'mp4', fps, frames, draw}) → Promise<Blob> (yalnız tarayıcıda)
  */
 (function (root) {
   'use strict';
@@ -249,7 +249,7 @@
       w.byte(p[1]);
       w.byte(p[2]);
     }
-    if (frames.length > 1 || opts.loop != null) {
+    if (opts.loop !== false && (frames.length > 1 || opts.loop != null)) { // false: bir kez oynar
       w.byte(0x21); w.byte(0xff); w.byte(11);
       w.str('NETSCAPE2.0');
       w.byte(3); w.byte(1);
@@ -278,21 +278,28 @@
     return w.out();
   }
 
-  /** Tuvalden WebM kaydı (MediaRecorder). draw(i) her kareyi çizer. */
-  function recordWebM(canvas, { fps = 25, frames = 50, draw, bitrate = 4e6 } = {}) {
+  const VIDEO = {
+    webm: ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'],
+    mp4: ['video/mp4;codecs=avc1.640028', 'video/mp4;codecs=avc1.42E01E', 'video/mp4;codecs=av01.0.04M.08', 'video/mp4'],
+  };
+  const videoMime = (type) => (typeof MediaRecorder === 'undefined' ? null : VIDEO[type].find((t) => MediaRecorder.isTypeSupported(t)) || null);
+  /** Bu ortamda kaydedilebilen video türleri: 'mp4', 'webm'. */
+  const videoTypes = () => Object.keys(VIDEO).filter(videoMime);
+
+  /** Tuvalden video kaydı (MediaRecorder). draw(i) her kareyi çizer. */
+  function recordVideo(canvas, { type = 'webm', fps = 25, frames = 50, draw, bitrate = 4e6 } = {}) {
     return new Promise((resolve, reject) => {
       if (typeof MediaRecorder === 'undefined' || !canvas.captureStream) {
         reject(new Error('Bu ortamda video kaydı desteklenmiyor'));
         return;
       }
-      const types = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'];
-      const mime = types.find((t) => MediaRecorder.isTypeSupported(t)) || 'video/webm';
+      const mime = videoMime(type) || `video/${type}`;
       const stream = canvas.captureStream(0);
       const track = stream.getVideoTracks()[0];
       const rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: bitrate });
       const chunks = [];
       rec.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data); };
-      rec.onstop = () => resolve(new Blob(chunks, { type: 'video/webm' }));
+      rec.onstop = () => resolve(new Blob(chunks, { type: `video/${type}` }));
       rec.onerror = (e) => reject(e.error || new Error('Video kaydı başarısız'));
       rec.start();
       let i = 0;
@@ -315,6 +322,8 @@
     });
   }
 
-  M3D.GIF = { encode, lzwEncode, medianCut, recordWebM };
+  const recordWebM = (canvas, o) => recordVideo(canvas, { ...o, type: 'webm' });
+
+  M3D.GIF = { encode, lzwEncode, medianCut, recordVideo, recordWebM, videoTypes };
   if (typeof module !== 'undefined' && module.exports) module.exports = M3D.GIF;
 })(typeof window !== 'undefined' ? window : globalThis);

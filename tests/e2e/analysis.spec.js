@@ -6,6 +6,8 @@
 const { describe, it, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
+const fs = require('node:fs');
+const os = require('node:os');
 const { launch, waitForTitle, idle } = require('./harness');
 
 const FAKE = path.join(__dirname, 'fake-qm.js');
@@ -139,5 +141,45 @@ describe('Hesap ekranı: analiz araçları', { timeout: 300000 }, () => {
       cap = await win.evaluate(() => (document.querySelector('.calc-pl-caption') || {}).textContent || '');
     }
     assert.match(cap, /Å · .*° · ΔE/);
+  });
+
+  it('titreşim: elle yer değiştirme, dipol türevi oku; GIF, MP4 ve PNG kareleri', async () => {
+    const { win } = ctx;
+    await run(win, { method: 'gfn2', jobType: 'optfreq', charge: 0, mult: 1 });
+    await tab(win, 'vib');
+    await win.locator(`${RES} .calc-modes tbody tr`).nth(3).click();
+    await win.check(`${RES} [data-vib="dipole"]`);
+    await win.evaluate(() => { document.querySelector('#calc-results .calc-vib-shift').open = true; });
+    await win.locator(`${RES} [data-vib="shift"]`).evaluate((el) => { el.value = '0.4'; el.dispatchEvent(new Event('input', { bubbles: true })); });
+    assert.match(await win.locator('.calc-pl-caption').innerText(), /Mod 4 · .*\+0,40 Å/);
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'molview-anim-'));
+    await ctx.app.evaluate(({ dialog }, d) => { dialog.showSaveDialog = async (_w, o) => ({ canceled: false, filePath: `${d}/${String(o.defaultPath).split(/[\\/]/).pop()}` }); }, dir);
+    await win.click(`${RES} [data-vib="shift-xyz"]`);
+    const save = async (sel, format, extra = {}) => {
+      await win.click(sel);
+      const d = win.locator('dialog.calc-anim-dlg');
+      await d.waitFor();
+      await d.locator('[data-anim="format"]').selectOption(format);
+      for (const [k, v] of Object.entries(extra)) await d.locator(`[data-anim="${k}"]`).fill(String(v));
+      await d.locator('[data-anim="save"]').click();
+      await d.waitFor({ state: 'detached', timeout: 30000 });
+    };
+    await save(`${RES} [data-vib="save"]`, 'gif', { period: 8, width: 240 });
+    await save(`${RES} [data-vib="save"]`, 'png', { period: 8, width: 240 });
+    const types = await win.evaluate(() => M3D.GIF.videoTypes());
+    if (types.includes('mp4')) await save(`${RES} [data-vib="save"]`, 'mp4', { period: 8, width: 240, reps: 1 });
+    assert.match(await win.locator('.calc-pl-caption').innerText(), /\+0,40 Å/, 'kayıttan sonra elle ayarlanan yapı geri gelir');
+    await win.click('#calc-vib-play');
+    await win.click('#calc-vib-play');
+    await tab(win, 'steps');
+    await save('[data-player="save"]', 'xyz', { step: 2 });
+    await save('[data-player="save"]', 'gif', { width: 240 });
+    const got = fs.readdirSync(dir).sort((x, y) => fs.statSync(path.join(dir, x)).mtimeMs - fs.statSync(path.join(dir, y)).mtimeMs);
+    const read = (re) => fs.readFileSync(path.join(dir, got.find((x) => re.test(x))));
+    assert.deepEqual(got.map((x) => x.split('.').pop()), ['xyz', 'gif', 'zip', ...(types.includes('mp4') ? ['mp4'] : []), 'xyz', 'gif'], got.join(', '));
+    assert.equal(read(/mod4\.gif$/).toString('latin1', 0, 6), 'GIF89a');
+    assert.equal(read(/zip$/).toString('latin1', 0, 2), 'PK');
+    if (types.includes('mp4')) { const m = read(/mp4$/); assert.equal(m.toString('latin1', 4, 8), 'ftyp'); assert.ok(m.length > 2000, `${m.length} bayt`); }
+    fs.rmSync(dir, { recursive: true, force: true });
   });
 });
