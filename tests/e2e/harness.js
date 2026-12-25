@@ -81,4 +81,12 @@ async function viewerHash(win) {
   return crypto.createHash('md5').update(await win.screenshot({ clip })).digest('hex');
 }
 
-module.exports = { ROOT, launch, waitForTitle, idle, search, viewerHash };
+/** Çalışma alanı düğmesinin okundaki menüden Rapor, Protokol ya da Dosya aç. */
+async function docsMenu(win, id) {
+  if (!(await win.isVisible('#docs-menu'))) await win.click('#open-docs');
+  await win.click(id);
+}
+const reportView = (win) => docsMenu(win, '#open-report');
+const protocolView = (win) => docsMenu(win, '#open-protocol');
+
+module.exports = { ROOT, launch, waitForTitle, idle, search, viewerHash, docsMenu, reportView, protocolView };

@@ -110,7 +110,8 @@
     return out;
   }
 
-  function create({ table, qm, engine, resolve, current, estimate, ready, onChange, toast }) {
+  function create({ table: source, qm, engine, resolve, current, estimate, ready, onChange, toast }) {
+    let table = source;           // hazırlanan tablo sayfası (js/table.js bind); sayfa değişse de değerler oraya yazılır
     let geo = new Map();          // satır → { atoms, charge, mult } ya da { err }
     let run = null;               // { ids: Map(id → [satır…]), total, done, failed, stopped, label }
     const last = new Map();       // iş kimliği → son durum satırı (gönderme yanıtından önce gelebilir)
@@ -145,6 +146,7 @@
 
     /** Görünen satırların yapılarını hazırlar (aynı anda dört satır). */
     async function prepare(onProgress) {
+      if (source.bind && !busy()) { const t = source.bind(); if (t.id !== table.id) geo = new Map(); table = t; }
       const rows = table.batchRows().slice(0, MAX);
       let k = 0;
       let done = 0;
@@ -243,8 +245,9 @@
       changed();
     }
     const busy = () => !!(run && (run.sending || run.done < run.total));
+    const say = (t) => (table.setStatus || source.setStatus || (() => {}))(t);
     const state = () => (run ? { busy: busy(), total: run.total, done: run.done, failed: run.failed, label: run.label, stopped: run.stopped } : null);
-    return { prepare, plan, start, stop, state, owns: (id) => !!(run && run.ids.has(id)), clear: () => { geo = new Map(); if (!busy()) run = null; } };
+    return { prepare, plan, start, stop, state, say, owns: (id) => !!(run && run.ids.has(id)), clear: () => { geo = new Map(); if (!busy()) run = null; } };
   }
 
   M3D.CalcBatch = { create, readMol, closest, modelFor, columns, values, PICKS, JOBS, MAX };

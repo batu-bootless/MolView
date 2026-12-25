@@ -733,6 +733,9 @@
     const card = $('#sym-card');
     if (!S || !card) return;
     symInfo = null;
+    const box = $('#sym-elements');
+    box.hidden = true;
+    ctx.viewer.setExtra('symmetry', null);
     const m = symAtoms();
     const g = $('#sym-group');
     const d = $('#sym-detail');
@@ -746,6 +749,7 @@
       d.textContent = `· ${r.order != null ? `${r.order} ${T('işlem')}` : ''}${r.sigma ? ` · σ = ${r.sigma}` : ''}`;
       const dev = S.deviation(m.atoms.map((a) => [a.el, a.x, a.y, a.z]), r);
       $('#sym-note').textContent = Number.isFinite(dev) && dev > 1e-4 ? `${T('En büyük sapma')}: ${nf(dev, 4)} Å` : '';
+      if (card.open) M3D.SymElements.panel(box, ctx.viewer, r);
     } catch (e) {
       g.textContent = '—';
       d.textContent = '';
@@ -778,7 +782,10 @@
     ctx = o;
     const on = (id, ev, fn) => { const el = $(id); if (el) el.addEventListener(ev, fn); };
     on('#build-toggle', 'click', () => setEditing(!editing));
-    on('#build-new', 'click', () => { hist = B().history(B().empty()); macro = false; if (!editing) setEditing(true); commit(methane()); });
+    on('#build-new', 'click', () => {
+      const start = () => { hist = B().history(B().empty()); macro = false; if (!editing) setEditing(true); commit(methane()); };
+      if (ctx.fresh) ctx.fresh(start); else start();
+    });
     on('#build-undo', 'click', () => undoOp(false));
     on('#build-redo', 'click', () => undoOp(true));
     on('#build-elements', 'click', (e) => {
@@ -842,6 +849,9 @@
     geometry, setGeometry, bondOrder: bondOp, startWith,
     undo: () => undoOp(false), redo: () => undoOp(true), hydrogens: hydrogensOp, clean: cleanOp,
     history: () => ({ undo: !!(hist && hist.canUndo), redo: !!(hist && hist.canRedo) }),
+    /** Molekül sekmeleri: geri alma geçmişi sekmeyle birlikte saklanır ve geri konur. */
+    getState: () => ({ hist, macro }),
+    setState(s) { hist = (s && s.hist) || null; if (s && s.hist) macro = !!s.macro; sel = []; updateUI(); },
     symmetry: () => (symInfo ? { html: prettyGroup(symInfo.r.group), text: String(symInfo.r.group) } : null),
     fragments: allFragments, fragment: findFrag, fragName, PT,
     onChange: (fn) => { listeners.add(fn); return () => listeners.delete(fn); },

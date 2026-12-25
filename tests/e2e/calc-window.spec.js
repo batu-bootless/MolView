@@ -25,7 +25,7 @@ describe('Hesap penceresi', () => {
   });
   after(async () => { if (ctx) await ctx.app.close(); });
 
-  async function openCalc(sel = '#ts-calc') {
+  async function openCalc(sel = '.view-switch [data-view="calc"]') {
     const wait = ctx.app.waitForEvent('window', { timeout: 20000 });
     await ctx.win.click(sel);
     const w = await wait;
@@ -129,7 +129,7 @@ describe('Hesap penceresi', () => {
     await search(win, 'Aspirin');
     await waitForTitle(win, 'Aspirin');
     await idle(win);
-    await win.click('#ts-calc');
+    await win.click('.view-switch [data-view="calc"]');
     await cw.waitForFunction(() => /Aspirin/.test(document.querySelector('.calc-win-sum').textContent), null, { timeout: 10000 });
   });
 
@@ -195,7 +195,7 @@ describe('Hesap penceresi', () => {
     const { win, app } = ctx;
     await win.evaluate(() => localStorage.removeItem('molview.windows'));
     await win.reload();
-    await waitForTitle(win, 'Kafein');
+    await waitForTitle(win, ''); // açık sekme yeniden yüklemede geri gelir
     await idle(win);
     assert.deepEqual(await winInfo(app), []);
     cw = await openCalc();

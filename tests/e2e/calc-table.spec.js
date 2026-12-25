@@ -109,6 +109,44 @@ describe('Sonuç tablosu, günlükte arama, görüntü biçimleri', { timeout: 3
     await win.fill(`${DLG} input[type=search]`, '');
   });
 
+  it('"Tabloya kaydet": işler tablosu, hesabın özet satırı ve tek tek sonuç tabloları Tablo ekranına yazılır', async () => {
+    const { win } = ctx;
+    const sheets = () => win.evaluate(() => M3D.table.sheets.map((s) => [s.name, s.kind, s.count]));
+    const n0 = (await sheets()).length;
+    await win.click('#calc-jt-save');
+    await win.waitForFunction((n) => M3D.table.sheets.length === n + 1, n0);
+    assert.deepEqual((await sheets()).at(-1).slice(1), ['data', 3]);
+    await win.click('#calc-jt-save'); // aynı tablo ikinci kez: yeni sayfa açılmaz, güncellenir
+    await win.waitForTimeout(200);
+    assert.equal((await sheets()).length, n0 + 1);
+    // Bir hesabın özeti: "Kaydedilen veriler" sayfasında satır
+    await win.keyboard.press('Escape');
+    await win.waitForSelector(DLG, { state: 'detached' });
+    await win.evaluate((id) => M3D.calcOpen(id), ids.optfreq);
+    await win.waitForFunction((id) => M3D.calcCtl.currentId() === id, ids.optfreq);
+    await win.click('#calc-tab-summary');
+    await win.click('#calc-to-table');
+    await win.waitForFunction(() => M3D.table.sheets.some((s) => s.name === 'Kaydedilen veriler' && s.count === 1));
+    // Titreşim listesi: tam duyarlıklı değerlerle kendi sayfası
+    await win.click('#calc-tab-vib');
+    const n1 = (await sheets()).length;
+    await win.click('#calc-res-body .to-table >> nth=0');
+    await win.waitForFunction((n) => M3D.table.sheets.length === n + 1, n1);
+    const s = (await sheets()).at(-1);
+    assert.equal(s[1], 'data');
+    assert.ok(s[2] > 3, String(s));
+    await win.click('.view-switch [data-view="table"]');
+    await win.evaluate(() => M3D.table.activate(M3D.table.sheets.find((x) => x.name === 'Kaydedilen veriler').id));
+    const heads = await win.$$eval('#table-rows .thead .tcell', (c) => c.map((x) => x.textContent));
+    const row = await win.$$eval('#table-rows .trow:not(.thead) .tcell', (c) => c.map((x) => x.textContent));
+    assert.equal(row[heads.indexOf('Yöntem')], 'HF/sto-3g');
+    assert.match(row[heads.findIndex((h) => /^Toplam enerji|^E \(|Elektronik enerji/.test(h))], /^[-−]\d+,\d{4,}/);
+    await win.click('.view-switch [data-view="calc"]');
+    await win.click('#calc-table');
+    await tableReady(win);
+    await win.selectOption(`${DLG} select`, 'kJ/mol');
+  });
+
   it('CSV dosyası ve pano; hesap adı sonucu açar', async () => {
     const { win } = ctx;
     const csv = (await saved(ctx, 't.csv', () => win.click(`${DLG} button:has-text("CSV kaydet")`))).toString('utf8').trim().split('\n');

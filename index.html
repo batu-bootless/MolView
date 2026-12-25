@@ -12,6 +12,7 @@
 </head>
 <body>
 <div class="app">
+  <div id="doc-tabs" class="doc-tabs"></div>
   <header class="topbar">
     <div class="brand">
       <span class="brand-tile"><svg class="brand-mark" viewBox="6 2 88 96" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="7.88" stroke-linecap="round" stroke-linejoin="round">
@@ -38,22 +39,27 @@
     </form>
 
     <div class="top-actions">
-      <button type="button" id="open-workspace" class="btn ghost" title="Çalışma alanı: projelerinizi yönetin (Ctrl+Shift+O)" hidden>
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>
-        <span>Çalışma Alanı</span>
-      </button>
-      <button type="button" id="open-report" class="btn ghost top-view" data-view="report" aria-pressed="false" title="Proje raporu ve çalışma notu: yaz, düzenle, PDF ya da Word olarak kaydet">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3.5h7l4 4v12a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1v-15a1 1 0 0 1 1-1Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M9 12h6M9 15.5h6M13.5 3.5V8H18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
-        <span>Rapor</span>
-      </button>
-      <button type="button" id="open-protocol" class="btn ghost top-view" data-view="protocol" aria-pressed="false" title="Laboratuvar protokolleri: adım adım çalıştır, zamanlayıcı kur, kaydı rapora aktar">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 3.5h5M10.5 3.5v5.2L5.6 17.4A2 2 0 0 0 7.3 20.5h9.4a2 2 0 0 0 1.7-3.1l-4.9-8.7V3.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M7.8 14.5h8.4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
-        <span>Protokol</span>
-      </button>
-      <label class="btn ghost" for="file-input" id="open-file-btn" title="PDB, SDF, MOL, MOL2, XYZ veya CIF dosyası aç (Ctrl+O)">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19h16M12 4v11m0 0-4-4m4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" transform="rotate(180 12 11.5)"/></svg>
-        <span>Dosya aç</span>
-      </label>
+      <div class="split" id="docs-split">
+        <button type="button" id="open-workspace" class="btn ghost split-main" title="Çalışma alanı: projelerinizi yönetin (Ctrl+Shift+O)" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>
+          <span>Çalışma Alanı</span>
+        </button>
+        <button type="button" id="open-docs" class="btn ghost split-caret" title="Rapor, protokol ve dosya aç" aria-label="Rapor, protokol ve dosya aç" aria-haspopup="menu" aria-expanded="false" aria-controls="docs-menu"><span class="split-text">Belgeler</span><svg viewBox="0 0 10 10" aria-hidden="true"><path d="m2 3.5 3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></button>
+        <div class="top-menu" id="docs-menu" role="menu" aria-label="Rapor, protokol ve dosya aç" hidden>
+          <button type="button" id="open-report" class="top-item top-view" role="menuitem" data-view="report" aria-pressed="false" title="Proje raporu ve çalışma notu: yaz, düzenle, PDF ya da Word olarak kaydet">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3.5h7l4 4v12a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1v-15a1 1 0 0 1 1-1Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M9 12h6M9 15.5h6M13.5 3.5V8H18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <span>Rapor</span>
+          </button>
+          <button type="button" id="open-protocol" class="top-item top-view" role="menuitem" data-view="protocol" aria-pressed="false" title="Laboratuvar protokolleri: adım adım çalıştır, zamanlayıcı kur, kaydı rapora aktar">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 3.5h5M10.5 3.5v5.2L5.6 17.4A2 2 0 0 0 7.3 20.5h9.4a2 2 0 0 0 1.7-3.1l-4.9-8.7V3.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M7.8 14.5h8.4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+            <span>Protokol</span>
+          </button>
+          <label class="top-item" role="menuitem" tabindex="-1" for="file-input" id="open-file-btn" title="PDB, SDF, MOL, MOL2, XYZ veya CIF dosyası aç (Ctrl+O)">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19h16M12 4v11m0 0-4-4m4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" transform="rotate(180 12 11.5)"/></svg>
+            <span>Dosya aç</span>
+          </label>
+        </div>
+      </div>
       <input type="file" id="file-input" accept=".molview,.pdb,.ent,.sdf,.sd,.mol,.mol2,.xyz,.cif,.mmcif,.pqr,.gro" hidden>
       <button type="button" id="open-settings" class="btn ghost icon-only" title="Ayarlar (Ctrl+,)" aria-label="Ayarlar">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15.2a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4Z" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M19.4 13.5a7.6 7.6 0 0 0 0-3l2-1.6-2-3.4-2.4 1a7.4 7.4 0 0 0-2.6-1.5L14 2.5h-4l-.4 2.5A7.4 7.4 0 0 0 7 6.5l-2.4-1-2 3.4 2 1.6a7.6 7.6 0 0 0 0 3l-2 1.6 2 3.4 2.4-1a7.4 7.4 0 0 0 2.6 1.5l.4 2.5h4l.4-2.5a7.4 7.4 0 0 0 2.6-1.5l2.4 1 2-3.4Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>
@@ -118,6 +124,18 @@
     <button type="button" id="lib-reopen" class="lib-reopen" title="Kütüphaneyi göster (Ctrl+L)" aria-label="Kütüphaneyi göster" aria-controls="library-panel">
       <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M9.5 4.5v15M13.5 9.5 16 12l-2.5 2.5"/></svg>
     </button>
+
+    <div id="start-pane" class="start-pane" aria-label="Yeni sekme">
+      <h2>Yeni sekme</h2>
+      <p>Üstteki kutuya bir ad, SMILES ya da protein kodu yazın, soldaki kütüphaneden seçin ya da buradan başlayın.</p>
+      <div class="start-actions">
+        <button type="button" class="btn ghost" data-start="open">Dosya aç…</button>
+        <button type="button" class="btn ghost" data-start="workspace">Çalışma alanı…</button>
+        <button type="button" class="btn ghost" data-start="edit:new">Boş molekül kur</button>
+        <button type="button" class="btn ghost" data-start="view-draw">Çizerek başla</button>
+      </div>
+      <div class="chips start-recent" id="start-recent" hidden></div>
+    </div>
 
     <div class="view-switch" role="group" aria-label="Görünüm türü">
       <button type="button" data-view="3d" aria-pressed="true">3B</button>
@@ -250,7 +268,8 @@
       <p id="formula-note" class="formula-note" hidden></p>
     </section>
 
-    <section id="table-pane" class="table-pane" aria-label="Toplu molekül analizi">
+    <section id="table-pane" class="table-pane" aria-label="Tablo">
+      <div id="table-tabs" class="table-tabs"></div>
       <div class="table-bar">
         <div class="table-actions">
           <button type="button" class="btn primary small" id="table-import" title="CSV, Excel veya SDF dosyası aç">İçe aktar…</button>
@@ -478,6 +497,26 @@
       </div>
 
       <div class="field">
+        <label class="field-label" for="view-fx">Görünüm kipi</label>
+        <select id="view-fx">
+          <option value="none">Sade</option>
+          <option value="soft">Yumuşak gölge</option>
+          <option value="outline">Ana çizgi</option>
+          <option value="both">Gölge ve ana çizgi</option>
+        </select>
+        <label class="check"><input type="checkbox" id="opt-ortho"> Ortografik izdüşüm (perspektifsiz)</label>
+        <div class="row">
+          <label for="view-stereo">Stereo</label>
+          <select id="view-stereo">
+            <option value="none">Kapalı</option>
+            <option value="side">Yan yana (paralel bakış)</option>
+            <option value="cross">Yan yana (çapraz bakış)</option>
+            <option value="anaglyph">Kırmızı–camgöbeği gözlük</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="field">
         <div class="field-label">Derinlik</div>
         <div class="row">
           <label for="opt-fog">Sis</label>
@@ -643,6 +682,7 @@
         <button type="button" class="btn ghost sm" id="sym-apply">Simetrileştir</button>
       </div>
       <p class="pa-note" id="sym-note"></p>
+      <div id="sym-elements" class="sym-elements" hidden></div>
     </details>
 
     <details class="card notes-card" id="notes-card">
@@ -751,9 +791,11 @@
         <option value="#0b0f17">Gece mavisi</option><option value="#000000">Siyah</option>
       </select>
     </label>
-    <label class="pa-field">Açılışta gösterilecek molekül
+    <label class="pa-field">Açılışta gösterilecek molekül (geri gelen sekme yoksa)
       <input name="startup" type="text" placeholder="Boş bırakılırsa açılışta molekül yüklenmez" spellcheck="false">
     </label>
+    <label class="check"><input type="checkbox" name="newTab"> Yeni molekülü yeni sekmede aç</label>
+    <label class="check"><input type="checkbox" name="restoreTabs"> Açılışta önceki sekmeleri geri getir</label>
     <label class="check"><input type="checkbox" name="showH"> Küçük moleküllerde hidrojenleri göster</label>
     <label class="check"><input type="checkbox" name="online"> Çevrimiçi kaynakları kullan (yapı veritabanları)</label>
     <label class="check"><input type="checkbox" name="xl"> Genişletilmiş kütüphaneyi yükle (1,16 milyon molekül; yaklaşık 300 MB bellek)</label>
@@ -993,6 +1035,19 @@
   <div class="shot-actions"><button type="button" id="lic-close" class="btn ghost">Kapat</button></div>
 </dialog>
 
+<dialog id="tab-close-dialog" class="help-dialog tab-close" aria-labelledby="tab-close-title">
+  <form method="dialog">
+    <h2 id="tab-close-title">Sekmede kaydedilmemiş değişiklikler var</h2>
+    <p id="tab-close-name" class="tab-close-name" data-noi18n></p>
+    <p class="note">Kaydetmeden kapatırsanız sekmeyi MolView açık kaldığı sürece Ctrl+Shift+T ile geri açabilirsiniz.</p>
+    <div class="shot-actions">
+      <button type="submit" value="cancel" class="btn ghost">Vazgeç</button>
+      <button type="submit" value="discard" class="btn ghost">Kaydetme</button>
+      <button type="submit" value="save" class="btn primary" autofocus>Kaydet</button>
+    </div>
+  </form>
+</dialog>
+
 <dialog id="help-dialog" class="help-dialog" aria-labelledby="help-title">
   <h2 id="help-title">Klavye kısayolları</h2>
   <dl class="keys">
@@ -1003,6 +1058,8 @@
     <div><dt><kbd>Ctrl</kbd> <kbd>P</kbd></dt><dd>PDF raporu</dd></div>
     <div><dt><kbd>Ctrl</kbd> <kbd>F</kbd> · <kbd>/</kbd></dt><dd>Molekül ara</dd></div>
     <div><dt><kbd>Ctrl</kbd> <kbd>E</kbd></dt><dd>Yapıyı dışa aktar</dd></div>
+    <div><dt><kbd>Ctrl</kbd> <kbd>T</kbd> · <kbd>Ctrl</kbd> <kbd>W</kbd></dt><dd>Yeni sekme · sekmeyi kapat (<kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>T</kbd>: geri aç)</dd></div>
+    <div><dt><kbd>Ctrl</kbd> <kbd>Tab</kbd></dt><dd>Sonraki sekme (<kbd>Shift</kbd> ile önceki)</dd></div>
     <div><dt><kbd>Ctrl</kbd> <kbd>L</kbd></dt><dd>Kütüphane panelini gizle/göster</dd></div>
     <div><dt><kbd>R</kbd> · <kbd>Home</kbd></dt><dd>Görünümü sıfırla</dd></div>
     <div><dt><kbd>Boşluk</kbd> · <kbd>Ctrl</kbd> <kbd>D</kbd></dt><dd>Otomatik döndür</dd></div>
@@ -1024,6 +1081,11 @@
       <button type="button" role="tab" id="ws-tab-calcs" data-wstab="calcs" aria-selected="false" aria-controls="ws-pane-calcs">Hesaplar <span class="ws-tab-n" id="ws-n-calcs" data-noi18n></span></button>
       <button type="button" role="tab" id="ws-tab-history" data-wstab="history" aria-selected="false" aria-controls="ws-pane-history">Geçmiş</button>
     </nav>
+    <div class="ws-go">
+      <button type="button" class="btn ghost small" data-wsgo="report" title="Açık molekülün raporu ve çalışma notu">Rapor</button>
+      <button type="button" class="btn ghost small" data-wsgo="protocol" title="Laboratuvar protokolleri">Protokol</button>
+      <button type="button" class="btn ghost small" data-wsgo="open" title="PDB, SDF, MOL, MOL2, XYZ, CIF ya da proje dosyası aç (Ctrl+O)">Dosya aç</button>
+    </div>
     <button type="button" id="ws-close" class="btn ghost small ws-x" aria-label="Kapat">✕</button>
   </div>
   <div class="ws-layout ws-pane" id="ws-pane-projects" role="tabpanel" aria-labelledby="ws-tab-projects">
@@ -1306,11 +1368,15 @@
 <script src="js/docx.js"></script>
 <script src="js/xlsx.js"></script>
 <script src="js/table.js"></script>
+<script src="js/table-save.js"></script>
 <script src="js/analytics.js"></script>
 <script src="js/calc.js"></script>
 <script src="js/dock-engine.js"></script>
 <script src="js/dock.js"></script>
+<script src="js/view-fx.js"></script>
+<script src="js/sym-elements.js"></script>
 <script src="js/viewer.js"></script>
+<script src="js/view-menus.js"></script>
 <script src="js/protein.js"></script>
 <script src="js/protein-panel.js"></script>
 <script src="js/align.js"></script>
@@ -1381,6 +1447,8 @@
 <script src="js/calc-batch.js"></script>
 <script src="js/calc-ui.js"></script>
 <script src="js/pane-window.js"></script>
+<script src="js/tabs.js"></script>
+<script src="js/docs.js"></script>
 <script src="js/workbench.js"></script>
 <script src="js/cod.js"></script>
 <script src="js/mixture.js"></script>

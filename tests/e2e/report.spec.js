@@ -13,7 +13,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const zlib = require('zlib');
-const { launch, waitForTitle, idle, search } = require('./harness');
+const { launch, waitForTitle, idle, search, reportView } = require('./harness');
 
 const keep = fs.mkdtempSync(path.join(os.tmpdir(), 'molview-report-e2e-'));
 const outDir = path.join(keep, 'out');
@@ -120,7 +120,7 @@ describe('Raporlar: galeri, şerit ve proje altında kaydetme', { timeout: 90000
 
   it('"Rapor" görünümü galeriyi açar: bütün şablonlar doldurulmuş sayfa olarak görünür', async () => {
     const { win } = ctx;
-    await win.click('button[data-view="report"]');
+    await reportView(win);
     await win.waitForSelector('#rp-gallery', { state: 'visible', timeout: 10000 });
     assert.equal(await win.getAttribute('#report-pane', 'data-mode'), 'gallery');
     assert.equal(await win.isVisible('#viewer'), false, '3B sahne gizlenir');
@@ -421,11 +421,12 @@ describe('Raporlar: galeri, şerit ve proje altında kaydetme', { timeout: 90000
     await win.click('#settings-save');
     await reloaded;
     await win.waitForFunction(() => document.documentElement.lang === 'en', null, { timeout: 30000 });
-    await waitForTitle(win, 'Caffeine');
     await idle(win);
     await win.waitForSelector('#workspace-dialog[open]', { timeout: 30000 });
     await closeManager(win);
-    await win.click('button[data-view="report"]');
+    await search(win, 'caffeine'); // rapor yazılmamış sekme
+    await waitForTitle(win, 'caffeine');
+    await reportView(win);
     await win.waitForSelector('#rp-gallery', { state: 'visible', timeout: 10000 });
     assert.equal(await win.textContent('#rp-gallery h2'), 'Reports');
     assert.equal(await win.textContent('#rp-g-tpls-h'), 'New report — choose a template page');

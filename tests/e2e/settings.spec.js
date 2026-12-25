@@ -32,6 +32,7 @@ describe('Ayarlar, dil, lisanslar, günlük', { timeout: 600000 }, () => {
     await win.selectOption('[name="background"]', '#000000');
     await win.fill('[name="startup"]', 'aspirin');
     await win.uncheck('[name="showH"]');
+    await win.uncheck('[name="restoreTabs"]'); // sekmeler geri gelmeyince açılış molekülü yüklenir
     await win.uncheck('[name="online"]');
     await win.click('#settings-save');
     await win.waitForFunction(() => /Ayarlar kaydedildi/.test(document.querySelector('#toast').textContent));

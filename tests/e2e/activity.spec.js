@@ -11,7 +11,7 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { launch, waitForTitle, idle } = require('./harness');
+const { launch, waitForTitle, idle, reportView, protocolView } = require('./harness');
 
 const keep = fs.mkdtempSync(path.join(os.tmpdir(), 'molview-activity-e2e-'));
 const actDir = path.join(keep, 'workspace', '.molview-data', 'activity');
@@ -39,24 +39,26 @@ describe('Araçlar arası bağlantı ve işlem geçmişi', { timeout: 600000 }, 
     fs.rmSync(keep, { recursive: true, force: true });
   });
 
-  it('Rapor ve Protokol düğmeleri üst çubukta Çalışma Alanı\'nın hemen yanında; ikinci basış önceki görünüme döner', async () => {
+  it('Rapor ve Protokol, Çalışma Alanı menüsünde; ikinci basış önceki görünüme döner', async () => {
     const { win } = ctx;
-    const order = await win.evaluate(() => {
-      const w = document.querySelector('#open-workspace');
-      return [w.nextElementSibling && w.nextElementSibling.id, w.nextElementSibling && w.nextElementSibling.nextElementSibling && w.nextElementSibling.nextElementSibling.id];
-    });
-    assert.deepEqual(order, ['open-report', 'open-protocol']);
+    // Rapor, Protokol ve Dosya aç, Çalışma Alanı düğmesinin okundaki menüdedir
+    assert.equal(await win.isVisible('#open-report'), false);
+    await win.click('#open-docs');
+    const order = await win.$$eval('#docs-menu [role="menuitem"]', (x) => x.map((e) => e.id));
+    assert.deepEqual(order, ['open-report', 'open-protocol', 'open-file-btn']);
+    await win.keyboard.press('Escape');
+    assert.equal(await win.isVisible('#docs-menu'), false);
     assert.equal(await win.locator('.view-switch [data-view="report"]').count(), 0); // görünüm anahtarından çıkarıldı
-    await win.click('#open-protocol');
+    await protocolView(win);
     await win.waitForFunction(() => document.querySelector('#stage').dataset.view === 'protocol', null, { timeout: 15000 });
     assert.equal(await win.getAttribute('#open-protocol', 'aria-pressed'), 'true');
-    await win.click('#open-protocol');
+    await protocolView(win);
     await win.waitForFunction(() => document.querySelector('#stage').dataset.view === '3d', null, { timeout: 15000 });
     assert.equal(await win.getAttribute('#open-protocol', 'aria-pressed'), 'false');
-    await win.click('#open-report');
+    await reportView(win);
     await win.waitForFunction(() => document.querySelector('#stage').dataset.view === 'report', null, { timeout: 15000 });
     assert.equal(await win.getAttribute('#open-report', 'aria-pressed'), 'true');
-    await win.click('#open-report');
+    await reportView(win);
     await win.waitForFunction(() => document.querySelector('#stage').dataset.view === '3d', null, { timeout: 15000 });
   });
 

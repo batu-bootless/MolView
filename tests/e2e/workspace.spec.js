@@ -274,8 +274,8 @@ describe('Çalışma Alanı yöneticisi', { timeout: 600000 }, () => {
   it('uygulama yeniden başlatılınca kayıt ve klasörler durur (kalıcılık)', async () => {
     await ctx.app.close();
     ctx = await launch({ offline: true, userData: keep });
-    await waitForTitle(ctx.win, 'Kafein');
     await idle(ctx.win);
+    await ctx.win.waitForSelector('#workspace-dialog[open]', { timeout: 30000 }); // proje varken açılışta kendisi açılır
     const { win } = ctx;
     await openManager(win);
     await clickTreeNode(win, 'Çalışma alanı');

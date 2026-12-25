@@ -110,6 +110,25 @@ describe('3B kurucu ve simetri', { timeout: 300000 }, () => {
     await win.waitForFunction(() => document.querySelector('#sym-group').textContent === 'Td');
     assert.match(await win.textContent('#sym-detail'), /24 işlem/);
     assert.match(await win.textContent('#sym-detail'), /σ = 12/);
+    // Öğeler 3B'de: 4 C₃ + 3 C₂ (S₄) + 6 σd; tek tek ve hep birlikte açılıp kapanır, yapı değişince kaybolur
+    const drawn = () => win.evaluate(() => { const e = M3D.viewer.extras.get('symmetry'); return e ? [e.shapes.length, e.labels.map((l) => l.text).join(' ')] : null; });
+    assert.equal(await drawn(), null);
+    assert.deepEqual(await win.$$eval('.sym-el label', (l) => l.map((x) => x.textContent)), ['4 C₃', '3 C₂, S₄', '6 σd']);
+    await win.click('.sym-el:nth-of-type(2) input');
+    assert.deepEqual(await drawn(), [4, 'C₃ C₃ C₃ C₃']);
+    await win.click('.sym-el:nth-of-type(4) .sym-chips button:nth-child(2)');
+    assert.equal((await drawn())[0], 9, 'düzlem: yüzey ve dört kenar');
+    assert.equal(await win.$eval('.sym-el:nth-of-type(4) input', (i) => i.indeterminate), true);
+    await win.click('#sym-all');
+    assert.equal((await drawn())[0], 4 + 3 + 6 * 5);
+    await win.click('#sym-all');
+    assert.equal(await drawn(), null);
+    await win.click('#sym-all');
+    await win.click('#build-undo');
+    await win.waitForFunction(() => window.M3D.viewer.atoms.length !== 5);
+    assert.equal(await drawn(), null, 'yapı değişince eski öğeler kalmaz');
+    await win.click('#build-redo');
+    await win.waitForFunction(() => window.M3D.viewer.atoms.length === 5);
   });
 
   it('öğe değiştirme → CHFClBr; R/S etiketi ayna görüntüsünde tersine döner', async () => {

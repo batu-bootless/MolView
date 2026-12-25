@@ -374,6 +374,11 @@
       return n;
     };
 
+    // "Tabloya kaydet": CSV düğmesinin çıktısı istenirse dosya yerine tablo sayfasına gider
+    let grab = null;
+    const saveFile = ctx.saveOutput;
+    if (saveFile) ctx.saveOutput = (data, name, kind) => { if (grab && /\.csv$/i.test(name)) { const g = grab; grab = null; return g(data, name); } return saveFile(data, name, kind); };
+
     let rec = null;
     let tab = 'summary';
     let unit = ctx.unit || 'kcal/mol';
@@ -632,7 +637,10 @@
           tb.append(h('tr', { 'data-key': r.key, class: r.warn ? 'warn' : null }, h('th', { text: r.label }), h('td', { class: 'num' }, val, ' ', h('span', { class: 'unit', text: u }), r.detail ? h('div', { class: 'calc-detail muted', text: r.detail }) : null)));
         }
         t.append(tb);
-        box.append(h('div', { class: 'calc-sec-head' }, h('h4', { text: 'Sonuçlar' }), h('label', { class: 'calc-unit' }, 'Birim ', unitSel)), t);
+        t.dataset.noTable = '';
+        box.append(h('div', { class: 'calc-sec-head' }, h('h4', { text: 'Sonuçlar' }), h('span', { class: 'calc-sec-tools' },
+          ctx.table ? h('button', { type: 'button', class: 'btn ghost small', id: 'calc-to-table', text: 'Tabloya kaydet', title: 'Bu hesabın bütün özet değerlerini “Kaydedilen veriler” sayfasına satır olarak ekler', onclick: () => ctx.table.job(rec) }) : null,
+          h('label', { class: 'calc-unit' }, 'Birim ', unitSel))), t);
         if (rows.some((r) => r.key === 'total') && rows.some((r) => r.key === 'hof')) {
           box.append(h('p', { class: 'calc-note muted', text: 'Yarı-ampirik yöntemlerde toplam enerji oluşum ısısından türetilir; başka yöntemlerin enerjileriyle karşılaştırılamaz.' }));
         } else if (rows.some((r) => r.key === 'total') && /^GFN/.test((rec.state && rec.state.label) || '')) {
@@ -1030,6 +1038,14 @@
         }
         render();
       }, 16);
+    }
+
+    // Bütün sonuç tablolarının ve CSV verilerinin yanına "Tabloya kaydet" konur (js/table-save.js)
+    if (ctx.table && M3D.TableSave) {
+      M3D.TableSave.watch(body, {
+        save: (g) => { if (rec) ctx.table.sheet(rec, tab, g); },
+        csv: (btn, done) => { grab = done; btn.click(); setTimeout(() => { if (grab === done) grab = null; }, 1500); },
+      });
     }
 
     return {

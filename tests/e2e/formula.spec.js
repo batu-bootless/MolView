@@ -1,7 +1,7 @@
 'use strict';
 const { describe, it, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { launch, waitForTitle, idle, search } = require('./harness');
+const { launch, waitForTitle, idle, search, reportView } = require('./harness');
 
 describe('2B formül görünümü', { timeout: 240000 }, () => {
   let ctx;
@@ -40,7 +40,7 @@ describe('2B formül görünümü', { timeout: 240000 }, () => {
       await app.evaluate(({ BrowserWindow }, [w, h]) => { const b = BrowserWindow.getAllWindows()[0]; b.unmaximize(); b.setContentSize(w, h); }, [w, h]);
       for (const view of ['3d', 'split', '2d', 'table', 'report']) {
         // Rapor üst çubukta (Çalışma Alanı'nın yanında); diğerleri görünüm anahtarında
-        await win.click(view === 'report' ? '#open-report' : `.view-switch [data-view="${view}"]`);
+        if (view === 'report') await reportView(win); else await win.click(`.view-switch [data-view="${view}"]`);
         await win.waitForTimeout(250);
         assert.deepEqual(await covered(), [], `${w}×${h} ${view}`);
       }

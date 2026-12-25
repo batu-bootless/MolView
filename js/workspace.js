@@ -580,11 +580,14 @@
   // auto: yalnız proje açılıyor; rapor kendi penceresinde açıksa bile öne çıkmaz
   async function openRecord(rec, mode = 'gallery', reportId = null, { auto = false } = {}) {
     if (!rec || !M3D.project) return;
-    let text;
-    try { text = await ws.read(rec.id); } catch (e) { toast(`Proje açılamadı: ${errMsg(e)}`, 'error'); return; }
-    const ok = M3D.project.open(text, null, rec.name);
-    if (ok === false) return; // open hatayı kendi gösterdi
-    if (M3D.project.setWorkspace) M3D.project.setWorkspace(rec.id, rec.name, rec.meta, rec.docNo);
+    // Proje başka bir sekmede açıksa yeniden okunmaz, o sekmeye geçilir (kaydedilmemiş değişiklikler korunur)
+    if (!(M3D.project.activateLinked && (await M3D.project.activateLinked(rec.id)))) {
+      let text;
+      try { text = await ws.read(rec.id); } catch (e) { toast(`Proje açılamadı: ${errMsg(e)}`, 'error'); return; }
+      const ok = M3D.project.open(text, null, rec.name);
+      if (ok === false) return; // open hatayı kendi gösterdi
+      if (M3D.project.setWorkspace) M3D.project.setWorkspace(rec.id, rec.name, rec.meta, rec.docNo);
+    }
     dlg.close();
     if (M3D.Activity) M3D.Activity.log({ type: 'project', action: 'open', title: rec.name, ref: { project: rec.id } });
     if (M3D.project.showReports) await M3D.project.showReports(mode, { auto });
@@ -594,10 +597,12 @@
   function unbindIfOpen(id) {
     const st = M3D.project && M3D.project.state;
     if (st && st.id === id && M3D.project.setWorkspace) M3D.project.setWorkspace(null, st.name, st.meta, null);
+    if (M3D.project && M3D.project.relink) M3D.project.relink(id, null);
   }
   function rebindIfOpen(rec) {
     const st = M3D.project && M3D.project.state;
     if (rec && st && st.id === rec.id && M3D.project.setWorkspace) M3D.project.setWorkspace(rec.id, rec.name, rec.meta, rec.docNo, { keepDirty: true });
+    if (rec && M3D.project && M3D.project.relink) M3D.project.relink(rec.id, rec);
   }
 
   async function duplicate(id) {
@@ -1504,14 +1509,15 @@
 
   async function saveCurrent(opts = {}) {
     if (!isAvailable()) return false;
-    const st = M3D.project && M3D.project.state;
+    const P = opts.project || M3D.project; // başka sekmedeki proje de kaydedilebilir (js/app.js: tabProject)
+    const st = P && P.state;
     if (!st || !st.id) return false;
     try {
-      const text = JSON.stringify(M3D.project.serialize());
-      const meta = M3D.project.getMeta ? M3D.project.getMeta() : (st.meta || DEFAULT_META);
-      const thumbDataUrl = M3D.project.makeThumb ? await M3D.project.makeThumb() : undefined;
+      const text = JSON.stringify(P.serialize());
+      const meta = P.getMeta ? P.getMeta() : (st.meta || DEFAULT_META);
+      const thumbDataUrl = P.makeThumb ? await P.makeThumb() : undefined;
       const rec = await ws.save({ id: st.id, name: st.name, text, meta, thumbDataUrl });
-      if (M3D.project.setWorkspace) M3D.project.setWorkspace(rec.id, rec.name, rec.meta, rec.docNo);
+      if (P.setWorkspace) P.setWorkspace(rec.id, rec.name, rec.meta, rec.docNo);
       if (!opts.quiet) toast(`Proje kaydedildi: ${rec.name}`);
       return true;
     } catch (e) { toast(`Proje kaydedilemedi: ${errMsg(e)}`, 'error'); return false; }

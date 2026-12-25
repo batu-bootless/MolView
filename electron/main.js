@@ -31,6 +31,7 @@ const { Workspace, isValidId: validWsId, templateList: wsTemplates, DATA_DIR: WS
 const { ActivityLog, projectSaveEvent } = require('./activity');
 const safety = require('./data-safety');
 const { createPanes } = require('./panes');
+const docstore = require('./docstore');
 
 const APP_ROOT = path.join(__dirname, '..');
 const SCHEME = 'molview';
@@ -94,6 +95,7 @@ function menuAction(action) {
   return () => {
     if (!win || win.isDestroyed()) return;
     // Mac'te menü çubuğu ortaktır: hesap ya da rapor penceresindeyken seçilen sahne eylemi ana pencereyi öne getirir
+    if (panes.focusedKind() && action === 'tab:close') { panes.focused().close(); return; } // Mac: Cmd+W öndeki pencereyi kapatır
     const own = { calc: /^calc-/, report: /^(report-|save-project$|export-pdf$)/ }[panes.focusedKind()];
     if (own && !own.test(action)) win.focus();
     win.webContents.send('menu', action);
@@ -105,7 +107,7 @@ const MENU_EN = {
   Dosya: 'File', 'Çalışma alanı…': 'Workspace…', 'Aç (yapı dosyası ya da proje)…': 'Open (structure file or project)…', 'Molekül ara': 'Search molecule',
   'Projeyi kaydet': 'Save project', 'Projeyi farklı kaydet…': 'Save project as…', 'Dışa aktar (PNG, STL, GLB, PDF)…': 'Export (PNG, STL, GLB, PDF)…',
   'Harici hesap dosyasını içe aktar…': 'Import external calculation file…', 'Biçim dönüştürücü…': 'Format converter…', 'PDF raporu…': 'PDF report…', 'Görüntüyü PNG olarak kaydet…': 'Save image as PNG…', 'Yapıyı dışa aktar…': 'Export structure…',
-  Kapat: 'Close', Çıkış: 'Exit', Düzen: 'Edit', 'Geri al': 'Undo', Yinele: 'Redo', Kes: 'Cut', Kopyala: 'Copy', Yapıştır: 'Paste',
+  Kapat: 'Close', Çıkış: 'Exit', 'Yeni sekme': 'New tab', 'Sekmeyi kapat': 'Close tab', 'Kapatılan sekmeyi geri aç': 'Reopen closed tab', 'Sonraki sekme': 'Next tab', 'Önceki sekme': 'Previous tab', Düzen: 'Edit', 'Geri al': 'Undo', Yinele: 'Redo', Kes: 'Cut', Kopyala: 'Copy', Yapıştır: 'Paste',
   'Tümünü seç': 'Select all', 'Ayarlar…': 'Settings…', Görünüm: 'View', '3B görünüm': '3D view', '2B formül': '2D formula',
   '3B + 2B yan yana': '3D + 2D side by side', 'Çizim tahtası': 'Drawing board', 'Hesap': 'Calculation', 'Görünümü sıfırla': 'Reset view',
   'Otomatik döndür': 'Auto-rotate', 'Kütüphane panelini göster/gizle': 'Show/hide library panel', 'Tam ekran': 'Full screen',
@@ -121,6 +123,7 @@ const MENU_EN = {
   'İyileştirme ve frekans': 'Optimization and frequencies', 'Uyarılmış durumlar (UV-Vis)': 'Excited states (UV-Vis)', NMR: 'NMR', 'Geçiş durumu': 'Transition state', 'Konformer araması': 'Conformer search',
   Sonuçlar: 'Results', Özet: 'Summary', Adımlar: 'Steps', Titreşimler: 'Vibrations', Termokimya: 'Thermochemistry', Yüzeyler: 'Surfaces', Orbitaller: 'Orbitals', 'Yükler ve bağlar': 'Charges and bonds', 'UV-Vis ve ECD': 'UV-Vis and ECD', 'NMR ve EPR': 'NMR and EPR',
   'Bütün hesaplar…': 'All calculations…', 'Sonuç tablosu…': 'Results table…', Pencere: 'Window', 'Hesap penceresi': 'Calculation window', 'Rapor penceresi': 'Report window', 'Hesabı ana pencereye yerleştir / ayır': 'Dock / undock calculation', 'Raporu ana pencereye yerleştir / ayır': 'Dock / undock report',
+  'Alana yakınlaş': 'Zoom to area', 'Seçime yakınlaş': 'Zoom to selection', 'Bu görünümü sakla': 'Save this view', 'Kayıtlı görünümler…': 'Saved views…', 'Video ya da GIF kaydet…': 'Save video or GIF…',
   'Bilgi panelini göster/gizle': 'Show/hide info panel', 'Simge durumuna küçült': 'Minimize',
 };
 const L = (tr) => (settings.language === 'en' && MENU_EN[tr]) || tr;
@@ -138,6 +141,10 @@ function menuTemplate() {
         { label: L('Aç (yapı dosyası ya da proje)…'), accelerator: 'CmdOrCtrl+O', click: menuAction('open') },
         { label: L('Molekül ara'), accelerator: 'CmdOrCtrl+F', click: menuAction('focus-search') },
         { type: 'separator' },
+        { label: L('Yeni sekme'), accelerator: 'CmdOrCtrl+T', click: menuAction('tab:new') },
+        { label: L('Sekmeyi kapat'), accelerator: 'CmdOrCtrl+W', click: menuAction('tab:close') },
+        { label: L('Kapatılan sekmeyi geri aç'), accelerator: 'CmdOrCtrl+Shift+T', click: menuAction('tab:reopen') },
+        { type: 'separator' },
         { label: L('Projeyi kaydet'), accelerator: 'CmdOrCtrl+S', click: menuAction('save-project') },
         { label: L('Projeyi farklı kaydet…'), accelerator: 'CmdOrCtrl+Shift+S', click: menuAction('save-project-as') },
         { type: 'separator' },
@@ -146,7 +153,7 @@ function menuTemplate() {
         { label: L('Görüntüyü PNG olarak kaydet…'), click: menuAction('save-image') },
         { label: L('Yapıyı dışa aktar…'), accelerator: 'CmdOrCtrl+E', click: menuAction('export-structure') },
         { type: 'separator' },
-        isMac ? { role: 'close', label: L('Kapat') } : { role: 'quit', label: L('Çıkış') },
+        isMac ? { role: 'close', label: L('Kapat'), accelerator: 'Cmd+Shift+W' } : { role: 'quit', label: L('Çıkış') },
       ],
     },
     {
@@ -200,6 +207,11 @@ function menuTemplate() {
         { type: 'separator' },
         { label: L('Görünümü sıfırla'), accelerator: 'Home', click: menuAction('reset') },
         { label: L('Otomatik döndür'), accelerator: 'CmdOrCtrl+D', click: menuAction('spin') },
+        { label: L('Alana yakınlaş'), click: menuAction('zoom-area') },
+        { label: L('Seçime yakınlaş'), click: menuAction('zoom-selection') },
+        { label: L('Bu görünümü sakla'), click: menuAction('save-view') },
+        { label: L('Kayıtlı görünümler…'), click: menuAction('pick:views') },
+        { label: L('Video ya da GIF kaydet…'), click: menuAction('movie') },
         { type: 'separator' },
         { role: 'togglefullscreen', label: L('Tam ekran') },
         { role: 'zoomIn', label: L('Arayüzü büyüt') },
@@ -253,6 +265,9 @@ function menuTemplate() {
         { type: 'separator' },
         { label: L('Hesabı ana pencereye yerleştir / ayır'), click: menuAction('calc-dock') },
         { label: L('Raporu ana pencereye yerleştir / ayır'), click: menuAction('report-dock') },
+        { type: 'separator' },
+        { label: L('Sonraki sekme'), accelerator: 'Ctrl+Tab', click: menuAction('tab:next') },
+        { label: L('Önceki sekme'), accelerator: 'Ctrl+Shift+Tab', click: menuAction('tab:prev') },
         { type: 'separator' },
         { label: L('Kütüphane panelini göster/gizle'), accelerator: 'CmdOrCtrl+L', click: menuAction('toggle-library') },
         { label: L('Bilgi panelini göster/gizle'), accelerator: 'CmdOrCtrl+Shift+L', click: menuAction('toggle-info') },
@@ -309,6 +324,8 @@ const SETTINGS_DEFAULTS = {
   look: 2, // görünüm sürümü: 2 = araç şeritli düzen (0.45)
   showH: true,
   startup: 'Kafein', // boş: açılışta molekül yok
+  newTab: true, // yeni molekül yeni sekmede açılır
+  restoreTabs: true, // açılışta önceki sekmeler geri gelir
   online: true,
   checkUpdates: true,
   xl: true, // genişletilmiş kütüphane (~1 milyon molekül)
@@ -426,6 +443,8 @@ function writeStoreBackup(snap) {
   if (!Object.keys(clean).length) return; // boş depo dolu yedeğin üzerine yazılmaz
   try { safety.writeJsonSafeSync(STORE_BACKUP_FILE(), clean); } catch (err) { log.warn('Arayüz deposu yedeklenemedi:', err && err.message); }
 }
+// Açık molekül sekmeleri ve tablo sayfaları: userData/sekmeler, userData/tablolar (electron/docstore.js)
+docstore.register({ ipcMain, app, log, allowed: (e) => !!win && !win.isDestroyed() && e.sender === win.webContents });
 ipcMain.on('store:backup-write', (e, snap) => {
   if (!win || win.isDestroyed() || e.sender !== win.webContents) return;
   writeStoreBackup(snap);
@@ -437,6 +456,10 @@ async function secureStoreNow() {
     try {
       const snap = await Promise.race([win.webContents.executeJavaScript(STORE_SNAPSHOT_JS, false), new Promise((r) => setTimeout(() => r(null), 3000))]);
       if (snap) writeStoreBackup(snap);
+    } catch { /* yoksay */ }
+    // Açık sekmeler ve tablo sayfaları da yazılır (kurulum programı uygulamayı zorla kapatabilir)
+    try {
+      await Promise.race([win.webContents.executeJavaScript('window.M3D && M3D.flushDocs ? M3D.flushDocs() : null', false), new Promise((r) => setTimeout(r, 4000))]);
     } catch { /* yoksay */ }
   }
   flushStorage();
@@ -780,12 +803,14 @@ function createWindow() {
     }
     const r = dialog.showMessageBoxSync(win, {
       type: 'warning',
-      buttons: ['Kaydet', 'Kaydetme', 'İptal'],
+      buttons: en ? ['Save', 'Close without saving', 'Cancel'] : ['Kaydet', 'Kaydetmeden kapat', 'İptal'],
       defaultId: 0,
       cancelId: 2,
-      title: 'Kaydedilmemiş değişiklikler',
-      message: 'Projede kaydedilmemiş değişiklikler var.',
-      detail: 'Kapatmadan önce kaydetmek ister misiniz? Kaydetmezseniz ölçümler, notlar ve sahnedeki yapılar kaybolur.',
+      title: en ? 'Unsaved changes' : 'Kaydedilmemiş değişiklikler',
+      message: en ? 'There are changes not saved to a project.' : 'Projeye kaydedilmemiş değişiklikler var.',
+      detail: settings.restoreTabs === false
+        ? (en ? 'Do you want to save before closing? Open tabs with unsaved changes are kept and come back the next time you start MolView.' : 'Kapatmadan önce kaydetmek ister misiniz? Kaydedilmemiş değişikliği olan sekmeler saklanır ve MolView’i yeniden açtığınızda geri gelir.')
+        : (en ? 'Do you want to save before closing? Open tabs are kept as they are and come back the next time you start MolView.' : 'Kapatmadan önce kaydetmek ister misiniz? Açık sekmeler olduğu gibi saklanır ve MolView’i yeniden açtığınızda geri gelir.'),
     });
     if (r === 1) { // kaydetmeden kapat
       if (stopJobs) qmJobs.shutdown({ waitMs: 3000 });

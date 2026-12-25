@@ -277,6 +277,7 @@ module.exports = {
   isInside,
   siblingDir,
   rescueFromInstallDir,
+  writeAtomicSync,
   writeJsonSafeSync,
   readJsonSafeSync,
   cleanStore,

@@ -56,6 +56,15 @@ contextBridge.exposeInMainWorld('desktop', {
   writeFile: (filePath, text) => ipcRenderer.invoke('file:write', { filePath, text }),
   exportPDF: (html, defaultName, footer, opts = {}) => ipcRenderer.invoke('pdf:export', { html, defaultName, footer, page: opts.page, wsId: opts.wsId, direct: !!opts.direct }),
   paste: (kind) => ipcRenderer.invoke('edit:paste', kind),
+  // Açık sekmeler ('tabs') ve tablo sayfaları ('tables'): belge başına dosya (electron/docstore.js)
+  docs: (kind) => ({
+    index: () => ipcRenderer.invoke('docs:index', kind),
+    setIndex: (d) => ipcRenderer.invoke('docs:set-index', kind, d),
+    read: (id) => ipcRenderer.invoke('docs:read', kind, id),
+    write: (id, text) => ipcRenderer.invoke('docs:write', kind, id, text),
+    remove: (id) => ipcRenderer.invoke('docs:remove', kind, id),
+    flushSync: (list, idx) => { try { return ipcRenderer.sendSync('docs:flush', kind, list, idx); } catch { return false; } },
+  }),
   setDirty: (value) => ipcRenderer.invoke('app:set-dirty', !!value),
   getSettings: () => ipcRenderer.invoke('settings:get'),
   setSettings: (patch) => ipcRenderer.invoke('settings:set', patch),

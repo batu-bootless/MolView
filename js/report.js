@@ -220,7 +220,8 @@
   const MARGINS = { narrow: 12.7, normal: 18, wide: 25.4 }; // mm (PDF ve ekranda), Word: 720 / 1134 / 1440 twip
   const MAX_VERSIONS = 15;
   const MAX_VERSION_CHARS = 6 * 1024 * 1024;
-  const userName = () => (M3D.project && M3D.project.userName ? M3D.project.userName() : '') || '';
+  const PRJ = () => M3D.reportProject || M3D.project; // raporun bağlı olduğu sekmenin projesi (js/app.js)
+  const userName = () => (PRJ() && PRJ().userName ? PRJ().userName() : '') || '';
 
   function newReport(f = {}) {
     const now = new Date().toISOString();
@@ -286,7 +287,7 @@
   const editing = () => !!(cur && pane && pane.dataset.mode === 'edit');
   const plainText = () => (editor ? editor.innerText.replace(/ /g, ' ').trim() : '');
   const editorHasContent = () => !!editor && (plainText().length > 0 || !!editor.querySelector('img, table, hr'));
-  const projectState = () => (M3D.project && M3D.project.state) || {};
+  const projectState = () => (PRJ() && PRJ().state) || {};
   const linked = () => { const s = projectState(); return !!(s.id || s.path); };
   const inWorkspace = () => !!projectState().id;
 
@@ -299,7 +300,7 @@
     lastChangeAt = Date.now();
     clearTimeout(dirtyTimer);
     dirtyTimer = setTimeout(() => {
-      if (M3D.project && M3D.project.markDirty) M3D.project.markDirty();
+      if (PRJ() && PRJ().markDirty) PRJ().markDirty();
       syncStatus();
     }, 120);
     if (sideMode === 'nav' || sideMode === 'stats') {
@@ -307,7 +308,7 @@
       sideTimer = setTimeout(() => renderSide(), 400);
     }
   }
-  const touched = () => { if (M3D.project && M3D.project.markDirty) M3D.project.markDirty(); syncStatus(); };
+  const touched = () => { if (PRJ() && PRJ().markDirty) PRJ().markDirty(); syncStatus(); };
 
   /* ---------- Seçim (caret) yönetimi ---------- */
   function rememberRange() {
@@ -767,7 +768,7 @@
   /* ---------- Ekleme blokları ---------- */
   const cell = (v) => (v == null || v === '' ? '<br>' : v);
   async function ctxOf() {
-    const ctx = M3D.project && M3D.project.reportContext ? await M3D.project.reportContext() : { company: {}, meta: {}, props: [] };
+    const ctx = PRJ() && PRJ().reportContext ? await PRJ().reportContext() : { company: {}, meta: {}, props: [] };
     ctx.rev = cur ? cur.rev || '00' : '00';
     return ctx;
   }
@@ -791,8 +792,8 @@
       ctx.__fig = (async () => {
         let shot = '';
         let f2 = '';
-        try { shot = (await M3D.project.reportShot()) || ''; } catch { shot = ''; }
-        try { f2 = (await M3D.project.reportFormula()) || ''; } catch { f2 = ''; }
+        try { shot = (await PRJ().reportShot()) || ''; } catch { shot = ''; }
+        try { f2 = (await PRJ().reportFormula()) || ''; } catch { f2 = ''; }
         return { shot, f2 };
       })();
     }
@@ -822,7 +823,7 @@
     const s = ctx.safety;
     if (!s) return `<p class="rp-muted">${T('Bu madde için kayıtlı sınıflandırma bilgisi bulunamadı; değerlendirmeyi güvenlik bilgi formuna göre yapın.', 'No recorded classification was found for this substance; base the assessment on the safety data sheet.')}</p>`;
     let pics = [];
-    try { pics = M3D.project.ghsImages ? await M3D.project.ghsImages(s.pics || []) : []; } catch { pics = []; }
+    try { pics = PRJ().ghsImages ? await PRJ().ghsImages(s.pics || []) : []; } catch { pics = []; }
     const rows = [];
     if (s.signal) rows.push([T('Uyarı kelimesi', 'Signal word'), `<b>${esc(s.signal)}</b>`]);
     if (s.h.length) rows.push([T('Zararlılık ifadeleri', 'Hazard statements'), s.h.map(([c, t]) => `<b>${esc(c)}</b> ${esc(t)}`).join('<br>')]);
@@ -1070,7 +1071,7 @@
     const token = ++galleryToken;
     galleryCache = {};
     const st = projectState();
-    const pname = (st.name || (M3D.project && M3D.project.defaultName ? M3D.project.defaultName() : '') || '').replace(/\.molview$/i, '');
+    const pname = (st.name || (PRJ() && PRJ().defaultName ? PRJ().defaultName() : '') || '').replace(/\.molview$/i, '');
     $('#rp-g-proj').textContent = [st.docNo, pname].filter(Boolean).join(' · ');
     $('#rp-g-count').textContent = reports.length ? `${reports.length} ${T('rapor', reports.length === 1 ? 'report' : 'reports')}` : '';
     const mine = $('#rp-g-mine');
@@ -1286,7 +1287,7 @@
     syncSaveState();
     let res = false;
     try {
-      res = M3D.project && M3D.project.saveForReport ? await M3D.project.saveForReport({ quiet }) : false;
+      res = PRJ() && PRJ().saveForReport ? await PRJ().saveForReport({ quiet }) : false;
       if (res === true) lastSavedAt = new Date();
       // Proje bilgi formu ana penceredir: öne gelir, kapanınca rapor penceresine dönülür
       if (res === 'dialog' && own() && own().isShown()) {

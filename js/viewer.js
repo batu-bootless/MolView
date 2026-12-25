@@ -39,6 +39,9 @@
     fog: 0, // 0–100: arkadaki atomların zemine karışması
     clip: 0, // 0–100: önden kesilen derinlik (%)
     bg: '#ffffff',
+    fx: 'none', // görünüm kipi: soft (yumuşak gölge), outline (ana çizgi), both
+    ortho: false,
+    stereo: 'none', // side, cross, anaglyph
   };
 
   const RAINBOW = ['#3a5bff', '#00b8ff', '#22cf74', '#ffd31a', '#ff3b30'];
@@ -226,6 +229,9 @@
       this.slab0 = null;
       this.axisShapes = [];
       this.applyBackdrop();
+      this.fx = M3D.ViewFx ? M3D.ViewFx.attach(this) : null;
+      this.views = []; // kayıtlı görünümler: { id, name, view, state, thumb }
+      this.extras = new Map(); // çözümleme şekilleri: ad → { shapes, labels }
       this.model = null;
       this.info = null;
       this.fn = {};
@@ -263,6 +269,7 @@
       this.axisShapes = [];
       this.overlays = [];
       this.tags = null;
+      this.extras.clear();
 
       this.model = v.addModel(entry.data, entry.format, { keepH: true });
       const atoms = (this.atoms = this.model.selectedAtoms({}));
@@ -276,7 +283,7 @@
       const I = (this.info = analyze(atoms));
       this.buildColorFns();
 
-      if (!(entry.meta && entry.meta.builder)) this.state.clip = 0; // yeni yapı kesilmiş açılmasın
+      if (!(entry.meta && entry.meta.builder)) { this.state.clip = 0; this.views = []; } // yeni yapı kesilmiş açılmasın
       const big = I.atomCount > 60000;
       Object.assign(
         this.state,
@@ -302,6 +309,31 @@
       v.render();
       this.emitMeasure();
       return I;
+    }
+
+    /** Sahneyi boşaltır (yeni sekme): zemin ve genel ayarlar kalır. */
+    clear() {
+      const v = this.v;
+      v.removeAllModels();
+      v.removeAllSurfaces();
+      v.removeAllShapes();
+      v.removeAllLabels();
+      this.surf = { id: null, key: null, token: this.surf.token + 1 };
+      this.pocketKeys = null;
+      this.measure = { mode: null, picks: [], pickShapes: [], items: [], seq: 0 };
+      this.highlight = null;
+      this.hlShapes = [];
+      this.ixShapes = [];
+      this.axisShapes = [];
+      this.overlays = [];
+      this.tags = null;
+      this.extras.clear();
+      this.model = null;
+      this.info = null;
+      this.atoms = [];
+      this.views = [];
+      v.render();
+      this.emitMeasure();
     }
 
     /* ----- Anorganik: kopuk iyon/ligand bileşenlerini merkez yapının çevresine topla -----
@@ -427,6 +459,7 @@
       Object.assign(this.state, patch);
       const changed = (k) => k in patch && patch[k] !== prev[k];
       if (changed('bg') && !this.model) this.applyBackdrop();
+      if (this.fx) this.fx.apply(this.state, changed);
       if (!this.model) return;
 
       if (changed('bg')) {
@@ -450,6 +483,23 @@
     /** Atom/bağ etiketleri: [{i, j?, text}] (null: kaldır) */
     setTags(tags) {
       this.tags = tags && tags.length ? tags : null;
+      this.applyLabels();
+    }
+
+    /**
+     * Çözümleme araçlarının sahneye eklediği şekiller (simetri öğeleri, sterik küre, düzlem, çokyüzlü…).
+     * spec: { draw(v, keep), labels: [{ text, at, color }] }; null: kaldır. Yeni yapı açılınca hepsi silinir.
+     */
+    setExtra(name, spec) {
+      const old = this.extras.get(name);
+      if (!old && !spec) return;
+      if (old) for (const sh of old.shapes) this.v.removeShape(sh);
+      this.extras.delete(name);
+      if (spec && this.model) {
+        const shapes = [];
+        spec.draw(this.v, (sh) => { if (sh) shapes.push(sh); });
+        this.extras.set(name, { shapes, labels: spec.labels || [] });
+      }
       this.applyLabels();
     }
 
@@ -576,7 +626,15 @@
     /** Verilen atomlara (dizin) yakın çevreleriyle birlikte yaklaşır. */
     zoomToAtoms(idx) {
       if (!this.model || !idx.length) return;
-      this.v.zoomTo({ model: this.model, within: { distance: 2.5, sel: { model: this.model, index: idx } } }, 500);
+      const P = idx.map((i) => this.atoms[i]).filter(Boolean);
+      if (!P.length) return;
+      // Atomlar ve bağ komşuları kadrajda kalacak uzaklık (kitaplığın zoomTo'su 5 Å'dan yakına inmez)
+      const c = ['x', 'y', 'z'].map((k) => (Math.min(...P.map((a) => a[k])) + Math.max(...P.map((a) => a[k]))) / 2);
+      const r = Math.max(...P.map((a) => Math.hypot(a.x - c[0], a.y - c[1], a.z - c[2]))) + 2.2;
+      const { clientWidth: W, clientHeight: H } = this.el;
+      const half = Math.tan((Math.PI / 360) * (this.v.camera.fov || 20)) * Math.min(1, W / Math.max(1, H));
+      const w = this.v.getView();
+      this.fx.go([-c[0], -c[1], -c[2], 150 - r / half, ...w.slice(4, 8)], 500);
     }
 
     drawHighlight() {
@@ -880,6 +938,8 @@
 
       if (this.axisShapes.length) for (const x of this.axisEnds) v.addLabel(x.name, { ...base, fontSize: 13, backgroundColor: x.color, backgroundOpacity: 0.9, position: x.at }, undefined, true);
 
+      for (const ex of this.extras.values()) for (const l of ex.labels) v.addLabel(l.text, { ...base, fontSize: 13, backgroundColor: l.color || '#334155', backgroundOpacity: 0.88, position: l.at }, undefined, true);
+
       for (const m of this.measure.items) {
         v.addLabel(m.text, {
           fontSize: 13,
@@ -1145,6 +1205,7 @@
     capture({ scale = 1, transparent = false, paper = false, copy = false } = {}) {
       const v = this.v;
       const canvas = v.getCanvas();
+      const seen = () => (this.fx && this.fx.stereo.canvas) || canvas; // stereo açıkken birleşik görüntü
       const cur = (v.renderer && v.renderer.devicePixelRatio) || window.devicePixelRatio || 1;
       const k = Math.max(1, Math.min(scale, 8192 / Math.max(canvas.width, canvas.height, 1)));
       // Chromium'da devicePixelRatio pencerenin kendi (yeniden tanımlanabilir) özelliğidir: özgün tanım saklanır
@@ -1163,10 +1224,10 @@
           const c = document.createElement('canvas');
           c.width = canvas.width;
           c.height = canvas.height;
-          c.getContext('2d').drawImage(canvas, 0, 0);
+          c.getContext('2d').drawImage(seen(), 0, 0);
           return { canvas: c, width: c.width, height: c.height };
         }
-        return { url: v.pngURI(), width: canvas.width, height: canvas.height };
+        return { url: seen() === canvas ? v.pngURI() : seen().toDataURL('image/png'), width: canvas.width, height: canvas.height };
       } finally {
         if (white) { this.state.bg = bg; if (this.state.color === 'ss') this.applyStyle(); }
         if (transparent || white) this.applyBackdrop();

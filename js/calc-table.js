@@ -137,13 +137,20 @@
   }
 
   const inUnit = (v, unit) => (v == null ? null : U().fromEh(v, unit));
+  /** Hücrenin yuvarlanmış ham değeri (sayı ya da metin); boşsa ''. */
+  function cellRaw(r, c, unit) {
+    const v = r[c.key];
+    if (v == null) return '';
+    if (c.kind === 'rel') return +inUnit(v, unit).toFixed(6);
+    if (c.kind === 'eh') return +v.toFixed(8);
+    return c.kind === 'num' || c.kind === 'time' ? +v.toFixed(4) : v;
+  }
   /** Hesap tablosu programları için: nokta ondalık, birimler başlıkta. */
   function toCSV(rows, unit = 'kcal/mol') {
     const q = (v) => { const t = v == null ? '' : String(v); return /[",\n;]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t; };
-    const val = (r, c) => { const v = r[c.key]; if (v == null) return ''; if (c.kind === 'rel') return +inUnit(v, unit).toFixed(6); if (c.kind === 'eh') return +v.toFixed(8); if (c.kind === 'num' || c.kind === 'time') return +v.toFixed(4); return v; };
     const suffix = `_${unit.replace(/[^A-Za-z]+/g, '_')}`;
     const cols = [...COLUMNS, { key: 'T', kind: 'num', csv: 'T_K' }, { key: 'id', kind: 'text', csv: 'kimlik' }];
-    return `${[cols.map((c) => c.csv + (c.kind === 'rel' ? suffix : '')), ...rows.map((r) => cols.map((c) => q(val(r, c))))].map((l) => l.join(',')).join('\n')}\n`;
+    return `${[cols.map((c) => c.csv + (c.kind === 'rel' ? suffix : '')), ...rows.map((r) => cols.map((c) => q(cellRaw(r, c, unit))))].map((l) => l.join(',')).join('\n')}\n`;
   }
   function cellText(r, c, unit) {
     const v = r[c.key];
@@ -175,9 +182,12 @@
     const wrap = h('div', { class: 'calc-jt-wrap', tabindex: '0', 'aria-label': 'Hesap sonuçları' });
     const visible = () => sortRows(filterRows(relative([...all.values()]), st.text), st.key, st.dir);
 
+    /** En az bir hesapta değeri olan sütunlar. */
+    const shown = () => COLUMNS.filter((c) => ['title', 'E', 'dE'].includes(c.key) || [...all.values()].some((r) => r[c.key] != null && r[c.key] !== '' && !(c.key === 'charge' && r.charge === 0) && !(c.key === 'mult' && r.mult === 1)));
+
     function paint() {
       const rows = visible();
-      const used = COLUMNS.filter((c) => ['title', 'E', 'dE'].includes(c.key) || [...all.values()].some((r) => r[c.key] != null && r[c.key] !== '' && !(c.key === 'charge' && r.charge === 0) && !(c.key === 'mult' && r.mult === 1)));
+      const used = shown();
       const top = wrap.scrollTop;
       const left = wrap.scrollLeft;
       const act = wrap.ownerDocument.activeElement; // pencere hesap ekranıyla birlikte başka belgede olabilir
@@ -206,6 +216,10 @@
       wrap,
       h('div', { class: 'calc-export' },
         h('button', { type: 'button', class: 'btn ghost small', text: 'CSV kaydet', onclick: () => env.save(toCSV(visible(), st.unit), 'sonuc-tablosu.csv', 'text') }),
+        env.toTable ? h('button', { type: 'button', class: 'btn ghost small', id: 'calc-jt-save', text: 'Tabloya kaydet', title: 'Görünen satırları Tablo ekranında bir sayfaya yazar', onclick: () => {
+          const cols = shown();
+          env.toTable({ title: T('Sonuç tablosu', 'Results table'), head: cols.map((c) => headText(c, st.unit)), rows: visible().map((r) => cols.map((c) => cellRaw(r, c, st.unit))) });
+        } }) : null,
         h('button', { type: 'button', class: 'btn ghost small', text: 'Tabloyu kopyala', onclick: async () => { try { await env.clipboard(toTSV(visible(), st.unit)); env.toast(T('Tablo panoya kopyalandı.', 'Table copied to the clipboard.')); } catch { env.toast(T('Kopyalanamadı.', 'Could not copy.'), 'error'); } } })),
       h('p', { class: 'calc-note muted', text: 'ΔE ve ΔG yalnız aynı formül, yük, yöntem ve çözücüyle yapılmış hesaplar arasında verilir; kümenin en düşüğü 0 alınır. Başlığa tıklamak sıralar, hesap adına tıklamak sonucu açar.' }));
     m.dlg.addEventListener('close', () => { st.closed = true; });

@@ -47,16 +47,19 @@ describe('Çalışma tezgâhı', () => {
     for (const [w, h] of [[1000, 640], [1440, 900]]) {
       await ctx.app.evaluate(({ BrowserWindow }, s) => BrowserWindow.getAllWindows()[0].setContentSize(s[0], s[1]), [w, h]);
       await win.waitForFunction((k) => Math.abs(innerWidth - k) < 40, w, { timeout: 5000 });
+      await win.waitForFunction(() => { const s = document.querySelector('#toolstrip'); return s.scrollWidth <= s.clientWidth + 1; }, null, { timeout: 5000 });
       const g = await win.evaluate(() => {
         const r = (s) => document.querySelector(s).getBoundingClientRect();
         const strip = r('#toolstrip');
         return {
-          over: document.documentElement.scrollWidth - innerWidth, calcRight: r('#ts-calc').right, w: innerWidth,
-          last: r('#ts-measure').right, results: r('#ts-results').left, stage: r('#stage').top - strip.bottom, bar: r('#statusbar').bottom - innerHeight, stageBar: r('#statusbar').top - r('#stage').bottom,
+          over: document.documentElement.scrollWidth - innerWidth, w: innerWidth, strip: document.querySelector('#toolstrip').scrollWidth - document.querySelector('#toolstrip').clientWidth,
+          hidden: document.querySelectorAll('#toolstrip .ts-btn[hidden]').length, more: document.querySelector('#ts-more').offsetParent ? r('#ts-more').right : 0,
+          last: r('#ts-measure').right, stage: r('#stage').top - strip.bottom, bar: r('#statusbar').bottom - innerHeight, stageBar: r('#statusbar').top - r('#stage').bottom,
         };
       });
       assert.ok(g.over <= 0, `yatay taşma: ${JSON.stringify(g)}`);
-      assert.ok(g.calcRight <= g.w + 1 && g.last <= g.results + 1, JSON.stringify(g));
+      assert.ok(g.strip <= 1 && g.last > 0 && g.last <= g.w, JSON.stringify(g));
+      assert.equal(g.hidden > 0, g.more > 0, 'sığmayan düğme varsa » görünür'); assert.ok(g.more <= g.w, JSON.stringify(g));
       assert.ok(g.stage >= 0 && g.bar <= 1 && g.stageBar >= 0, JSON.stringify(g));
     }
   });
@@ -168,6 +171,8 @@ describe('Çalışma tezgâhı', () => {
     await win.evaluate(async () => { await window.desktop.setSettings({ language: 'en' }); location.reload(); });
     await win.waitForFunction(() => M3D.I18N && M3D.I18N.lang === 'en' && M3D.viewer && M3D.viewer.model && document.querySelectorAll('#statusbar .sb-item').length >= 4, null, { timeout: 30000 });
     await idle(win);
+    await search(win, 'caffeine'); // sekmeler yeniden yüklemede geri gelir; açık olan sekmeye geçilir
+    await win.waitForFunction(() => M3D.viewer.atoms.length === 24);
     assert.match(await win.textContent('#statusbar'), /24 atoms.*102 electrons.*neutral, singlet/);
     await win.click('#ts-group');
     const tr = await win.evaluate(() => {
@@ -175,7 +180,8 @@ describe('Çalışma tezgâhı', () => {
       return [...new Set(t.filter((x) => x && /[çğışÇĞİŞ]|ü(?!ller)/.test(x)))];
     });
     assert.deepEqual(tr, []);
-    assert.equal(await win.textContent('#ts-results .ts-text'), 'Results');
+    await win.keyboard.press('Escape');
+    assert.equal(await win.locator('#ts-results, #ts-calc').count(), 0);
   });
 
   it('konsol hatası yok', () => assert.deepEqual(ctx.errors, []));

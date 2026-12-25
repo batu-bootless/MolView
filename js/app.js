@@ -108,6 +108,7 @@
       viewer,
       getCurrent: () => current,
       apply: (entry) => show(entry, null),
+      fresh: (fn) => openFresh(fn),
       toast: (m, k) => toast(m, k),
       save: saveDrawing,
     });
@@ -183,6 +184,8 @@
   /* ---------- Yükleme ---------- */
   let current = null;
   let loadCtrl = null;
+  let docs = null; // molekül sekmeleri (js/docs.js); kurulum "Molekül sekmeleri" bölümünde
+  let applying = 0; // bir sekmenin belgesi sahneye kurulurken değişiklik sayılmaz
 
   async function loadQuery(query, mode, label) {
     const q = String(query || '').trim();
@@ -197,13 +200,24 @@
     clearTimeout(suggTimer);
     if (suggCtrl) suggCtrl.abort();
     hideSuggestions();
-    setBusy(true, 'Aranıyor…');
+    const from = docs && docs.get(docs.active) && docs.get(docs.active).blank ? docs.active : null; // arama boş sekmeden başladı
     try {
+      if (await openedTab(q)) { applyPendingHighlight(); return; }
+      setBusy(true, 'Aranıyor…');
       const entry = await Sources.resolve(q, mode || els.mode.value, { signal: ctrl.signal, label });
       if (ctrl.signal.aborted) return;
+      if (await openedTab(null, entry)) {
+        if (current) current.key = q; // aynı molekül başka sorguyla açılmış olabilir
+        addRecent(label || entry.meta.label || entry.meta.title || q, q);
+        markActiveLibraryItem();
+        applyPendingHighlight();
+        return;
+      }
+      if (from && docs.active !== from && docs.get(from) && docs.get(from).blank) await docs.activate(from);
       setBusy(true, 'Yapı oluşturuluyor…');
       await new Promise((r) => requestAnimationFrame(() => r()));
-      show(entry, q, label);
+      if (sameAsActive(q, entry)) show(entry, q, label);
+      else openFresh(() => show(entry, q, label));
     } catch (e) {
       if (Sources.isAbort(e)) return;
       if (!(e instanceof Sources.LookupError)) console.error(e); // beklenen durumlar (bulunamadı, çevrimdışı) yalnızca bildirimde
@@ -222,7 +236,9 @@
       setBusy(true, '2B çizimden 3B yapı hesaplanıyor…');
       entry = await Sources.ensure3D(entry);
     }
-    show(entry, null);
+    if (await openedTab(null, entry)) return;
+    if (sameAsActive(null, entry)) show(entry, null);
+    else openFresh(() => show(entry, null));
     if (M3D.Activity && current && current.entry === entry) {
       const m = entry.meta || {};
       M3D.Activity.log({ type: 'molecule', action: 'file', title: String(m.label || m.title || m.fileName || 'Yapı').slice(0, 160) });
@@ -246,7 +262,11 @@
 
   async function showText(name, text, filePath = null) {
     try {
-      if (isProjectFile(name)) return openProject(text, filePath, name);
+      if (isProjectFile(name)) {
+        const open = docs && filePath ? docs.find((r) => r.path === filePath) : null;
+        if (open) { await docs.activate(open); return true; } // proje zaten açık: kaydedilmemiş değişiklikler korunur
+        return openProject(text, filePath, name);
+      }
       // Kuantum hesap dosyaları (çıktı, ara dosya, orbital, hacim verisi, girdi) Hesap ekranına alınır
       const qk = M3D.QmImport && M3D.calcCtl && /\.(log|out|fchk|fch|molden|wfn|cube|cub|gjf|com|gjc)$/i.test(String(name || '')) ? M3D.QmImport.detect(name, text) : null;
       if (qk && qk.kind !== 'xyz') {
@@ -334,9 +354,10 @@
       info = viewer.load(entry);
     } catch (e) {
       toast(`Yapı okunamadı: ${e.message}`, 'error');
-      return;
+      return false;
     }
     current = { entry, info, key: query || null };
+    els.stage.classList.remove('is-empty');
     els.tip.hidden = true;
     renderInfo();
     renderComposition();
@@ -362,6 +383,8 @@
     if (M3D.Workbench) M3D.Workbench.update(current);
     if (project.path || project.id) markDirty(); // bağlı projede yeni yapı yüklemek değişikliktir
     else syncTitle();
+    if (docs && !applying) docs.touch();
+    return true;
   }
 
   /* ---------- Bilgi paneli ---------- */
@@ -882,7 +905,37 @@
       ${p.HBondDonorCount === undefined ? lipinski({ MolecularWeight: d.mw, XLogP: d.logP, HBondDonorCount: d.hbd, HBondAcceptorCount: d.hba }) : ''}
       ${!p.SMILES && d.smiles ? `<div class="block"><div class="block-label">SMILES <button type="button" class="link-btn" data-copy="${esc(d.smiles)}">Kopyala</button></div><code class="smiles">${esc(d.smiles)}</code></div>` : ''}
       ${!p.InChIKey && d.inchikey ? `<div class="block"><div class="block-label">InChIKey</div><code class="smiles">${esc(d.inchikey)}</code></div>` : ''}
+      <div class="info-actions"><button type="button" class="btn ghost small" data-to-table title="Bu molekülün hesaplanan değerlerini Tablo ekranındaki “Kaydedilen veriler” sayfasına satır olarak ekler">Tabloya kaydet</button></div>
       <p class="note">Bu bilgisayarda hesaplandı; veritabanı değerlerinden (XLogP3 vb.) yöntem farkı kadar ayrılabilir.</p>`;
+  }
+
+  /** Bilgi panelindeki hesaplanan değerler (özellikler ve varsa hızlı kuantum sonucu) → tablo satırı. */
+  function infoValues() {
+    const { entry, info, descriptors: d, qm } = current;
+    const p = entry.meta.props || {};
+    const f = p.MolecularFormula || (info.hasH ? C.hillFormula(info.elements) : (d && d.formula) || '');
+    const v = [['Formül', f]];
+    if (d) {
+      v.push(['Mol kütlesi (g/mol)', d.mw], ['Tam kütle (Da)', d.exactMass], ['logP (Crippen)', d.logP], ['Molar refraktivite', d.mr], ['TPSA (Å²)', d.tpsa], ['H-bağı verici', d.hbd], ['H-bağı alıcı', d.hba],
+        ['Dönebilen bağ', d.rotatable], ['Ağır atom', d.heavyAtoms], ['Halka', d.rings], ['Aromatik halka', d.aromaticRings], ['Fsp³', d.fsp3], ['Stereomerkez', d.stereocenters]);
+    }
+    if (qm) {
+      v.push(['Yöntem', 'GFN2'], ['Toplam enerji (Eₕ)', qm.energy], ['HOMO (eV)', qm.homo], ['LUMO (eV)', qm.lumo], ['HOMO–LUMO aralığı (eV)', qm.gap], ['Dipol momenti (D)', qm.dipole]);
+    }
+    return v.map(([k, x]) => [k, typeof x === 'number' ? +x.toPrecision(10) : x]);
+  }
+  async function saveInfoToTable() {
+    if (!current) return;
+    const { entry, key, descriptors: d } = current;
+    const p = entry.meta.props || {};
+    const smiles = p.SMILES || (d && d.smiles) || '';
+    try {
+      const r = await tableCtl.saveRow({
+        key: `mol:${identOf(entry) || smiles || key || entry.meta.title}`, name: entry.meta.label || entry.meta.title || 'Molekül', smiles,
+        input: smiles || (entry.format === 'sdf' ? entry.data : ''), cid: hasPubCid(entry.meta.cid) ? entry.meta.cid : null, values: infoValues(),
+      });
+      toast(r.updated ? `Tablo ekranındaki “${r.sheet}” sayfası güncellendi.` : `Tablo ekranındaki “${r.sheet}” sayfasına kaydedildi.`);
+    } catch (e) { toast(`Tabloya kaydedilemedi: ${(e && e.message) || e}`, 'error'); }
   }
 
   els.info.addEventListener('click', async (e) => {
@@ -898,6 +951,10 @@
         return;
       }
       StructSearch.run('sub', input, { label: current.entry.meta.label || current.entry.meta.title });
+      return;
+    }
+    if (e.target.closest('[data-to-table]')) {
+      saveInfoToTable();
       return;
     }
     if (e.target.closest('[data-edit]')) {
@@ -951,6 +1008,8 @@
   async function runQM(btn) {
     if (!current || !viewer.atoms || !viewer.atoms.length) return;
     const atoms = viewer.atoms.map((a) => ({ elem: a.elem, x: a.x, y: a.y, z: a.z }));
+    const { entry } = current;
+    const tabId = docs && docs.active;
     const box = $('#qm-result');
     if (atoms.length > M3D.QM.maxAtoms()) {
       toast(`Bu özellik en çok ${M3D.QM.maxAtoms()} atomluk yapılar içindir (${atoms.length} atom).`, 'error');
@@ -966,8 +1025,14 @@
     try {
       const r = await M3D.QM.optimize(atoms, current.entry.meta);
       if (!r || !r.ok) throw new Error((r && r.error) || 'Hesap tamamlanamadı.');
-      if (r.atoms || r.charges) viewer.applyQMResult(r.atoms || null, r.charges || null);
-      renderQMResult(box, r);
+      if (current && current.entry === entry) {
+        applyQM(r);
+        if (docs) docs.touch();
+      } else if (docs && docs.get(tabId)) {
+        // Hesap sürerken başka sekmeye geçildi: sonuç kendi sekmesine yazılır, o sekme açılınca görünür
+        await docs.edit(tabId, (d) => { if (d.mem && d.mem.entry === entry) d.qm = r; });
+        toast('Hızlı kuantum hesabı bitti; sonuç kendi sekmesinde.');
+      }
       return r;
     } catch (err) {
       if (box) box.innerHTML = `<p class="note error">${esc(String((err && err.message) || err))}</p>`;
@@ -978,8 +1043,16 @@
     }
   }
 
+  /** Hızlı kuantum sonucu: iyileştirilen konumlar ve yükler sahneye, değerler bilgi kartına. */
+  function applyQM(r) {
+    current.qm = r;
+    if (r.atoms || r.charges) viewer.applyQMResult(r.atoms || null, r.charges || null);
+    renderQMResult($('#qm-result'), r);
+  }
+
   function renderQMResult(box, r) {
     if (!box) return;
+    box.hidden = false;
     const fmt = (v, d) => (Number.isFinite(v) ? v.toFixed(d) : '—');
     const rows = [
       ['Toplam enerji', fmt(r.energy, 6), 'Eₕ'],
@@ -993,6 +1066,7 @@
     box.innerHTML = `
       <div class="qm-head">Kuantum hesap <span class="muted">(yarı-ampirik, GFN2)</span></div>
       <table class="qm-table">${rows}</table>
+      <div class="info-actions"><button type="button" class="btn ghost small" data-to-table title="Bu molekülün hesaplanan değerlerini Tablo ekranındaki “Kaydedilen veriler” sayfasına satır olarak ekler">Tabloya kaydet</button></div>
       ${r.charges ? `<label class="qm-toggle"><input type="checkbox" id="qm-charge-color"> Kısmi yüke göre renklendir</label>` : ''}
       <p class="note">3B geometri iyileştirildi. Sonuçlar tahminidir; kritik çalışmalarda üst düzey yöntemlerle doğrulayın.${Number.isFinite(r.elapsedMs) ? ` (${(r.elapsedMs / 1000).toFixed(1)} sn)` : ''}</p>`;
     const cb = $('#qm-charge-color');
@@ -1012,7 +1086,7 @@
     }
     try {
       const entry = await M3D.COD.crystal(current.info, current.entry.meta || {});
-      show(entry, null); // CIF yüklenir; bilgi kartı deneysel kristal bilgisini gösterir
+      if (!(await openedTab(null, entry))) openFresh(() => show(entry, null)); // CIF yüklenir; bilgi kartı deneysel kristal bilgisini gösterir
       toast('Deneysel kristal yapısı yüklendi.');
       return { ok: true };
     } catch (err) {
@@ -1085,10 +1159,15 @@
     labelSel.value = s.labels;
     $$('[data-bg]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.bg === s.bg)));
     $('#btn-spin').setAttribute('aria-pressed', String(s.spin));
+    if (M3D.Workbench) M3D.Workbench.sync();
+    $('#view-fx').value = s.fx;
+    $('#opt-ortho').checked = s.ortho;
+    $('#view-stereo').value = s.stereo;
   }
 
   function update(patch) {
     if (project.path || project.id) markDirty(); // dosyaya ya da çalışma alanına bağlıysa değişiklik izlenir
+    else if (docs && !applying) docs.touch();
     viewer.set(patch);
     syncControls();
     renderLegend();
@@ -1104,6 +1183,9 @@
   $('#surface-opacity').addEventListener('change', (e) => update({ surfaceOpacity: Number(e.target.value) / 100 }));
   $('#opt-h').addEventListener('change', (e) => update({ showH: e.target.checked }));
   $('#opt-axes').addEventListener('change', (e) => update({ axes: e.target.checked }));
+  $('#view-fx').addEventListener('change', (e) => update({ fx: e.target.value }));
+  $('#opt-ortho').addEventListener('change', (e) => update({ ortho: e.target.checked }));
+  $('#view-stereo').addEventListener('change', (e) => update({ stereo: e.target.value }));
   $('#opt-fog').addEventListener('input', (e) => update({ fog: Number(e.target.value) }));
   $('#opt-clip').addEventListener('input', (e) => update({ clip: Number(e.target.value) }));
   $('#opt-water').addEventListener('change', (e) => update({ showWater: e.target.checked }));
@@ -1297,6 +1379,7 @@
 
   let lastWorkView = '3d'; // Rapor/Protokol düğmesine yeniden basılınca dönülecek görünüm
   function setView(v, { embed = false } = {}) {
+    if (v === 'report') rebindReport(); // rapor ekranı istenen sekmenin raporlarını gösterir
     const pw = v === 'calc' ? calcWindow : v === 'report' ? reportWindow : null;
     if (pw && !embed && pw.wanted()) return openPaneWindow(pw);
     if ((v === '2d' || v === 'split') && current && current.info.isMacro) {
@@ -1453,7 +1536,33 @@
     return c.toDataURL('image/png');
   }
 
-  $$('.view-switch [data-view]').forEach((b) => b.addEventListener('click', () => setView(b.dataset.view)));
+  $$('.view-switch [data-view]').forEach((b) => b.addEventListener('click', async () => {
+    await setView(b.dataset.view);
+    if (b.dataset.view === 'calc' && M3D.calcCtl) M3D.calcCtl.refreshMolecule(false); // hesap penceresi etkin molekülü alır
+  }));
+  /* Çalışma alanı düğmesinin oku: Rapor, Protokol, Dosya aç */
+  const docsMenu = $('#docs-menu');
+  const docsBtn = $('#open-docs');
+  function showDocsMenu(on, focus) {
+    docsMenu.hidden = !on;
+    docsBtn.setAttribute('aria-expanded', String(on));
+    if (on && focus) docsMenu.querySelector('[role="menuitem"]').focus();
+  }
+  docsBtn.addEventListener('click', (e) => showDocsMenu(docsMenu.hidden, e.detail === 0));
+  docsMenu.addEventListener('click', (e) => { if (e.target.closest('[role="menuitem"]')) showDocsMenu(false); });
+  docsMenu.addEventListener('keydown', (e) => {
+    const list = $$('[role="menuitem"]', docsMenu);
+    const i = list.indexOf(document.activeElement);
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); list[(i + (e.key === 'ArrowDown' ? 1 : list.length - 1)) % list.length].focus(); }
+    else if ((e.key === 'Enter' || e.key === ' ') && i >= 0 && list[i].tagName === 'LABEL') { e.preventDefault(); list[i].click(); }
+  });
+  document.addEventListener('pointerdown', (e) => { if (!docsMenu.hidden && !e.target.closest('#docs-split')) showDocsMenu(false); }, true);
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !docsMenu.hidden) { showDocsMenu(false); docsBtn.focus(); } });
+  // Çalışma alanı penceresinin başlığındaki aynı üç düğme
+  $$('[data-wsgo]').forEach((b) => b.addEventListener('click', () => {
+    $('#workspace-dialog').close();
+    if (b.dataset.wsgo === 'report') openReports(); else if (b.dataset.wsgo === 'open') openFileDialog(); else setView('protocol');
+  }));
   // Üst çubuktaki Rapor ve Protokol: ekranı açar; açıkken yeniden basılınca önceki çalışma görünümüne döner
   $$('.top-view[data-view]').forEach((b) => b.addEventListener('click', () => {
     const v = b.dataset.view;
@@ -2355,22 +2464,23 @@
    * ölçümler, 2B görünüm ve notlar. JSON; sürüm alanı ileride biçim değişirse diye. */
   const PROJECT_FORMAT = 'molview-project';
   const PROJECT_VERSION = 2; // 2: dossier üst verisi (meta) ve görünen ad (name) eklendi
-  const STATE_KEYS = ['rep', 'color', 'uniformColor', 'showH', 'showWater', 'ligands', 'pocket', 'surface', 'surfaceOpacity', 'labels', 'bg', 'axes', 'fog', 'clip'];
+  const STATE_KEYS = ['rep', 'color', 'uniformColor', 'showH', 'showWater', 'ligands', 'pocket', 'surface', 'surfaceOpacity', 'labels', 'bg', 'axes', 'fog', 'clip', 'fx', 'ortho', 'stereo'];
   const DEFAULT_META = { substance: '', cas: '', code: '', owner: '', status: 'taslak', tags: [], description: '' };
   const cloneMeta = (m) => ({ ...DEFAULT_META, ...(m && typeof m === 'object' ? m : {}), tags: Array.isArray(m && m.tags) ? m.tags.slice() : [] });
-  const defaultProjectName = () => {
-    const mm = current && current.entry && current.entry.meta;
-    return (mm && (mm.label || mm.title || mm.pdbId)) || 'Adsız proje';
-  };
+  const nameOfEntry = (e) => { const mm = (e && e.meta) || {}; return mm.label || mm.title || mm.pdbId || ''; };
+  const defaultProjectName = () => (current && nameOfEntry(current.entry)) || 'Adsız proje';
   const project = { path: null, name: null, id: null, docNo: null, meta: null, dirty: false };
   let projectCalcs = []; // projeye kaydedilmiş hesap özetleri (Hesap ekranı › "Projeye kaydet")
   const PROJECT_CALCS_MAX = 200;
   let measureCount = 0;
   const notesEl = $('#notes');
 
-  const worthSaving = () => !!(project.path || notesEl.value.trim() || viewer.measure.items.length || viewer.overlays.length || projectCalcs.length || (M3D.Report && M3D.Report.hasContent()));
+  const worthSaving = () => !!(project.path || notesEl.value.trim() || viewer.measure.items.length || viewer.overlays.length || projectCalcs.length ||
+    (reportHere() ? M3D.Report && M3D.Report.hasContent() : heldReports && heldReports.length));
 
   function markDirty() {
+    if (applying) return;
+    if (docs) docs.touch();
     if (project.dirty) return syncTitle();
     project.dirty = true;
     syncTitle();
@@ -2379,7 +2489,8 @@
   function syncTitle() {
     const named = project.path || project.name || worthSaving();
     document.title = named ? `${project.name || 'Adsız proje'}${project.dirty ? ' •' : ''} — MolView` : 'MolView';
-    if (desktop && desktop.setDirty) desktop.setDirty(project.dirty && worthSaving()).catch(() => {});
+    if (docs && !applying) docs.refresh();
+    if (desktop && desktop.setDirty) desktop.setDirty((project.dirty && worthSaving()) || (!!docs && docs.list.some((r) => r.unsaved))).catch(() => {});
     const n = notesEl.value.trim().length;
     $('#notes-count').textContent = n ? `${num(n, 0)} karakter` : '';
     if (M3D.Report && M3D.Report.refreshStatus) M3D.Report.refreshStatus();
@@ -2389,21 +2500,15 @@
 
   const packEntry = (e) => ({ kind: e.kind, format: e.format, data: e.data, data2d: e.data2d || null, meta: e.meta || {}, transform: e.transform || null });
 
-  function serializeProject() {
-    // Kayıt sırasında değişen raporlar için sürüm oluşturulur (rapor sürüm geçmişi)
-    const reps = M3D.Report && M3D.Report.getAll ? M3D.Report.getAll({ commit: true }) : [];
+  /** Etkin sekmenin belgesi: canlı sahne, görünüm, notlar, raporlar ve proje bağı. mem yalnız bellekte kalır. */
+  function captureDoc(opts = {}) {
     const state = {};
     for (const k of STATE_KEYS) state[k] = viewer.state[k];
     return {
-      format: PROJECT_FORMAT,
-      version: PROJECT_VERSION,
-      app: 'MolView',
-      saved: new Date().toISOString(),
-      name: (project.name || defaultProjectName()).replace(/\.molview$/i, ''),
-      ...(project.id ? { id: project.id } : {}),
-      ...(project.docNo ? { docNo: project.docNo } : {}),
-      meta: cloneMeta(project.meta),
-      primary: { entry: packEntry(current.entry), key: current.key || null },
+      v: 1,
+      entry: current ? packEntry(current.entry) : null,
+      key: (current && current.key) || null,
+      query: els.input.value.slice(0, 2000),
       overlays: viewer.overlays.map((o) => ({
         entry: packEntry(o.entry),
         label: o.label || null,
@@ -2412,13 +2517,42 @@
       })),
       view: {
         state,
-        camera: viewer.v.getView(),
-        formula: { view: F2.view === 'draw' || F2.view === 'report' ? '3d' : F2.view, mode: F2.mode, colored: F2.colored },
+        camera: current ? viewer.v.getView() : null,
+        ...(viewer.views.length ? { views: viewer.views } : {}),
+        formula: { view: F2.view === '2d' || F2.view === 'split' ? F2.view : '3d', mode: F2.mode, colored: F2.colored },
       },
       measurements: viewer.measurementsForSave(),
       notes: notesEl.value,
-      ...(reps.length ? { reports: reps } : {}),
-      ...(projectCalcs.length ? { calcs: projectCalcs } : {}),
+      reports: takeReports(opts),
+      calcs: projectCalcs,
+      project: { ...project, meta: project.meta ? cloneMeta(project.meta) : null },
+      ...(current && current.qm ? { qm: current.qm } : {}),
+      lang: EN ? 'en' : 'tr',
+      mem: { entry: current ? current.entry : null, build: M3D.BuilderUI ? M3D.BuilderUI.getState() : null },
+    };
+  }
+  const docName = (doc) => ((doc.project && doc.project.name) || (doc.entry && nameOfEntry(doc.entry)) || 'Adsız proje').replace(/\.molview$/i, '');
+
+  /** Proje dosyası. Belge verilmezse etkin sekme; kayıt sırasında değişen raporlar için sürüm oluşturulur. */
+  function serializeProject(doc = captureDoc({ commit: true })) {
+    const p = doc.project || {};
+    return {
+      format: PROJECT_FORMAT,
+      version: PROJECT_VERSION,
+      app: 'MolView',
+      saved: new Date().toISOString(),
+      name: docName(doc),
+      ...(p.id ? { id: p.id } : {}),
+      ...(p.docNo ? { docNo: p.docNo } : {}),
+      meta: cloneMeta(p.meta),
+      primary: { entry: doc.entry, key: doc.key || null },
+      overlays: doc.overlays,
+      view: doc.view,
+      measurements: doc.measurements,
+      notes: doc.notes,
+      ...(doc.reports && doc.reports.length ? { reports: doc.reports } : {}),
+      ...(doc.calcs && doc.calcs.length ? { calcs: doc.calcs } : {}),
+      ...(doc.qm ? { qm: doc.qm } : {}),
     };
   }
 
@@ -2450,12 +2584,89 @@
       return false;
     }
     if (p.version > PROJECT_VERSION) toast('Proje daha yeni bir MolView sürümüyle kaydedilmiş; bazı ayrıntılar açılmayabilir.');
-    const entry = { ...p.primary.entry, meta: { ...(p.primary.entry.meta || {}) } };
-    sceneResults.clear();
-    setView('3d');
-    show(entry, null);
-    if (!current || current.entry !== entry) return false; // yapı okunamadı (show iletisini gösterdi)
-    current.key = p.primary.key || null;
+    const doc = {
+      entry: p.primary.entry,
+      key: p.primary.key || null,
+      overlays: p.overlays,
+      view: p.view,
+      measurements: p.measurements,
+      notes: p.notes,
+      reports: Array.isArray(p.reports) ? p.reports : (p.report && typeof p.report === 'object' ? [p.report] : []),
+      calcs: p.calcs,
+      qm: p.qm && typeof p.qm === 'object' ? p.qm : null,
+      project: {
+        path: filePath || null,
+        name: (name || (filePath ? filePath.split(/[\\/]/).pop() : null) || p.name || 'Proje'),
+        id: null, // işletim sisteminden açıldı; çalışma alanı bağı yok (gerekirse sonradan bağlanır)
+        docNo: typeof p.docNo === 'string' && p.docNo ? p.docNo.slice(0, 60) : null,
+        meta: cloneMeta(p.meta),
+        dirty: false,
+      },
+    };
+    if (!openFresh(() => applyDoc(doc, docs && docs.active))) return false; // yapı okunamadı (show iletisini gösterdi)
+    toast(`Proje açıldı: ${project.name}`);
+    return true;
+  }
+
+  /** Sekme başka arayüz dilinde saklandıysa kütüphane adı bu dildeki adıyla değişir. */
+  function relabel(p) {
+    const lang = EN ? 'en' : 'tr';
+    const m = p.entry && p.entry.meta;
+    if (!p.lang || p.lang === lang || !m || !m.label) return p;
+    const low = m.label.toLowerCase();
+    const named = LIB_INDEX.find((x) => x.tr === m.label || x.q === low);
+    const it = libItem(p.key) || (named ? libItem(named.q) : null) || libItem(identOf(p.entry));
+    if (!it) return p;
+    return { ...p, lang, query: p.query === m.label ? it.name : p.query, entry: { ...p.entry, meta: { ...m, label: it.name } } };
+  }
+
+  const BLANK_PROJECT = { path: null, name: null, id: null, docNo: null, meta: null, dirty: false };
+
+  /** Belgeyi sahneye kurar; belge boşsa sahneyi temizler. Yapı okunamazsa false döner ve sahne boş kalır. */
+  function applyDoc(doc, id = null) {
+    applying++;
+    let ok = true;
+    const p = doc ? (doc.mem && doc.mem.entry ? doc : relabel(doc)) : {};
+    try {
+      Object.assign(project, BLANK_PROJECT);
+      sceneResults.clear();
+      if (els.stage.dataset.view !== '3d') setView('3d');
+      const has = validEntry(p.entry);
+      if (has) {
+        const entry = p.mem && p.mem.entry ? p.mem.entry : { ...p.entry, meta: { ...(p.entry.meta || {}) } };
+        ok = show(entry, null) !== false;
+        if (ok) placeScene(p);
+      }
+      if (!has || !ok) clearScene();
+      els.input.value = typeof p.query === 'string' ? p.query : '';
+      notesEl.value = ok && typeof p.notes === 'string' ? p.notes : '';
+      if (notesEl.value.trim()) $('#notes-card').open = true;
+      placeReports(ok && Array.isArray(p.reports) ? p.reports : [], id);
+      projectCalcs = ok ? validCalcs(p.calcs) : [];
+      if (M3D.calcCtl) M3D.calcCtl.setProjectRecords(projectCalcs);
+      if (ok && p.project) Object.assign(project, BLANK_PROJECT, p.project, { meta: p.project.meta ? cloneMeta(p.project.meta) : null });
+      if (ok && M3D.BuilderUI) M3D.BuilderUI.setState(p.mem && p.mem.build);
+    } finally {
+      applying--;
+    }
+    measureCount = viewer.measure.items.length;
+    syncTitle();
+    return ok;
+  }
+
+  /** Projedeki kayıtlı görünümler: sekiz sayılık bakış, kısa ad, küçük resim; bozuk kayıt atlanır. */
+  function validViews(list) {
+    return (Array.isArray(list) ? list : []).filter((x) => x && Array.isArray(x.view) && x.view.length >= 8 && x.view.every(Number.isFinite)).slice(0, 60)
+      .map((x, i) => ({
+        id: String(x.id || `v${i}`).slice(0, 40), name: String(x.name || '').slice(0, 80), view: x.view.slice(0, 8),
+        state: x.state && typeof x.state === 'object' ? Object.fromEntries(STATE_KEYS.filter((k) => k in x.state).map((k) => [k, x.state[k]])) : {},
+        thumb: typeof x.thumb === 'string' && /^data:image\/(png|jpeg|webp);base64,/.test(x.thumb) && x.thumb.length < 60000 ? x.thumb : '',
+      }));
+  }
+
+  /** Sahnenin yapıdan sonrası: ek yapılar, görünüm ayarları, ölçümler, kamera. */
+  function placeScene(p) {
+    current.key = p.key || null;
     markActiveLibraryItem();
     for (const o of p.overlays || []) {
       if (!validEntry(o.entry)) continue;
@@ -2474,29 +2685,237 @@
     viewer.set(patch);
     syncControls();
     renderLegend();
+    if (p.qm) applyQM(p.qm);
     for (const m of p.measurements || []) viewer.restoreMeasurement(m.type, m.idx);
-    notesEl.value = typeof p.notes === 'string' ? p.notes : '';
-    if (notesEl.value.trim()) $('#notes-card').open = true;
-    if (M3D.Report) M3D.Report.setAll(Array.isArray(p.reports) ? p.reports : (p.report && typeof p.report === 'object' ? [p.report] : []));
-    projectCalcs = validCalcs(p.calcs);
-    if (M3D.calcCtl) M3D.calcCtl.setProjectRecords(projectCalcs);
     const f = view.formula || {};
     if (f.mode && f.mode !== F2.mode) $(`[data-fmode="${f.mode}"]`)?.click();
     if (typeof f.colored === 'boolean' && f.colored !== F2.colored) $('#formula-color').click();
     if (f.view && f.view !== '3d' && !current.info.isMacro) setView(f.view);
+    viewer.views = validViews(view.views);
     if (Array.isArray(view.camera)) viewer.v.setView(view.camera);
     viewer.v.render();
     renderScene();
-    project.path = filePath || null;
-    project.name = (name || (filePath ? filePath.split(/[\\/]/).pop() : null) || p.name || 'Proje');
-    project.id = null; // işletim sisteminden açıldı; çalışma alanı bağı yok (gerekirse sonradan bağlanır)
-    project.docNo = typeof p.docNo === 'string' && p.docNo ? p.docNo.slice(0, 60) : null;
-    project.meta = cloneMeta(p.meta);
-    project.dirty = false;
-    measureCount = viewer.measure.items.length;
-    syncTitle();
-    toast(`Proje açıldı: ${project.name}`);
+  }
+
+  /** Boş sekme: sahne ve bilgi paneli temizlenir, başlangıç kutusu görünür. */
+  function clearScene() {
+    current = null;
+    viewer.clear();
+    els.stage.classList.add('is-empty');
+    els.tip.hidden = true;
+    F2.entry = null;
+    paper.innerHTML = '';
+    fnote.hidden = true;
+    els.info.innerHTML = EMPTY_INFO;
+    els.comp.innerHTML = '';
+    renderSafety();
+    renderPredict();
+    renderAnalytics();
+    M3D.ProteinPanel.update(null);
+    syncControls();
+    renderLegend();
+    markActiveLibraryItem();
+    renderScene();
+    if (M3D.BuilderUI) M3D.BuilderUI.update(null);
+    if (M3D.Workbench) M3D.Workbench.update(null);
+    renderStart();
+  }
+  const EMPTY_INFO = `<div class="info-head"><div class="eyebrow">MolView</div><h2>Bir molekül seçin</h2>
+        <p class="subtitle">Üstteki kutuya bir ad, SMILES ya da protein kodu yazın; soldaki kütüphaneden seçin ya da bir yapı dosyası açın.</p></div>`;
+  function renderStart() {
+    const box = $('#start-recent');
+    if (!box) return;
+    const list = readRecent();
+    box.hidden = !list.length;
+    box.innerHTML = list.map((r) => `<button type="button" class="chip" data-recent="${esc(r.query)}">${esc(r.label)}</button>`).join('');
+  }
+
+  /* ---------- Molekül sekmeleri (js/docs.js) ----------
+   * Rapor ekranı tektir. Kendi penceresinde açıkken başka sekmeye geçilirse yazılan rapor yerinde kalır (reportOwner);
+   * etkin sekmenin raporları o sırada heldReports'ta bekler. */
+  let reportOwner = null;
+  let heldReports = null;
+  const reportPinned = () => !!(reportWindow && reportWindow.isShown());
+  const reportHere = () => !docs || !reportOwner || reportOwner === docs.active;
+  function takeReports(opts) {
+    if (!M3D.Report || !M3D.Report.getAll) return [];
+    return reportHere() ? M3D.Report.getAll(opts) : heldReports || [];
+  }
+  function placeReports(list, id) {
+    if (!M3D.Report) return;
+    if (docs && reportOwner && reportPinned() && docs.get(reportOwner)) {
+      heldReports = reportOwner === id ? null : list; // geri dönüldüyse ekrandaki rapor zaten bu sekmenindir
+      return;
+    }
+    reportOwner = id;
+    heldReports = null;
+    M3D.Report.setAll(list);
+  }
+  /** Rapor ekranını etkin sekmeye bağlar; önceki sekmenin raporu kendi belgesine yazılır. */
+  function rebindReport() {
+    if (reportHere() || !M3D.Report) return;
+    const reports = M3D.Report.getAll();
+    const list = heldReports || [];
+    docs.edit(reportOwner, (d) => { d.reports = reports; });
+    reportOwner = docs.active;
+    heldReports = null;
+    M3D.Report.setAll(list);
+  }
+
+  function identOf(entry) {
+    if (!entry || typeof entry.data !== 'string') return null;
+    const m = entry.meta || {};
+    if (m.builder) return null; // düzenlenmiş yapı başka hiçbir yapıyla aynı sayılmaz
+    if (!m.crystal && entry.format !== 'cif') {
+      if (hasPubCid(m.cid)) return `cid:${m.cid}`;
+      if (m.pdbId && /^(4|5|6|7|8|9|\d)[A-Za-z0-9]{3}$/.test(m.pdbId)) return `pdb:${m.pdbId.toUpperCase()}`;
+    }
+    let h = 5381;
+    for (let i = 0; i < entry.data.length; i += entry.data.length > 2e5 ? 97 : 1) h = ((h * 33) ^ entry.data.charCodeAt(i)) >>> 0;
+    return `x:${entry.format}:${entry.data.length}:${h}`;
+  }
+  const idents = new WeakMap();
+  const identOfCurrent = () => {
+    if (!current) return null;
+    if (!idents.has(current.entry)) idents.set(current.entry, identOf(current.entry));
+    return idents.get(current.entry);
+  };
+
+  function describeDoc(doc) {
+    const entry = doc ? doc.entry : current && current.entry;
+    const p = (doc ? doc.project : project) || {};
+    const linked = !!(p.id || p.path);
+    const m = (entry && entry.meta) || {};
+    const worth = doc
+      ? !!(p.path || String(doc.notes || '').trim() || (doc.measurements || []).length || (doc.overlays || []).length || (doc.calcs || []).length || (doc.reports || []).length)
+      : worthSaving();
+    const name = p.name ? p.name.replace(/\.molview$/i, '') : entry ? entryLabel(entry) : 'Yeni sekme';
+    const macro = entry && (entry.kind === 'macro' || m.pdbId);
+    return {
+      title: name,
+      tip: [name, linked && entry && entryLabel(entry) !== name ? entryLabel(entry) : '', p.docNo || p.path || '', srcLabel(m.source)].filter(Boolean).join('\n'),
+      icon: !entry ? 'blank' : linked ? 'project' : m.crystal || entry.format === 'cif' ? 'crystal' : macro ? 'protein' : 'small',
+      key: doc ? doc.key || null : (current && current.key) || null,
+      ident: doc ? identOf(doc.entry) : identOfCurrent(),
+      wsId: p.id || null,
+      path: p.path || null,
+      blank: !entry && !worth,
+      worth,
+      dirty: !!p.dirty,
+      unsaved: (!!p.dirty && (worth || linked)) || !!(m.builder && !linked),
+    };
+  }
+
+  const tabsOn = () => !!docs && settings.newTab !== false;
+  /** Aynı molekül etkin sekmede mi (yeniden aranınca yerinde yenilenir). */
+  function sameAsActive(q, entry) {
+    if (!tabsOn() || !current || project.id || project.path) return false;
+    return (!!q && current.key === q) || (!!identOfCurrent() && identOfCurrent() === identOf(entry));
+  }
+  /** Molekül bir sekmede açıksa o sekmeye geçer. Etkin sekmedeyse ve içinde emek varsa yeniden yüklenmez. */
+  async function openedTab(q, entry) {
+    if (!tabsOn()) return false;
+    const id = docs.same(q, entry ? identOf(entry) : null);
+    if (!id) return false;
+    if (id === docs.active) {
+      if (!worthSaving()) return false;
+      toast('Bu molekül zaten açık.');
+      return true;
+    }
+    await docs.activate(id);
     return true;
+  }
+  /** Yeni molekül, dosya ya da proje: boş sekmede ya da yeni sekmede açılır. Ayar "aynı sekmede" ise ve kaydedilmemiş iş yoksa yerinde. */
+  function openFresh(load) {
+    if (!docs || (settings.newTab === false && !docs.get(docs.active).unsaved)) return load() !== false;
+    const t = docs.fresh();
+    const ok = load() !== false;
+    if (!ok) t.undo();
+    return ok;
+  }
+
+  /** Etkin olmayan bir sekmedeki proje: çalışma alanı kaydı (js/workspace.js saveCurrent) bu yüzle çalışır. */
+  function tabProject(id) {
+    const { doc } = docs.get(id);
+    const live = () => (reportOwner === id ? { ...doc, reports: M3D.Report.getAll({ commit: true }) } : doc);
+    return {
+      state: doc.project,
+      serialize: () => serializeProject(live()),
+      getMeta: () => cloneMeta(doc.project.meta),
+      setWorkspace: (wsId, name, meta, docNo) => docs.edit(id, (d) => {
+        Object.assign(d.project, { id: wsId || null, name: name || d.project.name, meta: meta ? cloneMeta(meta) : d.project.meta, docNo: docNo || null, path: null, dirty: false });
+      }),
+    };
+  }
+  /** Bir sekmeyi kaydeder: bağlı proje yerinde (arka planda da), bağlı olmayan o sekmeye geçilip dosyaya. */
+  async function saveTab(id, opts = {}) {
+    if (!docs || id === docs.active) return saveProject(false, opts);
+    const r = docs.get(id);
+    if (!r) return false;
+    if (r.wsId || r.path) {
+      await docs.edit(id, () => {}); // belge bellekte değilse okunur
+      if (docs.get(id).doc) {
+        const P = tabProject(id);
+        if (P.state.id && desktop && desktop.workspace && M3D.Workspace && M3D.Workspace.saveCurrent) return M3D.Workspace.saveCurrent({ ...opts, project: P });
+        if (P.state.path && desktop) {
+          try {
+            await desktop.writeFile(P.state.path, JSON.stringify(P.serialize()));
+          } catch (e) {
+            toast(`Proje kaydedilemedi: ${e.message}`, 'error');
+            return false;
+          }
+          await docs.edit(id, (d) => { d.project.dirty = false; });
+          if (!opts.quiet) toast(`Proje kaydedildi: ${P.state.name}`);
+          return true;
+        }
+      }
+    }
+    await docs.activate(id);
+    return saveProject(false, opts);
+  }
+
+  function askCloseTab(title) {
+    const dlg = $('#tab-close-dialog');
+    if (!dlg || dlg.open) return Promise.resolve('cancel');
+    $('#tab-close-name').textContent = title;
+    dlg.returnValue = 'cancel';
+    dlg.showModal();
+    return new Promise((res) => dlg.addEventListener('close', () => res(dlg.returnValue || 'cancel'), { once: true }));
+  }
+
+  if (M3D.Docs && $('#doc-tabs')) {
+    docs = M3D.Docs.create({
+      host: $('#doc-tabs'),
+      storage: desktop && desktop.docs ? desktop.docs('tabs') : null,
+      api: {
+        capture: captureDoc,
+        apply: applyDoc,
+        describe: describeDoc,
+        askClose: askCloseTab,
+        save: (id) => saveTab(id),
+        busy: (on) => setBusy(on, 'Sekme açılıyor…'),
+        toast,
+        finish: (doc, id) => (id !== docs.active && reportOwner === id && M3D.Report ? { ...doc, reports: M3D.Report.getAll() } : doc),
+        closed: (id) => {
+          if (reportOwner !== id) return;
+          if (id === docs.active || !M3D.Report) { reportOwner = null; return; }
+          reportOwner = docs.active;
+          const list = heldReports || [];
+          heldReports = null;
+          M3D.Report.setAll(list);
+        },
+        focusNew: () => { if (els.stage.dataset.view !== '3d') setView('3d'); els.input.focus(); },
+      },
+    });
+    M3D.docs = docs;
+    M3D.flushDocs = async () => { docs.flushSync(); if (M3D.table) M3D.table.flushSync(); return true; };
+    window.addEventListener('pagehide', () => docs.flushSync());
+    $('#start-pane').addEventListener('click', (e) => {
+      const b = e.target.closest('[data-recent], [data-start]');
+      if (!b) return;
+      if (b.dataset.recent) loadQuery(b.dataset.recent, 'auto', b.textContent.trim());
+      else runAction(b.dataset.start);
+    });
   }
 
   async function saveProject(asNew, opts = {}) {
@@ -2536,6 +2955,12 @@
   // projede doğrudan, dosyadan açılmış projede o dosyaya; henüz kaydedilmemiş projede çalışma alanına
   // yeni proje olarak (bilgi formu açılır, 'dialog' döner), çalışma alanı yoksa dosya olarak.
   async function saveForReport(opts = {}) {
+    // Rapor başka bir sekmenin projesine aitse o proje kaydedilir; sekme değişmez
+    if (!reportHere()) {
+      const r = docs.get(reportOwner);
+      if (r.wsId || r.path) return saveTab(reportOwner, opts);
+      await docs.activate(reportOwner);
+    }
     if (!current) { toast('Kaydedilecek bir yapı yok.', 'error'); return false; }
     const wsOk = !!(desktop && desktop.workspace && M3D.Workspace && M3D.Workspace.isAvailable && M3D.Workspace.isAvailable());
     if (project.id && wsOk) return M3D.Workspace.saveCurrent(opts);
@@ -2554,7 +2979,8 @@
   }
 
   /** Rapor düğmesi ve menüsü: yazılan rapor olduğu gibi kalır, yoksa son rapor, hiç yoksa şablonlar. */
-  const openReports = () => (M3D.Report && M3D.Report.isEditing() ? setView('report') : showReports(M3D.Report && M3D.Report.count() ? 'latest' : 'gallery'));
+  const openReports = () => { rebindReport(); return openReportScreen(); };
+  const openReportScreen = () => (M3D.Report && M3D.Report.isEditing() ? setView('report') : showReports(M3D.Report && M3D.Report.count() ? 'latest' : 'gallery'));
 
   // Küçük önizleme (thumbnail): 3B görüntüde molekülün kapladığı alanı bulup kırpar ve
   // sahne arka planıyla doldurulmuş 16:9 bir tuvale ortalar (kartlarda boşluksuz, net görünür)
@@ -2696,6 +3122,15 @@
     open: openProject,
     state: project,
     hasCurrent: () => !!current,
+    /** Çalışma alanı projesi bir sekmede açıksa o sekmeye geçer. */
+    activateLinked: async (id) => { const t = docs && docs.find((r) => r.wsId === id); if (!t) return false; await docs.activate(t); return true; },
+    /** Proje çalışma alanında silindi (rec yok) ya da bilgileri değişti: etkin olmayan sekmelerdeki bağ da güncellenir. */
+    relink: (id, rec) => {
+      for (const r of docs ? docs.list : []) {
+        if (r.wsId !== id || r.id === docs.active) continue;
+        docs.edit(r.id, (d) => Object.assign(d.project, rec ? { name: rec.name, meta: cloneMeta(rec.meta), docNo: rec.docNo || null } : { id: null, docNo: null }));
+      }
+    },
     defaultName: defaultProjectName,
     getMeta: () => cloneMeta(project.meta),
     setMeta: (m) => { project.meta = cloneMeta(m); markDirty(); },
@@ -2717,6 +3152,21 @@
     reportShot,
     reportFormula,
     ghsImages,
+  };
+  // Rapor ekranının projesi (js/report.js): raporun bağlı olduğu sekme etkin değilse de doğru projeye yazılır.
+  // Molekülün kendisi gerekiyorsa (veri alanları, görüntüler) önce o sekmeye geçilir.
+  const toReportTab = async () => { if (!reportHere() && docs.get(reportOwner)) await docs.activate(reportOwner); };
+  const onReportTab = (fn) => async (...a) => { await toReportTab(); return fn(...a); };
+  M3D.reportProject = {
+    get state() { const r = reportHere() ? null : docs.get(reportOwner); return r && r.doc ? r.doc.project : project; },
+    markDirty() { if (reportHere()) markDirty(); else docs.edit(reportOwner, (d) => { d.project.dirty = true; }); },
+    defaultName: () => { const r = reportHere() ? null : docs.get(reportOwner); return r && r.doc ? docName(r.doc) : defaultProjectName(); },
+    userName: () => settings.userName || '',
+    reportContext: onReportTab(reportContext),
+    reportShot: onReportTab(reportShot),
+    reportFormula: onReportTab(reportFormula),
+    ghsImages,
+    saveForReport,
   };
   // Çalışma alanı yöneticisi (js/workspace.js) arayüz yardımcılarını kullanır
   M3D.ui = { toast, setBusy };
@@ -5126,8 +5576,9 @@
   const tableCtl = M3D.TableView.create({
     els: {
       scroll: $('#table-scroll'), sizer: $('#table-sizer'), rows: $('#table-rows'), status: $('#table-status'),
-      compute: $('#table-compute'), exportBtn: $('#table-export'), clear: $('#table-clear'), filter: $('#table-filter-preset'),
+      compute: $('#table-compute'), exportBtn: $('#table-export'), clear: $('#table-clear'), filter: $('#table-filter-preset'), tabs: $('#table-tabs'),
     },
+    storage: desktop && desktop.docs ? desktop.docs('tables') : null,
     resolve: resolveSmiles,
     engine: () => Engine,
     safety: () => M3D.Safety,
@@ -5143,6 +5594,15 @@
     onChange: () => syncBatch(false),
   });
 
+  M3D.table = tableCtl;
+  window.addEventListener('pagehide', () => tableCtl.flushSync());
+  tableCtl.restore().catch((e) => console.error(e));
+  /** Hesap ekranından tabloya kayıt (js/calc-ui.js). */
+  const calcTable = {
+    job: (rec) => tableCtl.saveRow({ key: `job:${rec.state.id}`, name: rec.state.title || rec.state.formula || rec.state.id, calcId: rec.state.id, values: M3D.TableSave.summaryValues(rec) }),
+    sheet: (o) => { if (!o.rows.length) return Promise.reject(new Error('Kaydedilecek satır yok.')); return tableCtl.saveSheet({ origin: o.origin, name: o.title, head: o.head, rows: o.rows }); },
+  };
+
   /* ---------- Tablodan toplu hesap ---------- */
   const batch = M3D.CalcBatch && desktop && desktop.qm ? M3D.CalcBatch.create({
     table: tableCtl, qm: desktop.qm, engine: () => Engine, resolve: resolveSmiles, toast,
@@ -5157,9 +5617,10 @@
     b.hidden = !batch;
     const st = batch && batch.state();
     const busy = !!(st && st.busy);
+    b.hidden = b.hidden || (!busy && tableCtl.sheet.kind !== 'mol');
     b.disabled = !busy && !tableCtl.hasRows();
     b.textContent = busy ? 'Toplu hesabı durdur' : 'Toplu hesap…';
-    if (st && tell) tableCtl.setStatus(busy ? `Toplu hesap sürüyor: ${num(st.done, 0)} / ${num(st.total, 0)}${st.failed ? ` · ${num(st.failed, 0)} hata` : ''}` : st.stopped ? 'Toplu hesap durduruldu; biten satırların sonuçları tabloda.' : `Toplu hesap bitti: ${num(st.total - st.failed, 0)} / ${num(st.total, 0)} satır. Durum hücresine tıklayınca hesap açılır.`);
+    if (st && tell) batch.say(busy ? `Toplu hesap sürüyor: ${num(st.done, 0)} / ${num(st.total, 0)}${st.failed ? ` · ${num(st.failed, 0)} hata` : ''}` : st.stopped ? 'Toplu hesap durduruldu; biten satırların sonuçları tabloda.' : `Toplu hesap bitti: ${num(st.total - st.failed, 0)} / ${num(st.total, 0)} satır. Durum hücresine tıklayınca hesap açılır.`);
   }
   function batchPlan() {
     const p = batch.plan($('#table-qm-pick').value);
@@ -5233,7 +5694,7 @@
       const fmt = b.dataset.texp;
       if (fmt === 'pdf') return exportTablePDF();
       const out = tableCtl.exportData(fmt);
-      await saveOutput({ name: `analiz.${out.ext}`, text: out.text, bytes: out.bytes, filterName: out.name, ext: out.ext });
+      await saveOutput({ name: `${tableCtl.sheet.name.replace(/[\\/:*?"<>|]+/g, '-').trim() || 'analiz'}.${out.ext}`, text: out.text, bytes: out.bytes, filterName: out.name, ext: out.ext });
     }),
   );
   async function exportTablePDF() {
@@ -5242,7 +5703,7 @@
     const date = new Date().toLocaleString('tr-TR', { dateStyle: 'long', timeStyle: 'short' });
     const head = `<tr>${out.head.map((h) => `<th>${esc(h)}</th>`).join('')}</tr>`;
     const body = out.body.slice(0, 2000).map((r) => `<tr>${r.map((v) => `<td>${esc(typeof v === 'number' ? num(v, 2) : v)}</td>`).join('')}</tr>`).join('');
-    const html = `<!doctype html><html lang="tr"><head><meta charset="utf-8"><title>Toplu analiz</title><style>
+    const html = `<!doctype html><html lang="tr"><head><meta charset="utf-8"><title>${esc(tableCtl.sheet.name)}</title><style>
       @page { size:A4 landscape; margin:12mm; } body { font:7.5pt/1.3 'Segoe UI',Arial,sans-serif; color:#16202f; margin:0; }
       .top { display:flex; justify-content:space-between; border-bottom:2px solid #16202f; padding-bottom:6px; } .top img { max-height:36px; }
       h1 { font-size:14pt; margin:10px 0 2px; } .sub { color:#5b687d; font-size:8pt; margin:0 0 8px; }
@@ -5251,7 +5712,7 @@
       footer { margin-top:10px; font-size:7pt; color:#5b687d; }
     </style></head><body>
       <div class="top"><div>${c.logo ? `<img src="${esc(c.logo)}">` : `<b>${esc(c.name || 'MolView')}</b>`}</div><div class="sub">${esc(c.name)}<br>${esc(date)}</div></div>
-      <h1>Toplu molekül analizi</h1><p class="sub">${num(out.rows, 0)} molekül${out.rows > 2000 ? ' (ilk 2000 gösteriliyor)' : ''}</p>
+      <h1>${esc(tableCtl.sheet.name)}</h1><p class="sub">${num(out.rows, 0)} ${tableCtl.sheet.kind === 'data' ? 'satır' : 'molekül'}${out.rows > 2000 ? ' (ilk 2000 gösteriliyor)' : ''}</p>
       <table>${head}${body}</table><footer>MolView ile oluşturuldu. Hesaplanan değerler tahmindir.</footer></body></html>`;
     if (desktop && desktop.exportPDF) {
       const saved = await desktop.exportPDF(html, 'toplu-analiz.pdf');
@@ -5366,6 +5827,7 @@
       onAdopt: () => M3D.Report.moved(),
       onHome: () => M3D.Report.moved(),
       onKey: (e) => M3D.Report.onKey(e),
+      onHidden: () => rebindReport(),
     }) : null;
     M3D.reportWindow = reportWindow;
     /** Rapor ekranını ana pencereye alır ya da yeniden kendi penceresine ayırır. */
@@ -5400,6 +5862,7 @@
       getMolecule: calcMolecule,
       showStructure: toMain(calcShowStructure),
       saveOutput,
+      table: calcTable,
       setDocked: async (on) => { await calcWindow.dock(on); markOwn(); await setView('calc'); },
       openSettings: toMain(() => {
         openSettings();
@@ -5597,7 +6060,7 @@
 
   /* ---------- Ayarlar ---------- */
   const SETTINGS_KEY = 'molview.settings';
-  const SETTINGS_DEFAULTS = { language: 'tr', smallRep: 'ballstick', macroRep: 'cartoon', background: 'mavi', showH: true, startup: 'Kafein', online: true, checkUpdates: true, xl: true, compName: '', compAddr: '', compPhone: '', compEmail: '', compEmergency: '114', compLogo: '', workspaceDir: '', workspaceOnStart: true, docPattern: 'MV-{YYYY}-{NNNN}', userName: '', qmThreads: 0, qmMemMB: 0, qmJobs: 1, qmTempDir: '', qmExtPath: '', qmExtArgs: '{input}' };
+  const SETTINGS_DEFAULTS = { language: 'tr', smallRep: 'ballstick', macroRep: 'cartoon', background: 'mavi', showH: true, startup: 'Kafein', newTab: true, restoreTabs: true, online: true, checkUpdates: true, xl: true, compName: '', compAddr: '', compPhone: '', compEmail: '', compEmergency: '114', compLogo: '', workspaceDir: '', workspaceOnStart: true, docPattern: 'MV-{YYYY}-{NNNN}', userName: '', qmThreads: 0, qmMemMB: 0, qmJobs: 1, qmTempDir: '', qmExtPath: '', qmExtArgs: '{input}' };
   let settings = { ...SETTINGS_DEFAULTS };
   const settingsDialog = $('#settings-dialog');
   const settingsForm = $('#settings-form');
@@ -5764,6 +6227,11 @@
       els.input.select();
     },
     'save-image': saveImage,
+    movie: () => viewMenus.movie(),
+    'zoom-area': () => viewMenus.area(),
+    'zoom-selection': () => viewMenus.zoomToSelection(),
+    'save-view': async () => { const r = await viewMenus.saveView(); if (r) toast(`Görünüm saklandı: ${r.name}`); },
+    'info-to-table': () => { if (current) saveInfoToTable(); else toast('Önce bir molekül açın.', 'error'); },
     'export-structure': exportStructure,
     reset: () => viewer.reset(),
     spin: () => update({ spin: !viewer.state.spin }),
@@ -5798,9 +6266,17 @@
     workspace: () => M3D.Workspace && M3D.Workspace.open && M3D.Workspace.open(),
     'save-project': () => saveProject(false),
     'save-project-as': () => saveProject(true),
+    // Kapanışta "Kaydet": bağlı projeler yerinde, etkin sekme dosyaya kaydedilir; öteki sekmeler saklanır ve açılışta geri gelir
     'save-and-close': async () => {
+      for (const r of docs ? docs.list : []) if (r.id !== docs.active && r.unsaved && (r.wsId || r.path) && !(await saveTab(r.id, { quiet: true }))) return;
+      if (docs && !docs.get(docs.active).unsaved) return desktop.closeWindow();
       if (await saveProject(false)) desktop.closeWindow();
     },
+    'tab:new': () => docs && docs.blank(),
+    'tab:close': () => docs && docs.close(docs.active),
+    'tab:next': () => docs && docs.next(),
+    'tab:prev': () => docs && docs.prev(),
+    'tab:reopen': () => docs && docs.reopen(),
     'export-dialog': () => openExportDialog(),
     'export-pdf': () => {
       const inReport = els.stage.dataset.view === 'report' || (reportWindow && reportWindow.isShown() && reportWindow.window().document.hasFocus());
@@ -5814,9 +6290,20 @@
     if (k === 'calc-tab') return actions['calc-results']().then(() => M3D.calcCtl && M3D.calcCtl.results().openTab(v));
     return M3D.Workbench ? M3D.Workbench.action(a) : null;
   }
+  const viewMenus = M3D.ViewMenus.create({
+    viewer, update, toast, run: (a) => runAction(a),
+    current: () => current,
+    selection: () => { const s = M3D.BuilderUI ? M3D.BuilderUI._sel() : []; return s.length ? s.slice() : viewer.highlight ? [...viewer.highlight] : []; },
+    idleTool: () => !viewer.measure.mode && !(M3D.BuilderUI && (M3D.BuilderUI.tool !== 'select' || M3D.BuilderUI.boxing)),
+    ensure3d: () => { if (!['3d', 'split'].includes(els.stage.dataset.view)) setView('3d'); },
+    touch: () => { if (project.path || project.id) markDirty(); else if (docs) docs.touch(); },
+    label: safeName,
+    save: (f) => saveOutput({ name: f.name, bytes: f.bytes, filterName: f.filter, ext: f.ext }),
+  });
   if (M3D.Workbench) {
     M3D.Workbench.init({
-      run: runAction, toast, setView,
+      menu: viewMenus.menu, spinning: () => viewer.state.spin,
+      run: runAction, toast, setView, fresh: openFresh,
       view: () => els.stage.dataset.view,
       atoms: () => viewer.atoms || [],
       title: () => (current ? entryLabel(current.entry) : ''),
@@ -5850,12 +6337,12 @@
     if (settings.xl) requestAnimationFrame(() => loadXL()); // ilk çizimden hemen sonra başlat (bloklamaz; eskiden 1,5 sn beklerdi)
     setTimeout(() => loadSafety(), 800); // güvenlik/mevzuat verisi (küçük) arka planda
     const pending = desktop ? await desktop.takePendingFile().catch(() => null) : null;
+    // Önceki oturumun sekmeleri geri gelir; yoksa başlangıç molekülü
+    const back = docs ? await docs.restore({ all: settings.restoreTabs !== false }).catch(() => 0) : 0;
+    if (docs) docs.start();
     if (pending) showText(pending.name, pending.text, pending.path);
-    else if (settings.startup) loadQuery(settings.startup, 'auto');
-    else {
-      els.info.innerHTML = `<div class="info-head"><div class="eyebrow">MolView</div><h2>Bir molekül seçin</h2>
-        <p class="subtitle">Üstteki kutuya bir ad, SMILES ya da protein kodu yazın; soldaki kütüphaneden seçin ya da bir yapı dosyası açın.</p></div>`;
-    }
+    else if (!back && settings.startup) loadQuery(settings.startup, 'auto');
+    else if (!docs && !back) els.info.innerHTML = EMPTY_INFO;
     // Açılışta çalışma alanı: bekleyen dosya yoksa ve kütüphane boş değilse yöneticiyi göster
     if (!pending && M3D.Workspace && M3D.Workspace.openOnStart) M3D.Workspace.openOnStart(settings);
   })();

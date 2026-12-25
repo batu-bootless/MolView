@@ -57,6 +57,38 @@ describe('Veri koruma (güncellemede veriler kaybolmaz)', { timeout: 300000 }, (
     await stop(ctx);
   });
 
+  it('açık sekmeler ve tablo sayfaları: yarım yazılmış dosya yedekten okunur; ikisi de bozuksa silinmez, kenara ayrılır', async () => {
+    const userData = mkroot();
+    let ctx = await start({ userData, offline: true });
+    await idle(ctx.win);
+    await ctx.win.waitForFunction(() => /kafein/i.test(document.querySelector('#info h2')?.textContent || ''));
+    await ctx.win.fill('#search-input', 'aspirin');
+    await ctx.win.press('#search-input', 'Enter');
+    await ctx.win.waitForFunction(() => document.querySelectorAll('#doc-tabs .tb-item').length === 2 && /aspirin/i.test(document.querySelector('#info h2')?.textContent || ''));
+    await ctx.win.evaluate(() => M3D.table.saveSheet({ origin: 'x', name: 'Deney', head: ['a', 'b'], rows: [[1, 2], [3, 4]] }));
+    await stop(ctx);
+    const files = (d) => fs.readdirSync(path.join(userData, d)).filter((n) => /^(?!dizin|index)[^.]+\.json$/.test(n)).map((n) => path.join(userData, d, n));
+    const tabs = files('sekmeler');
+    assert.equal(tabs.length, 2);
+    assert.ok(files('tablolar').length >= 1);
+    // Güç kesintisi: asıl dosyalar yarım
+    for (const f of [...tabs, ...files('tablolar')]) fs.writeFileSync(f, fs.readFileSync(f, 'utf8').slice(0, 40));
+    ctx = await start({ userData, offline: true });
+    await idle(ctx.win);
+    await ctx.win.waitForFunction(() => document.querySelectorAll('#doc-tabs .tb-item').length === 2 && /aspirin/i.test(document.querySelector('#info h2')?.textContent || ''));
+    await ctx.win.waitForFunction(() => M3D.table.sheets.some((s) => s.name === 'Deney' && s.count === 2));
+    await ctx.win.click('#doc-tabs .tb-item:first-child .tb-tab');
+    await ctx.win.waitForFunction(() => /kafein/i.test(document.querySelector('#info h2')?.textContent || ''));
+    await stop(ctx);
+    // Hem asıl dosya hem yedeği bozuk: uygulama açılır, dosyalar .bozuk adıyla durur
+    for (const f of files('sekmeler')) { fs.writeFileSync(f, 'xx'); fs.writeFileSync(`${f}.yedek`, 'yy'); }
+    ctx = await start({ userData, offline: true });
+    await idle(ctx.win);
+    await ctx.win.waitForFunction(() => !document.querySelector('#info')?.hidden && document.querySelectorAll('#doc-tabs .tb-item').length >= 1);
+    await waitFor(() => fs.readdirSync(path.join(userData, 'sekmeler')).some((n) => /\.bozuk$/.test(n)));
+    await stop(ctx);
+  });
+
   it('settings.json bozuksa ayarlar (çalışma alanı yolu dahil) yedekten okunur', async () => {
     const userData = mkroot();
     const wsDir = path.join(mkroot(), 'Projelerim');

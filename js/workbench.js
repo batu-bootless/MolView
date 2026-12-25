@@ -31,9 +31,26 @@
     clean: '<path d="M14.5 3.5 9 12.5"/><path d="M6.5 12.500h7l2 8H4.500z"/><path d="M8 20.500v-3M11.5 20.500v-3"/><path d="M18.5 5v3M17 6.500h3M19.5 11v2"/>',
     sym: '<path d="M12 3v18" stroke-dasharray="2.5 2"/><path d="M9 6.5 3.5 17.500H9zM15 6.500l5.5 11H15z"/>',
     measure: '<path d="m3.5 15.5 12-12 5 5-12 12z"/><path d="m7 12 2 2M10 9l3 3M13 6l2 2"/>',
-    results: '<path d="M4 4v16h16"/><path d="M7 16c2 0 2.5-9 4.5-9s2 6 3.5 6 2-4 4-4"/>',
-    calc: '<path d="M4.5 7.5 12 3.500l7.5 4v9L12 20.500l-7.5-4z"/><path d="m10 8.8 5.2 3.200L10 15.200z" fill="currentColor"/>',
-    jobs: '<circle cx="12" cy="12" r="8"/><path d="M12 7.500V12l3 2"/>',
+    style: '<circle cx="7" cy="16.5" r="3.5"/><circle cx="17" cy="7.5" r="3.5" fill="currentColor" fill-opacity="0.25"/><path d="m9.700 14.200 4.600-4.400"/>',
+    color: '<path d="M12 3.500a8.500 8.500 0 1 0 0 17c1.600 0 2-1 1.600-2.200-.5-1.500.3-2.800 1.900-2.800h2a3 3 0 0 0 3-3c0-5-3.800-9-8.500-9z"/><circle cx="8" cy="10" r="1" fill="currentColor"/><circle cx="12.500" cy="7.500" r="1" fill="currentColor"/><circle cx="16.500" cy="10.500" r="1" fill="currentColor"/>',
+    label: '<path d="M4 5.500h9l7 6.500-7 6.500H4z"/><path d="M7.500 14.500 9.500 9l2 5.500M8.200 12.800h2.600"/>',
+    surface: '<path d="M4 13c0-5 3-8.500 7-8.500 3 0 3.500 2 5.500 3s4 2.500 4 6-3 6.500-7.500 6.500S4 18 4 13z"/><path d="M4.500 13.500c3-2 5 1 8 .5s4-3 7.500-2.500" stroke-dasharray="2 2"/>',
+    mode: '<circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor" fill-opacity="0.35"/><path d="M12 4v16"/>',
+    fit: '<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/><circle cx="12" cy="12" r="3"/>',
+    zoom: '<circle cx="10.500" cy="10.500" r="6.500"/><path d="m15.300 15.300 5.200 5.200M10.500 7.800v5.400M7.800 10.500h5.400"/>',
+    look: '<path d="M12 13V4m0 9 7 4.500M12 13l-7 4.500"/><path d="m10.300 5.700 1.700-1.700 1.700 1.700M17.700 19l1.300-1.500-.8-2M6.300 19 5 17.500l.8-2"/>',
+    views: '<path d="M3.500 7.500h4l1.500-2.500h6l1.500 2.500h4V19h-17z"/><circle cx="12" cy="13" r="3.500"/>',
+    spin: '<path d="M4.500 12c0-2.200 3.400-4 7.500-4s7.500 1.800 7.500 4-3.400 4-7.500 4"/><path d="m14 13.500-2.500 2.500 2.500 2.500"/><path d="M12 3.500v3M12 18.500v2" opacity="0.6"/>',
+    symel: '<path d="M12 2.500v19" stroke-dasharray="3 2"/><path d="m5 9 9-3 5 9-9 3z" fill="currentColor" fill-opacity="0.15"/><circle cx="12" cy="12" r="1.300" fill="currentColor"/>',
+    steric: '<circle cx="12" cy="13" r="7.500" stroke-dasharray="2.600 2"/><circle cx="12" cy="13" r="2"/><circle cx="16" cy="9" r="3" fill="currentColor" fill-opacity="0.25"/><circle cx="8" cy="8.500" r="2.500" fill="currentColor" fill-opacity="0.25"/>',
+    shape: '<path d="m12 3 8 7-3 9H7l-3-9z"/><path d="M12 3v9m0 0 8-2m-8 2-8-2m8 2 5 7m-5-7-5 7"/>',
+    newman: '<circle cx="12" cy="12" r="5.500"/><path d="M12 12V3.500M12 12l-7 4M12 12l7 4M9.300 7.200 7 3.500M17.500 12h4M9.300 16.800 7 20.500"/>',
+    multi: '<rect x="3.500" y="5" width="8" height="14" rx="1.500"/><rect x="12.500" y="5" width="8" height="14" rx="1.500"/>',
+    profile: '<path d="M4 4v16h16"/><path d="M6.500 15h2.500l2.500-8H14l2 5h3.500"/>',
+    totable: '<rect x="3.500" y="5" width="12" height="13" rx="1.500"/><path d="M3.500 9.500h12M3.500 13.700h12M9.500 5v13M20 9v7m0 0-2.300-2.300M20 16l2.300-2.300" transform="translate(-1 0)"/>',
+    image: '<rect x="3.500" y="5" width="17" height="14" rx="2"/><path d="m4.500 17 5-5 3.500 3.500 2.500-2.500 4 4"/><circle cx="15.500" cy="9.500" r="1.400"/>',
+    movie: '<rect x="3.500" y="6" width="12" height="12" rx="2"/><path d="m15.500 10.500 5-3v9l-5-3z"/>',
+    more: '<path d="m6 6 6 6-6 6M12 6l6 6-6 6"/>',
   };
   const svg = (k) => `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${ICON[k]}</svg>`;
 
@@ -187,11 +204,55 @@
         button('sym', { title: 'Simetri: nokta grubu ve simetrileştirme', run: () => openCard('#sym-card') })),
       g('Ölçüm',
         button('measure', { title: 'Mesafe, açı ya da dihedral ölç', menu: true, run: () => openPop('measure') })),
-      h('span', { class: 'ts-space' }),
-      g('Hesap',
-        button('results', { title: 'Hesap sonuçları: son hesabı hesap penceresinde aç', text: 'Sonuçlar', run: act('calc-results') }),
-        button('calc', { title: 'Hesap kurulumu: açık molekülle hesap penceresini aç (Ctrl+5)', text: 'Hesapla', cls: 'primary', run: act('calc-setup') })),
+      g('Gösterim',
+        button('style', { title: 'Gösterim biçimi: top-çubuk, çubuk, tel, dolu küre, kurdele', menu: true, run: () => openPop('style') }),
+        button('color', { title: 'Renklendirme ve zemin', menu: true, run: () => openPop('color') }),
+        button('label', { title: 'Atom etiketleri', menu: true, run: () => openPop('label') }),
+        button('surface', { title: 'Moleküler yüzey', menu: true, run: () => openPop('surface') }),
+        button('mode', { title: 'Görünüm kipi: yumuşak gölge, ana çizgi, yayın, izdüşüm, stereo', menu: true, run: () => openPop('mode') })),
+      g('Bakış',
+        button('fit', { title: 'Bütün yapıyı ekrana sığdır (R)', run: act('reset') }),
+        button('zoom', { title: 'Yakınlaş: seçime, çizilen alana, liganda', menu: true, run: () => openPop('zoom') }),
+        button('look', { title: 'Eksen boyunca bak', menu: true, run: () => openPop('look') }),
+        button('views', { title: 'Kayıtlı görünümler', menu: true, run: () => openPop('views') }),
+        button('spin', { title: 'Kendi çevresinde döndür (Boşluk)', tool: true, run: act('spin') })),
+      g('Çözümleme',
+        button('symel', { title: 'Simetri öğeleri: eksenleri, düzlemleri ve merkezi 3B\'de göster', run: () => openCard('#sym-card') }),
+        button('newman', { title: 'Newman izdüşümü: iki ya da dört atom seçin', run: act('newman') }),
+        button('multi', { title: 'Yan yana görünüm: yapıları birlikte döndürerek karşılaştır', run: act('multi-view') }),
+        button('totable', { title: 'Molekülün hesaplanan değerlerini tabloya kaydet', run: act('info-to-table') })),
+      g('Çıktı',
+        button('image', { title: 'Görüntü olarak kaydet', run: act('save-image') }),
+        button('movie', { title: 'Döndürme ya da görünüm turu videosu', run: act('movie') })),
+      h('div', { class: 'ts-group ts-more', hidden: true }, button('more', { title: 'Sığmayan araçlar', menu: true, run: () => openPop('more') })),
     );
+    if (root.ResizeObserver) new root.ResizeObserver(fold).observe(strip);
+    fold();
+  }
+
+  /* Sığmayan düğmeler sondan başlayarak "»" menüsüne geçer */
+  let folded = [];
+  let foldW = -1;
+  function fold() {
+    const W = strip.clientWidth;
+    if (!W || W === foldW) return;
+    foldW = W;
+    closePop();
+    const more = btns.more.parentNode;
+    const groups = [...strip.querySelectorAll('.ts-group:not(.ts-more)')];
+    const all = groups.flatMap((g) => [...g.querySelectorAll('.ts-btn')]);
+    for (const b of all) b.hidden = false;
+    for (const g of groups) g.hidden = false;
+    more.hidden = true;
+    folded = [];
+    const over = () => strip.scrollWidth > strip.clientWidth + 1;
+    if (!over()) return;
+    more.hidden = false;
+    for (let i = all.length - 1; i > 0 && over(); i--) {
+      all[i].hidden = true;
+      folded.unshift(all[i]);
+      if (all[i].parentNode.querySelectorAll('.ts-btn:not([hidden])').length === 0) all[i].parentNode.hidden = true;
+    }
   }
 
   /* ---------- araçlar ---------- */
@@ -224,7 +285,8 @@
     closePop();
     if (ctx.view() !== '3d' && ctx.view() !== 'split') ctx.setView('3d');
     const t = BU().tool;
-    BU().startWith(t === 'fragment' && fragKind ? { frag: pickedFrag[fragKind] } : { el: BU().element === 'H' ? 'C' : BU().element });
+    const opt = t === 'fragment' && fragKind ? { frag: pickedFrag[fragKind] } : { el: BU().element === 'H' ? 'C' : BU().element };
+    if (ctx.fresh) ctx.fresh(() => BU().startWith(opt)); else BU().startWith(opt); // yeni molekül yeni sekmede
     ctx.toast(T('Yeni molekül hazır. Halka, grup ya da element seçip bir hidrojene tıklayarak büyütün.'), 'info');
   }
   function openCard(sel) {
@@ -248,20 +310,41 @@
     const b = btns[kind];
     if (popFor === b) { closePop(); return; }
     closePop();
-    if (kind !== 'measure' && !usable()) return;
+    if ((kind === 'element' || GROUPS[kind]) && !usable()) return;
     pop.textContent = '';
     pop.className = `ts-pop ts-pop-${kind}`;
     if (kind === 'element') fillElements();
     else if (kind === 'measure') fillMeasure();
-    else fillFrags(kind);
+    else if (kind === 'more') fillMore();
+    else if (GROUPS[kind]) fillFrags(kind);
+    else ctx.menu(kind, pop, { h, close: closePop, item });
     pop.hidden = false;
     popFor = b;
     b.setAttribute('aria-expanded', 'true');
-    const r = b.getBoundingClientRect();
+    place();
+    const first = pop.querySelector('[aria-pressed="true"], [aria-checked="true"], button');
+    if (first) first.focus({ preventScroll: true });
+  }
+  /** Açık seçiciyi düğmesinin altına yerleştirir (düğme "»" içindeyse onun altına). */
+  function place() {
+    const r = (popFor.hidden || popFor.parentNode.hidden ? btns.more : popFor).getBoundingClientRect();
     pop.style.top = `${Math.round(r.bottom + 6)}px`;
     pop.style.left = `${Math.round(Math.max(8, Math.min(r.left, root.innerWidth - pop.offsetWidth - 8)))}px`;
-    const first = pop.querySelector('[aria-pressed="true"], button');
-    if (first) first.focus({ preventScroll: true });
+  }
+  /** Menü satırı. checked verilirse seçim işareti gösterir. */
+  function item(label, run, o = {}) {
+    return h('button', { type: 'button', class: `ts-item${o.muted ? ' muted' : ''}${o.checked != null ? ' ts-check' : ''}`, role: o.checked != null ? (o.radio ? 'radio' : 'checkbox') : null, 'aria-checked': o.checked != null ? String(!!o.checked) : null, disabled: !!o.disabled, title: o.title, ...(o.attrs || {}), onclick: (e) => { if (!o.keep) closePop(); run(e); } },
+      h('span', { text: label }), o.key ? h('kbd', { 'data-noi18n': true, text: o.key }) : null);
+  }
+  function fillMore() {
+    pop.setAttribute('aria-label', T('Sığmayan araçlar'));
+    for (const b of folded) {
+      const key = b.id.slice(3);
+      const it = h('button', { type: 'button', class: 'ts-item ts-more-item', disabled: b.disabled, 'aria-pressed': b.getAttribute('aria-pressed'), onclick: () => { closePop(); b.click(); } });
+      it.innerHTML = ICON[key] ? svg(key) : `<span class="ts-glyph" data-noi18n>${b.querySelector('.ts-glyph').textContent}</span>`;
+      it.append(h('span', { text: b.title.split(/: | \(/)[0] }));
+      pop.append(it);
+    }
   }
   function fillElements() {
     const names = (M3D.CHEM && M3D.CHEM.ELEMENT_NAMES) || {};
@@ -402,6 +485,7 @@
     const hist = BU().history();
     btns.undo.disabled = !hist.undo;
     btns.redo.disabled = !hist.redo;
+    if (ctx.spinning) btns.spin.setAttribute('aria-pressed', String(!!ctx.spinning()));
     const text = hintText();
     hint.hidden = !text;
     hint.querySelector('span').textContent = text;
@@ -436,6 +520,7 @@
       if (!pop.hidden) { const b = popFor; closePop(); if (b) b.focus(); } else if (BU().boxing || BU().tool !== 'select') leave();
     });
     root.addEventListener('resize', closePop);
+    if (doc.fonts && doc.fonts.ready) doc.fonts.ready.then(() => { foldW = -1; fold(); });
     sync();
   }
 
@@ -457,9 +542,11 @@
         else if (v === 'sym') openCard('#sym-card');
         else if (v === 'card') openCard('#build-card');
         else return false;
-      } else return false;
+      } else if (k === 'card') openCard(`#${v}`);
+      else return false;
       return true;
     },
+    sync() { if (strip) sync(); },
     _sketch: sketch,
   };
 })(typeof window !== 'undefined' ? window : globalThis);

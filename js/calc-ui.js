@@ -1659,12 +1659,19 @@
       onAction: (kind, rec, extra) => action(kind, rec, extra),
       saveOutput: (data, name, kind) => save(data, name, kind),
       saveBytes: (bytes, name, ext, filterName) => (ctx.saveOutput ? ctx.saveOutput({ name, bytes, filterName, ext }) : null),
+      table: ctx.table ? {
+        job: (rec) => ctx.table.job(rec).then(savedToast, saveFailed),
+        sheet: (rec, tab, g) => ctx.table.sheet({ origin: `${rec.state.id}|${tab}|${g.title}`, title: [g.title, rec.state.title || rec.state.formula].filter(Boolean).join(' – '), head: g.head, rows: g.rows }).then(savedToast, saveFailed),
+      } : null,
       vib,
       toast,
       scene,
       svgToPNG,
       reportOrbital: (rec, item, iso) => action('reportOrbital', rec, { item, iso }),
     });
+
+    const savedToast = (r) => toast(r.updated ? `Tablo ekranındaki “${r.sheet}” sayfası güncellendi.` : `Tablo ekranındaki “${r.sheet}” sayfasına kaydedildi.`, 'ok');
+    const saveFailed = (e) => toast(`Tabloya kaydedilemedi: ${(e && e.message) || e}`, 'error');
 
     /** SVG metnini PNG veri adresine çevirir (beyaz zemin, ×2). */
     function svgToPNG(svg, w = 640, hh = 480) {
@@ -2771,6 +2778,7 @@
       const key = (id) => `${id}|${(list.find((r) => r.id === id) || {}).finishedAt || ''}`;
       return M3D.CalcTable.open({
         h, modal: modalShell, toast, save, unit: results.unit(),
+        toTable: ctx.table ? (g) => ctx.table.sheet({ origin: 'jobs', ...g }).then(savedToast, saveFailed) : null,
         records: ids ? list.filter((r) => ids.includes(r.id)) : list,
         cache: { has: (id) => tableRows.has(key(id)), get: (id) => tableRows.get(key(id)), set: (id, r) => tableRows.set(key(id), r) },
         load: async (id) => {

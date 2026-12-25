@@ -6,7 +6,7 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { launch, waitForTitle, idle } = require('./harness');
+const { launch, waitForTitle, idle, protocolView } = require('./harness');
 
 describe('Protokoller', { timeout: 600000 }, () => {
   let ctx;
@@ -25,7 +25,7 @@ describe('Protokoller', { timeout: 600000 }, () => {
 
   it('görünüm düğmesiyle açılır; hazır protokoller listelenir', async () => {
     const { win } = ctx;
-    await win.click('#open-protocol');
+    await protocolView(win);
     await win.waitForSelector('#protocol-pane .pr-item');
     assert.equal(await win.evaluate(() => document.getElementById('stage').dataset.view), 'protocol');
     assert.ok(await win.locator('#protocol-pane .pr-item').count() >= 10);
