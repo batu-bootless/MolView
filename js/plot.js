@@ -16,7 +16,8 @@
  * (başlık, eksen, renk…) açık hesap ve grafik adına göre oturum boyunca saklanır; varsayılan yapılanlar kalıcıdır.
  *
  * markers: false yalnız çizgi, line: false yalnız nokta çizer. Çizginin noktaları MARKER_GAP pikselden sık ise işaretlenmez
- * (yakınlaştırınca ya da özellikler penceresinden istenince görünür). sticks: her nokta tabandan (0) değere dikey çizgi
+ * (yakınlaştırınca ya da özellikler penceresinden istenince görünür). barWidth: sticks çizgisinin x birimiyle genişliği
+ * (histogram: komşu çubuklar arasında 2 px boşluk kalır). sticks: her nokta tabandan (0) değere dikey çizgi
  * (hesaplanmış spektrum çizgileri). pickable: false olan seri fareyle seçilmez (ör. genişletilmiş zarf ya da deneysel spektrum).
  *
  * Renkler sayfanın CSS değişkenlerinden okunur (--text, --muted, --line, --accent, --ink-0), böylece tema ile
@@ -419,6 +420,8 @@
           for (const p of ps) {
             if (p.x < xa || p.x > xb) continue;
             const on = hl && hl.s === k && hl.i === p.i;
+            const bar = s.barWidth ? Math.max(1.5, Math.abs(sx(p.x + s.barWidth / 2) - sx(p.x - s.barWidth / 2)) - 2) : 0;
+            if (bar) { if (p.y !== 0) cmds.push({ t: 'line', x1: sx(p.x), y1: sy(base), x2: sx(p.x), y2: sy(p.y), c: col, w: on ? bar + 2 : bar }); continue; }
             cmds.push({ t: 'line', x1: sx(p.x), y1: sy(base), x2: sx(p.x), y2: sy(p.y), c: col, w: on ? 3 : (s.width || 1.5) });
           }
           return;
@@ -589,6 +592,8 @@
             // Çizgide farenin çizgi boyunca herhangi bir yükseklikte olması yeter (çizginin üstünde kalırsa uzaklık eklenir)
             const top = Math.min(py, layout.sy(0));
             d = Math.hypot(px - mx, my < top ? top - my : 0);
+            const half = ser.barWidth ? Math.abs(layout.sx(p.x + ser.barWidth / 2) - px) : 0;
+            if (half && Math.abs(px - mx) <= half) d = my < top ? top - my : 0;
             if (d > 10) continue;
           } else d = Math.hypot(px - mx, py - my);
           if (d < 28 && (!best || d < best.d)) best = { s, i: p.i, d, p };

@@ -5631,7 +5631,7 @@
   const tableCtl = M3D.TableView.create({
     els: {
       scroll: $('#table-scroll'), sizer: $('#table-sizer'), rows: $('#table-rows'), status: $('#table-status'),
-      compute: $('#table-compute'), exportBtn: $('#table-export'), clear: $('#table-clear'), filter: $('#table-filter-preset'), tabs: $('#table-tabs'),
+      compute: $('#table-compute'), exportBtn: $('#table-export'), chartsBtn: $('#table-charts'), clear: $('#table-clear'), filter: $('#table-filter-preset'), tabs: $('#table-tabs'),
     },
     storage: desktop && desktop.docs ? desktop.docs('tables') : null,
     resolve: resolveSmiles,
@@ -5742,6 +5742,17 @@
   $('#table-export').addEventListener('click', () => {
     if (!tableCtl.hasRows()) return;
     $('#table-export-dialog').showModal();
+  });
+  $('#table-charts').addEventListener('click', () => {
+    if (!tableCtl.hasRows() || !M3D.TableCharts) return;
+    M3D.TableCharts.open({
+      doc: document,
+      matrix: () => tableCtl.matrix(),
+      openRow: (i) => tableCtl.openRow(i),
+      canOpen: (i) => tableCtl.canOpen(i),
+      save: saveData,
+      toSheet: (g) => saveSheetOf({ origin: `tablo|${g.title}`, name: g.title, head: g.head, rows: g.rows }),
+    });
   });
   $$('[data-texp]').forEach((b) =>
     b.addEventListener('click', async () => {

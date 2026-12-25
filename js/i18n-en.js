@@ -3732,6 +3732,43 @@
     /* Tepkime enerji profili */
     'Engeller (ileri / geri)': 'Barriers (forward / reverse)',
     'Hız belirleyen aralık': 'Rate-determining span',
+    /* Tablo grafikleri */
+    'Tablo grafikleri': 'Table charts',
+    'Grafikler…': 'Charts…',
+    'Sayısal sütunların dağılımı, histogramı, kutu grafiği, korelasyon haritası ve istatistikleri': 'Scatter, histogram, box plot, correlation map and statistics of the numeric columns',
+    'Grafik için sayısal sütun yok; önce özellikleri hesaplayın ya da sayısal sütunu olan bir tablo açın.': 'There is no numeric column to chart; calculate the properties first or open a table with a numeric column.',
+    'Grafik türü': 'Chart type',
+    'Dağılım ve regresyon': 'Scatter and regression',
+    'Histogram': 'Histogram',
+    'Kutu grafiği': 'Box plot',
+    'Korelasyon haritası': 'Correlation map',
+    'Kutu grafiğinin ölçeği': 'Scale of the box plot',
+    'Her sütun kendi ölçeğinde': 'Each column on its own scale',
+    'Ortak eksen': 'Shared axis',
+    'Aralık sayısı (0: kendiliğinden)': 'Number of bins (0: automatic)',
+    'Sütun': 'Column',
+    'boş': 'empty',
+    'en küçük': 'min',
+    'Ç1': 'Q1',
+    'ortanca': 'median',
+    'Ç3': 'Q3',
+    'aykırı': 'outliers',
+    'Regresyon': 'Regression',
+    'Noktaya tıklayınca o satırın molekülü açılır.': 'Clicking a point opens the molecule of that row.',
+    'satır sayısı': 'number of rows',
+    'Sütunların kutu grafiği': 'Box plot of the columns',
+    'Sütunlar arası korelasyon haritası': 'Correlation map of the columns',
+    'Kutu çeyrekler arası aralıktır; bıyıklar 1,5 × ÇAA içindeki en uç değerlere, noktalar aykırı değerlere gider.': 'The box is the interquartile range; the whiskers reach the most extreme values within 1.5 × IQR and the dots are outliers.',
+    'Kutu çeyrekler arası aralıktır; bıyıklar 1,5 × ÇAA içindeki en uç değerlere, noktalar aykırı değerlere gider. Her sütun kendi ölçeğinde çizilir, bu yüzden kutuların boyları karşılaştırılamaz.': 'The box is the interquartile range; the whiskers reach the most extreme values within 1.5 × IQR and the dots are outliers. Each column is drawn on its own scale, so the heights of the boxes cannot be compared.',
+    'Mavi birlikte artan, kırmızı ters yönde değişen sütunlardır; yalnız iki sütunun da dolu olduğu satırlar sayılır.': 'Blue marks columns that rise together, red columns that move in opposite directions; only rows filled in both columns are counted.',
+    'Grafik': 'Chart',
+    'Yatay': 'Horizontal',
+    'Dikey': 'Vertical',
+    'Sütun istatistikleri': 'Column statistics',
+    'Grafiği kaydet (PNG)': 'Save the chart (PNG)',
+    'İstatistikleri tabloya kaydet': 'Save the statistics to the table',
+    /* Tablo grafikleri */
+    'ortalama': 'mean',
   };
 
   // Çözücü adları: veri dosyasındaki İngilizce ad (js/data/solvents.js)
@@ -4546,6 +4583,10 @@
     [/^Değer \((.+)\)$/, 'Value ($1)'],
     [/^Bir öncekine göre \((.+)\)$/, 'Against the previous ($1)'],
     [/^(.+) seviyede (enerji|frekans \(termokimya\) sonucu) yok; (.*)elle değer girin ya da hesabı değiştirin\.$/, 'Level $1 has no $2; $3enter a value by hand or change the calculation.'],
+    /* Tablo grafikleri */
+    [/^(\d+) satır · (\d+) aralık \((.+)\) · aralık genişliği (.+)$/, (m, n, k, r, w) => `${n} rows · ${k} bins (${r === 'elle' ? 'by hand' : r}) · bin width ${w}`],
+    [/^(.+) dağılımının histogramı$/, 'Histogram of $1'],
+    [/^(.+ – .+) dağılımı$/, 'Scatter of $1'],
   ];
 
   M3D.I18N_EN = { exact, subs };

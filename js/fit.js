@@ -64,9 +64,9 @@
     if (!fin(v)) return '—';
     const a = Math.abs(v);
     const s = a !== 0 && (a < 1e-3 || a >= 1e5)
-      ? v.toExponential(Math.max(1, d - 2)).replace('.', ',').replace('e', '·10^')
-      : String(Number(v.toFixed(d))).replace('.', ',');
-    return s.replace(/^-/, '−');
+      ? v.toExponential(Math.max(1, d - 2)).replace(/e\+?/, '·10^')
+      : String(Number(v.toFixed(d)));
+    return (M3D.I18N && M3D.I18N.lang === 'en' ? s : s.replace('.', ',')).replace(/-/g, '−');
   };
   const sgn = (v, d) => (v < 0 ? ' − ' : ' + ') + num(Math.abs(v), d);
 

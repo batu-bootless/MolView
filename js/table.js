@@ -342,6 +342,7 @@
       els.compute.disabled = !has || !mol || !engine();
       els.compute.hidden = els.filter.hidden = !mol;
       els.exportBtn.disabled = !has;
+      if (els.chartsBtn) els.chartsBtn.disabled = !has;
       els.clear.disabled = !has;
       els.filter.disabled = !S.computed;
       if (onChange) onChange(has && mol);
@@ -804,7 +805,7 @@
       saveRow, saveSheet, addSheet: () => add().id, activate, close, reopen, restore, flush, flushSync, removeRow, removeCol, show: () => show(S), matrix,
       hasRows: () => S.rows.length > 0, viewCount: () => S.view.length, isComputed: () => S.computed, render,
       numeric: (label) => { const c = allCols().find((x) => x[1] === label); return !!c && numericCol(c[0]); },
-      openRow: (i) => openRow(S.view[i]),
+      openRow: (i) => openRow(S.view[i]), canOpen: (i) => canOpen(S.view[i]),
       get sheet() { return S; },
       get sheets() { return sheets.map((s) => ({ id: s.id, name: s.name, kind: s.kind, saved: s.saved, count: s.loaded ? s.rows.length : s.count, active: s === S })); },
     };
