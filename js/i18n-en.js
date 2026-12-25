@@ -3065,6 +3065,13 @@
     'Ağırlıkları hesapla': 'Compute weights',
     '298,15 K\'de seçilen enerjiye göre paylar; aynı molekülün konformerleri için': 'Populations at 298.15 K from the chosen energy; for conformers of one molecule',
     'Birleşik eğri, görünen hesapların ağırlıklı ortalamasıdır. Deneysel eğri en yüksek tepeye göre ölçeklenir ve ortalamaya girmez.': 'The combined curve is the weighted average of the visible calculations. Experimental curves are scaled to the highest peak and are not part of the average.',
+    /* İzotopolog karşılaştırması */
+    'İzotopolog karşılaştırması': 'Isotopologue comparison',
+    'Karşılaştırılacak izotoplar': 'Isotopes to compare',
+    'Frekanslar yeniden çözülüyor…': 'Solving the frequencies again…',
+    'İzotopolog spektrumları': 'Isotopologue spectra',
+    '+ Küme ekle': '+ Add set',
+    'Frekanslar bu hesabın ikinci türevlerinden yeniden çözülür; yeni hesap gerekmez.': 'The frequencies are solved again from this calculation\'s second derivatives; no new calculation is needed.',
   };
 
   // Çözücü adları: veri dosyasındaki İngilizce ad (js/data/solvents.js)

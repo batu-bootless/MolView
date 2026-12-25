@@ -309,4 +309,28 @@ describe('Hesap ekranı: analiz araçları', { timeout: 300000 }, () => {
     await D.locator('button:has-text("Kapat")').click();
     await win.waitForFunction(() => !document.querySelector('.calc-specmix-dlg'));
   });
+
+  it('izotopologlar: ²H ve ¹³C kümeleri yan yana; kayma ve ZPE farkı, ortak spektrum, CSV', async () => {
+    const { win } = ctx;
+    await run(win, { method: 'hf', basis: 'sto-3g', jobType: 'freq' });
+    await tab(win, 'vib');
+    const C = win.locator(`${RES} .calc-iso-cmp`);
+    await C.locator('summary').click();
+    await C.locator('[data-iso="H"]').click();
+    await C.locator('.calc-iso-table').waitFor({ timeout: 20000 });
+    await C.locator('[data-iso="text"]').fill('C:13');
+    await C.locator('[data-iso="add"]').click();
+    await win.waitForFunction(() => document.querySelectorAll('.calc-iso-cmp .calc-iso-table thead th').length === 6);
+    const row = await C.locator('.calc-iso-table tbody tr').nth(await C.locator('.calc-iso-table tbody tr').count() - 2).locator('td').allTextContents();
+    assert.match(row[2], /^−/, `ağır izotopta ZPE düşer (${row})`);
+    const names = await win.evaluate(() => document.querySelectorAll('.calc-iso-cmp canvas').length);
+    assert.equal(names, 1);
+    const got = await win.evaluate(() => new Promise((resolve) => {
+      const b = [...document.querySelectorAll('.calc-iso-cmp .calc-export button')].find((x) => x.textContent === 'CSV');
+      resolve(!!b);
+    }));
+    assert.ok(got);
+    await C.locator('.calc-track-chip button').first().click();
+    await win.waitForFunction(() => document.querySelectorAll('.calc-iso-cmp .calc-iso-table thead th').length === 4);
+  });
 });

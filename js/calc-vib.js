@@ -655,6 +655,7 @@
 
     // Spektrum
     if (hasIR || hasR) cards.append(renderSpectrum(env, vs, selectMode));
+    if (rows.length && M3D.CalcIsotopes && (fd.has.hessian || fd.hessianLower)) cards.append(M3D.CalcIsotopes.card({ ...env0, selectMode: (i) => selectMode(i, true) }));
 
     function selectMode(i, start, focus) {
       vs.mode = i;
@@ -863,6 +864,21 @@
     return sec;
   }
 
+  /** Hesap klasöründeki ikinci türevler ve dipol türevleri: izotop değişiminde frekans ve şiddetler bunlarla yeniden çözülür. */
+  async function loadBin(env) {
+    const { fd, st } = env;
+    if (st.freqBin) return st.freqBin;
+    if (fd.n > TH().MAX_ATOMS_JS) throw new Error(`${TH().MAX_ATOMS_JS} atomdan büyük yapılarda izotop değişikliği için yeni hesap gerekir`);
+    if (fd.hessianLower) { // içe aktarılan ara dosyanın kuvvet sabitleri (alt üçgen)
+      st.freqBin = { hessian: lowerToSquare(fd.hessianLower, 3 * fd.n), apt: null };
+      return st.freqBin;
+    }
+    if (!env.loadBinary || !fd.has.hessian) throw new Error(fd.has.hessian ? 'Hessian dosyası okunamadı' : 'Bu hesapta Hessian dosyası yok; izotop için yeni hesap gerekir');
+    const npy = async (name, on) => { const b = on ? await env.loadBinary(name).catch(() => null) : null; return b ? TH().parseNpy(b) : null; };
+    st.freqBin = { hessian: TH().parseNpy(await env.loadBinary('hessian.npy')), apt: await npy('apt.npy', fd.has.apt), aat: await npy('aat.npy', fd.has.aat) };
+    return st.freqBin;
+  }
+
   /* ---------- Termokimya sekmesi ---------- */
   function thermoState(env) {
     const st = env.st;
@@ -933,21 +949,9 @@
 
     async function ensureBin() {
       if (ts.bin) return ts.bin;
-      if (fd.n > TH().MAX_ATOMS_JS) throw new Error(`${TH().MAX_ATOMS_JS} atomdan büyük yapılarda izotop değişikliği için yeni hesap gerekir`);
-      if (fd.hessianLower) { // içe aktarılan ara dosyanın kuvvet sabitleri (alt üçgen)
-        ts.bin = { hessian: lowerToSquare(fd.hessianLower, 3 * fd.n), apt: null };
-        return ts.bin;
-      }
-      if (!env.loadBinary || !fd.has.hessian) throw new Error(fd.has.hessian ? 'Hessian dosyası okunamadı' : 'Bu hesapta Hessian dosyası yok; izotop için yeni hesap gerekir');
       ts.loading = true;
       status.textContent = 'Hessian yükleniyor…';
-      try {
-        const hb = await env.loadBinary('hessian.npy');
-        const ab = fd.has.apt ? await env.loadBinary('apt.npy').catch(() => null) : null;
-        const gb = fd.has.aat ? await env.loadBinary('aat.npy').catch(() => null) : null;
-        ts.bin = { hessian: TH().parseNpy(hb), apt: ab ? TH().parseNpy(ab) : null, aat: gb ? TH().parseNpy(gb) : null };
-        return ts.bin;
-      } finally { ts.loading = false; }
+      try { ts.bin = await loadBin(env); return ts.bin; } finally { ts.loading = false; }
     }
 
     async function update() {
@@ -1059,7 +1063,7 @@
 
   const api = {
     freqStep, extractFreq, normModes, modeRows, sticksFor, scaleHint, spectrumSeries, specTitle, spectrumPNG, unitMode, displacedAtoms, dipoleDerivative, vibFrames, modesCSV, modeXYZ,
-    defaultSettings, recompute, thermoRows, partRows, thermoCSV, std1MCorrection, eConv, sConv,
+    defaultSettings, recompute, loadBin, thermoRows, partRows, thermoCSV, std1MCorrection, eConv, sConv,
     countsOf, speciesOf, reaction, renderVib, renderThermo, thermoBlock, modesBlock, spectrumBlock,
   };
   M3D.CalcVib = api;

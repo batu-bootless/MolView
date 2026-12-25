@@ -157,7 +157,7 @@ Durum: ✔ var · ≈ yakın karşılık (farkı yazılı) · ✘ kapsam dışı
 | G-U02 | Küp üretimi | Yüzeyler; içe aktarılan dosyada yerel üretim | ✔ | su | `test_f4_props.Cubes.test_integrals`<br>`birim/qm-io › değerlendirici: ızgara`<br>`birim/qm-jobs › küp üretimi` |
 | G-U03 | Küp aritmetiği | Yüzeyler › Küp aritmetiği | ✔ | — | `birim/cube › aritmetik` |
 | G-U04 | Biçim dönüştürme | Dönüştür penceresi (xyz, Z-matris, girdi, mol, sdf, pdb) | ✔ | — | `birim/qm-io › dönüştürücü: her biçim`<br>`ekran/calc-io › biçim dönüştürücü` |
-| G-U05 | Termokimyayı yeniden çözme | Termokimya: sıcaklık, basınç, izotop, ölçek | ✔ | D₂O | `birim/calc-vib › termokimya: izotop değişikliği` |
+| G-U05 | Termokimyayı yeniden çözme | Termokimya: sıcaklık, basınç, izotop, ölçek; Titreşimler › İzotopolog karşılaştırması | ✔ | D₂O | `birim/calc-vib › termokimya: izotop değişikliği`<br>`birim/calc-isotopes › D₂O`<br>`ekran/analysis › izotopologlar` |
 | G-U06 | Girdi denetimi | Girdi dosyası içe aktarma (karşılığı olmayan anahtarlar bildirilir) | ✔ | örnek girdiler | `birim/qm-io › anahtar kelimeler: karşılığı olmayanlar`<br>`birim/calc-f15 › anahtar kelimeler: ileri iş türleri`<br>`birim/calc-f15 › girdi dosyası` |
 
 ## 7. Ek özellikler
