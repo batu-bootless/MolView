@@ -14,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        is: [1, 2, 3, 4, 5, 6]
+        is: [test_no_gpl_module_loaded, ResponseSolver, test_vcd]
     defaults:
       run:
         shell: bash
@@ -27,30 +27,6 @@ jobs:
           mkdir _sina && tar -xzf m.tar.gz -C _sina && ./_sina/Scripts/conda-unpack.exe
           powershell -c "(Get-CimInstance Win32_Processor).Name"
           python -c "import ctypes;print('AVX-512:', ctypes.windll.kernel32.IsProcessorFeaturePresent(41))"
-      - name: Koruma (eski paket)
+      - name: Test
         run: |
-          set +e
-          cat > g.py <<'PY'
-          import os, sys
-          if sys.argv[1] == 'korumalı':
-              sys.path.insert(0, 'engines/driver')
-              import molview_qm
-          import numpy as np
-          r = np.random.default_rng(0)
-          for n, k in ((55, 144), (55, 200), (300, 400), (1200, 900), (2000, 2000)):
-              a, b = r.normal(size=(n, k)), r.normal(size=(k, n))
-              c, d = a @ b, a @ a.T
-              assert abs(c[0, 0] - (a[0] * b[:, 0]).sum()) < 1e-9 and abs(d[-1, -1] - (a[-1] ** 2).sum()) < 1e-9
-          print('doğru', os.environ.get('OPENBLAS_CORETYPE'))
-          PY
-          for i in 1 2 3; do for m in korumasız korumalı; do o=$(./_sina/python.exe -I -X utf8 g.py $m 2>/dev/null); echo "@@ $m çıkış $? $o"; done; done
-          for k in test_vcd test_list_start_and_triplet test_dft_refinement_and_spectra test_dft_opt_matches_direct_optimizer; do
-            ./_sina/python.exe -I -X utf8 -m unittest discover -s engines/tests -k $k > o.txt 2>&1; echo "@@ sürücü $k çıkış $?"; tail -12 o.txt | cut -c1-3000
-          done
-          exit 0
-      - name: Bütün testler (AMD AVX-512, koruma ayarıyla)
-        run: |
-          set +e
-          powershell -c "(Get-CimInstance Win32_Processor).Name" | grep -q AMD && python -c "import ctypes,sys;sys.exit(not ctypes.windll.kernel32.IsProcessorFeaturePresent(41))" || exit 0
-          OPENBLAS_CORETYPE=Sandybridge ./_sina/python.exe -I -X utf8 engines/tools/run_tests.py test_f2_engines test_f3_freq test_f7_paths test_f8_td test_f9_mag test_hiz test_roa 2>&1 | grep -aE "^(geçti|KALDI|FAIL|ERROR)|AssertionError"
-          exit 0
+          for i in 1 2 3; do ./_sina/python.exe -I -X utf8 -m unittest discover -s engines/tests -k ${{ matrix.is }} 2>&1 | tail -30 | cut -c1-3000; echo "@@ ${{ matrix.is }} çıkış ${PIPESTATUS[0]}"; done
