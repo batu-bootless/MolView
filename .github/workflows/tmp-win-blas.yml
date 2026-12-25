@@ -1,0 +1,61 @@
+# GEÇİCİ tanı: Windows'ta OpenBLAS matris çarpımı hangi yapı, çekirdek ve iş parçacığı sayısında çöküyor? İş bitince silinecek.
+name: Geçici Windows OpenBLAS tanısı
+on:
+  push:
+    branches: [claude/affectionate-edison-v9vmnn]
+    paths: [.github/workflows/tmp-win-blas.yml]
+permissions:
+  contents: read
+jobs:
+  blas:
+    name: makine ${{ matrix.n }}
+    runs-on: windows-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        n: [1, 2, 3]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Dene
+        env:
+          MAMBA_ROOT_PREFIX: ${{ runner.temp }}/mamba
+        run: |
+          set +e
+          powershell -c "(Get-CimInstance Win32_Processor).Name"
+          curl -fsSL --retry 6 --retry-all-errors -o mm.tar.bz2 "https://conda.anaconda.org/conda-forge/win-64/micromamba-2.10.0-0.tar.bz2"
+          python -c "import tarfile; tarfile.open('mm.tar.bz2').extractall('mm')"
+          cat > t.py <<'PY'
+          import sys, faulthandler
+          import numpy as np
+          from concurrent.futures import ThreadPoolExecutor
+          mode = sys.argv[1]
+          rng = np.random.default_rng(0)
+          if mode == 'core':
+              from threadpoolctl import threadpool_info
+              print([(i.get('version'), i.get('architecture'), i.get('threading_layer'), i.get('num_threads')) for i in threadpool_info()]); sys.exit()
+          def ok(n, m, k):
+              a, b = rng.normal(size=(n, k)), rng.normal(size=(k, m))
+              c = a @ b
+              assert abs(c[0, 0] - float((a[0] * b[:, 0]).sum())) < 1e-9 and abs(c[-1, -1] - float((a[-1] * b[:, -1]).sum())) < 1e-9
+          if mode == 'tek':
+              for n in (50, 200, 816, 1500):
+                  ok(n, n, n); ok(n, n + 7, 2 * n + 3); ok(3 * n, 37, n)
+          else:
+              with ThreadPoolExecutor(4) as ex: list(ex.map(lambda i: ok(300 + 13 * (i % 9), 900, 400), range(60)))
+          PY
+          for v in "0.3.34 *pthreads*_2" "0.3.34 *pthreads*_1" "0.3.34 *pthreads*_0" "0.3.33 *pthreads*" "0.3.32 *pthreads*" "0.3.30 *pthreads*_4" "0.3.34 *openmp*_2"; do
+            E="$RUNNER_TEMP/e"; rm -rf "$E"
+            mm/Library/bin/micromamba.exe create -y -q -p "$E" -c conda-forge python=3.12 numpy threadpoolctl "libblas=*=*openblas" "libopenblas ${v}" >/dev/null 2>&1 || { echo "@@ $v kurulamadı"; continue; }
+            echo "@@ $v :: $("$E/python.exe" -I t.py core 2>&1 | tail -1)"
+            for c in "" Prescott Nehalem Sandybridge Haswell Zen SkylakeX Cooperlake Sapphirerapids; do
+              r=""
+              for th in 1 4; do for m in tek cok; do
+                f=0; for i in 1 2 3; do OPENBLAS_CORETYPE=$c OPENBLAS_NUM_THREADS=$th OMP_NUM_THREADS=$th timeout 60 "$E/python.exe" -I t.py $m >/dev/null 2>&1 || f=$((f+1)); done
+                r="$r  $m/$th:$f"
+              done; done
+              echo "@@    çekirdek=${c:-kendiliğinden}  (3 denemede çökme)$r"
+            done
+          done
