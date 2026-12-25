@@ -268,6 +268,7 @@ describe('Hesap ekranı: orbitaller, yüzeyler, yükler ve elektrik', { timeout:
     await win.waitForFunction(() => document.documentElement.lang === 'en', null, { timeout: 30000 });
     await idle(win);
     await win.click('[data-view="calc"]');
+    await win.waitForFunction(() => M3D.calcCtl.jobs().some((j) => j.status === 'done'), null, { timeout: 30000 });
     const done = await win.evaluate(() => M3D.calcCtl.jobs().filter((j) => j.status === 'done').map((j) => ({ id: j.id, title: j.title })));
     const first = done[done.length - 1];
     await win.evaluate((i) => M3D.calcCtl.open(i), first.id);

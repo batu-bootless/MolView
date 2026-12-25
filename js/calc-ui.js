@@ -864,6 +864,9 @@
     }
 
     /* ---------- Molekül ---------- */
+    const sceneKeyOf = (m) => (m && m.atoms && m.atoms.length ? `${m.title || ''}|${m.atoms.length}|${m.atoms.slice(0, 4).map((a) => `${a.elem}${(+a.x).toFixed(3)}`).join(',')}` : '');
+    let sceneKey = ''; // hesaba en son bakıldığında sahnede açık olan molekül
+    /** Sahnedeki molekülü alır. force değilse yalnız sahne değiştiyse: işten ya da kümeden alınan yapı ekrana dönünce kaybolmaz. */
     function refreshMolecule(force) {
       const m = ctx.getMolecule ? ctx.getMolecule() : null;
       if (!m || !m.atoms || !m.atoms.length) {
@@ -876,8 +879,9 @@
         if (!currentId) showSetupMolecule();
         return false;
       }
-      const key = `${m.title || ''}|${m.atoms.length}|${m.atoms.slice(0, 4).map((a) => `${a.elem}${(+a.x).toFixed(3)}`).join(',')}`;
-      if (!force && key === molKey) return false;
+      const key = sceneKeyOf(m);
+      if (!force && mol && (key === molKey || key === sceneKey)) return false;
+      sceneKey = key;
       molKey = key;
       clearPicks();
       cifText = typeof m.cif === 'string' ? m.cif : '';
@@ -899,6 +903,7 @@
     function setMolecule(m, { charge, mult, title } = {}) {
       mol = { atoms: m.atoms.map((a) => [a[0], +a[1], +a[2], +a[3]]), charge: charge ?? m.charge ?? 0, mult: mult ?? m.mult ?? 1, title: title || m.title || '' };
       molKey = `job|${mol.title}|${mol.atoms.length}`;
+      sceneKey = sceneKeyOf(ctx.getMolecule ? ctx.getMolecule() : null);
       model.pbcCell = null;
       clearPicks();
       model.charge = mol.charge;

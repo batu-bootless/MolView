@@ -924,7 +924,7 @@
     }
     return v.map(([k, x]) => [k, typeof x === 'number' ? +x.toPrecision(10) : x]);
   }
-  async function saveInfoToTable() {
+  async function saveInfoToTable(values = infoValues()) {
     if (!current) return;
     const { entry, key, descriptors: d } = current;
     const p = entry.meta.props || {};
@@ -932,7 +932,7 @@
     try {
       const r = await tableCtl.saveRow({
         key: `mol:${identOf(entry) || smiles || key || entry.meta.title}`, name: entry.meta.label || entry.meta.title || 'Molekül', smiles,
-        input: smiles || (entry.format === 'sdf' ? entry.data : ''), cid: hasPubCid(entry.meta.cid) ? entry.meta.cid : null, values: infoValues(),
+        input: smiles || (entry.format === 'sdf' ? entry.data : ''), cid: hasPubCid(entry.meta.cid) ? entry.meta.cid : null, values,
       });
       toast(r.updated ? `Tablo ekranındaki “${r.sheet}” sayfası güncellendi.` : `Tablo ekranındaki “${r.sheet}” sayfasına kaydedildi.`);
     } catch (e) { toast(`Tabloya kaydedilemedi: ${(e && e.message) || e}`, 'error'); }
@@ -1538,7 +1538,7 @@
 
   $$('.view-switch [data-view]').forEach((b) => b.addEventListener('click', async () => {
     await setView(b.dataset.view);
-    if (b.dataset.view === 'calc' && M3D.calcCtl) M3D.calcCtl.refreshMolecule(false); // hesap penceresi etkin molekülü alır
+    if (b.dataset.view === 'calc' && M3D.calcCtl) M3D.calcCtl.refreshMolecule(false); // sahnedeki molekül değiştiyse alınır
   }));
   /* Çalışma alanı düğmesinin oku: Rapor, Protokol, Dosya aç */
   const docsMenu = $('#docs-menu');
@@ -6183,6 +6183,7 @@
     ['GHS sınıflandırması ve mevzuat verisi', 'Güvenlik ve mevzuat modülündeki GHS etiket öğeleri, SVHC/Ek XVII durumu, UN numarası ve reaktif grup bilgileri kamuya açık kaynaklardan (uyumlaştırılmış CLP sınıflandırması, Avrupa Kimyasallar Ajansı bildirimleri, Tehlikeli Maddeler Veri Bankası, CAMEO) PubChem üzerinden derlenmiştir; bilgi amaçlıdır.', 'https://pubchem.ncbi.nlm.nih.gov/'],
     ['Türkçe zararlılık (H) ve önlem (P) ifadeleri', 'SEA Yönetmeliği (Maddelerin ve Karışımların Sınıflandırılması, Etiketlenmesi ve Ambalajlanması) terminolojisine göre hazırlanmıştır; resmî metinle doğrulanmalıdır.', 'https://www.mevzuat.gov.tr/'],
     ['Sucul toksisite tahmini yöntemi (ECOSAR)', 'Tahmini zararlılık modülündeki sucul akut toksisite, EPA ECOSAR nötr-organik temel narkoz yaklaşımına dayanır; yöntem kamuya açıktır. Çıktılar in silico tahmindir ve bağlayıcı değildir.', 'https://www.epa.gov/tsca-screening-tools/ecological-structure-activity-relationships-ecosar-predictive-model'],
+    ['X ışını saçılma çarpanları (Waasmaier ve Kirfel, 1995)', 'Toz kırınım deseninde kullanılan serbest atom saçılma çarpanlarının katsayıları (DABAX tablosu); kamu malı. Acta Cryst. A51, 416–431 (1995).', 'https://doi.org/10.1107/S0108767394013292'],
     ['Sucul akut tehlike eşikleri (GHS/SEA)', 'LC50/EC50 → sucul akut 1/2/3 kategori eşikleri BM GHS ve SEA Yönetmeliği uyumlaştırılmış ölçütlerine göredir.', 'https://unece.org/about-ghs'],
     ['Genotoksisite yapısal uyarıları (Benigni-Bossa / ISS)', 'Genotoksisite/kanserojenlik yapısal uyarı setinin (SMARTS) temeli Benigni-Bossa / ISS yöntemidir; yayınlanmış ve kamuya açıktır. Yalnızca varlık/yokluk düzeyinde uyarıdır, deneysel doğrulama gerektirir.', 'https://doi.org/10.1021/cr200169a'],
   ];
@@ -6300,6 +6301,44 @@
     label: safeName,
     save: (f) => saveOutput({ name: f.name, bytes: f.bytes, filterName: f.filter, ext: f.ext }),
   });
+  /** Sahnede tek başına açık kristal: { key, cif, c } ya da null (CIF değilse, hücresi okunamıyorsa). */
+  const crystals = new WeakMap();
+  let crystalSeq = 0;
+  function sceneCrystal() {
+    if (!current || current.info.isMacro || current.entry.format !== 'cif' || !M3D.Crystal) return null;
+    const { entry } = current;
+    if (!crystals.has(entry)) {
+      let r = null;
+      const cif = (entry.meta && entry.meta.cif) || entry.data; // meta.cif: simetri işlemleri ve ısıl titreşimle özgün kayıt
+      try { r = { key: ++crystalSeq, cif, c: M3D.Crystal.fromCif(cif) }; } catch { /* hücresi yok */ }
+      crystals.set(entry, r);
+    }
+    return crystals.get(entry);
+  }
+  const saveSheetOf = async (g) => {
+    try {
+      const r = await tableCtl.saveSheet({ ...g, name: `${g.name} – ${entryLabel(current.entry)}` });
+      toast(r.updated ? `Tablo ekranındaki “${r.sheet}” sayfası güncellendi.` : `Tablo ekranındaki “${r.sheet}” sayfasına kaydedildi.`);
+    } catch (e) { toast(`Tabloya kaydedilemedi: ${(e && e.message) || e}`, 'error'); }
+  };
+  const saveData = (data, name, kind) => (kind === 'dataurl' ? saveOutput({ name, dataUrl: data, filterName: 'PNG görüntüsü', ext: 'png' }) : saveOutput({ name, text: data, filterName: 'CSV tablosu', ext: name.split('.').pop() }));
+  if (M3D.CrystalCard) {
+    M3D.CrystalCard.create({
+      viewer, toast, crystal: sceneCrystal, sheet: saveSheetOf, save: saveData,
+      title: () => (current ? entryLabel(current.entry) : ''), safe: () => safeName(),
+      rep: (r) => update({ rep: r }),
+      openText: async (name, text) => { try { await showEntry(Sources.fromText(name, text)); } catch (e) { toast(`Yapı açılamadı: ${(e && e.message) || e}`, 'error'); } },
+    });
+  }
+  if (M3D.ShapeCards) {
+    M3D.ShapeCards.create({
+      viewer, toast, current: () => current, crystal: sceneCrystal,
+      selection: () => (M3D.BuilderUI ? M3D.BuilderUI._sel() : []),
+      values: (v) => saveInfoToTable(v),
+      sheet: saveSheetOf,
+      savePNG: (c, name) => saveOutput({ name: `${safeName()}-${name}.png`, dataUrl: c.toDataURL('image/png'), filterName: 'PNG görüntüsü', ext: 'png' }),
+    });
+  }
   if (M3D.Workbench) {
     M3D.Workbench.init({
       menu: viewMenus.menu, spinning: () => viewer.state.spin,

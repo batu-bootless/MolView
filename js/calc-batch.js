@@ -115,7 +115,11 @@
     let geo = new Map();          // satır → { atoms, charge, mult } ya da { err }
     let run = null;               // { ids: Map(id → [satır…]), total, done, failed, stopped, label }
     const last = new Map();       // iş kimliği → son durum satırı (gönderme yanıtından önce gelebilir)
-    const changed = () => { if (onChange) onChange(); };
+    let marked = null; // "sürüyor" işareti konan sayfa
+    const changed = () => {
+      if (busy() && !marked && table.setBusy) { marked = table; marked.setBusy(true); } else if (!busy() && marked) { marked.setBusy(false); marked = null; }
+      if (onChange) onChange();
+    };
 
     async function structure(r) {
       const key = `${r.input}|${r.smiles}`;

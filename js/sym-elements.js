@@ -93,12 +93,13 @@
   /** Dışbükey çokgen (köşeler sırayla); kalınlıksız, iki yüzlü. */
   function polygon(v, P, n, color, opacity) {
     const up = { x: n[0], y: n[1], z: n[2] };
+    const off = (k) => P.map((p) => ({ x: p.x + k * n[0], y: p.y + k * n[1], z: p.z + k * n[2] })); // iki yüz üst üste binince desen oluşmasın
     const dn = { x: -n[0], y: -n[1], z: -n[2] };
     const N = P.length;
     const faces = [];
     for (let i = 1; i < N - 1; i++) faces.push(0, i, i + 1);
     for (let i = 1; i < N - 1; i++) faces.push(N, N + i + 1, N + i);
-    return v.addCustom({ vertexArr: P.concat(P.map((p) => ({ ...p }))), normalArr: P.map(() => up).concat(P.map(() => dn)), faceArr: faces, color, opacity });
+    return v.addCustom({ vertexArr: off(0.006).concat(off(-0.006)), normalArr: P.map(() => up).concat(P.map(() => dn)), faceArr: faces, color, opacity });
   }
 
   function scene(info, el, on) {

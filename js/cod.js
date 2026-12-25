@@ -268,6 +268,20 @@
     }
     return sites;
   }
+  /** CIF'in çözümlemeye yeten özü: hücre, simetri işlemleri, atom yerleri ve ısıl titreşim (yansıma listesi, metinler atılır). */
+  function coreCif(cif) {
+    const text = String(cif || '');
+    const c = cifSummary(text).cell;
+    if (!c) return '';
+    const q = (v) => (/[\s'"]/.test(v) || v === '' ? `'${String(v).replace(/'/g, '')}'` : v);
+    const sg = cifSummary(text).spaceGroup;
+    const L = ['data_kristal', ...(sg ? [`_symmetry_space_group_name_H-M ${q(sg)}`] : []), ...['a', 'b', 'c'].map((k) => `_cell_length_${k} ${c[k]}`), ...['alpha', 'beta', 'gamma'].map((k) => `_cell_angle_${k} ${c[k]}`)];
+    for (const b of cifLoops(text)) {
+      if (!b.headers.some((h) => /_symop_operation_xyz|_equiv_pos_as_xyz|_atom_site_fract_x|_atom_site_aniso_(U|B)_11/i.test(h))) continue;
+      L.push('loop_', ...b.headers, ...b.rows.filter((r) => r.length === b.headers.length).map((r) => r.map((v) => q(String(v))).join(' ')));
+    }
+    return `${L.join('\n')}\n`;
+  }
   /* Asimetrik birim + simetri → konvansiyonel birim hücre (tekilleştirilmiş, P1 CIF). */
   function expandCrystal(cif) {
     const text = String(cif || '');
@@ -476,6 +490,7 @@
         spaceGroup: sum.spaceGroup || null,
         cell: sum.cell || null,
         experimental: true,
+        cif: coreCif(cif), // simetri ve ısıl titreşim: veri alanı hücresi doldurulmuş P1 yazımıdır
       },
     };
   }
@@ -531,7 +546,12 @@
     parseOptimade,
     cifSummary,
     parseSites,
+    cifLoops,
+    parseSymops,
+    parseSymComponent,
+    elementOf,
     cifForDisplay,
+    coreCif,
     expandCrystal,
     crystal,
     offline,

@@ -48,10 +48,10 @@ describe('Tablodan toplu hesap', { timeout: 300000 }, () => {
     await win.click('#table-qm-start');
     // Hesap sürerken başka sayfaya geçilir: sonuçlar yine başladığı sayfaya yazılır
     await win.click('#table-tabs .tb-add');
-    assert.equal(await win.locator('#table-rows .trow').count(), 0);
+    assert.equal(await win.locator('#table-rows .trow[data-id]').count(), 0);
     await win.waitForSelector('#table-tabs .tb-item:nth-child(1).busy');
     await win.waitForFunction(() => !document.querySelector('#table-tabs .tb-item.busy'), null, { timeout: 120000 });
-    assert.equal(await win.locator('#table-rows .trow').count(), 0);
+    assert.equal(await win.locator('#table-rows .trow[data-id]').count(), 0);
     await win.click('#table-tabs .tb-item:nth-child(1) .tb-tab');
     await win.waitForFunction(() => /Toplu hesap bitti/.test(document.querySelector('#table-status').textContent), null, { timeout: 120000 });
     assert.match(await status(win), /4 \/ 4 satır/);

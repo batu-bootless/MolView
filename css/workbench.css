@@ -474,3 +474,45 @@ body.calc-own-window .view-switch [data-view='calc']::after { content: ''; displ
 .sym-chips { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 3px; }
 .sym-chips button { min-width: 22px; height: 22px; padding: 0 4px; border: 1px solid var(--line); border-radius: 5px; background: var(--ink-0); font-size: 11px; color: var(--muted); }
 .sym-chips button[aria-pressed='true'] { border-color: var(--accent); background: #dbe6fd; color: var(--accent-strong); font-weight: 600; }
+
+/* ---------- Sterik çözümleme ve şekil kartları ---------- */
+.shape-body { display: grid; gap: 8px; min-width: 0; }
+.shape-body .pa-note { margin: 0; font-size: 11.5px; }
+.shape-body .check { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 12.5px; }
+.shape-body .mini-grid { gap: 8px; }
+.shape-body .mini-grid select, .shape-body .mini-grid input { width: 100%; min-width: 0; height: 30px; padding: 0 8px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--ink-0); font: inherit; font-size: 12.5px; color: var(--text); }
+.shape-body .build-row { margin-top: 0; }
+.shape-body .seg-grid { grid-template-columns: 1fr 1fr; }
+.shape-gap { margin-top: 6px; padding-top: 10px; border-top: 1px solid var(--line); }
+.shape-body .build-label { margin-bottom: 0; }
+.shape-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.shape-table th { text-align: left; font-weight: 600; font-size: 11.5px; color: var(--muted); padding: 3px 4px; border-bottom: 1px solid var(--line); }
+.shape-table td { padding: 4px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.shape-table tr:last-child td { border-bottom: 0; }
+.shape-table .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.shape-table tr.sub td { padding-top: 0; color: var(--muted); font-size: 11.5px; }
+.shape-scroll { max-height: 220px; overflow: auto; }
+.steric-map { display: flex; align-items: stretch; justify-content: center; gap: 10px; }
+.steric-bar { position: relative; display: flex; flex-direction: column; justify-content: space-between; padding-left: 16px; font-size: 11px; color: var(--muted); white-space: nowrap; }
+.steric-bar i { position: absolute; left: 0; top: 0; bottom: 0; width: 10px; border-radius: 3px; }
+.steric-tip { min-height: 16px; text-align: center; font-size: 11.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.plane-line { flex: 1 1 auto; min-width: 0; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cr-reps { display: inline-flex; align-items: center; gap: 5px; }
+.cr-reps input { width: 46px; height: 30px; padding: 0 4px 0 8px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--ink-0); color: var(--text); font: inherit; font-size: 12.5px; }
+#cr-prob { height: 30px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--ink-0); color: var(--text); font: inherit; font-size: 12.5px; }
+.cr-dot { width: 10px; height: 10px; border-radius: 3px; flex: none; }
+.xrd-dialog { width: min(1080px, calc(100vw - 32px)); max-width: none; }
+.xrd-dialog h2 small { font: 500 13px var(--font-body); color: var(--muted); margin-left: 6px; }
+.xrd-top { display: flex; flex-wrap: wrap; align-items: end; gap: 8px 12px; margin-bottom: 10px; }
+.xrd-top .pa-field input { width: 96px; }
+.xrd-top .pa-field input, .xrd-top .pa-field select { height: 32px; padding: 0 8px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--ink-0); color: var(--text); font: inherit; font-size: 12.5px; }
+.xrd-top .check { display: flex; align-items: center; gap: 6px; height: 32px; margin: 0; font-size: 12.5px; }
+.xrd-body { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 12px; }
+.xrd-plot { position: relative; height: 380px; min-width: 0; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--ink-0); }
+.xrd-table { height: 380px; overflow: auto; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--ink-0); }
+.xrd-table thead th { position: sticky; top: 0; background: var(--ink-0); }
+.xrd-table tbody tr { cursor: pointer; }
+.xrd-table tbody tr:hover { background: var(--ink-2); }
+.xrd-table tbody tr.on { background: rgb(37 99 235 / 0.12); }
+.xrd-dialog .pa-note { margin: 8px 0 0; }
+@media (max-width: 900px) { .xrd-body { grid-template-columns: 1fr; } .xrd-plot { height: 280px; } .xrd-table { height: 200px; } }
