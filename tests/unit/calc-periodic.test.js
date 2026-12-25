@@ -192,3 +192,17 @@ test('hücre dosyaları: POSCAR, hücreli XYZ, CIF içerikten tanınır; bozuk g
   assert.throws(() => X.fromText('2\nLattice="1 0 0 0 1 0 0 0 1"\nH 0 0 0\n'), /okunamadı/);
   assert.throws(() => X.fromText('merhaba'), /okunamadı|tanınmadı|yok/i);
 });
+
+test('süre tahmini: ölçülen kristallerde 2,5 katın içinde (4 çekirdek)', () => {
+  // Gerçek motorla ölçülen süreler (sn): PBE/DZVP-MOLOPT-SR, normal ızgara ve k ağı
+  const M = [
+    ['diamond', ['Si'], 5.431, 2.8], ['diamond', ['C'], 3.567, 4.5], ['zincblende', ['Ga', 'As'], 5.653, 7.8], ['rocksalt', ['Li', 'F'], 4.026, 16.5],
+    ['rocksalt', ['Na', 'Cl'], 5.64, 19], ['rocksalt', ['Mg', 'O'], 4.21, 32.6], ['wurtzite', ['Zn', 'O'], 3.25, 28.8, 5.207], ['perovskite', ['Sr', 'Ti', 'O'], 3.905, 20.3],
+    ['fluorite', ['Ca', 'F'], 5.463, 16.3], ['graphene', ['C'], 2.461, 4.6, 15], ['hbn', ['B', 'N'], 2.504, 5.9, 15], ['mos2', ['Mo', 'S'], 3.16, 6.3, 18],
+  ];
+  for (const [key, els, a, sec, c] of M) {
+    const s = build(key, els, a, c);
+    const e = S.estimate(model({ pbcCell: s.cell, pbcBands: false, pbcDos: false }), s.mol, { threads: 4 });
+    assert.ok(e.seconds > sec / 2.5 && e.seconds < sec * 2.5, `${key} ${els.join('')}: tahmin ${e.seconds.toFixed(1)}, ölçülen ${sec}`);
+  }
+});

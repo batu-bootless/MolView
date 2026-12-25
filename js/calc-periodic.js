@@ -14,7 +14,7 @@
   const X = req('Crystal', './crystal.js');
 
   // Değerlik elektronları (GTH-PBE) ve temel setlerin kapsadığı elementler: element + küresel temel fonksiyon sayısı
-  const parse = (t) => Object.fromEntries(t.trim().split(/\s+/).map((w) => { const m = /^([A-Z][a-z]?)(\d+)$/.exec(w); return [m[1], Number(m[2])]; }));
+  const parse = (t) => Object.fromEntries(t.trim().split(/\s+/).map((w) => { const m = /^([A-Z][a-z]?)([\d.]+)$/.exec(w); return [m[1], Number(m[2])]; }));
   const spread = (t) => parse(t.trim().split(/\s+/).map((w) => { const [els, n] = w.split(':'); return els.split(',').map((e) => e + n).join(' '); }).join(' '));
   const VALENCE = parse('H1 He2 Li3 Be4 B3 C4 N5 O6 F7 Ne8 Na9 Mg10 Al3 Si4 P5 S6 Cl7 Ar8 K9 Ca10 Sc11 Ti12 V13 Cr14 Mn15 Fe16 Co17 Ni18 Cu11 Zn12 Ga13 Ge4 As5 Se6 Br7 Kr8 Rb9 Sr10 Y11 Zr12 Nb13 Mo14 Tc15 Ru16 Rh17 Pd18 Ag11 Cd12 In13 Sn4 Sb5 Te6 I7 Xe8 Cs9 Ba10 La11 Ce12 Pr13 Nd14 Pm15 Sm16 Eu17 Gd18 Tb19 Dy20 Ho21 Er22 Tm23 Yb24 Lu25 Hf12 Ta13 W14 Re15 Os16 Ir17 Pt18 Au11 Hg12 Tl13 Pb4 Bi5 Po6 At7 Rn8');
   const P4 = 'B,C,N,O,F,Ne,Al,Si,P,S,Cl,Ar';
@@ -207,8 +207,24 @@
     return res;
   }
 
-  /** Süre (sn): ızgarada yoğunluk ve potansiyel + k başına köşegenleştirme; bant ve DOS ek k noktaları. Ölçümle uydurulur (4 çekirdek). */
-  const CAL = { grid: 2.0e-9, diag: 2.2e-10, exx: 1.6e-9, fixed: 1.2, cycles: 12 };
+  // En sıkı temel fonksiyonun üssü (bohr⁻²): düzlem dalga eşiğini, o da ızgaranın sıklığını belirler (sürücüdeki make_cell ile aynı)
+  const MOLOPT = spread('H,O,Ni:10 He:11 Li,Rb,Ga:7.1 Be:15 B,W,In:3.1 C:5.6 N,Sr:7.3 F:14 Ne:19 Al:1.2 Si:1.3 P:1.6 S:2.2 Cl:2.4 Ar:3.9 Ge:3.8 As,Xe,Ba:1.1 Se:1.5 Br,Bi:1.7 Kr,Po,At:1.8 Sn:0.67 Sb:0.76 Te:0.87 I:0.97 Pb:1.9 Rn:2 Na:24 Mg:31 K,Ta:2.9 Ca:5.3 Cs:1 Sc,Zr:7.6 Ti:7.9 V:8 Cr,Mn:8.5 Fe,Co:8.4 Y:7.2 Nb,Ir,Pd,Tl:3.4 Mo:2.5 Tc,Rh,Re:3.2 Ru:2.8 Hf:2.7 Os:3.3 Pt:3.6 Cu:5.8 Zn:6.4 Ag,Cd:2.6 Au,Hg:3');
+  const TIGHT = {
+    'gth-dzvp-molopt-sr': MOLOPT, 'gth-szv-molopt-sr': MOLOPT,
+    'gth-dzvp': spread('H:8.4 He:13 Li:7.3 Be:12 Na:18 Mg:28 B:2.9 C:4.3 N:6.2 O:8.3 F:11 Ne:14 Al:0.95 Si:1.2 P:1.5 S:1.8 Cl:2.2 Ar:2.6 Ge:3.8 As:1.1 Ga:7.1'),
+  };
+  TIGHT['gth-tzvp-molopt'] = TIGHT['gth-tzv2p-molopt'] = spread('H:11 C:6.1 N:9 O:12 F:15 Si:2.7 P:3.3 S:3.8 Cl:4.6');
+  TIGHT['gth-tzvp'] = TIGHT['gth-tzv2p'] = spread('H:11 He:15 Li:9.1 Be:16 Na:18 Mg:33 B:3.6 C:5.4 N:7.6 O:10 F:13 Ne:17 Al:0.97 Si:1.2 P:2.2 S:3 Cl:3.4 Ar:3.8');
+  const SHARP = { fast: 20, normal: 32, fine: 60 };
+  /** Gerçek uzay ızgarası [n1, n2, n3]. */
+  function meshOf(m, c, atoms) {
+    const t = TIGHT[m.pbcBasis] || MOLOPT;
+    const top = Math.max(...atoms.map((a) => t[a[0]] || 5));
+    const g = Math.sqrt(2 * top * (SHARP[m.pbcQuality] || 32));
+    return c.lattice.map((v) => 2 * Math.ceil((g * Math.hypot(...v)) / (2 * Math.PI * 0.529177)) + 1); // eşik küresi yarıçapı g; v Å
+  }
+  /** Süre (sn): 17 kristalin ölçümüne uyduruldu (4 çekirdek; ızgara ve k noktası başına yörünge değerleri, köşegenleştirme). */
+  const CAL = { fixed: 1.9, grid: 1.32e-7, orb: 4.85e-9, diag: 8.7e-7, cycles: 6.5, exx: 3.4e-8 };
   function points(model, mol) {
     const m = full(model);
     const c = crystalOf(m, mol);
@@ -218,12 +234,12 @@
     const s = m.pbcSymmetry ? symInfo(c) : null;
     const half = s && s.centro ? 1 : 2; // zaman tersinmesi
     const ops = m.pbcSymmetry && s ? Math.max(1, s.order) * (half === 2 ? 2 : 1) : 2;
-    const irr = (n) => Math.max(1, Math.ceil(n / Math.min(ops, 48) * (n > 60 ? 1.7 : 2.6)));
+    const o = Math.min(ops, 48);
+    // Özel noktalar (bakışım düzlemlerinde kalanlar) yüzünden n/o'dan fazladır; ölçülen ağlarda ±%10
+    const irr = (n) => Math.max(1, Math.min(Math.ceil((n + 1) / 2), Math.round(n / o + 3.7 * (1 - 1.8 / o) * (n / o) ** (2 / 3))));
     const nfull = k[0] * k[1] * k[2];
-    const nk = Math.min(nfull, irr(nfull));
-    const hard = Math.max(...mol.atoms.map((a) => ((D().Z[a[0]] || 1) > 20 ? 1.6 : 'OFN'.includes(a[0]) ? 1.35 : 1)));
-    const q = { fast: 0.62, normal: 1, fine: 1.75 }[m.pbcQuality] || 1;
-    const ng = X().volume(c) * 420 * hard * q;
+    const nk = irr(nfull);
+    const ng = meshOf(m, c, mol.atoms).reduce((a, b) => a * b, 1);
     return { c, k, nk, nfull, nao, ng, irr };
   }
   function estimate(model, mol, res = {}) {
@@ -233,14 +249,16 @@
     const threads = Math.max(1, Number(res.threads) || 4);
     const spin = m.pbcSpin === 'none' ? 1 : 2;
     const scale = Math.pow(4 / threads, 0.8);
-    const perK = CAL.grid * p.ng * p.nao * 6 + CAL.diag * p.nao ** 3 * 8;
-    const scf = CAL.fixed + (CAL.cycles * spin * p.nk * perK + (isHybrid(m) ? CAL.cycles * spin * p.nk * p.nfull * CAL.exx * p.ng * valenceOf(mol.atoms) * 2 : 0)) * scale;
-    let total = scf;
+    const grid = p.ng * (CAL.grid + CAL.orb * p.nao); // k noktası ve döngü başına
+    const diag = CAL.diag * p.nao ** 3;
+    const exx = isHybrid(m) ? CAL.cycles * spin * p.nk * p.nfull * CAL.exx * p.ng * valenceOf(mol.atoms) : 0;
+    const scf = (spin * p.nk * (CAL.cycles * grid + diag) + exx) * scale;
+    let total = CAL.fixed + scf;
     let cycles = null;
-    if (m.pbcRelax === 'cell') total += 7 * scf * 0.8;
-    if (m.pbcRelax === 'atoms') { cycles = Math.round(4 + Math.sqrt(mol.atoms.length) * 2); total += cycles * scf * 0.7; }
+    if (m.pbcRelax === 'cell') total += 7 * (0.3 + scf * 0.5);
+    if (m.pbcRelax === 'atoms') { cycles = Math.round(4 + Math.sqrt(mol.atoms.length) * 2); total += cycles * (0.3 + scf * 0.7); }
     const extraK = (m.pbcBands ? 6 * (Number(m.pbcPoints) || 30) : 0) + (m.pbcDos ? p.irr(p.nfull * Number(m.pbcDosK || 2) ** p.c.dim) : 0);
-    total += spin * extraK * perK * 1.5 * scale * (isHybrid(m) ? 4 : 1);
+    total += spin * extraK * 0.15 * (grid + diag) * scale * (isHybrid(m) ? 4 : 1);
     if (res.scale && Number.isFinite(res.scale.pbc)) total *= res.scale.pbc;
     const memMB = 350 + (p.nk * spin * p.nao ** 2 * 16 * 6 + p.ng * (p.nao * 16 + 400)) / 1e6;
     return { seconds: 0.8 + total, low: 0.8 + total * 0.4, high: 0.8 + total * 2.5, memMB: Math.round(memMB), nbf: p.nao, cycles, outOfCore: false };
