@@ -19,11 +19,13 @@
     + 'Rb Sr Y Zr Nb Mo Tc Ru Rh Pd Ag Cd In Sn Sb Te I Xe Cs Ba La Ce Pr Nd Pm Sm Eu Gd Tb Dy Ho Er Tm Yb Lu Hf Ta '
     + 'W Re Os Ir Pt Au Hg Tl Pb Bi Po At Rn').split(' ');
   const zOf = (s) => (typeof s === 'number' ? s : EL.indexOf(String(s)) + 1);
-  const ITEM_RE = /^(?:(a|b):)?(homo|lumo)([+-]\d{1,3})?$|^(?:(a|b):)?mo:(\d{1,5})$|^(density|spin|esp|esp_mapped)$/;
+  const ITEM_RE = /^(?:(a|b):)?(homo|lumo)([+-]\d{1,3})?$|^(?:(a|b):)?mo:(\d{1,5})$|^(density|density_a|density_b|spin|esp|esp_mapped|lap|elf|rdg|signl2|cavity|shield:\d{1,4})$/;
   const MAX_ITEMS = 24;
   const WHATS = {
     density: 'Elektron yogunlugu (e/bohr^3)',
     spin: 'Spin yogunlugu (e/bohr^3)',
+    density_a: 'Alfa yogunlugu (e/bohr^3)',
+    density_b: 'Beta yogunlugu (e/bohr^3)',
   };
 
   /** wf: {atoms [sym, x, y, z] Å, shells, order, mos {alpha[,beta]}} (ara dosya / orbital dosyası okuyucuları). */
@@ -75,6 +77,14 @@
       if (!ITEM_RE.test(it)) throw new Error(`Geçersiz küp isteği: ${it}`);
       if (it === 'esp' || it === 'esp_mapped') throw new Error('Elektrostatik potansiyel bu dalga fonksiyonundan burada üretilemez; hesap motoruyla hesaplayın');
       if (it === 'density') return { it, kind: 'density', label: it, what: { moSet: all.filter((o) => o.occ > 0).map((o) => ({ c: o.c, occ: o.occ })) } };
+      if (it === 'density_a' || it === 'density_b') {
+        const b = it === 'density_b';
+        // Kısıtlıda α doluluğu min(n, 1), β doluluğu n − 1 (doğal orbitallerde n/2'şer paylaşılır)
+        const part = (n) => (Math.abs(n - Math.round(n)) > 1e-6 ? n / 2 : b ? Math.max(0, n - 1) : Math.min(n, 1));
+        const moSet = un ? (b ? src.beta : src.alpha).filter((o) => o.occ > 0).map((o) => ({ c: o.c, occ: o.occ })) : src.alpha.map((o) => ({ c: o.c, occ: part(o.occ) })).filter((o) => o.occ > 0);
+        return { it, kind: 'density', label: it, what: { moSet } };
+      }
+      if (/^(lap|elf|rdg|signl2|cavity|shield:)/.test(it)) throw new Error('Bu yüzey içe aktarılan dalga fonksiyonundan burada üretilemez; hesap motoruyla hesaplayın');
       if (it === 'spin') {
         // α − β: kısıtlıda doluluk 1 olan orbitaller (tek dolu), kısıtsızda β ağırlıkları eksi
         const moSet = un
@@ -156,7 +166,8 @@
     const G = GTO();
     const jobs = plan(src, items);
     const atomsB = src.atoms.map((a) => [a[0], a[1] / B, a[2] / B, a[3] / B]);
-    const grid = G.gridQuality(atomsB, o.quality || 'medium', o.spacing ? { spacing: o.spacing } : {});
+    const custom = o.quality && typeof o.quality === 'object' ? o.quality : null;
+    const grid = G.gridQuality(atomsB, custom ? 'custom' : o.quality || 'medium', custom || (o.spacing ? { spacing: o.spacing } : {}));
     const whats = jobs.map((j) => j.what);
     const canWorker = o.worker !== false && typeof root.Worker === 'function';
     const outs = canWorker

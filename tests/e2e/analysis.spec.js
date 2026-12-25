@@ -22,6 +22,8 @@ const run = async (win, model, timeout = 90000) => {
   return r.id;
 };
 
+const scene = (win) => win.evaluate(() => M3D.calcCtl.scene());
+
 describe('Hesap ekranı: analiz araçları', { timeout: 300000 }, () => {
   let ctx;
   before(async () => {
@@ -181,5 +183,66 @@ describe('Hesap ekranı: analiz araçları', { timeout: 300000 }, () => {
     assert.equal(read(/zip$/).toString('latin1', 0, 2), 'PK');
     if (types.includes('mp4')) { const m = read(/mp4$/); assert.equal(m.toString('latin1', 4, 8), 'ftyp'); assert.ok(m.length > 2000, `${m.length} bayt`); }
     fs.rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('yüzeyler: perdeleme yoğunluğu, giydirme ve renk ölçeği, tek lob, kesme, elle ızgara, kovuk, 3B kontur', async () => {
+    const { win } = ctx;
+    await run(win, { method: 'dft', functional: 'b3lyp', basis: '6-31g*', jobType: 'nmr', charge: 0, mult: 1 });
+    await tab(win, 'surf');
+    const box = win.locator(`${RES} .calc-cube-choices`);
+    await box.waitFor();
+    for (const v of await box.locator('input').evaluateAll((a) => a.map((x) => x.value))) await box.locator(`input[value="${v}"]`).setChecked(['homo', 'density', 'rdg', 'cavity'].includes(v));
+    await win.selectOption(`${RES} select[aria-label="Izgara çözünürlüğü"]`, 'custom');
+    await win.fill(`${RES} [data-surf=spacing]`, '0.7');
+    assert.match(await win.locator(`${RES} [data-surf=grid-note]`).innerText(), /milyon nokta/);
+    await win.selectOption(`${RES} [data-surf=shield]`, '1');
+    await win.click(`${RES} button:has-text("Üret")`);
+    const row = (n) => win.locator(`${RES} .calc-surf-row[data-name="${n}"]`);
+    await row('cube-shield_1.cube').waitFor({ timeout: 40000 });
+    await win.locator(`${RES} .calc-cavity`).waitFor();
+    // Tek lob
+    await win.waitForFunction(() => M3D.calcCtl.scene().shapes === 2);
+    await row('cube-homo.cube').locator('[data-surf=lobe]').selectOption('pos');
+    await win.waitForFunction(() => M3D.calcCtl.scene().shapes === 1);
+    // Yoğunluk yüzeyi perdeleme yoğunluğuyla renklenir; aralık yüzeydeki değerlerden gelir ve elle değişir
+    await row('cube-homo.cube').locator('input[type=checkbox]').uncheck();
+    await row('cube-density.cube').locator('input[type=checkbox]').check();
+    await row('cube-density.cube').locator('[data-surf=map]').selectOption('cube-shield_1.cube');
+    await win.waitForFunction(() => { const s = M3D.calcCtl.scene().surfaces[0]; return s && s.range && s.range[0] === -s.range[1] && s.range[2] === 'rwb'; });
+    assert.match(await row('cube-density.cube').locator('.calc-map-stats').innerText(), /Yüzeyde en az -.*en çok 0/);
+    await row('cube-density.cube').locator('[data-surf=hi]').fill('0.03');
+    await row('cube-density.cube').locator('[data-surf=hi]').press('Tab');
+    await win.waitForFunction(() => M3D.calcCtl.scene().surfaces[0].range[1] === 0.03);
+    // Zayıf etkileşim yüzeyi kendiliğinden λ₂ işaretiyle renklenir
+    await row('cube-density.cube').locator('input[type=checkbox]').uncheck();
+    await row('cube-rdg.cube').locator('input[type=checkbox]').check();
+    await win.waitForFunction(() => { const s = M3D.calcCtl.scene().surfaces[0]; return s && s.kind === 'rdg' && s.range && s.range[0] === -0.04 && s.range[2] === 'bwr'; });
+    // Kesme
+    const slab = (await scene(win)).slab;
+    await win.locator(`${RES} [data-clip=near]`).evaluate((el) => { el.value = '50'; el.dispatchEvent(new Event('input', { bubbles: true })); });
+    await win.waitForFunction((n) => { const s = M3D.calcCtl.scene(); return s.clip && s.slab.near > n && Math.abs(s.slab.near) < 0.01; }, slab.near);
+    await win.click(`${RES} .calc-clip button`);
+    await win.waitForFunction((n) => M3D.calcCtl.scene().slab.near === n, slab.near);
+    // Kovuk
+    await win.check(`${RES} [data-cavity=on]`);
+    for (const st of ['points', 'wire', 'transparent', 'solid']) {
+      await win.selectOption(`${RES} [data-cavity=style]`, st);
+      await win.waitForFunction((x) => { const c = M3D.calcCtl.scene().cavity; return c && c.style === x && c.shapes > 0; }, st);
+    }
+    await win.selectOption(`${RES} [data-cavity=color]`, 'charge');
+    await win.locator(`${RES} .calc-cavity .calc-map-bar`).waitFor();
+    await win.uncheck(`${RES} [data-cavity=on]`);
+    // Kontur düzlemi: dik vektör, elle düzeyler, 3B sahne
+    await win.selectOption(`${RES} select[aria-label="Kesit alınacak hacim verisi"]`, 'cube-homo.cube');
+    await win.selectOption(`${RES} select[aria-label="Kesit düzlemi"]`, 'normal');
+    await win.fill(`${RES} [data-contour=normal]`, '1,0,1');
+    await win.fill(`${RES} [data-contour=levels]`, '±0.02 ±0.1');
+    await win.check(`${RES} [data-contour=in3d]`);
+    await win.waitForFunction(() => { const p = M3D.calcCtl.scene().plane; return p && p.segs > 10 && p.shapes >= 5; });
+    assert.ok(await win.locator(`${RES} .calc-contour svg`).count());
+    await win.fill(`${RES} [data-contour=levels]`, 'abc');
+    await win.click(`${RES} .calc-contour-panel button:has-text("Çiz")`);
+    await win.locator(`${RES} .calc-contour-panel`).getByText('Eş değer listesi sayılardan').waitFor();
+    await win.uncheck(`${RES} [data-contour=in3d]`);
   });
 });

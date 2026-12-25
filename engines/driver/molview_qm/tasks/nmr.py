@@ -17,7 +17,7 @@ from ..errors import QMError
 from ..geom import Z_OF
 from ..job import task
 from ..level import AB_INITIO, functional, xc_name
-from ..props import magnetic as mag
+from ..props import fields, magnetic as mag
 from ..props import nmr_refs
 from .common import collect, prepare
 
@@ -146,6 +146,10 @@ def nmr(ctx, step, mol):
             if not rings:
                 warn(res, 'W_NICS', 'Molekülde halka bulunamadı; NICS hesaplanmadı')
         total, dia, para = m.shielding(pts) if pts else ([], [], [])
+        if pts and res.get('wavefunction_file'):
+            # Perdeleme yoğunluğu yüzeyi sonradan bu yanıttan üretilir
+            fields.save_dm1(ctx.path('nmr-dm1.npy'), -(1.0 if m.unrestricted else 2.0) * sum(m.dm10()))
+            res['files'].append({'name': 'nmr-dm1.npy', 'kind': 'nmr_response'})
         shield, ring_s = [], {}
         for t, s, d, p in zip(tags, total, dia, para):
             if t[0] == 'atom':

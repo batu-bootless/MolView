@@ -29,6 +29,7 @@ warnings.simplefilter('ignore')
 from molview_qm import xcfix  # noqa: E402
 from molview_qm import basis as basis_mod  # noqa: E402
 from molview_qm.level import FUNCTIONALS, xc_name  # noqa: E402
+from molview_qm.props import fields  # noqa: E402
 from molview_qm.props import magnetic as mag  # noqa: E402
 from molview_qm.props import nmr_refs  # noqa: E402
 
@@ -143,6 +144,33 @@ class Shielding(unittest.TestCase):
         gas = _iso(g.shielding(g.mol.atom_coords())[0])
         self.assertGreater(a[0] - gas[0], 3.0)      # suda ¹⁷O perdelemesi artar, ¹H azalır
         self.assertLess(a[1] - gas[1], -0.3)
+
+    def test_shielding_density_integrates_to_the_tensor(self):
+        """Perdeleme yoğunluğunun uzay integrali = perdeleme tensörü (simetrisiz molekül, bütün bileşenler)."""
+        from pyscf.dft import gen_grid
+        atoms = [['O', 0.1, 0.2, 0.3], ['H', 0.9, 0.5, 0.1], ['F', -0.6, 1.2, 0.9]]
+        for xc in ('hf', 'b3lyp'):
+            m = mag.Magnetic(_mf(atoms, xc, '6-31g'))
+            dm1 = -2.0 * sum(m.dm10())
+            g = gen_grid.Grids(m.mol)
+            g.level, g.prune = 5, None
+            g.build()
+            for a in range(3):
+                r = m.mol.atom_coord(a)
+                t = fields.shielding_density(m.mol, m.dms().sum(0), dm1, g.coords, r, tensor=True)
+                np.testing.assert_allclose(np.einsum('ikg,g->ik', t, g.weights), m.shielding([r])[0][0], atol=2e-3, err_msg=f'{xc} {a}')
+        # Açık kabuk: yanıt α ve β'da ayrı ayrı yazılır, çarpan 1
+        u = mag.Magnetic(_mf([['O', 0, 0, 0], ['H', 0, 0, 0.97]], 'b3lyp', '6-31g', spin=1))
+        self.assertTrue(u.unrestricted)
+        g = gen_grid.Grids(u.mol)
+        g.level, g.prune = 5, None
+        g.build()
+        t = fields.shielding_density(u.mol, u.dms().sum(0), -1.0 * sum(u.dm10()), g.coords, u.mol.atom_coord(0), tensor=True)
+        np.testing.assert_allclose(np.einsum('ikg,g->ik', t, g.weights), u.shielding([u.mol.atom_coord(0)])[0][0], atol=5e-3)
+        p = os.path.join(tempfile.mkdtemp(), 'x.npy')
+        fields.save_dm1(p, dm1)
+        np.testing.assert_allclose(fields.load_dm1(p, m.mol.nao_nr()), dm1, atol=1e-6 * np.abs(dm1).max())
+        self.assertIsNone(fields.load_dm1(p, 5))
 
     def test_open_shell_unequal_occupations(self):
         """CN radikali: kitaplık α ≠ β dolulukta duruyordu; kapalı kabuk sınırı UHF = RHF ile denetlenir."""

@@ -236,6 +236,43 @@
     };
   }
 
+  /**
+   * Eş-değer yüzeyindeki değerler: base küpünün iso düzeyini kestiği ızgara kenarlarında map küpü ara değerlenir.
+   * isos: bir ya da iki düzey (±). Dönen {min, max, mean, n}; yüzey yoksa null.
+   */
+  function onSurface(base, isos, map) {
+    const [nx, ny, nz] = base.n;
+    const d = base.data;
+    const same = sameGrid(base, map);
+    const f = same ? null : sampler(map);
+    const A = base.axes; const o = base.origin; const m = map.data;
+    const steps = [ny * nz, nz, 1];
+    let lo = Infinity; let hi = -Infinity; let sum = 0; let n = 0;
+    for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) for (let k = 0; k < nz; k++) {
+      const q = (i * ny + j) * nz + k;
+      const v = d[q];
+      for (let e = 0; e < 3; e++) {
+        if ((e === 0 ? i + 1 >= nx : e === 1 ? j + 1 >= ny : k + 1 >= nz)) continue;
+        const r = q + steps[e];
+        const w = d[r];
+        for (const iso of isos) {
+          if ((v - iso) * (w - iso) > 0 || v === w) continue;
+          const t = (iso - v) / (w - v);
+          let x;
+          if (same) x = m[q] + t * (m[r] - m[q]);
+          else {
+            const g = [i, j, k]; g[e] += t;
+            x = f(...[0, 1, 2].map((c) => o[c] + g[0] * A[0][c] + g[1] * A[1][c] + g[2] * A[2][c]));
+          }
+          if (x < lo) lo = x;
+          if (x > hi) hi = x;
+          sum += x; n++;
+        }
+      }
+    }
+    return n ? { min: lo, max: hi, mean: sum / n, n } : null;
+  }
+
   const sub3 = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
   const dot3 = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
   const cross3 = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
@@ -261,6 +298,17 @@
     const nrm = cross3(u, v);
     const center = [mid[0] + offset * nrm[0], mid[1] + offset * nrm[1], mid[2] + offset * nrm[2]];
     return { center, u, v, normal: nrm };
+  }
+
+  /** Dik vektörden düzlem (küpün ortasından geçer), normal yönünde offset (bohr). */
+  function planeFromNormal(c, vec, offset = 0) {
+    const normal = norm3(vec);
+    if (!normal) throw new Error('Düzleme dik vektör sıfır olamaz');
+    const center = planeFromAxis(c, 'xy').center.map((x, k) => x + offset * normal[k]);
+    const ref = Math.abs(normal[2]) > 0.95 ? [1, 0, 0] : [0, 0, 1];
+    const v = norm3(sub3(ref, normal.map((x) => x * dot3(ref, normal))));
+    const u = cross3(v, normal);
+    return { center, u, v, normal };
   }
 
   /** Düzlemde kare kesit: half (bohr) yarı genişlik, res nokta. Değerler satır satır (j dış, i iç). */
@@ -338,6 +386,12 @@
       const base = [0.002, 0.005, 0.01, 0.02, 0.05, 0.1, 0.2, 0.5].slice(0, count);
       return [...base.map((x) => -x).reverse(), ...base];
     }
+    if (kind === 'lap' || kind === 'shield' || kind === 'signl2') {
+      const top = { lap: 20, shield: 50, signl2: 0.2 }[kind];
+      const base = Array.from({ length: count }, (_, i) => +(top / 2.5 ** i).toPrecision(2)).reverse();
+      return [...base.map((x) => -x).reverse(), ...base];
+    }
+    if (kind === 'elf' || kind === 'rdg') return Array.from({ length: count }, (_, i) => +(((i + 1) * (kind === 'elf' ? 1 : 2)) / (count + 1)).toFixed(3));
     if (kind === 'esp' || kind === 'esp_mapped') {
       const base = [0.005, 0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1].slice(0, count);
       return [...base.map((x) => -x).reverse(), ...base];
@@ -361,20 +415,23 @@
     if (/^mo_\d+$/.test(s)) return `${spin}mo:${s.slice(3)}`;
     const o = /^(homo|lumo)(?:([mp])(\d+))?$/.exec(s);
     if (o) return `${spin}${o[1]}${o[2] ? (o[2] === 'm' ? '-' : '+') + o[3] : ''}`;
-    if (/^(density|spin|esp|esp_mapped)$/.test(s)) return s;
+    if (/^(density|density_a|density_b|spin|esp|esp_mapped|lap|elf|rdg|signl2)$/.test(s)) return s;
+    if (/^shield_\d+$/.test(s)) return s.replace('_', ':');
     if (/^calc_[\w-]+$/.test(s)) return s;
     return null;
   }
   function nameFromItem(item) {
     return `cube-${String(item).replace(/:/g, '_').replace(/\+/g, 'p').replace(/-/g, 'm')}.cube`;
   }
-  /** Öğenin türü: orbital | density | spin | esp | esp_mapped | calc. */
+  /** Öğenin türü: orbital | density | spin | esp | esp_mapped | lap | elf | rdg | signl2 | shield | calc. */
   function kindOf(item) {
-    if (/^(density|spin|esp|esp_mapped)$/.test(item)) return item;
+    if (/^(density|spin|esp|esp_mapped|lap|elf|rdg|signl2)$/.test(item)) return item;
+    if (/^density_[ab]$/.test(item)) return 'density';
+    if (/^shield:/.test(item)) return 'shield';
     if (/^calc_/.test(item)) return 'calc';
     return 'orbital';
   }
-  const ITEM_RE = /^(?:(a|b):)?(homo|lumo)([+-]\d{1,3})?$|^(?:(a|b):)?mo:(\d{1,5})$|^(density|spin|esp|esp_mapped)$/;
+  const ITEM_RE = /^(?:(a|b):)?(homo|lumo)([+-]\d{1,3})?$|^(?:(a|b):)?mo:(\d{1,5})$|^(density|density_a|density_b|spin|esp|esp_mapped|lap|elf|rdg|signl2|cavity|shield:\d{1,4})$/;
 
   /** Türkçe etiket: HOMO, LUMO+1, α HOMO−2, MO 7, Elektron yoğunluğu … */
   function itemLabel(item, lang = 'tr') {
@@ -384,8 +441,16 @@
       spin: en ? 'Spin density' : 'Spin yoğunluğu',
       esp: en ? 'Electrostatic potential' : 'Elektrostatik potansiyel',
       esp_mapped: en ? 'ESP on density surface' : 'Yoğunluk yüzeyinde ESP',
+      density_a: en ? 'α density' : 'α yoğunluğu',
+      density_b: en ? 'β density' : 'β yoğunluğu',
+      lap: en ? 'Laplacian of the density' : 'Yoğunluğun Laplasyeni',
+      elf: en ? 'Electron localization (ELF)' : 'Elektron yerleşimi (ELF)',
+      rdg: en ? 'Reduced density gradient' : 'İndirgenmiş yoğunluk gradyanı',
+      signl2: en ? 'sign(λ₂)·ρ' : 'işaret(λ₂)·ρ',
+      cavity: en ? 'Solvent cavity' : 'Çözücü kovuğu',
     };
     if (fixed[item]) return fixed[item];
+    if (/^shield:\d+$/.test(item)) return en ? `NMR shielding density, atom ${item.slice(7)}` : `NMR perdeleme yoğunluğu, atom ${item.slice(7)}`;
     const m = ITEM_RE.exec(item);
     if (!m) return item;
     const sp = m[1] || m[4];
@@ -400,7 +465,7 @@
   }
 
   const api = {
-    parse, write, sameGrid, combine, stats, voxel, sampler, slice, contour, contourLevels, planeFromPoints, planeFromAxis,
+    parse, write, sameGrid, combine, stats, voxel, sampler, onSurface, slice, contour, contourLevels, planeFromPoints, planeFromAxis, planeFromNormal,
     itemFromName, nameFromItem, kindOf, itemLabel, atomsAng, ITEM_RE, BOHR_ANG,
   };
   M3D.Cube = api;

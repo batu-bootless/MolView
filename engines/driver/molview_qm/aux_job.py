@@ -2,7 +2,7 @@
 
 İstek dosyası (hesap dizininde, ör. aux-cubes.json):
   {"schema": 1, "kind": "cubes", "items": ["homo", "lumo", "density", "esp_mapped"],
-   "grid": "medium", "wavefunction": "wfn.h5", "resources": {"threads": 4, "memMB": 2000}}
+   "grid": "medium" | {"spacing": 0.2, "margin": 6} (bohr), "wavefunction": "wfn.h5", "resources": {"threads": 4, "memMB": 2000}}
 Sonuç: aynı adla .result.json ve stdout'ta {"ev": "aux", "ok": true, "cubes": [...]} olayı.
 """
 import json
@@ -14,6 +14,19 @@ from .errors import QMError
 from .job import set_threads
 
 NAME_RE = re.compile(r'^[\w.-]{1,80}$')
+
+
+def _solvent(job_path):
+    """Hesabın son adımındaki örtük çözücü (kovuk yüzeyi için); gaz fazında None."""
+    from .engines.pyscf_eng import PySCFEngine
+    from .solvent import resolve
+    try:
+        with open(job_path, encoding='utf-8') as f:
+            steps = json.load(f).get('steps') or []
+        sv = next((s['solvent'] for s in reversed(steps) if s.get('solvent')), None)
+        return resolve(sv, PySCFEngine.solvent_family) if sv and sv.get('model') not in (None, '', 'none', 'gas') else None
+    except (OSError, ValueError, KeyError, AttributeError, QMError):
+        return None
 
 
 def run_aux(req_path):
@@ -47,7 +60,12 @@ def run_aux(req_path):
     lib.num_threads(int(threads))
     from .props import cubes
     wfn = cubes.Wavefunction.from_chk(wfn_path)
-    out = cubes.generate(wfn, req.get('items'), req.get('grid') or 'medium', path, title='MolView')
+    dm1 = path('nmr-dm1.npy')
+    if os.path.isfile(dm1):
+        from .props import fields
+        wfn.dm1 = fields.load_dm1(dm1, wfn.mol.nao_nr())
+    out = cubes.generate(wfn, req.get('items'), req.get('grid') or 'medium', path, title='MolView',
+                         solvent=_solvent(os.path.join(workdir, 'job.json')))
     result = {'schema': 1, 'ok': True, 'kind': kind, 'cubes': out}
     tmp = req_path[:-5] + '.result.json.tmp'
     with open(tmp, 'w', encoding='utf-8') as f:

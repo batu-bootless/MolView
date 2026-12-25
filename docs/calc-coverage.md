@@ -134,7 +134,7 @@ Durum: ✔ var · ≈ yakın karşılık (farkı yazılı) · ✘ kapsam dışı
 | G-V12 | İş yöneticisi | İşler listesi; Çalışma Alanı › Hesaplar | ✔ | kafein | `birim/qm-jobs › sıra ve eşzamanlılık`<br>`ekran/calc › Çalışma Alanı` |
 | G-V13 | Sonuç özeti | Sonuçlar › Özet | ✔ | kafein | `birim/calc-results › extractSummary` |
 | G-V14 | Yük gösterimi | Yükler › Etiket ve Renk | ✔ | kafein | `ekran/calc-elec › Yükler ve bağlar` |
-| G-V15 | Yüzeyler ve küpler | Yüzeyler, Orbitaller sekmeleri | ✔ | kafein | `ekran/calc-elec › Yüzeyler`<br>`ekran/calc-elec › Orbitaller` |
+| G-V15 | Yüzeyler ve küpler | Yüzeyler, Orbitaller sekmeleri: α/β yoğunluğu, NMR perdeleme yoğunluğu, Laplasyen, ELF, indirgenmiş gradyan, her veriyi her yüzeye giydirme, tek lob, kesme, çözücü kovuğu, 3B kontur düzlemi | ✔ | kafein | `ekran/calc-elec › Yüzeyler`<br>`ekran/calc-elec › Orbitaller`<br>`ekran/analysis › yüzeyler: perdeleme yoğunluğu`<br>`birim/calc-surfaces › onSurface` |
 | G-V16 | Küp aritmetiği | Yüzeyler › Küp aritmetiği | ✔ | — | `birim/cube › aritmetik` |
 | G-V17 | Titreşim animasyonu, film | Titreşimler › oynat, oklar, GIF, WebM | ✔ | kafein | `ekran/calc-freq › Titreşimler`<br>`birim/spectrum › GIF: 256 renge kadar` |
 | G-V18 | Spektrumlar | IR, Raman, VCD, UV-Vis, ECD, NMR, EPR, vibronik, fotoelektron | ✔; ✘ ROA | — | `birim/calc-vib › VCD: çizgiler`<br>`ekran/calc-td › dikey uyarılmalar`<br>`ekran/calc-nmr › NMR` |

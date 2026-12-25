@@ -29,8 +29,19 @@ const LOG_MAX = 20 * 1024 * 1024;
 const LOG_KEEP = 10 * 1024 * 1024;
 const ID_RE = /^c-\d{8}-\d{4}$/;
 // Küp isteği: sürücüdeki ITEM_RE ile aynı; en çok 24 öğe, üç ızgara çözünürlüğü
-const CUBE_ITEM_RE = /^(?:(a|b):)?(homo|lumo)([+-]\d{1,3})?$|^(?:(a|b):)?mo:(\d{1,5})$|^(density|spin|esp|esp_mapped)$/;
+const CUBE_ITEM_RE = /^(?:(a|b):)?(homo|lumo)([+-]\d{1,3})?$|^(?:(a|b):)?mo:(\d{1,5})$|^(density|density_a|density_b|spin|esp|esp_mapped|lap|elf|rdg|signl2|cavity|shield:\d{1,4})$/;
 const CUBE_GRIDS = new Set(['coarse', 'medium', 'fine']);
+/** Izgara: adlı çözünürlük ya da {spacing, margin} (bohr); sınırlar sürücüdeki make_grid ile aynı. */
+function cubeGrid(g) {
+  if (CUBE_GRIDS.has(g)) return g;
+  if (g && typeof g === 'object') {
+    const spacing = Number(g.spacing);
+    const margin = Number(g.margin);
+    if (!(spacing >= 0.03 && spacing <= 1.5 && margin >= 1 && margin <= 20)) throw Object.assign(new Error('Izgara aralığı 0,03–1,5 bohr, kenar payı 1–20 bohr olmalı'), { code: 'E_INPUT' });
+    return { spacing, margin };
+  }
+  return 'medium';
+}
 const AUX_TIMEOUT_MS = 30 * 60 * 1000;
 const AUX_MAX = 2;
 
@@ -835,7 +846,7 @@ class JobQueue extends EventEmitter {
     if (!req || typeof req !== 'object') throw Object.assign(new Error('Küp isteği eksik'), { code: 'E_INPUT' });
     const items = Array.isArray(req.items) ? req.items.map((x) => String(x).trim()).filter(Boolean) : [];
     if (!items.length || items.length > 24 || !items.every((x) => CUBE_ITEM_RE.test(x))) throw Object.assign(new Error('Geçersiz küp isteği'), { code: 'E_INPUT' });
-    const grid = CUBE_GRIDS.has(req.grid) ? req.grid : 'medium';
+    const grid = cubeGrid(req.grid);
     const dir = this.dirOf(id);
     // Yer, ilk beklemeden önce ayrılır: aynı hesaba gelen ikinci istek dosyaları ezmesin
     if (this.aux.has(id)) throw Object.assign(new Error('Bu hesap için yüzey üretimi zaten sürüyor'), { code: 'E_BUSY' });

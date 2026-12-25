@@ -1099,6 +1099,16 @@ div.calc-job.on { background: color-mix(in srgb, var(--accent) 8%, #fff); }
 .calc-surf-ctl input[type=range] { width: 110px; }
 .calc-surf-ctl input[type=color] { width: 28px; height: 22px; padding: 0; border: 1px solid var(--line); border-radius: 4px; background: none; }
 
+.calc-surf-row > div:has(> .calc-surf-map) { flex-basis: 100%; }
+.calc-surf-map { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; flex-basis: 100%; font-size: 12px; }
+.calc-map-bar { max-width: 420px; margin: 6px 0 2px; }
+.calc-map-grad { height: 10px; border-radius: 3px; border: 1px solid var(--line); }
+.calc-map-ticks { position: relative; display: flex; justify-content: space-between; font-size: 10.5px; color: var(--muted); font-variant-numeric: tabular-nums; margin-top: 2px; }
+.calc-map-ticks .zero { position: absolute; transform: translateX(-50%); }
+.calc-map-stats { margin: 2px 0 0; }
+.calc-clip { margin: 4px 0 8px; }
+.calc-clip input[type=range] { width: 120px; }
+.calc-cavity { border-top: 1px solid var(--line); margin-top: 10px; padding-top: 4px; }
 .calc-esp-legend { margin: 6px 0 10px; }
 .calc-esp-bar { height: 12px; border-radius: 3px; border: 1px solid var(--line); background: linear-gradient(90deg, #ff0000 0%, #ffffff 50%, #0000ff 100%); }
 .calc-esp-ticks { display: flex; justify-content: space-between; font-size: 10.5px; color: var(--muted); font-variant-numeric: tabular-nums; margin-top: 2px; }

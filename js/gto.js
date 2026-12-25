@@ -282,7 +282,7 @@
 
   // Hesap sürücüsünün küp ızgarası ile aynı (props/cubes.py make_grid): aynı köken, aralık ve nokta sayısı;
   // böylece burada üretilen küpler motorun küpleriyle aritmetikte birleşebilir.
-  const QUALITY = { coarse: { h: 0.40, max: 300000 }, medium: { h: 0.25, max: 1200000 }, fine: { h: 0.15, max: 3500000 } };
+  const QUALITY = { coarse: { h: 0.40, max: 300000 }, medium: { h: 0.25, max: 1200000 }, fine: { h: 0.15, max: 3500000 }, custom: { h: 0.2, max: 5000000 } };
   const MARGIN = 6.0;
 
   /** atoms: [[Z|sym, x, y, z] bohr]; quality: 'coarse' | 'medium' | 'fine'; spacing ile aralık elle verilebilir. */

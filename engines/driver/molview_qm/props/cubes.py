@@ -6,6 +6,7 @@ yoğunluğun 1e-4 … 1e-2 e/bohr³ olduğu kabukta hesaplar (0.001 yüzeyine bo
 kabuk dışı 0 yazılır) — tam ızgaradan çok daha hızlıdır.
 Biçim: Gaussian küp dosyası (bohr; z en hızlı değişen eksen; satırda 6 değer).
 """
+import json
 import os
 import re
 
@@ -19,7 +20,10 @@ MAX_POINTS = {'coarse': 300000, 'medium': 1200000, 'fine': 3500000}
 MARGIN = 6.0                                                         # bohr
 SHELL = (1e-4, 1e-2)
 BATCH = 8000
-ITEM_RE = re.compile(r'^(?:(a|b):)?(homo|lumo)([+-]\d{1,3})?$|^(?:(a|b):)?mo:(\d{1,5})$|^(density|spin|esp|esp_mapped)$')
+ITEM_RE = re.compile(r'^(?:(a|b):)?(homo|lumo)([+-]\d{1,3})?$|^(?:(a|b):)?mo:(\d{1,5})$|'
+                     r'^(density|density_a|density_b|spin|esp|esp_mapped|lap|elf|rdg|signl2|cavity|shield:\d{1,4})$')
+FIELDS = ('lap', 'elf', 'rdg', 'signl2')
+CUSTOM_POINTS = 5000000
 MAX_ITEMS = 24
 
 
@@ -43,6 +47,20 @@ class Grid:
 
 
 def make_grid(mol, quality='medium', margin=MARGIN):
+    """quality: 'coarse' | 'medium' | 'fine' ya da {'spacing', 'margin'} (bohr)."""
+    if isinstance(quality, dict):
+        try:
+            h, margin = float(quality['spacing']), float(quality.get('margin') or MARGIN)
+        except (KeyError, TypeError, ValueError) as e:
+            raise QMError('E_INPUT', 'Izgara aralığı ve kenar payı sayı olmalı') from e
+        if not (0.03 <= h <= 1.5 and 1.0 <= margin <= 20.0):
+            raise QMError('E_INPUT', 'Izgara aralığı 0,03–1,5 bohr, kenar payı 1–20 bohr olmalı')
+        ext = np.ptp(mol.atom_coords(), axis=0) + 2 * margin
+        n = np.ceil(ext / h).astype(int) + 1
+        if np.prod(n.astype(float)) > CUSTOM_POINTS:
+            raise QMError('E_INPUT', f'Bu ızgara {np.prod(n.astype(float)) / 1e6:.0f} milyon nokta ister (sınır {CUSTOM_POINTS // 10 ** 6} milyon)',
+                          hint='Aralığı büyütün ya da kenar payını küçültün')
+        return Grid(mol.atom_coords().min(0) - margin, h, n)
     if quality not in SPACING:
         raise QMError('E_INPUT', f'Bilinmeyen ızgara çözünürlüğü: {quality}')
     xyz = mol.atom_coords()
@@ -100,6 +118,7 @@ class Wavefunction:
         self.mo_coeff = np.asarray(mo_coeff)
         self.mo_occ = np.asarray(mo_occ)
         self.mo_energy = np.asarray(mo_energy)
+        self.dm1 = None             # manyetik alana birinci mertebe yanıt (3, nao, nao); yalnız NMR hesabında
 
     @property
     def unrestricted(self):
@@ -134,7 +153,7 @@ class Wavefunction:
 def resolve_orbital(wfn, item):
     """'homo', 'lumo+1', 'a:homo-2', 'b:mo:7' → (spin indeksi | None, MO indeksi, etiket)."""
     m = ITEM_RE.match(item)
-    if not m or m.group(6):
+    if not m or not (m.group(2) or m.group(5)):
         raise QMError('E_INPUT', f'Geçersiz orbital: {item}')
     if m.group(2):
         spin, ref, off = m.group(1), m.group(2), int(m.group(3) or 0)
@@ -163,9 +182,58 @@ def _file_name(item):
     return 'cube-' + item.replace(':', '_').replace('+', 'p').replace('-', 'm') + '.cube'
 
 
-def generate(wfn, items, quality, path_fn, title='MolView'):
+def _nucleus(wfn, item):
+    k = int(item[7:]) - 1
+    if not 0 <= k < wfn.mol.natm:
+        raise QMError('E_INPUT', f'Atom yok: {item[7:]}')
+    if wfn.dm1 is None:
+        raise QMError('E_INPUT', 'Perdeleme yoğunluğu için NMR hesabı gerekir', hint='İş türünü NMR seçip hesabı yeniden çalıştırın')
+    if wfn.mol.atom_nelec_core(k):
+        raise QMError('E_UNSUP', 'Çekirdek potansiyelli (ECP) atomun perdeleme yoğunluğu hesaplanmaz')
+    return wfn.mol.atom_coord(k)
+
+
+def cavity_file(wfn, path_fn, solvent=None):
+    """Çözücü kovuğunun yüzey noktaları → cavity.json: konum ve normal (Å), alan (Å²), atom, görünür yüzey yükü (e).
+
+    solvent: hesabın çözücü modeli (solvent.resolve çıktısı); yoksa suyun dielektrik sabitiyle C-PCM kovuğu."""
+    from pyscf.solvent import pcm as lib_pcm
+    from ..fast import pcm
+    from ..units import BOHR_ANG
+    sv = solvent or {'model': 'cpcm', 'eps': 78.3553}
+    ws = lib_pcm.PCM(wfn.mol)
+    if sv['model'] == 'smd':
+        from . import smd_cds
+        smd_cds.configure(ws, sv['name'])
+    else:
+        ws.method = 'IEF-PCM' if sv['model'] == 'pcm' else 'C-PCM'
+        ws.eps = sv['eps']
+    ws.verbose = 0
+    pcm.speed_up(ws)
+    dm = sum(wfn.dms())
+    ws.build()
+    ws._get_vind(dm)                                            # noqa: SLF001
+    sf, q = ws.surface, np.asarray(ws._intermediates['q_sym'])  # noqa: SLF001
+    area = np.asarray(sf['area']) * BOHR_ANG ** 2
+    x, nv = np.asarray(sf['grid_coords']) * BOHR_ANG, np.asarray(sf['norm_vec'])
+    atom = np.empty(len(x), int)
+    for a, (p0, p1) in enumerate(sf['gslice_by_atom']):
+        atom[p0:p1] = a
+    out = {'schema': 1, 'model': sv['model'] if solvent else 'default', 'eps': float(ws.eps), 'n': len(x), 'area_A2': float(area.sum()),
+           'volume_A3': float((np.einsum('ij,ij->i', x - x.mean(0), nv) * area).sum() / 3), 'q_total': float(q.sum()),
+           'area_atom_A2': np.bincount(atom, area, wfn.mol.natm).round(4).tolist(),
+           'points': x.round(4).tolist(), 'normals': nv.round(4).tolist(), 'area': area.round(5).tolist(),
+           'atom': atom.tolist(), 'q': q.round(6).tolist()}
+    with open(path_fn('cavity.json'), 'w', encoding='utf-8') as f:
+        json.dump(out, f, separators=(',', ':'))
+    progress.emit('file', name='cavity.json', kind='cavity')
+    return {'name': 'cavity.json', 'item': 'cavity', 'kind': 'cavity', 'label': 'cavity',
+            **{k: out[k] for k in ('model', 'eps', 'n', 'area_A2', 'volume_A3', 'q_total')}}
+
+
+def generate(wfn, items, quality, path_fn, title='MolView', solvent=None):
     """İstenen küpleri yazar; [{name, item, kind, label, min, max, grid}] döndürür."""
-    from ..props import esp as esp_mod
+    from ..props import esp as esp_mod, fields
     from pyscf.dft import numint
     items = [str(x).strip() for x in (items or []) if str(x).strip()]
     if not items:
@@ -176,6 +244,11 @@ def generate(wfn, items, quality, path_fn, title='MolView'):
         if not ITEM_RE.match(it):
             raise QMError('E_INPUT', f'Geçersiz küp isteği: {it}')
     mol = wfn.mol
+    cavity = 'cavity' in items
+    items = [it for it in items if it != 'cavity']
+    head = [cavity_file(wfn, path_fn, solvent)] if cavity else []
+    if not items:
+        return head
     grid = make_grid(mol, quality)
     pts = grid.points()
     npts = len(pts)
@@ -183,7 +256,11 @@ def generate(wfn, items, quality, path_fn, title='MolView'):
     dmt = dma + dmb
     out = []
     need_rho = any(it in ('density', 'esp_mapped') for it in items)
-    orb_items = [it for it in items if it not in ('density', 'spin', 'esp', 'esp_mapped')]
+    shield = {it: _nucleus(wfn, it) for it in items if it.startswith('shield:')}
+    plain = {'density', 'density_a', 'density_b', 'spin', 'esp', 'esp_mapped', *FIELDS, *shield}
+    orb_items = [it for it in items if it not in plain]
+    extra = {it: np.empty(npts) for it in items if it in ('density_a', 'density_b', *FIELDS, *shield)}
+    want = [it for it in FIELDS if it in extra]
     resolved = [(it, *resolve_orbital(wfn, it)) for it in orb_items]
     orb_vals = {it: np.empty(npts) for it, *_ in resolved}
     rho = np.empty(npts) if need_rho else None
@@ -198,9 +275,17 @@ def generate(wfn, items, quality, path_fn, title='MolView'):
             rho[p0:p0 + BATCH] = numint.eval_rho(mol, ao, dmt)
         if spin is not None:
             spin[p0:p0 + BATCH] = numint.eval_rho(mol, ao, dma - dmb)
+        for it, dm in (('density_a', dma), ('density_b', dmb)):
+            if it in extra:
+                extra[it][p0:p0 + BATCH] = numint.eval_rho(mol, ao, dm)
+        if want:
+            for it, v in fields.density_fields(mol, dma, dmb, pts[p0:p0 + BATCH], want).items():
+                extra[it][p0:p0 + BATCH] = v
+        for it, r in shield.items():
+            extra[it][p0:p0 + BATCH] = fields.shielding_density(mol, dmt, wfn.dm1, pts[p0:p0 + BATCH], r)
         if b % 20 == 0:
             progress.emit('cube', done=b + 1, total=total, what='grid')
-    vals = dict(orb_vals)
+    vals = {**orb_vals, **extra}
     if rho is not None:
         vals['density'] = rho
     if spin is not None:
@@ -216,9 +301,14 @@ def generate(wfn, items, quality, path_fn, title='MolView'):
             v[sel] = esp_mod.potential(mol, dmt, pts[sel])
         vals['esp_mapped'] = v
     labels = {it: lab for it, _, _, lab in resolved}
-    kinds = {'density': 'density', 'spin': 'spin', 'esp': 'esp', 'esp_mapped': 'esp_mapped'}
+    kinds = {k: k for k in ('density', 'spin', 'esp', 'esp_mapped', *FIELDS)}
+    kinds.update({'density_a': 'density', 'density_b': 'density', **{it: 'shield' for it in shield}})
     whats = {'density': 'Elektron yogunlugu (e/bohr^3)', 'spin': 'Spin yogunlugu (e/bohr^3)',
-             'esp': 'Elektrostatik potansiyel (Eh/e)', 'esp_mapped': 'ESP, yogunluk kabugunda (Eh/e)'}
+             'esp': 'Elektrostatik potansiyel (Eh/e)', 'esp_mapped': 'ESP, yogunluk kabugunda (Eh/e)',
+             'density_a': 'Alfa yogunlugu (e/bohr^3)', 'density_b': 'Beta yogunlugu (e/bohr^3)',
+             'lap': 'Yogunlugun Laplasyeni (e/bohr^5)', 'elf': 'Elektron yerlesim islevi ELF',
+             'rdg': 'Indirgenmis yogunluk gradyani', 'signl2': 'Isaret(lambda2) x yogunluk (e/bohr^3)',
+             **{it: f'NMR perdeleme yogunlugu, atom {it[7:]} (ppm/bohr^3)' for it in shield}}
     for it in items:
         name = _file_name(it)
         v = vals[it]
@@ -238,4 +328,4 @@ def generate(wfn, items, quality, path_fn, title='MolView'):
                 entry['min'], entry['max'] = float(v[sel].min()), float(v[sel].max())
         out.append(entry)
         progress.emit('file', name=name, kind='cube')
-    return out
+    return head + out

@@ -488,10 +488,13 @@
 
   /** Küp için varsayılan eş-değer. */
   function defaultIso(kind) {
-    return { orbital: 0.03, density: 0.02, spin: 0.004, esp: 0.05, esp_mapped: 0.002, calc: 0.01, diff: 0.004 }[kind] || 0.02;
+    return { orbital: 0.03, density: 0.02, spin: 0.004, esp: 0.05, esp_mapped: 0.002, calc: 0.01, diff: 0.004, lap: 0.2, elf: 0.85, rdg: 0.5, signl2: 0.02, shield: 0.5 }[kind] || 0.02;
   }
   /** İşaretli veri: iki yüzey (±). */
-  const signed = (kind) => kind === 'orbital' || kind === 'spin' || kind === 'esp' || kind === 'diff' || kind === 'calc';
+  const signed = (kind) => /^(orbital|spin|esp|diff|calc|lap|shield|signl2)$/.test(kind);
+  const SF = () => M3D.CalcSurfaces;
+  /** Yüzey kartlarının (calc-surfaces.js) kullandığı işlevler. */
+  const surfApi = () => ({ elecState, loadCube, syncScene, scheduleSync, labelOf: itemLabelShort });
 
   /** Üretilebilecek küp öğeleri (HOMO/LUMO çevresi; açık kabukta α/β ve spin). */
   function cubeChoices(ed) {
@@ -504,11 +507,15 @@
       for (const it of its) out.push({ item: `${pre}${it}`, label: `${sp}${it.toUpperCase().replace('-', '−')}`, kind: 'orbital' });
     }
     out.push({ item: 'density', label: 'Elektron yoğunluğu', kind: 'density' });
-    if (ed.openShell) out.push({ item: 'spin', label: 'Spin yoğunluğu', kind: 'spin' });
+    if (ed.openShell) out.push({ item: 'spin', label: 'Spin yoğunluğu', kind: 'spin' }, { item: 'density_a', label: 'α yoğunluğu', kind: 'density' }, { item: 'density_b', label: 'β yoğunluğu', kind: 'density' });
     // Elektrostatik potansiyel çekirdek ve iki elektronlu integraller ister: yalnız hesap motoruyla
     if (!ed.localWfn) {
       out.push({ item: 'esp', label: 'Elektrostatik potansiyel', kind: 'esp' });
       out.push({ item: 'esp_mapped', label: 'Yoğunluk yüzeyinde ESP (harita)', kind: 'esp_mapped' });
+      out.push({ item: 'lap', label: 'Yoğunluğun Laplasyeni', kind: 'lap' });
+      out.push({ item: 'elf', label: 'Elektron yerleşimi (ELF)', kind: 'elf' });
+      out.push({ item: 'rdg', label: 'Zayıf etkileşimler (indirgenmiş gradyan)', kind: 'rdg' });
+      out.push({ item: 'cavity', label: 'Çözücü kovuğu', kind: 'cavity' });
     }
     return out;
   }
@@ -578,7 +585,8 @@
         window: 6, selected: null,
         scheme: null, showLabels: false, showColors: false, labelScheme: null,
         surf: { grid: 'medium', want: new Set(['homo', 'lumo']), busy: false, progress: '', error: '', shown: new Map(), derived: [] },
-        contour: { cube: null, plane: 'xy', offset: 0, atoms: '1,2,3', levels: 8 },
+        contour: { cube: null, plane: 'xy', offset: 0, atoms: '1,2,3', levels: 8, normal: '0,0,1', list: '', in3d: false, fill: false, scene: null },
+        clip: { near: 0, far: 0 }, cavity: null,
         dipole: false, hb: false,
       };
     }
@@ -688,12 +696,13 @@
     es.surf.progress = T('Hacim verisi hazırlanıyor…', 'Preparing volume data…');
     env.rerender();
     try {
-      const r = await env.cubes({ items, grid: es.surf.grid });
+      const r = await env.cubes({ items, grid: es.surf.grid === 'custom' ? { spacing: es.surf.spacing, margin: es.surf.margin } : es.surf.grid });
       if (r && r.error) throw Object.assign(new Error(String(r.error)), { code: r.code });
       for (const c of (r && r.cubes) || []) {
         if (!env.auxCubes.some((x) => x.name === c.name)) env.auxCubes.push(c);
         else Object.assign(env.auxCubes.find((x) => x.name === c.name), c);
         env.cache.delete(c.name); // yeniden üretildiyse eskiyi at
+        if (c.kind === 'cavity') es.cavity = null;
         if (!Array.isArray(env.rec.files)) env.rec.files = [];
         if (!env.rec.files.includes(c.name)) env.rec.files.push(c.name);
       }
@@ -729,7 +738,12 @@
     try {
       const ent = await loadCube(env, name);
       if (!s) {
-        s = { name, kind: ent.kind, item: ent.item, visible: true, iso: defaultIso(ent.kind), style: ent.kind === 'orbital' ? 'solid' : 'transparent', opacity: 0.75, colorPos: '#2563eb', colorNeg: '#dc2626', range: null };
+        s = { name, kind: ent.kind, item: ent.item, visible: true, iso: defaultIso(ent.kind), style: ent.kind === 'orbital' ? 'solid' : 'transparent', opacity: 0.75, colorPos: '#2563eb', colorNeg: '#dc2626', range: null, signed: signed(ent.kind), lobe: 'both', mapName: null, lo: null, hi: null, palette: 'rwb' };
+        if (ent.kind === 'rdg' && haveCube(env, 'cube-signl2.cube')) {
+          await loadCube(env, 'cube-signl2.cube');
+          Object.assign(s, { mapName: 'cube-signl2.cube', style: 'solid' });
+          SF().autoRange(env, surfApi(), s, ent);
+        }
         if (ent.kind === 'esp_mapped') { s.range = Math.min(0.1, Math.max(0.01, Math.round(Math.max(Math.abs(ent.stats.min), Math.abs(ent.stats.max)) * 0.8 * 1000) / 1000)); s.opacity = 0.9; s.style = 'solid'; }
         es.surf.shown.set(name, s);
       }
@@ -749,12 +763,15 @@
       if (!s.visible) continue;
       const ent = env.cache.get(s.name) || (es.surf.derived.find((d) => d.name === s.name) || null);
       if (!ent) continue;
-      const base = { key: `${env.rec.state.id}|${s.name}`, text: ent.text, kind: s.kind, iso: s.iso, style: s.style, opacity: s.opacity, colorPos: s.colorPos, colorNeg: s.colorNeg, signed: signed(s.kind) };
+      const base = { key: `${env.rec.state.id}|${s.name}`, text: ent.text, kind: s.kind, iso: s.iso, style: s.style, opacity: s.opacity, colorPos: s.colorPos, colorNeg: s.colorNeg, signed: signed(s.kind), lobe: s.lobe || 'both' };
       if (s.kind === 'esp_mapped') {
         const dens = env.cache.get('cube-density.cube');
         if (!dens) continue;
         list.push({ ...base, key: `${base.key}|map`, text: dens.text, signed: false, map: { key: `${base.key}|esp`, text: ent.text, range: s.range } });
-      } else list.push(base);
+      } else {
+        const m = s.mapName && s.lo != null && (env.cache.get(s.mapName) || es.surf.derived.find((d) => d.name === s.mapName));
+        list.push(m ? { ...base, map: { cube: m.cube, lo: s.lo, hi: s.hi, palette: s.palette } } : base);
+      }
     }
     return list;
   }
@@ -765,6 +782,7 @@
     // Önbellekten düşmüş (başka hesaba geçilip dönülmüş) görünür yüzeyler yeniden okunur
     es.failed = es.failed || new Set();
     const missing = [...es.surf.shown.values()].filter((s) => s.visible && !env.cache.has(s.name) && !es.failed.has(s.name) && !es.surf.derived.some((d) => d.name === s.name)).map((s) => s.name);
+    for (const s of es.surf.shown.values()) if (s.visible && s.mapName && !env.cache.has(s.mapName) && !es.failed.has(s.mapName) && !es.surf.derived.some((d) => d.name === s.mapName)) missing.push(s.mapName);
     if ([...es.surf.shown.values()].some((s) => s.visible && s.kind === 'esp_mapped') && !env.cache.has('cube-density.cube') && !es.failed.has('cube-density.cube')) missing.push('cube-density.cube');
     if (missing.length && env.readCube && !es.reloading) {
       es.reloading = true;
@@ -772,6 +790,9 @@
         .then(() => { es.reloading = false; syncScene(env); });
     }
     env.scene.set('surfaces', sceneSurfaces(env));
+    env.scene.set('clip', es.clip.near > 0 || es.clip.far > 0 ? { ...es.clip } : null);
+    env.scene.set('cavity', SF() ? SF().cavityScene(env, surfApi()) : null);
+    env.scene.set('plane', es.contour.in3d ? es.contour.scene : null);
     const sch = es.labelScheme;
     if ((es.showLabels || es.showColors) && sch && env.ed.charges && env.ed.charges[sch]) {
       const vals = env.ed.charges[sch];
@@ -809,8 +830,12 @@
           return h('label', { class: 'calc-check' }, cb, h('span', { text: c.label }));
         }));
       const custom = h('input', { type: 'text', class: 'calc-input', placeholder: 'ör. mo:7, homo-3, b:lumo', 'aria-label': 'Ek orbitaller (virgülle)', value: es.surf.custom || '', oninput: (e) => { es.surf.custom = e.target.value; } });
-      const grid = h('select', { class: 'table-select', 'aria-label': 'Izgara çözünürlüğü', onchange: (e) => { es.surf.grid = e.target.value; } },
-        [['coarse', 'Kaba (0,40 bohr)'], ['medium', 'Orta (0,25 bohr)'], ['fine', 'İnce (0,15 bohr)']].map(([v, l]) => h('option', { value: v, selected: v === es.surf.grid, text: l })));
+      const grid = h('select', { class: 'table-select', 'aria-label': 'Izgara çözünürlüğü', onchange: (e) => { es.surf.grid = e.target.value; env.rerender(); } },
+        [['coarse', 'Kaba (0,40 bohr)'], ['medium', 'Orta (0,25 bohr)'], ['fine', 'İnce (0,15 bohr)'], ['custom', 'Elle']].map(([v, l]) => h('option', { value: v, selected: v === es.surf.grid, text: l })));
+      const gridCustom = es.surf.grid === 'custom' ? customGrid(env) : null;
+      const shieldSel = (env.rec.files || []).includes('nmr-dm1.npy') ? h('label', { class: 'calc-unit' }, 'NMR perdeleme yoğunluğu ',
+        h('select', { class: 'table-select', 'aria-label': 'Perdeleme yoğunluğu üretilecek atom', 'data-surf': 'shield', onchange: (e) => { es.surf.shieldAtom = Number(e.target.value) || 0; } },
+          h('option', { value: '0', text: '—' }), ed.symbols.map((s, i) => h('option', { value: String(i + 1), text: `${s}${i + 1}`, selected: es.surf.shieldAtom === i + 1 })))) : null;
       const go = h('button', {
         type: 'button', class: 'btn primary small', text: 'Üret', disabled: es.surf.busy,
         onclick: async () => {
@@ -818,16 +843,21 @@
           const bad = extra.filter((x) => !C().ITEM_RE.test(x));
           if (bad.length) { es.surf.error = T(`Geçersiz orbital: ${bad.join(', ')}`, `Invalid orbital: ${bad.join(', ')}`); env.rerender(); return; }
           let items = [...es.surf.want, ...extra];
+          if (es.surf.shieldAtom) items.push(`shield:${es.surf.shieldAtom}`);
           if (items.includes('esp_mapped') && !items.includes('density')) items.push('density');
+          if (items.includes('rdg') && !items.includes('signl2')) items.push('signl2');
           items = [...new Set(items)].slice(0, 24);
           if (!items.length) return;
           const ok = await generate(env, items);
-          if (ok) for (const it of items) if (it !== 'density' || !items.includes('esp_mapped')) await showCube(env, C().nameFromItem(it), { visible: it === items[0] || it === 'esp_mapped' });
+          const lead = items.find((it) => it !== 'cavity' && it !== 'signl2');
+          if (ok) {
+            for (const it of items) if (it !== 'cavity' && it !== 'signl2' && (it !== 'density' || !items.includes('esp_mapped'))) await showCube(env, C().nameFromItem(it), { visible: it === lead || it === 'esp_mapped' });
+          }
           env.rerender();
         },
       });
       box.append(sec(h, 'Hacim verisi üret'), checks,
-        h('div', { class: 'calc-row' }, h('label', { class: 'calc-unit' }, 'Ek orbitaller ', custom), h('label', { class: 'calc-unit' }, 'Izgara ', grid), go),
+        h('div', { class: 'calc-row' }, h('label', { class: 'calc-unit' }, 'Ek orbitaller ', custom), h('label', { class: 'calc-unit' }, 'Izgara ', grid), gridCustom, shieldSel, go),
         h('p', { class: 'calc-note muted', text: ed.localWfn
           ? 'Küpler içe aktarılan dosyadaki dalga fonksiyonundan bu bilgisayarda üretilir ve hesap klasöründe saklanır. Elektrostatik potansiyel için hesabı hesap motoruyla yeniden yapın.'
           : 'Küpler kaydedilmiş dalga işlevinden üretilir ve hesap klasöründe saklanır. İnce ızgara büyük moleküllerde dakikalar sürebilir.' }));
@@ -838,22 +868,43 @@
     }
     surfStatus(box, env);
     // Mevcut küpler
-    const names = [...new Set([...(env.rec.files || []).filter((f) => /^cube-.+\.cube$/.test(f)), ...ed.cubes.map((c) => c.name), ...env.auxCubes.map((c) => c.name)])];
+    const names = [...new Set([...(env.rec.files || []).filter((f) => /^cube-.+\.cube$/.test(f)), ...ed.cubes.map((c) => c.name), ...env.auxCubes.map((c) => c.name)])].filter((n) => /^cube-/.test(n));
     const all = [...names.map((n) => ({ name: n, item: C().itemFromName(n) || n, derived: false })), ...es.surf.derived.map((d) => ({ name: d.name, item: d.label, derived: true }))];
     if (all.length) {
       box.append(sec(h, 'Yüzeyler', h('span', { class: 'muted', text: `${all.length} ${T('hacim verisi', 'volume data sets')}` })));
       const list = h('div', { class: 'calc-surf-list' });
-      for (const c of all) list.append(surfRow(env, c));
-      box.append(list);
+      for (const c of all) list.append(surfRow(env, c, all));
+      box.append(list, SF().clipCard(env, surfApi()));
       if (all.some((c) => /esp_mapped/.test(c.name))) box.append(espLegend(env));
       box.append(arithmetic(env, all));
       box.append(contourPanel(env, all));
-    } else if (canSurface(env)) {
+    } else if (canSurface(env) && !(env.rec.files || []).includes('cavity.json')) {
       box.append(h('p', { class: 'muted', text: 'Henüz hacim verisi yok. Yukarıdan seçip Üret\'e basın.' }));
     }
+    const cav = SF().cavityCard(env, surfApi());
+    if (cav) box.append(cav);
   }
 
-  function surfRow(env, c) {
+  /** Elle ızgara: aralık ve kenar payı (bohr) ile kestirilen nokta sayısı. */
+  function customGrid(env) {
+    const { h } = env;
+    const es = elecState(env);
+    const sf = es.surf;
+    if (!sf.spacing) { sf.spacing = 0.2; sf.margin = 6; }
+    const note = h('span', { class: 'muted', 'data-surf': 'grid-note' });
+    const upd = () => {
+      const at = env.ed.atoms || [];
+      const n = [1, 2, 3].map((k) => Math.ceil(((at.length ? Math.max(...at.map((a) => a[k])) - Math.min(...at.map((a) => a[k])) : 0) / C().BOHR_ANG + 2 * sf.margin) / sf.spacing) + 1);
+      const tot = n[0] * n[1] * n[2];
+      note.textContent = `${n.join(' × ')} = ${fmt(tot / 1e6, 2)} ${T('milyon nokta', 'million points')}${tot > 5e6 ? ` ${T('(sınır 5 milyon)', '(limit 5 million)')}` : ''}`;
+      note.classList.toggle('warn', tot > 5e6);
+    };
+    const inp = (key, label, min, max, step) => h('input', { type: 'number', class: 'calc-num', min: String(min), max: String(max), step: String(step), value: String(sf[key]), 'aria-label': label, 'data-surf': key, oninput: (e) => { const v = Number(e.target.value); if (v >= min && v <= max) { sf[key] = v; upd(); } } });
+    upd();
+    return h('span', { class: 'calc-row' }, h('label', { class: 'calc-unit' }, 'Aralık ', inp('spacing', 'Izgara aralığı (bohr)', 0.03, 1.5, 0.01), ' bohr'), h('label', { class: 'calc-unit' }, 'Kenar payı ', inp('margin', 'Izgara kenar payı (bohr)', 1, 20, 0.5), ' bohr'), note);
+  }
+
+  function surfRow(env, c, all) {
     const { h } = env;
     const es = elecState(env);
     const s = es.surf.shown.get(c.name);
@@ -880,7 +931,9 @@
       isoTxt.addEventListener('change', () => { const v = Math.abs(Number(isoTxt.value)); if (v > 0) { s.iso = v; isoIn.value = String(isoToSlider(v, kind)); syncScene(env); } });
       const style = h('select', { class: 'table-select', 'aria-label': `${label}: görünüm`, onchange: (e) => { s.style = e.target.value; syncScene(env); } },
         [['solid', 'Katı'], ['transparent', 'Saydam'], ['wire', 'Tel kafes']].map(([v, l]) => h('option', { value: v, selected: v === s.style, text: l })));
-      const ctl = h('div', { class: 'calc-surf-ctl' }, h('label', { class: 'calc-unit' }, kind === 'esp_mapped' ? 'Yoğunluk eş-değeri ' : 'Eş-değer ', isoIn, isoTxt), style);
+      const lobe = signed(kind) ? h('select', { class: 'table-select', 'aria-label': `${label}: ${T('loblar', 'lobes')}`, 'data-surf': 'lobe', onchange: (e) => { s.lobe = e.target.value; if (s.mapName) SF().autoRange(env, surfApi(), s, ent); syncScene(env); env.rerender(); } },
+        [['both', 'İki lob'], ['pos', 'Yalnız +'], ['neg', 'Yalnız −']].map(([v, l]) => h('option', { value: v, selected: v === (s.lobe || 'both'), text: l }))) : null;
+      const ctl = h('div', { class: 'calc-surf-ctl' }, h('label', { class: 'calc-unit' }, kind === 'esp_mapped' ? 'Yoğunluk eş-değeri ' : 'Eş-değer ', isoIn, isoTxt), style, lobe);
       if (kind !== 'esp_mapped') {
         const cp = h('input', { type: 'color', value: s.colorPos, 'aria-label': `${label}: ${signed(kind) ? 'artı faz rengi' : 'renk'}`, oninput: (e) => { s.colorPos = e.target.value; scheduleSync(env); } });
         ctl.append(cp);
@@ -894,16 +947,18 @@
         ctl.append(h('label', { class: 'calc-unit' }, 'Opaklık ', op));
       }
       row.append(ctl);
+      if (kind !== 'esp_mapped' && ent && ent.cube) row.append(SF().mapControls(env, surfApi(), s, ent, all));
     }
     if (env.saveOutput && ent && ent.text) row.append(h('button', { type: 'button', class: 'btn ghost small', text: '.cube', title: 'Hacim verisini kaydet', onclick: () => env.saveOutput(ent.text, c.derived ? `${c.name}` : c.name, 'text') }));
     if (env.reportOrbital && kind === 'orbital' && s && s.visible) row.append(h('button', { type: 'button', class: 'btn ghost small', text: 'Rapora ekle', title: 'Görüntüleyicideki orbital görüntüsünü rapora ekle', onclick: () => env.reportOrbital(c.item, s.iso) }));
     return row;
   }
   // Eş-değer kaydırıcısı logaritmik: 1e-4 … 0.5 au
-  const LMIN = Math.log10(1e-4);
-  const LMAX = Math.log10(0.5);
-  function isoToSlider(v) { return Math.round(((Math.log10(Math.max(1e-4, Math.min(0.5, v))) - LMIN) / (LMAX - LMIN)) * 1000); }
-  function sliderToIso(x) { return 10 ** (LMIN + (x / 1000) * (LMAX - LMIN)); }
+  // (yerleşim işlevinde 1'e, indirgenmiş gradyanda 2'ye, Laplasyende 20'ye, perdeleme yoğunluğunda 100'e dek)
+  const ISO_TOP = { elf: 1, rdg: 2, lap: 20, shield: 100 };
+  const isoSpan = (kind) => { const hi = Math.log10(ISO_TOP[kind] || 0.5); return [ISO_TOP[kind] ? hi - 3 : -4, hi]; };
+  function isoToSlider(v, kind) { const [a, b] = isoSpan(kind); return Math.round(((Math.max(a, Math.min(b, Math.log10(Math.max(1e-12, v)))) - a) / (b - a)) * 1000); }
+  function sliderToIso(x, kind) { const [a, b] = isoSpan(kind); return 10 ** (a + (x / 1000) * (b - a)); }
   let syncTimer = null;
   function scheduleSync(env) {
     if (syncTimer) clearTimeout(syncTimer);
@@ -957,7 +1012,7 @@
           const kind = op.value === 'sub' ? 'diff' : op.value === 'square' || op.value === 'abs' ? 'density' : 'calc';
           const text = C().write(res);
           const stats = C().stats(res);
-          const view = { name, kind, item: label, visible: true, iso: defaultIso(kind), style: 'transparent', opacity: 0.75, colorPos: '#16a34a', colorNeg: '#f59e0b', range: null };
+          const view = { name, kind, item: label, visible: true, iso: defaultIso(kind), style: 'transparent', opacity: 0.75, colorPos: '#16a34a', colorNeg: '#f59e0b', range: null, signed: signed(kind), lobe: 'both', mapName: null, lo: null, hi: null, palette: 'rwb' };
           es.surf.derived.push({ name, label, kind, cube: res, text, stats, view });
           es.surf.shown.set(name, view);
           syncScene(env);
@@ -970,7 +1025,8 @@
       h('p', { class: 'calc-note muted', text: 'Fark yoğunluğu, orbital karesi ya da ölçekleme; sonuç listeye eklenir ve .cube olarak kaydedilebilir.' }));
   }
 
-  /** 2B kontur kesiti: düzlem üç atomla ya da eksenle. */
+  let planeId = 0;
+  /** 2B kontur kesiti: düzlem üç atomla, eksenle ya da dik vektörle; istenirse 3B sahnede de çizilir. */
   function contourPanel(env, all) {
     const { h } = env;
     const es = elecState(env);
@@ -978,15 +1034,20 @@
     if (!cs.cube || !all.some((c) => c.name === cs.cube)) cs.cube = all[0].name;
     const cube = h('select', { class: 'table-select', 'aria-label': 'Kesit alınacak hacim verisi', onchange: (e) => { cs.cube = e.target.value; } },
       all.map((c) => h('option', { value: c.name, selected: c.name === cs.cube, text: c.derived ? c.item : itemLabelShort(c.item) })));
-    const plane = h('select', { class: 'table-select', 'aria-label': 'Kesit düzlemi', onchange: (e) => { cs.plane = e.target.value; atomsIn.disabled = cs.plane !== 'atoms'; } },
-      [['xy', 'xy düzlemi'], ['xz', 'xz düzlemi'], ['yz', 'yz düzlemi'], ['atoms', 'Üç atomdan']].map(([v, l]) => h('option', { value: v, selected: v === cs.plane, text: l })));
-    const atomsIn = h('input', { type: 'text', class: 'calc-input short', value: cs.atoms, disabled: cs.plane !== 'atoms', 'aria-label': 'Düzlemi tanımlayan üç atom (ör. 1,2,3)', oninput: (e) => { cs.atoms = e.target.value; } });
+    const plane = h('select', { class: 'table-select', 'aria-label': 'Kesit düzlemi', onchange: (e) => { cs.plane = e.target.value; env.rerender(); } },
+      [['xy', 'xy düzlemi'], ['xz', 'xz düzlemi'], ['yz', 'yz düzlemi'], ['atoms', 'Üç atomdan'], ['normal', 'Dik vektörden']].map(([v, l]) => h('option', { value: v, selected: v === cs.plane, text: l })));
+    const atomsIn = cs.plane === 'normal'
+      ? h('input', { type: 'text', class: 'calc-input short', value: cs.normal, 'aria-label': 'Düzleme dik vektör (ör. 1,1,0)', 'data-contour': 'normal', oninput: (e) => { cs.normal = e.target.value; } })
+      : h('input', { type: 'text', class: 'calc-input short', value: cs.atoms, disabled: cs.plane !== 'atoms', 'aria-label': 'Düzlemi tanımlayan üç atom (ör. 1,2,3)', oninput: (e) => { cs.atoms = e.target.value; } });
+    const listIn = h('input', { type: 'text', class: 'calc-input', value: cs.list, placeholder: T('otomatik — ör. ±0.01 ±0.05 0.1', 'automatic — e.g. ±0.01 ±0.05 0.1'), 'aria-label': 'Eş değer listesi (au)', 'data-contour': 'levels', oninput: (e) => { cs.list = e.target.value; } });
+    const chk = (key, label) => h('label', { class: 'calc-check' }, h('input', { type: 'checkbox', checked: cs[key], 'data-contour': key, onchange: (e) => { cs[key] = e.target.checked; if (cs.in3d || key === 'in3d') drawIt(); } }), h('span', { text: label }));
     const off = h('input', { type: 'number', class: 'calc-num', step: '0.1', value: String(cs.offset), 'aria-label': 'Düzlem kayması (Å)', oninput: (e) => { cs.offset = Number(e.target.value) || 0; } });
     const nlev = h('select', { class: 'table-select', 'aria-label': 'Kontur düzeyi sayısı', onchange: (e) => { cs.levels = Number(e.target.value); } },
       [4, 6, 8].map((n) => h('option', { value: String(n), selected: n === cs.levels, text: `${n * 2} ${T('düzey', 'levels')}` })));
     const host = h('div', { class: 'calc-contour' });
     const msg = h('span', { class: 'muted', 'aria-live': 'polite' });
-    let lastSVG = '';
+    let lastSVG = cs.svg || '';
+    if (lastSVG) host.innerHTML = lastSVG;
     const drawIt = async () => {
       msg.textContent = '';
       try {
@@ -1001,13 +1062,22 @@
           pl = C().planeFromPoints(...P);
           if (!pl) throw new Error(T('Bu üç atom bir doğru üzerinde; düzlem tanımlanamıyor', 'These three atoms are collinear; no plane can be defined'));
           if (cs.offset) pl.center = pl.center.map((x, k) => x + (cs.offset / C().BOHR_ANG) * pl.normal[k]);
+        } else if (cs.plane === 'normal') {
+          const nv = String(cs.normal).trim().split(/[,;\s]+/).map(Number);
+          if (nv.length !== 3 || !nv.every(Number.isFinite) || Math.hypot(...nv) < 1e-9) throw new Error(T('Dik vektör için üç sayı girin (ör. 1,1,0)', 'Enter three numbers for the normal vector (e.g. 1,1,0)'));
+          pl = C().planeFromNormal(cb, nv, cs.offset / C().BOHR_ANG);
         } else pl = C().planeFromAxis(cb, cs.plane, cs.offset / C().BOHR_ANG);
         const sl = C().slice(cb, pl, { res: 180 });
         const kind = d ? (d.kind === 'diff' ? 'diff' : 'orbital') : ent.kind;
-        const levels = C().contourLevels(kind === 'calc' ? 'orbital' : kind, { count: cs.levels, min: Math.max(1e-4, ent.stats.max * 1e-3), max: ent.stats.max });
+        const own = String(cs.list).trim() ? SF().parseLevels(cs.list) : null;
+        if (String(cs.list).trim() && (!own || !own.length)) throw new Error(T('Eş değer listesi sayılardan oluşmalı (ör. ±0.01 ±0.05 0.1)', 'The level list must contain numbers (e.g. ±0.01 ±0.05 0.1)'));
+        const levels = own || C().contourLevels(kind === 'calc' ? 'orbital' : kind, { count: cs.levels, min: Math.max(1e-4, ent.stats.max * 1e-3), max: ent.stats.max });
         const labels = env.ed.symbols.length === cb.atoms.length ? env.ed.symbols.map((s, i) => `${s}${i + 1}`) : null;
         lastSVG = contourSVG(sl, levels, { size: 420, atomLabels: labels, title: d ? d.label : itemLabelShort(ent.item) });
+        cs.svg = lastSVG;
         host.innerHTML = lastSVG;
+        cs.scene = cs.in3d ? { key: `${env.rec.state.id}|${++planeId}`, ...SF().planeScene(sl, levels, { fill: cs.fill }) } : null;
+        syncScene(env);
       } catch (e) { msg.textContent = String(e.message || e); }
     };
     const save = async (k) => {
@@ -1018,6 +1088,7 @@
     return h('div', { class: 'calc-contour-panel' }, h('h4', { text: '2B kontur kesiti' }),
       h('div', { class: 'calc-row' }, cube, plane, atomsIn, h('label', { class: 'calc-unit' }, 'Kayma ', off, ' Å'), nlev,
         h('button', { type: 'button', class: 'btn ghost small', text: 'Çiz', onclick: drawIt }), msg),
+      h('div', { class: 'calc-row' }, h('label', { class: 'calc-unit' }, 'Eş değerler (au) ', listIn), chk('in3d', '3B sahnede göster'), chk('fill', 'Düzlemi renklendir')),
       host,
       h('div', { class: 'calc-export' }, h('span', { class: 'muted', text: 'Kesiti kaydet:' }),
         h('button', { type: 'button', class: 'btn ghost small', text: 'PNG', onclick: () => save('png') }),

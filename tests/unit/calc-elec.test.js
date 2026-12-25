@@ -223,14 +223,15 @@ test('cdftRows ve stabilityText', () => {
 test('cubeChoices ve defaultIso', () => {
   const ed = E.extractElec(REC);
   const ch = E.cubeChoices(ed).map((c) => c.item);
-  assert.deepEqual(ch, ['homo-1', 'homo', 'lumo', 'lumo+1', 'density', 'esp', 'esp_mapped']);
+  assert.deepEqual(ch, ['homo-1', 'homo', 'lumo', 'lumo+1', 'density', 'esp', 'esp_mapped', 'lap', 'elf', 'rdg', 'cavity']);
   const open = { sets: E.orbitalSets({ spin: 'unrestricted', alpha: { eps_Eh: [-1, 0.1], occ: [1, 0] }, beta: { eps_Eh: [0.1, 0.2], occ: [0, 0] } }), openShell: true };
   const oc = E.cubeChoices(open).map((c) => c.item);
-  assert.ok(oc.includes('a:homo') && oc.includes('b:lumo') && oc.includes('spin'));
+  assert.ok(oc.includes('a:homo') && oc.includes('b:lumo') && oc.includes('spin') && oc.includes('density_a') && oc.includes('density_b'));
   assert.equal(E.defaultIso('orbital'), 0.03);
   assert.equal(E.defaultIso('esp_mapped'), 0.002);
   // Logaritmik kaydırıcı gidiş-dönüş
   for (const v of [1e-4, 0.002, 0.03, 0.5]) near(E.sliderToIso(E.isoToSlider(v)), v, v * 0.01, `iso ${v}`);
+  for (const [k, v] of [['elf', 0.85], ['rdg', 0.5], ['lap', 5], ['shield', 20]]) near(E.sliderToIso(E.isoToSlider(v, k), k), v, v * 0.01, k);
 });
 
 test('contourSVG: gerçek HOMO küpünün xz kesiti; artı mavi, eksi kırmızı kesikli, atom etiketleri', () => {

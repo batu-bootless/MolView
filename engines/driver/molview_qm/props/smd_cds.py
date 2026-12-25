@@ -325,17 +325,21 @@ def attach(mf, name):
 
     CDS terimi geometriye bağlıdır ve SCF'yi etkilemez; motor onu enerji ve gradyana ayrıca ekler
     (bkz. energy_gradient). Dönen: (çözücülü mf, tanımlayıcılar)."""
+    mf = mf.PCM()
+    return mf, configure(mf.with_solvent, name)
+
+
+def configure(ws, name):
+    """PCM nesnesine SMD'nin yarıçaplarını ve dielektrik sabitini verir; tanımlayıcıları döndürür."""
     from pyscf.data import radii
     desc = descriptors(name)
-    mf = mf.PCM()
-    ws = mf.with_solvent
     ws.method = 'IEF-PCM'
     ws.eps = desc[5]
     ws.eps_optical = desc[0] ** 2 if desc[0] else None
     ws.vdw_scale = 1.0
     ws.radii_table = coulomb_radii_ang(desc[2]) / radii.BOHR
     ws.lebedev_order = 41
-    return mf, desc
+    return desc
 
 
 def cds_au(z, coords_bohr, desc, water, gradient=True):

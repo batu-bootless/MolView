@@ -22,6 +22,7 @@ from molview_qm.errors import QMError  # noqa: E402
 from molview_qm.geom import Molecule  # noqa: E402
 from molview_qm.job import Context  # noqa: E402
 from molview_qm.level import normalize  # noqa: E402
+from molview_qm.props import fields  # noqa: E402
 from molview_qm.props import cubes as cube_mod  # noqa: E402
 from molview_qm.props import esp as esp_mod  # noqa: E402
 from molview_qm.props import multipoles as mp_mod  # noqa: E402
@@ -653,6 +654,92 @@ class Cubes(_Quiet):
             cube_mod.generate(self.wfn, ['lumo+500'], 'coarse', lambda n: os.path.join(self.dir, n))
         self.assertEqual(cube_mod._file_name('a:homo-1'), 'cube-a_homom1.cube')
         self.assertEqual(cube_mod._file_name('lumo+2'), 'cube-lumop2.cube')
+
+    def test_custom_grid(self):
+        g = cube_mod.make_grid(self.pm, {'spacing': 0.5, 'margin': 4})
+        self.assertAlmostEqual(g.h, 0.5)
+        np.testing.assert_allclose(g.origin, self.pm.atom_coords().min(0) - 4)
+        for bad in ({'spacing': 0.01, 'margin': 4}, {'spacing': 'x'}, {'spacing': 0.03, 'margin': 20}, {}):
+            with self.assertRaises(QMError):
+                cube_mod.make_grid(self.pm, bad)
+
+    def test_density_fields(self):
+        """Laplasyen ve λ₂: yoğunluğun sonlu farkı; ELF: düzgün elektron gazı paydası, tek orbitalli sistemde 1;
+        indirgenmiş gradyan doğrudan tanımdan; ∫∇²ρ = 0; α + β = toplam."""
+        from pyscf import dft, scf
+        pm, mf = self.pm, self.mf
+        dm = mf.make_rdm1()
+        rng = np.random.default_rng(3)
+        pts = pm.atom_coords()[rng.integers(0, 3, 60)] + rng.normal(scale=1.2, size=(60, 3))
+        f = fields.density_fields(pm, dm / 2, dm / 2, pts, ['lap', 'elf', 'rdg', 'signl2'])
+
+        def rho(x):
+            ao = pm.eval_gto('GTOval', x)
+            return np.einsum('gi,ij,gj->g', ao, dm, ao)
+        e = np.eye(3)
+        r0 = rho(pts)
+
+        def second(h):
+            hess = np.empty((60, 3, 3))
+            for i in range(3):
+                for j in range(3):
+                    hess[:, i, j] = (rho(pts + h * (e[i] + e[j])) - rho(pts + h * (e[i] - e[j])) - rho(pts - h * (e[i] - e[j]))
+                                     + rho(pts - h * (e[i] + e[j]))) / (4 * h * h)
+            return hess
+        h = 1e-3
+        hess = (4 * second(h) - second(2 * h)) / 3              # Richardson: h² hatası gider
+        away = np.min(np.linalg.norm(pts[:, None] - pm.atom_coords()[None], axis=2), axis=1) > 0.4
+        np.testing.assert_allclose(f['lap'][away], np.trace(hess, axis1=1, axis2=2)[away], atol=2e-4)
+        np.testing.assert_allclose(f['signl2'][away], (np.sign(np.linalg.eigvalsh(hess)[:, 1]) * r0)[away], atol=1e-9)
+        g = np.array([(rho(pts + h * e[i]) - rho(pts - h * e[i])) / (2 * h) for i in range(3)])
+        s = np.linalg.norm(g, axis=0) / (2 * (3 * np.pi ** 2) ** (1 / 3) * r0 ** (4 / 3))
+        low = r0 < 0.05
+        np.testing.assert_allclose(f['rdg'][low], np.minimum(s[low], fields.RDG_MAX), rtol=1e-4)
+        self.assertTrue(np.all(f['rdg'][~low] == fields.RDG_MAX))
+        self.assertTrue(np.all((f['elf'] >= 0) & (f['elf'] <= 1)))
+        h2 = scf.RHF(_pyscf_mol(H2, '6-31g*'))
+        h2.kernel()
+        d2 = h2.make_rdm1()
+        one = fields.density_fields(h2.mol, d2 / 2, d2 / 2, h2.mol.atom_coords() + 0.3, ['elf'])['elf']
+        np.testing.assert_allclose(one, 1.0, atol=1e-10)
+        grids = dft.gen_grid.Grids(pm)
+        grids.level = 5
+        grids.build()
+        lap = fields.density_fields(pm, dm / 2, dm / 2, grids.coords, ['lap'])['lap']
+        self.assertAlmostEqual(float(lap @ grids.weights), 0.0, delta=5e-3)
+
+    def test_new_cube_items(self):
+        from pyscf import scf
+        mf = scf.UHF(_pyscf_mol(OH, '6-31g*', spin=1))
+        mf.kernel()
+        d = tempfile.mkdtemp(prefix='mvcube-')
+        out = cube_mod.generate(cube_mod.Wavefunction.from_mf(mf), ['density', 'density_a', 'density_b', 'spin', 'elf', 'rdg', 'signl2', 'lap'],
+                                'coarse', lambda n: os.path.join(d, n))
+        v = {o['item']: read_cube(os.path.join(d, o['name']))['values'] for o in out}
+        np.testing.assert_allclose(v['density_a'] + v['density_b'], v['density'], atol=2e-5 * v['density'].max())
+        np.testing.assert_allclose(v['density_a'] - v['density_b'], v['spin'], atol=2e-5 * v['density'].max())
+        self.assertEqual([o['kind'] for o in out], ['density', 'density', 'density', 'spin', 'elf', 'rdg', 'signl2', 'lap'])
+        with self.assertRaises(QMError):
+            cube_mod.generate(cube_mod.Wavefunction.from_mf(mf), ['shield:1'], 'coarse', lambda n: os.path.join(d, n))
+
+    def test_cavity(self):
+        """Kovuk: tek atomda küre (alan, hacim); iyonda yüzey yükü −Q(1 − 1/ε) (C-PCM, Gauss yasası); suda atom alanları toplamı."""
+        from pyscf import scf
+        d = tempfile.mkdtemp(prefix='mvcube-')
+        na = scf.RHF(_pyscf_mol([['Na', 0.3, 0, 0]], 'sto-3g', charge=1))
+        na.kernel()
+        e = cube_mod.generate(cube_mod.Wavefunction.from_mf(na), ['cavity'], 'coarse', lambda n: os.path.join(d, n), solvent={'model': 'cpcm', 'eps': 10.0})[0]
+        r = (e['area_A2'] / (4 * np.pi)) ** 0.5
+        self.assertAlmostEqual(e['volume_A3'], 4 / 3 * np.pi * r ** 3, delta=1e-3 * e['volume_A3'])
+        self.assertAlmostEqual(e['q_total'], -(1 - 1 / 10), delta=2e-3)
+        w = cube_mod.generate(self.wfn, ['cavity', 'density'], 'coarse', lambda n: os.path.join(d, n))
+        self.assertEqual([x['kind'] for x in w], ['cavity', 'density'])
+        with open(os.path.join(d, 'cavity.json'), encoding='utf-8') as f:
+            c = json.load(f)
+        self.assertEqual(len(c['points']), c['n'])
+        self.assertAlmostEqual(sum(c['area_atom_A2']), c['area_A2'], delta=1e-2)
+        self.assertAlmostEqual(sum(c['area']), c['area_A2'], delta=1e-2)
+        self.assertAlmostEqual(c['q_total'], 0.0, delta=0.05)
 
     def test_unrestricted_orbitals_and_spin(self):
         """Açık kabukta α/β orbitalleri ayrı seçilir; spin yoğunluğunun integrali = Nα − Nβ."""

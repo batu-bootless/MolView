@@ -254,6 +254,11 @@ function cubeValues(kind, idx, atoms, pts) {
       if (kind === 'esp') s += (QTOY[atoms[k][0]] || 0.05) / Math.max(0.3, Math.sqrt(r2));
     }
     if (kind === 'density') v[p] = rho;
+    else if (kind === 'density_a' || kind === 'density_b') v[p] = rho * (0.5 + (kind === 'density_a' ? 0.1 : -0.1) * Math.cos(z));
+    else if (kind === 'lap' || kind === 'shield') v[p] = 3 * rho * Math.cos(1.5 * x);
+    else if (kind === 'signl2') v[p] = 0.04 * Math.sin(z);
+    else if (kind === 'elf') v[p] = rho / (0.1 + rho);
+    else if (kind === 'rdg') v[p] = rho > 0.05 ? 10 : 0.1 / (rho + 0.05) - 0.9 + 2 * rho;
     else if (kind === 'spin') v[p] = 0.2 * rho * Math.cos(z);
     else if (kind === 'esp_mapped') v[p] = rho > 1e-4 && rho < 1e-2 ? 0.05 * Math.tanh(z - 0.2 * x) : 0;
     else v[p] = s;
@@ -448,6 +453,25 @@ async function fakeTd(step, atoms, nocc) {
   return { excited, excited_opt, files };
 }
 
+/** Kovuk: her atomda 60 noktalı küre, komşu kürelerin içinde kalanlar atılır. */
+function fakeCavity(atoms) {
+  const R = 1.6;
+  const out = { schema: 1, model: 'default', eps: 78.36, points: [], normals: [], area: [], atom: [], q: [] };
+  atoms.forEach((a, i) => {
+    for (let k = 0; k < 60; k++) {
+      const c = 1 - (2 * k + 1) / 60; const f = k * 2.399963; const s = Math.sqrt(1 - c * c);
+      const n = [s * Math.cos(f), s * Math.sin(f), c];
+      const p = [1, 2, 3].map((d) => a[d] + R * n[d - 1]);
+      if (atoms.some((b, j) => j !== i && Math.hypot(p[0] - b[1], p[1] - b[2], p[2] - b[3]) < R)) continue;
+      out.points.push(p); out.normals.push(n); out.area.push((4 * Math.PI * R * R) / 60); out.atom.push(i); out.q.push(-0.02 * (QTOY[a[0]] || 0.05));
+    }
+  });
+  out.n = out.points.length;
+  out.area_A2 = out.area.reduce((x, y) => x + y, 0);
+  out.volume_A3 = 60; out.q_total = out.q.reduce((x, y) => x + y, 0); out.area_atom_A2 = atoms.map(() => 1);
+  return out;
+}
+
 async function runAuxFake() {
   const req = job;
   if (req.kind !== 'cubes') { emit('error', { code: 'E_UNSUP', msg: 'Bilinmeyen yardımcı iş' }); process.exit(1); }
@@ -458,7 +482,7 @@ async function runAuxFake() {
   const st = res.steps[res.steps.length - 1];
   const orb = st.orbitals || {};
   const homo = Number.isFinite(orb.homo) ? orb.homo : 0;
-  const h = { coarse: 0.6, medium: 0.45, fine: 0.35 }[req.grid] || 0.45;
+  const h = req.grid && req.grid.spacing ? req.grid.spacing : { coarse: 0.6, medium: 0.45, fine: 0.35 }[req.grid] || 0.45;
   const lo = [0, 1, 2].map((d) => Math.min(...atoms.map((a) => a[d + 1] * ANG)) - 4);
   const hi = [0, 1, 2].map((d) => Math.max(...atoms.map((a) => a[d + 1] * ANG)) + 4);
   const nn = lo.map((l, d) => Math.max(2, Math.ceil((hi[d] - l) / h) + 1));
@@ -470,8 +494,15 @@ async function runAuxFake() {
     const it = items[q];
     emit('cube', { done: q + 1, total: items.length, what: 'grid' });
     await sleep(DELAY);
+    if (it === 'cavity') {
+      const cav = fakeCavity(atoms);
+      fs.writeFileSync(path.join(dir, 'cavity.json'), JSON.stringify(cav));
+      cubes.push({ name: 'cavity.json', item: 'cavity', kind: 'cavity', label: 'cavity', n: cav.n, area_A2: cav.area_A2 });
+      emit('file', { name: 'cavity.json', kind: 'cavity' });
+      continue;
+    }
     const m = /^(?:(a|b):)?(homo|lumo)([+-]\d+)?$|^(?:(a|b):)?mo:(\d+)$/.exec(it);
-    const kind = m ? 'orbital' : it;
+    const kind = m ? 'orbital' : /^shield:/.test(it) ? 'shield' : it;
     let idx = null;
     if (m) idx = m[5] != null ? Number(m[5]) : (m[2] === 'homo' ? homo : homo + 1) + Number(m[3] || 0);
     const vals = cubeValues(kind, idx || 0, atoms, pts);
@@ -693,7 +724,11 @@ async function main() {
       if (td.excited_opt) out.excited_opt = td.excited_opt;
       out.files.push(...td.files);
     }
-    if (step.type === 'nmr') out.nmr = fakeNmr(step, atoms);
+    if (step.type === 'nmr') {
+      out.nmr = fakeNmr(step, atoms);
+      fs.writeFileSync(path.join(dir, 'nmr-dm1.npy'), 'sahte yanıt');
+      out.files.push({ name: 'nmr-dm1.npy', kind: 'nmr_response' });
+    }
     if (step.type === 'epr') out.epr = fakeEpr(step, atoms);
     if (step.type === 'conformers') {
       for (const stage of ['ff', 'tb']) for (let k = 0; k <= 4; k++) { emit('conf', { stage, done: k, total: 4, E: k ? -10 : null }); await sleep(DELAY); }

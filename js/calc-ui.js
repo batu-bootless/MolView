@@ -1018,7 +1018,8 @@
 
     /* ---------- Sahne katmanları: yüzeyler, yük renkleri/etiketleri, dipol oku, H-bağları ---------- */
     const scene = (() => {
-      const empty = () => ({ surfaces: [], charges: null, dipole: null, hbonds: null, marks: null, overlay: null });
+      const empty = () => ({ surfaces: [], charges: null, dipole: null, hbonds: null, marks: null, overlay: null, clip: null, cavity: null, plane: null });
+      const SF = () => M3D.CalcSurfaces;
       let want = empty();
       const vols = new Map(); // anahtar → {text, vd, id} (son kullanılan sonda)
       const VOL_MAX = 8;
@@ -1042,12 +1043,73 @@
         const iso = Math.abs(Number(s.iso)) || 0.02;
         const base = { opacity: s.style === 'transparent' ? Math.max(0.05, Math.min(1, Number(s.opacity) || 0.6)) : 1, wireframe: s.style === 'wire' };
         const out = [];
-        if (M) out.push(v.addIsosurface(A.vd, { ...base, isoval: iso, voldata: M.vd, volscheme: new root.$3Dmol.Gradient.RWB(-s.map.range, s.map.range) }));
-        else {
-          out.push(v.addIsosurface(A.vd, { ...base, isoval: iso, color: s.colorPos }));
-          if (s.signed) out.push(v.addIsosurface(A.vd, { ...base, isoval: -iso, color: s.colorNeg }));
+        const lobes = !s.signed ? [1] : s.lobe === 'pos' ? [1] : s.lobe === 'neg' ? [-1] : [1, -1];
+        for (const sg of lobes) {
+          const look = s.map && s.map.cube ? painted(s.map) : M ? { voldata: M.vd, volscheme: new root.$3Dmol.Gradient.RWB(-s.map.range, s.map.range) } : { color: sg > 0 ? s.colorPos : s.colorNeg };
+          out.push(v.addIsosurface(A.vd, { ...base, isoval: sg * iso, ...look }));
         }
         return out;
+      }
+      /** Renkleri verilen işlevden alan ölçek (kitaplığın gradyan sınıfından türer). */
+      function scheme(toHex) {
+        const g = new root.$3Dmol.Gradient.RWB(-1, 1);
+        g.valueToHex = toHex;
+        return g;
+      }
+      const mapIds = new WeakMap();
+      function mapSig(m) { if (!mapIds.has(m.cube)) mapIds.set(m.cube, ++volId); return `c${mapIds.get(m.cube)}|${m.lo}|${m.hi}|${m.palette}`; }
+      function painted(m) {
+        const f = M3D.Cube.sampler(m.cube);
+        const b = M3D.Cube.BOHR_ANG;
+        return { voldata: { getVal: (x, y, z) => f(x / b, y / b, z / b) }, volscheme: scheme((val) => SF().rgbNumber(SF().paletteColor(m.palette, val, m.lo, m.hi))) };
+      }
+      function addMesh(mesh, o = {}) { return SF().chunks(mesh).map((m) => v.addCustom({ ...m, color: m.colorArr, ...o })); }
+      /** Küp nesnesinden (metinden geçmeden) kitaplığın hacim verisi. */
+      function volumeOf(c) {
+        const vd = new root.$3Dmol.VolumeData('', 'cube');
+        const b = M3D.Cube.BOHR_ANG;
+        const V3 = root.$3Dmol.Vector3;
+        vd.origin = new V3(...c.origin.map((x) => x * b));
+        vd.unit = new V3(c.axes[0][0] * b, c.axes[1][1] * b, c.axes[2][2] * b);
+        vd.size = { x: c.n[0], y: c.n[1], z: c.n[2] };
+        vd.data = c.data;
+        return vd;
+      }
+      let layer = { cavity: { sig: '', shapes: [] }, plane: { sig: '', shapes: [] } };
+      /** Tek katman (kovuk, kontur düzlemi): imzası değişmedikçe yeniden kurulmaz. */
+      function single(name, sig, make) {
+        const l = layer[name];
+        if (l.sig === sig) return;
+        for (const sh of l.shapes) v.removeShape(sh);
+        l.sig = sig; l.shapes = [];
+        if (sig) { try { l.shapes = make(); } catch (e) { if (root.console) root.console.warn('Katman çizilemedi:', e); } }
+      }
+      function cavity() {
+        const c = want.cavity;
+        const atoms = drawnAtoms || [];
+        if (!c || !atoms.length) { single('cavity', '', null); return; }
+        single('cavity', [c.key, c.data.n, c.style, c.color, c.style === 'transparent' ? c.opacity : '', c.range].join('|'), () => {
+          const cols = SF().cavityColors(c.data, c.color, c.range, (i) => (atoms[i] && M3D.elementColorHex ? M3D.elementColorHex(atoms[i][0]) : '#94a3b8'));
+          if (c.style === 'points') return addMesh(SF().cavityMesh(c.data, cols));
+          const vol = SF().cavityVolume(c.data, cols, atoms);
+          return [v.addIsosurface(volumeOf(vol.cube), { isoval: 0.0001, wireframe: c.style === 'wire', opacity: c.style === 'transparent' ? c.opacity : 1, voldata: { getVal: (x, y, z) => vol.colorAt(x, y, z) }, volscheme: scheme((x) => x) })];
+        });
+      }
+      function contourPlane() {
+        const p = want.plane;
+        single('plane', p ? p.key : '', () => [...(p.lines ? addMesh(p.lines) : []), ...(p.mesh ? addMesh(p.mesh, { opacity: 0.82 }) : []),
+          ...p.corners.map((a, i) => v.addCylinder({ start: a, end: p.corners[(i + 1) % 4], radius: 0.02, color: '#94a3b8' }))]);
+      }
+      /** Önden/arkadan kesme: 0 … 1, molekülü saran kürenin çapına göre. */
+      let slab0 = null;
+      function clip() {
+        const c = want.clip;
+        if (!c || !(c.near > 0 || c.far > 0)) { if (slab0) { v.setSlab(slab0.near, slab0.far); slab0 = null; } return; }
+        if (!slab0) slab0 = v.getSlab();
+        const at = drawnAtoms || [];
+        const m = [1, 2, 3].map((k) => at.reduce((s, a) => s + a[k], 0) / Math.max(1, at.length));
+        const r = at.reduce((s, a) => Math.max(s, Math.hypot(a[1] - m[0], a[2] - m[1], a[3] - m[2])), 0) + 2.5;
+        v.setSlab(-r + 2 * r * Math.min(0.98, c.near), r - 2 * r * Math.min(0.98, c.far));
       }
       function surfaces() {
         const next = new Map();
@@ -1056,7 +1118,7 @@
           try {
             const A = volume(s.key, s.text);
             const M = s.map && s.map.text ? volume(s.map.key, s.map.text) : null;
-            const sig = [s.key, A.id, M ? M.id : '', s.iso, s.style, s.opacity, s.colorPos, s.colorNeg, s.signed ? 1 : 0, M ? s.map.range : ''].join('|');
+            const sig = [s.key, A.id, M ? M.id : '', s.iso, s.style, s.opacity, s.colorPos, s.colorNeg, s.signed ? 1 : 0, s.lobe || '', M ? s.map.range : '', s.map && s.map.cube ? mapSig(s.map) : ''].join('|');
             if (surf.has(sig)) { next.set(sig, surf.get(sig)); surf.delete(sig); } else next.set(sig, build(s, A, M));
           } catch (e) {
             if (root.console) root.console.warn('Yüzey çizilemedi:', e);
@@ -1119,14 +1181,20 @@
           if (!ensureViewer() || vib.active) { dirty = true; return; }
           dirty = false;
           surfaces();
+          cavity();
+          contourPlane();
           atomLayers();
+          clip();
           v.render();
         },
+        /** Görünüm sığdırıldı: kitaplık kesme düzlemlerini sıfırlar, yeniden uygulanır. */
+        refit() { slab0 = null; clip(); },
         /** Başka bir hesaba geçildi: bütün katmanlar kalkar. */
         clear() { want = empty(); if (v && !vib.active) api.apply(); else dirty = true; },
         /** Görüntüleyici şekilleri toptan sildi (titreşim): kayıtlar düşer, sonraki çizimde yeniden kurulur. */
         invalidate() {
           surf = new Map();
+          layer = { cavity: { sig: '', shapes: [] }, plane: { sig: '', shapes: [] } };
           extra = [];
           if (v) for (const l of labels) v.removeLabel(l);
           labels = [];
@@ -1140,7 +1208,7 @@
           atomLayers();
         },
         pngURI: () => (v ? v.pngURI() : null),
-        state: () => ({ surfaces: (want.surfaces || []).map((x) => ({ key: x.key, kind: x.kind, iso: x.iso, style: x.style, map: !!x.map })), shapes: [...surf.values()].reduce((n, a) => n + a.length, 0), labels: labels.length, extra: extra.length, colored }),
+        state: () => ({ surfaces: (want.surfaces || []).map((x) => ({ key: x.key, kind: x.kind, iso: x.iso, style: x.style, map: !!x.map, lobe: x.lobe || 'both', range: x.map && x.map.cube ? [x.map.lo, x.map.hi, x.map.palette] : null })), cavity: want.cavity ? { style: want.cavity.style, color: want.cavity.color, shapes: layer.cavity.shapes.length } : null, plane: want.plane ? { segs: want.plane.segs, shapes: layer.plane.shapes.length } : null, slab: v ? v.getSlab() : null, clip: want.clip, shapes: [...surf.values()].reduce((n, a) => n + a.length, 0), labels: labels.length, extra: extra.length, colored }),
       };
       return api;
     })();
@@ -1153,6 +1221,7 @@
     /** Yapıyı sığdırır; dar ve uzun alanda en kısıtlayıcı kenar genişliktir. */
     function fitView() {
       v.zoomTo();
+      scene.refit();
       const c = v.getCanvas();
       if (c && c.clientWidth && c.clientWidth < c.clientHeight) v.zoom(c.clientWidth / c.clientHeight);
     }
