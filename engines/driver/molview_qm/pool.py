@@ -281,8 +281,20 @@ def gradients(engine, points, dipole=False, on_done=None, grad=True):
 
 # ---------------------------------------------------------------- işçi süreç
 
-def _listen(q):
-    for line in sys.stdin.buffer:
+def _own_stdin():
+    """Komut borusunu 0 numaralı tanıtıcıdan ayırır; 0'a boş aygıt bağlanır. Dönen: borudan okuyan akış.
+
+    Dinleyici iş parçacığı boruda sürekli bekler. Windows'ta bekleyen okuma tutamacı kilitler: sonradan yüklenen Fortran
+    kitaplıkları (D3, GFN) açılışta standart girdiyi sorgulayınca okuma bitene, yani sonsuza dek beklerdi."""
+    own = os.fdopen(os.dup(0), 'rb')
+    nul = os.open(os.devnull, os.O_RDONLY)
+    os.dup2(nul, 0)
+    os.close(nul)
+    return own
+
+
+def _listen(q, src):
+    for line in src:
         q.put(json.loads(line.decode('utf-8')))
     os._exit(0)                             # üst süreç kapandı: hesap yarıda da olsa çık
 
@@ -294,7 +306,7 @@ def worker_main():
     from .job import Context, _apply_resources, _load_tasks
     out = progress.redirect_stdout()
     q = queue.Queue()
-    threading.Thread(target=_listen, args=(q,), daemon=True).start()
+    threading.Thread(target=_listen, args=(q, _own_stdin()), daemon=True).start()
     init = q.get()
     ctx = Context(init['dir'], {'resources': init['resources']})
     _apply_resources(ctx)

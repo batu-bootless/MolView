@@ -460,6 +460,25 @@ class Geometry(unittest.TestCase):
         self.assertAlmostEqual(r[0]['E'], r[2]['E'], delta=1e-8)
         self.assertAlmostEqual(r[0]['E'], e.energy_gradient(e.mol.coords, need_grad=False)[0], delta=1e-7)
 
+    def test_pool_worker_loads_fortran_libraries(self):
+        """İşçi komut beklerken sonradan yüklenen Fortran kitaplıkları (D3, GFN) standart girdiyi sorgular: Windows'ta
+        dinleyicinin süren okuması bitene dek, yani sonsuza kadar beklerdi."""
+        import threading
+        from molview_qm import pool
+        for level in ({'method': 'dft', 'xc': 'pbe', 'basis': 'sto-3g', 'disp': 'd3bj'}, {'method': 'gfn2'}):
+            e = engine(level)
+            workers = pool.Pool(e.ctx, 1, pool.describe(e))
+            late = threading.Timer(180, workers.workers[0].p.kill)
+            late.start()
+            try:
+                r = workers.map([{'cmd': 'grad', 'x': np.asarray(e.mol.coords).tolist(), 'grad': True}])[0]
+            except pool.Broken:
+                self.fail(f"{level['method']}: işçi süreç yanıt vermedi")
+            finally:
+                late.cancel()
+                workers.close()
+            self.assertAlmostEqual(r['E'], float(e.energy_gradient(e.mol.coords)[0]), delta=1e-6)
+
     def test_band_barrier(self):
         """HCN → HNC, GFN2: yarı-Newton bant FIRE ile aynı engeli çok daha az adımda bulur (açı taraması: 73 kcal/mol)."""
         from molview_qm import constraints
