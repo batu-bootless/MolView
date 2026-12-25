@@ -2949,3 +2949,11 @@ body.info-collapsed .rz-right { margin-left: calc(var(--gap) * -1); }
 .study-plot { min-height: 220px; }
 .study-list { width: 100%; }
 .study-list th, .study-list td { white-space: nowrap; }
+
+/* Dinamik çözümlemesi kartı */
+.md-analysis > summary { font-weight: 600; cursor: pointer; }
+.md-analysis .calc-card-body { display: grid; gap: 8px; padding-top: 8px; }
+.md-out, .md-struct { display: grid; gap: 6px; }
+.md-out h5, .md-struct h5 { margin: 6px 0 0; font-size: 13px; }
+.md-rdf-pick { display: inline-flex; gap: 6px; align-items: center; }
+canvas.md-map { max-width: 100%; border: 1px solid var(--line); border-radius: var(--radius-sm); image-rendering: pixelated; }

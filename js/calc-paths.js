@@ -1004,7 +1004,148 @@
         ]));
         box.append(h('div', { class: 'calc-actions wrap' },
           h('button', { type: 'button', class: 'btn ghost', text: 'Yörüngeyi oynat', onclick: async () => { const fr = await frames(P.trajectory); if (fr) env.setFrames(fr.map((a, k) => ({ atoms: a, label: `t = ${fmt(t[k], 1)} fs · T ${fmt(P.T_K[k], 0)} K` })), 0); } })));
+        mdAnalysis();
       }
+    }
+
+    /**
+     * Dinamik çözümlemesi (js/traj.js): dengeye geliş, blok hatası, otokorelasyon, atom başına RMSF,
+     * radyal dağılım ve ikili RMSD haritası. Kareler yalnız istenince okunur.
+     */
+    function mdAnalysis() {
+      const G = M3D.Traj;
+      if (!G) return;
+      const t = P.t_fs;
+      const card = h('details', { class: 'calc-card md-analysis', id: 'md-analysis', open: true },
+        h('summary', { text: 'Dinamik çözümlemesi' }));
+      const body = h('div', { class: 'calc-card-body' });
+      card.append(body);
+      box.append(card);
+      const series = [
+        { key: 'T', label: 'Sıcaklık (K)', y: P.T_K },
+        { key: 'Epot', label: `Potansiyel enerji (${uLab})`, y: P.Epot_Eh.map((e) => u.fromEh(e - P.Epot_Eh[0], unit)) },
+        { key: 'Etot', label: `Toplam enerji (${uLab})`, y: P.Etot_Eh.map((e) => u.fromEh(e - P.Etot_Eh[0], unit)) },
+        { key: 'rmsd', label: 'RMSD (Å)', y: P.rmsd_ang },
+      ].filter((s) => Array.isArray(s.y) && s.y.length === t.length);
+      const st = env.st.md || (env.st.md = { key: series[0] && series[0].key, win: 20, el: '', el2: '' });
+      const pick = h('select', { id: 'md-series', 'aria-label': 'Çözümlenen büyüklük', onchange: () => { st.key = pick.value; paint(); } }, series.map((s) => h('option', { value: s.key, text: s.label, selected: s.key === st.key })));
+      const win = h('input', { type: 'number', id: 'md-window', class: 'calc-num', min: '2', max: '500', step: '1', value: String(st.win), 'aria-label': 'Kayan ortalama penceresi', onchange: () => { st.win = Math.max(2, Number(win.value) || 20); paint(); } });
+      const out = h('div', { class: 'md-out' });
+      body.append(h('div', { class: 'study-row' }, h('label', { for: 'md-series', text: 'Büyüklük' }), pick, h('label', { for: 'md-window', text: 'Kayan ortalama (kare)' }), win), out);
+      const structBox = h('div', { class: 'md-struct' });
+      body.append(structBox);
+
+      function paint() {
+        out.textContent = '';
+        const s = series.find((x) => x.key === st.key) || series[0];
+        if (!s) { out.append(h('p', { class: 'muted', text: 'Çözümlenecek dizi yok.' })); return; }
+        const eq = G.equilibration(s.y);
+        const all = G.stats(s.y);
+        const after = G.stats(s.y, { from: eq.index });
+        const ph = plotBox('small');
+        out.append(ph);
+        const mean = s.y.map(() => after.mean);
+        env.addPlot(M3D.Plot.create(ph, {
+          xLabel: 'Zaman (fs)', yLabel: s.label, ariaLabel: `${s.label} ve kayan ortalaması`,
+          series: [
+            { name: s.label, x: t, y: s.y, markers: false },
+            { name: `Kayan ortalama (${st.win})`, x: t, y: G.runningMean(s.y, st.win), markers: false, width: 2 },
+            { name: 'Denge ortalaması', x: t, y: mean, color: '#64748b', dash: [6, 4], markers: false, pickable: false },
+          ],
+        }));
+        out.append(kv([
+          ['Dengeye geliş', `${fmt(t[eq.index] || 0, 0)} fs (${eq.index}. kare)`],
+          ['Dengedeki ortalama', `${fmt(after.mean, 3)} ± ${fmt(after.sem, 3)}`],
+          ['Standart sapma', fmt(after.sd, 3)],
+          ['Bağıntı süresi (kare)', fmt(after.tau, 1)],
+          ['Etkin bağımsız örnek', fmt(after.nEff, 0)],
+          ['Bütün yörüngenin ortalaması', fmt(all.mean, 3)],
+        ]));
+        const be = G.blockError(s.y.slice(eq.index));
+        if (be.length > 2) {
+          const bh = plotBox('small');
+          out.append(h('h5', { text: 'Blok ortalama hatası' }), bh);
+          env.addPlot(M3D.Plot.create(bh, {
+            xLabel: 'Blok boyu (kare)', yLabel: 'standart hata', ariaLabel: 'Blok boyuna göre standart hata; plato gerçek hatadır',
+            series: [{ name: 'Standart hata', x: be.map((q) => q.size), y: be.map((q) => q.sem) }],
+          }));
+          out.append(h('p', { class: 'calc-note muted', text: 'Eğri bir platoya oturduğunda okunan değer gerçek belirsizliktir; küçük bloklarda hata olduğundan küçük görünür.' }));
+        }
+        const ac = G.autocorr(s.y.slice(eq.index), Math.min(200, Math.floor((s.y.length - eq.index) / 2)));
+        if (ac.c.length > 3) {
+          const ah = plotBox('small');
+          out.append(h('h5', { text: 'Otokorelasyon' }), ah);
+          env.addPlot(M3D.Plot.create(ah, {
+            xLabel: 'Gecikme (kare)', yLabel: 'otokorelasyon', ariaLabel: 'Dizinin kendisiyle gecikmeli bağıntısı',
+            series: [{ name: 'C(k)', x: ac.lag, y: ac.c, markers: false }, { name: 'Sıfır', x: ac.lag, y: ac.lag.map(() => 0), color: '#64748b', dash: [6, 4], markers: false, pickable: false }],
+          }));
+        }
+      }
+
+      /** Yapıya dayanan çözümlemeler: kareler okunduktan sonra. */
+      const run = async (what) => {
+        const fr = await frames(P.trajectory);
+        if (!fr || fr.length < 3) { structBox.append(h('p', { class: 'calc-msg warn', text: 'Yörünge dosyası okunamadı.' })); return; }
+        const els = [...new Set(fr[0].map((a) => String(a[0])))];
+        if (what === 'rmsf') {
+          const v = G.rmsf(fr);
+          const ph = plotBox('small');
+          structBox.append(h('h5', { text: 'Atom başına dalgalanma (RMSF)' }), ph);
+          env.addPlot(M3D.Plot.create(ph, {
+            xLabel: 'Atom', yLabel: 'RMSF (Å)', integerX: true, ariaLabel: 'Her atomun ortalama yapı çevresindeki dalgalanması',
+            series: [{ name: 'RMSF', x: v.map((_x, i) => i + 1), y: v, sticks: true }],
+            tipY: (q, i) => `${fr[0][i][0]}${i + 1} · ${fmt(q, 3)} Å`,
+
+          }));
+          const top = v.map((q, i) => [q, i]).sort((a, b) => b[0] - a[0]).slice(0, 5);
+          structBox.append(h('p', { class: 'calc-note muted', text: `En oynak atomlar: ${top.map(([q, i]) => `${fr[0][i][0]}${i + 1} (${fmt(q, 2)} Å)`).join(' · ')}` }));
+        }
+        if (what === 'rdf') {
+          const a = structBox.querySelector('#md-rdf-a');
+          const b = structBox.querySelector('#md-rdf-b');
+          const cell = P.cell_ang && P.cell_ang.length === 3 ? P.cell_ang : null;
+          const g = G.rdf(fr, { a: a ? a.value : els[0], b: b ? b.value : els[0], cell, rmax: 8, bins: 120 });
+          const old = structBox.querySelector('.md-rdf-out');
+          if (old) old.remove();
+          const wrap = h('div', { class: 'md-rdf-out' });
+          const ph = plotBox('small');
+          wrap.append(ph);
+          env.addPlot(M3D.Plot.create(ph, {
+            xLabel: 'r (Å)', yLabel: 'g(r)', ariaLabel: 'Radyal dağılım işlevi',
+            series: [{ name: 'g(r)', x: g.r, y: g.g, markers: false }, { name: 'Komşu sayısı', x: g.r, y: g.n, markers: false, color: '#0f766e' }],
+          }));
+          wrap.append(h('p', { class: 'calc-note muted', text: cell ? 'En yakın görüntü kuralıyla, birim hücre içinde.' : 'Sonlu küme: büyük r değerlerinde kenar etkisi vardır.' }));
+          structBox.append(wrap);
+        }
+        if (what === 'rmsd') {
+          const { n, idx, m } = G.rmsdMatrix(fr, { max: 120 });
+          const old = structBox.querySelector('.md-map');
+          if (old) old.remove();
+          const cv = h('canvas', { class: 'md-map', width: String(Math.max(240, n * 4)), height: String(Math.max(240, n * 4)), role: 'img', 'aria-label': 'Kareler arası RMSD haritası' });
+          const g2 = cv.getContext && cv.getContext('2d');
+          const vmax = Math.max(...m.flat()) || 1;
+          if (g2) {
+            const c = Math.max(1, Math.floor(cv.width / n));
+            for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+              g2.fillStyle = M3D.SurfacePlot ? M3D.SurfacePlot.sequential(m[i][j] / vmax) : '#2563eb';
+              g2.fillRect(j * c, i * c, c, c);
+            }
+          }
+          structBox.append(h('h5', { text: 'Kareler arası RMSD haritası' }), cv,
+            h('p', { class: 'calc-note muted', text: `${n} kare (her ${Math.max(1, idx[1] - idx[0])} karede bir) · en büyük RMSD ${fmt(vmax, 2)} Å. Açık alanlar birbirine benzeyen kareler, koyu alanlar ayrılan bölümlerdir.` }));
+        }
+      };
+      const elSel = (id, els) => h('select', { id, 'aria-label': id === 'md-rdf-a' ? 'Birinci element' : 'İkinci element' }, els.map((e) => h('option', { value: e, text: e })));
+      const structTools = () => {
+        const els = [...new Set(symbolsOf(env.rec) || [])];
+        structBox.append(h('div', { class: 'study-row' },
+          h('button', { type: 'button', class: 'btn ghost small', id: 'md-rmsf', text: 'Atom dalgalanması (RMSF)', onclick: () => run('rmsf') }),
+          h('button', { type: 'button', class: 'btn ghost small', id: 'md-rmsd-map', text: 'RMSD haritası', onclick: () => run('rmsd') }),
+          els.length ? h('span', { class: 'md-rdf-pick' }, elSel('md-rdf-a', els), elSel('md-rdf-b', els),
+            h('button', { type: 'button', class: 'btn ghost small', id: 'md-rdf', text: 'g(r) hesapla', onclick: () => run('rdf') })) : null));
+      };
+      structTools();
+      paint();
     }
   }
 

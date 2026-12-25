@@ -95,6 +95,40 @@ describe('Hesap ekranı: tepkime yolları ve dinamik', { timeout: 300000 }, () =
     assert.ok(await win.locator('#calc-results .calc-plot').count() >= 2, 'T ve E grafikleri');
   });
 
+  it('dinamik çözümlemesi: denge, blok hatası, otokorelasyon, RMSF, g(r), RMSD haritası', async () => {
+    const { win } = ctx;
+    const card = win.locator('#md-analysis');
+    await card.waitFor({ timeout: 15000 });
+    let txt = await card.innerText();
+    assert.match(txt, /Dengeye geliş/);
+    assert.match(txt, /Dengedeki ortalama/);
+    assert.match(txt, /Bağıntı süresi/);
+    assert.match(txt, /Blok ortalama hatası/);
+    assert.match(txt, /Otokorelasyon/);
+    const stats = await win.evaluate(() => {
+      const r = [...document.querySelectorAll('#md-analysis .calc-kv tr')].map((x) => [x.cells[0].textContent, x.cells[1].textContent]);
+      return Object.fromEntries(r);
+    });
+    assert.match(stats['Dengedeki ortalama'], /^(29\d|30\d),\d+ ± \d/); // sahte motorda T ≈ 300 K
+    // Potansiyel enerjiye geçilince grafik ve istatistik yenilenir
+    await win.selectOption('#md-series', 'Epot');
+    await win.waitForFunction(() => /Potansiyel enerji/.test(document.querySelector('#md-analysis .md-out [role=img]')?.getAttribute('aria-label') || ''));
+    // Yapıya dayanan çözümlemeler kart açılınca gelir
+    await win.locator('#md-rmsf').waitFor({ timeout: 15000 });
+    await win.click('#md-rmsf');
+    await win.locator('#md-analysis .md-struct [role=img]').first().waitFor({ timeout: 15000 });
+    assert.match(await win.textContent('#md-analysis .md-struct .calc-note'), /En oynak atomlar: [A-Z]/);
+    await win.selectOption('#md-rdf-a', 'C');
+    await win.selectOption('#md-rdf-b', 'H');
+    await win.click('#md-rdf');
+    await win.locator('.md-rdf-out').waitFor({ timeout: 15000 });
+    await win.click('#md-rmsd-map');
+    await win.locator('canvas.md-map').waitFor({ timeout: 15000 });
+    const map = await win.$eval('canvas.md-map', (c) => c.width);
+    assert.ok(map >= 240, String(map));
+    assert.match(await win.textContent('#md-analysis .md-struct > p:last-child'), /kare .+ en büyük RMSD/);
+  });
+
   it('enerji diyagramı: seviye eklenir, SVG önizlemesi çizilir', async () => {
     const { win } = ctx;
     await win.evaluate(() => M3D.calcCtl.openDiagram());
