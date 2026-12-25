@@ -230,6 +230,7 @@
 
   const bondText = (mol, c) => `${mol.atoms[c.inner][0]}${c.inner + 1}–${mol.atoms[c.outer][0]}${c.outer + 1}`;
 
+  const WIN = typeof navigator !== 'undefined' && /^Win/.test(navigator.platform || '');
   /** Süre: yüksek katman kendi molekülüyle, düşük katman bütün molekülle; estimate: S.estimate. */
   function estimate(model, mol, res, base) {
     const m = full(model);
@@ -247,6 +248,8 @@
     const heavy = CHEAP.includes(m.layLow) ? 0.35 : 1;                         // ardışık adımlar ilkinden ucuzdur
     const hess = ['freq', 'optfreq', 'ts'].includes(m.jobType) ? 6 * mol.atoms.length * 0.2 : 0;
     let extra = (b.seconds - 0.8) * 2 * (1 + (calls + hess) * heavy);
+    // Windows paketinde kuvvet alanı süreç içinden çağrılamaz: çevre gevşerken program yüzlerce kez açılır
+    if (m.layLow === 'gfnff' && calls > 1 && (res.win ?? WIN)) extra += 0.07 * calls * 25;
     if (m.layEmbed === 'charge' && ['freq', 'optfreq'].includes(m.jobType)) extra += 6 * mol.atoms.length * Math.max(0.2, base({ ...off, jobType: 'sp', forces: true, charge: mm.charge, mult: mm.mult }, mm, res).seconds - 0.8) * 0.4;
     const f = own ?? 1;
     return { ...a, seconds: 0.8 + f * (a.seconds - 0.8 + extra), low: 0.8 + f * (a.low - 0.8 + 0.4 * extra), high: 0.8 + f * (a.high - 0.8 + 2.5 * extra), memMB: Math.max(a.memMB, b.memMB) };

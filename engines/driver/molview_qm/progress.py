@@ -6,6 +6,7 @@ motorların ekrana yazdıkları stderr'e yönlendirilir; stdout yalnızca olayla
 import contextlib
 import json
 import math
+import os
 import sys
 import time
 
@@ -50,5 +51,19 @@ def emit(ev, **fields):
 
 
 def redirect_stdout():
-    """Motorların print çıktısını stderr'e yönlendirir; olaylar asıl stdout'tan yazılmaya devam eder."""
+    """Motorların print çıktısını stderr'e yönlendirir; olaylar asıl stdout'tan yazılmaya devam eder (döndürülen akış).
+
+    Süreç içinde çağrılan Fortran/C kitaplıkları doğrudan 1 numaralı tanıtıcıya yazar: o da stderr'e bağlanır, olaylar
+    kopyasından gider."""
+    global _out
+    if os.name != 'nt' and sys.stdout is _out:
+        try:
+            if _out.fileno() == 1:
+                _out.flush()
+                own = os.fdopen(os.dup(1), 'w', encoding='utf-8', errors='replace')
+                os.dup2(2, 1)
+                _out = own
+        except (OSError, ValueError, AttributeError):       # stdout gerçek bir dosya değil (sınama)
+            pass
     sys.stdout = sys.stderr
+    return _out

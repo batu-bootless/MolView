@@ -382,7 +382,7 @@ def _projector(fixed, x):
 
 
 def run_learned(engine, cheap, ctx, mol, start, conv='normal', maxcycles=200, constraints=None, fixed=None, traj=None, emit=True, memory=None,
-                first=STEP[0], state=None):
+                first=STEP[0], state=None, expand=None):
     """Her adımda E_GFN2 + öğrenilen fark yüzeyinin en küçüğüne gider (fast/surrogate.py). Dönüş run_internal'ınki gibi;
     ucuz yüzey bu molekülde çalışmıyorsa ya da ilerleme durduysa None (state'te varılan nokta). Yer değiştirme ölçütü bir sonraki (öngörülen) adıma uygulanır."""
     from .fast.surrogate import Difference
@@ -438,10 +438,11 @@ def run_learned(engine, cheap, ctx, mol, start, conv='normal', maxcycles=200, co
                  'drms': met['drms'] < thr[3], 'dmax': met['dmax'] < thr[4]}
         if flags['grms'] and flags['gmax'] and abs(gain) < FLAT * thr[0]:
             flags.update(drms=True, dmax=True)
+        whole = expand(x) if expand else x
         if emit:
-            progress.emit('opt', cycle=cycle, E=e, dE=de, converged=flags, xyz=x.round(6).tolist(), **met)
+            progress.emit('opt', cycle=cycle, E=e, dE=de, converged=flags, xyz=whole.round(6).tolist(), **met)
         if traj:
-            traj.add(x, f'cycle {cycle} E={e:.10f}')
+            traj.add(whole, f'cycle {cycle} E={e:.10f}')
         if all(flags.values()):
             away = _downhill(engine, cheap, diff, x, g, mol.symbols) if checks else None
             if away is None or cycle == maxcycles:

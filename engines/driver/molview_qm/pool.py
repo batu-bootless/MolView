@@ -292,8 +292,7 @@ def worker_main():
 
     from .geom import Molecule
     from .job import Context, _apply_resources, _load_tasks
-    out = sys.stdout
-    progress.redirect_stdout()
+    out = progress.redirect_stdout()
     q = queue.Queue()
     threading.Thread(target=_listen, args=(q,), daemon=True).start()
     init = q.get()

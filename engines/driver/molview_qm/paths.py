@@ -31,6 +31,14 @@ def bin_path(name):
     return None
 
 
+def lib_path(name):
+    """Paylaşımlı kitaplık (Linux ve Mac paketlerinde bulunur). Windows'ta yok: program çağrılır."""
+    if IS_WIN:
+        return None
+    p = os.path.join(PREFIX, 'lib', 'lib' + name + ('.dylib' if sys.platform == 'darwin' else '.so'))
+    return p if os.path.isfile(p) else None
+
+
 def share_dir(name):
     own = [os.path.join(OWN[name], 'share', name)] if IS_WIN and name in OWN else []
     for c in own + ([os.path.join(PREFIX, 'Library', 'share', name)] if IS_WIN else []) + [os.path.join(PREFIX, 'share', name)]:

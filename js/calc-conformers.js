@@ -449,7 +449,7 @@
 
     /* Aşamalar */
     const lost = (s) => [[s.failed, 'yakınsamadı'], [s.broken, 'bağı değişti'], [s.stereo, 'stereokimyası değişti'], [s.window, 'pencere dışında'], [s.duplicate, 'yinelenen'], [s.cut, 'sayı sınırı']].filter((x) => x[0]).map((x) => `${x[0]} ${x[1]}`).join(', ') || '—';
-    box.append(h('details', { class: 'calc-det', open: !!cs.det, ontoggle: (e) => { cs.det = e.currentTarget.open; } }, h('summary', { text: 'Arama ayrıntıları' }),
+    box.append(h('details', { class: 'calc-det', open: !!cs.det, ontoggle: (e) => { cs.det = e.currentTarget.open; } }, h('summary', { text: 'Arama ayrıntıları', onclick: (e) => { cs.det = !e.currentTarget.parentNode.open; } }),
       h('p', { class: 'calc-note muted', text: `${(c.rotors || []).length} dönebilir bağ, ${c.rings || 0} esnek halka; ${c.mode === 'systematic' ? 'bütün bileşimler denendi' : 'bileşimler rastgele örneklendi'} (${c.starts} başlangıç${c.seeds ? `, ${c.seeds} tanesi kimya motorundan` : ''}). RMSD eşiği ${fmt(c.rmsd, 2)} Å, pencere ${fmt(c.window * kj, 1)} ${unit}.` }),
       table(h, ['Aşama', 'Yöntem', num('Giren'), num('Kalan'), 'Elenen'], (c.stages || []).map((s) => h('tr', {}, h('th', { text: STAGE[s.name] || s.name }), h('td', { text: `${s.label}${s.mode === 'sp' ? ' (tek nokta)' : ''}` }), h('td', { class: 'num', text: String(s.in) }), h('td', { class: 'num', text: String(s.out) }), h('td', { class: 'muted', text: lost(s) }))), 'calc-conf-stages')));
 

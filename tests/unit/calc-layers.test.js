@@ -106,6 +106,10 @@ test('süre: katmanlı hesap bütün molekülün yüksek düzey hesabından kıs
   const off = S.estimate(model({ layersOn: false }), big);
   assert.ok(on.seconds < off.seconds / 5, `${on.seconds} / ${off.seconds}`);
   assert.ok(on.seconds > S.estimate(model({ layersOn: false }), L.modelMol(model(), big)).seconds);
+  // Kuvvet alanı süreç içinden çağrılamıyorsa (Windows) yalnız iyileştirme uzar
+  const t = (o, win) => S.estimate(model({ layLow: 'gfnff', ...o }), big, { threads: 4, win }).seconds;
+  assert.ok(t({ jobType: 'opt' }, true) > t({ jobType: 'opt' }, false) + 20);
+  assert.equal(t({ jobType: 'sp' }, true), t({ jobType: 'sp' }, false));
 });
 
 test('şablon ve yeni molekül: yapıya özgü katmanlar taşınmaz', () => {

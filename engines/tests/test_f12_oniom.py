@@ -135,6 +135,130 @@ class Layers(unittest.TestCase):
         self.assertEqual(label(normalize(layered(HF, {'method': 'gfnff'}, mid=[3], mid_level={'method': 'gfn2'}, embed='charge', atoms=[4, 12]))), 'ONIOM(HF/STO-3G : GFN2 : GFN-FF)-EE')
 
 
+def chain(n=18, noise=0.10):
+    """Uzamış CH3–(CH2)n−1–OH zinciri, atomları rastgele kaydırılmış. 1: O, 2: OH hidrojeni, 3: C1, 4–5: C1'in hidrojenleri."""
+    c = np.array([[1.27 * k, 0.42 * (-1) ** k, 0.0] for k in range(-1, n)])         # c[0]: O, c[1]: C1 …
+    c[0] = c[1] + (c[0] - c[1]) * 1.42 / np.linalg.norm(c[0] - c[1])
+    atoms = [['O', *c[0]], ['H', *(c[0] + [-0.45, 0.85, 0.0])]]
+    for k in range(1, n + 1):
+        up = np.sign(c[k][1])
+        atoms += [['C', *c[k]], ['H', *(c[k] + [0, 0.63 * up, 0.89])], ['H', *(c[k] + [0, 0.63 * up, -0.89])]]
+    atoms.append(['H', *(c[n] + [0.89, -0.63 * np.sign(c[n][1]), 0.0])])
+    rng = np.random.default_rng(4)
+    return [[e, *(np.array(r) + noise * rng.uniform(-1, 1, 3)).tolist()] for e, *r in atoms]
+
+
+class Environment(unittest.TestCase):
+    """Çevrenin kuvvet alanında gevşetilmesi: süreç içi kitaplık, ön koşullu iniş, mikro yineleme."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.atoms = chain()
+        cls.x = np.array([a[1:] for a in cls.atoms], dtype=float)
+
+    def test_library_gives_the_same_surface_as_the_program(self):
+        from molview_qm.engines import xtb_eng
+        a, b = engine({'method': 'gfnff'}, self.atoms), engine({'method': 'gfnff'}, self.atoms)
+        b.ff = False                                        # hep program
+        rng = np.random.default_rng(1)
+        for k in range(3):
+            y = self.x + 0.03 * k * rng.normal(size=self.x.shape)
+            (ea, ga), (eb, gb) = a.energy_gradient(y), b.energy_gradient(y)
+            self.assertAlmostEqual(ea, eb, delta=1e-7)
+            np.testing.assert_allclose(ga, gb, atol=1e-6)
+        if xtb_eng.lib_path('xtb'):
+            self.assertTrue(a.ff)
+        np.testing.assert_allclose(a.dipole_au(), b.dipole_au(), atol=2e-3)     # son noktanın dipolü, ilkinin değil
+        np.testing.assert_allclose(a.properties()['charges']['eeq'], b.properties()['charges']['eeq'], atol=1e-6)
+
+    def test_library_failure_falls_back_to_the_program(self):
+        e = engine({'method': 'gfnff'}, self.atoms)
+        want = e.energy_gradient(self.x)[0]
+
+        def broken(_):
+            raise RuntimeError('kitaplık hatası')
+        e.ff = broken
+        self.assertAlmostEqual(e.energy_gradient(self.x)[0], want, delta=1e-7)
+        self.assertIs(e.ff, False)
+
+    def test_model_hessian_is_symmetric_positive_and_blockwise(self):
+        from molview_qm.fast import relax
+        z = [a[0] for a in self.atoms]
+        n = len(z)
+        full = relax.model_hessian(z, self.x, np.arange(n))
+        np.testing.assert_allclose(full, full.T, atol=1e-12)
+        w = np.linalg.eigvalsh(full)
+        self.assertGreater(w[0], 0.9 * relax.FLOOR)
+        self.assertLess((w < 1.1 * relax.FLOOR).sum(), 10)  # yalnız öteleme, dönme ve yakını tabanda
+        env = np.arange(10, n, 2)
+        pick = (3 * env[:, None] + np.arange(3)).ravel()
+        np.testing.assert_allclose(relax.model_hessian(z, self.x, env), full[np.ix_(pick, pick)], atol=1e-12)
+
+    def test_relax_beats_plain_descent(self):
+        """Aynı ölçüte, düz L-BFGS'nin adımlarının en çok %70'iyle iner; ortam dışı atomlar yerinde kalır."""
+        from scipy.optimize import minimize
+        from molview_qm.fast import relax
+        env = np.arange(10, len(self.atoms))
+        goal, h = 1.5e-4, 0.529177210903
+        e = engine({'method': 'gfnff'}, self.atoms)
+        x, _, g, calls, ok = relax.minimize(e.energy_gradient, self.x, env, [a[0] for a in self.atoms], goal)
+        self.assertTrue(ok)
+        self.assertLess(np.abs(g[env]).max(), goal)
+        np.testing.assert_array_equal(x[:10], self.x[:10])
+        count = [0]
+
+        def fun(v):
+            y = self.x.copy()
+            y[env] = v.reshape(-1, 3)
+            en, gr = e.energy_gradient(y)
+            count[0] += 1
+            return en, gr[env].ravel() / h
+        minimize(fun, self.x[env].ravel(), jac=True, method='L-BFGS-B', options={'maxiter': 600, 'maxfun': 600, 'gtol': goal / h, 'ftol': 1e-14, 'maxcor': 20})
+        self.assertLess(calls, 0.7 * count[0])
+
+    def test_expensive_layer_learns_the_difference(self):
+        """DFT yüksek katman GFN2'nin yüzeyi üzerinden iner: aynı en küçük nokta, daha az yüksek düzey gradyan."""
+        from molview_qm import oniom_opt, optimizer
+        lv = layered({'method': 'dft', 'xc': 'pbe', 'basis': 'sto-3g'}, {'method': 'gfnff'}, [1, 2, 3, 4, 5])
+        mol = Molecule([a[0] for a in self.atoms], self.x.tolist())
+        out = []
+        for learn in (True, False):
+            e = engine(lv, self.atoms)
+            keep = optimizer.LEARN_ATOMS
+            optimizer.LEARN_ATOMS = keep if learn else 0
+            try:
+                ok, x, n, en = oniom_opt.run(e, e.ctx, mol, 'normal', 80, [{'type': 'atom', 'atoms': [len(self.atoms) - 1], 'value': None}], optimizer.Trajectory(e.ctx, mol))
+            finally:
+                optimizer.LEARN_ATOMS = keep
+            self.assertTrue(ok)
+            np.testing.assert_array_equal(x[-1], self.x[-1])        # dondurulan atom
+            en2, g = e.energy_gradient(x)
+            self.assertAlmostEqual(en2, en[-1], delta=1e-7)
+            self.assertLess(np.abs(g[:-1]).max(), optimizer.CRITERIA['normal'][2])
+            out.append((en2, n))
+        self.assertAlmostEqual(out[0][0], out[1][0], delta=2e-4)
+        self.assertLess(out[0][1], out[1][1])
+
+    def test_events_stay_clean(self):
+        """Kitaplığın ekrana yazdığı tablo olay akışına karışmaz: stdout'un her satırı JSON'dur."""
+        import json
+        import subprocess
+        d = tempfile.mkdtemp(prefix='oniom-')
+        lv = {'method': 'gfn2', 'oniom': {'high': [1, 2, 3, 4, 5], 'low_level': {'method': 'gfnff'}}}
+        with open(os.path.join(d, 'job.json'), 'w', encoding='utf-8') as f:
+            json.dump({'schema': 1, 'resources': {'threads': 2, 'memMB': 2000}, 'molecule': {'atoms': self.atoms, 'charge': 0, 'mult': 1},
+                       'steps': [{'type': 'opt', 'level': lv, 'options': {'maxcycles': 60}}]}, f)
+        run = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'driver', 'run.py')
+        r = subprocess.run([sys.executable, '-I', run, os.path.join(d, 'job.json')], capture_output=True, encoding='utf-8', timeout=300, check=False)
+        self.assertEqual(r.returncode, 0, r.stdout[-800:] + r.stderr[-800:])
+        ev = [json.loads(x) for x in r.stdout.splitlines() if x.strip()]
+        self.assertEqual(ev[-1]['ev'], 'done')
+        with open(os.path.join(d, 'result.json'), encoding='utf-8') as f:
+            st = json.load(f)['steps'][-1]
+        self.assertTrue(st['converged'])
+        self.assertEqual(st['optimizer'], 'micro')
+
+
 class PointCharges(unittest.TestCase):
     ROWS = [[2.5, 0.3, 0.2, -0.8], [3.1, 0.9, 0.1, 0.4], [-2.2, 1.0, -0.5, 0.35]]
     WATER = [['O', 0, 0, .1173], ['H', 0, .7572, -.4692], ['H', 0, -.7572, -.4692]]

@@ -3,7 +3,11 @@
 Gradyan '--grad' ile yazılan 'energy' ve 'gradient' (Turbomole biçimi) dosyalarından okunur.
 Büyük sistemlerde motorun kendi iyileştiricisi (--opt) kullanılır; ilerleme xtbopt.log'dan
 canlı izlenir.
+
+Kuvvet alanında (GFN-FF) bir gradyan milisaniyeler sürer; programı her çağrıda yeniden açmak bunun birkaç katıdır. Pakette
+paylaşımlı kitaplık varsa ilk çağrı programla yapılır, kitaplık aynı noktada aynı enerjiyi veriyorsa sonrakiler ondan alınır.
 """
+import ctypes
 import os
 import re
 import subprocess
@@ -12,12 +16,55 @@ import time
 import numpy as np
 
 from ..errors import QMError
-from ..paths import bin_path, child_env
+from ..paths import bin_path, child_env, lib_path
+from ..units import BOHR_ANG
 from .base import Engine
 
 EBOHR_DEBYE = 2.541746473
 OPT_LEVEL = {'loose': 'loose', 'normal': 'normal', 'tight': 'tight', 'verytight': 'vtight'}
 _NUM = r'[-+]?\d+\.\d*(?:[EeDd][-+]?\d+)?'
+
+
+FF_THREADS = 2              # kuvvet alanı programı daha çok iş parçacığında yavaşlıyor (344 atom: 2 → 0,06 sn, 4 → 0,14 sn)
+LIB_MAX = 1500              # kitaplık bu boyuta dek denendi
+
+
+class _ForceField:
+    """GFN-FF'nin süreç içi çağrısı (kitaplığın C arayüzü). Dosya yazabildiği için işin klasöründe yüklenir."""
+
+    def __init__(self, path, folder, z, coords, charge, spin):
+        ptr, dbl = ctypes.c_void_p, ctypes.POINTER(ctypes.c_double)
+        self.lib, self.n, self._dbl = ctypes.CDLL(path), len(z), dbl
+        for f in ('xtb_newEnvironment', 'xtb_newCalculator', 'xtb_newResults', 'xtb_newMolecule'):
+            getattr(self.lib, f).restype = ptr
+        self.env = ptr(self.lib.xtb_newEnvironment())
+        self.lib.xtb_setVerbosity(self.env, ctypes.c_int(0))
+        self.calc, self.res = ptr(self.lib.xtb_newCalculator()), ptr(self.lib.xtb_newResults())
+        x = np.array(coords, dtype=float, order='C') / BOHR_ANG
+        self.mol = ptr(self.lib.xtb_newMolecule(self.env, ctypes.byref(ctypes.c_int(self.n)), (ctypes.c_int * self.n)(*z),
+                                                x.ctypes.data_as(dbl), ctypes.byref(ctypes.c_double(charge)), ctypes.byref(ctypes.c_int(spin)), None, None))
+        here = os.getcwd()
+        os.chdir(folder)
+        try:
+            self.lib.xtb_loadGFNFF(self.env, self.mol, self.calc, None)
+        finally:
+            os.chdir(here)
+        self._check()
+
+    def _check(self):
+        if self.lib.xtb_checkEnvironment(self.env):
+            raise RuntimeError('kitaplık hatası')
+
+    def __call__(self, coords):
+        x, g, e = np.array(coords, dtype=float, order='C') / BOHR_ANG, np.zeros((self.n, 3)), ctypes.c_double()
+        self.lib.xtb_updateMolecule(self.env, self.mol, x.ctypes.data_as(self._dbl), None)
+        self.lib.xtb_singlepoint(self.env, self.mol, self.calc, self.res)
+        self.lib.xtb_getEnergy(self.env, self.res, ctypes.byref(e))
+        self.lib.xtb_getGradient(self.env, self.res, g.ctypes.data_as(self._dbl))
+        self._check()
+        if not np.isfinite(e.value) or not np.isfinite(g).all():
+            raise RuntimeError('kitaplık sonucu sayı değil')
+        return e.value, g
 
 
 class XtbEngine(Engine):
@@ -36,6 +83,8 @@ class XtbEngine(Engine):
         self.mflags = ['--gfnff'] if m == 'gfnff' else ['--gfn', m[-1]]
         self.stdout_text = ''
         self.e = None
+        self.ff = None                                      # süreç içi kuvvet alanı; False: kullanılmıyor
+        self.stale = False                                  # programın çıktı dosyaları son noktanın değil
 
     def _p(self, name):
         return os.path.join(self.dir, name)
@@ -57,7 +106,7 @@ class XtbEngine(Engine):
             cmd += ['--etemp', str(float(self.options.get('etemp', 300.0)))]
         if self.solv:
             cmd += ['--' + self.solv['model'], self.solv['engine_name']]
-        env = child_env(self.ctx.threads)
+        env = child_env(min(FF_THREADS, self.ctx.threads) if self.level['method'] == 'gfnff' else self.ctx.threads)
         with open(self._p('out.txt'), 'wb') as out:
             p = subprocess.Popen(cmd, cwd=self.dir, stdout=out, stderr=subprocess.STDOUT, env=env)
             wait = 0.01              # küçük moleküller milisaniyeler sürer; bekleme 0,25 sn'ye kadar uzar
@@ -111,10 +160,38 @@ class XtbEngine(Engine):
 
     def energy_gradient(self, coords, need_grad=True):
         coords = np.asarray(coords, dtype=float).reshape(-1, 3)
+        if self.ff:
+            try:
+                self.e, g = self.ff(coords)
+                self.coords, self.stale = coords, True
+                return self.e, (g if need_grad else None)
+            except (RuntimeError, OSError):
+                self.ff = False
+        self.stale = False
         self._run(['--grad'] if need_grad else [], coords)
         self.coords = coords
         self.e = self._read_energy()
-        return self.e, (self._read_gradient() if need_grad else None)
+        g = self._read_gradient() if need_grad else None
+        if self.ff is None and need_grad:
+            self.ff = self._library(coords, g)
+            if self.ff:                                     # ilk nokta da kitaplığın yüzeyinden: bir hesapta tek yüzey
+                self.e, g = self.ff(coords)
+        return self.e, g
+
+    def _library(self, coords, g):
+        """Kitaplık varsa ve programla aynı sonucu veriyorsa onu, yoksa False döndürür.
+
+        Eşdeğer uçları olan gruplarda (arginin) hangi azotun çift bağ sayılacağı yuvarlamaya kalır; iki yol farklı seçebilir.
+        Enerji o noktada aynı, gradyan ~10⁻⁴ farklıdır; ikisi de kendi içinde tutarlıdır. Ölçüt bunu geçirir."""
+        path = lib_path('xtb')
+        if self.level['method'] != 'gfnff' or self.solv or not path or self.natoms > LIB_MAX:
+            return False
+        try:
+            ff = _ForceField(path, self.dir, self.mol.numbers, coords, self.mol.charge, self.mol.spin)
+            e, h = ff(coords)
+        except (RuntimeError, OSError, AttributeError):
+            return False
+        return ff if abs(e - self.e) < 1e-6 and np.abs(h - g).max() < 1e-3 else False
 
     def optimize(self, conv, maxcycles, on_cycle):
         """Motorun kendi iyileştiricisi. on_cycle(cycle, E, gnorm, coords) her yeni adımda çağrılır."""
@@ -141,8 +218,15 @@ class XtbEngine(Engine):
             raise QMError('E_ENGINE', 'İyileştirme çıktısı okunamadı', detail=txt[-800:])
         return converged, np.asarray(final), len(frames)
 
+    def _output(self):
+        """Son noktanın program çıktısı: gradyanlar kitaplıktan alındıysa program o noktada bir kez çalıştırılır."""
+        if self.stale:
+            self._run(['--grad'], self.coords)
+            self.stale = False
+        return self.stdout_text
+
     def dipole_au(self):
-        txt = self.stdout_text
+        txt = self._output()
         m = re.search(r'molecular dipole:.*?full:\s+(' + _NUM + r')\s+(' + _NUM + r')\s+(' + _NUM + r')', txt, re.S)
         if not m:
             m = re.search(r'molecular dipole:.*?q only:\s+(' + _NUM + r')\s+(' + _NUM + r')\s+(' + _NUM + r')', txt, re.S)
@@ -151,7 +235,7 @@ class XtbEngine(Engine):
         return np.array([float(m.group(i)) for i in (1, 2, 3)])
 
     def properties(self):
-        txt = self.stdout_text
+        txt = self._output()
         out = {'energy': {'total_Eh': self.e}}
         q = _read_column(self._p('gfnff_charges' if self.level['method'] == 'gfnff' else 'charges'))
         if q and len(q) == self.natoms:
