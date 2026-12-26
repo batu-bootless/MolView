@@ -12,7 +12,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { launch, waitForTitle, idle, search } = require('./harness');
+const { launch, waitForTitle, idle, search, waitFile, glide } = require('./harness');
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'molview-view-'));
 
@@ -84,7 +84,7 @@ describe('Görüntüleme ve seçim araçları', { timeout: 300000 }, () => {
     const less = await ink();
     assert.ok(less < 0.9 * full, `${less} / ${full}`);
     await win.click('#btn-reset'); // yakınlaştırma kütüphanenin kesme sınırlarını sıfırlar
-    await win.waitForTimeout(700);
+    await glide(win, 700);
     assert.ok((await slab()).near > 0, 'kesme korunur');
     await slide('#opt-clip', 0);
     assert.ok(Math.abs((await slab()).near - s0.near) < 0.5, 'eski sınırlar');
@@ -225,8 +225,8 @@ describe('Görüntüleme ve seçim araçları', { timeout: 300000 }, () => {
     while (fs.readdirSync(tmp).length < 2 && Date.now() - t0 < 10000) await win.waitForTimeout(100);
     const files = fs.readdirSync(tmp).sort();
     assert.equal(files.length, 2, files.join());
-    assert.match(fs.readFileSync(path.join(tmp, files[1]), 'utf8'), /^<svg /);
-    assert.equal(fs.readFileSync(path.join(tmp, files[0])).subarray(1, 4).toString(), 'PNG');
+    assert.match((await waitFile(path.join(tmp, files[1]))).toString('utf8'), /^<svg /);
+    assert.equal((await waitFile(path.join(tmp, files[0]))).subarray(1, 4).toString(), 'PNG');
     await win.locator('.newman-dialog button', { hasText: 'Kapat' }).click();
   });
 
@@ -242,6 +242,7 @@ describe('Görüntüleme ve seçim araçları', { timeout: 300000 }, () => {
     await win.click('#scene-side');
     const state = () => win.evaluate(() => M3D.MultiView.active.state());
     await win.waitForFunction(() => { const a = M3D.MultiView.active; return a && a.state().shown.length === 2; }, null, { timeout: 20000 });
+    await win.evaluate(() => M3D.MultiView.active.ready); // bölmeler eklendikten sonra hizalama sürer
     let s = await state();
     assert.deepEqual(s.grid, [1, 2]);
     assert.ok(s.shown[1].rmsd > 0 && s.shown[1].rmsd < 1, String(s.shown[1].rmsd));
@@ -273,9 +274,7 @@ describe('Görüntüleme ve seçim araçları', { timeout: 300000 }, () => {
     await shot('yan-yana');
     await win.locator('.mv-dialog button', { hasText: 'PNG' }).click();
     const f = path.join(tmp, 'yan-yana.png');
-    const t0 = Date.now();
-    while (!fs.existsSync(f) && Date.now() - t0 < 10000) await win.waitForTimeout(100);
-    assert.ok(fs.statSync(f).size > 8000);
+    assert.ok((await waitFile(f)).length > 8000);
     // Tek yapı kalınca ipucu görünür
     await win.locator('.mv-item input').nth(1).uncheck();
     await win.waitForFunction(() => M3D.MultiView.active.state().shown.length === 1);

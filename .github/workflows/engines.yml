@@ -3,10 +3,30 @@
 # testlerini çalıştırır. Paket sürümü (engines/PACK_VERSION) yeniyse "motor-N" ön sürümüne
 # yükler ve engines/manifest.json'u günceller.
 # Ön sürüm ve "latest değil": uygulamanın güncelleme denetimi (releases/latest) bu sürümü görmez.
+#
+# Tek platformun paketini yeniden kurmak (ortak sürüm numarası artmadan):
+# iş akışı elle "plat" ve "revizyon" verilerek çalıştırılır. Dosya aynı ön sürüme
+# molview-motor-N-<plat>-<revizyon>.tar.gz adıyla eklenir, eskisi yerinde kalır; manifestte yalnız o platform değişir.
+# "yenile" işaretlenirse o platformun paket sürümü bir artar: kurulu uygulamalar da güncellemeden sonra yeni paketi
+# uygulamayla gelen arşivden kurar (ek indirme yok). İşaretlenmezse yeni dosya yalnız yeni kurulumlarda kullanılır.
 name: Hesap motorları paketi
 
 on:
   workflow_dispatch:
+    inputs:
+      plat:
+        description: Platform
+        type: choice
+        options: [hepsi, linux-x64, win-x64, mac-arm64, mac-x64]
+        default: hepsi
+      revizyon:
+        description: Tek platform için dosya eki (ör. r2); boşsa yalnız kurulup sınanır
+        type: string
+        default: ''
+      yenile:
+        description: Kurulu uygulamalar da bu dosyayı kursun (revizyonla birlikte)
+        type: boolean
+        default: false
   push:
     branches: [main]
     paths:
@@ -15,14 +35,13 @@ on:
       - engines/PACK_VERSION
       - engines/tools/pack_prune.py
       - engines/tools/collect_licenses.py
-      - engines/tools/check_arch.py
       - .github/workflows/engines.yml
 
 permissions:
   contents: write
 
 concurrency:
-  group: engines
+  group: engines-${{ inputs.plat || 'hepsi' }}
   cancel-in-progress: false
 
 env:
@@ -30,23 +49,41 @@ env:
   PROPS_COMMIT: 4eee5a430fb47eca5962f36fdcaf75c2b87e7ede
 
 jobs:
+  plan:
+    name: Kurulacak paketler
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.p.outputs.matrix }}
+    steps:
+      - id: p
+        env:
+          PLAT: ${{ inputs.plat || 'hepsi' }}
+          REV: ${{ inputs.revizyon }}
+        run: |
+          python3 - >> "$GITHUB_OUTPUT" <<'PY'
+          import json, os, re, sys
+          # cpu: paketlerin isteyebileceği en yüksek işlemci düzeyi. Verilmezse kurucu, derleme makinesinin işlemcisine
+          # göre seçer; AVX-512'li makinede kurulan paket öbür bilgisayarlarda "Illegal instruction" ile çöker.
+          every = [
+              {'plat': 'linux-x64', 'os': 'ubuntu-latest', 'conda': 'linux-64', 'cpu': 'x86_64'},
+              {'plat': 'win-x64', 'os': 'windows-latest', 'conda': 'win-64', 'cpu': 'x86_64'},
+              {'plat': 'mac-arm64', 'os': 'macos-latest', 'conda': 'osx-arm64', 'cpu': ''},
+              {'plat': 'mac-x64', 'os': 'macos-15-intel', 'conda': 'osx-64', 'cpu': 'x86_64'},
+          ]
+          plat, rev = os.environ['PLAT'], os.environ['REV']
+          if rev and (plat == 'hepsi' or not re.fullmatch(r'r[0-9]+', rev)):
+              sys.exit('revizyon yalnız tek platformla ve r2, r3… biçiminde verilir')
+          print('matrix=' + json.dumps({'include': [m for m in every if plat in ('hepsi', m['plat'])]}))
+          PY
+
   build:
     name: Paket (${{ matrix.plat }})
+    needs: plan
     runs-on: ${{ matrix.os }}
     timeout-minutes: 90
     strategy:
       fail-fast: false
-      matrix:
-        # arch: conda-forge'un hangi işlemci düzeyi için derlediği yapıların seçileceği (__archspec). Sabitlenmezse
-        # derleme makinesinin işlemcisi seçer ve paket AVX-512 ya da AVX2 isteyebilir. Temel düzey (x86_64) ikisini de
-        # istemez; paketin alt sınırı numpy'nin istediği SSE4.2'dir (x86-64-v2). engines/tests/test_hiz.py ölçümünde
-        # v3 (AVX2) yapısından ≈%3, v4 (AVX-512) yapısından ≈%10 yavaştır.
-        # level: check_arch.py'nin izin verdiği en yüksek düzey (mac-arm64'te x86-64 düzeyi olmaz).
-        include:
-          - { plat: linux-x64, os: ubuntu-latest, conda: linux-64, arch: x86_64, level: 1 }
-          - { plat: win-x64, os: windows-latest, conda: win-64, arch: x86_64, level: 1 }
-          - { plat: mac-arm64, os: macos-latest, conda: osx-arm64, arch: '', level: 0 }
-          - { plat: mac-x64, os: macos-15-intel, conda: osx-64, arch: x86_64, level: 1 }
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
     defaults:
       run:
         shell: bash
@@ -70,18 +107,19 @@ jobs:
       - name: Ortamı kur
         env:
           MAMBA_ROOT_PREFIX: ${{ runner.temp }}/mamba
+          CPU: ${{ matrix.cpu }}
         run: |
           ENV_DIR="$RUNNER_TEMP/env"
-          if [ -n "${{ matrix.arch }}" ]; then export CONDA_OVERRIDE_ARCHSPEC="${{ matrix.arch }}"; fi
+          if [ -n "$CPU" ]; then export CONDA_OVERRIDE_ARCHSPEC="$CPU"; fi
           "$MM" create -y -q -p "$ENV_DIR" --platform ${{ matrix.conda }} -f engines/environment.yml
           if [ -f "$ENV_DIR/python.exe" ]; then PY="$ENV_DIR/python.exe"; else PY="$ENV_DIR/bin/python"; fi
           echo "ENV_DIR=$ENV_DIR" >> "$GITHUB_ENV"
           echo "PY=$PY" >> "$GITHUB_ENV"
           "$PY" -m pip install -q --no-deps --no-build-isolation "git+https://github.com/pyscf/properties@${PROPS_COMMIT}"
 
-      - name: İşlemci gereksinimi (derleme makinesine bağlı olmamalı)
+      - name: İşlemci düzeyi denetimi
         run: |
-          "$PY" -I engines/tools/check_arch.py "$ENV_DIR" ${{ matrix.level }}
+          "$PY" -I engines/tools/check_cpu_level.py "$ENV_DIR" "${{ matrix.cpu }}"
 
       - name: Windows düzeltmeleri
         if: runner.os == 'Windows'
@@ -106,16 +144,22 @@ jobs:
           rm -rf xtbwin xtbwin.zip
 
       - name: Paket bilgisi ve budama
+        env:
+          RENEW: ${{ inputs.revizyon && inputs.yenile && 1 || 0 }}
         run: |
+          VER=$("$PY" -c "import json,sys; sys.path.insert(0,'engines/tools'); from manifest_asset import version; m=json.load(open('engines/manifest.json')); print(version(m, sys.argv[1]) + int(sys.argv[2]) if m['packVersion'] == int(sys.argv[3]) else sys.argv[3])" \
+            "${{ matrix.plat }}" "$RENEW" "$PACK" | tr -d '\r')
           "$PY" -I -c "import json,datetime,sys; json.dump({'packVersion': int(sys.argv[1]), 'platform': sys.argv[2], 'built': datetime.datetime.now(datetime.timezone.utc).isoformat(timespec='seconds'), 'commit': sys.argv[3]}, open(sys.argv[4], 'w'))" \
-            "$PACK" "${{ matrix.plat }}" "$GITHUB_SHA" "$ENV_DIR/molview-pack.json"
+            "$VER" "${{ matrix.plat }}" "$GITHUB_SHA" "$ENV_DIR/molview-pack.json"
           "$PY" -I engines/tools/pack_prune.py "$ENV_DIR" engines/prune.txt
           mkdir -p "$ENV_DIR/LICENSES"
           "$PY" -I engines/tools/collect_licenses.py "$ENV_DIR" "$ENV_DIR/LICENSES"
 
       - name: Arşivle (conda-pack)
+        env:
+          REV: ${{ inputs.revizyon }}
         run: |
-          OUT="molview-motor-${PACK}-${{ matrix.plat }}.tar.gz"
+          OUT="molview-motor-${PACK}-${{ matrix.plat }}${REV:+-$REV}.tar.gz"
           "$PY" -c "import sys; from conda_pack.cli import main; sys.argv=['conda-pack','-p',sys.argv[1],'-o',sys.argv[2],'--ignore-missing-files','--compress-level','9','-j','-1','-q']; main()" "$ENV_DIR" "$OUT"
           echo "OUT=$OUT" >> "$GITHUB_ENV"
           ls -la "$OUT"
@@ -133,14 +177,9 @@ jobs:
             TPY="$T/bin/python"
             [ -f "$T/bin/conda-unpack" ] && "$TPY" "$T/bin/conda-unpack" || true
           fi
-          case "$RUNNER_OS" in   # sınamanın hangi işlemcide geçtiği kayda yazılır
-            Linux) grep -m1 'model name' /proc/cpuinfo; grep -m1 -o 'avx512f' /proc/cpuinfo || echo 'AVX-512 yok' ;;
-            macOS) sysctl -n machdep.cpu.brand_string ;;
-            Windows) powershell -c '(Get-CimInstance Win32_Processor).Name' ;;
-          esac
           "$TPY" -I engines/driver/run.py --selftest --full
           "$TPY" -I engines/driver/run.py --capabilities
-          "$TPY" -I -X utf8 -m unittest discover -s engines/tests -v
+          "$TPY" -I -X utf8 engines/tools/run_tests.py
           UNPACKED=$(du -sk "$T" | cut -f1)
           echo "UNPACKED_KB=$UNPACKED" >> "$GITHUB_ENV"
 
@@ -177,6 +216,44 @@ jobs:
           if gh api "repos/${{ github.repository }}/releases/tags/motor-$PACK" >/dev/null 2>&1; then
             echo "exists=true" >> "$GITHUB_OUTPUT"; echo "motor-$PACK zaten var: yükleme atlanıyor"
           else echo "exists=false" >> "$GITHUB_OUTPUT"; fi
+
+      # Tek platform denemesi yeni bir ön sürüm açamaz: öbür platformların dosyaları eksik kalırdı
+      - name: Tek platform ama ön sürüm yok
+        if: steps.chk.outputs.exists == 'false' && inputs.plat && inputs.plat != 'hepsi'
+        run: echo "Önce bütün platformların paketi yayımlanmalı"; exit 1
+
+      - uses: actions/download-artifact@v4
+        if: steps.chk.outputs.exists == 'true' && inputs.revizyon
+        with:
+          path: art
+          merge-multiple: true
+
+      - name: Yenilenen paketi aynı ön sürüme ekle
+        if: steps.chk.outputs.exists == 'true' && inputs.revizyon
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PACK: ${{ steps.chk.outputs.pack }}
+          PLAT: ${{ inputs.plat }}
+          REV: ${{ inputs.revizyon }}
+          BRANCH: ${{ github.ref_name }}
+          RENEW: ${{ inputs.yenile && '--yenile' || '' }}
+        run: |
+          F="molview-motor-${PACK}-${PLAT}-${REV}.tar.gz"
+          cd art
+          test -f "$F"
+          # --clobber yok: aynı adlı dosya varsa durur, yayımlanmış paket değiştirilmez
+          gh release upload "motor-$PACK" "$F" --repo "$GITHUB_REPOSITORY"
+          gh release download "motor-$PACK" --pattern SHA256SUMS --repo "$GITHUB_REPOSITORY"
+          sha256sum "$F" >> SHA256SUMS
+          gh release upload "motor-$PACK" SHA256SUMS --clobber --repo "$GITHUB_REPOSITORY"
+          cd ..
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          python3 engines/tools/manifest_asset.py engines/manifest.json "art/meta-$PLAT.json" "$GITHUB_REPOSITORY" $RENEW
+          git add engines/manifest.json
+          git commit -m "Hesap motoru paketi ${PACK} (${PLAT} ${REV}): manifest"
+          for i in 1 2 3 4; do git pull --rebase origin "$BRANCH" && git push origin "HEAD:$BRANCH" && exit 0 || sleep $((i*5)); done
+          exit 1
 
       - uses: actions/download-artifact@v4
         if: steps.chk.outputs.exists == 'false'

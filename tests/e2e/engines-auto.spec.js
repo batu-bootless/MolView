@@ -26,7 +26,7 @@ fs.writeFileSync(path.join(tmp, 'manifest.json'), JSON.stringify({
 
 describe('Uygulamayla gelen hesap motoru', { timeout: 300000 }, () => {
   let ctx;
-  before(async () => {
+  const open = async () => {
     ctx = await launch({
       offline: true,
       userData,
@@ -39,7 +39,8 @@ describe('Uygulamayla gelen hesap motoru', { timeout: 300000 }, () => {
       },
     });
     await waitForTitle(ctx.win, 'Kafein');
-  });
+  };
+  before(open);
   after(async () => {
     if (ctx) await ctx.app.close();
     fs.rmSync(tmp, { recursive: true, force: true });
@@ -65,5 +66,21 @@ describe('Uygulamayla gelen hesap motoru', { timeout: 300000 }, () => {
       const n = document.querySelector('.calc-notice');
       return n && !/kurulu değil|hazırlanıyor/.test(n.hidden ? '' : n.textContent);
     }, null, { timeout: 30000 });
+  });
+
+  it('uygulama güncellemesi bu platformun yenilenmiş paketini getirince eskisinin yerine kendiliğinden kurulur', async () => {
+    await ctx.app.close();
+    const next = fakePack('ok', { 'yeni.txt': 'r2' });
+    fs.writeFileSync(path.join(tmp, 'gelen.tar.gz'), next);
+    const man = JSON.parse(fs.readFileSync(path.join(tmp, 'manifest.json'), 'utf8'));
+    Object.assign(man.assets[platformKey()], { file: 'molview-motor-1-test-r2.tar.gz', sha256: sha(next), size: next.length, packVersion: 2 });
+    fs.writeFileSync(path.join(tmp, 'manifest.json'), JSON.stringify(man));
+    await open();
+    await ctx.win.waitForFunction(async () => {
+      const s = await window.desktop.engines.status();
+      return s.state === 'ready' && s.installed.version === 2 && !s.updateAvailable;
+    }, null, { timeout: 120000, polling: 250 });
+    assert.ok(fs.existsSync(path.join(enginesDir, '2', 'yeni.txt')));
+    assert.deepEqual(fs.readdirSync(enginesDir).filter((n) => /^\d+$/.test(n)), ['2'], 'eski paket kaldırılır');
   });
 });

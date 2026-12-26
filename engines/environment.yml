@@ -3,6 +3,7 @@
 # (.github/workflows/engines.yml). Sürümler sabittir: bir sürümü değiştirince
 # engines/manifest.json'daki paket sürümü (packVersion) de bir artırılmalıdır.
 # libopenblas 0.3.34 kullanılmaz: Windows'ta AVX-512'li AMD işlemcilerde matris çarpımında çöker (OpenBLAS #6013).
+# libxc-c ve xcfun, 1. pakette kurulan sürümlere sabittir. İşlemci düzeyi iş akışında platform başına verilir.
 # Ek olarak pip ile: pyscf-properties (Apache-2.0), sabit commit — iş akışında kurulur.
 name: molview-engines
 channels:
@@ -15,6 +16,8 @@ dependencies:
   - libblas=*=*openblas
   - libopenblas=0.3.33
   - pyscf=2.15.1
+  - libxc-c=7.2.0
+  - xcfun=2.1.1
   - geometric=1.1.1
   - tblite-python=0.8.0
   - xtb=6.8.0

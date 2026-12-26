@@ -953,6 +953,9 @@ class JobQueue extends EventEmitter {
 
   runningCount() { return this.running.size; }
 
+  /** Motoru kullanan bir süreç var mı (hesap ya da yüzey üretimi). */
+  active() { return this.running.size > 0 || this.aux.size > 0; }
+
   /** Sıra değiştirme: dir = -1 (öne) | 1 (geriye). */
   async move(id, dir) {
     const i = this.queue.indexOf(id);

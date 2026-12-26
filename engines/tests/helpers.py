@@ -30,6 +30,10 @@ def run_job(job, timeout=1800, files=None):
         line = line.strip()
         if line.startswith('{'):
             events.append(json.loads(line))
+    # Beklenmeyen hata sonuç dosyası bırakmaz, yalnız olay olarak bildirilir: testin iletisinde görünsün
+    fail = [e for e in events if e.get('ev') == 'error']
+    if fail:
+        r.stderr += '\n' + json.dumps(fail[-1], ensure_ascii=False)[-3000:]
     res = None
     rp = os.path.join(d, 'result.json')
     if os.path.exists(rp):

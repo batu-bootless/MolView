@@ -1,3 +1,13 @@
+## MolView 0.46.2
+
+- Windows'ta yeni nesil AMD işlemcili bilgisayarlarda (Ryzen 7000 ve sonrası) büyük moleküllerin hesapları yarıda kesilebiliyordu; giderildi. Hesap motoru güncellemeden sonraki ilk açılışta uygulamayla gelen paketten kendiliğinden yenilenir: ek indirme yoktur, birkaç dakika sürer. Kayıtlı hesaplarınıza dokunulmaz.
+- VCD ve NMR hesaplarının bazı moleküllerde "Beklenmeyen hata" ile durması giderildi (yoğunluk uydurması kapalı Hartree–Fock hesaplarında, geometriye bağlı olarak görülüyordu).
+- Windows'ta dispersiyon düzeltmeli DFT ile konformer araması ve birkaç çekirdeğe bölünen öteki hesaplar hiç bitmeden takılı kalabiliyordu; giderildi.
+
+## MolView 0.46.1
+
+- Video kaydında kare kaybı giderildi: titreşim, yörünge, döndürme ve görünüm turu videoları yavaş bilgisayarda da eksiksiz ve doğru hızda kaydediliyor. Kayıt ayrıca daha kısa sürüyor.
+
 ## MolView 0.46.0
 
 **Pencereler ve sekmeler**

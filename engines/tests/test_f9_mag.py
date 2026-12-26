@@ -123,6 +123,49 @@ class XcFix(unittest.TestCase):
         self.assertTrue(np.array_equal(lda, np.ones((2, 5))))   # girdi değişmez
 
 
+class ResponseSolver(unittest.TestCase):
+    """linfix: ortak altuzaydan incelme tekil denklem takımına düşünce hesap durmaz, sonuç doğru kalır.
+
+    Durum yuvarlama düzeyinde ortaya çıkar (yoğunluk uydurmasız HF'de H₂O₂'nin altı geometrisinden biri kadar);
+    testte incelme her zaman tekil sayılır."""
+
+    def setUp(self):
+        from pyscf.lib import linalg_helper as la
+        from molview_qm import linfix
+        self.la, self.tries, saved = la, 0, la._per_rhs_refine
+        self.addCleanup(setattr, la, '_per_rhs_refine', saved)
+
+        def singular(*args):
+            self.tries += 1
+            raise np.linalg.LinAlgError('Singular matrix')
+        la._per_rhs_refine = singular
+        linfix.install()
+        once = la._per_rhs_refine
+        linfix.install()
+        self.assertIs(la._per_rhs_refine, once, 'bir kez sarılır')
+
+    def test_linear_equations(self):
+        rng = np.random.default_rng(3)
+        a, b = 0.3 * rng.normal(size=(40, 40)) / 40 ** 0.5, rng.normal(size=(3, 40))
+        x = self.la._per_rhs_refine(lambda v: v @ a.T, b, [], [], [], None, None, 1e-10, 1e-20, 40, np.dot, False, 2000, 0, 3)
+        self.assertEqual(self.tries, 1)
+        self.assertLess(abs(x - np.linalg.solve(np.eye(40) + a, b.T).T).max(), 1e-8)
+
+    def test_magnetic_response(self):
+        """H₂O₂, HF/6-31G(d): manyetik yanıtın birinci mertebe denklemi sağlanır."""
+        from pyscf import gto, scf
+        x = [[0.7, 0.06, -0.05], [-0.7, -0.06, -0.05], [0.98, -0.62, 0.5], [-0.98, 0.62, 0.5]]
+        mf = scf.RHF(gto.M(atom=list(zip('OOHH', x)), basis='6-31g(d)', verbose=0)).run(conv_tol=1e-10)
+        m = mag.Magnetic(mf)
+        u, (h, s1) = m.mo10()[0], m.h10()
+        self.assertGreater(self.tries, 0, 'ortak altuzay istenen duyarlığa inemez, incelme çağrılır')
+        c, e, o = mf.mo_coeff, mf.mo_energy, mf.mo_occ > 0
+        h, s = (np.einsum('xpq,pi,qj->xij', t, c, c[:, o]) for t in (h[0], s1))
+        d = 2 * np.einsum('pi,xij,qj->xpq', c, u, c[:, o])
+        v = np.einsum('xpq,pi,qj->xij', m._vresp()(d - d.transpose(0, 2, 1)).reshape(3, len(c), -1), c, c[:, o])
+        self.assertLess(abs(((e[:, None] - e[o]) * u + h - s * e[o] + v)[:, ~o]).max(), 1e-7)
+
+
 class Shielding(unittest.TestCase):
     def test_gauge_invariance_all_functional_kinds(self):
         for xc in ('hf', 'pbe', 'b3lyp', 'cam-b3lyp', 'wb97x-d', 'hse06'):

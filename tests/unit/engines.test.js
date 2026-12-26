@@ -291,6 +291,47 @@ test('uygulamayla gelen paket: ilk açılışta kendiliğinden kurulur, sonra at
   assert.equal(mark.failures, 0);
 });
 
+test('tek platformda yenilenen paket: uygulama güncellenince gelen arşivden kurulur; hesap sürerken eskisi silinmez', async (t) => {
+  const env = setup(t);
+  const [v1, v2] = [fakePack('ok'), fakePack('ok', { 'mode.txt': 'ok', 'yeni.txt': 'r2' })];
+  const [f1, f2] = [path.join(env.root, 'eski.tar.gz'), path.join(env.root, 'yeni.tar.gz')];
+  fs.writeFileSync(f1, v1);
+  fs.writeFileSync(f2, v2);
+  const m1 = mgr(env, manifestFor(v1), { bundled: f1 });
+  m1.autoInstall();
+  assert.deepEqual(await end(m1), { ok: true });
+
+  // Öbür platformun paketi yenilenince bu bilgisayarda bir şey değişmez
+  const other = manifestFor(v1);
+  other.assets.baska = { ...other.assets[PLAT], packVersion: 2 };
+  assert.deepEqual(mgr(env, other, { bundled: f1 }).autoInstall(), { skipped: 'ready' });
+  // Dosya değişti ama sürüm aynı: kurulu paket kalır
+  assert.deepEqual(mgr(env, manifestFor(v2), { bundled: f2 }).autoInstall(), { skipped: 'ready' });
+
+  // Bu platformun sürümü 2 (ortak sürüm 1): kendiliğinden kurulur, kurulana dek eskisi kullanılır
+  const man = manifestFor(v2);
+  man.assets[PLAT].packVersion = 2;
+  let busy = true;
+  const m2 = mgr(env, man, { bundled: f2, busy: () => busy });
+  assert.equal(m2.status().updateAvailable, true);
+  assert.equal(m2.status().packVersion, 2);
+  assert.ok(m2.autoInstall().started);
+  assert.equal(path.dirname(m2.pythonPath()).startsWith(path.join(env.dir, '1')), true);
+  assert.deepEqual(await end(m2), { ok: true });
+  assert.equal(m2.status().installed.version, 2);
+  assert.equal(m2.status().updateAvailable, false);
+  assert.ok(fs.existsSync(path.join(env.dir, '2', 'yeni.txt')));
+  assert.ok(fs.existsSync(path.join(env.dir, '1', READY)), 'süren hesabın kullandığı paket yerinde kalmalı');
+
+  // Sonraki açılış: hesap yok, eski paket kaldırılır
+  busy = false;
+  assert.deepEqual(m2.autoInstall(), { skipped: 'ready' });
+  for (let i = 0; i < 100 && fs.existsSync(path.join(env.dir, '1')); i++) await new Promise((r) => setTimeout(r, 20));
+  assert.deepEqual(fs.readdirSync(env.dir).filter((n) => /^\d+$/.test(n)), ['2']);
+  // Eski uygulama sürümü (ortak sürüm 1) yeni paketi kullanabilir, yeniden kurmaz
+  assert.deepEqual(mgr(env, manifestFor(v1), { bundled: f1 }).autoInstall(), { skipped: 'ready' });
+});
+
 test('uygulamayla gelen paket: iki başarısızlıktan sonra yeniden denenmez; boyutu tutmayan arşiv yok sayılır', async (t) => {
   const env = setup(t);
   const buf = fakePack('fail');

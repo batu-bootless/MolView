@@ -81,6 +81,25 @@ async function viewerHash(win) {
   return crypto.createHash('md5').update(await win.screenshot({ clip })).digest('hex');
 }
 
+/** Dosya yazılıp bitene kadar bekler (dosya belirir belirmez okumak boş ya da yarım içerik döndürebilir). */
+async function waitFile(file, timeout = 30000) {
+  const t0 = Date.now();
+  let last = -1;
+  while (Date.now() - t0 < timeout) {
+    const size = fs.existsSync(file) ? fs.statSync(file).size : -1;
+    if (size > 0 && size === last) return fs.readFileSync(file);
+    last = size;
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  throw new Error(`dosya yazılmadı: ${file}`);
+}
+
+/** Süresi `ms` olan görünüm geçişini bekler: süre dolduktan sonraki ilk karede geçiş tamamlanmıştır (yavaş makinede kareler gecikir). */
+async function glide(win, ms = 700) {
+  await win.waitForTimeout(ms);
+  await win.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))));
+}
+
 /** Çalışma alanı düğmesinin okundaki menüden Rapor, Protokol ya da Dosya aç. */
 async function docsMenu(win, id) {
   if (!(await win.isVisible('#docs-menu'))) await win.click('#open-docs');
@@ -89,4 +108,4 @@ async function docsMenu(win, id) {
 const reportView = (win) => docsMenu(win, '#open-report');
 const protocolView = (win) => docsMenu(win, '#open-protocol');
 
-module.exports = { ROOT, launch, waitForTitle, idle, search, viewerHash, docsMenu, reportView, protocolView };
+module.exports = { ROOT, launch, waitForTitle, idle, search, viewerHash, waitFile, glide, docsMenu, reportView, protocolView };

@@ -8,7 +8,7 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { ROOT, launch, waitForTitle, idle, search } = require('./harness');
+const { ROOT, launch, waitForTitle, idle, search, waitFile } = require('./harness');
 
 const statusHas = (win, re, timeout = 90000) =>
   win.waitForFunction((src) => new RegExp(src).test(document.querySelector('#ss-status').textContent), re.source, { timeout });
@@ -68,8 +68,7 @@ describe('Kimya motoru', { timeout: 600000 }, () => {
     const file = path.join(tmpDir, 'radar.svg');
     await ctx.app.evaluate(({ dialog }, f) => { dialog.showSaveDialog = async () => ({ canceled: false, filePath: f }); }, file);
     await win.click('#radar-box [data-radar-svg]');
-    for (let i = 0; i < 100 && !fs.existsSync(file); i++) await new Promise((r) => setTimeout(r, 100));
-    const svg = fs.readFileSync(file, 'utf8');
+    const svg = (await waitFile(file)).toString('utf8');
     assert.match(svg, /^<svg xmlns/);
     assert.equal((svg.match(/data-axis=/g) || []).length, 6);
   });

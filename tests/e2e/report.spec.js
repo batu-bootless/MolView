@@ -424,8 +424,14 @@ describe('Raporlar: galeri, şerit ve proje altında kaydetme', { timeout: 90000
     await idle(win);
     await win.waitForSelector('#workspace-dialog[open]', { timeout: 30000 });
     await closeManager(win);
-    await search(win, 'caffeine'); // rapor yazılmamış sekme
+    // Rapor yazılmamış yeni sekme. Önceki sekmenin başlığı da "Caffeine": başlığa değil, sekmenin açılmasına bakılır
+    const tabCount = () => win.locator('#doc-tabs [role="tab"]').count();
+    const had = await tabCount();
+    await search(win, 'caffeine');
+    for (let i = 0; i < 300 && (await tabCount()) === had; i++) await win.waitForTimeout(100);
+    assert.equal(await tabCount(), had + 1);
     await waitForTitle(win, 'caffeine');
+    await idle(win);
     await reportView(win);
     await win.waitForSelector('#rp-gallery', { state: 'visible', timeout: 10000 });
     assert.equal(await win.textContent('#rp-gallery h2'), 'Reports');

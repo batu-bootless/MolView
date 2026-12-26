@@ -283,11 +283,93 @@
     mp4: ['video/mp4;codecs=avc1.640028', 'video/mp4;codecs=avc1.42E01E', 'video/mp4;codecs=av01.0.04M.08', 'video/mp4'],
   };
   const videoMime = (type) => (typeof MediaRecorder === 'undefined' ? null : VIDEO[type].find((t) => MediaRecorder.isTypeSupported(t)) || null);
+  // Kare kare kodlama: çözünürlüğe yeten ilk seçenek kullanılır
+  const CODECS = {
+    webm: [['vp09.00.40.08', 'vp9'], ['vp09.00.51.08', 'vp9'], ['vp8', 'vp8']],
+    mp4: [['avc1.640028', 'avc'], ['avc1.640033', 'avc'], ['avc1.42E01F', 'avc']],
+  };
   /** Bu ortamda kaydedilebilen video türleri: 'mp4', 'webm'. */
   const videoTypes = () => Object.keys(VIDEO).filter(videoMime);
 
-  /** Tuvalden video kaydı (MediaRecorder). draw(i) her kareyi çizer. */
-  function recordVideo(canvas, { type = 'webm', fps = 25, frames = 50, draw, bitrate = 4e6 } = {}) {
+  /** Tür ve boyuta uyan kodlayıcı ayarı; yoksa null. Yazılım kodlayıcısı her makinede aynı sonucu verir, önce o denenir. */
+  async function codecFor(type, width, height, fps, bitrate) {
+    if (typeof VideoEncoder === 'undefined' || typeof VideoFrame === 'undefined' || !M3D.VideoMux) return null;
+    for (const hardwareAcceleration of ['prefer-software', 'no-preference']) {
+      for (const [codec, kind] of CODECS[type] || []) {
+        const config = { codec, width, height, bitrate, framerate: fps, hardwareAcceleration, latencyMode: 'quality', alpha: 'discard', ...(kind === 'avc' ? { avc: { format: 'avc' } } : {}) };
+        try { if ((await VideoEncoder.isConfigSupported(config)).supported) return { config, kind }; } catch { /* bu seçenek yok */ }
+      }
+    }
+    return null;
+  }
+
+  /** draw(i) içindeki hata: kayıt bu yüzden durduysa öbür yol denenmez. */
+  class DrawError extends Error {}
+
+  /**
+   * Kareleri tek tek, kendi zaman damgasıyla kodlar. Gerçek zamana bağlı değildir: yavaş bilgisayarda kare
+   * atlanmaz ve oynatma hızı değişmez.
+   */
+  async function encodeVideo(canvas, { type, fps, frames, draw, bitrate }) {
+    const width = canvas.width - (canvas.width % 2);
+    const height = canvas.height - (canvas.height % 2);
+    const pick = await codecFor(type, width, height, fps, bitrate);
+    if (!pick) return null;
+    const chunks = [];
+    let meta = null;
+    let failed = null;
+    let last = -1;
+    const enc = new VideoEncoder({
+      output: (c, m) => {
+        if (c.timestamp <= last) failed = failed || new Error('kareler sırasız');
+        last = c.timestamp;
+        const data = new Uint8Array(c.byteLength);
+        c.copyTo(data);
+        chunks.push({ data, key: c.type === 'key' });
+        if (m && m.decoderConfig) meta = meta || m.decoderConfig;
+      },
+      error: (e) => { failed = failed || e; },
+    });
+    try {
+      enc.configure(pick.config);
+      const every = Math.max(1, Math.round(fps * 2)); // iki saniyede bir ana kare: ileri-geri sarma
+      for (let i = 0; i < frames && !failed; i++) {
+        try { draw(i); } catch (e) { throw new DrawError((e && e.message) || String(e)); }
+        const f = new VideoFrame(canvas, { timestamp: Math.round((i * 1e6) / fps), duration: Math.round(1e6 / fps), alpha: 'discard', visibleRect: { x: 0, y: 0, width, height } });
+        enc.encode(f, { keyFrame: i % every === 0 });
+        f.close();
+        // Arayüz donmasın; kodlayıcı geride kaldıysa bellekte kare birikmesin
+        do { await new Promise((r) => setTimeout(r, enc.encodeQueueSize > 3 ? 8 : 0)); } while (enc.encodeQueueSize > 3 && !failed);
+      }
+      if (!failed) await enc.flush();
+    } finally {
+      if (enc.state !== 'closed') enc.close();
+    }
+    if (failed) throw failed;
+    if (chunks.length !== frames) throw new Error('eksik kare');
+    const o = { width, height, fps, chunks, color: meta && meta.colorSpace };
+    const d = meta && meta.description;
+    const bytes = type === 'mp4'
+      ? M3D.VideoMux.mp4({ ...o, description: d ? new Uint8Array(ArrayBuffer.isView(d) ? d.buffer.slice(d.byteOffset, d.byteOffset + d.byteLength) : d) : null })
+      : M3D.VideoMux.webm({ ...o, codec: pick.kind });
+    return new Blob([bytes], { type: `video/${type}` });
+  }
+
+  /** Tuvalden video kaydı. draw(i) her kareyi çizer. Kare kare kodlanır; kodlayıcı yoksa gerçek zamanlı kayda düşer. */
+  async function recordVideo(canvas, { type = 'webm', fps = 25, frames = 50, draw, bitrate = 4e6 } = {}) {
+    const o = { type, fps, frames, draw, bitrate };
+    try {
+      const blob = await encodeVideo(canvas, o);
+      if (blob) return blob;
+    } catch (e) {
+      if (e instanceof DrawError) throw e;
+      console.warn(`video: ${(e && e.message) || e}`);
+    }
+    return captureVideo(canvas, o);
+  }
+
+  /** Yedek yol: tuvalin gerçek zamanlı kaydı. */
+  function captureVideo(canvas, { type, fps, frames, draw, bitrate }) {
     return new Promise((resolve, reject) => {
       if (typeof MediaRecorder === 'undefined' || !canvas.captureStream) {
         reject(new Error('Bu ortamda video kaydı desteklenmiyor'));

@@ -8,6 +8,7 @@ import unittest
 from helpers import mol, run_cli, run_job
 
 DRIVER = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'driver')
+sys.path.insert(0, DRIVER)
 
 
 class DriverBasics(unittest.TestCase):
@@ -32,8 +33,33 @@ class DriverBasics(unittest.TestCase):
         # Matris kitaplığı kendi iş parçacığı havuzunu açarsa hesaplar 5-20 kat yavaşlar: ayar numpy yüklenmeden yapılmalı
         code = ("import os, sys; sys.path.insert(0, sys.argv[1]); from molview_qm import aux_job, job; assert 'numpy' not in sys.modules;"
                 "job.set_threads(4); print(os.environ['OMP_NUM_THREADS'], os.environ['OPENBLAS_NUM_THREADS'], os.environ['MKL_NUM_THREADS'])")
-        r = subprocess.run([sys.executable, '-I', '-c', code, DRIVER], capture_output=True, text=True, timeout=60)
+        r = subprocess.run([sys.executable, '-I', '-c', code, DRIVER], capture_output=True, encoding='utf-8', errors='replace', timeout=60)
         self.assertEqual(r.stdout.split(), ['4', '1', '1'], r.stderr)
+
+    def test_old_blas_guard(self):
+        """Windows'un 1. paketindeki matris kitaplığı AVX-512'li AMD işlemcide çöker: yalnız o durumda sağlam çekirdek seçilir."""
+        import tempfile
+        from unittest import mock
+        import molview_qm
+
+        def core(name='nt', lib='0.3.34', avx512=1, cpu='AMD64 Family 25 Model 97 Stepping 2, AuthenticAMD', **env):
+            kernel = mock.Mock()
+            kernel.kernel32.IsProcessorFeaturePresent.return_value = avx512
+            with tempfile.TemporaryDirectory() as d:
+                os.mkdir(os.path.join(d, 'conda-meta'))
+                open(os.path.join(d, 'conda-meta', f'libopenblas-{lib}-pthreads_h0_0.json'), 'w').close()
+                fake = mock.Mock(path=os.path, listdir=os.listdir, environ=dict(env, PROCESSOR_IDENTIFIER=cpu))
+                fake.name = name
+                with mock.patch.object(molview_qm, 'os', fake), mock.patch.object(sys, 'prefix', d), \
+                        mock.patch('ctypes.windll', kernel, create=True):
+                    molview_qm._guard_blas()
+                return fake.environ.get('OPENBLAS_CORETYPE')
+        self.assertEqual(core(), 'Sandybridge')
+        self.assertIsNone(core(name='posix'))
+        self.assertIsNone(core(lib='0.3.33'), 'yenilenmiş pakette tam hız')
+        self.assertIsNone(core(avx512=0))
+        self.assertIsNone(core(cpu='Intel64 Family 6 Model 207 Stepping 2, GenuineIntel'))
+        self.assertEqual(core(OPENBLAS_CORETYPE='Haswell'), 'Haswell', 'elle verilen ayara dokunulmaz')
 
     def test_selftest_full(self):
         r = run_cli('--selftest', '--full')

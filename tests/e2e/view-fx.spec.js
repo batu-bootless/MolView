@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { launch, waitForTitle, idle, search } = require('./harness');
+const { launch, waitForTitle, idle, search, waitFile, glide } = require('./harness');
 
 describe('Görünüm araçları', () => {
   let ctx;
@@ -89,7 +89,7 @@ describe('Görünüm araçları', () => {
   it('yakınlaşma: çizilen alan, seçim, çift tıklama ve sığdırma', async () => {
     const { win } = ctx;
     await win.click('#ts-fit');
-    await win.waitForTimeout(700);
+    await glide(win, 700);
     const v0 = await view();
     await pick('zoom');
     await win.click('.ts-pop button:has-text("Alana yakınlaş")');
@@ -100,7 +100,7 @@ describe('Görünüm araçları', () => {
     await win.mouse.down();
     await win.mouse.move(o.x + 60, o.y + 50, { steps: 4 });
     await win.mouse.up();
-    await win.waitForTimeout(800);
+    await glide(win, 800);
     const v1 = await view();
     assert.ok(v1[3] > v0[3] + 5, `yaklaştı: ${v0[3]} → ${v1[3]}`);
     const p1 = await win.evaluate((i) => { const p = M3D.viewer.screenPoints()[i]; return { x: p.x - scrollX, y: p.y - scrollY }; }, o.i);
@@ -112,13 +112,13 @@ describe('Görünüm araçları', () => {
     assert.equal(await win.locator('.area-zoom').count(), 0);
     // Boşluğa çift tıklama: bütün yapı
     await win.mouse.dblclick(box.x + 14, box.y + 60);
-    await win.waitForTimeout(800);
+    await glide(win, 800);
     assert.ok(Math.abs((await view())[3] - v0[3]) < 2);
     // Seçime yakınlaş
     await win.evaluate(() => M3D.viewer.setHighlight([0, M3D.viewer.atoms[0].bonds[0]])); // bir C=O bağı
     await pick('zoom');
     await win.click('.ts-pop button:has-text("Seçime yakınlaş")');
-    await win.waitForTimeout(800);
+    await glide(win, 800);
     assert.ok((await view())[3] > v0[3] + 3);
     await win.evaluate(() => M3D.viewer.setHighlight(null));
     await pick('look');
@@ -130,7 +130,7 @@ describe('Görünüm araçları', () => {
   it('kayıtlı görünümler: sakla, adlandır, git, sil; projede ve sekmede korunur', async () => {
     const { win } = ctx;
     await win.click('#ts-fit');
-    await win.waitForTimeout(700);
+    await glide(win, 700);
     await pick('views');
     await win.click('#vw-save');
     await win.waitForSelector('.vw-row');
@@ -144,7 +144,7 @@ describe('Görünüm araçları', () => {
     await win.waitForFunction(() => document.querySelectorAll('.vw-row').length === 2);
     assert.equal(await win.locator('.vw-row img').count(), 2);
     await win.click('.vw-row:nth-child(1) .vw-pic');
-    await win.waitForTimeout(1000);
+    await glide(win, 1000);
     const b = await view();
     a.forEach((x, i) => assert.ok(Math.abs(x - b[i]) < 1e-3, `${a} / ${b}`));
     assert.equal(await win.evaluate(() => M3D.viewer.state.rep), 'ballstick', 'gösterim de geri gelir');
@@ -175,8 +175,7 @@ describe('Görünüm araçları', () => {
     assert.match(await win.textContent('#movie-dialog [data-info]'), /12 kare/);
     await win.click('#movie-dialog [data-go]');
     await win.waitForSelector('#movie-dialog', { state: 'hidden', timeout: 60000 });
-    for (let i = 0; i < 50 && !fs.existsSync(gif); i++) await new Promise((r) => setTimeout(r, 100));
-    const bytes = fs.readFileSync(gif);
+    const bytes = await waitFile(gif);
     assert.equal(bytes.subarray(0, 6).toString(), 'GIF89a');
     assert.equal(bytes.readUInt16LE(6), 480);
     const after = await view();
@@ -194,8 +193,11 @@ describe('Görünüm araçları', () => {
     await win.fill('#movie-dialog [name="sec"]', '1');
     await win.click('#movie-dialog [data-go]');
     await win.waitForSelector('#movie-dialog', { state: 'hidden', timeout: 60000 });
-    for (let i = 0; i < 50 && !fs.existsSync(vid); i++) await new Promise((r) => setTimeout(r, 100));
-    assert.ok(fs.statSync(vid).size > 2000);
+    // Yavaş makinede de kare atlanmaz: 1 saniye × 12 kare
+    const v = await waitFile(vid);
+    if (type === 'mp4') { const k = v.indexOf('stsz'); assert.ok(k > 0, 'örnek tablosu'); assert.equal(v.readUInt32BE(k + 12), 12); }
+    else assert.equal(v.subarray(0, 4).toString('hex'), '1a45dfa3');
+    assert.ok(v.length > 1000);
   });
 
   it('dar pencerede sığmayan araçlar "»" menüsündedir ve oradan çalışır', async () => {

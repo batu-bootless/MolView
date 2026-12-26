@@ -8,7 +8,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { launch, waitForTitle, idle } = require('./harness');
+const { launch, waitForTitle, idle, waitFile } = require('./harness');
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'molview-toplu-'));
 const CSV = path.join(tmp, 'liste.csv');
@@ -70,9 +70,7 @@ describe('Tablodan toplu hesap', { timeout: 300000 }, () => {
     await ctx.app.evaluate(({ dialog }, f) => { dialog.showSaveDialog = async () => ({ canceled: false, filePath: f }); }, file);
     await win.click('#table-export');
     await win.click('[data-texp="csv"]');
-    for (let i = 0; i < 100 && !fs.existsSync(file); i++) await new Promise((r) => setTimeout(r, 100));
-    await new Promise((r) => setTimeout(r, 200));
-    assert.match(fs.readFileSync(file, 'utf8'), /Hesap: B3LYP[\s\S]*Metanol,CO,Bitti,-?\d+\.\d+/);
+    assert.match((await waitFile(file)).toString('utf8'), /Hesap: B3LYP[\s\S]*Metanol,CO,Bitti,-?\d+\.\d+/);
   });
 
   it('aynı liste yeniden: hazır sonuçlar kullanılır; durum hücresi hesabı açar', async () => {

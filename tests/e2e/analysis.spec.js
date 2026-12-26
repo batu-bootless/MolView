@@ -181,7 +181,7 @@ describe('Hesap ekranı: analiz araçları', { timeout: 300000 }, () => {
     assert.deepEqual(got.map((x) => x.split('.').pop()), ['xyz', 'gif', 'zip', ...(types.includes('mp4') ? ['mp4'] : []), 'xyz', 'gif'], got.join(', '));
     assert.equal(read(/mod4\.gif$/).toString('latin1', 0, 6), 'GIF89a');
     assert.equal(read(/zip$/).toString('latin1', 0, 2), 'PK');
-    if (types.includes('mp4')) { const m = read(/mp4$/); assert.equal(m.toString('latin1', 4, 8), 'ftyp'); assert.ok(m.length > 2000, `${m.length} bayt`); }
+    if (types.includes('mp4')) { const m = read(/mp4$/); assert.equal(m.toString('latin1', 4, 8), 'ftyp'); assert.equal(m.readUInt32BE(m.indexOf('stsz') + 12), 8, 'periyottaki 8 kare de yazıldı'); }
     fs.rmSync(dir, { recursive: true, force: true });
   });
 
