@@ -219,6 +219,10 @@
 
       // Toz deseni
       box.append(h('div', { class: 'build-label shape-gap', text: 'Toz kırınımı' }), h('button', { type: 'button', class: 'btn ghost small', id: 'cr-powder', text: 'Toz deseni hesapla…', onclick: openPowder }));
+
+      // Moleküller arası temaslar (Hirshfeld yüzeyi, parmak izi, boşluklar, enerji çerçevesi)
+      box.append(h('div', { class: 'build-label shape-gap', text: 'Moleküller arası temaslar' }),
+        h('button', { type: 'button', class: 'btn ghost small', id: 'cr-hirshfeld', text: 'Hirshfeld yüzeyi…', title: 'Komşu moleküllerle temas yüzeyi, parmak izi grafiği, boşluklar ve enerji çerçevesi', onclick: openHirshfeld }));
     }
     const det = (L) => L[0][0] * (L[1][1] * L[2][2] - L[1][2] * L[2][1]) - L[0][1] * (L[1][0] * L[2][2] - L[1][2] * L[2][0]) + L[0][2] * (L[1][0] * L[2][1] - L[1][1] * L[2][0]);
     const cellOf = K.cellOf;
@@ -304,6 +308,15 @@
       return dlg;
     }
 
+    /** Hirshfeld penceresi: hesap js/hirshfeld.js'de, çizim viewer.setExtra ile. */
+    function openHirshfeld() {
+      if (!cur || !M3D.HirshfeldCard) return null;
+      return M3D.HirshfeldCard.open({
+        viewer, crystal: cur, toast: o.toast, save: o.save, sheet: o.sheet, title: o.title, safe: o.safe,
+        qm: root.desktop && root.desktop.qm ? root.desktop.qm : null,
+      });
+    }
+
     /** Sahne değişti: kristal mi, aynı kristal mi? */
     function refresh() {
       const next = o.crystal();
@@ -318,7 +331,7 @@
     }
     if (M3D.BuilderUI) M3D.BuilderUI.onChange(refresh);
     refresh();
-    return { refresh, openPowder, isOn: () => !!cur };
+    return { refresh, openPowder, openHirshfeld, isOn: () => !!cur };
   }
 
   M3D.CrystalCard = { create, hklText };

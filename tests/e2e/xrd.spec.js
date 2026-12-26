@@ -8,6 +8,7 @@ const path = require('path');
 const { launch, waitForTitle, idle } = require('./harness');
 
 const KUVARS = path.join(__dirname, '..', 'fixtures', 'kuvars.cif');
+const URE = path.join(__dirname, '..', 'fixtures', 'ure.cif');
 const num = (s) => parseFloat(String(s).replace('−', '-').replace(',', '.'));
 
 describe('Kristal kartı', () => {
@@ -101,6 +102,62 @@ describe('Kristal kartı', () => {
     assert.equal(t['Biçim'], 'Tetrahedral');
     assert.match(t['Komşu sayısı'], /^4 · 6 /);
     assert.ok(Math.abs(num(t['Ortalama uzunluk']) - 1.61) < 0.01);
+    assert.deepEqual(ctx.errors, []);
+  });
+
+  it('ağ yapıda Hirshfeld yüzeyi hesaplanmaz, nedeni söylenir', async () => {
+    const { win } = ctx;
+    await win.click('#cr-hirshfeld');
+    await win.waitForSelector('.hs-dialog');
+    await win.waitForFunction(() => /moleküler kristal değil/.test(document.querySelector('#hs-note').textContent));
+    await win.click('.hs-dialog .btn.primary');
+    await win.waitForSelector('.hs-dialog', { state: 'detached' });
+  });
+
+  it('Hirshfeld yüzeyi: üre kristalinde alan, parmak izi, temas yüzdeleri, boşluklar ve çift tablosu', async () => {
+    const { win } = ctx;
+    await win.setInputFiles('#file-input', URE);
+    await win.waitForFunction(() => M3D.viewer.atoms.some((a) => a.elem === 'N') && !document.querySelector('#crystal-card').hidden);
+    await win.click('#cr-hirshfeld');
+    await win.waitForSelector('#hs-fingerprint');
+    await win.waitForFunction(() => document.querySelector('#hs-contacts tbody tr'));
+    // Yüzey üç boyutta çizildi
+    assert.ok(await has('hirshfeld'), 'yüzey sahneye eklendi');
+    // Alan ve Hirshfeld hacmi: hücre hacminin yarısı (Z = 2) 72,5 Å³
+    const stat = await win.textContent('#hs-stat');
+    const area = num(stat.match(/Alan ([\d,.]+)/)[1]);
+    const vol = num(stat.match(/Hirshfeld hacmi ([\d,.]+)/)[1]);
+    assert.ok(area > 80 && area < 100, stat);
+    assert.ok(Math.abs(vol - 72.5) < 1, stat);
+    // Temas yüzdeleri: baskın temaslar hidrojen ve oksijen
+    const rows = await win.$$eval('#hs-contacts tbody tr', (rs) => rs.map((r) => [...r.cells].map((c) => c.textContent)));
+    assert.match(rows[0][0], /H···H|O···H|H···O/);
+    const total = rows.reduce((t, r) => t + parseFloat(r[2].replace('%', '').replace(',', '.')), 0);
+    assert.ok(total > 95 && total <= 100.01, `yüzdeler toplamı ${total}`);
+    // Parmak izi çizildi (toplam alan yüzey alanına eşit)
+    const fpTotal = num(await win.$eval('#hs-fingerprint', (c) => c.dataset.total));
+    assert.ok(Math.abs(fpTotal - area) < 0.5, `parmak izi alanı ${fpTotal}`);
+    assert.ok(await win.$eval('#hs-fingerprint', (c) => c.width > 200 && c.height > 200));
+    // Renk ölçütü değişince yüzey yeniden çizilir
+    await win.selectOption('#hs-prop', 'shape');
+    await win.waitForFunction(() => /−1 çukur|concave/.test(document.querySelector('#hs-note').textContent));
+    assert.ok(await has('hirshfeld'));
+    // Boşluklar
+    await win.check('#hs-voids');
+    await win.waitForFunction(() => /boşluk/.test(document.querySelector('#hs-stat').textContent));
+    assert.ok(await has('hirshfeld-void'), 'boşluk yüzeyi çizildi');
+    // Enerji çerçevesi sekmesi: komşu çiftleri listelenir
+    await win.click('.hs-dialog [data-tab="fw"]');
+    await win.waitForSelector('#hs-pairs tbody tr');
+    const pairs = await win.$$eval('#hs-pairs tbody tr', (rs) => rs.map((r) => [...r.cells].map((c) => c.textContent)));
+    assert.ok(pairs.length >= 4, `çift sayısı ${pairs.length}`);
+    assert.ok(num(pairs[0][4]) < 2.6, `en kısa temas ${pairs[0][4]}`);
+    assert.equal(pairs[0][5], '—', 'enerji hesaplanmadan boş');
+    await win.click('#hs-sheet');
+    await win.waitForFunction(() => /Enerji çerçevesi/.test(document.querySelector('#toast').textContent));
+    await win.click('.hs-dialog .btn.primary');
+    await win.waitForSelector('.hs-dialog', { state: 'detached' });
+    assert.equal(await has('hirshfeld'), false, 'pencere kapanınca yüzey kalkar');
     assert.deepEqual(ctx.errors, []);
   });
 });

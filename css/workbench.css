@@ -516,3 +516,19 @@ body.calc-own-window .view-switch [data-view='calc']::after { content: ''; displ
 .xrd-table tbody tr.on { background: rgb(37 99 235 / 0.12); }
 .xrd-dialog .pa-note { margin: 8px 0 0; }
 @media (max-width: 900px) { .xrd-body { grid-template-columns: 1fr; } .xrd-plot { height: 280px; } .xrd-table { height: 200px; } }
+
+/* Hirshfeld yüzeyi penceresi */
+.hs-dialog { position: fixed; top: 150px; right: 14px; left: auto; bottom: auto; z-index: 420; margin: 0; width: min(560px, calc(100vw - 28px)); max-width: none; max-height: calc(100vh - 175px); overflow: auto; box-shadow: var(--shadow-lg, 0 12px 32px rgb(15 23 42 / 0.22)); }
+.hs-dialog h2 small { font: 500 13px var(--font-body); color: var(--muted); margin-left: 6px; }
+.hs-top { display: flex; flex-wrap: wrap; align-items: end; gap: 8px 12px; margin-bottom: 8px; }
+.hs-top .pa-field select { height: 32px; padding: 0 8px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--ink-0); color: var(--text); font: inherit; font-size: 12.5px; }
+.hs-top .check { display: flex; align-items: center; gap: 6px; height: 32px; margin: 0; font-size: 12.5px; }
+.hs-top .btn.on { background: var(--ink-2); border-color: var(--accent); color: var(--text); }
+.hs-body { display: grid; grid-template-columns: 1fr; gap: 10px; align-items: start; }
+.hs-plot { min-width: 0; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--ink-0); padding: 4px; }
+.hs-plot canvas { display: block; max-width: 100%; height: auto; }
+.hs-table { max-height: 240px; overflow: auto; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--ink-0); }
+.hs-table.wide { grid-column: 1 / -1; }
+.hs-table thead th { position: sticky; top: 0; background: var(--ink-0); }
+.hs-dialog .pa-note { margin: 6px 0 0; }
+@media (max-width: 900px) { .hs-body { grid-template-columns: 1fr; } .hs-table { max-height: 240px; } }

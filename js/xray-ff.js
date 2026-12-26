@@ -117,6 +117,11 @@
     for (let i = 0; i < 5; i++) f += v[i] * Math.exp(-v[6 + i] * s2);
     return f;
   }
-  M3D.XrayFF = { f0, has: (el) => !!TABLE[el], elements: Object.keys(TABLE) };
+  /** Ham katsayılar [a₁…a₅, c, b₁…b₅]; yoğunluk hesabı için (ters Fourier dönüşümü yine Gauss toplamıdır). */
+  function coef(el) {
+    const v = TABLE[el];
+    return v ? v.slice() : null;
+  }
+  M3D.XrayFF = { f0, coef, has: (el) => !!TABLE[el], elements: Object.keys(TABLE) };
   if (typeof module !== 'undefined' && module.exports) module.exports = M3D.XrayFF;
 })(typeof window !== 'undefined' ? window : globalThis);
