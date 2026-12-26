@@ -1,3 +1,16 @@
+## MolView 0.47.0
+
+**Kütüphane 27 milyon moleküle çıktı**
+- Uygulamayla birlikte **27.000.000 molekül** hazır geliyor: sonradan indirme, hazırlık ya da bekleme yok. Kurulumdan sonra arama kutusu, kütüphane ağacı ve yapı araması tüm bu moleküllerde çalışır.
+- Moleküller eskisi gibi ilgili kategorilere dağıtıldı: ilaçlar tedavi sınıflarına, doğal ürünler alkaloit/flavonoit/glikozit/terpenoit gibi bölümlere, biyokimya peptit/nükleotit/şeker/lipit/steroit, gıda aroma ve katkı, tarım pestisit ve kirletici, karbonsuz bileşikler anorganik kimyaya; azotlu halkalı bileşikler artık yirmi ayrı alt sınıfta (piridinler, pirimidinler, indoller, kinolinler, triazoller…).
+- Patlayıcılar, kimyasal silahlar ve benzerleri kütüphane dışında bırakılmaya devam ediyor.
+
+**Hız ve bellek**
+- Kütüphane artık belleğe yüklenmiyor: adlar, numaralar ve yapılar diskten, yalnız gereken kadarı okunuyor. Açılışta kütüphane hazır olması bir saniyeden kısa sürüyor ve 27 milyon molekül için ~175 MB bellek yetiyor (eski sürümde 3 milyon molekül için daha fazlası gerekiyordu).
+- Ada göre arama 27 milyon molekülde tipik olarak 20–400 ms sürüyor; tam ad araması 20 ms.
+- **Yapı araması (alt yapı ve benzerlik) için hazırlık beklemesi kalktı.** Arama hemen başlıyor, sonuçlar bulundukça listeleniyor, istenirse "Aramayı durdur" ile kesiliyor. Tarama bilgisayardaki çekirdeklere dağıtılıyor; eşleşmeler kimya motoruyla kesin olarak doğrulanıyor, benzerlik puanı yeniden hesaplanıyor.
+- Uzun sayı önekli adların Türkçeleştirilmesinde çok ender görülen takılma giderildi.
+
 ## MolView 0.46.2
 
 - Windows'ta yeni nesil AMD işlemcili bilgisayarlarda (Ryzen 7000 ve sonrası) büyük moleküllerin hesapları yarıda kesilebiliyordu; giderildi. Hesap motoru güncellemeden sonraki ilk açılışta uygulamayla gelen paketten kendiliğinden yenilenir: ek indirme yoktur, birkaç dakika sürer. Kayıtlı hesaplarınıza dokunulmaz.

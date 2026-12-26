@@ -59,15 +59,18 @@
 
     // Süzgeç: aynı anda tek arama; beklerken yazılanlardan yalnız sonuncusu çalışır
     let busy = false;
+    let seq = 0;
     let waiting = null;
     async function latest(q, limit) {
+      const my = ++seq;
       if (busy) {
         if (waiting) waiting(false);
         if (!(await new Promise((r) => { waiting = r; }))) return null;
       }
       busy = true;
       try {
-        return results(await call('search', { q, limit, count: true, contains: true }));
+        const out = results(await call('search', { q, limit, count: true, contains: true }));
+        return my === seq ? out : null; // arama sürerken yenisi yazıldıysa sonucu atla
       } finally {
         busy = false;
         const w = waiting;
