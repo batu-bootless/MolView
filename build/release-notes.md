@@ -1,3 +1,27 @@
+## MolView 0.49.0
+
+**Yoğunluk topolojisi (QTAIM): bağlar nerede, ne kadar güçlü**
+- Hesap kurulumunda "Yoğunluk topolojisi (QTAIM)" özelliği eklendi. Dalga işlevi veren yöntemlerde (HF, DFT) elektron yoğunluğunun kritik noktaları aranır: çekirdek, bağ, halka ve kafes noktaları.
+- Her bağ noktasında yoğunluk ρ, Laplasyen ∇²ρ, eliptiklik ε ile kinetik (G), potansiyel (V) ve toplam (H) enerji yoğunlukları verilir. Bu değerler bağın ne kadar güçlü ve ne türden olduğunu (paylaşımlı mı, kapalı kabuklu mu) sayıyla söyler; hidrojen bağları da bağ noktasıyla görünür.
+- Bağ yolları, kritik noktadan çekirdeklere inen en dik yoğunluk yolu olarak hesaplanır ve üç boyutlu görünüme çizilir: noktalar türlerine göre renkli küre, yollar ince çizgi. İsteğe bağlı ρ etiketleri açılabilir.
+- Tablo sıralanabilir, CSV olarak kaydedilebilir. Topolojinin eksiksizliği Poincaré–Hopf toplamıyla denetlenir ve sonuç ekranda yazar.
+- Doğruluk: suda O–H bağ noktasında ρ = 0,356 a.u., ∇²ρ = −1,94 (literatürle uyumlu); benzende 12 bağ, 12 halka dışı nokta ve 1 halka noktası bulunur, halka noktasında ∇²ρ pozitiftir; C–C bağının eliptikliği C–H'ye göre belirgin yüksektir; su ikilisinde hidrojen bağı kapalı kabuk imzası verir.
+
+**SAR çözümlemesi ve kütüphane haritası**
+- Tablo şeridine "SAR…" düğmesi eklendi: bir molekül listesini yapı-etkinlik ilişkisi açısından çözümler.
+- **Eşleşmiş çiftler**: halka dışı tek bağlar kesilerek ortak çekirdek ve değişen grup bulunur; aynı çekirdeği paylaşan moleküller eşleştirilir ve seçtiğiniz etkinlik sütunundaki fark yazılır. Satıra tıklayınca molekül açılır.
+- **Dönüşümler**: aynı grup değişimini yapan çiftlerin ortalaması, sapması ve aralığı; hangi değişimin seriyi nasıl etkilediği tek tabloda görünür.
+- **Uçurumlar**: yapı neredeyse aynıyken değeri eşiğin üstünde değişen çiftler, büyükten küçüğe.
+- **Harita**: tablodaki sayısal sütunlardan iki boyutlu harita (temel bileşenler), kümeleme ve siluet ölçütü. Harita üstünde dikdörtgen çizerek seçtiğiniz moleküller tabloyu süzer; "Seçimi kaldır" geri alır. PNG, CSV ve tabloya kaydetme var.
+- Parçalama kimya iş parçacığında yapıldığından arayüz donmaz; en çok 2000 satır çözümlenir.
+
+**Betik konsolu ve eklentiler**
+- Şeritte (Çıktı › Betik) ve Pencere menüsünde (Ctrl+Shift+B) betik konsolu: birkaç satır yazarak molekül açabilir, özellik toplayabilir, tabloya yazabilir, hesap kurup başlatabilir ve konsolda grafik çizebilirsiniz. Örnek betikler hazır gelir, komut listesi pencereden okunur.
+- Betikler kaydedilir ve yeniden açılır; kayıtlar kullanıcı klasöründeki güvenli yazma yoluyla saklanır.
+- **İşlemleri kaydet**: uygulamada yaptıklarınız betik satırlarına çevrilir. Betikten yinelenemeyen işlemler satır değil, açıklama olarak yazılır — makro olmayan bir şeyi yapıyormuş gibi görünmez.
+- **Eklentiler**: kullanıcı klasöründeki "eklentiler" dizinine bir manifest.json ve bir betik koyan herkes kendi aracını ekleyebilir. Eklentiler listelenir, ilk çalıştırmada onay sorulur ve onay betiğin özetine bağlanır: betik değişirse yeniden sorulur.
+- Güvenlik: betikler ayrı bir iş parçacığında koşar; dosya, ağ ve uygulama belleğine erişemez, yalnız tanımlı komut listesini çağırabilir. Her çağrı arayüzde yeniden denetlenir, komut sayısı ve süre sınırlıdır, "Durdur" betiği anında sonlandırır.
+
 ## MolView 0.48.0
 
 **Hirshfeld yüzeyi: kristalde moleküller arası temaslar**
