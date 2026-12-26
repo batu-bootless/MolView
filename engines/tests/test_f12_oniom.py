@@ -128,6 +128,50 @@ class Layers(unittest.TestCase):
         self.assertGreater(np.abs(apt).max(), 0.1)
         self.assertLess(np.abs(apt - dip).max(), 0.03 * np.abs(apt).max())
         self.assertLess(np.abs(h.reshape(12, 3, 12, 3).sum(2)).max(), 1e-3)          # öteleme değişmezliği
+
+    def test_hessian_terms_are_summed_with_signs_and_mapping(self):
+        """Katmanların Hessian ve APT'leri çıkarmalı formülle, parça eşlemesiyle toplanır (kesin eşitlik).
+
+        Yukarıdaki sayısal karşılaştırma yöntemin kendi hatasıyla sınırlı; burada katmanların döndürdüğü
+        matrisler kaydedilip birleştirme makinenin aritmetiğinden bağımsız olarak denetlenir.
+        """
+        from molview_qm.props import hessian
+        e = engine(layered(HF, {'method': 'gfn2'}))
+        x = np.array(e.mol.coords)
+        e.energy_gradient(x)
+        seen, real = [], hessian.numeric
+        engines = [t[1] for t in e.terms] + [e.high]
+
+        def spy(eng, fn):
+            def go(*a, **k):
+                r = fn(*a, **k)
+                seen.append((eng, r))
+                return r
+            return go
+        olds = {}
+        for eng in engines:
+            if getattr(eng, 'hessian', None):
+                olds[eng] = eng.hessian
+                eng.hessian = spy(eng, eng.hessian)
+        hessian.numeric = lambda eng, *a, **k: seen.append((eng, real(eng, *a, **k))) or seen[-1][1]
+        try:
+            h, apt = e.hessian()
+        finally:
+            hessian.numeric = real
+            for eng, fn in olds.items():
+                eng.hessian = fn
+
+        got = dict((id(eng), r) for eng, r in seen)
+        self.assertEqual(len(got), len(engines))                       # her katman bir kez soruldu
+        he = np.zeros_like(h)
+        ae = np.zeros_like(apt)
+        for sign, eng, part in [(s, g, p) for s, g, p, _ in e.terms] + [(1, e.high, e.model)]:
+            a, d = got[id(eng)]
+            he += sign * (part.hessian(a) if part else a)
+            ae += sign * (np.tensordot(part.t.T, d, 1) if part else d)
+        np.testing.assert_allclose(h, he, atol=1e-12)
+        np.testing.assert_allclose(apt, ae, atol=1e-12)
+        self.assertEqual(sorted(s for s, _, _, _ in e.terms), [-1, 1])  # düşük düzey: gerçek sistem eksi model
         self.assertIsNone(engine(layered(HF, {'method': 'gfn2'}, embed='charge')).hessian())
 
     def test_pool_memory_counts_the_layer_only(self):
