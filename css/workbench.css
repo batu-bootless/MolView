@@ -553,3 +553,27 @@ body.calc-own-window .view-switch [data-view='calc']::after { content: ''; displ
 .sar-table .linkish:hover { text-decoration: underline; }
 .sar-dialog .pa-note { margin: 6px 0 0; }
 @media (max-width: 900px) { .sar-dialog { width: calc(100vw - 28px); } .sar-table { max-height: 240px; } }
+
+/* Betik konsolu (js/script-card.js) ve onay penceresi (js/ask.js) */
+.sc-dialog { position: fixed; top: 90px; right: 14px; left: auto; bottom: auto; z-index: 420; margin: 0; width: min(640px, calc(100vw - 28px)); max-width: none; max-height: calc(100vh - 120px); overflow: auto; box-shadow: var(--shadow-lg, 0 12px 32px rgb(15 23 42 / 0.22)); }
+.sc-top { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-bottom: 8px; }
+.sc-top .btn.on { background: var(--ink-2); border-color: var(--accent); color: var(--text); }
+.sc-top select, .sc-name { height: 30px; padding: 0 8px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--ink-0); color: var(--text); font: inherit; font-size: 12.5px; }
+.sc-name { width: 140px; }
+#sc-code { width: 100%; box-sizing: border-box; min-height: 150px; resize: vertical; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--ink-0); color: var(--text); font: 12.5px/1.5 ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; tab-size: 2; }
+.sc-help { margin: 8px 0; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--ink-1); max-height: 220px; overflow: auto; }
+.sc-help ul { margin: 6px 0 0; padding-left: 18px; }
+.sc-help li { font: 12px/1.6 ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; color: var(--muted); }
+.sc-out { margin-top: 6px; max-height: 220px; overflow: auto; padding: 6px 8px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--ink-0); font: 12.5px/1.55 ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; white-space: pre-wrap; word-break: break-word; }
+.sc-out:empty { display: none; }
+.sc-line.warn { color: #b45309; }
+.sc-line.error { color: #be123c; }
+.sc-line.val { color: var(--accent); }
+#sc-plot { display: block; margin: 8px 0 0; max-width: 100%; height: auto; border: 1px solid var(--line); border-radius: var(--radius-sm); }
+.sc-h3 { margin: 14px 0 6px; font: 600 13px var(--font-body); }
+.sc-plugins { display: grid; gap: 6px; }
+.sc-plug { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 8px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--ink-0); }
+.sc-plug .pa-note { margin: 2px 0 0; }
+.sc-plug .pa-note.warn { color: #b45309; }
+.ask-dialog { width: min(420px, calc(100vw - 28px)); }
+.ask-dialog .ask-text { margin: 4px 0 12px; line-height: 1.5; }

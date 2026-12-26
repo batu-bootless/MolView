@@ -48,6 +48,7 @@
     newman: '<circle cx="12" cy="12" r="5.500"/><path d="M12 12V3.500M12 12l-7 4M12 12l7 4M9.300 7.200 7 3.500M17.500 12h4M9.300 16.800 7 20.500"/>',
     multi: '<rect x="3.500" y="5" width="8" height="14" rx="1.500"/><rect x="12.500" y="5" width="8" height="14" rx="1.500"/>',
     profile: '<path d="M4 4v16h16"/><path d="M6.500 15h2.500l2.500-8H14l2 5h3.500"/>',
+    script: '<path d="M8 4.5H6.5A1.5 1.5 0 0 0 5 6v12a1.5 1.5 0 0 0 1.5 1.5H8"/><path d="M16 4.5h1.5A1.5 1.5 0 0 1 19 6v12a1.5 1.5 0 0 1-1.5 1.5H16"/><path d="m10.5 9.5-2 2.5 2 2.5M13.5 9.5l2 2.5-2 2.5"/>',
     totable: '<rect x="3.500" y="5" width="12" height="13" rx="1.500"/><path d="M3.500 9.500h12M3.500 13.700h12M9.500 5v13M20 9v7m0 0-2.300-2.300M20 16l2.300-2.300" transform="translate(-1 0)"/>',
     image: '<rect x="3.500" y="5" width="17" height="14" rx="2"/><path d="m4.500 17 5-5 3.500 3.500 2.500-2.500 4 4"/><circle cx="15.500" cy="9.500" r="1.400"/>',
     movie: '<rect x="3.500" y="6" width="12" height="12" rx="2"/><path d="m15.500 10.500 5-3v9l-5-3z"/>',
@@ -227,7 +228,8 @@
         button('totable', { title: 'Molekülün hesaplanan değerlerini tabloya kaydet', run: act('info-to-table') })),
       g('Çıktı',
         button('image', { title: 'Görüntü olarak kaydet', run: act('save-image') }),
-        button('movie', { title: 'Döndürme ya da görünüm turu videosu', run: act('movie') })),
+        button('movie', { title: 'Döndürme ya da görünüm turu videosu', run: act('movie') }),
+        button('script', { title: 'Betik konsolu: küçük betiklerle uygulamayı sür, eklentileri çalıştır', run: act('script-console') })),
       h('div', { class: 'ts-group ts-more', hidden: true }, button('more', { title: 'Sığmayan araçlar', menu: true, run: () => openPop('more') })),
     );
     if (root.ResizeObserver) new root.ResizeObserver(fold).observe(strip);

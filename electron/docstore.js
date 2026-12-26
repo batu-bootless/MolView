@@ -1,5 +1,6 @@
 /*
- * Belge deposu: açık molekül sekmeleri (userData/sekmeler) ve tablo sayfaları (userData/tablolar).
+ * Belge deposu: açık molekül sekmeleri (userData/sekmeler), tablo sayfaları (userData/tablolar) ve
+ * kayıtlı betikler (userData/betikler).
  * Her belge kendi dosyasındadır; sıra ve etkin belge dizin.json'dadır. Yazım önce geçici dosyaya, sonra yerine
  * koyma ile yapılır ve her dosyanın .yedek'i tutulur (electron/data-safety.js). Okunamayan dosya silinmez,
  * .bozuk adıyla kenara ayrılır.
@@ -99,7 +100,7 @@ function createDocStore(dir, { log = null, fsx = fs } = {}) {
 
 /** Kanallar: docs:index | docs:set-index | docs:read | docs:write | docs:remove (kind: 'tabs' | 'tables'); docs:flush eşzamanlıdır. */
 function register({ ipcMain, app, log, allowed }) {
-  const DIRS = { tabs: 'sekmeler', tables: 'tablolar' };
+  const DIRS = { tabs: 'sekmeler', tables: 'tablolar', scripts: 'betikler' };
   const stores = {};
   const of = (kind) => {
     if (!Object.hasOwn(DIRS, kind)) throw new Error('Bilinmeyen depo.');

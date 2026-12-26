@@ -67,6 +67,11 @@ contextBridge.exposeInMainWorld('desktop', {
   }),
   // Genişletilmiş kütüphane (electron/xl-db.js): işlem adı + bilgi → sonuç
   xl: (op, args) => ipcRenderer.invoke('xl:call', op, args),
+  plugins: {
+    list: () => ipcRenderer.invoke('plugins:list'),
+    read: (id) => ipcRenderer.invoke('plugins:read', id),
+    openDir: () => ipcRenderer.invoke('plugins:open-dir'),
+  },
   setDirty: (value) => ipcRenderer.invoke('app:set-dirty', !!value),
   getSettings: () => ipcRenderer.invoke('settings:get'),
   setSettings: (patch) => ipcRenderer.invoke('settings:set', patch),

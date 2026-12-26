@@ -137,7 +137,10 @@
   /* ---------- Yazma / okuma ---------- */
   const api = desktop && desktop.activity ? desktop.activity : null;
   const PROJECT_BOUND = new Set(['report', 'protocol', 'molecule', 'safety', 'export', 'analysis', 'mol']);
+  // Makro kaydı (js/macro.js): her olay, kayda yazılmadan önce izleyicilere de verilir
+  const watchers = new Set();
   function log(ev) {
+    if (ev) for (const w of [...watchers]) { try { w(ev); } catch { /* izleyici hatası kaydı engellemez */ } }
     if (!api || !ev) return Promise.resolve(false);
     const e = { ...ev, ref: { ...(ev.ref || {}) } };
     const st = M3D.project && M3D.project.state;
@@ -152,6 +155,7 @@
     counts: (year) => (api ? api.counts(year) : Promise.resolve({ year, days: {}, byType: {}, total: 0 })),
     years: () => (api ? api.years() : Promise.resolve([new Date().getFullYear()])),
     onChange: (cb) => (api && api.onChange ? api.onChange(cb) : () => {}),
+    onLog: (cb) => { watchers.add(cb); return () => watchers.delete(cb); },
     describe,
     detailText,
     buildYear,

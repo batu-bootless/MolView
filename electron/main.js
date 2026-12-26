@@ -32,6 +32,7 @@ const { ActivityLog, projectSaveEvent } = require('./activity');
 const safety = require('./data-safety');
 const { createPanes } = require('./panes');
 const docstore = require('./docstore');
+const plugins = require('./plugins');
 const { createXlHost } = require('./xl-host');
 
 const APP_ROOT = path.join(__dirname, '..');
@@ -267,6 +268,7 @@ function menuTemplate() {
       submenu: [
         { label: L('Hesap penceresi'), click: menuAction('view-calc') },
         { label: L('Rapor penceresi'), click: menuAction('view-report') },
+        { label: L('Betik konsolu…'), accelerator: 'CmdOrCtrl+Shift+B', click: menuAction('script-console') },
         { type: 'separator' },
         { label: L('Hesabı ana pencereye yerleştir / ayır'), click: menuAction('calc-dock') },
         { label: L('Raporu ana pencereye yerleştir / ayır'), click: menuAction('report-dock') },
@@ -340,6 +342,7 @@ const SETTINGS_DEFAULTS = {
   compEmail: '',
   compEmergency: '114',
   compLogo: '', // data URL (şirket logosu)
+  pluginTrust: '', // güven verilen eklentiler: JSON { eklenti: betiğin SHA-256 özeti }
   workspaceDir: '', // boş: userData/workspace (çalışma alanı proje kütüphanesi)
   workspaceOnStart: true, // açılışta çalışma alanı boş değilse yöneticiyi göster
   docPattern: 'MV-{YYYY}-{NNNN}', // belge numarası deseni ({YYYY} yıl, {YY} kısa yıl, {NNNN} sıra)
@@ -387,6 +390,7 @@ async function saveSettings(patch) {
   next.qmThreads = Math.max(0, Math.min(256, Math.floor(next.qmThreads) || 0));
   next.qmMemMB = Math.max(0, Math.min(4 * 1024 * 1024, Math.floor(next.qmMemMB) || 0));
   next.qmJobs = Math.max(1, Math.min(4, Math.floor(next.qmJobs) || 1));
+  next.pluginTrust = String(next.pluginTrust || '').slice(0, 20000);
   next.qmExtPath = String(next.qmExtPath || '').slice(0, 1000);
   next.qmExtArgs = String(next.qmExtArgs || '').replace(/[\r\n]+/g, ' ').slice(0, 500) || '{input}';
   next.qmMlModel = String(next.qmMlModel || '').slice(0, 1000);
@@ -456,6 +460,8 @@ function writeStoreBackup(snap) {
 }
 // Açık molekül sekmeleri ve tablo sayfaları: userData/sekmeler, userData/tablolar (electron/docstore.js)
 docstore.register({ ipcMain, app, log, allowed: (e) => !!win && !win.isDestroyed() && e.sender === win.webContents });
+// Eklentiler: userData/eklentiler (yalnız okunur; betiği arayüzdeki betik iş parçacığı çalıştırır)
+plugins.register({ ipcMain, app, log, shell, allowed: (e) => !!win && !win.isDestroyed() && e.sender === win.webContents });
 ipcMain.on('store:backup-write', (e, snap) => {
   if (!win || win.isDestroyed() || e.sender !== win.webContents) return;
   writeStoreBackup(snap);
@@ -1258,6 +1264,9 @@ if (process.argv.includes('--mol-denetle')) {
       // Çapraz köken yalıtımı (SharedArrayBuffer → kenetlenme motorunun çok iş parçacıklı WebAssembly'si).
       // Uygulamanın dış istekleri (bileşik/protein veritabanları) CORS olduğundan require-corp ile çalışır.
       const headers = new Headers(resp.headers);
+      // Betik iş parçacığı kullanıcı betiğini derler: kod üretimine yalnız bu dosyada izin verilir,
+      // buna karşılık ağ ve başka kaynak yükleme kapatılır. Arayüzün kendi ilkesi (index.html) sıkı kalır.
+      if (rel === 'js/script-worker.js') headers.set('Content-Security-Policy', "default-src 'none'; script-src 'self' 'unsafe-eval'; connect-src 'none'");
       headers.set('Cross-Origin-Opener-Policy', 'same-origin');
       headers.set('Cross-Origin-Embedder-Policy', 'require-corp');
       headers.set('Cross-Origin-Resource-Policy', 'same-origin');

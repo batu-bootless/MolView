@@ -6342,6 +6342,20 @@
   syncControls();
 
   /* ---------- Masaüstü menüsü ve dosya ilişkilendirme ---------- */
+  /** Betik konsolu (js/script-card.js): betikler ayrı iş parçacığında, sınırlı bir api ile koşar. */
+  function openScriptConsole() {
+    if (!M3D.ScriptCard || !M3D.ScriptHost) { toast('Betik konsolu bu ortamda yok.', 'error'); return null; }
+    return M3D.ScriptCard.open({
+      tools: () => M3D.assistTools,
+      table: tableCtl,
+      sheet: (g) => saveSheetOf(g),
+      confirm: (t) => (M3D.Ask ? M3D.Ask.confirm(t) : Promise.resolve(false)),
+      toast,
+      storage: desktop && desktop.docs ? desktop.docs('scripts') : null,
+      plugins: M3D.Plugins && M3D.Plugins.available() ? M3D.Plugins : null,
+    });
+  }
+
   const actions = {
     open: openFileDialog,
     'focus-search': () => {
@@ -6354,6 +6368,7 @@
     'zoom-selection': () => viewMenus.zoomToSelection(),
     'save-view': async () => { const r = await viewMenus.saveView(); if (r) toast(`Görünüm saklandı: ${r.name}`); },
     'info-to-table': () => { if (current) saveInfoToTable(); else toast('Önce bir molekül açın.', 'error'); },
+    'script-console': () => openScriptConsole(),
     'export-structure': exportStructure,
     reset: () => viewer.reset(),
     spin: () => update({ spin: !viewer.state.spin }),
