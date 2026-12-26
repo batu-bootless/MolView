@@ -18,12 +18,13 @@ test('looksLikeSmiles', () => {
   for (const s of ['ethanol', 'kafein', 'vitamin b12', 'protein kinaz']) assert.ok(!S.looksLikeSmiles(s), s);
 });
 
-test('Türkçe sözlük: kütüphane adları ve eş anlamlılar', () => {
-  assert.equal(S.lookupDict('kafein').query, 'caffeine');
-  assert.equal(S.lookupDict('KAFEİN').query, 'caffeine');
-  assert.equal(S.lookupDict('hemoglobin').query, 'pdb:4HHB');
-  assert.equal(S.lookupDict('c vitamini').query, 'ascorbic acid');
-  assert.equal(S.lookupDict('yok-böyle-bir-molekül'), null);
+test('Türkçe sözlük: kütüphane adları ve eş anlamlılar', async () => {
+  // Sözlük genişletilmiş kütüphaneyi de kapsar; o diskten okunduğu için arama eşzamansızdır
+  assert.equal((await S.lookupDict('kafein')).query, 'caffeine');
+  assert.equal((await S.lookupDict('KAFEİN')).query, 'caffeine');
+  assert.equal((await S.lookupDict('hemoglobin')).query, 'pdb:4HHB');
+  assert.equal((await S.lookupDict('c vitamini')).query, 'ascorbic acid');
+  assert.equal(await S.lookupDict('yok-böyle-bir-molekül'), null);
 });
 
 test('fromText: uzantıdan biçim', () => {

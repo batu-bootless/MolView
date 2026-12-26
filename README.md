@@ -95,8 +95,8 @@ npm run build:pack
 | `npm run vendor` | 3Dmol.js, RDKit.js, OpenChemLib ve yazı tiplerini `vendor/` ve `assets/fonts/` içine kopyalar (`npm install` sonrası kendiliğinden) |
 | `npm run build:editor` | Çizim tahtasını (Ketcher) derler ve lisans listesini üretir |
 | `npm run fetch:bulk` | Büyük ölçekli genişletme: PubChem bilgi başlıkları (gıda katkı sınıfları, tarım kimyasalları, pestisitler…), Wikidata (HMDB, DrugBank, ATC, doğal ürünler) ve RCSB aramasından her kategoriyi hedef sayıya tamamlar; PubChem literatür sayısına göre sıralar → `tools/library_src/07-toplu.txt` |
-| `npm run fetch:xl` | Genişletilmiş kütüphane adaylarını toplar: PubChem CID-MeSH ve CID-PMID (PubMed) dosyaları, en çok çalışılan 1,25 milyon bileşiğin özellikleri → `tools/.cache/xl/candidates.ndjson` |
-| `npm run build:xl` | Adayları süzer (tek bileşen, karbonlu, patlayıcı/kimyasal silah dışlama…), MeSH farmakolojik etkisi ve RDKit alt yapı kurallarıyla kütüphane bölümlerine dağıtır, Türkçe adlandırır (işlemci çekirdeği kadar iş parçacığı) → `data/pack/xl.pak` (dizin), `xl-n*.pak` (adlar), `xl-s*.pak` (SMILES) |
+| `npm run fetch:xl` | Genişletilmiş kütüphanenin ham verisini indirir (toplu bileşik dosyaları, md5 doğrulamalı) → `tools/.cache/xl/raw` |
+| `npm run build:xl` | Adayları süzer (tek bileşen, karbonlu, patlayıcı/kimyasal silah dışlama…), farmakolojik etki ve alt yapı kurallarıyla kütüphane bölümlerine dağıtır, hedef sayıya göre seçer ve paketler → `data/pack/xl.pak`, `xl-voc.pak`, `xl-t*.bin` (adlar), `xl-p*.bin` (dizin), `xl-c*.bin` (numaralar), `xl-s*.bin` (SMILES) |
 | `npm run fetch:wikidata` | Wikidata'dan ATC ilaçları, E kodları ve kimyasal sınıfları çekip `tools/library_src/06-wikidata.txt` dosyasını üretir |
 | `npm run build:library` | `tools/library_src/*.txt` listelerinden `js/data/library-ext.js` dosyasını üretir (PubChem'de doğrular, tekrarları ayıklar, Türkçe adları belirler) |
 | `npm run build:pack` | Kütüphanedeki tüm yapıları indirip çevrimdışı paketi (`data/pack`) yeniden üretir; daha önce indirilenler önbellekten okunur |

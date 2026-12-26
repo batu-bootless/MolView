@@ -13,8 +13,8 @@
  *   ChemEngine.matchAtoms(molblock, query)     → { matches, atoms: [atom sırası] }
  *   ChemEngine.identify(smiles|molblock)       → kütüphane anahtarı ya da null
  *   ChemEngine.mcsMap(molblockA, molblockB)    → { atoms, a: [sıra], b: [[sıra], …] } (çakıştırma)
- *   ChemEngine.xlFind(smiles|molblock)         → { cid, smiles } genişletilmiş kütüphanede ya da null
- *   ChemEngine.xlSmiles(cid, satır)            → genişletilmiş kütüphanedeki molekülün SMILES'ı
+ *   ChemEngine.verifySub(sorgu, [SMILES])      → kesin eşleşenlerin sıraları (genişletilmiş kütüphane adayları)
+ *   ChemEngine.scoreSim(smiles, [SMILES])      → aday başına Tanimoto benzerliği
  *
  * İş parçacığı ilk çağrıda oluşur. Yanıt vermezse (ör. çok büyük bir molekül) sonlandırılıp
  * yeniden başlatılır.
@@ -23,7 +23,7 @@
   'use strict';
   const M3D = (root.M3D = root.M3D || {});
 
-  const TIMEOUT = { to3D: 60000, conformers: 60000, minimize3D: 60000, stereoLabels: 30000, substructure: 90000, similar: 90000, propSearch: 120000, identify: 120000, xlFind: 120000, xlSmiles: 60000, profileBatch: 120000, warm: 90000, ligandPdbqt: 60000, receptorPdbqt: 60000 };
+  const TIMEOUT = { to3D: 60000, conformers: 60000, minimize3D: 60000, stereoLabels: 30000, substructure: 90000, similar: 90000, propSearch: 120000, identify: 120000, verifySub: 120000, scoreSim: 120000, profileBatch: 120000, warm: 90000, ligandPdbqt: 60000, receptorPdbqt: 60000 };
   let worker = null;
   let seq = 0;
   const pending = new Map();
@@ -95,10 +95,8 @@
     matchAtoms: (molblock, query) => call('matchAtoms', { molblock, query }),
     identify: (input) => call('identify', { input }),
     canonical: (input) => call('canonical', { input }),
-    xlStart: () => call('xlStart', {}),
-    xlStatus: () => call('xlStatus', {}),
-    xlFind: (input) => call('xlFind', { input }),
-    xlSmiles: (cid, row) => call('xlSmiles', { cid, row }),
+    verifySub: (query, list) => call('verifySub', { query, list }),
+    scoreSim: (input, list) => call('scoreSim', { input, list }),
     profileBatch: (items) => call('profileBatch', { items }),
     mcsMap: (a, b) => call('mcsMap', { a, b }),
     ligandPdbqt: (input, title) => call('ligandPdbqt', { input, title }),

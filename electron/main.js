@@ -32,6 +32,7 @@ const { ActivityLog, projectSaveEvent } = require('./activity');
 const safety = require('./data-safety');
 const { createPanes } = require('./panes');
 const docstore = require('./docstore');
+const { createXlHost } = require('./xl-host');
 
 const APP_ROOT = path.join(__dirname, '..');
 const SCHEME = 'molview';
@@ -56,6 +57,10 @@ app.commandLine.appendSwitch('enable-unsafe-swiftshader');
 protocol.registerSchemesAsPrivileged([
   { scheme: SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } },
 ]);
+
+// Genişletilmiş kütüphane: ada göre arama ayrı iş parçacığında, dosyalar diskten okunur
+const xlHost = createXlHost({ root: APP_ROOT, log });
+ipcMain.handle('xl:call', (_e, op, args) => xlHost.call(String(op), args));
 
 let win = null;
 // Ayrı pencerede açılan ekranlar (Hesap, Rapor)
@@ -328,7 +333,7 @@ const SETTINGS_DEFAULTS = {
   restoreTabs: true, // açılışta önceki sekmeler geri gelir
   online: true,
   checkUpdates: true,
-  xl: true, // genişletilmiş kütüphane (~1 milyon molekül)
+  xl: true, // genişletilmiş kütüphane (27 milyon molekül)
   compName: '',
   compAddr: '',
   compPhone: '',
@@ -1241,7 +1246,9 @@ if (process.argv.includes('--mol-denetle')) {
       if (full !== APP_ROOT && !full.startsWith(APP_ROOT + path.sep)) {
         return new Response('Erişim engellendi', { status: 403 });
       }
-      const resp = await net.fetch(pathToFileURL(full).toString());
+      // Genişletilmiş kütüphane dosyaları arşiv dışında durur (app.asar.unpacked)
+      const file = /[\\/]data[\\/]pack[\\/]xl[-.]/.test(full) ? xlHost.real(full) : full;
+      const resp = await net.fetch(pathToFileURL(file).toString());
       // Çapraz köken yalıtımı (SharedArrayBuffer → kenetlenme motorunun çok iş parçacıklı WebAssembly'si).
       // Uygulamanın dış istekleri (bileşik/protein veritabanları) CORS olduğundan require-corp ile çalışır.
       const headers = new Headers(resp.headers);

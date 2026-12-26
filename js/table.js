@@ -556,8 +556,8 @@
         if (SF) {
           for (const r of s.rows) {
             let cid = r.cid;
-            if (!cid && r.smiles && E.xlFind) {
-              const x = await E.xlFind(r.smiles).catch(() => null);
+            if (!cid && r.smiles) {
+              const x = await M3D.Sources.xlLookup(r.smiles).catch(() => null);
               cid = x && x.cid;
             }
             if (cid) {

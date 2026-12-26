@@ -1,0 +1,664 @@
+{
+ "blockName": "\\b(sarin|soman|tabun|cyclosarin|VX|VR|novichok|A-23[024]|mustard|lewisite|ricin|abrin|chloropicrin|phosgene|BZ|quinuclidinyl benzilate|diphosgene|adamsite|cyanogen chloride|nerve agent)\\b",
+ "explosiveName": "\\b(trinitro|tetranitro|pentanitro|hexanitro|octanitro|azide|picrate|picric|fulminate|nitroglycerin|RDX|HMX|PETN|TATP|HMTD|TATB|tetryl|hexogen|octogen|cyclonite|CL-20|nitrocellulose|explosive)\\b",
+ "blockSmarts": [
+  [
+   "P(=O)F",
+   "P-F"
+  ],
+  [
+   "P(=O)C#N",
+   "P-CN"
+  ],
+  [
+   "P(=O)SCCN",
+   "VX"
+  ],
+  [
+   "ClCCSCCCl",
+   "hardal"
+  ],
+  [
+   "ClCCN(CCCl)C",
+   "azot hardalı"
+  ],
+  [
+   "Cl[As]",
+   "arsenik klorür"
+  ]
+ ],
+ "pharm": [
+  [
+   "Insecticid|Acaricid|Pediculicid|Insect Repellent|Molluscacid|Rodenticid|Nematicid",
+   "a-ins"
+  ],
+  [
+   "Herbicid|Plant Growth Regulator|Defoliant",
+   "a-herb"
+  ],
+  [
+   "Fungicides, Industrial|^Pesticides|Pesticide",
+   "a-fung"
+  ],
+  [
+   "Environmental Pollutant|Water Pollutant|Air Pollutant|Soil Pollutant",
+   "a-poll"
+  ],
+  [
+   "Food Additive|Sweetening|Flavoring|Food Preservative|Food Coloring|Emulsifying",
+   "f-add"
+  ],
+  [
+   "Anti-Bacterial|Antitubercular|Antibiotics, Antitubercular|beta-Lactamase|Anti-Infective Agents, Urinary",
+   "d-abx"
+  ],
+  [
+   "Antifungal",
+   "d-fung"
+  ],
+  [
+   "Antiviral|Anti-HIV|Anti-Retroviral|Reverse Transcriptase Inhibitor",
+   "d-vir"
+  ],
+  [
+   "Antimalarial|Antiprotozoal|Anthelmintic|Antiparasitic|Trypanocidal|Leishmanicid|Amebicid|Schistosomicid|Antitrichomonal",
+   "d-par"
+  ],
+  [
+   "Antineoplastic|Antimitotic|Tubulin Modulator|Topoisomerase|Antibiotics, Antineoplastic",
+   "d-onc"
+  ],
+  [
+   "Analgesic|Anti-Inflammatory|Antipyretic|Narcotic|Cyclooxygenase",
+   "d-pain"
+  ],
+  [
+   "Antihypertensive|Anti-Arrhythmia|Cardiotonic|Vasodilator|Vasoconstrictor|Diuretic|Anticoagulant|Fibrinolytic|Platelet Aggregation|Hypolipidemic|Anticholesteremic|Calcium Channel Blocker|Adrenergic beta-Antagonist|Hydroxymethylglutaryl-CoA|Angiotensin",
+   "d-cv"
+  ],
+  [
+   "Hypoglycemic|Antiobesity|Appetite Depressant",
+   "d-met"
+  ],
+  [
+   "Antidepressive|Antipsychotic|Anticonvulsant|Hypnotics|Anti-Anxiety|Central Nervous System|Psychotropic|Antiparkinson|Nootropic|Neuroprotective|Dopamine|Serotonin|Muscle Relaxants|Cholinesterase Inhibitor|Excitatory Amino Acid|GABA",
+   "d-cns"
+  ],
+  [
+   "Anesthetic",
+   "d-anes"
+  ],
+  [
+   "Histamine|Anti-Asthmatic|Bronchodilator|Antitussive|Anti-Allergic|Expectorant",
+   "d-resp"
+  ],
+  [
+   "Anti-Ulcer|Gastrointestinal|Antiemetic|Laxative|Proton Pump|Cathartic|Antidiarrheal",
+   "d-gi"
+  ],
+  [
+   "Hormone|Contraceptive|Estrogen|Androgen|Glucocorticoid|Thyroid|Progestin|Steroid Synthesis Inhibitor|Aromatase",
+   "d-horm"
+  ],
+  [
+   "Immunosuppressive|Immunologic|Antirheumatic|Adjuvants",
+   "d-imm"
+  ],
+  [
+   "Fluorescent Dye|Coloring Agent|Indicators and Reagents|Contrast Media|Histological|Photosensitizing",
+   "dye"
+  ]
+ ],
+ "therapeutic": [
+  "d-abx",
+  "d-fung",
+  "d-vir",
+  "d-par",
+  "d-onc",
+  "d-pain",
+  "d-cv",
+  "d-met",
+  "d-cns",
+  "d-anes",
+  "d-resp",
+  "d-gi",
+  "d-horm",
+  "d-imm"
+ ],
+ "metal": [
+  "Li",
+  "Na",
+  "K",
+  "Rb",
+  "Cs",
+  "Fr",
+  "Be",
+  "Mg",
+  "Ca",
+  "Sr",
+  "Ba",
+  "Ra",
+  "Sc",
+  "Ti",
+  "V",
+  "Cr",
+  "Mn",
+  "Fe",
+  "Co",
+  "Ni",
+  "Cu",
+  "Zn",
+  "Y",
+  "Zr",
+  "Nb",
+  "Mo",
+  "Tc",
+  "Ru",
+  "Rh",
+  "Pd",
+  "Ag",
+  "Cd",
+  "Hf",
+  "Ta",
+  "W",
+  "Re",
+  "Os",
+  "Ir",
+  "Pt",
+  "Au",
+  "Hg",
+  "Al",
+  "Ga",
+  "In",
+  "Sn",
+  "Tl",
+  "Pb",
+  "Bi",
+  "Po",
+  "B",
+  "Si",
+  "Ge",
+  "As",
+  "Sb",
+  "Te",
+  "La",
+  "Ce",
+  "Pr",
+  "Nd",
+  "Pm",
+  "Sm",
+  "Eu",
+  "Gd",
+  "Tb",
+  "Dy",
+  "Ho",
+  "Er",
+  "Tm",
+  "Yb",
+  "Lu",
+  "Ac",
+  "Th",
+  "Pa",
+  "U",
+  "Np",
+  "Pu",
+  "Am",
+  "Cm",
+  "Bk",
+  "Cf",
+  "Es"
+ ],
+ "organic": [
+  "C",
+  "H",
+  "N",
+  "O",
+  "S",
+  "P",
+  "F",
+  "Cl",
+  "Br",
+  "I",
+  "B",
+  "Si",
+  "Se"
+ ],
+ "classes": [
+  {
+   "id": "d-abx",
+   "cat": "İlaçlar",
+   "tr": "Antibiyotikler",
+   "en": "Antibiotics"
+  },
+  {
+   "id": "d-fung",
+   "cat": "İlaçlar",
+   "tr": "Antifungaller",
+   "en": "Antifungals"
+  },
+  {
+   "id": "d-vir",
+   "cat": "İlaçlar",
+   "tr": "Antiviraller",
+   "en": "Antivirals"
+  },
+  {
+   "id": "d-par",
+   "cat": "İlaçlar",
+   "tr": "Antiparaziter ve sıtma ilaçları",
+   "en": "Antiparasitics and antimalarials"
+  },
+  {
+   "id": "d-onc",
+   "cat": "İlaçlar",
+   "tr": "Kanser ilaçları",
+   "en": "Cancer drugs"
+  },
+  {
+   "id": "d-pain",
+   "cat": "İlaçlar",
+   "tr": "Ağrı kesiciler ve antiinflamatuvarlar",
+   "en": "Analgesics and anti-inflammatories"
+  },
+  {
+   "id": "d-cv",
+   "cat": "İlaçlar",
+   "tr": "Kalp ve damar ilaçları",
+   "en": "Cardiovascular drugs"
+  },
+  {
+   "id": "d-met",
+   "cat": "İlaçlar",
+   "tr": "Diyabet ve metabolizma ilaçları",
+   "en": "Diabetes and metabolic drugs"
+  },
+  {
+   "id": "d-cns",
+   "cat": "İlaçlar",
+   "tr": "Sinir sistemi ve psikiyatri ilaçları",
+   "en": "Nervous system and psychiatric drugs"
+  },
+  {
+   "id": "d-anes",
+   "cat": "İlaçlar",
+   "tr": "Anestezikler",
+   "en": "Anaesthetics"
+  },
+  {
+   "id": "d-resp",
+   "cat": "İlaçlar",
+   "tr": "Solunum ve alerji ilaçları",
+   "en": "Respiratory and allergy drugs"
+  },
+  {
+   "id": "d-gi",
+   "cat": "İlaçlar",
+   "tr": "Sindirim sistemi ilaçları",
+   "en": "Gastrointestinal drugs"
+  },
+  {
+   "id": "d-horm",
+   "cat": "İlaçlar",
+   "tr": "Hormon ve endokrin ilaçları",
+   "en": "Hormonal and endocrine drugs"
+  },
+  {
+   "id": "d-imm",
+   "cat": "İlaçlar",
+   "tr": "Bağışıklık sistemi ilaçları",
+   "en": "Immune system drugs"
+  },
+  {
+   "id": "d-other",
+   "cat": "İlaçlar",
+   "tr": "Diğer ilaçlar",
+   "en": "Other drugs"
+  },
+  {
+   "id": "d-clin",
+   "cat": "İlaçlar",
+   "tr": "Klinik ve onaylı ilaçlar",
+   "en": "Clinical and approved drugs"
+  },
+  {
+   "id": "d-res",
+   "cat": "İlaçlar",
+   "tr": "Biyoaktif araştırma bileşikleri",
+   "en": "Bioactive research compounds"
+  },
+  {
+   "id": "a-ins",
+   "cat": "Tarım ve Çevre Kimyası",
+   "tr": "İnsektisitler ve akarisitler",
+   "en": "Insecticides and acaricides"
+  },
+  {
+   "id": "a-herb",
+   "cat": "Tarım ve Çevre Kimyası",
+   "tr": "Herbisitler ve bitki büyüme düzenleyicileri",
+   "en": "Herbicides and plant growth regulators"
+  },
+  {
+   "id": "a-fung",
+   "cat": "Tarım ve Çevre Kimyası",
+   "tr": "Fungisitler ve diğer pestisitler",
+   "en": "Fungicides and other pesticides"
+  },
+  {
+   "id": "a-op",
+   "cat": "Tarım ve Çevre Kimyası",
+   "tr": "Organofosforlu bileşikler (tiyofosfatlar)",
+   "en": "Organophosphorus compounds (thiophosphates)"
+  },
+  {
+   "id": "a-poll",
+   "cat": "Tarım ve Çevre Kimyası",
+   "tr": "Çevre kirleticileri (PAH, polihalojenli aromatikler)",
+   "en": "Environmental pollutants (PAHs, polyhalogenated aromatics)"
+  },
+  {
+   "id": "f-add",
+   "cat": "Gıda Kimyası",
+   "tr": "Gıda katkı maddeleri",
+   "en": "Food additives"
+  },
+  {
+   "id": "f-aroma",
+   "cat": "Gıda Kimyası",
+   "tr": "Aroma ve koku bileşenleri",
+   "en": "Flavour and aroma compounds"
+  },
+  {
+   "id": "n-flav",
+   "cat": "Doğal Ürünler",
+   "tr": "Flavonoitler ve polifenoller",
+   "en": "Flavonoids and polyphenols"
+  },
+  {
+   "id": "n-glyc",
+   "cat": "Doğal Ürünler",
+   "tr": "Glikozitler ve saponinler",
+   "en": "Glycosides and saponins"
+  },
+  {
+   "id": "n-macro",
+   "cat": "Doğal Ürünler",
+   "tr": "Makrolitler ve poliketitler",
+   "en": "Macrolides and polyketides"
+  },
+  {
+   "id": "n-alk",
+   "cat": "Doğal Ürünler",
+   "tr": "Alkaloitler",
+   "en": "Alkaloids"
+  },
+  {
+   "id": "n-terp",
+   "cat": "Doğal Ürünler",
+   "tr": "Terpenoitler ve diğer doğal ürünler",
+   "en": "Terpenoids and other natural products"
+  },
+  {
+   "id": "peptide",
+   "cat": "Biyokimya",
+   "tr": "Amino asitler ve peptitler",
+   "en": "Amino acids and peptides"
+  },
+  {
+   "id": "nucleo",
+   "cat": "Biyokimya",
+   "tr": "Nükleozitler, nükleotitler ve bazlar",
+   "en": "Nucleosides, nucleotides and bases"
+  },
+  {
+   "id": "sugar",
+   "cat": "Biyokimya",
+   "tr": "Şekerler ve şeker türevleri",
+   "en": "Sugars and sugar derivatives"
+  },
+  {
+   "id": "lipid",
+   "cat": "Biyokimya",
+   "tr": "Lipitler ve yağ asitleri",
+   "en": "Lipids and fatty acids"
+  },
+  {
+   "id": "steroid",
+   "cat": "Biyokimya",
+   "tr": "Steroitler",
+   "en": "Steroids"
+  },
+  {
+   "id": "bioact",
+   "cat": "Biyokimya",
+   "tr": "Biyoaktif moleküller ve enzim inhibitörleri",
+   "en": "Bioactive molecules and enzyme inhibitors"
+  },
+  {
+   "id": "dye",
+   "cat": "Organik Kimya",
+   "tr": "Boyalar, floresan işaretleyiciler ve indikatörler",
+   "en": "Dyes, fluorescent labels and indicators"
+  },
+  {
+   "id": "metal",
+   "cat": "Organik Kimya",
+   "tr": "Metal ve organoelement bileşikleri",
+   "en": "Metal and organoelement compounds"
+  },
+  {
+   "id": "hf-indole",
+   "cat": "Organik Kimya",
+   "tr": "İndoller",
+   "en": "Indoles"
+  },
+  {
+   "id": "hf-benzim",
+   "cat": "Organik Kimya",
+   "tr": "Benzimidazoller, indazoller ve benzotriazoller",
+   "en": "Benzimidazoles, indazoles and benzotriazoles"
+  },
+  {
+   "id": "hf-benzox",
+   "cat": "Organik Kimya",
+   "tr": "Benzotiyazoller ve benzoksazoller",
+   "en": "Benzothiazoles and benzoxazoles"
+  },
+  {
+   "id": "hf-quin",
+   "cat": "Organik Kimya",
+   "tr": "Kinolinler ve izokinolinler",
+   "en": "Quinolines and isoquinolines"
+  },
+  {
+   "id": "hf-quinaz",
+   "cat": "Organik Kimya",
+   "tr": "Kinazolinler ve kinoksalinler",
+   "en": "Quinazolines and quinoxalines"
+  },
+  {
+   "id": "hf-pyrim",
+   "cat": "Organik Kimya",
+   "tr": "Kondens pirimidinler",
+   "en": "Fused pyrimidines"
+  },
+  {
+   "id": "hf-other",
+   "cat": "Organik Kimya",
+   "tr": "Diğer kondens azotlu halkalar",
+   "en": "Other fused nitrogen heterocycles"
+  },
+  {
+   "id": "h-pyridine",
+   "cat": "Organik Kimya",
+   "tr": "Piridinler",
+   "en": "Pyridines"
+  },
+  {
+   "id": "h-pyrimidine",
+   "cat": "Organik Kimya",
+   "tr": "Pirimidinler",
+   "en": "Pyrimidines"
+  },
+  {
+   "id": "h-diazine",
+   "cat": "Organik Kimya",
+   "tr": "Pirazinler, piridazinler ve triazinler",
+   "en": "Pyrazines, pyridazines and triazines"
+  },
+  {
+   "id": "h-pyrazole",
+   "cat": "Organik Kimya",
+   "tr": "Pirazoller",
+   "en": "Pyrazoles"
+  },
+  {
+   "id": "h-imidazole",
+   "cat": "Organik Kimya",
+   "tr": "İmidazoller",
+   "en": "Imidazoles"
+  },
+  {
+   "id": "h-triazole",
+   "cat": "Organik Kimya",
+   "tr": "Triazoller ve tetrazoller",
+   "en": "Triazoles and tetrazoles"
+  },
+  {
+   "id": "h-thiazole",
+   "cat": "Organik Kimya",
+   "tr": "Tiyazoller ve tiyadiazoller",
+   "en": "Thiazoles and thiadiazoles"
+  },
+  {
+   "id": "h-oxazole",
+   "cat": "Organik Kimya",
+   "tr": "Oksazoller, izoksazoller ve oksadiazoller",
+   "en": "Oxazoles, isoxazoles and oxadiazoles"
+  },
+  {
+   "id": "h-pyrrole",
+   "cat": "Organik Kimya",
+   "tr": "Piroller",
+   "en": "Pyrroles"
+  },
+  {
+   "id": "s-piperazine",
+   "cat": "Organik Kimya",
+   "tr": "Piperazinler",
+   "en": "Piperazines"
+  },
+  {
+   "id": "s-piperidine",
+   "cat": "Organik Kimya",
+   "tr": "Piperidinler",
+   "en": "Piperidines"
+  },
+  {
+   "id": "s-morpholine",
+   "cat": "Organik Kimya",
+   "tr": "Morfolinler",
+   "en": "Morpholines"
+  },
+  {
+   "id": "s-pyrrolidine",
+   "cat": "Organik Kimya",
+   "tr": "Pirolidinler ve pirolidinonlar",
+   "en": "Pyrrolidines and pyrrolidinones"
+  },
+  {
+   "id": "nhet",
+   "cat": "Organik Kimya",
+   "tr": "Diğer azotlu heterohalkalı bileşikler",
+   "en": "Other nitrogen heterocyclic compounds"
+  },
+  {
+   "id": "ohet",
+   "cat": "Organik Kimya",
+   "tr": "Oksijenli ve kükürtlü heterohalkalı bileşikler",
+   "en": "Oxygen and sulfur heterocyclic compounds"
+  },
+  {
+   "id": "phos",
+   "cat": "Organik Kimya",
+   "tr": "Fosforlu bileşikler",
+   "en": "Phosphorus compounds"
+  },
+  {
+   "id": "halo",
+   "cat": "Organik Kimya",
+   "tr": "Halojenli bileşikler",
+   "en": "Halogenated compounds"
+  },
+  {
+   "id": "sulfur",
+   "cat": "Organik Kimya",
+   "tr": "Kükürtlü bileşikler",
+   "en": "Sulfur compounds"
+  },
+  {
+   "id": "arom",
+   "cat": "Organik Kimya",
+   "tr": "Aromatik bileşikler",
+   "en": "Aromatic compounds"
+  },
+  {
+   "id": "aliph",
+   "cat": "Organik Kimya",
+   "tr": "Alifatik bileşikler",
+   "en": "Aliphatic compounds"
+  },
+  {
+   "id": "i-metal",
+   "cat": "Anorganik Kimya",
+   "tr": "Metal bileşikleri, tuzlar ve kompleksler",
+   "en": "Metal compounds, salts and complexes"
+  },
+  {
+   "id": "i-nonmetal",
+   "cat": "Anorganik Kimya",
+   "tr": "Ametal bileşikleri (oksitler, asitler, tuzlar)",
+   "en": "Non-metal compounds (oxides, acids, salts)"
+  }
+ ],
+ "smarts": {
+  "nitro": "[$([N+](=O)[O-]),$(N(=O)=O)]",
+  "peroxide": "[OX2][OX2]",
+  "aminoAcid": "[NX3;!$(N-C=O)][CX4][CX3](=O)[OX2H1,OX1-]",
+  "peptide": "[NX3][CX4][CX3](=O)[NX3][CX4][CX3]=O",
+  "nucleobase": "[$(c1ncc2nc[nH0,nH]c2n1),$(O=c1nc[nH0,nH]cc1),$(O=c1cc[nH0,nH]c(=O)[nH]1),$(O=c1[nH]c(=O)cc[nH0]1),$(c1nc2c(nc[n]2)c(N)n1),$(O=c1ccn([#6])c(=O)[nH]1)]",
+  "sugarRing": "[OX2;R1]1[CX4;R1][CX4;R1]([OX2])[CX4;R1]([OX2])[CX4;R1][CX4;R1]1",
+  "furanose": "[OX2;R1]1[CX4;R1][CX4;R1]([OX2])[CX4;R1]([OX2])[CX4;R1]1",
+  "steroid": "[#6]1~[#6]~[#6]~[#6]2~[#6](~[#6]~1)~[#6]~[#6]~[#6]1~[#6]~2~[#6]~[#6]~[#6]2~[#6]~[#6]~[#6]~[#6]~1~2",
+  "longChain": "[CH2][CH2][CH2][CH2][CH2][CH2][CH2][CH2]",
+  "acidEster": "[CX3](=O)[OX2][#6]",
+  "acid": "[CX3](=O)[OX2H1,OX1-]",
+  "nRing": "[#7;R]",
+  "oRing": "[#8,#16;R]",
+  "aromatic": "a",
+  "flavonoid": [
+   "O=c1cc(-c2ccccc2)oc2ccccc12",
+   "O=C1CC(c2ccccc2)Oc2ccccc21",
+   "O=c1c(-c2ccccc2)coc2ccccc12",
+   "C1CC(c2ccccc2)Oc2ccccc21",
+   "O=C(C=Cc1ccccc1)c1ccccc1",
+   "O=c1ccc2ccccc2o1",
+   "O=c1c2ccccc2oc2ccccc12",
+   "c1ccc(C=Cc2ccccc2)cc1",
+   "O=C1c2ccccc2C(=O)c2ccccc21",
+   "[o+]1c(-c2ccccc2)ccc2ccccc12"
+  ],
+  "phenolOH": "c[OX2H]",
+  "arylO": "c[OX2]",
+  "basicRingN": "[$([NX3;R;!$(N-[C,S]=[O,S]);!$(N-a)]),$([nX2;r6])]",
+  "amide": "[NX3][CX3]=O",
+  "lactoneMacro": "[C;R](=O)[O;R]",
+  "pThio": "P(=S)([O,S])[O,S]",
+  "pah": "c1ccc2cc3ccccc3cc2c1",
+  "pah2": "c1ccc2c(c1)ccc1ccccc12",
+  "dioxin": "c1ccc2Oc3ccccc3Oc2c1",
+  "ester": "[#6][CX3](=O)[OX2][#6]",
+  "carbonyl": "[CX3]=O",
+  "aldehyde": "[CX3H1](=O)[#6]"
+ }
+}

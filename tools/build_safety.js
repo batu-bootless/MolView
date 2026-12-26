@@ -24,10 +24,12 @@ function libraryCids() {
   const set = new Set();
   const idx = JSON.parse(fs.readFileSync(path.join(PACK, 'index.json'), 'utf8'));
   for (const k of Object.keys(idx.entries)) if (k.startsWith('cid:')) set.add(Number(k.slice(4)));
+  // Genişletilmiş kütüphanenin CID'leri (xl-c*.bin: Int32 dizisi)
   const meta = JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(PACK, 'xl.pak'))).toString('utf8'));
-  for (let s = 0; s < meta.shards; s++) {
-    const part = JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(PACK, `xl-n${s}.pak`))).toString('utf8'));
-    for (const r of part) set.add(r[0]);
+  for (let i = 0; i < meta.cid.length; i++) {
+    const b = fs.readFileSync(path.join(PACK, `xl-c${i}.bin`));
+    const v = new Int32Array(b.buffer, b.byteOffset, b.length / 4);
+    for (const cid of v) set.add(cid);
   }
   return set;
 }

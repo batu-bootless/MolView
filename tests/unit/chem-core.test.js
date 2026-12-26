@@ -139,42 +139,40 @@ describe('Kimya motoru çekirdeği', { timeout: 180000 }, () => {
     assert.ok(caf.includes('Teobromin'), caf.join(', '));
   });
 
-  it('genişletilmiş kütüphane: önceden hesaplanmış parmak izlerinden alt yapı ve benzerlik', () => {
-    // Uygulamadaki yol: native desen parmak izlerini çıkar → SubstructLibrary'yi fp'li yeniden kur
-    const MB = 64;
+  it('genişletilmiş kütüphane adaylarının kesin denetimi: alt yapı eşleşmesi ve Tanimoto', () => {
+    // Uygulamadaki yol: tarayıcı (xl-scan.wasm) aday SMILES verir, kimya motoru kesin denetler
     const smis = ['c1ccccc1', 'CC(=O)Oc1ccccc1C(=O)O', 'O=C1CCN1', 'Cn1cnc2c1c(=O)n(C)c(=O)n2C', 'CCO', 'c1ccncc1'];
-    const cids = Int32Array.from([101, 102, 103, 104, 105, 106]);
-    const tmp = new RD.SubstructLibrary();
-    const fps = smis.map((s, i) => {
-      tmp.add_trusted_smiles(s);
-      return new Uint8Array(tmp.get_pattern_fp_as_uint8array(i));
-    });
-    tmp.delete();
-    const lib = new RD.SubstructLibrary();
-    smis.forEach((s, i) => lib.add_trusted_smiles_and_pattern_fp(s, fps[i]));
-    const morgan = new Uint8Array(smis.length * MB);
-    smis.forEach((s, i) => {
-      const m = RD.get_mol(s);
-      morgan.set(m.get_morgan_fp_as_uint8array(JSON.stringify({ radius: 2, nBits: MB * 8 })), i * MB);
-      m.delete();
-    });
-    try {
-      // Alt yapı: benzen halkası → benzen + aspirin (etanol/piridin/kafein/laktam hariç)
-      const benz = Core.xlSubstructure(RD, lib, cids, 'c1ccccc1', { max: 10 }).hits.map((h) => h.key);
-      assert.ok(benz.includes('cid:101') && benz.includes('cid:102'), benz.join(','));
-      assert.ok(!benz.includes('cid:105') && !benz.includes('cid:106'), benz.join(','));
-      // β-laktam SMARTS → yalnızca O=C1CCN1
-      assert.deepEqual(
-        Core.xlSubstructure(RD, lib, cids, 'O=C1CCN1', { max: 10 }).hits.map((h) => h.key),
-        ['cid:103'],
-      );
-      // Benzerlik: aspirin sorgusu → aspirin (cid:102) birebir en üstte
-      const sim = Core.xlSimilar(RD, { morgan, MB, N: smis.length, cids }, 'CC(=O)Oc1ccccc1C(=O)O', { top: 3, min: 0.1 });
-      assert.equal(sim.hits[0].key, 'cid:102');
-      assert.equal(sim.hits[0].score, 1);
-    } finally {
-      lib.delete();
-    }
+    const verify = (query) => {
+      const q = Core.queryMol(RD, query);
+      const out = [];
+      try {
+        smis.forEach((s, i) => {
+          const m = Core.rdMol(RD, s);
+          if (m && m.get_substruct_match(q) !== '{}') out.push(i);
+          if (m) m.delete();
+        });
+      } finally {
+        q.delete();
+      }
+      return out;
+    };
+    assert.deepEqual(verify('c1ccccc1'), [0, 1]); // benzen ve aspirin (etanol/piridin/kafein/laktam hariç)
+    assert.deepEqual(verify('O=C1CCN1'), [2]); // β-laktam yalnız kendisi
+    assert.deepEqual(verify('[$([NX3](=O)=O),$([NX3+](=O)[O-])]'), []);
+    // Benzerlik: aday başına Morgan parmak izi ve Tanimoto (çekirdek kütüphaneyle aynı ayar)
+    const fp = (s) => {
+      const m = Core.rdMol(RD, s);
+      try {
+        return new Uint8Array(m.get_morgan_fp_as_uint8array(JSON.stringify({ radius: 2, nBits: Core.FP_BYTES * 8 })));
+      } finally {
+        m.delete();
+      }
+    };
+    const q = fp('CC(=O)Oc1ccccc1C(=O)O');
+    const sc = smis.map((s) => Core.tanimoto(q, 0, fp(s), 0));
+    assert.equal(sc[1], 1); // aspirin birebir
+    assert.ok(sc[0] > 0.05 && sc[0] < 0.5, `benzen: ${sc[0]}`);
+    assert.ok(Math.max(...sc.filter((_, i) => i !== 1)) < sc[1]);
   });
 
   it('kütüphanede tanıma: farklı yazılmış SMILES aynı anahtara, stereo fark ederse başkasına', () => {

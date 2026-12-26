@@ -65,6 +65,8 @@ contextBridge.exposeInMainWorld('desktop', {
     remove: (id) => ipcRenderer.invoke('docs:remove', kind, id),
     flushSync: (list, idx) => { try { return ipcRenderer.sendSync('docs:flush', kind, list, idx); } catch { return false; } },
   }),
+  // Genişletilmiş kütüphane (electron/xl-db.js): işlem adı + bilgi → sonuç
+  xl: (op, args) => ipcRenderer.invoke('xl:call', op, args),
   setDirty: (value) => ipcRenderer.invoke('app:set-dirty', !!value),
   getSettings: () => ipcRenderer.invoke('settings:get'),
   setSettings: (patch) => ipcRenderer.invoke('settings:set', patch),

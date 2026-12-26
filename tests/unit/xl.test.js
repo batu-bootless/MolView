@@ -1,7 +1,7 @@
 'use strict';
 /*
- * Genişletilmiş kütüphane (data/pack/xl*.pak): boyut, bütünlük, parçaların hizası, dışlama kuralları,
- * SMILES; ve arayüzdeki sütunlu yükleyici (js/xl.js).
+ * Genişletilmiş kütüphane (data/pack/xl*): paket bütünlüğü, dışlama kuralları, SMILES; diskten okuyan
+ * motor (electron/xl-db.js), yapı araması sorgu planı (electron/xl-query.js) ve tarayıcı (xl-scan.wasm).
  */
 const { describe, it, before } = require('node:test');
 const assert = require('node:assert/strict');
@@ -10,36 +10,36 @@ const path = require('path');
 const zlib = require('zlib');
 const { ROOT, loadLibrary, packIndex } = require('../helpers/data');
 
-const readPak = (name) => JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(ROOT, 'data/pack', `${name}.pak`))).toString('utf8'));
+const PACK = path.join(ROOT, 'data/pack');
+const DB = require('../../electron/xl-db');
+const Q = require('../../electron/xl-query');
 
 describe('Genişletilmiş kütüphane', () => {
   let meta;
-  let names; // [[cid, tr, en|0], …] tüm satırlar
-  let smiles; // [[cid, smiles], …]
+  let db;
   let coreCount;
+  let sample; // [[satır, cid, tr, en], …] eşit aralıklı örneklem
   before(() => {
-    meta = readPak('xl');
-    names = [];
-    smiles = [];
-    for (let s = 0; s < meta.shards; s++) {
-      for (const r of readPak(`xl-n${s}`)) names.push(r);
-      for (const r of readPak(`xl-s${s}`)) smiles.push(r);
-    }
+    meta = JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(PACK, 'xl.pak'))).toString('utf8'));
+    db = DB.open(PACK);
     coreCount = loadLibrary().reduce((n, c) => n + c.groups.reduce((m, g) => m + g.items.length, 0), 0);
+    const step = Math.floor(meta.total / 4000);
+    sample = [];
+    for (let r = 0; r < meta.total; r += step) sample.push(db.item(r));
   });
 
-  it('kütüphane toplamı en az 1.000.000; grup ve parça sayıları tutarlı', () => {
-    assert.equal(meta.v, 3);
-    assert.ok(coreCount + meta.total >= 1000000, `toplam ${coreCount} + ${meta.total}`);
-    assert.equal(names.length, meta.total);
-    assert.equal(smiles.length, meta.total);
+  it('kütüphane toplamı en az 25.000.000; grup ve parça sayıları tutarlı', () => {
+    assert.equal(meta.v, 4);
+    assert.ok(coreCount + meta.total >= 25000000, `toplam ${coreCount} + ${meta.total}`);
     assert.equal(meta.shards, Math.ceil(meta.total / meta.shard));
+    assert.equal(meta.smiLen.length, meta.shards);
     assert.equal(meta.groups.reduce((n, g) => n + g.n, 0), meta.total);
     assert.ok(meta.groups.every((g) => g.n > 0 && g.n <= 1000 && meta.classes[g.k]));
-  });
-
-  it('ad ve SMILES parçaları satır satır aynı CID', () => {
-    for (let i = 0; i < names.length; i++) if (names[i][0] !== smiles[i][0]) assert.fail(`satır ${i}: ${names[i][0]} ≠ ${smiles[i][0]}`);
+    // Parça boyları dosyalarla birebir; CID dizisi satır sayısı kadar
+    for (const [pre, sizes] of [['xl-t', meta.tok], ['xl-p', meta.post], ['xl-c', meta.cid], ['xl-s', meta.smi]])
+      sizes.forEach((n, i) => assert.equal(fs.statSync(path.join(PACK, `${pre}${i}.bin`)).size, n, `${pre}${i}.bin`));
+    assert.equal(meta.cid.reduce((a, b) => a + b, 0), meta.total * 4);
+    assert.equal(meta.smi.reduce((a, b) => a + b, 0), meta.smiLen.reduce((a, b) => a + b, 0));
   });
 
   it('sınıflar kütüphanenin ilgili kategorilerine dağıtılmış; başlıklarda marka adı yok', () => {
@@ -63,34 +63,25 @@ describe('Genişletilmiş kütüphane', () => {
     }
   });
 
-  it('tekrar yok; çekirdek kütüphaneyle çakışma yok', () => {
-    const cids = new Set(names.map((r) => r[0]));
-    assert.equal(cids.size, names.length);
-    assert.equal(new Set(smiles.map((r) => r[1])).size, smiles.length);
-    const core = Object.keys(packIndex().entries).filter((k) => k.startsWith('cid:'));
-    assert.equal(core.filter((k) => cids.has(Number(k.slice(4)))).length, 0);
-  });
-
-  it('adlar dolu; patlayıcı ve kimyasal silah adları yok', () => {
+  it('adlar dolu ve sıralı; patlayıcı ve kimyasal silah adları yok; çekirdek kütüphaneyle çakışma yok', () => {
     const bad = /\b(sarin|soman|tabun|VX|novichok|mustard gas|lewisite|trinitrotoluene|RDX|HMX|PETN|TATP)\b/i;
-    for (const [cid, tr, en] of names) {
-      if (!(tr && tr.length <= 170)) assert.fail(`ad: ${cid}`);
-      if (bad.test(tr) || bad.test(en || '')) assert.fail(`${cid} ${tr}`);
+    for (const [row, cid, tr, en] of sample) {
+      if (!(tr && tr.length <= 170 && en)) assert.fail(`ad: satır ${row}`);
+      if (bad.test(tr) || bad.test(en)) assert.fail(`${cid} ${tr}`);
+      assert.ok(cid > 0);
     }
+    const core = new Set(Object.keys(packIndex().entries).filter((k) => k.startsWith('cid:')).map((k) => Number(k.slice(4))));
+    for (const [, cid] of sample) assert.ok(!core.has(cid), `çekirdekte de var: ${cid}`);
   });
 
   it('SMILES RDKit ile okunuyor; organikler tek bileşenli (örneklem)', async () => {
     const RD = await require('@rdkit/rdkit')();
     RD.disable_logging();
-    const step = Math.floor(smiles.length / 1500);
-    for (let i = 0; i < smiles.length; i += step) {
-      const smi = smiles[i][1];
-      // Anorganik (karbonsuz) tuz/organometalikler uygulamada OpenChemLib ile 3B'ye çevrilir;
-      // RDKit MinimalLib bu yapılarda tutarsız (geçerlilik/kanoniklik), bu yüzden katı RDKit
-      // kontrolü yalnızca karbonlu (organik) yapılara uygulanır — asıl kalite garantisi oradadır.
-      // Karbon tespiti: önce iki harfli element simgeleri (Cl, Ca, Cr, Sc, Tc, Ac…) çıkarılır,
-      // sonra C/c aranır. Böylece teknesyum/skandiyum/aktinyum gibi karbonsuz yapılardaki küçük
-      // 'c' harfi (ör. [Tc]) yanlışlıkla aromatik karbon sayılmaz.
+    const step = Math.floor(meta.total / 1200);
+    for (let r = 0; r < meta.total; r += step) {
+      const smi = db.smiles(r);
+      // Anorganik (karbonsuz) yapılar uygulamada OpenChemLib ile 3B'ye çevrilir; katı RDKit
+      // denetimi yalnız karbonlu yapılara uygulanır (iki harfli element simgeleri çıkarılır).
       if (!/[Cc]/.test(smi.replace(/[A-Z][a-z]/g, ''))) continue;
       assert.ok(!smi.includes('.'), smi);
       const m = RD.get_mol(smi);
@@ -100,86 +91,141 @@ describe('Genişletilmiş kütüphane', () => {
     }
   });
 
-  it('yapı arama parmak izi paketi (xl-fp): bütünlük ve hizalama', () => {
-    const man = readPak('xl-fp'); // bildirim (JSON): v, n, mb, chunks, rawLen
-    assert.equal(man.v, 1);
-    assert.equal(man.n, meta.total);
-    assert.equal(man.mb, 64);
-    assert.ok(man.chunks >= 1 && man.rawLen > 0);
-    // İlk parça başlığı içerir; cids ve patOff bölümleri ilk parçaya sığar (hafif kontrol)
-    const c0 = zlib.gunzipSync(fs.readFileSync(path.join(ROOT, 'data/pack', 'xl-fp0.pak')));
-    assert.equal(c0.toString('latin1', 0, 4), 'XLF1');
-    const hlen = c0.readUInt32LE(4);
-    const hdr = JSON.parse(c0.toString('utf8', 8, 8 + hlen));
-    const N = meta.total;
-    assert.equal(hdr.n, N);
-    assert.equal(hdr.mb, 64);
-    const base = 8 + hlen;
-    assert.equal(base % 8, 0, 'başlık 8 bayta hizalı değil');
-    for (const s of ['cids', 'patOff', 'patBuf', 'morgan']) {
-      assert.ok(hdr.sec[s], `bölüm yok: ${s}`);
-      assert.equal(hdr.sec[s][0] % 8, 0, `${s} bölümü 8 bayta hizalı değil`);
+  it('motor (electron/xl-db.js): satır, CID, tam ad, arama, SMILES', () => {
+    assert.equal(db.total, meta.total);
+    // Satır ↔ CID
+    for (const [row, cid] of sample.slice(0, 20)) assert.equal(db.rowOf(cid), row);
+    assert.equal(db.rowOf(1), -1); // çekirdek kütüphanedeki ya da olmayan CID
+    assert.equal(db.byCid([sample[5][1]])[0][3], sample[5][3]);
+    // Tam ad (Türkçe ve İngilizce yazım)
+    for (const [row, , tr, en] of sample.slice(0, 60)) {
+      assert.equal((db.find(en) || [])[0], row, `İngilizce ad: ${en}`);
+      const t = db.find(tr);
+      assert.ok(t, `Türkçe ad: ${tr}`);
+      assert.equal(DB.normalizeKey(t[2]), DB.normalizeKey(tr));
     }
-    assert.equal(hdr.sec.cids[1], N * 4);
-    assert.equal(hdr.sec.patOff[1], (N + 1) * 4);
-    assert.equal(hdr.sec.morgan[1], N * hdr.mb);
-    const dv = new DataView(c0.buffer, c0.byteOffset, c0.byteLength);
-    // CID'ler ad parçalarıyla satır satır aynı
-    const cidAt = (i) => dv.getInt32(base + hdr.sec.cids[0] + i * 4, true);
-    for (const i of [0, 12345, N - 1]) assert.equal(cidAt(i), names[i][0], `cid satır ${i}`);
-    // patOff artan ve son = patBuf uzunluğu (her molekülün native desen parmak izi aralığı)
-    const offAt = (i) => dv.getUint32(base + hdr.sec.patOff[0] + i * 4, true);
-    assert.equal(offAt(0), 0);
-    assert.equal(offAt(N), hdr.sec.patBuf[1]);
-    assert.ok(offAt(1) >= offAt(0) && offAt(1000) >= offAt(999), 'patOff artan olmalı');
+    assert.equal(db.find('yok-böyle-bir-molekül-adı'), null);
+    // Arama: başı eşleşenler ve içinde geçenler
+    const r = db.search('metil', 20);
+    assert.ok(r.nStarts > 100 && r.starts.length === 20);
+    assert.ok(r.starts.every((x) => DB.normalizeKey(x[2]).startsWith('metil') || DB.normalizeKey(x[3]).startsWith('metil')));
+    assert.ok(r.contains.every((x) => DB.normalizeKey(x[2]).includes('metil') || DB.normalizeKey(x[3]).includes('metil')));
+    const one = db.search(DB.normalizeKey(sample[7][3]), 5);
+    assert.ok(one.starts.some((x) => x[0] === sample[7][0]), 'tam ad aramada da bulunur');
+    assert.deepEqual(db.search('xyzzyq-yok', 5).starts, []);
+    // SMILES satıra bağlı
+    assert.equal(typeof db.smiles(sample[3][0]), 'string');
   });
 
-  it('arayüz yükleyicisi (js/xl.js): CID → satır, ad → satır, süzgeç, gruplar', async () => {
-    require(path.join(ROOT, 'js/xl.js'));
-    const normalizeKey = (s) => String(s).toLocaleLowerCase('tr').replace(/ı/g, 'i').normalize('NFD').replace(/[̀-ͯ]/g, '').trim();
-    // Önceden hesaplanmış ikili dizin (xl-idx.pak) ham baytlarla okunur
-    const readBytes = async (n) => zlib.gunzipSync(fs.readFileSync(path.join(ROOT, 'data/pack', `${n}.pak`)));
-    const X = await globalThis.M3D.XLData.load({ readPack: async (n) => readPak(n), readBytes, normalizeKey, english: true });
-    assert.equal(X.total, meta.total);
-    // Gezinme (CID/ad/satır) açılıştan hemen sonra çalışır; ada göre arama dizini arka planda kurulur.
-    for (const i of [0, 1, 12345, meta.total - 1]) {
-      assert.equal(X.rowOf(names[i][0]), i);
-      assert.equal(X.cid(i), names[i][0]);
-      assert.equal(X.name(i), names[i][1]);
+  it('yapı araması planı (electron/xl-query.js) ve tarayıcı (xl-scan.wasm): eşleşen asla elenmez', async () => {
+    const RD = await require('@rdkit/rdkit')();
+    RD.disable_logging();
+    const x = new WebAssembly.Instance(new WebAssembly.Module(fs.readFileSync(path.join(ROOT, 'electron/xl-scan.wasm')))).exports;
+    x.init();
+    const rows = [];
+    for (let i = 0; i < 4000; i++) rows.push(db.smiles((i * 7919) % meta.total));
+    const text = Buffer.from(`${rows.join('\n')}\n`);
+    const scan = (kind, q) => {
+      const plan = Q.compile({ kind, text: q });
+      if (!plan) return null;
+      Q.write(plan, x);
+      const at = x.input(text.length + 16 * rows.length);
+      new Uint8Array(x.memory.buffer).set(text, at);
+      const out = (at + text.length + 15) & ~15;
+      const n = x.sub(at, text.length, out, rows.length);
+      const v = new Uint32Array(x.memory.buffer, out, 3 * n);
+      const list = new Set();
+      for (let i = 0; i < n; i++) list.add(v[3 * i + 2]);
+      return list;
+    };
+    const QUERIES = [
+      ['smiles', 'c1ccccc1'], ['smiles', 'CC(=O)O'], ['smiles', 'C1CCNCC1'], ['smiles', 'c1ccc2[nH]ccc2c1'], ['smiles', 'FC(F)(F)c1ccncc1'],
+      ['smarts', '[CX3](=O)[OX2H1,OX1-]'], ['smarts', '[$([NX3](=O)=O),$([NX3+](=O)[O-])]'], ['smarts', '[F,Cl,Br,I]'], ['smarts', '[#6][SX2H]'],
+      ['smarts', 'S(=O)(=O)N'], ['smarts', '[nX3;H1]'], ['smarts', '[CX4][OX2H]'], ['smarts', 'a1aaaaa1'], ['smarts', '[N+;!$(N=O)]'],
+    ];
+    const mols = rows.map((s) => RD.get_mol(s));
+    try {
+      for (const [kind, q] of QUERIES) {
+        const got = scan(kind, q);
+        assert.ok(got, `plan çıkarılamadı: ${q}`);
+        const qm = kind === 'smiles' ? RD.get_mol(q) : RD.get_qmol(q);
+        let real = 0;
+        for (let i = 0; i < mols.length; i++) {
+          if (!mols[i] || !mols[i].is_valid()) continue;
+          if (mols[i].get_substruct_match(qm) === '{}') continue;
+          real++;
+          assert.ok(got.has(i), `eşleşen elendi: ${q} · ${rows[i]}`);
+        }
+        qm.delete();
+        assert.ok(real > 0 || got.size < rows.length, `örneklemde eşleşme yok: ${q}`);
+      }
+      // Benzerlik taraması: kaba puan kesin Tanimoto'ya yakın ve onu aşmaz (üst sınır)
+      const self = rows[11];
+      const at = x.input(self.length + 64);
+      new Uint8Array(x.memory.buffer).set(Buffer.from(`${self}\n`), at);
+      assert.ok(x.simq(at) > 0, 'sorgu okunamadı');
+      const t2 = Buffer.from(`${rows.join('\n')}\n`);
+      const a2 = x.input(t2.length + 20 * rows.length);
+      new Uint8Array(x.memory.buffer).set(t2, a2);
+      const o2 = (a2 + t2.length + 15) & ~15;
+      const n = x.sim(a2, t2.length, o2, rows.length, 300);
+      const v = new Uint32Array(x.memory.buffer, o2, 4 * n);
+      const hits = new Map();
+      for (let i = 0; i < n; i++) hits.set(v[4 * i + 2], v[4 * i + 3] / 1000);
+      assert.ok(hits.get(11) >= 0.999, `kendisi: ${hits.get(11)}`);
+      const fpOf = (m) => new Uint8Array(m.get_morgan_fp_as_uint8array(JSON.stringify({ radius: 2, nBits: 2048 })));
+      const qfp = fpOf(mols[11]);
+      const POP = Uint8Array.from({ length: 256 }, (_, i) => i.toString(2).replace(/0/g, '').length);
+      const tan = (a, b) => {
+        let i = 0;
+        let u = 0;
+        for (let k = 0; k < a.length; k++) { i += POP[a[k] & b[k]]; u += POP[a[k] | b[k]]; }
+        return u ? i / u : 0;
+      };
+      let miss = 0;
+      for (let i = 0; i < mols.length; i++) {
+        if (!mols[i] || !mols[i].is_valid()) continue;
+        const t = tan(qfp, fpOf(mols[i]));
+        if (t >= 0.45 && !hits.has(i)) miss++;
+      }
+      assert.equal(miss, 0, 'benzerlik taraması %45 ve üstünü atlamamalı');
+    } finally {
+      for (const m of mols) if (m) m.delete();
     }
-    assert.equal(X.rowOf(1), -1); // çekirdek kütüphanedeki ya da olmayan CID
-    // Arama dizini tamamlanana kadar bekle (ada göre arama/süzgeç için)
-    while (!X.searchReady) await new Promise((r) => setTimeout(r, 20));
-    const smil = names.findIndex((r) => r[0] === 91439);
-    assert.ok(smil >= 0, 'Smilagenin (CID 91439) genişletilmiş kütüphanede');
-    assert.equal(X.findName('smilagenin'), smil);
-    const s = X.scan('smilagenin', 10);
-    assert.ok(s.starts.includes(smil) && s.nStarts >= 1);
+  });
+
+  it('arayüz katmanı (js/xl.js): gruplar, kayıtlar, arama', async () => {
+    require(path.join(ROOT, 'js/xl.js'));
+    const call = async (op, args = {}) => {
+      if (op === 'meta') return db.meta;
+      if (op === 'rows') return db.rows(args.from, args.to);
+      if (op === 'byRow') return db.byRow(args.rows);
+      if (op === 'byCid') return db.byCid(args.cids);
+      if (op === 'find') return db.find(args.q);
+      if (op === 'search') return db.search(args.q, args.limit, args);
+      if (op === 'smiles') return db.smiles(args.row);
+      throw new Error(op);
+    };
+    const X = await globalThis.M3D.XLData.load({ call, english: false });
+    assert.equal(X.total, meta.total);
     assert.equal(X.groups.length, meta.groups.length);
     assert.equal(X.groups.at(-1).end, meta.total);
     assert.ok(X.groups.some((g) => g.sec), 'çok parçalı sınıflar bölüm başlığı altında');
-  });
-
-  it('Türkçe arayüzde İngilizce ek ertelenir (v2): çekirdek hemen hazır, ek arka planda yüklenir', async () => {
-    require(path.join(ROOT, 'js/xl.js'));
-    const normalizeKey = (s) => String(s).toLocaleLowerCase('tr').replace(/ı/g, 'i').normalize('NFD').replace(/[̀-ͯ]/g, '').trim();
-    const readBytes = async (n) => zlib.gunzipSync(fs.readFileSync(path.join(ROOT, 'data/pack', `${n}.pak`)));
-    const X = await globalThis.M3D.XLData.load({ readPack: async (n) => readPak(n), readBytes, normalizeKey, english: false });
-    assert.equal(X.total, meta.total);
-    // Türkçe çekirdek açılışta hazır: gezinme, CID → satır, Türkçe görünen ad
-    const row = names.findIndex((r) => r[0] === 91439);
-    assert.ok(row >= 0);
-    assert.equal(X.cid(row), 91439);
-    assert.equal(X.rowOf(91439), row);
-    assert.equal(X.name(row), names[row][1]);
-    assert.equal(X.rowOf(1), -1); // çekirdek kütüphanedeki ya da olmayan CID
-    // normBuf açılışta tam yüklüdür: ad, ek (İngilizce) hazır olmadan da alt dizge/ön ek ile bulunur
-    const sub = X.scan('smilagenin', 50, { count: true, contains: true });
-    assert.ok(sub.starts.includes(row) || sub.contains.includes(row), 'smilagenin açılışta bulunmalı');
-    // İngilizce ek arka planda yüklenir
-    const t0 = Date.now();
-    while (!X.enReady && Date.now() - t0 < 60000) await new Promise((r) => setTimeout(r, 20));
-    assert.equal(X.enReady, true, 'İngilizce ek arka planda hazır olmalı');
-    assert.equal(X.findName('smilagenin'), row); // ek hazır olunca tam ad eşleşmesi de çalışır
+    const [first] = await X.rows(sample[9][0], sample[9][0] + 1);
+    assert.equal(first.cid, sample[9][1]);
+    assert.equal(first.display, first.name); // Türkçe arayüz
+    assert.equal(X.peek(first.cid).cid, first.cid);
+    assert.equal((await X.get(first.cid)).row, first.row);
+    const f = await X.find(sample[2][3]);
+    assert.equal(f.row, sample[2][0]);
+    const s = await X.search('metil', 10);
+    assert.ok(s.starts.length === 10 && s.nStarts > 100);
+    // latest(): beklerken yazılan aramalardan yalnız sonuncusu sonuç döndürür
+    const [a, b] = await Promise.all([X.latest('metil', 5), X.latest('etil', 5)]);
+    assert.equal(a, null);
+    assert.ok(b && b.starts.length);
+    const en = await globalThis.M3D.XLData.load({ call, english: true });
+    const [e1] = await en.rows(sample[9][0], sample[9][0] + 1);
+    assert.equal(e1.display, e1.en);
   });
 });

@@ -132,35 +132,29 @@
   }
 
   let LABELS = null; // kütüphane sorgusu → Türkçe ad
-  function libraryLabel(query) {
+  const cidIn = (query) => Number((/^cid:(\d+)$/i.exec(query || '') || [])[1]) || 0;
+  /** Kütüphanedeki ad: çekirdek kütüphane, sonra genişletilmiş kütüphane (diskten okunur → eşzamansız). */
+  async function libraryLabel(query) {
     if (!LABELS) {
       LABELS = new Map();
       for (const cat of M3D.LIBRARY || []) for (const g of cat.groups) for (const [tr, q] of g.items) if (!LABELS.has(q)) LABELS.set(q, tr);
     }
     const hit = LABELS.get(query);
     if (hit) return hit;
-    const X = M3D.XL;
-    const m = X && /^cid:(\d+)$/i.exec(query);
-    const row = m ? X.rowOf(Number(m[1])) : -1;
-    return row >= 0 ? X.display(row) : null;
+    const cid = M3D.XL ? cidIn(query) : 0;
+    const r = cid ? await M3D.XL.get(cid).catch(() => null) : null;
+    return r ? r.display : null;
   }
 
-  // Kütüphaneye sonradan alt bölümler eklenince (genişletilmiş kütüphane) sözlük yeniden kurulur
-  function resetDictionary() {
-    DICT = null;
-    LABELS = null;
-  }
-
-  function lookupDict(text) {
+  async function lookupDict(text) {
     const n = normalizeKey(text);
     const hit = dictionary().get(n);
     if (hit) return hit;
-    const X = M3D.XL;
-    const row = X && n ? X.findName(n) : -1;
-    return row >= 0 ? { query: `cid:${X.cid(row)}`, label: X.display(row) } : null;
+    const r = M3D.XL && n ? await M3D.XL.find(n).catch(() => null) : null;
+    return r ? { query: `cid:${r.cid}`, label: r.display } : null;
   }
 
-  function suggestLocal(text, limit = 6) {
+  async function suggestLocal(text, limit = 6) {
     const n = normalizeKey(text);
     if (!n) return [];
     const starts = [];
@@ -177,12 +171,13 @@
       }
     }
     // Genişletilmiş kütüphane: önerileri tamamlar
-    const X = M3D.XL;
-    if (X && starts.length < limit) {
-      const r = X.scan(n, limit, { count: false, contains: n.length >= 3 });
-      const item = (row) => ({ query: `cid:${X.cid(row)}`, label: X.display(row) });
-      for (const row of r.starts) if (starts.length < limit) starts.push(item(row));
-      if (n.length >= 3) for (const row of r.contains) if (contains.length < limit) contains.push(item(row));
+    if (M3D.XL && n.length >= 2 && starts.length < limit) {
+      const r = await M3D.XL.search(n, limit, { count: false, contains: n.length >= 3 }).catch(() => null);
+      const item = (x) => ({ query: `cid:${x.cid}`, label: x.display });
+      if (r) {
+        for (const x of r.starts) if (starts.length < limit) starts.push(item(x));
+        for (const x of r.contains) if (contains.length < limit) contains.push(item(x));
+      }
     }
     return starts.concat(contains).slice(0, limit);
   }
@@ -241,23 +236,6 @@
     shardCache.set(name, p);
     if (shardCache.size > 8) shardCache.delete(shardCache.keys().next().value);
     return p;
-  }
-
-  // Ham (JSON ayrıştırmadan) açılmış baytlar — büyük ikili paketler için (ör. genişletilmiş kütüphane dizini)
-  async function readPackBytes(name) {
-    const r = await fetch(`${PACK_BASE}${name}.pak`);
-    if (!r.ok) return null;
-    let buf = new Uint8Array(await r.arrayBuffer());
-    // "H4sI…": base64 metne çevrilmiş gzip (yalnızca metin sunan ortamlar)
-    if (buf[0] === 0x48 && buf[1] === 0x34 && buf[2] === 0x73 && buf[3] === 0x49) {
-      const bin = atob(new TextDecoder().decode(buf).trim());
-      buf = Uint8Array.from(bin, (c) => c.charCodeAt(0));
-    }
-    if (buf[0] === 0x1f && buf[1] === 0x8b) {
-      const stream = new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'));
-      return new Uint8Array(await new Response(stream).arrayBuffer());
-    }
-    return buf;
   }
 
   async function fromPack(key) {
@@ -346,18 +324,18 @@
   /** Genişletilmiş kütüphanede (kanonik SMILES ile, kimya iş parçacığında) bul: { cid, name, smiles } ya da null. */
   async function xlLookup(input) {
     const E = engine();
-    if (!M3D.XL || !E || !E.xlFind) return null;
-    const r = await E.xlFind(input).catch(() => null);
-    return r ? { cid: r.cid, name: libraryLabel(`cid:${r.cid}`), smiles: r.smiles } : null;
+    if (!M3D.XL || !E) return null;
+    const smiles = await E.canonical(input).catch(() => null);
+    const row = smiles ? await M3D.XL.locate(smiles).catch(() => null) : null;
+    const it = row === null || row === undefined ? null : (await M3D.XL.byRow([row]).catch(() => []))[0];
+    return it ? { cid: it.cid, name: it.display, smiles } : null;
   }
 
   /** Genişletilmiş kütüphanedeki bir CID'nin SMILES'ı (internet yokken yerel 3B için) ya da null. */
   async function xlSmiles(cid) {
-    const X = M3D.XL;
-    const E = engine();
-    const row = X ? X.rowOf(cid) : -1;
-    if (row < 0 || !E || !E.xlSmiles) return null;
-    return E.xlSmiles(Number(cid), row).catch(() => null);
+    if (!M3D.XL) return null;
+    const it = await M3D.XL.get(cid).catch(() => null);
+    return it ? M3D.XL.smiles(it.row).catch(() => null) : null;
   }
 
   /* ---------- PubChem ---------- */
@@ -464,7 +442,7 @@
       const key = await engine().identify(smiles).catch(() => null);
       const packed = key && (await fromPack(String(key)).catch(() => null));
       if (packed) {
-        packed.meta.label = label || libraryLabel(key);
+        packed.meta.label = label || (await libraryLabel(key));
         return packed;
       }
       // Genişletilmiş kütüphanede (PubChem) varsa adıyla ve CID'siyle, 3B yerelde
@@ -615,7 +593,7 @@
     }
 
     if (mode === 'auto' || mode === 'name') {
-      const hit = lookupDict(q);
+      const hit = await lookupDict(q);
       if (hit) {
         // İngilizce arayüzde kütüphane adının İngilizcesi (data/pack/names-en.json)
         const en = M3D.I18N && M3D.I18N.lang === 'en' && M3D.NAMES_EN && M3D.NAMES_EN[hit.query];
@@ -670,7 +648,7 @@
         if (cidN >= CHEMBL_OFFSET) {
           const smi = await xlSmiles(cidN);
           if (!smi || !engine()) throw notFoundError(input);
-          const ent = await localStructure(smi, { label: label || libraryLabel(`cid:${q}`), signal });
+          const ent = await localStructure(smi, { label: label || (await libraryLabel(`cid:${q}`)), signal });
           Object.assign(ent.meta, { cid: cidN, source: 'Biyoaktivite kütüphanesi (3B yerelde)' });
           return ent;
         }
@@ -679,7 +657,7 @@
         } catch (e) {
           const smi = e.network ? await xlSmiles(cidN) : null;
           if (!smi || !engine()) throw e;
-          const ent = await localStructure(smi, { label: label || libraryLabel(`cid:${q}`), signal });
+          const ent = await localStructure(smi, { label: label || (await libraryLabel(`cid:${q}`)), signal });
           Object.assign(ent.meta, { cid: cidN, source: 'Bileşik veritabanı (3B yerelde)', url: `https://pubchem.ncbi.nlm.nih.gov/compound/${q}` });
           return ent;
         }
@@ -716,7 +694,7 @@
 
   async function autocomplete(term, { signal } = {}) {
     const t = term.trim();
-    const local = suggestLocal(t, 6);
+    const local = await suggestLocal(t, 6);
     let remote = [];
     if (t.length >= 3 && !looksLikeSmiles(t) && !PDB_ID_RE.test(t)) {
       try {
@@ -775,7 +753,7 @@
 
   M3D.Sources = {
     load2D, ensure3D, localStructure, ChemText, setOnline, isOnline: () => ONLINE,
-    readPack: (name) => loadShard(name, { cache: false }), readPackBytes, resetDictionary, xlLookup, libraryLabel,
+    readPack: (name) => loadShard(name, { cache: false }), xlLookup, xlSmiles, libraryLabel,
     resolve, autocomplete, loadFile, fromText, loadCID, loadName, loadSmiles, loadPDB, loadLigand,
     lookupDict, normalizeKey, looksLikeSmiles, LookupError, isAbort, CHEMBL_OFFSET,
   };
