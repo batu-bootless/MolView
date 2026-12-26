@@ -16,10 +16,15 @@ CRASH = {139: 'bellek erişim hatası', -11: 'bellek erişim hatası', 322122547
          -4: 'geçersiz işlemci komutu', 3221225501: 'geçersiz işlemci komutu'}
 
 
+# Uygulamadaki gibi (job.set_threads): çözücüler matris kitaplığını kendi iş parçacıklarından aynı anda çağırır; kitaplık
+# kendi iş parçacıklarını da açarsa Windows'ta çöker ya da takılır. Yalnız bazı test dosyaları bunu kendi ayarlıyor.
+ENV = dict(os.environ, OPENBLAS_NUM_THREADS='1')
+
+
 def run(name):
     t = time.time()
     p = subprocess.run([sys.executable, '-I', '-X', 'utf8', '-X', 'faulthandler', '-m', 'unittest', 'discover', '-s', TESTS, '-p', name + '.py', '-v'],
-                       stdout=subprocess.PIPE, stderr=subprocess.STDOUT, encoding='utf-8', errors='replace', check=False)
+                       stdout=subprocess.PIPE, stderr=subprocess.STDOUT, encoding='utf-8', errors='replace', check=False, env=ENV)
     return name, p.returncode, time.time() - t, p.stdout
 
 
