@@ -29,7 +29,7 @@ describe('Genişletilmiş kütüphane', () => {
   });
 
   it('kütüphane toplamı en az 25.000.000; grup ve parça sayıları tutarlı', () => {
-    assert.equal(meta.v, 4);
+    assert.equal(meta.v, 5);
     assert.ok(coreCount + meta.total >= 25000000, `toplam ${coreCount} + ${meta.total}`);
     assert.equal(meta.shards, Math.ceil(meta.total / meta.shard));
     assert.equal(meta.smiLen.length, meta.shards);
@@ -251,5 +251,53 @@ describe('Genişletilmiş kütüphane', () => {
     } finally {
       await S.stop(id);
     }
+  });
+
+  it('parmak izi süzgeci: ayrıştırmadan elenen satır gerçekten eşiğin altında', async () => {
+    const meta = JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(PACK, 'xl.pak'))).toString('utf8'));
+    assert.ok(Array.isArray(meta.fp) && meta.fp.length, 'pakette parmak izi var');
+    const smiles = DB.openSmiles(PACK, meta);
+    const fps = DB.openFp(PACK, meta);
+    const x = new WebAssembly.Instance(new WebAssembly.Module(fs.readFileSync(path.join(ROOT, 'electron/xl-scan.wasm')))).exports;
+    x.init();
+    const N = meta.shard;
+    const OUT = 16 * N;
+    const Q = ['CC(=O)Oc1ccccc1C(=O)O', 'Cn1c(=O)c2c(ncn2C)n(C)c1=O', 'c1ccc(-c2ccccc2)cc1', 'CCO', 'NC(=O)c1ccccc1O'];
+    let eslesme = 0;
+    for (const shard of [0, (meta.smiLen.length / 2) | 0]) {
+      const text = smiles.read(shard);
+      const fp = fps.read(shard);
+      const put = () => {
+        const at = x.input(text.length + 64 + OUT + fp.length + 8);
+        const m = new Uint8Array(x.memory.buffer);
+        m.set(text, at);
+        m[at + text.length] = 10;
+        const out = (at + text.length + 1 + 15) & ~15;
+        const fpAt = (out + OUT + 7) & ~7;
+        m.set(fp, fpAt);
+        return { at, out, fpAt };
+      };
+      for (const q of Q) {
+        // Sorgu tarayıcıya ayrı yazılır, sonra parça metni yerine konur
+        const qb = Buffer.from(q);
+        const qat = x.input(qb.length + 64);
+        new Uint8Array(x.memory.buffer).set(qb, qat);
+        new Uint8Array(x.memory.buffer)[qat + qb.length] = 10;
+        assert.ok(x.simq(qat) > 0, `sorgu okundu: ${q}`);
+        const { at, out, fpAt } = put();
+        for (const lim of [300, 600]) {
+          const n1 = x.sim(at, text.length + 1, out, N, lim, 0);
+          const a1 = Array.from(new Uint32Array(x.memory.buffer, out, 4 * n1));
+          const n2 = x.sim(at, text.length + 1, out, N, lim, fpAt);
+          const a2 = Array.from(new Uint32Array(x.memory.buffer, out, 4 * n2));
+          assert.equal(n2, n1, `${q} eşik ${lim}: parmak izi süzgeci eşleşen satır eledi`);
+          assert.deepEqual(a2, a1, `${q} eşik ${lim}: sonuçlar birebir aynı`);
+          eslesme += n1;
+        }
+      }
+    }
+    assert.ok(eslesme > 0, 'karşılaştırmada eşleşme bulundu');
+    smiles.close();
+    fps.close();
   });
 });

@@ -5,6 +5,7 @@
  *  - sub(): alt yapı ön elemesi. Sorgu, electron/xl-query.js'in çıkardığı plandır (gerekli koşullar). Elenen
  *    satır kesinlikle eşleşmez; kalanları arayüzdeki kimya motoru kesin olarak denetler.
  *  - sim(): Morgan çevreleri (yarıçap 2) ile Tanimoto benzerliği; en yüksek puanlıları kimya motoru yeniden puanlar.
+ *    Pakette satır başına 8 baytlık parmak izi varsa (fp() ile hazırlanır) satırların çoğu ayrıştırılmadan elenir.
  * Bütün diziler durağandır; molekül başına bellek ayrılmaz.
  */
 typedef unsigned char u8;
@@ -50,6 +51,18 @@ EXPORT(input) u8 *input(u32 n) {
     cap = n + 64;
   }
   return (u8 *)base;
+}
+
+/* Satır sonu: sekizer bayt taranır (girdi alanının sonunda 64 bayt pay vardır) */
+static inline const u8 *eol(const u8 *s) {
+  for (;;) {
+    u64 v;
+    __builtin_memcpy(&v, s, 8);
+    u64 m = v ^ 0x0a0a0a0a0a0a0a0aull;
+    m = (m - 0x0101010101010101ull) & ~m & 0x8080808080808080ull;
+    if (m) return s + (__builtin_ctzll(m) >> 3);
+    s += 8;
+  }
 }
 
 /* ---------- molekül ---------- */
@@ -373,7 +386,7 @@ static inline u32 wget(u32 key) { /* molekül başına bir kez sayılır */
 
 /* Ayrıştırılmış molekülün çevrelerini çıkarır. common/total: sorguyla ortak ve toplam farklı çevre.
  * lim > 0 ise en çok ulaşılabilecek benzerlik lim'in (binde) altına düşünce 0 döner. */
-static u32 morgan(u32 *common, u32 *total, u32 lim, u32 *list) {
+static u32 morgan(u32 *common, u32 *total, u32 lim, u32 *list, u32 wq) {
   static u32 inv0[MAXA];
   u32 c = 0, n = 0, more = 0;
   if (++stamp == 0) { for (u32 i = 0; i < TAB; i++) fst[i] = envSt[i] = 0; stamp = 1; }
@@ -383,7 +396,7 @@ static u32 morgan(u32 *common, u32 *total, u32 lim, u32 *list) {
     u32 z = type[a] & 127;
     u32 h = mix(mix(mix(mix(mix(0x3c6ef372u, z), deg[a] + hcount[a]), hcount[a]), (u32)(charge[a] + 16)), iso[a] * 2 + ring[a]);
     inv[a] = h; dead[a] = 0;
-    if (list) inv0[a] = h;
+    if (wq) inv0[a] = h;
     if (!big) for (u32 w = 0; w < W; w++) env[a][w] = 0;
     if (addf(h)) { if (list) list[n] = h; n++; if (inQ(h)) { c++; more += wget(h); } }
   }
@@ -430,7 +443,7 @@ static u32 morgan(u32 *common, u32 *total, u32 lim, u32 *list) {
       if (hit) { dead[a] = 1; continue; }
       envSt[i] = stamp; envAt[i] = ne;
       for (u32 w = 0; w < W; w++) envList[ne][w] = env2[a][w];
-      if (list) { cen0[ne] = inv0[a]; cen1[ne] = r == 2 ? inv[a] : 0; }
+      if (wq) { cen0[ne] = inv0[a]; cen1[ne] = r == 2 ? inv[a] : 0; }
       envInv[ne++] = h;
     }
     if (!big) {
@@ -438,11 +451,37 @@ static u32 morgan(u32 *common, u32 *total, u32 lim, u32 *list) {
       for (u32 a = 0; a < na; a++) for (u32 w = 0; w < W; w++) env[a][w] = env2[a][w];
     }
     for (u32 a = 0; a < na; a++) inv[a] = nxt[a];
-    if (list && !big) for (u32 k = first; k < ne; k++) { wadd(cen0[k], 1); if (r == 2) wadd(cen1[k], 1); }
+    if (wq && !big) for (u32 k = first; k < ne; k++) { wadd(cen0[k], 1); if (r == 2) wadd(cen1[k], 1); }
     if (lim && r == 1 && (c + more) * 1000 < lim * (nqf + n - c)) return 0;
   }
   *common = c; *total = n;
   return 1;
+}
+
+/* ---------- parmak izi ---------- */
+/* Satır başına 8 bayt: 56 bitlik çevre damgası + farklı çevre sayısı (255'te durur). Taramada,
+ * molekül ayrıştırılmadan ortak çevre sayısına üst sınır verir; elenen satır kesinlikle eşiğin altındadır. */
+#define FPBITS 56
+static u32 LANE[7][256]; /* damganın her baytı → o baytın bitlerine düşen sorgu çevresi sayısı */
+static inline u32 bitOf(u32 h) { return (u32)(((u64)(u32)(h * 0x85ebca6bu) * FPBITS) >> 32); }
+
+/* Parçadaki her satır için parmak izi yazar (okunamayan satır: sıfır). out: 8 × satır sayısı bayt. */
+EXPORT(fp) u32 fp(const u8 *s, u32 len, u8 *out) {
+  static u32 list[3 * MAXA];
+  const u8 *e = s + len;
+  u32 row = 0;
+  while (s < e) {
+    const u8 *end = eol(s);
+    u32 c, n;
+    u64 v = 0;
+    if (parse(s, 1) && morgan(&c, &n, 0, list, 0)) {
+      for (u32 k = 0; k < n; k++) v |= 1ull << bitOf(list[k]);
+      v = (v & ((1ull << FPBITS) - 1)) | ((u64)(n > 255 ? 255 : n) << FPBITS);
+    }
+    __builtin_memcpy(out + 8 * row, &v, 8);
+    s = end + 1; row++;
+  }
+  return row;
 }
 
 /* Sorgu SMILES'ı girdi alanının başında; farklı çevre sayısını döndürür (0: okunamadı) */
@@ -453,25 +492,44 @@ EXPORT(simq) u32 simq(const u8 *s) {
   for (u32 i = 0; i < 2048; i++) wst[i] = 0;
   nqf = 0;
   if (!parse(s, 1) || na > 300 || nb > 256) return 0;
-  morgan(&c, &n, 0, list);
+  morgan(&c, &n, 0, list, 1);
+  u32 w[FPBITS];
+  for (u32 b = 0; b < FPBITS; b++) w[b] = 0;
   for (u32 k = 0; k < n; k++) {
     u32 i = (list[k] * 0x9e3779b1u) >> 22;
     while (qst[i]) i = (i + 1) & 1023;
     qst[i] = 1; qkey[i] = list[k];
+    w[bitOf(list[k])]++;
   }
+  for (u32 i = 0; i < 7; i++)
+    for (u32 b = 0; b < 256; b++) {
+      u32 sum = 0;
+      for (u32 j = 0; j < 8; j++) if (b & (1u << j)) sum += w[8 * i + j];
+      LANE[i][b] = sum;
+    }
   nqf = n;
   return n;
 }
-/* Benzerliği (binde) lim ve üstü olan satırlar: [başlangıç, uzunluk, satır, puan] */
-EXPORT(sim) u32 sim(const u8 *s, u32 len, u32 *out, u32 max, u32 lim) {
+/* Benzerliği (binde) lim ve üstü olan satırlar: [başlangıç, uzunluk, satır, puan].
+ * fps: satır başına 8 baytlık parmak izi (0: yok, bütün satırlar ayrıştırılır). */
+EXPORT(sim) u32 sim(const u8 *s, u32 len, u32 *out, u32 max, u32 lim, const u8 *fps) {
   const u8 *e = s + len, *base = s;
   u32 row = 0, n = 0;
   while (s < e && n < max) {
-    const u8 *end = s;
-    while (*end != '\n') end++;
-    u32 c, t;
+    const u8 *end = eol(s);
+    u32 c, t, go = 1;
+    if (fps) { /* damgadan üst sınır: ortak çevre sayısı en çok cb, farklı çevre sayısı en az tb */
+      u64 v;
+      __builtin_memcpy(&v, fps + 8 * row, 8);
+      u32 cb = 0;
+      for (u32 i = 0; i < 7; i++) cb += LANE[i][(u32)(v >> (8 * i)) & 255];
+      if (cb > nqf) cb = nqf;
+      u32 tb = (u32)(v >> FPBITS);
+      if (tb < cb) tb = cb;
+      go = cb * 1000 >= lim * (nqf + tb - cb);
+    }
     /* molekül çok küçükse yeterli ortak çevresi olamaz: harf sayısı atom sayısından az olamaz */
-    if ((u64)3 * (end - s) * 1000 >= (u64)lim * nqf && parse(s, 1) && morgan(&c, &t, lim, 0)) {
+    if (go && (u64)3 * (end - s) * 1000 >= (u64)lim * nqf && parse(s, 1) && morgan(&c, &t, lim, 0, 0)) {
       u32 sc = c * 1000 / (nqf + t - c);
       if (sc >= lim) { out[4 * n] = (u32)(s - base); out[4 * n + 1] = (u32)(end - s); out[4 * n + 2] = row; out[4 * n + 3] = sc; n++; }
     }

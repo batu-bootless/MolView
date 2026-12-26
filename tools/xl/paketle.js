@@ -9,12 +9,13 @@
  * (suz.py alt) · patent.u16 (CID başına patent sayısı). Adaylar en çok patentte geçenden başlayarak alınır.
  *
  * Paketler (satır sırası hepsinde aynı; sınıf → alfabetik 1000'lik gruplar):
- *   xl.pak       gzip JSON: { v: 4, built, total, shard, shards, rowStep, tok: [parça baytları], post: […], cid: […], classes, groups }
+ *   xl.pak       gzip JSON: { v: 5, built, total, shard, shards, rowStep, tok: [parça baytları], post: […], cid: […], fp: […], classes, groups }
  *   xl-voc.pak   gzip ikili: sözcük tablosu (sıklık sırasıyla) + dizin uzunlukları + satır konumları
  *   xl-t{i}.bin  adlar: satır başına sözcük numaraları (varint), 0 ile biter — yalnız İngilizce ad; Türkçesi js/translit.js ile türetilir
  *   xl-p{i}.bin  sözcük → satırlar (varint: fark·2 + "ad bu sözcükle başlıyor" biti)
  *   xl-c{i}.bin  CID'ler (Int32)
  *   xl-s{i}.bin  SMILES: 100.000 satırlık zstd parçaları art arda (boyları xl.pak smiLen)
+ *   xl-f{i}.bin  parmak izleri: satır başına 8 bayt (tools/xl/parmak.js, yaz'ın sonunda çalışır)
  * .bin dosyaları sıkıştırılmaz: uygulama yalnız gereken baytları diskten okur (bellekte tutmaz).
  */
 'use strict';
@@ -358,6 +359,7 @@ async function write(dir, out) {
   });
   const meta = { v: 4, built: new Date().toISOString().slice(0, 10), total: N, shard: SHARD, shards: jobs.length, rowStep: ROW_STEP, words: V, tok, post: posts, cid, smi, smiLen: packed.map((b) => b.length), classes, groups: G };
   save('xl.pak', await gz(Buffer.from(JSON.stringify(meta))));
+  await require('./parmak').build(out); // parmak izleri + biçim v5
   for (const c of order) console.log(`  ${rules.classes[Number(c)].cat} › ${rules.classes[Number(c)].tr}: ${usedCls.get(c)}`);
   say(`${N} yapı · ${(bytes / 1e6).toFixed(0)} MB (ad ${(sb.length / 1e6).toFixed(0)}, dizin ${(post.length / 1e6).toFixed(0)}, sözcük ${V})`);
 }

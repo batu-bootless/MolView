@@ -46,7 +46,7 @@
 
   async function load({ call, english = false }) {
     const meta = await call('meta');
-    if (!meta || meta.v !== 4 || !Array.isArray(meta.groups)) return null;
+    if (!meta || meta.v !== 5 || !Array.isArray(meta.groups)) return null;
     const cache = new Map();
     const rec = (a) => {
       if (!a) return null;

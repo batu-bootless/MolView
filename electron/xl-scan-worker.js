@@ -7,11 +7,12 @@
 const fs = require('fs');
 const path = require('path');
 const { parentPort, workerData } = require('worker_threads');
-const { openSmiles } = require('./xl-db');
+const { openSmiles, openFp } = require('./xl-db');
 const { compile, write } = require('./xl-query');
 
 const { dir, meta } = workerData;
 const smiles = openSmiles(dir, meta);
+const fps = openFp(dir, meta); // satır başına 8 baytlık parmak izi (yoksa null: bütün satırlar ayrıştırılır)
 const x = new WebAssembly.Instance(new WebAssembly.Module(fs.readFileSync(path.join(__dirname, 'xl-scan.wasm')))).exports;
 x.init();
 
@@ -56,13 +57,19 @@ function scan({ id, shard, spec, lim }) {
   }
   const N = meta.shard;
   const cols = spec.op === 'sim' ? 4 : 3;
-  const at = load(text, 4 * cols * N);
+  const fp = spec.op === 'sim' && fps ? fps.read(shard) : null;
+  const at = load(text, 4 * cols * N + (fp ? fp.length + 8 : 0));
   const out = (at + text.length + 1 + 15) & ~15;
+  let fpAt = 0;
+  if (fp) {
+    fpAt = (out + 4 * cols * N + 7) & ~7;
+    new Uint8Array(x.memory.buffer).set(fp, fpAt);
+  }
   if (spec.op === 'sub' && !plan) { // plan çıkarılamayan sorgu: bütün satırlar denetlenir
     const n = Math.min(N, meta.total - base);
     return { rows: Uint32Array.from({ length: n }, (_, i) => base + i), text: new Uint8Array(text) };
   }
-  const n = spec.op === 'sim' ? x.sim(at, text.length + 1, out, N, lim) : x.sub(at, text.length + 1, out, N);
+  const n = spec.op === 'sim' ? x.sim(at, text.length + 1, out, N, lim, fpAt) : x.sub(at, text.length + 1, out, N);
   const v = new Uint32Array(x.memory.buffer, out, cols * n);
   const rows = new Uint32Array(n);
   const scores = cols === 4 ? new Uint16Array(n) : undefined;

@@ -120,10 +120,23 @@ function openSmiles(dir, meta) {
   return { read: (i) => zlib.zstdDecompressSync(f.read(at[i], at[i + 1])), close: () => f.close() };
 }
 
+// Parmak izleri: satır başına 8 bayt (56 bitlik çevre damgası + farklı çevre sayısı); yoksa null
+function openFp(dir, meta) {
+  if (!Array.isArray(meta.fp) || !meta.fp.length) return null;
+  const f = new Parts(dir, 'xl-f', meta.fp);
+  return {
+    read: (i) => {
+      const at = 8 * i * meta.shard;
+      return f.read(at, Math.min(at + 8 * meta.shard, f.length));
+    },
+    close: () => f.close(),
+  };
+}
+
 function open(dir) {
   const readPak = (name) => zlib.gunzipSync(fs.readFileSync(path.join(dir, `${name}.pak`)));
   const meta = JSON.parse(readPak('xl').toString('utf8'));
-  if (meta.v !== 4) throw new Error('Genişletilmiş kütüphane biçimi uyuşmuyor.');
+  if (meta.v !== 5) throw new Error('Genişletilmiş kütüphane biçimi uyuşmuyor.');
   const N = meta.total;
   const V = meta.words;
   const voc = readPak('xl-voc');
@@ -523,4 +536,4 @@ function open(dir) {
   };
 }
 
-module.exports = { open, openSmiles, normalizeKey, TOKEN_RE, hasPostings, trToken };
+module.exports = { open, openSmiles, openFp, normalizeKey, TOKEN_RE, hasPostings, trToken };
