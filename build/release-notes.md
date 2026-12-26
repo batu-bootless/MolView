@@ -1,3 +1,11 @@
+## MolView 0.47.1
+
+**Genişletilmiş kütüphanede arama hızlandı**
+- Benzerlik aramasında sonuçlar tarama bitene kadar beklemiyor: en iyi eşleşmeler yarım saniye içinde listeleniyor ve tarama ilerledikçe liste kendiliğinden düzeliyor. Aynı molekülün benzerleri yeniden arandığında sonuç anında geliyor.
+- Ada göre aramada çok yaygın sözcükler (metil, fenil, benzoik asit gibi) 2–5 kat daha hızlı; dosyalar işletim sistemi önbelleğinde değilken, yani uygulamanın ilk açılışında, fark daha da büyük. Sonuç sayısı çok yüksek olduğunda "50.000+" biçiminde yazılıyor.
+- Son aramaların sonucu saklanıyor: arama kutusunda geri silip yeniden yazınca bekleme olmuyor.
+- Yapı araması sorgusu artık kütüphanedeki yazıma çevriliyor: halkaları açık yazılmış SMILES ile ya da doğrudan yapı dosyasıyla yapılan aramalar da eşleşiyor.
+
 ## MolView 0.47.0
 
 **Kütüphane 27 milyon moleküle çıktı**
