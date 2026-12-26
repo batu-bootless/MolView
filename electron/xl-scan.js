@@ -15,7 +15,7 @@ const { Worker } = require('worker_threads');
 
 const IDLE_MS = 45000;
 
-function createScanner({ dir, meta, worker, log = console, threads = Math.max(1, Math.min(8, os.cpus().length - 1)) }) {
+function createScanner({ dir, meta, worker, log = console, threads = Math.max(1, Math.min(12, os.cpus().length - 1)) }) {
   const pool = []; // { w, job }
   const scans = new Map();
   let seq = 0;
