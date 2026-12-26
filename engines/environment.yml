@@ -2,7 +2,8 @@
 # Her platformda micromamba ile kurulur, budanır (prune.txt), conda-pack ile paketlenir
 # (.github/workflows/engines.yml). Sürümler sabittir: bir sürümü değiştirince
 # engines/manifest.json'daki paket sürümü (packVersion) de bir artırılmalıdır.
-# libopenblas 0.3.34 kullanılmaz: Windows'ta AVX-512'li AMD işlemcilerde matris çarpımında çöker (OpenBLAS #6013).
+# libopenblas platforma göre: 0.3.34 Windows'ta AVX-512'li AMD işlemcilerde matris çarpımında çöker (OpenBLAS #6013),
+# 0.3.33 ise Apple işlemcilerde yanlış sonuç verir (motor testlerinde 42 hata; 0.3.34'te yok).
 # libxc-c ve xcfun, 1. pakette kurulan sürümlere sabittir. İşlemci düzeyi iş akışında platform başına verilir.
 # Ek olarak pip ile: pyscf-properties (Apache-2.0), sabit commit — iş akışında kurulur.
 name: molview-engines
@@ -14,7 +15,8 @@ dependencies:
   - scipy
   - h5py
   - libblas=*=*openblas
-  - libopenblas=0.3.33
+  - sel(win): libopenblas=0.3.33
+  - sel(unix): libopenblas=0.3.34
   - pyscf=2.15.1
   - libxc-c=7.2.0
   - xcfun=2.1.1
