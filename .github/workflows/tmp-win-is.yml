@@ -14,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        ad: [blas, testler]
+        ad: [blas]
         n: [1, 2, 3]
     defaults:
       run:
@@ -55,9 +55,9 @@ jobs:
               a, b = rng.normal(size=(n, k)), rng.normal(size=(k, m))
               J += [('dgemm', lambda a=a, b=b: a @ b), ('sgemm', lambda a=a.astype('f'), b=b.astype('f'): a @ b), ('dsyrk', lambda a=a: a @ a.T), ('dgemv', lambda a=a, x=b[:, 0]: a @ x)]
               x, y = c(n, k), c(k, m); J += [('zgemm', lambda x=x, y=y: x @ y), ('cgemm', lambda x=x.astype('F'), y=y.astype('F'): x @ y)]
-          for n in (6, 30, 90, 200):
+          for n in (6, 30, 36, 72, 90, 150, 200, 300):
               a = rng.normal(size=(n, n)); s = a @ a.T + n * np.eye(n)
-              J += [('eigh', lambda s=s: np.linalg.eigvalsh(s)), ('chol', lambda s=s: np.linalg.cholesky(s)), ('solve', lambda s=s, a=a: np.linalg.solve(s, a)), ('trsm', lambda s=np.linalg.cholesky(s), a=a: sl.solve_triangular(s, a, lower=True))]
+              J += [('eigvalsh', lambda s=s: np.linalg.eigvalsh(s)), ('eigh', lambda s=s: (lambda w, v: (v * w) @ v.T)(*np.linalg.eigh(s))), ('zheev', lambda s=s + 1j * (a - a.T): (lambda w, v: (v * w) @ v.conj().T)(*np.linalg.eigh(s))), ('chol', lambda s=s: np.linalg.cholesky(s)), ('solve', lambda s=s, a=a: np.linalg.solve(s, a)), ('trsm', lambda s=np.linalg.cholesky(s), a=a: sl.solve_triangular(s, a, lower=True))]
           ref = [f() for _, f in J]
           bad, tot, worst, t0 = {}, 0, {}, time.time()
           while time.time() - t0 < sec:
@@ -84,29 +84,8 @@ jobs:
             P="$RUNNER_TEMP/$e/python.exe"; [ $e = e34 ] && export OPENBLAS_CORETYPE=$ZEN
             echo "@@ $e süreç içinde verilince: $("$P" -I oku.py 2>&1 | tail -1)"
             for k in "" 1 api; do for w in 2 4 12; do
-              r=$(API=$([ "$k" = api ] && echo 1) OPENBLAS_NUM_THREADS=$([ "$k" = 1 ] && echo 1) timeout 60 "$P" -I st.py $w 12 2>&1); c=$?
+              r=$(API=$([ "$k" = api ] && echo 1) OPENBLAS_NUM_THREADS=$([ "$k" = 1 ] && echo 1) timeout 60 "$P" -I -X utf8 st.py $w 20 2>&1); c=$?
               echo "@@ $e ayar=${k:-yok} eşzamanlı=$w çıkış $c :: $(echo "$r" | tail -1)"
             done; done
-          done
-          exit 0
-      - name: Testler, BLAS tek iş parçacıklı
-        if: matrix.ad == 'testler'
-        run: |
-          set +e
-          PYE="$RUNNER_TEMP/env/python.exe"
-          cat > hepsi.py <<'PY'
-          import os, sys, unittest
-          import numpy
-          from threadpoolctl import threadpool_limits, threadpool_info
-          threadpool_limits(1, user_api='blas')
-          print([(i['user_api'], i['num_threads']) for i in threadpool_info()], flush=True)
-          sys.path.insert(0, 'engines/tests')
-          s = unittest.TestSuite(unittest.defaultTestLoader.loadTestsFromName(n) for n in sys.argv[1:])
-          sys.exit(not unittest.TextTestRunner(verbosity=2).run(s).wasSuccessful())
-          PY
-          for i in 1 2 3; do s=$SECONDS
-            timeout 700 "$PYE" -I -X utf8 -X faulthandler hepsi.py test_f11_corr test_f11_tasks test_f12_oniom test_f13_pbc > o.txt 2>&1
-            echo "@@ testler tek iş parçacıklı BLAS deneme $i çıkış $? $((SECONDS-s)) sn :: $(head -1 o.txt) :: $(tail -1 o.txt)"
-            grep -aE "^(FAIL|ERROR)|fatal" o.txt | head
           done
           exit 0
