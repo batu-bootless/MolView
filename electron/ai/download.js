@@ -41,7 +41,9 @@ function guard(promise, { ms, signal, onTimeout }) {
     const cleanup = () => { if (t) clearTimeout(t); if (signal) signal.removeEventListener('abort', onAbort); };
     const onAbort = () => { cleanup(); reject(abortError()); };
     if (signal) {
-      if (signal.aborted) { reject(abortError()); return; }
+      // Durdur, söz verilen işlem başladıktan hemen sonra basıldıysa: sözün kendi hatası da yutulur,
+      // yoksa iptal hatası sahipsiz kalır (unhandledRejection)
+      if (signal.aborted) { promise.then(() => {}, () => {}); reject(abortError()); return; }
       signal.addEventListener('abort', onAbort, { once: true });
     }
     if (ms) t = setTimeout(() => { cleanup(); if (onTimeout) onTimeout(); reject(new Error('Bağlantı yanıt vermiyor (veri gelmedi)')); }, ms);
