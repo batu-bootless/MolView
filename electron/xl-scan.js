@@ -88,6 +88,7 @@ function createScanner({ dir, meta, worker, log = console, threads = Math.max(1,
     return s;
   }
   const dec = new TextDecoder('latin1');
+  const simCache = new Map(); // son benzerlik taramalarının sonucu (en çok 8)
 
   function start(spec) {
     // Aynı anda tek alt yapı/benzerlik taraması: yenisi eskisini durdurur
@@ -102,7 +103,18 @@ function createScanner({ dir, meta, worker, log = console, threads = Math.max(1,
       // Okunandan en çok birkaç parça ileride olunur: sık bulunan yapılarda boşuna taranmaz, bellek sabit kalır
       s.open = () => (s.error ? 0 : Math.max(0, Math.min(meta.shards, s.at + 3 * threads) - s.nextShard));
     } else if (spec.op === 'sim') {
+      const key = `${spec.smiles}|${spec.top || 50}|${spec.min || 0.3}`;
+      const hit = simCache.get(key);
+      if (hit) { // aynı molekülün benzerleri yeniden taranmaz
+        const s = make({ op: 'sim', smiles: String(spec.smiles) });
+        s.best = hit;
+        s.done = meta.shards;
+        s.nextShard = meta.shards;
+        s.take = () => {};
+        return s.id;
+      }
       const s = make({ op: 'sim', smiles: String(spec.smiles) });
+      s.key = key;
       s.keep = Math.max(1000, 10 * (spec.top || 50));
       s.top = Math.max(1, spec.top || 50);
       s.sent = 0; // en son gönderilen ara sonuçların zamanı
@@ -129,7 +141,13 @@ function createScanner({ dir, meta, worker, log = console, threads = Math.max(1,
     if (!s) return { items: [], done: 0, total: meta.shards, end: true, stopped: true };
     const state = (items, end) => {
       const r = { items, done: s.op === 'sub' ? s.at : s.done, total: meta.shards, end };
-      if (end) stop(id);
+      if (end) {
+        if (s.op === 'sim' && s.key && !s.error) {
+          simCache.set(s.key, items);
+          if (simCache.size > 8) simCache.delete(simCache.keys().next().value);
+        }
+        stop(id);
+      }
       return r;
     };
     if (s.op === 'sim') {
