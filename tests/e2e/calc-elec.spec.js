@@ -26,7 +26,7 @@ const DIMER = [
   ['O', -1.551007, -0.114520, 0.0], ['H', -1.934259, 0.762503, 0.0], ['H', -0.599677, 0.040712, 0.0],
   ['O', 1.350625, 0.111469, 0.0], ['H', 1.680398, -0.373741, -0.758561], ['H', 1.680398, -0.373741, 0.758561],
 ];
-const PROPS = ['hirshfeld', 'cm5', 'mk', 'mayer', 'wiberg', 'ibo', 'multipoles', 'orbital_character', 'volume', 'cdft'];
+const PROPS = ['hirshfeld', 'cm5', 'mk', 'mayer', 'wiberg', 'ibo', 'multipoles', 'orbital_character', 'volume', 'cdft', 'qtaim'];
 
 async function runJob(win, model) {
   await win.evaluate((m) => M3D.calcCtl.setModel(m), model);
@@ -160,6 +160,33 @@ describe('Hesap ekranı: orbitaller, yüzeyler, yükler ve elektrik', { timeout:
     const before = (await scene(win)).extra;
     await win.locator('#calc-results label:has-text("Sahnede ok") input').check();
     await win.waitForFunction((n) => M3D.calcCtl.scene().extra > n, before, { timeout: 5000 });
+  });
+
+  it('Yoğunluk topolojisi: kritik nokta tablosu, sahnede küreler ve bağ yolları', async () => {
+    const { win } = ctx;
+    await tab(win, 'elec');
+    const text = await win.locator('#calc-results').innerText();
+    assert.match(text, /Yoğunluk topolojisi \(QTAIM\)/);
+    // Kafein: 24 çekirdek, 25 bağ, 2 halka → Poincaré–Hopf toplamı 1 (uyarı yok)
+    assert.match(text, /Çekirdek 24 · bağ 25 · halka 2 · kafes 0; Poincaré–Hopf toplamı 1\./);
+    assert.doesNotMatch(text, /Poincaré–Hopf toplamı 1 değil/);
+    const kinds = await win.locator('#qt-table tbody tr th').allInnerTexts();
+    assert.equal(kinds.length, 27, '25 bağ + 2 halka kritik noktası');
+    assert.equal(kinds.filter((t) => /Bağ \(3,−1\)/.test(t)).length, 25);
+    assert.equal(kinds.filter((t) => /Halka \(3,\+1\)/.test(t)).length, 2);
+    const first = await win.locator('#qt-table tbody tr').first().innerText();
+    assert.match(first, /Bağ \(3,−1\)/);
+    assert.match(first, /[A-Z][a-z]?\d+–[A-Z][a-z]?\d+/);
+    const before = (await scene(win)).extra;
+    await win.locator('#calc-results label:has-text("Kritik noktalar") input').check();
+    await win.waitForFunction((n) => M3D.calcCtl.scene().extra >= n + 2, before, { timeout: 5000 });
+    const withPoints = (await scene(win)).extra;
+    await win.locator('#calc-results label:has-text("Bağ yolları") input').check();
+    await win.waitForFunction((n) => M3D.calcCtl.scene().extra > n, withPoints, { timeout: 5000 });
+    assert.equal(await win.locator('#qt-csv').count(), 1, 'Topoloji CSV düğmesi');
+    await win.locator('#calc-results label:has-text("Kritik noktalar") input').uncheck();
+    await win.locator('#calc-results label:has-text("Bağ yolları") input').uncheck();
+    await win.waitForFunction((n) => M3D.calcCtl.scene().extra === n, before, { timeout: 5000 });
   });
 
   it('Mol orbital_goster ve rapor blokları (orbital görüntüsü, yük tablosu)', async () => {

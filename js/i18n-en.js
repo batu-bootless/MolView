@@ -8,6 +8,30 @@
   const M3D = (root.M3D = root.M3D || {});
 
   const exact = {
+    // Yoğunluk topolojisi (QTAIM)
+    "Yoğunluk topolojisi (QTAIM)": "Density topology (QTAIM)",
+    "Bağ, halka ve kafes kritik noktaları; her noktada ρ, Laplasyen, eliptiklik ve enerji yoğunlukları; bağ yolları": "Bond, ring and cage critical points; ρ, Laplacian, ellipticity and energy densities at each point; bond paths",
+    "Yoğunluk topolojisi en çok 120 atomlu yapılarda hesaplanır": "The density topology is computed for structures of at most 120 atoms",
+    "Kritik noktalar": "Critical points",
+    "Bağ yolları": "Bond paths",
+    "ρ değerleri": "ρ values",
+    "Topoloji CSV": "Topology CSV",
+    "Bağ, halka ve kafes noktaları 3B görünümde küre olarak": "Bond, ring and cage points as spheres in the 3D view",
+    "Bağ kritik noktasından çekirdeklere inen yoğunluk yolu": "The density path from the bond critical point down to the nuclei",
+    "Tür": "Type",
+    "Atomlar": "Atoms",
+    "Yol (Å)": "Path (Å)",
+    "Bağ (3,−1)": "Bond (3,−1)",
+    "Halka (3,+1)": "Ring (3,+1)",
+    "Kafes (3,+3)": "Cage (3,+3)",
+    "Çekirdek (3,−3)": "Nuclear (3,−3)",
+    "Kritik noktadaki elektron yoğunluğu (e/bohr³)": "Electron density at the critical point (e/bohr³)",
+    "Yoğunluğun Laplasyeni; eksi ise paylaşılan (kovalent), artı ise kapalı kabuk etkileşimi": "Laplacian of the density; negative means a shared (covalent) interaction, positive a closed-shell one",
+    "Eliptiklik λ₁/λ₂ − 1; sıfıra yakın değer silindirik bağ": "Ellipticity λ₁/λ₂ − 1; near zero means a cylindrical bond",
+    "Toplam enerji yoğunluğu H = G + V; eksi ise bağda paylaşım var": "Total energy density H = G + V; negative means the bond is shared",
+    "|V|/G oranı; 1'in altı kapalı kabuk, 2'nin üstü kovalent": "The |V|/G ratio; below 1 closed-shell, above 2 covalent",
+    "Bağ yolunun uzunluğu": "Length of the bond path",
+    "Çekirdekler arası doğrudan uzaklık; yoldan kısa ise bağ yolu bükülmüş demektir": "The direct internuclear distance; shorter than the path means a bent bond path",
     // Araç şeridi, durum çubuğu, hesap penceresi
     "Halkalar": "Rings",
     "Gruplar ve ligandlar": "Groups and ligands",

@@ -970,7 +970,7 @@ def _orbitals(mf):
 DEFAULT_PROPERTIES = frozenset({'mulliken', 'lowdin', 'mayer', 'multipoles', 'orbital_character'})
 KNOWN_PROPERTIES = frozenset({'mulliken', 'lowdin', 'hirshfeld', 'cm5', 'npa', 'iao', 'mk', 'chelpg', 'resp',
                               'mayer', 'wiberg', 'ibo', 'multipoles', 'orbital_character', 'volume', 'cdft',
-                              'cubes'})
+                              'qtaim', 'cubes'})
 
 
 def wanted_properties(options):

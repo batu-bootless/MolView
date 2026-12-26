@@ -229,6 +229,46 @@ function fakeProps(atoms, want, charge) {
       koopmans: { IP_eV: 13.54, EA_eV: -5.84 },
     };
   }
+  if (want.has('qtaim')) {
+    const ANG = 1 / 0.529177210903;
+    const mid = (i, j) => [0, 1, 2].map((k) => ((atoms[i][k + 1] + atoms[j][k + 1]) / 2) * ANG);
+    const points = atoms.map((a, i) => ({ type: 'nucleus', rank: 3, signature: -3, atom: i, xyz: [1, 2, 3].map((k) => a[k] * ANG), rho: a[0] === 'H' ? 0.42 : 290.0, laplacian: -1.2e5, eigenvalues: [-4e4, -4e4, -4e4], G: 0.1, V: -0.2, H: -0.1 }));
+    for (const [i, j] of pairs) {
+      const d = Math.hypot(...[1, 2, 3].map((k) => atoms[i][k] - atoms[j][k])) * ANG;
+      points.push({ type: 'bond', rank: 3, signature: -1, atoms: [i, j], xyz: mid(i, j), rho: 0.3555, laplacian: -1.9395, eigenvalues: [-1.78, -1.74, 1.58], ellipticity: 0.024, G: 0.0632, V: -0.6117, H: -0.5485, path_length: d, distance: d });
+    }
+    // Halka kritik noktaları: yayılan ağaç dışı her kenar bir temel çevrim verir (Euler: Ç − B + H = 1)
+    const adj = atoms.map(() => []);
+    for (const [i, j] of pairs) { adj[i].push(j); adj[j].push(i); }
+    const parent = new Map([[0, -1]]);
+    const queue = [0];
+    const tree = new Set();
+    while (queue.length) {
+      const cur = queue.shift();
+      for (const nb of adj[cur]) if (!parent.has(nb)) { parent.set(nb, cur); tree.add(`${Math.min(cur, nb)}-${Math.max(cur, nb)}`); queue.push(nb); }
+    }
+    const up = (a0) => { const out2 = []; let c = a0; while (c !== undefined && c !== -1) { out2.push(c); c = parent.get(c); } return out2; };
+    const rings = [];
+    for (const [i, j] of pairs) {
+      if (tree.has(`${Math.min(i, j)}-${Math.max(i, j)}`) || !parent.has(i) || !parent.has(j)) continue;
+      const pi = up(i);
+      const pj = up(j);
+      const seen = new Set(pj);
+      const cut = pi.findIndex((x) => seen.has(x));
+      const cyc = [...pi.slice(0, cut + 1), ...pj.slice(0, pj.indexOf(pi[cut])).reverse()];
+      rings.push(cyc);
+    }
+    for (const cyc of rings) {
+      const ctr = [1, 2, 3].map((k) => (cyc.reduce((s2, a2) => s2 + atoms[a2][k], 0) / cyc.length) * ANG);
+      points.push({ type: 'ring', rank: 3, signature: 1, xyz: ctr, rho: 0.0197, laplacian: 0.1687, eigenvalues: [-0.02, 0.08, 0.11], G: 0.012, V: -0.0098, H: 0.0022 });
+    }
+    out.qtaim = {
+      points, unit: 'au',
+      paths: pairs.map(([i, j]) => ({ atoms: [i, j], points: [[1, 2, 3].map((k) => atoms[i][k] * ANG), mid(i, j), [1, 2, 3].map((k) => atoms[j][k] * ANG)] })),
+      counts: { nucleus: atoms.length, bond: pairs.length, ring: rings.length, cage: 0 },
+      poincare_hopf: atoms.length - pairs.length + rings.length,
+    };
+  }
   return out;
 }
 

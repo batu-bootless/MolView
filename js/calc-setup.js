@@ -445,6 +445,7 @@
     const props = Array.isArray(model.props) ? model.props : [];
     if (props.some((k) => !D().PROPERTY[k])) errors.push({ code: 'E_INPUT', msg: 'Bilinmeyen özellik seçimi', fix: { props: D().DEFAULT_PROPERTIES.slice() } });
     if (props.includes('cdft') && natoms > 1) warnings.push({ code: 'W_CDFT', msg: 'Kavramsal DFT, N+1 ve N−1 elektronlu iki ek SCF hesabı yapar' });
+    if (props.includes('qtaim') && natoms > 120) warnings.push({ code: 'W_QTAIM', msg: 'Yoğunluk topolojisi en çok 120 atomlu yapılarda hesaplanır' });
     if ((props.includes('mk') || props.includes('chelpg') || props.includes('resp')) && natoms > 200) warnings.push({ code: 'W_SIZE', msg: 'ESP uydurma büyük yapılarda çok sayıda ızgara noktası gerektirir' });
     if (model.cubes && natoms > 150) warnings.push({ code: 'W_SIZE', msg: 'Büyük yapılarda hacim verisi dosyaları yüzlerce MB olabilir; kaba ızgara önerilir' });
   }

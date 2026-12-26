@@ -1035,7 +1035,7 @@
 
     /* ---------- Sahne katmanları: yüzeyler, yük renkleri/etiketleri, dipol oku, H-bağları ---------- */
     const scene = (() => {
-      const empty = () => ({ surfaces: [], charges: null, dipole: null, hbonds: null, marks: null, overlay: null, bonds: null, vectors: null, clip: null, cavity: null, plane: null });
+      const empty = () => ({ surfaces: [], charges: null, dipole: null, hbonds: null, marks: null, overlay: null, bonds: null, vectors: null, clip: null, cavity: null, plane: null, qtaim: null });
       const SF = () => M3D.CalcSurfaces;
       let want = empty();
       const vols = new Map(); // anahtar → {text, vd, id} (son kullanılan sonda)
@@ -1200,6 +1200,13 @@
         for (const m of want.overlay || []) {
           if (!m.xyz || m.xyz.length !== atoms.length) continue;
           for (const [i, j] of m.bonds) extra.push(v.addCylinder({ start: P(m.xyz[i]), end: P(m.xyz[j]), radius: 0.07, color: m.color, fromCap: 2, toCap: 2 }));
+        }
+        if (want.qtaim) {
+          for (const c of want.qtaim.points || []) {
+            extra.push(v.addSphere({ center: P(c.center), radius: c.radius || 0.12, color: c.color }));
+            if (c.label != null) note(String(c.label), P(c.center), '#7f1d1d', 10);
+          }
+          for (const L of want.qtaim.lines || []) extra.push(v.addCylinder({ start: P(L.start), end: P(L.end), radius: 0.028, color: '#9f1239', fromCap: 1, toCap: 1 }));
         }
         if (want.hbonds && want.hbonds.on && EL()) {
           for (const b of EL().hbonds(atoms)) {

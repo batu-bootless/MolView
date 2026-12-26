@@ -231,13 +231,13 @@
       charges, spinDensity: pick('spin_density'), bonds: merged('bond_orders'), valence: merged('valence'),
       espFit: merged('esp_fit'), ibo: pick('ibo'), multipoles: pick('multipoles'),
       dipole: pick('dipole_D'), dipoleOrigin: pick('dipole_origin'),
-      polar: pick('polarizability'), volume: pick('volume'), cdft: pick('cdft'), stability: pick('stability'),
+      polar: pick('polarizability'), volume: pick('volume'), cdft: pick('cdft'), qtaim: pick('qtaim'), stability: pick('stability'),
       s2: s2 == null ? null : typeof s2 === 'object' ? s2 : { value: s2 },
       field: pick('field_au') || pick('field'), cubes,
     };
     out.hasOrbitals = sets.length > 0;
     out.hasCharges = !!(charges && Object.keys(charges).length);
-    out.hasElectric = !!(out.multipoles || out.polar || out.volume || out.cdft || (Array.isArray(out.dipole) && out.dipole.length === 3));
+    out.hasElectric = !!(out.multipoles || out.polar || out.volume || out.cdft || out.qtaim || (Array.isArray(out.dipole) && out.dipole.length === 3));
     return out;
   }
 
@@ -589,9 +589,47 @@
         contour: { cube: null, plane: 'xy', offset: 0, atoms: '1,2,3', levels: 8, normal: '0,0,1', list: '', in3d: false, fill: false, scene: null },
         clip: { near: 0, far: 0 }, cavity: null,
         dipole: false, hb: false,
+        qt: { points: false, paths: false, labels: false },
       };
     }
     return st.elec;
+  }
+
+  /** Yoğunluk topolojisi (QTAIM) bölümü: özet, 3B anahtarları, kritik nokta tablosu, CSV. */
+  function qtaimCard(box, env, q) {
+    const { h } = env;
+    const es = elecState(env);
+    const rows = P3().qtaimRows(q, env.ed.symbols);
+    const c = q.counts || {};
+    const upd = (key, val) => { es.qt[key] = val; syncScene(env); env.rerender(); };
+    const check = (key, label, title) => h('label', { class: 'calc-check', title: title || null },
+      h('input', { type: 'checkbox', checked: !!es.qt[key], 'data-qt': key, onchange: (e) => upd(key, e.target.checked) }), h('span', { text: label }));
+    box.append(h('h4', { text: 'Yoğunluk topolojisi (QTAIM)' }));
+    box.append(h('p', { class: 'calc-note muted', id: 'qt-counts',
+      text: T(`Çekirdek ${c.nucleus || 0} · bağ ${c.bond || 0} · halka ${c.ring || 0} · kafes ${c.cage || 0}; Poincaré–Hopf toplamı ${q.poincare_hopf}.`,
+        `Nuclear ${c.nucleus || 0} · bond ${c.bond || 0} · ring ${c.ring || 0} · cage ${c.cage || 0}; Poincaré–Hopf sum ${q.poincare_hopf}.`) }));
+    if (q.poincare_hopf !== 1) box.append(h('p', { class: 'calc-note warn', text: T('Poincaré–Hopf toplamı 1 değil: bazı kritik noktalar bulunamamış olabilir.', 'The Poincaré–Hopf sum is not 1: some critical points may be missing.') }));
+    box.append(h('div', { class: 'calc-row' }, check('points', 'Kritik noktalar', 'Bağ, halka ve kafes noktaları 3B görünümde küre olarak'), check('paths', 'Bağ yolları', 'Bağ kritik noktasından çekirdeklere inen yoğunluk yolu'),
+      es.qt.points ? check('labels', 'ρ değerleri') : null,
+      h('button', { type: 'button', class: 'btn ghost small', id: 'qt-csv', text: 'Topoloji CSV', onclick: () => env.saveOutput && env.saveOutput(P3().qtaimCSV(q, env.ed.symbols), `${env.base}-topoloji.csv`, 'text') })));
+    if (rows.length) {
+      box.append(h('div', { class: 'calc-scroll' }, h('table', { class: 'calc-table', id: 'qt-table' },
+        h('thead', {}, h('tr', {}, h('th', { text: 'Tür' }), h('th', { text: 'Atomlar' }),
+          h('th', { class: 'num', title: 'Kritik noktadaki elektron yoğunluğu (e/bohr³)', text: 'ρ' }),
+          h('th', { class: 'num', title: 'Yoğunluğun Laplasyeni; eksi ise paylaşılan (kovalent), artı ise kapalı kabuk etkileşimi', text: '∇²ρ' }),
+          h('th', { class: 'num', title: 'Eliptiklik λ₁/λ₂ − 1; sıfıra yakın değer silindirik bağ', text: 'ε' }),
+          h('th', { class: 'num', title: 'Toplam enerji yoğunluğu H = G + V; eksi ise bağda paylaşım var', text: 'H' }),
+          h('th', { class: 'num', title: '|V|/G oranı; 1\'in altı kapalı kabuk, 2\'nin üstü kovalent', text: '|V|/G' }),
+          h('th', { class: 'num', title: 'Bağ yolunun uzunluğu', text: 'Yol (Å)' }),
+          h('th', { class: 'num', title: 'Çekirdekler arası doğrudan uzaklık; yoldan kısa ise bağ yolu bükülmüş demektir', text: 'r (Å)' }))),
+        h('tbody', {}, rows.map((r) => h('tr', {},
+          h('th', { text: r.kind }), h('td', { text: r.atoms || '—' }),
+          h('td', { class: 'num', text: fmt(r.rho, 4) }), h('td', { class: 'num', text: fmt(r.laplacian, 4) }),
+          h('td', { class: 'num', text: r.ellipticity == null ? '—' : fmt(r.ellipticity, 3) }),
+          h('td', { class: 'num', text: fmt(r.H, 4) }), h('td', { class: 'num', text: r.ratio == null ? '—' : fmt(r.ratio, 2) }),
+          h('td', { class: 'num', text: r.path == null ? '—' : fmt(r.path, 3) }), h('td', { class: 'num', text: r.distance == null ? '—' : fmt(r.distance, 3) })))))));
+      box.append(h('p', { class: 'calc-note muted', text: T('Büyüklükler atom biriminde. ∇²ρ < 0 ve H < 0 paylaşılan (kovalent) bağı, ∇²ρ > 0 ile H ≈ 0 kapalı kabuk etkileşimini (hidrojen bağı, iyonik) gösterir. Bağ yolu çekirdekler arası uzaklıktan uzunsa bağ bükülmüştür.', 'Values in atomic units. ∇²ρ < 0 with H < 0 marks a shared (covalent) bond; ∇²ρ > 0 with H ≈ 0 a closed-shell interaction (hydrogen bond, ionic). A bond path longer than the internuclear distance means a bent bond.') }));
+    }
   }
 
   function sec(h, title, extra = null) {
@@ -806,6 +844,7 @@
     const mu = env.ed.multipoles && env.ed.multipoles.dipole ? env.ed.multipoles.dipole.D : env.ed.dipole;
     env.scene.set('dipole', es.dipole && Array.isArray(mu) ? { mu, ...(es.p3 ? es.p3.mu : {}) } : null);
     env.scene.set('hbonds', es.hb ? { on: true } : null);
+    env.scene.set('qtaim', es.qt && (es.qt.points || es.qt.paths) && env.ed.qtaim && P3() ? P3().qtaimScene(env.ed.qtaim, es.qt) : null);
     env.scene.apply();
   }
 
@@ -1269,12 +1308,13 @@
         h('p', { class: 'calc-note muted', text: 'ΔSCF ile N, N+1 ve N−1 elektronlu hesaplardan; atom katkıları Hirshfeld yükleriyle. En büyük f⁺ nükleofilin, en büyük f⁻ elektrofilin saldıracağı atomu gösterir.' }));
       }
     }
-    if (!dip && !mrows.length && !pr.length && !ed.volume && !ed.cdft) box.append(h('p', { class: 'muted', text: 'Bu hesapta elektrik özellik yok. Kurulumda Özellikler bölümünden çok kutupları, hacmi ya da kavramsal DFT\'yi seçin; kutuplanabilirlik için iş türünü Kutuplanabilirlik yapın.' }));
+    if (ed.qtaim && P3()) qtaimCard(box, env, ed.qtaim);
+    if (!dip && !mrows.length && !pr.length && !ed.volume && !ed.cdft && !ed.qtaim) box.append(h('p', { class: 'muted', text: 'Bu hesapta elektrik özellik yok. Kurulumda Özellikler bölümünden çok kutupları, hacmi ya da kavramsal DFT\'yi seçin; kutuplanabilirlik için iş türünü Kutuplanabilirlik yapın.' }));
   }
 
   const api = {
     SCHEMES, orbitalSets, itemFor, indexOfItem, levelRows, levelDiagramSVG, extractElec, chargeSchemes, chargeColor, chargeRange,
-    chargesCSV, bondRows, bondsCSV, iboSummary, hbonds, chargeCenter, dipoleArrow, multipoleRows, polarRows, optrotLines, optrotCSV, OR_AXES, cdftRows, stabilityText,
+    chargesCSV, bondRows, bondsCSV, iboSummary, hbonds, chargeCenter, dipoleArrow, multipoleRows, polarRows, optrotLines, optrotCSV, OR_AXES, cdftRows, qtaimCard, stabilityText,
     defaultIso, cubeChoices, contourSVG, chargeTableHTML, chargesBlock, orbitalBlock, isoToSlider, sliderToIso,
     renderOrbitals, renderSurfaces, renderCharges, renderElectric, selectOrbital, syncScene, elecState,
   };

@@ -80,3 +80,55 @@ test('dipoleArrow: başlangıç, ölçek ve yön seçenekleri; varsayılan eski 
   assert.ok(Math.abs(f.end[0] + 1) < 1e-9 && Math.abs(f.end[2] + 1) < 1e-9);
   assert.equal(P.dipoleArrow(CH3OH, [0, 0, 0]), null);
 });
+
+/* ---------- Yoğunluk topolojisi (QTAIM) ---------- */
+const BOHR = 0.529177210903;
+const QT = {
+  unit: 'au',
+  counts: { nucleus: 3, bond: 2, ring: 1, cage: 0 },
+  poincare_hopf: 2,
+  points: [
+    { type: 'nucleus', signature: -3, atom: 0, xyz: [0, 0, 0], rho: 290, laplacian: -1.2e5, G: 1, V: -2, H: -1 },
+    { type: 'bond', signature: -1, atoms: [0, 1], xyz: [1 / BOHR, 0, 0], rho: 0.3555, laplacian: -1.9395, ellipticity: 0.024, G: 0.0632, V: -0.6117, H: -0.5485, path_length: 2 / BOHR, distance: 1.98 / BOHR },
+    { type: 'bond', signature: -1, atoms: [0, 5], xyz: [0, 2 / BOHR, 0], rho: 0.02, laplacian: 0.087, ellipticity: 0.1, G: 0.0201, V: -0.0205, H: -0.0004, path_length: 3 / BOHR, distance: 3 / BOHR },
+    { type: 'ring', signature: 1, xyz: [0, 0, 1 / BOHR], rho: 0.0197, laplacian: 0.1687, G: 0.012, V: -0.0098, H: 0.0022 },
+  ],
+  paths: [{ atoms: [0, 1], points: [[0, 0, 0], [0.5 / BOHR, 0, 0], [1 / BOHR, 0, 0]] }],
+};
+
+test('qtaimRows: çekirdekler atlanır, ρ büyükten küçüğe sıralanır, uzunluklar Å olur', () => {
+  const rows = P.qtaimRows(QT, ['C', 'O', 'H', 'H', 'H', 'H']);
+  assert.equal(rows.length, 3);
+  assert.deepEqual(rows.map((r) => r.type), ['bond', 'bond', 'ring']);
+  assert.equal(rows[0].atoms, 'C1–O2');
+  assert.ok(Math.abs(rows[0].path - 2) < 1e-9 && Math.abs(rows[0].distance - 1.98) < 1e-9);
+  assert.ok(Math.abs(rows[0].xyz[0] - 1) < 1e-9);
+  assert.ok(Math.abs(rows[0].ratio - 0.6117 / 0.0632) < 1e-9);  // |V|/G
+  assert.equal(rows[2].atoms, '');
+  assert.equal(rows[2].kind, 'Halka (3,+1)');
+  assert.equal(P.qtaimRows(null, []).length, 0);
+});
+
+test('qtaimCSV: başlık ve satır sayısı, sayılar nokta ayraçlı', () => {
+  const csv = P.qtaimCSV(QT, ['C', 'O', 'H', 'H', 'H', 'H']).split('\n');
+  assert.equal(csv.length, 4);
+  assert.ok(csv[0].startsWith('tur,atomlar,x_ang'));
+  assert.ok(csv[0].endsWith('yol_ang,uzaklik_ang'));
+  assert.ok(csv[1].startsWith('"Bağ (3,−1)",C1–O2,'));      // virgüllü metin tırnaklanır
+  assert.equal(csv[1].replace(/"[^"]*"/g, 'x').split(',').length, csv[0].split(',').length);
+  assert.ok(/0\.3555/.test(csv[1]));
+});
+
+test('qtaimScene: çekirdek çizilmez, yollar çizgilere ayrılır, Å dönüşümü yapılır', () => {
+  const s = P.qtaimScene(QT, { points: true, paths: true, labels: true });
+  assert.equal(s.points.length, 3);              // iki bağ + bir halka
+  assert.ok(Math.abs(s.points[0].center[0] - 1) < 1e-9);
+  assert.equal(s.points[0].color, P.CP_KIND.bond.color);
+  assert.ok(s.points[0].label);
+  assert.equal(s.lines.length, 2);               // üç noktalı yol → iki parça
+  assert.ok(Math.abs(s.lines[1].end[0] - 1) < 1e-9);
+  const only = P.qtaimScene(QT, { points: true, paths: false });
+  assert.equal(only.lines.length, 0);
+  assert.equal(P.qtaimScene(QT, { points: false, paths: false }), null);
+  assert.equal(P.qtaimScene(null, { points: true }), null);
+});

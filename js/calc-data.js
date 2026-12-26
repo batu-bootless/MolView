@@ -229,6 +229,7 @@
     { key: 'orbital_character', group: 'Elektrik', label: 'Orbital karakteri', desc: 'Her orbitalin atom ve açısal momentum katkıları; varsayılan olarak hesaplanır' },
     { key: 'volume', group: 'Elektrik', label: 'Moleküler hacim', desc: '0,001 au yoğunluk eş-yüzeyinin içi (Monte Carlo)' },
     { key: 'cdft', group: 'Elektrik', label: 'Kavramsal DFT', desc: 'İyonlaşma enerjisi, elektron ilgisi, sertlik, elektrofilisite ve Fukui işlevleri; iki ek hesap gerektirir' },
+    { key: 'qtaim', group: 'Bağlar', label: 'Yoğunluk topolojisi (QTAIM)', desc: 'Bağ, halka ve kafes kritik noktaları; her noktada ρ, Laplasyen, eliptiklik ve enerji yoğunlukları; bağ yolları' },
   ];
   const PROPERTY = Object.fromEntries(PROPERTIES.map((p) => [p.key, p]));
   const DEFAULT_PROPERTIES = ['mayer', 'multipoles', 'orbital_character'];

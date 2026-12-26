@@ -128,6 +128,10 @@
     stable: ['R. Seeger, J. A. Pople', 'J. Chem. Phys.', '66', '3045', 1977, '10.1063/1.434318'],
     fukui: ['R. G. Parr, W. Yang', 'J. Am. Chem. Soc.', '106', '4049', 1984, '10.1021/ja00326a036'],
     electrophil: ['R. G. Parr, L. von Szentpály, S. Liu', 'J. Am. Chem. Soc.', '121', '1922', 1999, '10.1021/ja983494x'],
+    qtaim: ['R. F. W. Bader', 'Chem. Rev.', '91', '893', 1991, '10.1021/cr00005a013'],
+    bondpath: ['R. F. W. Bader', 'J. Phys. Chem. A', '102', '7314', 1998, '10.1021/jp981794v'],
+    ellip: ['R. F. W. Bader, T. S. Slee, D. Cremer, E. Kraka', 'J. Am. Chem. Soc.', '105', '5061', 1983, '10.1021/ja00353a035'],
+    hbondcp: ['U. Koch, P. L. A. Popelier', 'J. Phys. Chem.', '99', '9747', 1995, '10.1021/j100024a016'],
     df: ['F. Weigend', 'Phys. Chem. Chem. Phys.', '4', '4285', 2002, '10.1039/b204199p'],
     roothaan: ['C. C. J. Roothaan', 'Rev. Mod. Phys.', '23', '69', 1951, '10.1103/RevModPhys.23.69'],
     cbs: ['A. Halkier, T. Helgaker, P. Jørgensen et al.', 'Chem. Phys. Lett.', '286', '243', 1998, '10.1016/S0009-2614(98)00111-0'],
@@ -166,7 +170,7 @@
   const DISP = { d3zero: ['d3'], d3bj: ['d3', 'bj'], d4: ['d4'] };
   const SOLVENT = { pcm: ['iefpcm'], cpcm: ['cpcm'], smd: ['smd'], ddcosmo: ['ddcosmo'], alpb: ['alpb'], gbsa: ['alpb'], cosmo: ['cosmo'] };
   const PROP = {
-    hirshfeld: ['hirsh'], cm5: ['cm5'], npa: ['npa'], iao: ['ibo'], ibo: ['ibo'], mk: ['mk'], chelpg: ['chelpg'], resp: ['resp'], mayer: ['mayer'], wiberg: ['npa'], cdft: ['fukui', 'electrophil'],
+    hirshfeld: ['hirsh'], cm5: ['cm5'], npa: ['npa'], iao: ['ibo'], ibo: ['ibo'], mk: ['mk'], chelpg: ['chelpg'], resp: ['resp'], mayer: ['mayer'], wiberg: ['npa'], cdft: ['fukui', 'electrophil'], qtaim: ['qtaim', 'bondpath', 'ellip', 'hbondcp'],
   };
   // İş adımı → konu ve kaynaklar (seçeneklere göre)
   const STEP = {

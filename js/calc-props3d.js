@@ -205,7 +205,64 @@
       h('input', { type: 'color', value: m.color, 'aria-label': 'Dipol okunun rengi', 'data-mu': 'color', oninput: (e) => { m.color = e.target.value; api.sync(); } }));
   }
 
-  const api = { defaults, atomProps, bondProps, gradientOf, foldHydrogens, rangeOf, layers, vectorArrows, dipoleArrow, card, dipoleControls };
+  /* ---------- Yoğunluk topolojisi (QTAIM) ---------- */
+  const BOHR = 0.529177210903;
+  const CP_KIND = {
+    bond: { label: 'Bağ (3,−1)', color: '#be123c', radius: 0.12 },
+    ring: { label: 'Halka (3,+1)', color: '#b45309', radius: 0.12 },
+    cage: { label: 'Kafes (3,+3)', color: '#15803d', radius: 0.12 },
+    nucleus: { label: 'Çekirdek (3,−3)', color: '#1d4ed8', radius: 0.1 },
+  };
+  const cpName = (k) => (CP_KIND[k] || {}).label || k;
+  /** Kritik noktanın bağlandığı atomların adı: "O1–H2". */
+  function cpAtoms(cp, symbols) {
+    if (!Array.isArray(cp.atoms) || cp.atoms.length !== 2) return '';
+    return cp.atoms.map((i) => (i >= 0 && symbols && symbols[i] ? `${symbols[i]}${i + 1}` : '?')).join('–');
+  }
+  /** Tablo satırları (atom birimi); bağ, halka ve kafes noktaları — çekirdekler atlanır. */
+  function qtaimRows(q, symbols) {
+    if (!q || !Array.isArray(q.points)) return [];
+    const order = { bond: 0, ring: 1, cage: 2 };
+    return q.points.filter((c) => c.type in order).map((c) => ({
+      type: c.type, kind: cpName(c.type), atoms: cpAtoms(c, symbols),
+      rho: c.rho, laplacian: c.laplacian, ellipticity: c.ellipticity == null ? null : c.ellipticity,
+      G: c.G, V: c.V, H: c.H, ratio: c.G > 1e-12 ? Math.abs(c.V) / c.G : null,
+      path: c.path_length == null ? null : c.path_length * BOHR,
+      distance: c.distance == null ? null : c.distance * BOHR,
+      xyz: (c.xyz || []).map((t) => t * BOHR),
+    })).sort((x, y) => order[x.type] - order[y.type] || y.rho - x.rho);
+  }
+  /** Kritik nokta tablosu CSV'si. */
+  function qtaimCSV(q, symbols) {
+    const rows = qtaimRows(q, symbols);
+    const head = ['tur', 'atomlar', 'x_ang', 'y_ang', 'z_ang', 'rho_au', 'laplasyen_au', 'eliptiklik', 'G_au', 'V_au', 'H_au', 'V_G', 'yol_ang', 'uzaklik_ang'];
+    const num = (v) => (v == null || !Number.isFinite(v) ? '' : String(+v.toPrecision(8)));
+    const txt = (v) => (/[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v));
+    return [head.join(','), ...rows.map((r) => [txt(r.kind), txt(r.atoms), ...r.xyz.map(num), num(r.rho), num(r.laplacian), num(r.ellipticity), num(r.G), num(r.V), num(r.H), num(r.ratio), num(r.path), num(r.distance)].join(','))].join('\n');
+  }
+  /** Sahne katmanı: kritik nokta küreleri ve bağ yolu çizgileri (Å). st {points, paths, labels}. */
+  function qtaimScene(q, st = {}) {
+    if (!q || !Array.isArray(q.points)) return null;
+    const pts = [];
+    if (st.points !== false) {
+      for (const c of q.points) {
+        const k = CP_KIND[c.type];
+        if (!k || c.type === 'nucleus') continue;
+        pts.push({ center: (c.xyz || []).map((t) => t * BOHR), color: k.color, radius: k.radius, label: st.labels ? fmt(c.rho, 3) : null });
+      }
+    }
+    const lines = [];
+    if (st.paths) {
+      for (const p of q.paths || []) {
+        const xs = (p.points || []).map((t) => t.map((u) => u * BOHR));
+        for (let i = 1; i < xs.length; i += 1) lines.push({ start: xs[i - 1], end: xs[i] });
+      }
+    }
+    if (!pts.length && !lines.length) return null;
+    return { points: pts, lines };
+  }
+
+  const api = { defaults, atomProps, bondProps, gradientOf, foldHydrogens, rangeOf, layers, vectorArrows, dipoleArrow, card, dipoleControls, qtaimRows, qtaimCSV, qtaimScene, cpName, cpAtoms, CP_KIND };
   M3D.CalcProps3D = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

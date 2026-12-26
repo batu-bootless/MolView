@@ -105,6 +105,24 @@ def extra_properties(engine, ctx, mol, level, res):
                                          title=f"MolView {res.get('method_label', '')}")
         for c in res['cubes']:
             res.setdefault('files', []).append({'name': c['name'], 'kind': 'cube'})
+    if 'qtaim' in want:
+        if level['method'] not in BASIS_SET or not hasattr(engine, 'wavefunction'):
+            w = {'code': 'W_QTAIM', 'msg': 'Yoğunluk topolojisi yalnız dalga işlevi veren yöntemlerle (HF, DFT) hesaplanır'}
+            res.setdefault('warnings', []).append(w)
+            progress.emit('warn', **w)
+        else:
+            from ..props import qtaim as qtaim_mod
+            wfn = engine.wavefunction()
+            if wfn is None:
+                w = {'code': 'W_QTAIM', 'msg': 'Yoğunluk topolojisi için dalga işlevi bulunamadı'}
+                res.setdefault('warnings', []).append(w)
+                progress.emit('warn', **w)
+            else:
+                r = qtaim_mod.analyze(wfn, mol.symbols)
+                for w in r.pop('warnings', []):
+                    res.setdefault('warnings', []).append(w)
+                if r.get('points'):
+                    res['qtaim'] = r
     if 'cdft' in want:
         if level['method'] not in AB_INITIO:
             w = {'code': 'W_CDFT', 'msg': 'Kavramsal DFT tanımlayıcıları yalnız HF ve DFT ile hesaplanır'}
