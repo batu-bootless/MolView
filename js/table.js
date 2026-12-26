@@ -343,6 +343,7 @@
       els.compute.hidden = els.filter.hidden = !mol;
       els.exportBtn.disabled = !has;
       if (els.chartsBtn) els.chartsBtn.disabled = !has;
+      if (els.sarBtn) els.sarBtn.disabled = !has || !mol;
       els.clear.disabled = !has;
       els.filter.disabled = !S.computed;
       if (onChange) onChange(has && mol);
@@ -597,6 +598,7 @@
     function applyFilter(s = S) {
       const f = s.kind === 'mol' && PRESETS[s.filterPreset];
       s.view = f ? s.rows.filter(f) : s.rows.slice();
+      if (s.pick) s.view = s.view.filter((r) => s.pick.has(r.id));   // haritadan seçim (geçici, diske yazılmaz)
       if (s.sortKey) {
         const n = numericCol(s.sortKey, s);
         s.view.sort((a, b) => compare(cellValue(a, s.sortKey), cellValue(b, s.sortKey), n, s.sortDir));
@@ -611,6 +613,24 @@
       applyFilter();
       schedule();
       setStatus(`${num(S.view.length, 0)} / ${num(S.rows.length, 0)} satır gösteriliyor.`);
+    }
+    /** Haritadan gelen satır seçimi: yalnız bu satırlar gösterilir (null → süzgeç kalkar). */
+    function setPick(ids) {
+      S.pick = ids && ids.length ? new Set(ids) : null;
+      applyFilter();
+      setStatus(S.pick ? `${num(S.view.length, 0)} / ${num(S.rows.length, 0)} satır (haritadan seçildi).` : `${num(S.view.length, 0)} / ${num(S.rows.length, 0)} satır gösteriliyor.`);
+    }
+    /** SAR ve harita için görünen satırlar: kimlik, ad, yapı ve sayısal sütun değerleri. */
+    function sarRows() {
+      const cols = allCols().filter(([key]) => key !== 'smiles' && numericCol(key));
+      return {
+        columns: cols.map(([key, label]) => ({ key, label })),
+        rows: S.view.map((r) => ({
+          id: r.id, name: r.name || '', smiles: r.smiles || '',
+          input: r.smiles || (M3D.ChemCore && M3D.ChemCore.isMolblock && M3D.ChemCore.isMolblock(r.input) ? r.input : ''),
+          values: Object.fromEntries(cols.map(([key]) => [key, toNumber(cellValue(r, key))])),
+        })),
+      };
     }
     function sortBy(key, dir) {
       if (dir) { S.sortKey = key; S.sortDir = dir; } else if (S.sortKey === key) S.sortDir = -S.sortDir;
@@ -802,7 +822,8 @@
 
     return {
       batchRows: () => S.view.slice(), setCalcColumns, setCalc, setStatus: (t) => setStatus(t), importFile, addFromText, compute, setFilter, sortBy, exportData, clear, bind,
-      saveRow, saveSheet, addSheet: () => add().id, activate, close, reopen, restore, flush, flushSync, removeRow, removeCol, show: () => show(S), matrix,
+      saveRow, saveSheet, addSheet: () => add().id, activate, close, reopen, restore, flush, flushSync, removeRow, removeCol, show: () => show(S), matrix, setPick, sarRows,
+      picked: () => (S.pick ? [...S.pick] : null), openId: (id) => { const r = S.rows.find((x) => x.id === id); if (r && canOpen(r)) openRow(r); }, canOpenId: (id) => { const r = S.rows.find((x) => x.id === id); return !!r && canOpen(r); },
       hasRows: () => S.rows.length > 0, viewCount: () => S.view.length, isComputed: () => S.computed, render,
       numeric: (label) => { const c = allCols().find((x) => x[1] === label); return !!c && numericCol(c[0]); },
       openRow: (i) => openRow(S.view[i]), canOpen: (i) => canOpen(S.view[i]),

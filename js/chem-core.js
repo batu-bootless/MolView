@@ -752,7 +752,53 @@
     };
   }
 
-  const ChemCore = { isMolblock, to3D, minimize3D, conformers, stereoLabels, inputOrder, rdMol, descriptors, depict2D, queryMol, buildIndex, buildIndexChunked, identify, canonical, tanimoto, substructure, similar, matchAtoms, mcsMap, compileSmarts, profile, qedScore, aquaticAcute, predictHazard, buildPropTable, propFilter, GENOTOX_ALERTS, FP_BYTES };
+  /* ---------- SAR hazırlığı: parçalama ve iskelet (js/sar.js ile) ---------- */
+  const SARmod = () => (root.M3D && root.M3D.SAR) || (typeof require === 'function' ? require('./sar.js') : null);
+
+  /**
+   * Her girdi için tek kesimli parçalar ve Murcko iskeleti; parça molblock'ları kanonik SMILES'a çevrilir.
+   * items: [{ key, input }] → [{ key, ok, smiles, scaffold, heavy, frags: [{ core, r, n }] }]
+   */
+  function sarPrepare(RD, items, { maxR = 16, minCore = 3, maxFrags = 32 } = {}) {
+    const SAR = SARmod();
+    const out = [];
+    const cache = new Map();
+    const canon = (block) => {
+      if (cache.has(block)) return cache.get(block);
+      let v = null;
+      const m = rdMol(RD, block);
+      if (m) {
+        try { v = m.get_smiles(); } catch { v = null; } finally { m.delete(); }
+      }
+      cache.set(block, v);
+      return v;
+    };
+    for (const it of items || []) {
+      const rec = { key: it.key, ok: false, smiles: null, scaffold: null, heavy: 0, frags: [] };
+      const m = rdMol(RD, it.input);
+      if (!m) { out.push(rec); continue; }
+      let mb = null;
+      try {
+        rec.smiles = m.get_smiles();
+        mb = m.get_molblock();
+      } catch { /* geçersiz yapı */ } finally { m.delete(); }
+      const g = mb ? SAR.parse(mb) : null;
+      if (!g) { out.push(rec); continue; }
+      rec.ok = true;
+      rec.heavy = g.atoms.filter((a) => a.el !== 'H').length;
+      const sc = SAR.murcko(g);
+      if (sc.length) rec.scaffold = canon(SAR.block(g, sc, null, 'iskelet'));
+      for (const c of SAR.cuts(g, { maxR, minCore }).slice(0, maxFrags)) {
+        const core = canon(SAR.block(g, c.core, c.attachCore, 'çekirdek'));
+        const r = canon(SAR.block(g, c.r, c.attachR, 'R'));
+        if (core && r) rec.frags.push({ core, r, n: c.r.length });
+      }
+      out.push(rec);
+    }
+    return out;
+  }
+
+  const ChemCore = { isMolblock, to3D, minimize3D, conformers, stereoLabels, inputOrder, rdMol, descriptors, depict2D, queryMol, buildIndex, buildIndexChunked, identify, canonical, tanimoto, substructure, similar, matchAtoms, mcsMap, compileSmarts, profile, qedScore, aquaticAcute, predictHazard, buildPropTable, propFilter, sarPrepare, GENOTOX_ALERTS, FP_BYTES };
   root.ChemCore = ChemCore;
   if (typeof module !== 'undefined' && module.exports) module.exports = ChemCore;
 })(typeof self !== 'undefined' ? self : globalThis);

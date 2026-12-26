@@ -5672,7 +5672,7 @@
   const tableCtl = M3D.TableView.create({
     els: {
       scroll: $('#table-scroll'), sizer: $('#table-sizer'), rows: $('#table-rows'), status: $('#table-status'),
-      compute: $('#table-compute'), exportBtn: $('#table-export'), chartsBtn: $('#table-charts'), clear: $('#table-clear'), filter: $('#table-filter-preset'), tabs: $('#table-tabs'),
+      compute: $('#table-compute'), exportBtn: $('#table-export'), chartsBtn: $('#table-charts'), sarBtn: $('#table-sar'), clear: $('#table-clear'), filter: $('#table-filter-preset'), tabs: $('#table-tabs'),
     },
     storage: desktop && desktop.docs ? desktop.docs('tables') : null,
     resolve: resolveSmiles,
@@ -5793,6 +5793,20 @@
       canOpen: (i) => tableCtl.canOpen(i),
       save: saveData,
       toSheet: (g) => saveSheetOf({ origin: `tablo|${g.title}`, name: g.title, head: g.head, rows: g.rows }),
+    });
+  });
+  $('#table-sar').addEventListener('click', () => {
+    if (!tableCtl.hasRows() || !M3D.SARCard) return;
+    if (!M3D.ChemEngine || !M3D.ChemEngine.available()) { toast('SAR çözümlemesi masaüstü uygulamasında çalışır.', 'error'); return; }
+    M3D.SARCard.open({
+      data: () => tableCtl.sarRows(),
+      engine: M3D.ChemEngine,
+      pick: (ids) => tableCtl.setPick(ids),
+      open: (id) => tableCtl.openId(id),
+      toast,
+      save: (data, name, kind) => saveData(data, name, kind),
+      sheet: (g) => saveSheetOf(g),
+      title: () => tableCtl.sheet.name,
     });
   });
   $$('[data-texp]').forEach((b) =>

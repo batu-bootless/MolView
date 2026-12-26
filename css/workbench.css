@@ -532,3 +532,24 @@ body.calc-own-window .view-switch [data-view='calc']::after { content: ''; displ
 .hs-table thead th { position: sticky; top: 0; background: var(--ink-0); }
 .hs-dialog .pa-note { margin: 6px 0 0; }
 @media (max-width: 900px) { .hs-body { grid-template-columns: 1fr; } .hs-table { max-height: 240px; } }
+
+/* SAR penceresi (js/sar-card.js) */
+.sar-dialog { position: fixed; top: 110px; right: 14px; left: auto; bottom: auto; z-index: 420; margin: 0; width: min(720px, calc(100vw - 28px)); max-width: none; max-height: calc(100vh - 140px); overflow: auto; box-shadow: var(--shadow-lg, 0 12px 32px rgb(15 23 42 / 0.22)); }
+.sar-dialog h2 small { font: 500 13px var(--font-body); color: var(--muted); margin-left: 6px; }
+.sar-top { display: flex; flex-wrap: wrap; align-items: end; gap: 8px 12px; margin-bottom: 6px; }
+.sar-top.second { margin-bottom: 8px; }
+.sar-top .pa-field select, .sar-top .pa-field input { height: 32px; padding: 0 8px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--ink-0); color: var(--text); font: inherit; font-size: 12.5px; }
+.sar-top .btn.on { background: var(--ink-2); border-color: var(--accent); color: var(--text); }
+.sar-body { display: grid; grid-template-columns: 1fr; gap: 10px; align-items: start; }
+.sar-plot { min-width: 0; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--ink-0); padding: 4px; }
+.sar-plot canvas { display: block; max-width: 100%; height: auto; touch-action: none; cursor: crosshair; }
+.sar-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; padding: 4px 6px 2px; font-size: 12px; color: var(--muted); }
+.sar-legend .sar-key { display: inline-flex; align-items: center; gap: 5px; }
+.sar-legend .sar-key i { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+.sar-table { max-height: 300px; overflow: auto; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--ink-0); }
+.sar-table.wide { grid-column: 1 / -1; }
+.sar-table thead th { position: sticky; top: 0; background: var(--ink-0); }
+.sar-table .linkish { background: none; border: 0; padding: 0; font: inherit; color: var(--accent); cursor: pointer; text-align: left; }
+.sar-table .linkish:hover { text-decoration: underline; }
+.sar-dialog .pa-note { margin: 6px 0 0; }
+@media (max-width: 900px) { .sar-dialog { width: calc(100vw - 28px); } .sar-table { max-height: 240px; } }

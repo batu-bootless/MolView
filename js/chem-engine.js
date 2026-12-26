@@ -13,6 +13,7 @@
  *   ChemEngine.matchAtoms(molblock, query)     → { matches, atoms: [atom sırası] }
  *   ChemEngine.identify(smiles|molblock)       → kütüphane anahtarı ya da null
  *   ChemEngine.mcsMap(molblockA, molblockB)    → { atoms, a: [sıra], b: [[sıra], …] } (çakıştırma)
+ *   ChemEngine.sarPrepare([{key,input}])       → { items: [{ key, smiles, scaffold, frags: [{core, r, n}] }] } (SAR)
  *   ChemEngine.verifySub(sorgu, [SMILES])      → kesin eşleşenlerin sıraları (genişletilmiş kütüphane adayları)
  *   ChemEngine.scoreSim(smiles, [SMILES])      → aday başına Tanimoto benzerliği
  *
@@ -23,7 +24,7 @@
   'use strict';
   const M3D = (root.M3D = root.M3D || {});
 
-  const TIMEOUT = { to3D: 60000, conformers: 60000, minimize3D: 60000, stereoLabels: 30000, substructure: 90000, similar: 90000, propSearch: 120000, identify: 120000, verifySub: 120000, scoreSim: 120000, profileBatch: 120000, warm: 90000, ligandPdbqt: 60000, receptorPdbqt: 60000 };
+  const TIMEOUT = { sarPrepare: 180000, to3D: 60000, conformers: 60000, minimize3D: 60000, stereoLabels: 30000, substructure: 90000, similar: 90000, propSearch: 120000, identify: 120000, verifySub: 120000, scoreSim: 120000, profileBatch: 120000, warm: 90000, ligandPdbqt: 60000, receptorPdbqt: 60000 };
   let worker = null;
   let seq = 0;
   const pending = new Map();
@@ -98,6 +99,7 @@
     verifySub: (query, list) => call('verifySub', { query, list }),
     scoreSim: (input, list) => call('scoreSim', { input, list }),
     profileBatch: (items) => call('profileBatch', { items }),
+    sarPrepare: (items, opts = {}) => call('sarPrepare', { items, opts }),
     mcsMap: (a, b) => call('mcsMap', { a, b }),
     ligandPdbqt: (input, title) => call('ligandPdbqt', { input, title }),
     receptorPdbqt: (pdbText, opts = {}) => call('receptorPdbqt', { pdbText, ...opts }),
