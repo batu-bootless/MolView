@@ -1,3 +1,19 @@
+## MolView 0.48.0
+
+**Hirshfeld yüzeyi: kristalde moleküller arası temaslar**
+- Kristal kartına "Moleküller arası temaslar › Hirshfeld yüzeyi…" eklendi. Açılan pencere üç boyutlu görünümü kapatmaz: yüzey sahnede dururken ayarları değiştirebilir, molekülü döndürebilirsiniz.
+- Yüzey, merkez molekülün elektron yoğunluğunun komşularınkine eşit olduğu sınırdır. Renk ölçütü seçilebilir: d_norm (temasın van der Waals toplamına göre kısalığı — hidrojen bağları kırmızı lekeler olarak görünür), en yakın iç ve dış çekirdeğe uzaklık, şekil dizini ve eğrilik. Izgara inceliği ve saydamlık ayarlanır.
+- **Parmak izi grafiği**: yüzeyin her noktasındaki iç ve dış uzaklık ikilisinin alan ağırlıklı dağılımı. Paketlenmeye özgü desen (hidrojen bağlarının sivri uçları, halka istiflenmesinin kanatları) doğrudan okunur.
+- **Temas yüzdeleri**: yüzeyin ne kadarının hangi element çiftine (H···H, O···H, C···H …) düştüğü tablo olarak verilir; CSV ve tabloya kaydet düğmeleri var.
+- **Boşluklar**: hücredeki prokristal boşluklarının hacmi, oranı ve yüzeyi hesaplanır ve çizilir.
+- **Enerji çerçevesi**: merkez molekülün temas ettiği komşular bulunur, bakışımla denk olanlar birleştirilir; her çift için etkileşim enerjisi hesap kuyruğunda hesaplanabilir ve kütle merkezleri arasına kalınlığı enerjiyle ölçekli silindirler çizilir. Kafes enerjisi için bir kestirim de verilir.
+- Doğruluk: ağırlıkların uzayı tam böldüğü teoremi sınanıyor — üre kristalinde Hirshfeld hacmi 72,52 Å³, hücre hacminin molekül başına düşen payı 72,53 Å³. Serbest atom yoğunluklarının integrali bütün elementlerde elektron sayısını veriyor.
+- Yüzey yalnız moleküler kristaller içindir; bağlı ağ ya da iyonik yapıda (kaya tuzu, kuvars gibi) hesaplanmaz ve nedeni söylenir.
+
+**Öğrenmeli kuvvet alanı yöntemi hazırlandı**
+- Yöntem listesine "Öğrenmeli kuvvet alanı" eklendi: eğitilmiş bir modelden enerji ve kuvvet alır, böylece iyileştirme, frekans, tarama, tepkime yolu ve dinamik adımlarının tamamı bu yöntemle de çalışır. Frekanslar sayısal Hessian'dan gelir.
+- Model dosyası uygulamayla gelmez ve uygulama hiçbir model indirmez: Ayarlar › Hesap motorları › "Öğrenmeli kuvvet alanı modeli" bölümünden kendi modelinizin klasörünü gösterirsiniz; modelin kendi lisansı geçerlidir. Model klasörü seçilmemişse ya da modeli çalıştıracak ek kurulu değilse yöntem hesabı başlatmaz, ne eksik olduğunu söyler.
+
 ## MolView 0.47.2
 
 **Benzerlik araması 8-10 kat hızlandı**
