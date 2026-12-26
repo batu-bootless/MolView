@@ -228,4 +228,28 @@ describe('Genişletilmiş kütüphane', () => {
     const [e1] = await en.rows(sample[9][0], sample[9][0] + 1);
     assert.equal(e1.display, e1.en);
   });
+
+  it('benzerlik taraması: sonuçlar tarama bitmeden listeye gelir', async () => {
+    const { createScanner } = require('../../electron/xl-scan');
+    const meta = JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(PACK, 'xl.pak'))).toString('utf8'));
+    const S = createScanner({ dir: PACK, meta, worker: path.join(ROOT, 'electron/xl-scan-worker.js') });
+    const id = await S.start({ op: 'sim', smiles: 'CC(=O)Oc1ccccc1C(=O)O', top: 50, min: 0.3 });
+    try {
+      let early = null;
+      for (let i = 0; i < 30 && !early; i++) {
+        const r = await S.next(id, { max: 500 });
+        if (r.end) break;
+        if (r.items.length) early = r;
+      }
+      assert.ok(early, 'tarama sürerken ara sonuç gelmedi');
+      assert.ok(early.done < meta.shards, 'ara sonuç tarama bitmeden gelir');
+      assert.ok(early.items.length > 0 && early.items.length <= 50, 'ara sonuçta en çok istenen kadar molekül var');
+      assert.ok(
+        early.items.every((x) => Number.isInteger(x[0]) && typeof x[1] === 'string' && x[2] > 0.3),
+        'her ara sonuç satır, SMILES ve eşiğin üstünde kaba puan taşır',
+      );
+    } finally {
+      await S.stop(id);
+    }
+  });
 });

@@ -2250,11 +2250,16 @@
      * Sonuçlar geldikçe listeye eklenir; hazırlık ya da bellekte dizin yoktur. */
     async function runXL(my, m, query, label, core, exclude) {
       const MAX = 300;
-      const hits = core.hits.slice();
+      let hits = core.hits.slice();
+      const simHits = new Map(); // satır → kayıt; benzerlikte ara sonuçlar yinelenmesin
       let scanned = 0;
       let total = core.total;
       const kind = Sources.ChemText.isMolblock(query) || !/[~;&,!$]|\[[^\]]*#/.test(query) ? 'smiles' : 'smarts';
-      const id = await M3D.XL.scanStart(m === 'sub' ? { op: 'sub', query: { kind, text: query } } : { op: 'sim', smiles: query, top: 50, min: 0.3 });
+      // Kütüphane kanonik yazımda (aromatik halkalar küçük harf): sorgu da aynı biçime getirilir,
+      // yoksa Kekulé yazımı ya da yapı dosyası tarayıcıda eşleşmez
+      const text = kind === 'smiles' ? (await Engine.canonical(query).catch(() => null)) || query : query;
+      if (my !== epoch) return;
+      const id = await M3D.XL.scanStart(m === 'sub' ? { op: 'sub', query: { kind, text } } : { op: 'sim', smiles: text, top: 50, min: 0.3 });
       if (my !== epoch) return M3D.XL.scanStop(id).catch(() => null);
       scanId = id;
       $('#ss-cancel').hidden = false;
@@ -2268,18 +2273,20 @@
             if (my !== epoch || !scanId) return;
             for (const i of ok) if (hits.length < MAX) hits.push({ key: `cid:${await rowCid(r.items[i][0])}`, row: r.items[i][0] });
             total += ok.length;
-          } else if (m === 'sim' && r.end && r.items.length) {
-            // Kaba puanla seçilenler kesin parmak iziyle yeniden puanlanır
-            const list = r.items.map((x) => x[1]);
-            const sc = await Engine.scoreSim(query, list);
+          } else if (m === 'sim' && r.items.length) {
+            // Kaba puanla seçilenler kesin parmak iziyle yeniden puanlanır (daha önce puanlananlar atlanır)
+            const fresh = r.items.filter((x) => !simHits.has(x[0]));
+            const list = fresh.map((x) => x[1]);
+            const sc = list.length ? await Engine.scoreSim(query, list) : [];
             if (my !== epoch || !scanId) return;
-            const far = [];
-            for (let i = 0; i < list.length; i++) if (sc[i] >= 0.3) far.push({ key: `cid:${await rowCid(r.items[i][0])}`, score: sc[i], row: r.items[i][0] });
-            const self = exclude ? far.filter((h) => h.key === exclude).length : 0;
-            total += far.length - self;
-            hits.push(...far.filter((h) => h.key !== exclude));
-            hits.sort((a, b) => b.score - a.score);
-            hits.length = Math.min(hits.length, 50);
+            for (let i = 0; i < list.length; i++) {
+              const key = `cid:${await rowCid(fresh[i][0])}`;
+              simHits.set(fresh[i][0], sc[i] >= 0.3 && key !== exclude ? { key, score: sc[i], row: fresh[i][0] } : null);
+            }
+            const far = [...simHits.values()].filter(Boolean);
+            far.sort((a, b) => b.score - a.score || a.row - b.row);
+            total = core.total + far.length;
+            hits = core.hits.concat(far).slice(0, 50);
           }
           scanned = Math.round((100 * r.done) / r.total);
           const done = r.end || hits.length >= MAX;

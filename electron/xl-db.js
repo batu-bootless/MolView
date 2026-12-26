@@ -35,8 +35,9 @@ const TOKEN_RE = /\p{L}+|\d{3,}|(?:[^\p{L}\d]|(?<!\d)\d{1,2}(?!\d))+/gu;
 const PIECE_RE = /\p{L}{2,}|\d{3,}/gu; // dizini olan sorgu parçaları
 const hasPostings = (w) => /^(?:\p{L}{2,}|\d{3,})$/u.test(w);
 
-const CONTAINS_CAP = 200000; // geniş sorgularda sayım bu kadarda durur ("200.000+")
-const VERIFY_CAP = 150000; // çok parçalı sorgularda ad okuyarak doğrulanan en çok satır
+const START_CAP = 50000; // çok yaygın sözcüklerde sayım bu kadarda durur ("50.000+"); dizin okuması kısalır
+const CONTAINS_CAP = 50000; // geniş sorgularda içeren satırların sayımı bu kadarda durur
+const VERIFY_CAP = 50000; // çok parçalı sorgularda ad okuyarak doğrulanan en çok satır
 const POOL = 3000; // başı eşleşenlerden sıralamaya girenler
 
 // Birden çok dosyaya bölünmüş bayt dizisi; konumla okunur. Küçük okumalar 64 KB'lık bloklarla önbelleklenir.
@@ -390,7 +391,17 @@ function open(dir) {
     return L.slice(0, limit).map((x) => x[0]);
   }
 
-  function search(q0, limit = 300, { count = true, contains = true } = {}) {
+  // Son aramaların sonucu saklanır: geri silip yeniden yazınca ya da aynı metne dönünce beklenmez
+  const recent = new Map();
+  function search(q0, limit = 300, opts = {}) {
+    const key = `${limit}|${opts.count === false ? 0 : 1}|${opts.contains === false ? 0 : 1}|${q0}`;
+    if (recent.has(key)) { const v = recent.get(key); recent.delete(key); recent.set(key, v); return v; }
+    const out = search0(q0, limit, opts);
+    recent.set(key, out);
+    if (recent.size > 48) recent.delete(recent.keys().next().value);
+    return out;
+  }
+  function search0(q0, limit = 300, { count = true, contains = true } = {}) {
     const q = normalizeKey(q0);
     const none = { starts: [], contains: [], nStarts: 0, nContains: 0, capped: false };
     if (!q) return none;
@@ -410,17 +421,18 @@ function open(dir) {
       list.sort((a, b) => a[1] - b[1] || normAt[a[0]] - normAt[a[0] - 1] - (normAt[b[0]] - normAt[b[0] - 1]) || a[0] - b[0]);
       const s = newStamp();
       for (const [v, kind] of list) {
-        if (kind === 2) break;
+        if (kind === 2 || capped) break;
         const go = eachRow(v, (r, first) => {
           if (!first || marks[r] === s) return true;
           marks[r] = s;
           nS++;
           if (st.length < POOL) st.push(r);
-          return count || nS < limit;
+          if (nS >= START_CAP) capped = true;
+          return !capped && (count || nS < limit);
         });
         if (!go) break;
       }
-      if (contains) {
+      if (contains && !capped) {
         for (const [v] of list) {
           const go = eachRow(v, (r) => {
             if (marks[r] === s) return true;
@@ -443,6 +455,7 @@ function open(dir) {
         if (n.tr.startsWith(q) || n.en.startsWith(q)) {
           nS++;
           if (st.length < POOL) st.push(r);
+          if (nS >= START_CAP) { capped = true; break; }
         } else if (contains && (n.tr.includes(q) || n.en.includes(q))) {
           nC++;
           if (ct.length < limit) ct.push(r);

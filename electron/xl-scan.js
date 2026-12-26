@@ -104,6 +104,8 @@ function createScanner({ dir, meta, worker, log = console, threads = Math.max(1,
     } else if (spec.op === 'sim') {
       const s = make({ op: 'sim', smiles: String(spec.smiles) });
       s.keep = Math.max(1000, 10 * (spec.top || 50));
+      s.top = Math.max(1, spec.top || 50);
+      s.sent = 0; // en son gönderilen ara sonuçların zamanı
       s.lim = Math.max(50, Math.round(1000 * (spec.min || 0.3)) - 60); // kaba puan payı; kesin puanı kimya motoru verir
       s.best = [];
       s.take = (m) => {
@@ -136,7 +138,10 @@ function createScanner({ dir, meta, worker, log = console, threads = Math.max(1,
         await new Promise((r) => setTimeout(r, 60)); // ilerleme bildirimleri seyrek olsun
       }
       if (s.error) { stop(id); throw s.error; }
-      return s.done >= meta.shards ? state(s.best, true) : state([], false);
+      if (s.done >= meta.shards) return state(s.best, true);
+      // Tarama sürerken de eldeki en iyiler verilir: sonuçlar bulundukça listelenir (en çok 1,2 sn'de bir)
+      if (s.best.length && Date.now() - s.sent > 1200) { s.sent = Date.now(); return state(s.best.slice(0, s.top), false); }
+      return state([], false);
     }
     const items = [];
     while (items.length < max && s.at < meta.shards) {
