@@ -240,13 +240,18 @@
       title: 'Uygulamada yaptığınız işlemleri betik satırlarına çevirir', onclick: toggleRecord });
     const runBtn = h('button', { type: 'button', class: 'btn primary small', id: 'sc-run', text: 'Çalıştır', onclick: () => run(editor.value) });
     const stopBtn = h('button', { type: 'button', class: 'btn ghost small', id: 'sc-stop', text: 'Durdur', disabled: true, onclick: () => { if (host.stop()) print('warn', T('Betik durduruldu.')); } });
-    const nameIn = h('input', { type: 'text', class: 'sc-name', id: 'sc-name', placeholder: 'Betik adı', 'data-noi18n': true });
+    const nameIn = h('input', { type: 'text', class: 'sc-name', id: 'sc-name', placeholder: 'Betik adı' });
     const savedSel = h('select', { id: 'sc-saved', onchange: (e) => openSaved(e.target.value) });
     const ornekSel = h('select', { id: 'sc-example', onchange: (e) => { const x = ORNEK[Number(e.target.value)]; if (x) { editor.value = x[1]; nameIn.value = T(x[0]); } e.target.value = ''; } },
       [h('option', { value: '', text: 'Örnekler…' }), ...ORNEK.map((x, i) => h('option', { value: String(i), text: T(x[0]) }))]);
     const helpBox = h('div', { class: 'sc-help', id: 'sc-help', hidden: true },
       h('p', { class: 'pa-note', text: 'Betik ayrı bir iş parçacığında çalışır: dosya, ağ ve uygulama belleğine erişimi yoktur, yalnız aşağıdaki komutları çağırabilir. Komutlar await ile beklenir.' }),
-      h('ul', { 'data-noi18n': true }, M3D.ScriptAPI.help().map((line) => h('li', { text: line }))));
+      h('ul', {}, M3D.ScriptAPI.help().map((line) => {
+        // İmza olduğu gibi kalır (kod), açıklama çevrilir
+        const i = line.indexOf(' — ');
+        if (i < 0) return h('li', {}, h('code', { text: line }));
+        return h('li', {}, h('code', { text: line.slice(0, i) }), ' — ', h('span', { text: line.slice(i + 3) }));
+      })));
 
     editor.addEventListener('keydown', (e) => {
       if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); run(editor.value); }
