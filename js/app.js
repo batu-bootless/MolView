@@ -6481,7 +6481,7 @@
     if (!(await loadSettings())) return; // dil değişti, yeniden yükleniyor
     if (M3D.QM) await M3D.QM.init().catch(() => {}); // kuantum hesap ikilisi var mı (masaüstü)
     await loadNamesEN();
-    if (settings.xl) requestAnimationFrame(() => loadXL()); // ilk çizimden hemen sonra başlat (bloklamaz; eskiden 1,5 sn beklerdi)
+    if (settings.xl) requestAnimationFrame(() => loadXL()); // ilk çizimden hemen sonra: yalnız başlıklar okunur (veri diskte kalır)
     setTimeout(() => loadSafety(), 800); // güvenlik/mevzuat verisi (küçük) arka planda
     const pending = desktop ? await desktop.takePendingFile().catch(() => null) : null;
     // Önceki oturumun sekmeleri geri gelir; yoksa başlangıç molekülü

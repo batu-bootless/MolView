@@ -74,10 +74,26 @@
     return t;
   }
 
+  // Önek parçası: cis-, N,N-, 2,2,4-, α-, (3R,4S)- … Tek tek ve geri izlemesiz taranır; tek bir
+  // düzenli ifadeyle (iç içe yineleme) uzun sayı öneklerinde katlanarak yavaşlıyordu.
+  const PRE_PART = /^(?:cis|trans|tert|sec|meso|endo|exo|[A-Z]|[\u0391-\u03c9]|[0-9,'′]+|\([^)]*\))/;
+  function prefixLen(s) {
+    let at = 0;
+    for (;;) {
+      let j = at;
+      for (;;) {
+        const m = PRE_PART.exec(s.slice(j));
+        if (!m) break;
+        j += m[0].length;
+      }
+      if (j === at || s.charAt(j) !== '-') return at;
+      at = j + 1;
+    }
+  }
+
   // Kimyasal ad kuralı: önekleri (2,2,4-, N,N-, L-, α-, cis-) atlayıp ilk asıl harfi büyüt
   function capitalizeTr(s) {
-    const skip = s.match(/^(?:(?:cis|trans|tert|sec|meso|endo|exo|[A-Z]|[α-ω]|[0-9,'′]+|\([^)]*\))+-)+/);
-    const start = skip ? skip[0].length : 0;
+    const start = prefixLen(s);
     const rest = s.slice(start);
     const i = rest.search(/[a-zçğıöşüâîû]/);
     if (i < 0 || (i > 0 && /[A-ZÇĞİÖŞÜ]/.test(rest.slice(0, i)))) return s;

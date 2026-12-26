@@ -2,8 +2,8 @@
 /*
  * Genişletilmiş kütüphane paketi (biçim v4): süzülmüş satırlar → data/pack/xl*
  *
- *   node tools/xl/paketle.js sec    <çalışma klasörü> <hedef satır>   temel + adaylar → satirlar.tsv (tekrarsız, sınıf ve ada göre sıralı)
- *   node tools/xl/paketle.js yaz    <çalışma klasörü> [çıktı klasörü] satirlar.tsv → paketler
+ *   node tools/xl/paketle.js sec    <çalışma klasörü> <hedef satır>   temel + adaylar → sirali*.tsv (tekrarsız, sınıf ve ada göre sıralı dört parça)
+ *   node tools/xl/paketle.js yaz    <çalışma klasörü> [çıktı klasörü] sirali*.tsv → paketler (parçalar okunurken birleştirilir)
  *
  * Çalışma klasörü: temel.tsv (CID, sınıf, SMILES, ad) · parca/aday-*.tsv (suz.py aday) · parca/alt-*.tsv
  * (suz.py alt) · patent.u16 (CID başına patent sayısı). Adaylar en çok patentte geçenden başlayarak alınır.
@@ -89,7 +89,7 @@ const files = (dir, re) => fs.readdirSync(dir).filter((f) => re.test(f)).sort().
 const TR_ORDER = { ç: 'c~', ğ: 'g~', ı: 'h~', ö: 'o~', ş: 's~', ü: 'u~' };
 function byteKey(en) {
   const lk = sortKey(trName(en)).replace(/[^A-Za-zÇĞİÖŞÜçğıöşü]/g, '').toLocaleLowerCase('tr');
-  return lk.slice(0, 60).replace(/[çğıöşü]/g, (c) => TR_ORDER[c]);
+  return lk.slice(0, 32).replace(/[çğıöşü]/g, (c) => TR_ORDER[c]);
 }
 
 async function select(dir, target) {
@@ -105,10 +105,26 @@ async function select(dir, target) {
   const sub = new Map();
   for (const f of files(path.join(dir, 'parca'), /^alt-\d+\.tsv$/)) for (const l of lines(f)) { const t = l.indexOf('\t'); sub.set(Number(l.slice(0, t)), l.slice(t + 1)); }
   const seen = new Uint8Array(1 << 25);
-  const out = Array.from({ length: 4 }, (_, i) => fs.openSync(path.join(dir, `secilen${i}.tsv`), 'w'));
+  // Satırlar diske ara dosya olarak yazılmaz: dört iş parçacığı sıralama anahtarını hesaplayıp
+  // kendi parçasını yazar ve sonunda sıralar (bkz. keyWorker).
+  // Bekleyen öbek sayacı: anahtar hesabı satır üretiminden yavaş olduğu için ileti kuyruğu
+  // sınırlanmazsa iş parçacığının yığını şişer. Sayaç dolunca ana iş parçacığı bekler.
+  const pend = new Int32Array(new SharedArrayBuffer(16));
+  const out = [0, 1, 2, 3].map((i) => new Worker(__filename, { workerData: { out: path.join(dir, `sirali${i}.tsv`), pend, i } }));
+  const done = out.map((w) => new Promise((res, rej) => {
+    w.once('error', rej);
+    w.once('exit', (c) => (c ? rej(new Error(`sıralama ${c}`)) : res()));
+  }));
   let total = 0;
   let buf = '';
-  const flush = () => { fs.writeSync(out[((total / 2e5) | 0) % 4], buf); buf = ''; };
+  let nflush = 0;
+  const flush = () => {
+    const i = nflush++ % 4;
+    for (let v = Atomics.load(pend, i); v > 3; v = Atomics.load(pend, i)) Atomics.wait(pend, i, v, 50);
+    Atomics.add(pend, i, 1);
+    out[i].postMessage(buf);
+    buf = '';
+  };
   const why = { yapı: 0, ad: 0, cid: 0 };
   const put = (cid, cls, smi, en) => {
     if (seen[cid >> 3] & (1 << (cid & 7))) { why.cid++; return; }
@@ -148,32 +164,37 @@ async function select(dir, target) {
     least = pat[Number(cid)];
   }
   flush();
-  out.forEach((f) => fs.closeSync(f));
+  out.forEach((w) => w.postMessage(null)); // sırala ve bitir
   console.log(`toplam: ${total} / ${target} · aday ${rows} · son alınan patent sayısı ${least} · elenen ${JSON.stringify(why)}`);
-  // Sıralama anahtarları (dört iş parçacığı) ve sıralama
-  await Promise.all([0, 1, 2, 3].map((i) => new Promise((res, rej) => {
-    const w = new Worker(__filename, { workerData: { in: path.join(dir, `secilen${i}.tsv`), out: path.join(dir, `anahtar${i}.tsv`) } });
-    w.once('exit', (c) => (c ? rej(new Error('anahtar')) : res()));
-    w.once('error', rej);
-  })));
-  for (let i = 0; i < 4; i++) fs.unlinkSync(path.join(dir, `secilen${i}.tsv`));
-  const env = { ...process.env, LC_ALL: 'C' };
-  const r = spawnSync('sort', ['--parallel=4', '-S', '4G', '-T', dir, '-t', '\t', '-k1,1', '-k2,2', '-k5,5', '-o', path.join(dir, 'satirlar.tsv'), ...[0, 1, 2, 3].map((i) => path.join(dir, `anahtar${i}.tsv`))], { env, stdio: 'inherit' });
-  if (r.status) throw new Error('sort');
-  for (let i = 0; i < 4; i++) fs.unlinkSync(path.join(dir, `anahtar${i}.tsv`));
+  await Promise.all(done);
+  console.log(`sıralandı: ${[0, 1, 2, 3].map((i) => `${(fs.statSync(path.join(dir, `sirali${i}.tsv`)).size / 1e6) | 0} MB`).join(' · ')}`);
 }
 
-function keyWorker({ in: src, out }) {
+/* Seçimden gelen satır öbeklerine sıralama anahtarını ekler, parçasını yazar, sonunda sıralar.
+ * Satır: sınıf \t sıralama anahtarı \t CID \t SMILES \t ad — bayt sırasına göre sıralanınca
+ * sınıf, ad, CID sırası çıkar (anahtar ASCII'ye indirgenmiştir). */
+function keyWorker({ out, pend, i }) {
   const fd = fs.openSync(out, 'w');
   let buf = '';
-  for (const l of lines(src)) {
-    const a = l.indexOf('\t');
-    const en = l.slice(l.lastIndexOf('\t') + 1);
-    buf += `${l.slice(0, a)}\t${byteKey(en)}${l.slice(a)}\n`;
-    if (buf.length > 4e6) { fs.writeSync(fd, buf); buf = ''; }
+  parentPort.on('message', (chunk) => {
+    if (chunk !== null) { try { addChunk(chunk); } finally { Atomics.sub(pend, i, 1); Atomics.notify(pend, i); } return; }
+    {
+      fs.writeSync(fd, buf);
+      fs.closeSync(fd);
+      // Sıralama: parça başına, sıkıştırılmış geçici dosyalarla (disk için)
+      const r = spawnSync('sort', ['-S', '1200M', '-T', path.dirname(out), '--compress-program=gzip', '-o', out, out], { env: { ...process.env, LC_ALL: 'C' }, stdio: 'inherit' });
+      process.exit(r.status ? 1 : 0);
+    }
+  });
+  function addChunk(chunk) {
+    for (const l of chunk.split('\n')) {
+      if (!l) continue;
+      const a = l.indexOf('\t');
+      const en = l.slice(l.lastIndexOf('\t') + 1);
+      buf += `${l.slice(0, a)}\t${byteKey(en)}${l.slice(a)}\n`;
+    }
+    if (buf.length > 8e6) { fs.writeSync(fd, buf); buf = ''; }
   }
-  fs.writeSync(fd, buf);
-  fs.closeSync(fd);
 }
 
 /* ---------- 2. paketleme ---------- */
@@ -187,14 +208,28 @@ class Bytes {
   done() { return this.b.subarray(0, this.n); }
 }
 
+// Sıralı parçaları bayt sırasında birleştiren satır okuyucu (harici sıralamanın son adımı)
+function* merged(files) {
+  const its = files.map((f) => lines(f)[Symbol.iterator]());
+  const cur = its.map((it) => it.next());
+  for (;;) {
+    let k = -1;
+    for (let i = 0; i < cur.length; i++) if (!cur[i].done && (k < 0 || Buffer.compare(Buffer.from(cur[i].value), Buffer.from(cur[k].value)) < 0)) k = i;
+    if (k < 0) return;
+    yield cur[k].value;
+    cur[k] = its[k].next();
+  }
+}
+
 async function write(dir, out) {
-  const src = path.join(dir, 'satirlar.tsv');
+  const src = [0, 1, 2, 3].map((i) => path.join(dir, `sirali${i}.tsv`)).filter((f) => fs.existsSync(f));
+  if (!src.length) throw new Error('sirali*.tsv yok: önce sec adımını çalıştırın.');
   const t0 = Date.now();
   const say = (s) => console.log(`  [${Math.round((Date.now() - t0) / 1000)} sn] ${s}`);
   // Geçiş 1: sözcük sıklıkları
   const count = new Map();
   let N = 0;
-  for (const l of lines(src)) {
+  for (const l of merged(src)) {
     const en = l.slice(l.lastIndexOf('\t') + 1);
     for (const w of en.match(TOKEN_RE) || []) count.set(w, (count.get(w) || 0) + 1);
     N++;
@@ -225,7 +260,7 @@ async function write(dir, out) {
   let cur = null; // { k, n, first, last }
   const usedCls = new Map();
   const closeGroup = () => { if (cur) groups.push(cur); cur = null; };
-  for (const l of lines(src)) {
+  for (const l of merged(src)) {
     const [cls, key, cid, smi, en] = l.split('\t');
     if (!cur || cur.cls !== cls || cur.n === GROUP) { closeGroup(); cur = { cls, n: 0, a: '', z: '' }; }
     if (key) { if (!cur.a) cur.a = key; cur.z = key; }
