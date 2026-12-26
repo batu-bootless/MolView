@@ -20,7 +20,7 @@
 
   const NDDO_ALL = SYMBOLS.filter((s) => Z[s] <= 83 || s === 'Rn').filter((s) => !LANTH.has(s));
   const COVER = {
-    gfnff: SYMBOLS, gfn2: SYMBOLS, gfn1: SYMBOLS,
+    gfnff: SYMBOLS, gfn2: SYMBOLS, gfn1: SYMBOLS, mlpot: SYMBOLS,
     pm7: NDDO_ALL, pm6: NDDO_ALL, 'pm6-d3h4': NDDO_ALL,
     am1: 'H He Li Be B C N O F Ne Na Mg Al Si P S Cl Ar K Ca Zn Ga Ge As Se Br Kr Rb Sr Mo In Sn Sb Te I Xe Cs Ba Hg Tl Pb Bi'.split(' '),
     pm3: 'H He Li Be B C N O F Ne Na Mg Al Si P S Cl Ar K Ca Zn Ga Ge As Se Br Kr Rb Sr Cd In Sn Sb Te I Xe Cs Ba Hg Tl Pb Bi'.split(' '),
@@ -30,9 +30,10 @@
   const ALL3 = ['none', 'd3zero', 'd3bj', 'd4'];
 
   /* ---------- Yöntemler ---------- */
-  // family: ff (kuvvet alanı) | tb (sıkı bağlanma) | nddo | ab (HF/DFT) | corr (HF üstüne korelasyon)
+  // family: ff (kuvvet alanı) | ml (öğrenmeli kuvvet alanı) | tb (sıkı bağlanma) | nddo | ab (HF/DFT) | corr (HF üstüne korelasyon)
   const METHODS = [
     { key: 'gfnff', label: 'GFN-FF', family: 'ff', group: 'Kuvvet alanı', maxAtoms: 10000, desc: 'Çok hızlı, bütün periyodik tablo; büyük yapılar ve ön iyileştirme' },
+    { key: 'mlpot', label: 'Öğrenmeli kuvvet alanı', family: 'ml', group: 'Kuvvet alanı', maxAtoms: 20000, addon: 'mlpot', needsModel: true, desc: 'Eğitilmiş bir modelden enerji ve kuvvet; kuantum yöntemlerinden kat kat hızlı. Model dosyasını siz seçersiniz (Ayarlar › Hesap motorları); elektronik özellikler (orbital, dipol, yük) bu yöntemde yoktur' },
     { key: 'gfn2', label: 'GFN2', family: 'tb', group: 'Yarı-ampirik', maxAtoms: 1000, desc: 'Hızlı ve genel amaçlı; geometri, konformer, bütün periyodik tablo' },
     { key: 'gfn1', label: 'GFN1', family: 'tb', group: 'Yarı-ampirik', maxAtoms: 1000, desc: 'GFN2\'nin öncülü; bazı metal komplekslerinde daha kararlı' },
     { key: 'pm7', label: 'PM7', family: 'nddo', group: 'Yarı-ampirik', maxAtoms: 1000, desc: 'Oluşum ısısı; organik ve inorganik yapılar' },
@@ -316,7 +317,7 @@
    * süzgeci (alpb/gbsa yalnız parametreli çözücüler; db: SMD veritabanının tamamı). customEps: ε elle girilebilir.
    * Sürücüdeki molview_qm/solvent.py ile aynı kurallar. */
   const SOLVENT_MODELS = [
-    { key: 'none', label: 'Yok (gaz fazı)', families: ['ab', 'corr', 'tb', 'ff', 'nddo'] },
+    { key: 'none', label: 'Yok (gaz fazı)', families: ['ab', 'corr', 'tb', 'ff', 'ml', 'nddo'] },
     { key: 'smd', label: 'SMD', families: ['ab', 'corr'], list: 'db', desc: 'Çözme serbest enerjisi için önerilir: elektrostatik + boşluk, dağılım ve yapı terimleri' },
     { key: 'pcm', label: 'IEF-PCM', families: ['ab', 'corr'], list: 'db', customEps: true, desc: 'Kutuplanabilir sürekli ortam; yalnız elektrostatik katkı' },
     { key: 'cpcm', label: 'C-PCM', families: ['ab', 'corr'], list: 'db', customEps: true, desc: 'İletken benzeri sürekli ortam; yalnız elektrostatik katkı' },

@@ -151,7 +151,16 @@ function register({ ipcMain, app, net, dialog, shell, getWin, getSettings, log }
     send('engines:progress', { phase: 'end', ...r, status: manager.status() });
   });
 
-  const withResources = (st) => ({ ...st, resources: resources(getSettings()), defaults: resourceDefaults() });
+  /** Ayarlardaki öğrenmeli kuvvet alanı modeli; arayüze yalnız adı ve seçili olduğu bilgisi gider. */
+  const mlModelInfo = () => {
+    const st = getSettings();
+    if (!st.qmMlModel) return { selected: false };
+    let exists = true;
+    try { fs.accessSync(st.qmMlModel); } catch { exists = false; }
+    return { selected: true, exists, name: st.qmMlModelName || path.basename(st.qmMlModel), backend: st.qmMlBackend || 'auto' };
+  };
+
+  const withResources = (st) => ({ ...st, resources: resources(getSettings()), defaults: resourceDefaults(), mlModel: mlModelInfo() });
 
   ipcMain.handle('engines:status', () => withResources(manager.status()));
   ipcMain.handle('engines:capabilities', async (_e, opts) => {
@@ -191,6 +200,40 @@ function register({ ipcMain, app, net, dialog, shell, getWin, getSettings, log }
     if (shell && !process.env.MOLVIEW_TEST) await shell.openPath(target);
     return target;
   });
+  // Öğrenmeli kuvvet alanı modeli: kullanıcı kendi model klasörünü gösterir (ağırlık uygulamayla gelmez)
+  ipcMain.handle('engines:choose-model', async () => {
+    const en = getSettings && getSettings().language === 'en';
+    let dirPath = process.env.MOLVIEW_ML_MODEL_DIR || null; // deneme: pencere açmadan hazır klasör
+    if (!dirPath) {
+      const r = await dialog.showOpenDialog(getWin(), {
+        title: en ? 'Choose the model folder' : 'Model klasörünü seçin',
+        properties: ['openDirectory'],
+      });
+      if (r.canceled || !r.filePaths.length) return null;
+      dirPath = r.filePaths[0];
+    }
+    let names = [];
+    try { names = fs.readdirSync(dirPath).slice(0, 2000); } catch {
+      return { error: en ? 'Folder cannot be read.' : 'Klasör okunamadı.' };
+    }
+    let desc = {};
+    if (names.includes('mlpot.json')) {
+      try { desc = JSON.parse(fs.readFileSync(path.join(dirPath, 'mlpot.json'), 'utf8')) || {}; } catch { desc = {}; }
+    }
+    const onnx = names.some((n) => n.toLowerCase().endsWith('.onnx'));
+    if (!onnx && !(desc.import && desc.factory)) {
+      return { error: en
+        ? 'No model found in this folder: it needs an .onnx file, or an mlpot.json describing how to load it.'
+        : 'Bu klasörde model bulunamadı: ya bir .onnx dosyası ya da yüklemeyi anlatan bir mlpot.json gerekir.' };
+    }
+    return {
+      path: dirPath,
+      backend: desc.import && desc.factory ? 'ase' : 'onnx',
+      name: String(desc.name || path.basename(dirPath)).slice(0, 80),
+      license: desc.license ? String(desc.license).slice(0, 200) : '',
+    };
+  });
+
   ipcMain.handle('engines:choose-temp', async () => {
     const r = await dialog.showOpenDialog(getWin(), { properties: ['openDirectory', 'createDirectory'] });
     if (r.canceled || !r.filePaths.length) return null;

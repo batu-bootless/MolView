@@ -36,6 +36,9 @@
     [T('İki molekül arasındaki etkileşim', 'Interaction between two molecules'), T('Temel set hatası düzeltilmiş etkileşim enerjisi.', 'Interaction energy corrected for basis-set superposition error.'), ['bsse-mp2']],
     [T('Yüzlerce atom', 'Hundreds of atoms'), T('Kuvvet alanı ya da GFN2; önemli bölge için Katmanlar kutusuyla iki düzeyli hesap.', 'A force field or GFN2; use the Layers box for a two-level calculation when one region matters.'), ['large-ff']],
     [T('Kristal, katman, nanotüp', 'Crystal, layer, nanotube'), T('Bant yapısı, durum yoğunluğu ve örgü sabiti. Kristal dosyası açın ya da hazır yapı seçin.', 'Band structure, density of states and lattice constant. Open a crystal file or pick a ready-made structure.'), ['bands', 'eos']],
+    [T('Çok sayıda yapıyı hızlıca taramak', 'Screening many structures quickly'),
+      T('Öğrenmeli kuvvet alanı: eğitilmiş bir modelden enerji ve kuvvet, kuantum yöntemlerinden kat kat hızlı. Modeli Ayarlar › Hesap motorları bölümünde gösterirsiniz; elektronik özellikler (orbital, dipol, yük) bu yöntemde yoktur, son sonuçları kuantum yöntemiyle doğrulayın.',
+        'A machine-learned force field: energies and forces from a trained model, many times faster than quantum methods. You point to the model in Settings \u203a Calculation engines; electronic properties (orbitals, dipole, charges) are not available, so confirm final results with a quantum method.'), ['quick-opt']],
   ];
   const basisRows = () => [
     ['STO-3G, 3-21G', T('Yalnız deneme ve çok kaba geometri', 'Trials and very rough geometries only')],
@@ -275,7 +278,7 @@
   // Amaç metninde aranacak ek sözcükler (goals() sırasıyla)
   const GOAL_WORDS = ['geometri yapi iyilestirme', 'serbest gibbs entalpi entropi ir raman titresim frekans kizilotesi zpe termokimya', 'cozelti cozucu su icinde pka', 'tepkime reaksiyon enerji dogru hassas olusum',
     'engel aktivasyon gecis mekanizma yol kinetik hiz', 'renk rengi uv gorunur sogurma floresan fosforesans isima uyarilmis bosluk triplet', 'kiral mutlak ecd vcd optik donme cevirme enantiyomer', 'nmr kayma eslesme spektrum c13 h1',
-    'radikal epr esr spin eslesmemis', 'esnek konformer konformasyon boltzmann', 'etkilesim baglanma hidrojen bag dimer istiflenme', 'buyuk protein yuzlerce kuvvet alani cep enzim', 'kristal kati bant yari iletken nanotup katman periyodik metal orgu'];
+    'radikal epr esr spin eslesmemis', 'esnek konformer konformasyon boltzmann', 'etkilesim baglanma hidrojen bag dimer istiflenme', 'buyuk protein yuzlerce kuvvet alani cep enzim', 'kristal kati bant yari iletken nanotup katman periyodik metal orgu', 'tarama taramak ogrenmeli ogrenme makine model yapay sinir cok sayida hizli binlerce'];
   /** Amaca en yakın öneriler: [{amac, oneri, sablonlar, is_turleri}]; eşleşme yoksa hepsi. */
   function advise(text) {
     const words = plain(text).split(/[^a-z0-9]+/).filter((w) => w.length > 1);

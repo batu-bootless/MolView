@@ -86,6 +86,7 @@ contextBridge.exposeInMainWorld('desktop', {
     uninstall: () => ipcRenderer.invoke('engines:uninstall'),
     openDir: () => ipcRenderer.invoke('engines:open-dir'),
     chooseTemp: () => ipcRenderer.invoke('engines:choose-temp'),
+    chooseModel: () => ipcRenderer.invoke('engines:choose-model'),
     onProgress: (cb) => subscribe('engines:progress', cb),
   },
   qm: {

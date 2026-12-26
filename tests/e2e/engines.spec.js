@@ -26,6 +26,12 @@ fs.writeFileSync(path.join(tmp, 'manifest.json'), JSON.stringify({
   assets: { [platformKey()]: { file: 'molview-motor-1-test.tar.gz', url: 'paket.tar.gz', sha256: sha(pack), size: pack.length, unpacked: 8192 } },
 }));
 
+// Öğrenmeli kuvvet alanı için sahte model klasörü: bir .onnx dosyası ve tanım dosyası
+const modelDir = path.join(tmp, 'model');
+fs.mkdirSync(modelDir, { recursive: true });
+fs.writeFileSync(path.join(modelDir, 'model.onnx'), 'sahte');
+fs.writeFileSync(path.join(modelDir, 'mlpot.json'), JSON.stringify({ name: 'Deneme modeli', unit: 'eV', grad: 'forces' }));
+
 const toast = (win, re) => win.waitForFunction((src) => new RegExp(src).test(document.querySelector('#toast').textContent), re.source, { timeout: 60000 });
 const statusText = (win) => win.locator('#eng-status').innerText();
 
@@ -40,6 +46,7 @@ describe('Hesap motorları (Ayarlar)', { timeout: 600000 }, () => {
         MOLVIEW_ENGINES_MANIFEST: path.join(tmp, 'manifest.json'),
         MOLVIEW_ENGINES_FAKE_DRIVER: path.join(tmp, 'driver.js'),
         MOLVIEW_ENGINES_FILE: path.join(tmp, 'bozuk.tar.gz'),
+        MOLVIEW_ML_MODEL_DIR: modelDir,
       },
     });
     await waitForTitle(ctx.win, 'Kafein');
@@ -126,6 +133,36 @@ describe('Hesap motorları (Ayarlar)', { timeout: 600000 }, () => {
     assert.equal(st.resources.memMB, Math.min(2560, st.defaults.totalMB));
     assert.equal(st.resources.jobs, 2);
     await win.click('#settings-cancel');
+  });
+
+  it('öğrenmeli kuvvet alanı modeli seçilir, kaydedilir ve durum bildirir', async () => {
+    const { win } = ctx;
+    await win.click('#open-settings');
+    assert.equal(await win.inputValue('#eng-ml-path'), '', 'başlangıçta model seçili değil');
+    let st = await win.evaluate(() => window.desktop.engines.status());
+    assert.equal(st.mlModel.selected, false);
+    await win.click('#eng-ml-choose');
+    await toast(win, /Model seçildi/);
+    assert.equal(await win.inputValue('#eng-ml-path'), modelDir);
+    await win.click('#settings-save');
+    await toast(win, /Ayarlar kaydedildi/);
+    const saved = JSON.parse(fs.readFileSync(path.join(userData, 'settings.json'), 'utf8'));
+    assert.equal(saved.qmMlModel, modelDir);
+    assert.equal(saved.qmMlModelName, 'Deneme modeli');
+    assert.equal(saved.qmMlBackend, 'onnx');
+    // Ayarlar yeniden açılınca yol görünür, durum seçili der; yol yalnız ana süreçte tutulur
+    await win.click('#open-settings');
+    assert.equal(await win.inputValue('#eng-ml-path'), modelDir);
+    st = await win.evaluate(() => window.desktop.engines.status());
+    assert.deepEqual({ selected: st.mlModel.selected, exists: st.mlModel.exists, name: st.mlModel.name, backend: st.mlModel.backend },
+      { selected: true, exists: true, name: 'Deneme modeli', backend: 'onnx' });
+    // Temizlenince ayar da boşalır
+    await win.click('#eng-ml-clear');
+    await win.click('#settings-save');
+    await toast(win, /Ayarlar kaydedildi/);
+    const after = JSON.parse(fs.readFileSync(path.join(userData, 'settings.json'), 'utf8'));
+    assert.equal(after.qmMlModel, '');
+    assert.equal(after.qmMlBackend, 'auto');
   });
 
   it('konsolda hata yok', () => {

@@ -310,7 +310,7 @@ test('veri: fonksiyonel tablosu sürücüyle aynı; temel setler tabloda; birim 
   }
   // Yöntem anahtarları sürücünün tanıdıklarıyla aynı
   const fam = (name) => [...py.match(new RegExp(`^${name} = \\{([^}]*)\\}`, 'm'))[1].matchAll(/'([^']+)'/g)].map((x) => x[1]);
-  const all = [...fam('FORCEFIELD'), ...fam('TIGHT_BINDING'), ...fam('NDDO'), ...fam('AB_INITIO'), ...fam('CORRELATED')];
+  const all = [...fam('FORCEFIELD'), ...fam('MLPOT'), ...fam('TIGHT_BINDING'), ...fam('NDDO'), ...fam('AB_INITIO'), ...fam('CORRELATED')];
   // Çift melezler: ad ve izinli dispersiyonlar sürücüdekiyle aynı
   const dhBlock = py.match(/^DOUBLE_HYBRID = \{([\s\S]*?)^\}/m)[1];
   const dh = [...dhBlock.matchAll(/^\s+'([^']+)':\s+\('([^']+)', '[^']*', \([^)]*\), \(([^)]*)\)/gm)].map((m) => ({ key: m[1], label: m[2], disp: [...m[3].matchAll(/'([^']+)'/g)].map((x) => x[1]) }));
@@ -420,4 +420,44 @@ test('Raman lazeri ve ROA: adım seçenekleri, koşullar, süre', () => {
   assert.ok(t({ roa: true }) > t({ raman: true, ramanNm: 532 }) && t({ raman: true, ramanNm: 532 }) > t({}));
   const u = S.cleanUserTemplate({ name: 'x', setup: { roa: true, ramanNm: 5 } });
   assert.deepEqual([u.setup.roa, u.setup.ramanNm], [true, 200]);
+});
+
+test('öğrenmeli kuvvet alanı: düzey modeli taşır, model yoksa uyarır', () => {
+  // Yöntem listesinde kendi ailesiyle duruyor; temel set ve fonksiyonel istemez
+  assert.equal(D.METHOD.mlpot.family, 'ml');
+  assert.ok(!S.usesBasis('mlpot'));
+  assert.equal(S.timeFamily({ ...S.defaultModel(), method: 'mlpot' }), 'ml');
+
+  // Model ayarlarda seçili değilken kurulum hata verir ve yöntemi değiştirmeyi önerir
+  S.setMlModel({ selected: false });
+  const m = { ...S.defaultModel(), method: 'mlpot', jobType: 'opt' };
+  const bad = S.validate(m, WATER).errors.filter((e) => /model seçilmedi/i.test(e.msg));
+  assert.equal(bad.length, 1, 'model seçilmedi uyarısı');
+  assert.equal(bad[0].fix.method, 'gfn2');
+
+  // Seçili model klasörü kaybolmuşsa ayrı bir ileti
+  S.setMlModel({ selected: true, exists: false, name: 'deneme' });
+  assert.ok(S.validate(m, WATER).errors.some((e) => /bulunamıyor/i.test(e.msg)));
+
+  // Seçiliyken kurulum geçerli ve düzey yalnız yöntem + arka uç taşır (yol ana süreçte eklenir)
+  S.setMlModel({ selected: true, exists: true, name: 'deneme' });
+  assert.deepEqual(S.validate(m, WATER).errors.filter((e) => /model/i.test(e.msg)), []);
+  assert.deepEqual(S.levelOf(m), { method: 'mlpot', model: { backend: 'auto' } });
+  assert.equal(S.levelOf({ ...m, mlModel: { backend: 'onnx', path: '/a/b', name: 'x' } }).model.path, '/a/b');
+
+  // Elektronik özellikler bu yöntemde yok: Raman ve analitik Hessian engellenir
+  assert.ok(S.validate({ ...m, jobType: 'optfreq', raman: true }, WATER).errors.some((e) => /Raman/.test(e.msg)));
+  assert.ok(S.validate({ ...m, jobType: 'optfreq', hessian: 'analytic' }, WATER).errors.some((e) => /Analitik Hessian/.test(e.msg)));
+  S.setMlModel(null);
+});
+
+test('öğrenmeli kuvvet alanı: model yolu işe ana süreçte yazılır', () => {
+  const { withMlModel } = require('../../electron/qm/jobs');
+  const steps = [{ type: 'opt', level: { method: 'mlpot', model: { backend: 'auto' } } }, { type: 'sp', level: { method: 'gfn2' } }];
+  const out = withMlModel(steps, { path: '/modeller/x', backend: 'onnx', name: 'x' });
+  assert.deepEqual(out[0].level.model, { backend: 'onnx', path: '/modeller/x', name: 'x' });
+  assert.deepEqual(out[1].level, { method: 'gfn2' }, 'başka yöntemler değişmez');
+  // Adımın kendi yolu varsa korunur; model seçili değilse adım olduğu gibi kalır
+  assert.equal(withMlModel([{ type: 'sp', level: { method: 'mlpot', model: { backend: 'stub' } } }], { path: '/m' })[0].level.model.backend, 'stub');
+  assert.deepEqual(withMlModel(steps, null)[0].level.model, { backend: 'auto' });
 });

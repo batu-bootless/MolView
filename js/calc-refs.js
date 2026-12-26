@@ -46,6 +46,8 @@
     gfn2: ['C. Bannwarth, S. Ehlert, S. Grimme', 'J. Chem. Theory Comput.', '15', '1652', 2019, '10.1021/acs.jctc.8b01176'],
     gfn1: ['S. Grimme, C. Bannwarth, P. G. Shushkov', 'J. Chem. Theory Comput.', '13', '1989', 2017, '10.1021/acs.jctc.7b00118'],
     gfnff: ['S. Spicher, S. Grimme', 'Angew. Chem. Int. Ed.', '59', '15665', 2020, '10.1002/anie.202004239'],
+    // Öğrenmeli potansiyeller: alanın temel makalesi (model dosyası kullanıcınındır, kendi kaynağı onunla gelir)
+    mlpot: ['J. Behler, M. Parrinello', 'Phys. Rev. Lett.', '98', '146401', 2007, '10.1103/PhysRevLett.98.146401'],
     pm7: ['J. J. P. Stewart', 'J. Mol. Model.', '19', '1', 2013, '10.1007/s00894-012-1667-x'],
     pm6: ['J. J. P. Stewart', 'J. Mol. Model.', '13', '1173', 2007, '10.1007/s00894-007-0233-4'],
     d3h4: ['J. Řezáč, P. Hobza', 'J. Chem. Theory Comput.', '8', '141', 2012, '10.1021/ct200751e'],
@@ -156,7 +158,7 @@
     'wb97x-v': ['wb97xv', 'vv10'], 'wb97m-v': ['wb97mv', 'vv10'],
   };
   const METHOD = {
-    gfn2: ['gfn2'], gfn1: ['gfn1'], gfnff: ['gfnff'], pm7: ['pm7'], pm6: ['pm6'], 'pm6-d3h4': ['pm6', 'd3h4'], am1: ['am1'], pm3: ['pm3'], rm1: ['rm1'],
+    gfn2: ['gfn2'], gfn1: ['gfn1'], gfnff: ['gfnff'], mlpot: ['mlpot'], pm7: ['pm7'], pm6: ['pm6'], 'pm6-d3h4': ['pm6', 'd3h4'], am1: ['am1'], pm3: ['pm3'], rm1: ['rm1'],
     hf: ['roothaan'], mp2: ['mp2'], 'ri-mp2': ['mp2', 'rimp2'], 'scs-mp2': ['mp2', 'scs', 'rimp2'],
     b2plyp: ['b2plyp', 'rimp2'], mpw2plyp: ['mpw2plyp', 'rimp2'], 'b2gp-plyp': ['b2gpplyp', 'rimp2'], 'pbe0-dh': ['pbe0dh', 'rimp2'], 'dsd-pbep86': ['dsd', 'rimp2'], 'revdsd-pbep86': ['revdsd', 'rimp2'],
     ccsd: ['ccsd'], 'ccsd(t)': ['ccsd', 'ccsdt'],

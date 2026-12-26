@@ -6,6 +6,9 @@ from .errors import QMError
 
 # Yöntem aileleri
 FORCEFIELD = {'gfnff'}
+# Öğrenmeli kuvvet alanı: enerji ve gradyanı eğitilmiş bir modelden okur; model dosyası kullanıcınındır
+# (uygulama ağırlık dağıtmaz). Temel set, fonksiyonel ve SCF ayarı yoktur.
+MLPOT = {'mlpot'}
 TIGHT_BINDING = {'gfn2', 'gfn1'}
 NDDO = {'pm7', 'pm6', 'pm6-d3h4', 'am1', 'pm3', 'rm1'}
 AB_INITIO = {'hf', 'dft'}
@@ -25,7 +28,7 @@ DOUBLE_HYBRID = {
 CORRELATED |= set(DOUBLE_HYBRID)
 BASIS_SET = AB_INITIO | CORRELATED      # temel set kullananlar
 CORR_GRADIENT = {'mp2', 'ccsd', 'ccsd(t)'}  # analitik gradyanı olanlar
-ALL = FORCEFIELD | TIGHT_BINDING | NDDO | BASIS_SET
+ALL = FORCEFIELD | MLPOT | TIGHT_BINDING | NDDO | BASIS_SET
 
 DISPERSION = {'none', 'd3zero', 'd3bj', 'd4'}
 REFERENCE = {'auto', 'r', 'u', 'ro'}
@@ -40,7 +43,7 @@ OPT_CONV = {'loose': 'GAU_LOOSE', 'normal': 'GAU', 'tight': 'GAU_TIGHT', 'veryti
 # Görünen adlar (arayüz ve sonuç özetinde)
 METHOD_LABEL = {
     'gfnff': 'GFN-FF', 'gfn2': 'GFN2', 'gfn1': 'GFN1', 'pm7': 'PM7', 'pm6': 'PM6', 'pm6-d3h4': 'PM6-D3H4',
-    'am1': 'AM1', 'pm3': 'PM3', 'rm1': 'RM1', 'hf': 'HF',
+    'am1': 'AM1', 'pm3': 'PM3', 'rm1': 'RM1', 'hf': 'HF', 'mlpot': 'MLP',
     'mp2': 'MP2', 'ri-mp2': 'RI-MP2', 'scs-mp2': 'SCS-MP2', 'ccsd': 'CCSD', 'ccsd(t)': 'CCSD(T)',
     **{k: v[0] for k, v in DOUBLE_HYBRID.items()},
 }
@@ -177,8 +180,39 @@ def normalize(level):
             if not isinstance(text, str) or len(text) > 400000:
                 raise QMError('E_INPUT', 'Kullanıcı temel set metni geçersiz ya da çok uzun')
             out['basis_text'] = text
+    if m in MLPOT:
+        out['model'] = _model(level.get('model'))
     if level.get('oniom'):
         out['oniom'] = _oniom(level['oniom'], out)
+    return out
+
+
+MLPOT_BACKENDS = {'auto', 'stub', 'ase', 'onnx'}
+
+
+def _model(s):
+    """Öğrenmeli kuvvet alanı modeli → {backend, path, name}. Dosyanın varlığı motor tarafında denetlenir."""
+    if isinstance(s, str):
+        s = {'path': s}
+    if not isinstance(s, dict):
+        raise QMError('E_INPUT', 'Öğrenmeli kuvvet alanı için model seçilmedi',
+                      hint='Ayarlar › Hesap motorları bölümünden bir model gösterin')
+    backend = str(s.get('backend') or 'auto').lower()
+    if backend not in MLPOT_BACKENDS:
+        raise QMError('E_INPUT', f'Bilinmeyen model arka ucu: {backend}')
+    path = s.get('path')
+    path = str(path) if path not in (None, '') else None
+    if path and len(path) > 4096:
+        raise QMError('E_INPUT', 'Model yolu çok uzun')
+    if backend != 'stub' and not path:
+        raise QMError('E_INPUT', 'Model dosyası seçilmedi',
+                      hint='Ayarlar › Hesap motorları bölümünden modeli gösterin')
+    out = {'backend': backend}
+    if path:
+        out['path'] = path
+    name = str(s.get('name') or '').strip()[:80]
+    if name:
+        out['name'] = name
     return out
 
 
@@ -229,6 +263,11 @@ def label(level):
         name = functional(level.get('xc', ''))['label']
     else:
         name = METHOD_LABEL.get(m, str(m).upper())
+    if m in MLPOT:
+        mdl = level.get('model') or {}
+        tag = mdl.get('name') or (str(mdl.get('path') or '').replace('\\', '/').rsplit('/', 1)[-1])
+        if tag:
+            name += f'({tag})'
     d = level.get('disp')
     if d and d != 'none':
         name += '-' + DISP_LABEL.get(d, d)

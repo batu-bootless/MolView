@@ -175,6 +175,12 @@
     if (mem) mem.value = settings.qmMemMB > 0 ? (Math.round((settings.qmMemMB / 1024) * 10) / 10).toLocaleString(en ? 'en-US' : 'tr-TR', { maximumFractionDigits: 1, useGrouping: false }) : '0';
     const thr = $('#eng-threads');
     if (thr) thr.value = String(settings.qmThreads || 0);
+    const ml = $('#eng-ml-path');
+    if (ml) {
+      ml.value = settings.qmMlModel || '';
+      ml.dataset.name = settings.qmMlModelName || '';
+      ml.dataset.backend = settings.qmMlBackend || 'auto';
+    }
     refresh();
   }
 
@@ -195,6 +201,12 @@
     delete patch.qmMemGB;
     patch.qmThreads = Math.max(0, Math.floor(Number(patch.qmThreads) || 0));
     patch.qmJobs = Math.max(1, Math.min(4, Math.floor(Number(patch.qmJobs) || 1)));
+    const ml = $('#eng-ml-path');
+    if (ml) {
+      patch.qmMlModel = String(ml.value || '');
+      patch.qmMlModelName = patch.qmMlModel ? String(ml.dataset.name || '') : '';
+      patch.qmMlBackend = patch.qmMlModel ? String(ml.dataset.backend || 'auto') : 'auto';
+    }
     return patch;
   }
 
@@ -232,6 +244,24 @@
     $('#eng-temp-clear').addEventListener('click', () => {
       $('#eng-temp').value = '';
     });
+    if ($('#eng-ml-choose') && api.chooseModel) {
+      $('#eng-ml-choose').addEventListener('click', async () => {
+        const r = await api.chooseModel();
+        if (!r) return;
+        if (r.error) { opts.toast(r.error, 'error'); return; }
+        const ml = $('#eng-ml-path');
+        ml.value = r.path;
+        ml.dataset.name = r.name || '';
+        ml.dataset.backend = r.backend || 'auto';
+        opts.toast(r.license ? `Model seçildi: ${r.name}. Lisans: ${r.license}` : `Model seçildi: ${r.name}`);
+      });
+      $('#eng-ml-clear').addEventListener('click', () => {
+        const ml = $('#eng-ml-path');
+        ml.value = '';
+        ml.dataset.name = '';
+        ml.dataset.backend = 'auto';
+      });
+    }
     const qm = desktop && desktop.qm;
     if ($('#eng-ext-choose') && qm && qm.chooseProgram) {
       $('#eng-ext-choose').addEventListener('click', async () => {

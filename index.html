@@ -864,6 +864,15 @@
           <button type="button" class="btn ghost small" id="eng-temp-clear">Varsayılan</button>
         </div>
       </div>
+      <div class="pa-field" id="eng-ml">
+        <span>Öğrenmeli kuvvet alanı modeli</span>
+        <div class="ws-folder-row">
+          <input name="qmMlModel" id="eng-ml-path" type="text" readonly spellcheck="false" placeholder="Seçilmedi" aria-label="Öğrenmeli kuvvet alanı modelinin klasörü">
+          <button type="button" class="btn ghost small" id="eng-ml-choose">Seç…</button>
+          <button type="button" class="btn ghost small" id="eng-ml-clear">Temizle</button>
+        </div>
+        <span class="pa-note" id="eng-ml-note">Eğitilmiş bir modelle enerji ve kuvvet hesabı. Model dosyaları uygulamayla gelmez: kendi modelinizi gösterirsiniz. Klasörde ya bir .onnx dosyası ya da yüklemeyi anlatan bir mlpot.json bulunmalıdır. Modelin kendi lisans koşulları geçerlidir.</span>
+      </div>
       <fieldset class="eng-ext" id="eng-ext">
         <legend>Harici kuantum programı</legend>
         <span class="pa-note">Bu bilgisayarda kurulu, lisanslı bir kuantum programıyla hesap: girdi Hesap ekranında hazırlanır, program çalıştırılır, çıktısı okunup sonuçlarda gösterilir.</span>

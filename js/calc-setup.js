@@ -43,6 +43,14 @@
   const isCorr = (m) => CR().isCorr(m);
   const family = (m) => (D().METHOD[m] ? D().METHOD[m].family : null);
 
+  // Ayarlarda seçili öğrenmeli kuvvet alanı modeli: {selected, exists, name, backend}. Yol arayüze gelmez.
+  let mlModel = { selected: false };
+  /** Motor durumundan gelen model bilgisini saklar (CalcUI çağırır). */
+  function setMlModel(info) {
+    mlModel = info && typeof info === 'object' ? { ...info } : { selected: false };
+  }
+  const mlModelInfo = () => ({ ...mlModel });
+
   const NBF_WARN = 600;
   const NBF_MAX = 2000;
   const AB_ATOMS_WARN = 150;
@@ -290,6 +298,15 @@
       }
     }
 
+    // Öğrenmeli kuvvet alanı: model ayarlarda seçilmiş olmalı (yol arayüze gelmez, yalnız seçili mi bilgisi)
+    if (model.method === 'mlpot') {
+      const own = (model.mlModel || {});
+      if (!mlModel.selected && !own.path && own.backend !== 'stub') {
+        errors.push({ code: 'E_UNSUP', msg: 'Öğrenmeli kuvvet alanı için model seçilmedi: Ayarlar › Hesap motorları bölümünden modeli gösterin', fix: { method: 'gfn2' } });
+      } else if (mlModel.selected && mlModel.exists === false && !own.path) {
+        errors.push({ code: 'E_UNSUP', msg: 'Seçili model klasörü bulunamıyor (taşınmış ya da silinmiş olabilir): Ayarlar › Hesap motorları bölümünden yeniden gösterin', fix: { method: 'gfn2' } });
+      }
+    }
     // Boyut sınırları
     if (meth.maxAtoms && natoms > meth.maxAtoms) {
       errors.push({ code: 'E_UNSUP', msg: `${meth.label} en çok ${meth.maxAtoms.toLocaleString('tr-TR')} atomlu yapılar için; bu yapıda ${natoms.toLocaleString('tr-TR')} atom var`, fix: { method: 'gfnff' } });
@@ -499,6 +516,8 @@
   const STARTUP_S = 0.8;
   const CAL = {
     ff: { fixed: 0.05, t0: 0.02, n0: 12, p: 1.3, cyc: 0.01 },
+    // Öğrenmeli model: ilk çağrıda model yüklenir (sabit pay), sonrası atom sayısıyla neredeyse doğrusaldır
+    ml: { fixed: 2.0, t0: 0.05, n0: 12, p: 1.1, cyc: 0.01 },
     tb: { fixed: 0.05, t0: 0.006, n0: 12, p: 1.9, cyc: 0.01 },
     nddo: { fixed: 0.05, t0: 0.02, n0: 12, p: 1.6, cyc: 0.4 },
     hf: { fixed: 0.1, t0: 0.8, n0: 114, p: 2.2, cyc: 0.03 },
@@ -612,7 +631,7 @@
       if (limit && memMB > limit) { outOfCore = true; memMB = limit; }
     } else {
       const n = atoms.length;
-      memMB = 120 + (n * n * 8 * (k === 'ff' ? 4 : 40)) / 1e6;
+      memMB = 120 + (n * n * 8 * (k === 'ff' || k === 'ml' ? 4 : 40)) / 1e6;
     }
     return { seconds, low: STARTUP_S + total * 0.5, high: STARTUP_S + total * 2.2, memMB: Math.round(memMB), nbf, cycles, outOfCore };
   }
@@ -711,6 +730,13 @@
 
   /* ---------- İş tanımı ---------- */
   function levelOf(model) {
+    if (model.method === 'mlpot') {
+      const m = model.mlModel || {};
+      const out = { method: 'mlpot', model: { backend: m.backend || 'auto' } };
+      if (m.path) out.model.path = String(m.path);
+      if (m.name) out.model.name = String(m.name).slice(0, 80);
+      return Object.assign(out, LY().levelExtras(model));
+    }
     if (!usesBasis(model.method)) return { method: model.method, ...LY().levelExtras(model) };
     const s = model.scf || {};
     const lv = {
@@ -1023,7 +1049,7 @@
 
   const api = {
     defaultModel, fromAtoms, electrons, formula, methodLabel, basisLabel, allowedDisp, validate, estimate, estimateText,
-    calibrate, timeFamily, optCycles, buildSpec, usesPrevHessian, usesPrevGuess, levelOf, optionsOf, pickSetup, setupOfJob, applyTemplate, cleanUserTemplate, templateDesc, isAb, isCorr, usesBasis, family,
+    calibrate, timeFamily, optCycles, buildSpec, usesPrevHessian, usesPrevGuess, levelOf, optionsOf, pickSetup, setupOfJob, applyTemplate, cleanUserTemplate, templateDesc, isAb, isCorr, usesBasis, family, setMlModel, mlModelInfo,
     NBF_WARN, NBF_MAX, CAL, STARTUP_S, useDf, jobSteps, hasFreq, hasOpt, hasThermo, solventFamily, solventOf, solventLabel,
     parseIsotopes, isotopesText, numericHessian, hasSolvent, hessianNote, SETUP_KEYS, parseField, parseWavelengths, propsOf, FIELD_MAX_AU,
   };

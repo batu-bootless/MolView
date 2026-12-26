@@ -355,6 +355,9 @@ const SETTINGS_DEFAULTS = {
   qmTempDir: '', // boş: hesap klasörü içinde
   qmExtPath: '', // harici kuantum programının yürütülebilir dosyası (boş: ayarlanmamış)
   qmExtArgs: '{input}', // komut kalıbı; {input} girdi dosyası, {base} uzantısız adı
+  qmMlModel: '', // öğrenmeli kuvvet alanı modelinin klasörü (boş: seçilmedi; ağırlık kullanıcınındır)
+  qmMlModelName: '', // modelin görünen adı (tanım dosyasından ya da klasör adından)
+  qmMlBackend: 'auto', // 'auto' | 'ase' | 'onnx'
 };
 const SETTINGS_FILE = () => path.join(app.getPath('userData'), 'settings.json');
 let settings = { ...SETTINGS_DEFAULTS };
@@ -386,6 +389,9 @@ async function saveSettings(patch) {
   next.qmJobs = Math.max(1, Math.min(4, Math.floor(next.qmJobs) || 1));
   next.qmExtPath = String(next.qmExtPath || '').slice(0, 1000);
   next.qmExtArgs = String(next.qmExtArgs || '').replace(/[\r\n]+/g, ' ').slice(0, 500) || '{input}';
+  next.qmMlModel = String(next.qmMlModel || '').slice(0, 1000);
+  next.qmMlModelName = String(next.qmMlModelName || '').replace(/[\r\n]+/g, ' ').slice(0, 80);
+  if (!['auto', 'ase', 'onnx'].includes(next.qmMlBackend)) next.qmMlBackend = 'auto';
   const langChanged = next.language !== settings.language;
   settings = next;
   // Geçici dosyaya yazılıp yerine konur, aynısı .yedek olarak da saklanır (yarım kalan yazım ayarları silmesin)

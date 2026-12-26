@@ -2319,7 +2319,12 @@
       }
       extRow.hidden = !extAvailable;
       if (desktop.engines && desktop.engines.status) {
-        try { const es = await desktop.engines.status(); if (es && es.resources) resources = es.resources; } catch { /* yoksay */ }
+        try {
+          const es = await desktop.engines.status();
+          if (es && es.resources) resources = es.resources;
+          // Öğrenmeli kuvvet alanı modeli ayarlarda seçilidir; yolu arayüze gelmez, yalnız seçili mi bilgisi
+          S().setMlModel(es && es.mlModel);
+        } catch { /* yoksay */ }
       }
       check();
     }

@@ -119,6 +119,25 @@ const START_FILES = {
 };
 const EXT_OUTPUTS = ['girdi.log', 'girdi.out', 'stdout.txt'];
 
+/**
+ * Öğrenmeli kuvvet alanı adımlarına ayarlardaki model yolunu yazar. Yol arayüze hiç verilmez:
+ * arayüz yalnız "model seçili mi" bilgisini görür, dosya yolu burada eklenir.
+ */
+function withMlModel(steps, model) {
+  if (!Array.isArray(steps)) return steps;
+  return steps.map((s) => {
+    const lv = s && s.level;
+    if (!lv || lv.method !== 'mlpot') return s;
+    const m = { ...(lv.model || {}) };
+    if (!m.path && model && model.path) {
+      m.path = model.path;
+      if (model.backend && (!m.backend || m.backend === 'auto')) m.backend = model.backend;
+      if (model.name && !m.name) m.name = model.name;
+    }
+    return { ...s, level: { ...lv, model: m } };
+  });
+}
+
 function formulaOf(atoms) {
   const counts = {};
   for (const a of atoms) counts[a[0]] = (counts[a[0]] || 0) + 1;
@@ -187,6 +206,7 @@ class JobQueue extends EventEmitter {
     this.baseDirFn = o.baseDir;
     this.command = o.command;
     this.resources = o.resources || (() => ({ threads: 1, memMB: 2000, jobs: 1, tempDir: '' }));
+    this.mlModel = o.mlModel || (() => null);
     this.app = o.app || '';
     this.user = o.user || (() => '');
     this.platform = o.platform || process.platform;
@@ -353,7 +373,7 @@ class JobQueue extends EventEmitter {
     const job = {
       schema: 1, id, title: String(spec.title || '').slice(0, 200), createdBy: this.user(), app: this.app, createdAt: now,
       molecule: { atoms: spec.molecule.atoms, charge: Number(spec.molecule.charge || 0), mult: Number(spec.molecule.mult || 1), units: 'angstrom' },
-      steps: spec.steps,
+      steps: withMlModel(spec.steps, this.mlModel()),
       resources: { threads: res.threads, memMB: res.memMB },
     };
     if (spec.resumedFrom) job.resumedFrom = spec.resumedFrom;
@@ -1111,4 +1131,4 @@ class JobQueue extends EventEmitter {
   }
 }
 
-module.exports = { JobQueue, inputHash, summarize, validateJob, validateImport, splitArgs, formulaOf, isValidId, STATES };
+module.exports = { JobQueue, inputHash, summarize, validateJob, validateImport, splitArgs, formulaOf, isValidId, withMlModel, STATES };

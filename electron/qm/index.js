@@ -58,6 +58,11 @@ function register({ ipcMain, app, shell, dialog, getWin, getDialogWin = getWin, 
       const st = getSettings();
       return st.qmExtPath ? { path: st.qmExtPath, args: st.qmExtArgs || '{input}' } : null;
     },
+    // Öğrenmeli kuvvet alanı modeli: yol ayarlardadır, arayüze verilmez; işe burada yazılır
+    mlModel: () => {
+      const st = getSettings();
+      return st.qmMlModel ? { path: st.qmMlModel, backend: st.qmMlBackend || 'auto', name: st.qmMlModelName || '' } : null;
+    },
   });
 
   const send = (ch, payload) => {
