@@ -1,3 +1,10 @@
+## MolView 0.47.2
+
+**Benzerlik araması 8-10 kat hızlandı**
+- 27 milyon molekülün tamamında benzerlik taraması dört çekirdekli bir bilgisayarda 20 saniye yerine 2-3 saniye sürüyor; en iyi eşleşmeler yarım saniye içinde listeleniyor.
+- Pakette artık her molekül için önceden hesaplanmış sekiz baytlık bir çevre damgası var. Tarama, molekülü okumadan önce bu damgadan puanın ulaşabileceği en yüksek değeri çıkarıyor ve eşiğin altında kalan molekülleri hiç açmıyor. Damga bir üst sınır verdiği için eşleşen hiçbir molekül elenmiyor: sonuçlar damgasız taramayla birebir aynı.
+- Kurulum dosyası bu veri yüzünden yaklaşık 200 MB büyüdü.
+
 ## MolView 0.47.1
 
 **Genişletilmiş kütüphanede arama hızlandı**
