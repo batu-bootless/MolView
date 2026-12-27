@@ -68,7 +68,10 @@
     return mix(stops[i], stops[i + 1], t * n - i);
   }
   // Geçişli zeminler; `solid` sis ve renk seçimleri içindir
-  const BACKDROPS = { mavi: { top: '#7486ad', bottom: '#26314f', solid: '#4a5a80' } };
+  const BACKDROPS = {
+    celik: { top: '#546a81', bottom: '#a6c5e1', solid: '#8dabc7' }, // stüdyo: yukarıda koyu, zemine doğru aydınlanan çelik mavisi
+    mavi: { top: '#7486ad', bottom: '#26314f', solid: '#4a5a80' },
+  };
   const solidBg = (bg) => (BACKDROPS[bg] ? BACKDROPS[bg].solid : bg);
 
   // Açık zeminde beyaz kıvrımlar kaybolur: kıvrım rengi zeminin parlaklığına göre seçilir
@@ -227,9 +230,14 @@
       const zoomTo = this.v.zoomTo.bind(this.v);
       this.v.zoomTo = (...a) => { const r = zoomTo(...a); this.slab0 = this.v.getSlab(); this.applyDepth(); return r; };
       this.slab0 = null;
+      // Kitaplık tek dinleyici tutar: yön küpü, ölçek çubuğu ve animatör buradan dağıtılır
+      this.viewSubs = [];
+      if (this.v.setViewChangeCallback) this.v.setViewChangeCallback((w) => { for (const f of this.viewSubs) f(w); });
+      this.tint = new Map(); // atom dizini → '#rrggbb' (kullanıcının verdiği renk; js/doc-extra.js)
       this.axisShapes = [];
       this.applyBackdrop();
       this.fx = M3D.ViewFx ? M3D.ViewFx.attach(this) : null;
+      this.rfx = M3D.RenderFx ? M3D.RenderFx.attach(this) : null; // parlama, alan derinliği, zemin ve gölge
       this.views = []; // kayıtlı görünümler: { id, name, view, state, thumb }
       this.extras = new Map(); // çözümleme şekilleri: ad → { shapes, labels }
       this.model = null;
@@ -253,6 +261,9 @@
         }).observe(el);
       }
     }
+
+    /** Bakış ya da çizim değiştikçe çağrılır. */
+    onView(f) { this.viewSubs.push(f); }
 
     /* ----- Yükleme ----- */
     load(entry) {
@@ -542,7 +553,7 @@
     }
 
     /* ----- Sahne: etkin yapının yanında karşılaştırma için ek yapılar ----- */
-    addOverlay(entry) {
+    addOverlay(entry, { id = null, color: given = null, zoom = true } = {}) {
       if (!this.model) throw new Error('Önce bir yapı açın.');
       const m = this.v.addModel(entry.data, entry.format, { keepH: true });
       const atoms = m.selectedAtoms({});
@@ -552,16 +563,17 @@
       }
       if (entry.transform) moveAtoms(atoms, entry.transform);
       const used = new Set(this.overlays.map((o) => o.color));
-      const color = OVERLAY_COLORS.find((c) => !used.has(c)) || OVERLAY_COLORS[this.overlays.length % OVERLAY_COLORS.length];
-      const ov = { id: ++this.ovSeq, entry, model: m, atoms, isMacro: analyze(atoms).isMacro, visible: true, color };
+      const color = given || OVERLAY_COLORS.find((c) => !used.has(c)) || OVERLAY_COLORS[this.overlays.length % OVERLAY_COLORS.length];
+      const ov = { id: id || ++this.ovSeq, entry, model: m, atoms, isMacro: analyze(atoms).isMacro, visible: true, color };
       this.overlays.push(ov);
       this.styleOverlay(ov);
-      this.v.zoomTo();
+      if (zoom) this.v.zoomTo();
       this.v.render();
       return ov;
     }
 
     styleOverlay(ov) {
+      if (this.rfx) this.rfx.changed();
       const m = ov.model;
       const c = toNum(ov.color);
       const showH = this.state.showH;
@@ -579,6 +591,7 @@
       const ov = this.overlays.find((o) => o.id === id);
       if (!ov) return;
       ov.visible = visible;
+      if (this.rfx) this.rfx.changed();
       if (visible) ov.model.show();
       else ov.model.hide();
       this.v.render();
@@ -589,6 +602,7 @@
       if (i < 0) return;
       this.v.removeModel(this.overlays[i].model);
       this.overlays.splice(i, 1);
+      if (this.rfx) this.rfx.changed();
       this.v.render();
     }
 
@@ -737,7 +751,18 @@
       };
     }
 
+    /** Renk düzeni; kullanıcının tek tek renklendirdiği atomlar düzenin üstüne yazar. */
     colorSpec(target) {
+      const spec = this.schemeSpec(target);
+      if (!this.tint.size) return spec;
+      const t = this.tint;
+      const el = (a) => elementColor(C.normElem(a.elem));
+      const amino = root.$3Dmol && root.$3Dmol.elementColors && root.$3Dmol.elementColors.amino;
+      const base = spec.colorfunc || (spec.color ? () => toNum(spec.color) : spec.colorscheme === 'amino' && amino ? () => null : el);
+      return { colorfunc: (a) => { const c = t.get(a.index); return c ? toNum(c) : base(a) ?? el(a); } };
+    }
+
+    schemeSpec(target) {
       const s = this.state;
       switch (s.color) {
         case 'element':
@@ -758,6 +783,7 @@
     /* ----- Gösterim ----- */
     applyStyle() {
       if (!this.model) return;
+      if (this.rfx) this.rfx.changed();
       const v = this.v;
       const s = this.state;
       const I = this.info;
@@ -1196,6 +1222,14 @@
       const clear = r.clear.bind(r);
       r.clear = (color, ...rest) => {
         clear(color, ...rest);
+        if (r.mvPlain) return; // gölge dokusu: zemin çizilmez
+        this.paintBands(r, color);
+        if (color && this.rfx) this.rfx.floor();
+      };
+    }
+
+    paintBands(r, color) {
+      {
         const g = this.bands;
         const gl = r._gl;
         const w = r._viewportWidth;
@@ -1215,7 +1249,17 @@
         }
         gl.scissor(0, 0, w, h);
         if (!on) gl.disable(gl.SCISSOR_TEST);
-      };
+      }
+    }
+
+    bgNumber() { return toNum(solidBg(this.state.bg)); }
+
+    /** Yapının merkezinde 1 Å'nın ekrandaki uzunluğu (px). */
+    pxPerA() {
+      const w = this.v.getView();
+      const H = this.el.clientHeight || 1;
+      const d = Math.max(1, 150 - w[3]);
+      return H / (2 * d * Math.tan((Math.PI / 360) * (this.v.camera.fov || 20)));
     }
 
     /** paper: geçişli zemin yerine beyaz (rapor, küçük önizleme) */
@@ -1243,6 +1287,7 @@
           v.resize();
         }
         if (white) { this.state.bg = '#ffffff'; if (this.state.color === 'ss') this.applyStyle(); }
+        if (this.rfx) this.rfx.plain = transparent || paper;
         if (transparent || white) this.applyBackdrop(transparent);
         v.render();
         if (copy) { // PNG'ye çevirmeden, piksellerin kopyası
@@ -1254,6 +1299,7 @@
         }
         return { url: seen() === canvas ? v.pngURI() : seen().toDataURL('image/png'), width: canvas.width, height: canvas.height };
       } finally {
+        if (this.rfx) this.rfx.plain = false;
         if (white) { this.state.bg = bg; if (this.state.color === 'ss') this.applyStyle(); }
         if (transparent || white) this.applyBackdrop();
         if (k > 1) {

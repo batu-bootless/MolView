@@ -687,6 +687,13 @@
       get canUndo() { return undo.length > 0; },
       get canRedo() { return redo.length > 0; },
       reset(m) { undo.length = 0; redo.length = 0; cur = m; },
+      /** Verilen modele (aynı nesne) gider; geçmişte yoksa null. */
+      goto(m) {
+        if (cur === m) return cur;
+        if (undo.includes(m)) { while (cur !== m) { redo.push(cur); cur = undo.pop(); } return cur; }
+        if (redo.includes(m)) { while (cur !== m) { undo.push(cur); cur = redo.pop(); } return cur; }
+        return null;
+      },
     };
   }
 

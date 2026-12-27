@@ -1,0 +1,122 @@
+/*
+ * Belgeye bağlı ekler: adlı gruplar, sahne notları, atom renkleri, saklanan konumlar (konformasyon), yollar ve sunumlar.
+ * Her molekül sekmesi kendi eklerini taşır; proje dosyasına isteğe bağlı alanlar olarak yazılır, okurken doğrulanır.
+ *
+ *   clean(ham, atomSayısı)     doğrulanmış ekler (saf)
+ *   remap(ekler, eski, yeni)   atom silinip eklenince atom dizinlerini yeni yapıya taşır (saf)
+ *   get() / change(fn, ad)     şu anki belgenin ekleri; change geçmişe adıyla yazar
+ *   pack() / load(ham)         projeye yazılan ve okunan biçim
+ */
+(function (root) {
+  'use strict';
+  const M3D = (root.M3D = root.M3D || {});
+  const MAX = { groups: 200, notes: 300, confs: 200, paths: 40, shows: 20 };
+  const PATH_NUMBERS = 6e6; // yol başına en çok sayı (yaklaşık 2 milyon koordinat üçlüsü)
+
+  const blank = () => ({ groups: [], notes: [], tint: [], confs: [], paths: [], shows: [], active: null });
+  const str = (s, n) => String(s == null ? '' : s).slice(0, n);
+  const hex = (s) => (/^#[0-9a-f]{6}$/i.test(s) ? s.toLowerCase() : null);
+  let seq = 0;
+  const uid = (p) => `${p}${Date.now().toString(36)}${(seq++).toString(36)}`;
+
+  function clean(raw, n = Infinity) {
+    const r = raw && typeof raw === 'object' ? raw : {};
+    const out = blank();
+    const list = (x) => (Array.isArray(x) ? x : []);
+    const idx = (x) => [...new Set(list(x).filter((i) => Number.isInteger(i) && i >= 0 && i < n))];
+    const xyz = (x) => (Array.isArray(x) && (x.length === n * 3 || (n === Infinity && x.length % 3 === 0)) && x.length && x.every(Number.isFinite) ? x : null);
+    for (const g of list(r.groups).slice(0, MAX.groups)) { const atoms = idx(g && g.atoms); if (atoms.length) out.groups.push({ id: str(g.id || uid('g'), 40), name: str(g.name, 80), atoms }); }
+    for (const m of list(r.notes).slice(0, MAX.notes)) {
+      if (!m || !str(m.text, 400).trim()) continue;
+      const atoms = idx(m.atoms);
+      if (!atoms.length) continue;
+      out.notes.push({ id: str(m.id || uid('n'), 40), text: str(m.text, 400), atoms, color: hex(m.color) || '#17806a', hidden: !!m.hidden });
+    }
+    for (const t of list(r.tint).slice(0, 400)) { const atoms = idx(t && t.atoms); const color = hex(t && t.color); if (atoms.length && color) out.tint.push({ color, atoms }); }
+    for (const c of list(r.confs).slice(0, MAX.confs)) { const v = xyz(c && c.xyz); if (v) out.confs.push({ id: str(c.id || uid('k'), 40), name: str(c.name, 80), xyz: v }); }
+    for (const p of list(r.paths).slice(0, MAX.paths)) {
+      const frames = list(p && p.frames).filter(xyz);
+      if (frames.length > 1 && frames.length * frames[0].length <= PATH_NUMBERS) out.paths.push({ id: str(p.id || uid('y'), 40), name: str(p.name, 80), frames });
+    }
+    if (M3D.Animator) for (const s of list(r.shows).slice(0, MAX.shows)) { const v = M3D.Animator.clean(s, n); if (v) out.shows.push(v); }
+    out.active = out.shows.some((s) => s.id === r.active) ? r.active : out.shows.length ? out.shows[0].id : null;
+    return out;
+  }
+
+  /** Eski atom → yeni atom eşlemesi: sayı ve elementler aynıysa birebir, değilse element ve konuma göre. */
+  function mapping(a, b) {
+    if (a.length === b.length && a.every((x, i) => (x.el || x.elem) === (b[i].el || b[i].elem))) return (i) => i;
+    const key = (x) => `${x.el || x.elem}|${x.x.toFixed(2)}|${x.y.toFixed(2)}|${x.z.toFixed(2)}`;
+    const at = new Map(b.map((x, i) => [key(x), i]));
+    const m = a.map((x) => at.get(key(x)));
+    return (i) => m[i];
+  }
+  function remap(x, a, b) {
+    const f = mapping(a, b);
+    const go = (l) => l.map(f).filter((i) => i != null);
+    const same = a.length === b.length;
+    return {
+      ...x,
+      groups: x.groups.map((g) => ({ ...g, atoms: go(g.atoms) })).filter((g) => g.atoms.length),
+      notes: x.notes.map((m) => ({ ...m, atoms: go(m.atoms) })).filter((m) => m.atoms.length),
+      tint: x.tint.map((t) => ({ ...t, atoms: go(t.atoms) })).filter((t) => t.atoms.length),
+      confs: same ? x.confs : [], // atom sayısı değişince saklanan konumlar geçersizdir
+      paths: same ? x.paths : [],
+      shows: M3D.Animator ? x.shows.map((s) => M3D.Animator.remap(s, go, same)) : x.shows,
+    };
+  }
+
+  const r3 = (l) => l.map((v) => Math.round(v * 1e4) / 1e4);
+  let cur = blank();
+  let env = null;
+  const subs = [];
+  const empty = (x) => !x.groups.length && !x.notes.length && !x.tint.length && !x.confs.length && !x.paths.length && !x.shows.length;
+
+  /** Notları ve atom renklerini sahneye işler. */
+  function paint() {
+    const v = env && env.viewer;
+    if (!v) return;
+    const tint = new Map();
+    for (const t of cur.tint) for (const i of t.atoms) tint.set(i, t.color);
+    const was = v.tint && v.tint.size;
+    v.tint = tint;
+    if (v.model && (tint.size || was)) v.applyStyle();
+    const at = v.atoms;
+    const labels = cur.notes.filter((m) => !m.hidden).map((m) => {
+      const P = m.atoms.map((i) => at[i]).filter(Boolean);
+      if (!P.length) return null;
+      const c = (k) => P.reduce((s, a) => s + a[k], 0) / P.length;
+      return { text: m.text, at: { x: c('x'), y: c('y'), z: c('z') }, color: m.color };
+    }).filter(Boolean);
+    if (labels.length) v.setExtra('notlar', { draw() {}, labels }); else if (v.extras && v.extras.has('notlar')) v.setExtra('notlar', null);
+  }
+  function changed(quiet) { paint(); for (const f of subs) f(quiet); }
+
+  M3D.Extras = {
+    blank, clean, remap, mapping, uid, empty,
+    init(o) { env = o; },
+    get: () => cur,
+    /** fn(ekler) içinde değişiklik yapılır; ad verilirse geçmişe yazılır. */
+    change(fn, name, kind = 'doc') {
+      cur = { ...cur, groups: cur.groups.slice(), notes: cur.notes.slice(), tint: cur.tint.slice(), confs: cur.confs.slice(), paths: cur.paths.slice(), shows: cur.shows.slice() };
+      fn(cur);
+      changed();
+      if (env && env.touch) env.touch();
+      if (name && M3D.History) M3D.History.push(name, kind);
+      return cur;
+    },
+    /** Geçmiş ve sekmeler: aynı nesneyi yerine koyar (değişiklikler hep yeni nesneyle yapılır). */
+    put(x) { cur = x || blank(); changed(true); },
+    pack() {
+      if (empty(cur)) return null;
+      return {
+        gruplar: cur.groups, notlar3b: cur.notes, renkler: cur.tint, konformasyonlar: cur.confs.map((c) => ({ ...c, xyz: r3(c.xyz) })),
+        yollar: cur.paths.map((p) => ({ ...p, frames: p.frames.map(r3) })), sunumlar: cur.shows, etkinSunum: cur.active,
+      };
+    },
+    unpack(p, n) { const r = p && typeof p === 'object' ? p : {}; return clean({ groups: r.gruplar, notes: r.notlar3b, tint: r.renkler, confs: r.konformasyonlar, paths: r.yollar, shows: r.sunumlar, active: r.etkinSunum }, n); },
+    onChange: (f) => { subs.push(f); },
+    paint,
+  };
+  if (typeof module !== 'undefined' && module.exports) module.exports = M3D.Extras;
+})(typeof window !== 'undefined' ? window : globalThis);

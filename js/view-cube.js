@@ -1,7 +1,7 @@
 /*
  * Yön küpü ve sahne altındaki gezinme çubuğu.
  *
- * Küp, sahnenin sağ üstünde yapının o anki yönünü gösterir. Yüze tıklayınca o yöne, köşeye tıklayınca eğik
+ * Küp, sahnenin sol altında yapının o anki yönünü gösterir. Yüze tıklayınca o yöne, köşeye tıklayınca eğik
  * bakışa döner; küpü sürüklemek yapıyı döndürür. Ev düğmesi bütün yapıyı sığdırır. Ekran görüntüsüne girmez.
  *
  *   M3D.ViewCube.init({ viewer, update })   küpü ve gezinme düğmelerini kurar
@@ -100,6 +100,18 @@
     }
     scene.append(cube);
     box.append(home, scene);
+    // Dört ok 15° döndürür, iki yay görünümü kendi düzleminde yatırır
+    const I = (d) => `<svg viewBox="0 0 16 16" aria-hidden="true">${d}</svg>`;
+    for (const [k, title, ax, deg, d] of [
+      ['up', 'Yukarı döndür', 'vx', -15, '<path d="M8 4.500 13 11H3z"/>'], ['down', 'Aşağı döndür', 'vx', 15, '<path d="M8 11.500 3 5h10z"/>'],
+      ['left', 'Sola döndür', 'vy', -15, '<path d="M4.500 8 11 3v10z"/>'], ['right', 'Sağa döndür', 'vy', 15, '<path d="M11.500 8 5 13V3z"/>'],
+      ['ccw', 'Sola yatır', 'vz', 15, '<path class="arc" d="M13 11.500A6.500 6.500 0 0 0 4.200 5.200"/><path d="M6.800 7.300 1.800 7.200 5 2.800z"/>'], ['cw', 'Sağa yatır', 'vz', -15, '<path class="arc" d="M3 11.500a6.500 6.500 0 0 1 8.800-6.300"/><path d="M9.200 7.300l5-.1L11 2.800z"/>'],
+    ]) {
+      const b = h('button', `vcube-turn t-${k}`, { type: 'button', title, 'aria-label': title });
+      b.innerHTML = I(d);
+      b.addEventListener('click', () => env.viewer.v.rotate(deg, ax, 160));
+      box.append(b);
+    }
     drag(scene);
     return box;
   }
@@ -135,7 +147,7 @@
     stage.append(build());
     apply();
     const v = o.viewer.v;
-    if (v.setViewChangeCallback) v.setViewChangeCallback(paint);
+    o.viewer.onView(paint);
     paint(v.getView());
     // Gezinme çubuğu: yaklaş, uzaklaş, izdüşüm
     const on = (id, fn) => { const b = doc.getElementById(id); if (b) b.addEventListener('click', fn); };

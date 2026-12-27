@@ -14,7 +14,7 @@
   const COLORS = [['element', 'Element (CPK)'], ['ss', 'İkincil yapı', 1], ['chain', 'Zincir', 1], ['residue', 'Amino asit türü', 1], ['polarity', 'Polarite', 1], ['hydro', 'Hidrofobiklik', 1], ['bfactor', 'B-faktörü', 1], ['spectrum', 'Gökkuşağı (sıra)'], ['uniform', 'Tek renk']];
   const LABELS = [['none', 'Yok'], ['element', 'Element sembolü'], ['number', 'Atom numarası / adı'], ['residue', 'Kalıntı adı', 1]];
   const SURF = [['none', 'Yok'], ['VDW', 'Van der Waals'], ['SAS', 'Çözücü erişilebilir (SAS)'], ['MS', 'Moleküler / Connolly (SES)']];
-  const GROUNDS = [['mavi', 'Mavi geçiş'], ['#ffffff', 'Beyaz'], ['#f1f4f8', 'Açık gri'], ['#3a4150', 'Koyu gri'], ['#0b0f17', 'Gece mavisi'], ['#000000', 'Siyah']];
+  const GROUNDS = [['celik', 'Çelik mavisi'], ['mavi', 'Mavi geçiş'], ['#ffffff', 'Beyaz'], ['#f1f4f8', 'Açık gri'], ['#3a4150', 'Koyu gri'], ['#0b0f17', 'Gece mavisi'], ['#000000', 'Siyah']];
   const FX = [['none', 'Sade'], ['soft', 'Yumuşak gölge'], ['outline', 'Ana çizgi'], ['both', 'Gölge ve ana çizgi']];
   const STEREO = [['none', 'Kapalı'], ['side', 'Yan yana (paralel bakış)'], ['cross', 'Yan yana (çapraz bakış)'], ['anaglyph', 'Kırmızı–camgöbeği gözlük']];
 
@@ -88,7 +88,7 @@
       for (const k of KEEP) state[k] = st()[k];
       const rec = { id: into ? into.id : `v${Date.now().toString(36)}${seq++}`, name: into ? into.name : `${T('Görünüm')} ${viewer.views.length + 1}`, view: viewer.v.getView().slice(0, 8), state, thumb: await thumb() };
       if (into) Object.assign(into, rec); else viewer.views.push(rec);
-      o.touch();
+      o.touch('Görünümü sakla');
       return rec;
     }
     function goView(r) {
@@ -107,13 +107,13 @@
       if (!viewer.views.length) { box.append(h('p', { class: 'pa-note', text: 'Bakış açısını, yakınlığı ve gösterimi saklar; sonra tek tıkla dönersiniz. Projeyle birlikte kaydedilir.' })); return; }
       const list = h('div', { class: 'vw-list' });
       viewer.views.forEach((r, i) => {
-        const name = h('input', { type: 'text', class: 'text-input', value: r.name, maxlength: '80', 'aria-label': 'Görünümün adı', onchange: (e) => { r.name = e.target.value.trim() || `${T('Görünüm')} ${i + 1}`; e.target.value = r.name; o.touch(); } });
+        const name = h('input', { type: 'text', class: 'text-input', value: r.name, maxlength: '80', 'aria-label': 'Görünümün adı', onchange: (e) => { r.name = e.target.value.trim() || `${T('Görünüm')} ${i + 1}`; e.target.value = r.name; o.touch('Görünümü adlandır'); } });
         name.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); name.blur(); } });
         const pic = h('button', { type: 'button', class: 'vw-pic', title: 'Bu görünüme git', 'aria-label': `${T('Bu görünüme git')}: ${r.name}`, 'data-noi18n': true, onclick: () => goView(r) });
         if (r.thumb) { const im = new root.Image(); im.src = r.thumb; im.alt = ''; pic.append(im); }
         list.append(h('div', { class: 'vw-row' }, pic, name,
           h('button', { type: 'button', class: 'icon-btn small', title: 'Şu anki görünümle değiştir', 'aria-label': 'Şu anki görünümle değiştir', text: '↻', onclick: async () => { await saveView(r); fillViews(box); } }),
-          h('button', { type: 'button', class: 'icon-btn small', title: 'Sil', 'aria-label': 'Sil', text: '✕', onclick: () => { viewer.views.splice(i, 1); o.touch(); fillViews(box); } })));
+          h('button', { type: 'button', class: 'icon-btn small', title: 'Sil', 'aria-label': 'Sil', text: '✕', onclick: () => { viewer.views.splice(i, 1); o.touch('Görünümü sil'); fillViews(box); } })));
       });
       box.append(list);
     }

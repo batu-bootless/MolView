@@ -284,6 +284,6 @@
     return api;
   }
 
-  M3D.ViewFx = { attach, MODES, slerp, mixView, turnView, turntable, tour, ease, sideXY, sideFit };
+  M3D.ViewFx = { attach, MODES, slerp, mixView, turnView, rotate, turntable, tour, ease, sideXY, sideFit };
   if (typeof module !== 'undefined' && module.exports) module.exports = M3D.ViewFx;
 })(typeof window !== 'undefined' ? window : globalThis);

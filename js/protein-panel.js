@@ -119,6 +119,7 @@
     for (const i of S.selected) atoms.push(...S.residues[i].all);
     if (atoms.length) api.viewer.focusAtoms(atoms);
     else api.viewer.setHighlight(null);
+    if (M3D.BuilderUI) M3D.BuilderUI.select(atoms.map((a) => a.index)); // denetçi ve ağaç da aynı kalıntıları gösterir
   }
 
   function fasta(chain, kind) {
@@ -136,7 +137,7 @@
     S.selected = new Set([r.i]);
     if (tab !== 'seq') setTab('seq');
     else markSelection();
-    focusSelection();
+    if (!M3D.Selection) focusSelection(); // seçim ve vurgu js/selection.js'te; tıklama bakışı değiştirmez
     const b = body.querySelector(`.seq-r[data-r="${r.i}"]`);
     if (b) b.scrollIntoView({ block: 'nearest' });
   }

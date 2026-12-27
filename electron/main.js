@@ -328,8 +328,8 @@ const SETTINGS_DEFAULTS = {
   language: 'tr', // 'tr' | 'en'
   smallRep: 'ballstick',
   macroRep: 'cartoon',
-  background: 'mavi', // geçişli mavi ('mavi') ya da düz renk (#rrggbb)
-  look: 2, // görünüm sürümü: 2 = araç şeritli düzen (0.45)
+  background: 'celik', // geçişli zemin ('celik', 'mavi') ya da düz renk (#rrggbb)
+  look: 3, // görünüm sürümü: 2 = araç şeritli düzen (0.45), 3 = panelli ana pencere (0.53)
   showH: true,
   startup: 'Kafein', // boş: açılışta molekül yok
   newTab: true, // yeni molekül yeni sekmede açılır
@@ -371,7 +371,8 @@ function loadSettings() {
   const { data, from } = safety.readJsonSafeSync(SETTINGS_FILE());
   settings = { ...SETTINGS_DEFAULTS, ...(data || {}) };
   // Varsayılan 3B zemin değişti: eski varsayılanla (beyaz) kaydedilmiş ayarlar bir kez yenisine geçer, başka renkler kalır
-  if (data && !data.look && data.background === '#ffffff') settings.background = SETTINGS_DEFAULTS.background;
+  if (data && ((!data.look && data.background === '#ffffff') || ((data.look || 0) < 3 && data.background === 'mavi'))) settings.background = SETTINGS_DEFAULTS.background;
+  settings.look = SETTINGS_DEFAULTS.look;
   if (from === 'backup') {
     log.warn('settings.json okunamadı; yedekten (settings.json.yedek) geri yüklendi');
     try { safety.writeJsonSafeSync(SETTINGS_FILE(), settings); } catch { /* yoksay */ }

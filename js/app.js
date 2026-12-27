@@ -107,7 +107,7 @@
     M3D.BuilderUI.init({
       viewer,
       getCurrent: () => current,
-      apply: (entry) => show(entry, null),
+      apply: (entry) => editShow(entry),
       fresh: (fn) => openFresh(fn),
       toast: (m, k) => toast(m, k),
       save: saveDrawing,
@@ -130,8 +130,10 @@
       if (st.mode && M3D.BuilderUI) M3D.BuilderUI.boxSelect(false);
       renderMeasure(st);
       if (st.items.length !== measureCount) {
+        const more = st.items.length > measureCount;
         measureCount = st.items.length;
         markDirty();
+        if (M3D.History && !applying && !editing3d) M3D.History.push(T(more ? 'Ölçüm ekle' : 'Ölçümü kaldır'), 'add', { merge: more ? null : 'olcum' });
       }
     },
     onPick: (atom, event) => {
@@ -332,6 +334,25 @@
     saveOutput({ name: `${safeName()}.${ext}`, text: current.entry.data, filterName, ext });
   }
 
+  /** Yalnız seçili atomlar: küçük molekül SDF, protein PDB olarak kaydedilir. */
+  function exportSelection() {
+    const sel = M3D.BuilderUI ? M3D.BuilderUI._sel() : [];
+    if (!current || !sel.length) return toast('Önce atom seçin.', 'error');
+    const on = new Set(sel);
+    if (current.info.isMacro) {
+      const P = viewer.atoms;
+      const n5 = (v) => String(v % 100000).padStart(5);
+      const lines = sel.map((i, k) => {
+        const a = P[i];
+        const name = String(a.atom || a.elem || 'X');
+        return `${a.hetflag ? 'HETATM' : 'ATOM  '}${n5(k + 1)} ${(name.length < 4 && String(a.elem || '').length < 2 ? ` ${name}` : name).padEnd(4).slice(0, 4)} ${String(a.resn || 'UNK').padStart(3).slice(0, 3)} ${String(a.chain || 'A').slice(0, 1)}${String(a.resi ?? 1).padStart(4).slice(-4)}    ${[a.x, a.y, a.z].map((v) => v.toFixed(3).padStart(8)).join('')}  1.00${Number(a.b || 0).toFixed(2).padStart(6)}          ${String(a.elem || '').toUpperCase().padStart(2)}`;
+      });
+      return saveOutput({ name: `${safeName()}-secim.pdb`, text: `${lines.join('\n')}\nEND\n`, filterName: 'PDB yapısı', ext: 'pdb' });
+    }
+    const m = M3D.Build.deleteAtoms(M3D.Build.clone(M3D.BuilderUI.model()), viewer.atoms.map((_a, i) => i).filter((i) => !on.has(i)), { hydrogens: false });
+    return saveOutput({ name: `${safeName()}-secim.sdf`, text: `${M3D.Build.toMolblock(m)}\n$$$$\n`, filterName: 'Molekül dosyası', ext: 'sdf' });
+  }
+
   function saveImage() {
     if (!current) return toast('Önce bir yapı açın.', 'error');
     saveOutput({ name: `${safeName()}.png`, dataUrl: viewer.screenshot(), filterName: 'PNG görüntüsü', ext: 'png' });
@@ -348,7 +369,40 @@
     requestAnimationFrame(() => viewer.v.resize());
   }
 
+  /** Yapı düzenlemesi: gösterim, gizlenen atomlar, ek yapılar ve ölçümler yeni yapıda da kalır. */
+  let editing3d = false;
+  function editShow(entry) {
+    const before = current && viewer.atoms.length
+      ? { n: viewer.atoms.length, macro: current.info.isMacro, state: Object.fromEntries(['rep', 'color', 'showH', 'showWater', 'ligands', 'pocket', 'labels', 'surface'].map((k) => [k, viewer.state[k]])), hidden: [...viewer.hiddenAtoms], ov: viewer.overlays.slice(), meas: viewer.measurementsForSave(), views: viewer.views }
+      : null;
+    editing3d = true;
+    try {
+      const ok = show(entry, null);
+      if (ok === false || !before || before.macro !== current.info.isMacro) return ok;
+      const same = before.n === viewer.atoms.length;
+      viewer.set(before.state);
+      for (const o of before.ov) placeOverlay({ id: o.id, entry: o.entry, label: o.label, color: o.color, visible: o.visible });
+      if (same) {
+        if (before.hidden.length) viewer.setAtomsHidden(before.hidden, true);
+        for (const m of before.meas) viewer.restoreMeasurement(m.type, m.idx);
+      }
+      if (before.views.length) viewer.views = before.views;
+      syncControls();
+      renderLegend();
+      renderScene();
+      return ok;
+    } finally { editing3d = false; }
+  }
+  function placeOverlay(o) {
+    try {
+      const n = viewer.addOverlay(o.entry, { id: o.id, color: o.color, zoom: false });
+      n.label = o.label;
+      if (o.visible === false) viewer.setOverlayVisible(n.id, false);
+    } catch (e) { toast(`Sahnedeki bir yapı açılamadı: ${e.message}`, 'error'); }
+  }
+
   function show(entry, query, label) {
+    const fresh = !editing3d && !(M3D.History && M3D.History.busy); // yeni bir yapı: ekler ve geçmiş baştan başlar
     let info;
     try {
       info = viewer.load(entry);
@@ -357,6 +411,7 @@
       return false;
     }
     current = { entry, info, key: query || null };
+    if (fresh && M3D.Extras) { M3D.Extras.put(null); M3D.History.setState(null); }
     els.stage.classList.remove('is-empty');
     els.tip.hidden = true;
     renderInfo();
@@ -385,7 +440,72 @@
     if (project.path || project.id) markDirty(); // bağlı projede yeni yapı yüklemek değişikliktir
     else syncTitle();
     if (docs && !applying) docs.touch();
+    if (fresh && !applying && M3D.History) M3D.History.push(`${T('Aç')}: ${entryLabel(entry)}`, 'open');
     return true;
+  }
+
+  /* ---------- Belge geçmişi (js/history.js): anlık durum ve geri koyma ---------- */
+  function takeSnap() {
+    if (!current) return null;
+    const state = {};
+    for (const k of STATE_KEYS) state[k] = viewer.state[k];
+    const b = M3D.BuilderUI ? M3D.BuilderUI.getState() : {};
+    return {
+      entry: current.entry, qm: current.qm || null, model: b.hist ? b.hist.current : null, state, hidden: [...viewer.hiddenAtoms],
+      ov: viewer.overlays.map((o) => ({ id: o.id, entry: o.entry, at: o.entry.transform || null, label: o.label, color: o.color, visible: o.visible })),
+      meas: viewer.measurementsForSave(), views: viewer.views.slice(), extras: M3D.Extras ? M3D.Extras.get() : null,
+    };
+  }
+  function putSnap(s) {
+    const cam = current && viewer.model ? viewer.v.getView() : null;
+    const b = M3D.BuilderUI.getState();
+    const sel = M3D.BuilderUI._sel();
+    applying++;
+    try {
+      const same = current && (s.model ? b.hist && b.hist.current === s.model : s.entry === current.entry);
+      if (!same) {
+        if (s.model && s.entry.meta && s.entry.meta.builder) M3D.BuilderUI.restore(s.model);
+        else { show(s.entry, null); M3D.BuilderUI.rewind(b.hist); }
+        if (s.qm && !current.qm) applyQM(s.qm);
+      }
+      viewer.set(s.state);
+      const hid = new Set(s.hidden);
+      const back = [...viewer.hiddenAtoms].filter((i) => !hid.has(i));
+      if (back.length) viewer.setAtomsHidden(back, false);
+      if (s.hidden.some((i) => !viewer.hiddenAtoms.has(i))) viewer.setAtomsHidden(s.hidden, true);
+      for (const o of [...viewer.overlays]) { const k = s.ov.find((x) => x.id === o.id); if (!k || k.entry !== o.entry || k.at !== (o.entry.transform || null)) viewer.removeOverlay(o.id); }
+      for (const k of s.ov) {
+        const o = viewer.overlays.find((x) => x.id === k.id);
+        if (o) { if (o.visible !== k.visible) viewer.setOverlayVisible(o.id, k.visible); } else { k.entry.transform = k.at; placeOverlay(k); }
+      }
+      if (JSON.stringify(viewer.measurementsForSave()) !== JSON.stringify(s.meas)) { viewer.clearMeasurements(); for (const m of s.meas) viewer.restoreMeasurement(m.type, m.idx); }
+      viewer.views = s.views.slice();
+      if (M3D.Extras) M3D.Extras.put(s.extras);
+      if (cam) { viewer.v.setView(cam); viewer.v.render(); }
+      if (same && sel.length) M3D.BuilderUI.select(sel); else if (!same) M3D.BuilderUI.select([]);
+      syncControls();
+      renderLegend();
+      renderScene();
+    } finally { applying--; }
+    measureCount = viewer.measure.items.length;
+    markDirty();
+  }
+  /** Görünüm değişikliğinin geçmişteki adı ("Gösterim: Kurdele", "Hidrojenleri gizle" …). */
+  function patchName(p) {
+    const opt = (sel, v) => { const o = $(`${sel} option[value="${v}"]`); return o ? o.textContent : String(v); };
+    const pair = (a, b) => `${T(a)}: ${T(b)}`;
+    if ('rep' in p) return pair('Gösterim', ($(`[data-rep="${p.rep}"]`) || { textContent: p.rep }).textContent);
+    if ('color' in p) return pair('Renk', opt('#color-scheme', p.color));
+    if ('uniformColor' in p) return pair('Renk', p.uniformColor);
+    if ('surface' in p) return p.surface === 'none' ? T('Yüzeyi kaldır') : pair('Yüzey', opt('#surface-type', p.surface));
+    if ('labels' in p) return p.labels === 'none' ? T('Etiketleri kaldır') : pair('Etiket', opt('#label-mode', p.labels));
+    if ('fx' in p) return pair('Görünüm kipi', opt('#view-fx', p.fx));
+    if ('stereo' in p) return pair('Stereo', opt('#view-stereo', p.stereo));
+    const flag = { showH: ['Hidrojenleri göster', 'Hidrojenleri gizle'], showWater: ['Suları göster', 'Suları gizle'], ligands: ['Ligandları göster', 'Ligandları gizle'], pocket: ['Bağlanma cebini göster', 'Bağlanma cebini gizle'], axes: ['Eksenleri göster', 'Eksenleri gizle'], ortho: ['Ortografik izdüşüm', 'Perspektif izdüşüm'] };
+    for (const k of Object.keys(flag)) if (k in p) return T(flag[k][p[k] ? 0 : 1]);
+    const name = { surfaceOpacity: 'Yüzey saydamlığı', bg: 'Zemini değiştir', fog: 'Derinlik sisi', clip: 'Önden kesme' };
+    for (const k of Object.keys(name)) if (k in p) return T(name[k]);
+    return T('Görünümü değiştir');
   }
 
   /* ---------- Bilgi paneli ---------- */
@@ -1212,6 +1332,7 @@
     syncControls();
     renderLegend();
     if (M3D.SceneTree && ['showH', 'showWater', 'ligands'].some((k) => k in patch)) M3D.SceneTree.refresh();
+    if (M3D.History && current && !applying && Object.keys(patch).some((k) => STATE_KEYS.includes(k))) M3D.History.push(patchName(patch), 'view', { merge: Object.keys(patch).join() });
   }
 
   $('#rep-grid').addEventListener('click', (e) => {
@@ -2395,6 +2516,7 @@
       ov.label = entryLabel(entry);
       markDirty();
       renderScene();
+      if (M3D.History) M3D.History.push(`${T('Ekle')}: ${ov.label}`, 'add');
       $('#scene-card').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
       toast(`${ov.label} sahneye eklendi. Üst üste getirmek için “Çakıştır”.`);
     } catch (e) {
@@ -2535,6 +2657,7 @@
     } else if (b.dataset.act === 'promote') return promoteOverlay(id);
     markDirty();
     renderScene();
+    if (M3D.History) M3D.History.push(`${T(b.dataset.act === 'remove' ? 'Kaldır' : ov.visible ? 'Göster' : 'Gizle')}: ${ov.label}`, b.dataset.act === 'remove' ? 'edit' : 'hide');
   });
   $('#scene-align').addEventListener('click', alignScene);
   $('#scene-side').addEventListener('click', () => M3D.MultiView.open(multiEnv()));
@@ -2542,6 +2665,7 @@
     for (const ov of [...viewer.overlays]) viewer.removeOverlay(ov.id);
     sceneResults.clear();
     renderScene();
+    if (M3D.History) M3D.History.push(T('Ek yapıları kaldır'), 'edit');
   });
 
   /* ---------- Proje dosyası (.molview) ve notlar ----------
@@ -2614,8 +2738,9 @@
       ...(profiles.length ? { profiles: profiles.map((p) => JSON.parse(JSON.stringify(p))) } : {}),
       project: { ...project, meta: project.meta ? cloneMeta(project.meta) : null },
       ...(current && current.qm ? { qm: current.qm } : {}),
+      ekler: M3D.Extras ? M3D.Extras.pack() : null,
       lang: EN ? 'en' : 'tr',
-      mem: { entry: current ? current.entry : null, build: M3D.BuilderUI ? M3D.BuilderUI.getState() : null },
+      mem: { entry: current ? current.entry : null, build: M3D.BuilderUI ? M3D.BuilderUI.getState() : null, extras: M3D.Extras ? M3D.Extras.get() : null, past: M3D.History ? M3D.History.getState() : null },
     };
   }
   const docName = (doc) => ((doc.project && doc.project.name) || (doc.entry && nameOfEntry(doc.entry)) || 'Adsız proje').replace(/\.molview$/i, '');
@@ -2640,6 +2765,7 @@
       ...(doc.reports && doc.reports.length ? { reports: doc.reports } : {}),
       ...(doc.calcs && doc.calcs.length ? { calcs: doc.calcs } : {}),
       ...(doc.qm ? { qm: doc.qm } : {}),
+      ...(doc.ekler || {}), // gruplar, notlar3b, renkler, konformasyonlar, yollar, sunumlar (eski sürümler yok sayar)
     };
   }
 
@@ -2681,6 +2807,7 @@
       reports: Array.isArray(p.reports) ? p.reports : (p.report && typeof p.report === 'object' ? [p.report] : []),
       calcs: p.calcs,
       qm: p.qm && typeof p.qm === 'object' ? p.qm : null,
+      ekler: Object.fromEntries(['gruplar', 'notlar3b', 'renkler', 'konformasyonlar', 'yollar', 'sunumlar', 'etkinSunum'].filter((k) => p[k] != null).map((k) => [k, p[k]])),
       project: {
         path: filePath || null,
         name: (name || (filePath ? filePath.split(/[\\/]/).pop() : null) || p.name || 'Proje'),
@@ -2735,10 +2862,13 @@
       if (M3D.calcCtl) M3D.calcCtl.setProjectRecords(projectCalcs);
       if (ok && p.project) Object.assign(project, BLANK_PROJECT, p.project, { meta: p.project.meta ? cloneMeta(p.project.meta) : null });
       if (ok && M3D.BuilderUI) M3D.BuilderUI.setState(p.mem && p.mem.build);
+      if (M3D.Extras) M3D.Extras.put(!ok || !has ? null : p.mem && p.mem.extras ? p.mem.extras : M3D.Extras.unpack(p.ekler, viewer.atoms.length));
+      if (M3D.History) M3D.History.setState(ok && has && p.mem ? p.mem.past : null);
     } finally {
       applying--;
     }
     measureCount = viewer.measure.items.length;
+    if (M3D.History && current && !M3D.History.rows.length) M3D.History.push(`${T('Aç')}: ${entryLabel(current.entry)}`, 'open');
     syncTitle();
     return ok;
   }
@@ -6180,6 +6310,11 @@
         return;
       }
     }
+    if ((e.ctrlKey || e.metaKey) && !e.altKey && !document.querySelector('dialog[open]') && ['3d', 'split'].includes(els.stage.dataset.view)) {
+      const k = e.key.toLowerCase();
+      if (k === ';') { e.preventDefault(); actions['tree-find'](); return; }
+      if (!typing && !e.shiftKey && (k === 'a' || k === 'g') && current) { e.preventDefault(); if (k === 'a') M3D.Selection.run('all'); else actions['sel-group'](); return; }
+    }
     if (typing || e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.key === '/') {
       e.preventDefault();
@@ -6197,7 +6332,7 @@
 
   /* ---------- Ayarlar ---------- */
   const SETTINGS_KEY = 'molview.settings';
-  const SETTINGS_DEFAULTS = { language: 'tr', smallRep: 'ballstick', macroRep: 'cartoon', background: 'mavi', showH: true, startup: 'Kafein', newTab: true, restoreTabs: true, online: true, checkUpdates: true, xl: true, compName: '', compAddr: '', compPhone: '', compEmail: '', compEmergency: '114', compLogo: '', workspaceDir: '', workspaceOnStart: true, docPattern: 'MV-{YYYY}-{NNNN}', userName: '', qmThreads: 0, qmMemMB: 0, qmJobs: 1, qmTempDir: '', qmExtPath: '', qmExtArgs: '{input}', qmMlModel: '', qmMlModelName: '', qmMlBackend: 'auto' };
+  const SETTINGS_DEFAULTS = { language: 'tr', smallRep: 'ballstick', macroRep: 'cartoon', background: 'celik', showH: true, startup: 'Kafein', newTab: true, restoreTabs: true, online: true, checkUpdates: true, xl: true, compName: '', compAddr: '', compPhone: '', compEmail: '', compEmergency: '114', compLogo: '', workspaceDir: '', workspaceOnStart: true, docPattern: 'MV-{YYYY}-{NNNN}', userName: '', qmThreads: 0, qmMemMB: 0, qmJobs: 1, qmTempDir: '', qmExtPath: '', qmExtArgs: '{input}', qmMlModel: '', qmMlModelName: '', qmMlBackend: 'auto' };
   let settings = { ...SETTINGS_DEFAULTS };
   const settingsDialog = $('#settings-dialog');
   const settingsForm = $('#settings-form');
@@ -6230,6 +6365,8 @@
 
   let pendingLogo = null; // '' kaldır, null değiştirme, dataURL yeni logo
   function openSettings() {
+    if (M3D.RenderFx) M3D.RenderFx.panel($('#rfx-box'), { viewer, update });
+    if (M3D.StageTools) $('#set-tips').checked = M3D.StageTools.shown('tips');
     for (const el of settingsForm.elements) {
       if (!el.name) continue;
       if (el.type === 'checkbox') el.checked = !!settings[el.name];
@@ -6241,6 +6378,8 @@
     settingsTab('gorunum');
     if (!settingsDialog.open) settingsDialog.showModal();
   }
+
+  $('#set-tips').addEventListener('change', (e) => M3D.StageTools && M3D.StageTools.set('tips', e.target.checked));
 
   // Ayarlar penceresi soldaki bölüm listesiyle gezilir
   function settingsTab(page) {
@@ -6497,8 +6636,45 @@
     reset: () => viewer.reset(),
     spin: () => update({ spin: !viewer.state.spin }),
     'toggle-library': toggleLibrary,
+    'sel-group': () => {
+      const atoms = M3D.BuilderUI._sel().slice();
+      if (!atoms.length) return toast('Önce atom seçin.', 'error');
+      let name = '';
+      M3D.Extras.change((x) => { name = `${T('Grup')} ${x.groups.length + 1}`; x.groups.push({ id: M3D.Extras.uid('g'), name, atoms }); }, T('Grupla'));
+      if (M3D.Panels) M3D.Panels.show('doc');
+      if (M3D.SceneTree) M3D.SceneTree.render();
+      return toast(`${name}: ${atoms.length} ${T('atom')}`);
+    },
+    'sel-export': () => exportSelection(),
+    'tree-find': () => { M3D.Panels.show('doc'); const q = $('#tree-q'); q.focus(); q.select(); },
+    'conf-store': () => {
+      if (!current || !viewer.atoms.length) return toast('Önce bir molekül açın.', 'error');
+      if (viewer.atoms.length > 20000) return toast('Konum saklama en çok 20 000 atomlu yapılarda çalışır.', 'error');
+      let name = '';
+      M3D.Extras.change((x) => { name = `${T('Konformasyon')} ${x.confs.length + 1}`; x.confs.push({ id: M3D.Extras.uid('k'), name, xyz: viewer.atoms.flatMap((a) => [a.x, a.y, a.z]) }); }, T('Konumu sakla'));
+      return toast(`${name}: ${T('atom konumları belgeye eklendi.')}`);
+    },
+    news: () => M3D.StageTools.news(),
+    tips: () => { if (!['3d', 'split'].includes(els.stage.dataset.view)) setView('3d'); M3D.StageTools.tip(); },
+    feedback: () => { window.open('https://github.com/batu-bootless/molview/issues/new', '_blank', 'noopener'); },
+    'layout-reset': () => {
+      for (const k of ['molview.dock', 'molview.agac', 'molview.yerlesim']) try { localStorage.removeItem(k); } catch { /* depolama kapalı */ }
+      
+      for (const k of ['insp', 'hist', 'assets', 'anim', 'doc']) M3D.Panels.show(k);
+      M3D.StageTools.reset();
+    },
+    'fav-ribbon': () => update({ rep: 'cartoon' }),
+    'fav-site': () => {
+      const r = M3D.Selection.query(viewer.atoms, '5 Å ligand');
+      if (!r || !r.length) return toast('Bu yapıda ligand yok.', 'error');
+      update({ pocket: true });
+      M3D.Selection.set(r);
+      return viewMenus.zoomToSelection();
+    },
+    'fav-receptor': () => { const I = M3D.Selection.index(viewer.atoms); M3D.Selection.set(viewer.atoms.map((_a, i) => i).filter((i) => !I.water[i] && !I.lig[i])); },
     shortcuts: () => $('#help-dialog').showModal(),
     settings: openSettings,
+    'settings:isleme': () => { openSettings(); settingsTab('isleme'); },
     licenses: openLicenses,
     'view-3d': () => setView('3d'),
     'view-2d': () => setView('2d'),
@@ -6558,7 +6734,7 @@
     selection: () => { const s = M3D.BuilderUI ? M3D.BuilderUI._sel() : []; return s.length ? s.slice() : viewer.highlight ? [...viewer.highlight] : []; },
     idleTool: () => !viewer.measure.mode && !(M3D.BuilderUI && (M3D.BuilderUI.tool !== 'select' || M3D.BuilderUI.boxing)),
     ensure3d: () => { if (!['3d', 'split'].includes(els.stage.dataset.view)) setView('3d'); },
-    touch: () => { if (project.path || project.id) markDirty(); else if (docs) docs.touch(); },
+    touch: (name) => { if (project.path || project.id) markDirty(); else if (docs) docs.touch(); if (name && M3D.History) M3D.History.push(T(name), 'add'); if (M3D.SceneTree) M3D.SceneTree.refresh(); },
     label: safeName,
     save: (f) => saveOutput({ name: f.name, bytes: f.bytes, filterName: f.filter, ext: f.ext }),
   });
@@ -6608,13 +6784,33 @@
       savePNG: (c, name) => saveOutput({ name: `${safeName()}-${name}.png`, dataUrl: c.toDataURL('image/png'), filterName: 'PNG görüntüsü', ext: 'png' }),
     });
   }
+  if (M3D.Extras) M3D.Extras.init({ viewer, touch: () => markDirty() });
+  if (M3D.History) M3D.History.init({ take: takeSnap, put: putSnap });
+  if (M3D.Selection) {
+    M3D.Selection.init({
+      viewer, bu: M3D.BuilderUI, toast,
+      idle: () => !!current && !viewer.measure.mode && !M3D.BuilderUI.editing && !M3D.BuilderUI.boxing && M3D.BuilderUI.tool === 'select' && !(M3D.MoveTool && M3D.MoveTool.on),
+    });
+  }
   if (M3D.ViewCube) M3D.ViewCube.init({ viewer, update });
+  if (M3D.MoveTool) {
+    M3D.MoveTool.init({
+      viewer, bu: M3D.BuilderUI, toast, sync: () => M3D.Workbench && M3D.Workbench.sync(),
+      moveOverlay: (o, m) => {
+        const flat = { R: m.R, t: m.t };
+        viewer.transformOverlay(o.id, flat);
+        o.entry.transform = o.entry.transform ? M3D.Align.compose(flat, o.entry.transform) : flat;
+        markDirty();
+        if (M3D.History) M3D.History.push(`${T('Taşı')}: ${o.label}`, 'edit');
+      },
+    });
+  }
   if (M3D.SceneTree) {
     M3D.SceneTree.init({
       viewer, update, title: () => (current ? entryLabel(current.entry) : ''),
       overlay: {
-        show(id, on) { viewer.setOverlayVisible(id, on); markDirty(); renderScene(); },
-        remove(id) { viewer.removeOverlay(id); sceneResults.delete(id); markDirty(); renderScene(); },
+        show(id, on) { viewer.setOverlayVisible(id, on); markDirty(); renderScene(); const o = viewer.overlays.find((x) => x.id === id); if (M3D.History && o) M3D.History.push(`${T(on ? 'Göster' : 'Gizle')}: ${o.label}`, 'hide'); },
+        remove(id) { const o = viewer.overlays.find((x) => x.id === id); viewer.removeOverlay(id); sceneResults.delete(id); markDirty(); renderScene(); if (M3D.History && o) M3D.History.push(`${T('Kaldır')}: ${o.label}`, 'edit'); },
       },
     });
   }
@@ -6632,7 +6828,17 @@
         viewer.setMeasureMode(kind);
       },
       showPanel: () => (M3D.Panels ? M3D.Panels.show('info') : document.body.classList.remove('info-collapsed')),
+      recent: () => readRecent(),
+      load: (q, label) => loadQuery(q, 'auto', label),
+      docs: () => (docs ? docs.list.map((r) => ({ title: r.title || T('Yeni sekme'), active: r.id === docs.active, open: () => docs.activate(r.id) })) : []),
+      note: (text, color) => {
+        const sel = M3D.BuilderUI._sel();
+        M3D.Extras.change((x) => { x.notes.push({ id: M3D.Extras.uid('n'), text, color, hidden: false, atoms: sel.length ? sel.slice() : viewer.atoms.map((_a, i) => i) }); }, `${T('Not ekle')}: ${text.slice(0, 40)}`, 'add');
+        if (M3D.SceneTree) M3D.SceneTree.render();
+      },
+      paths: () => (M3D.AnimUI ? M3D.AnimUI.pathSources() : []),
     });
+    if (M3D.StageTools) M3D.StageTools.init({ viewer, run: runAction, toast, showAll: () => { viewer.setAtomsHidden([...viewer.hiddenAtoms], false); if (M3D.History) M3D.History.push(T('Hepsini göster'), 'hide'); if (M3D.SceneTree) M3D.SceneTree.render(); } });
   }
   if (desktop) {
     desktop.onMenu(runAction);

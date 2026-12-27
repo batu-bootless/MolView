@@ -32,6 +32,34 @@
     return n;
   };
 
+  /**
+   * Sağ tık menüsü: { label, run, key, disabled, checked } | { sep } | { head }. Ok tuşlarıyla gezilir, Esc kapatır.
+   */
+  let ctx = null;
+  function closeCtx() { if (ctx) { ctx.remove(); ctx = null; } }
+  M3D.ctxMenu = function ctxMenu(x, y, items) {
+    closeCtx();
+    const T = (s) => (M3D.I18N && M3D.I18N.lang === 'en' ? M3D.I18N.t(s) : s);
+    const back = doc.activeElement;
+    ctx = M3D.h('div', { class: 'ctx-menu', role: 'menu', 'data-noi18n': true, tabindex: '-1' }, ...items.filter(Boolean).map((it) => (it.sep ? M3D.h('hr') : it.head ? M3D.h('p', { text: it.head }) : M3D.h('button', { type: 'button', role: it.checked == null ? 'menuitem' : 'menuitemcheckbox', 'aria-checked': it.checked == null ? null : String(!!it.checked), disabled: !!it.disabled, onclick: () => { closeCtx(); it.run(); } }, M3D.h('span', { text: T(it.label) }), it.key ? M3D.h('kbd', { text: it.key }) : null))));
+    doc.body.append(ctx);
+    const r = ctx.getBoundingClientRect();
+    ctx.style.left = `${Math.max(4, Math.min(x, root.innerWidth - r.width - 6))}px`;
+    ctx.style.top = `${Math.max(4, Math.min(y, root.innerHeight - r.height - 6))}px`;
+    ctx.addEventListener('keydown', (e) => {
+      const l = [...ctx.querySelectorAll('button:not(:disabled)')];
+      const i = l.indexOf(doc.activeElement);
+      if (e.key === 'Escape') { e.stopPropagation(); closeCtx(); if (back && back.focus) back.focus(); } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); l[(i + (e.key === 'ArrowDown' ? 1 : -1) + l.length) % l.length].focus(); }
+    });
+    const f = ctx.querySelector('button:not(:disabled)');
+    if (f) f.focus({ preventScroll: true });
+    return ctx;
+  };
+  if (doc) {
+    doc.addEventListener('pointerdown', (e) => { if (ctx && !ctx.contains(e.target)) closeCtx(); }, true);
+    root.addEventListener('blur', closeCtx);
+  }
+
   /** Saklanan durumu varsayılanla birleştirir; bozuk alanlar atılır (saf; birim testli). */
   function clean(raw) {
     const r = raw && typeof raw === 'object' ? raw : {};
