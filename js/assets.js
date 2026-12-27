@@ -190,8 +190,9 @@
   function tile(x) {
     const h = M3D.h;
     const pic = h('span', { class: 'as-pic' });
+    let clicks = 0; // klasöre çift tıklanınca ikinci tıklama içindeki ilk varlığa düşer: o eklenmez
     const b = h('div', { class: 'as-item', role: 'option', tabindex: '-1', 'data-id': x.id, 'aria-selected': String(picked === x.id), title: x.hint ? `${x.name}: ${T(x.hint)}` : x.name, draggable: 'true',
-      onclick: () => { pick(x.id); b.focus({ preventScroll: true }); }, ondblclick: () => add(x), oncontextmenu: (e) => menu(e, x),
+      onclick: () => { clicks++; pick(x.id); b.focus({ preventScroll: true }); }, ondblclick: () => { if (clicks > 1) add(x); }, oncontextmenu: (e) => menu(e, x),
       ondragstart: (e) => { pick(x.id); drag = x; e.dataTransfer.setData(DRAG, x.id); e.dataTransfer.effectAllowed = 'copy'; e.dataTransfer.setDragImage(pic, 30, 24); }, ondragend: () => { drag = null; mark(-1); } },
       pic, h('span', { class: 'as-name', text: x.name }));
     lazy(pic, x);

@@ -8,6 +8,7 @@ describe('Kütüphane paneli', { timeout: 300000 }, () => {
   before(async () => {
     ctx = await launch();
     await waitForTitle(ctx.win, 'Kafein');
+    await idle(ctx.win);
   });
   after(async () => ctx && ctx.app.close());
 

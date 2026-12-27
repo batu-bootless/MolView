@@ -69,7 +69,7 @@ async function waitForTitle(win, text, timeout = 60000) {
  */
 async function idle(win, { panels = true } = {}) {
   await ready(win);
-  if (!panels) return;
+  if (!panels || (await win.$('dialog[open]'))) return; // açık pencere arkadaki sekmeleri kapatır
   for (const id of ['#tab-library', '#tab-info']) {
     if ((await win.isVisible(id).catch(() => false)) && (await win.getAttribute(id, 'aria-selected')) !== 'true') await win.click(id);
   }

@@ -68,7 +68,7 @@
   function mini(key) {
     const t = M3D.Workbench.tool(key);
     if (!t) return null;
-    return M3D.h('button', { type: 'button', class: 'sg-btn', 'data-key': key, title: t.title, 'aria-label': t.name, html: t.html, onclick: (e) => { M3D.Workbench.press(key, e.currentTarget); } });
+    return M3D.h('button', { type: 'button', class: 'sg-btn', 'data-key': key, title: T(t.title), 'aria-label': T(t.name), html: t.html, onclick: (e) => { M3D.Workbench.press(key, e.currentTarget); } });
   }
   const pick = (id, label, list, unit, k) => M3D.h('label', { class: 'sg-snap', title: T(label) }, M3D.h('span', { text: T(k === 'grid' ? 'Izgara' : 'Açı') }), M3D.h('select', { id, 'aria-label': T(label), onchange: (e) => M3D.Snap.set({ [k]: Number(e.target.value) }) }, ...list.map((v) => M3D.h('option', { value: String(v), prop: { selected: v === M3D.Snap[k] }, text: v ? `${v.toLocaleString(M3D.I18N ? M3D.I18N.locale : 'tr-TR')}${unit}` : T('Kapalı') }))));
   const PART = {
@@ -136,7 +136,7 @@
     if (!t) return;
     const flip = (side) => () => { const l = state[side]; state[side] = l.includes(key) ? l.filter((k) => k !== key) : [...l, key]; state.strips = true; keep(); build(); };
     M3D.ctxMenu(e.clientX, e.clientY, [
-      { head: t.name },
+      { head: T(t.name) },
       { label: state.left.includes(key) ? 'Sol şeritten çıkar' : 'Sol şeride ekle', run: flip('left') },
       { label: state.right.includes(key) ? 'Sağ şeritten çıkar' : 'Sağ şeride ekle', run: flip('right') },
       { sep: true },
@@ -190,9 +190,9 @@
         cmd('sg-all', 'Tümünü seç (Ctrl+A)', 'all', () => M3D.Selection.run('all')), cmd('sg-none', 'Seçimi kaldır (Esc)', 'none', () => M3D.Selection.run('none')),
         cmd('sg-up', 'Üst düzeyi seç', 'up', () => M3D.Selection.run('up')), cmd('sg-group', 'Seçimi grupla (Ctrl+G)', 'grouping', () => o.run('sel-group')), cmd('sg-find', 'Belgede bul', 'find', () => o.run('tree-find')))),
       h('div', { class: 'sg-box sg-quick', id: 'sg-quick', role: 'toolbar', 'aria-label': 'Hızlı erişim' }, h('b', { class: 'sg-cap', text: 'Hızlı erişim' }), h('div', { class: 'sg-row', id: 'sg-quick-b', 'data-noi18n': true })),
-      h('div', { class: 'sg-strip left', id: 'sg-left', role: 'toolbar', 'aria-label': 'Sol araç şeridi', 'data-noi18n': true }),
-      h('div', { class: 'sg-strip right', id: 'sg-right', role: 'toolbar', 'aria-label': 'Sağ araç şeridi', 'data-noi18n': true }),
-      h('aside', { class: 'tip-card', id: 'tip-card', 'aria-label': 'İpucu', 'data-noi18n': true, hidden: true }),
+      h('div', { class: 'sg-strip left', id: 'sg-left', role: 'toolbar', 'aria-label': T('Sol araç şeridi'), 'data-noi18n': true }),
+      h('div', { class: 'sg-strip right', id: 'sg-right', role: 'toolbar', 'aria-label': T('Sağ araç şeridi'), 'data-noi18n': true }),
+      h('aside', { class: 'tip-card', id: 'tip-card', 'aria-label': T('İpucu'), 'data-noi18n': true, hidden: true }),
       h('div', { class: 'scale-bar', id: 'scale-bar', 'data-noi18n': true, hidden: true }, h('span'), h('i', { 'aria-hidden': 'true' })));
     stage.append(hud);
     hud.addEventListener('contextmenu', (e) => { const b = e.target.closest('.sg-btn[data-key]'); if (b) { e.preventDefault(); pinMenu(b.dataset.key, e); } });

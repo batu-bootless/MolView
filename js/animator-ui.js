@@ -72,6 +72,7 @@
   const saved = () => { const x = M3D.Extras.get(); return x.shows.find((s) => s.id === x.active) || x.shows[0] || null; };
   const cur = () => draft || saved();
   const item = () => { const s = cur(); return (s && sel && s.items.find((i) => i.id === sel.id)) || null; };
+  const short = () => String(env.title() || '').split(' · ')[0];
   const need = () => { if (env.viewer.model && env.current()) return true; env.toast(T('Önce bir molekül açın.'), 'error'); return false; };
   function edit(fn, name, { merge = null } = {}) {
     const s = saved();
@@ -110,7 +111,7 @@
     const f = M3D.SceneTree && M3D.SceneTree.focus;
     if (f && f.kind === 'model' && f.overlay != null) { const o = env.viewer.overlays.find((x) => x.id === f.overlay); if (o) return { kind: 'overlay', atoms: null, id: o.id, rep: '', label: o.label || T('Ek yapı') }; }
     if (idx.length && idx.length < env.viewer.atoms.length) return { kind: 'atoms', atoms: idx.slice().sort((a, b) => a - b), id: null, rep: '', label: labelOf(idx) };
-    return { kind: 'all', atoms: null, id: null, rep: '', label: env.title() };
+    return { kind: 'all', atoms: null, id: null, rep: '', label: short() };
   }
   function labelOf(idx) {
     const d = M3D.Selection.describe(env.viewer.atoms, idx);
@@ -120,11 +121,11 @@
   function targets() {
     const at = env.viewer.atoms;
     const S = M3D.Selection.index(at);
-    const out = [['all', env.title(), { kind: 'all', atoms: null, id: null, label: env.title() }]];
+    const out = [['all', short(), { kind: 'all', atoms: null, id: null, label: short() }]];
     const push = (k, label, atoms) => { if (atoms.length) out.push([k, label, { kind: 'atoms', atoms, id: null, label }]); };
     const s = env.bu._sel();
     if (s.length) push('sel', `${T('Seçim')}: ${labelOf(s)}`, s.slice().sort((a, b) => a - b));
-    if (S.chains.size > 1) for (const [c, x] of S.chains) push(`c${c}`, `${T('Zincir')} ${c || '–'}`, (x.atoms || x).slice());
+    if (S.chains.size > 1) for (const [c, x] of S.chains) push(`c${c}`, T(`Zincir ${c || '–'}`), (x.atoms || x).slice());
     for (const r of S.residues.values()) if (at[r.atoms[0]].hetflag && !/^(HOH|WAT|DOD)$/.test(r.resn) && out.length < 60) push(`l${r.chain}${r.resi}${r.resn}`, `${T('Ligand')} ${r.resn} ${r.resi}`, r.atoms.slice());
     if (S.comps.length > 1 && S.comps.length < 30 && !(env.viewer.info && env.viewer.info.isMacro)) S.comps.forEach((c, i) => push(`k${i}`, `${T('Bileşen')} ${i + 1}`, c.slice()));
     for (const g of M3D.Extras.get().groups) push(`g${g.id}`, `${T('Grup')}: ${g.name}`, g.atoms.slice());
@@ -135,7 +136,7 @@
     const t = A().TYPES[it.type];
     if (it.name) return it.name;
     if (!it.target) return T(t.name);
-    return `${it.target.label || env.title()}${it.target.rep ? ` (${repName(it.target.rep)})` : ''}: ${T(t.name)}`;
+    return `${it.target.label || short()}${it.target.rep ? ` (${repName(it.target.rep)})` : ''}: ${T(t.name)}`;
   }
 
   /* ---------- efekt ekleme ---------- */
@@ -349,7 +350,7 @@
     if (!need() || full()) return;
     const macro = env.viewer.info && env.viewer.info.isMacro;
     const s = A().blank(T('Örnek sunum'), viewNow());
-    const title = env.title();
+    const title = short();
     const all = (rep = '') => ({ kind: 'all', atoms: null, id: null, rep, label: title });
     const mk = (type, f, tg, keys, params = {}) => { const it = A().make(type, s, f, tg, { view: s.view, from: s.view, params }); if (keys) it.keys = it.keys.map((k, i) => ({ ...k, f: keys[i] })); s.items.push(it); };
     if (macro) {
@@ -612,7 +613,7 @@
     if (p.dataset.s !== String(st)) { p.dataset.s = String(st); p.innerHTML = svg(st > 0 ? I.stop : I.play); pb.innerHTML = svg(st < 0 ? I.stop : I.back); p.setAttribute('aria-pressed', String(st > 0)); pb.setAttribute('aria-pressed', String(st < 0)); }
     box.classList.toggle('playing', !!play);
     const c = doc.getElementById('anim-chip');
-    if (c) { c.hidden = !ST().active; if (!c.hidden) c.querySelector('span').textContent = `${T('Sunum')}: ${s ? s.name : ''} · ${T('kare')} ${f}`; }
+    if (c) { c.hidden = !ST().active; if (!c.hidden) c.querySelector('span').textContent = `${T('Sunum')}: ${s ? s.name : ''} · ${T('Kare')} ${f}`; }
   }
   function scrollTo(it) { const r = $(`.an-row[data-id="${it.id}"]`); if (r) r.scrollIntoView({ block: 'nearest' }); }
 

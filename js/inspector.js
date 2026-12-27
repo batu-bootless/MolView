@@ -125,7 +125,7 @@
     const rows = [ro('zincir', 'Zincir', ch.join(', '), { raw: true })];
     if (one) rows.push({ id: 'resi', label: 'Kalıntı sıra numarası', type: 'step', value: String(r.resi), prev: () => near(-1), next: () => near(1), jump: (v) => { const l = M3D.Selection.query(at, `${T('zincir')} ${r.chain || ''} ve ${T('kalıntı')} ${v}`) || []; if (l.length) M3D.Selection.set(l); }, hint: 'Oklar zincirdeki önceki ya da sonraki kalıntıya geçer' });
     if (one && M3D.Protein && !at[r.atoms[0]].hetflag && at.length < 30000) {
-      const p = angles().find((x) => x.chain === r.chain && String(x.resi) === String(r.resi));
+      const p = angles().find((x) => (x.res.chain || '') === (r.chain || '') && String(x.res.resi) === String(r.resi));
       if (p) rows.push(ro('phi', 'φ', Number.isFinite(p.phi) ? `${nf(p.phi, 1)}°` : '—', { raw: true }), ro('psi', 'ψ', Number.isFinite(p.psi) ? `${nf(p.psi, 1)}°` : '—', { raw: true }));
     }
     const ss = at[r.atoms[0]].ss;

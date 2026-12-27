@@ -12,6 +12,7 @@ describe('Görünüm denetimleri', { timeout: 600000 }, () => {
   before(async () => {
     ctx = await launch();
     await waitForTitle(ctx.win, 'Kafein');
+    await idle(ctx.win);
   });
   after(async () => ctx && ctx.app.close());
 

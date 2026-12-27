@@ -12,7 +12,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { launch, waitForTitle, idle, search, waitFile, glide } = require('./harness');
+const { ribbon, launch, waitForTitle, idle, search, waitFile, glide } = require('./harness');
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'molview-view-'));
 
@@ -105,7 +105,8 @@ describe('Görüntüleme ve seçim araçları', { timeout: 300000 }, () => {
 
   it('dikdörtgenle seçim: değiştirir, ekler, çıkarır; sağ tuş döndürür; genişletme', async () => {
     const { win } = ctx;
-    await win.click('#ts-box');
+    await ribbon(win, 'p-filter'); // süzgeç çubuğu sahnenin sol üst köşesinde: sürükleme oradan başlayacak
+    await ribbon(win, 'box');
     assert.equal(await win.getAttribute('#ts-box', 'aria-pressed'), 'true');
     assert.match(await win.textContent('#tool-hint span'), /Sürükleyerek seçin/);
     await drag([0.02, 0.02, 0.98, 0.98]);
@@ -304,7 +305,7 @@ describe('Görüntüleme ve seçim araçları', { timeout: 300000 }, () => {
     await win.click('[data-grow="near"]');
     const near = await win.evaluate(() => { const A = M3D.viewer.atoms; const s = new Set(M3D.BuilderUI._sel()); const key = (a) => `${a.chain}|${a.resi}`; const r = new Set([...s].map((k) => key(A[k]))); return { n: s.size, whole: A.every((a, k) => !r.has(key(a)) || s.has(k) || !M3D.viewer.isVisible(a)), hem: [...s].some((k) => A[k].resn === 'HEM') }; });
     assert.ok(near.n > 40 && near.whole && near.hem, JSON.stringify(near));
-    await win.click('#ts-box');
+    await ribbon(win, 'box');
     await drag([0.01, 0.01, 0.99, 0.99]);
     assert.ok((await sel()).length > 1000);
     await win.keyboard.press('Escape');

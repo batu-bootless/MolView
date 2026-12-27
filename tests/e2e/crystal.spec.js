@@ -9,7 +9,7 @@
 const { describe, it, after } = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('path');
-const { launch, waitForTitle } = require('./harness');
+const { launch, waitForTitle, idle } = require('./harness');
 
 const FIXTURE = path.join(__dirname, '..', 'fixtures', 'nacl.cif');
 
@@ -61,6 +61,7 @@ describe('Gerçek kristal yapısı (CIF)', { timeout: 180000 }, () => {
 
   it('bilgi kartındaki "Kristal hesabı" düğmesi birim hücreyi Hesap ekranına alır', async () => {
     const { win } = ctx;
+    await idle(win);
     await win.click('[data-calc-crystal]');
     await win.waitForFunction(() => M3D.calcCtl.getModel().jobType === 'pbc' && M3D.calcCtl.getModel().pbcCell);
     assert.equal(await win.evaluate(() => document.querySelector('.stage').dataset.view), 'calc');

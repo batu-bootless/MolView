@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { launch, waitForTitle } = require('./harness');
+const { launch, waitForTitle, idle } = require('./harness');
 
 const rect = (win, sel) => win.evaluate((s) => {
   const e = document.querySelector(s);
@@ -44,6 +44,7 @@ describe('Kutu kenarları (boyutlandırma)', { timeout: 300000 }, () => {
   before(async () => {
     ctx = await launch({ userData });
     await waitForTitle(ctx.win, 'Kafein');
+    await idle(ctx.win);
   });
   after(async () => {
     if (ctx) await ctx.app.close();
@@ -198,6 +199,7 @@ describe('Kutu kenarları (boyutlandırma)', { timeout: 300000 }, () => {
 
     ctx = await launch({ userData });
     await waitForTitle(ctx.win, 'Kafein');
+    await idle(ctx.win);
     const w2 = ctx.win;
     assert.equal(await bodyHas(w2, 'info-collapsed'), true, 'gizli bilgi kutusu gizli açılır');
     assert.ok(Math.abs((await rect(w2, '#library-panel')).w - lib1) <= 3, 'kütüphane genişliği korunur');

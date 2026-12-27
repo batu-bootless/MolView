@@ -52,7 +52,7 @@ describe('Görünüm araçları', () => {
     assert.deepEqual((await pixels()).slice(0, 3), [255, 255, 255]);
     await win.selectOption('#view-fx', 'none');
     await win.uncheck('#opt-ortho');
-    await win.click('[data-bg="mavi"]');
+    await win.click('[data-bg="celik"]');
     assert.ok(diff(plain, await pixels()) < 0.05);
   });
 
@@ -109,7 +109,16 @@ describe('Görünüm araçları', () => {
     await win.keyboard.press('Escape');
     assert.equal(await win.locator('.area-zoom').count(), 0);
     // Boşluğa çift tıklama: bütün yapı
-    await win.mouse.dblclick(box.x + 14, box.y + 60);
+    const bos = await win.evaluate(() => { // sahnede, hiçbir araç şeridinin ve atomun altında kalmayan bir nokta
+      const r = document.querySelector('#viewer').getBoundingClientRect();
+      const P = M3D.viewer.screenPoints();
+      for (let y = r.top + 40; y < r.bottom - 40; y += 20) {
+        for (let x = r.left + 40; x < r.right - 40; x += 20) if (document.elementFromPoint(x, y).tagName === 'CANVAS' && P.every((p) => Math.hypot(p.x - scrollX - x, p.y - scrollY - y) > 90)) return { x, y };
+      }
+      return null;
+    });
+    assert.ok(bos, 'sahnede boş nokta');
+    await win.mouse.dblclick(bos.x, bos.y);
     await glide(win, 800);
     assert.ok(Math.abs((await view())[3] - v0[3]) < 2);
     // Seçime yakınlaş
@@ -207,10 +216,10 @@ describe('Görünüm araçları', () => {
     assert.equal(await win.isVisible('#rb-view .ts-more'), false, 'yalnız simgeyle hâlâ sığar');
     await width(130);
     await win.waitForSelector('#rb-view .ts-more #ts-more');
-    assert.equal(await win.isVisible('#ts-p-cube'), false);
+    assert.equal(await win.isVisible('#ts-newman'), false);
     await win.click('#ts-more');
     const list = await win.$$eval('.ts-pop .ts-more-item > span:last-child', (x) => x.map((e) => e.textContent));
-    assert.ok(list.includes('Newman izdüşümü') && list.includes('Yön küpünü göster ya da gizle'), list.join(' | '));
+    assert.ok(list.includes('Newman izdüşümü') && list.includes('Zemin ızgarasını göster ya da gizle'), list.join(' | '));
     await win.click('.ts-pop .ts-more-item:has-text("Kayıtlı görünümler")');
     await win.waitForSelector('.ts-pop-views:not([hidden]) .vw-row');
     const r = await win.locator('.ts-pop').boundingBox();

@@ -157,7 +157,7 @@ describe('Veri koruma (güncellemede veriler kaybolmaz)', { timeout: 300000 }, (
       global.__asked = [];
       dialog.showMessageBox = async (_w, o) => { global.__asked.push(o.detail || ''); return { response: 0 }; };
     });
-    await idle(ctx.win);
+    await idle(ctx.win, { panels: false });
     const t0 = Date.now();
     let s;
     while (Date.now() - t0 < 20000) {
@@ -180,7 +180,7 @@ describe('Veri koruma (güncellemede veriler kaybolmaz)', { timeout: 300000 }, (
     await new Workspace(old).save({ name: 'Aspirin', text: JSON.stringify({ format: 'molview-project', version: 1, name: 'Aspirin', molecules: [] }) });
     const ctx = await start({ userData, env: { MOLVIEW_FIND_WS: '1', MOLVIEW_FIND_WS_MS: '2500', MOLVIEW_INSTALL_DIR: path.join(base, 'MolView') } });
     await ctx.app.evaluate(({ dialog }) => { dialog.showMessageBox = async () => ({ response: 0 }); });
-    await idle(ctx.win);
+    await idle(ctx.win, { panels: false });
     const t0 = Date.now();
     let s;
     while (Date.now() - t0 < 20000) {

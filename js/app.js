@@ -6325,6 +6325,11 @@
       setView({ 1: '3d', 2: '2d', 3: 'split', 4: 'draw', 5: 'calc' }[e.key]);
     } else if (e.key === 'r' || e.key === 'R') {
       viewer.reset();
+    } else if (e.key === 'Delete' && !e.defaultPrevented && current && ['3d', 'split'].includes(els.stage.dataset.view) && !document.querySelector('dialog[open]')) {
+      // Ağaç, zaman çizgisi ve sekmeler kendi Delete tuşunu kullanır
+      const at = document.activeElement;
+      if (at && at.closest('#tree-box, #anim-box, #doctabs, #assets-box, #hist-box')) return;
+      if (M3D.Selection.get().length) { e.preventDefault(); $('#ts-delete').click(); }
     } else if (e.key === ' ' && document.activeElement === document.body) {
       e.preventDefault();
       update({ spin: !viewer.state.spin });

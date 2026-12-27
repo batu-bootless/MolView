@@ -257,7 +257,7 @@
     const seen = new Set();
     return out.filter((n) => (seen.has(n.id) ? false : seen.add(n.id)));
   }
-  function name(n) { return n.noun ? (en() ? `${T('Zincir')} ${n.label}` : `${n.label} zinciri`) : n.raw || n.kind === 'element' ? n.label : `${n.lead ? `${n.lead}${en() ? '-' : ' '}` : ''}${T(n.label)}`; }
+  function name(n) { return n.noun ? (en() ? T(`Zincir ${n.label}`) : `${n.label} zinciri`) : n.raw || n.kind === 'element' ? n.label : `${n.lead ? `${n.lead}${en() ? '-' : ' '}` : ''}${T(n.label)}`; }
 
   /** Sorguya bütünüyle uyan kalıntılar (en çok 500). */
   function hitResidues(l) {

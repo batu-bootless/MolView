@@ -1,6 +1,6 @@
 /*
- * Ana pencere düzeni: sekmeli şerit (bağlam sekmesi, küçültme), yapı ağacı (gizle/göster, vurgula),
- * yön küpü, sahne altındaki gezinme çubuğu ve durum çubuğu anahtarları.
+ * Ana pencere düzeni: sekmeli şerit (bağlam sekmesi, küçültme), panellerin yeri, açılıp kapanması ve kısayolları,
+ * belge ağacı (gizle/göster, seç), yön küpü, sahne altındaki gezinme çubuğu ve durum çubuğu.
  */
 'use strict';
 const { describe, it, before, after } = require('node:test');
@@ -15,7 +15,7 @@ describe('Pencere düzeni', () => {
     ctx = await launch({ offline: true });
     win = ctx.win;
     await waitForTitle(win, 'Kafein');
-    await idle(win);
+    await idle(win, { panels: false }); // düzen açıldığı gibi kalır
   });
   after(async () => { if (ctx) await ctx.app.close(); });
 
@@ -23,13 +23,13 @@ describe('Pencere düzeni', () => {
   const row = (id) => `#scene-tree .st-row[data-id="${id}"]`;
 
   it('şerit: her araç tek sekmede ve adıyla; sekmeler tıklama ve ok tuşuyla değişir', async () => {
-    assert.deepEqual(await win.$$eval('.rb-tab:not([hidden])', (t) => t.map((x) => x.textContent)), ['Ana sayfa', 'Görünüm', 'Çözümleme', 'Hesaplama', 'Veri ve çıktı']);
+    assert.deepEqual(await win.$$eval('.rb-tab:not([hidden])', (t) => t.map((x) => x.textContent)), ['Ana sayfa', 'Düzenle', 'Görselleştirme', 'Animasyon', 'Biyoloji', 'Hesaplama', 'Uygulamalar', 'Arayüz', 'Yardım']);
     const bad = await win.$$eval('.rb-panel .ts-btn:not(#ts-more)', (b) => b.filter((x) => !x.querySelector('.ts-name') || !x.title).map((x) => x.id));
     assert.deepEqual(bad, [], 'adsız düğme');
     await win.click('#rb-tab-compute');
     assert.ok(await win.isVisible('#ts-job-opt'));
     assert.equal(await win.isVisible('#ts-measure'), false);
-    await win.keyboard.press('ArrowLeft');
+    await win.keyboard.press('ArrowRight');
     assert.ok(await win.isVisible('#ts-steric'));
     await win.keyboard.press('Home');
     assert.ok(await win.isVisible('#ts-measure'));
@@ -53,14 +53,31 @@ describe('Pencere düzeni', () => {
     await win.click('.view-switch [data-view="3d"]');
   });
 
-  it('yapı ağacı: bileşenleri listeler, göz gizler, ad vurgular', async () => {
+  it('sekiz bölüm yerindedir; paneller birbirini örtmez', async () => {
+    const g = await win.evaluate(() => Object.fromEntries(['#toolstrip', '#library-panel', '#stage', '#insp-pane', '#hist-box', '#assets-box', '#anim-box', '#statusbar'].map((q) => { const r = document.querySelector(q).getBoundingClientRect(); return [q.slice(1), [r.left, r.top, r.right, r.bottom].map(Math.round)]; })));
+    for (const [k, r] of Object.entries(g)) assert.ok(r[2] - r[0] > 100 && r[3] - r[1] > 14, `${k} görünmüyor: ${r}`);
+    const L = Object.entries(g);
+    for (let i = 0; i < L.length; i++) {
+      for (let j = i + 1; j < L.length; j++) {
+        const [p, q] = [L[i][1], L[j][1]];
+        const w = Math.min(p[2], q[2]) - Math.max(p[0], q[0]);
+        const h = Math.min(p[3], q[3]) - Math.max(p[1], q[1]);
+        assert.ok(w <= 1 || h <= 1, `${L[i][0]} ile ${L[j][0]} örtüşüyor: ${JSON.stringify(g)}`);
+      }
+    }
+    assert.ok(g['library-panel'][2] <= g.stage[0] + 1 && g.stage[2] <= g['insp-pane'][0] + 1, 'Belge solda, Denetçi sağda');
+    assert.ok(g['insp-pane'][3] <= g['hist-box'][1] + 1 && g['hist-box'][3] <= g['assets-box'][1] + 1, 'sağda sırayla Denetçi, Geçmiş, Varlıklar');
+    assert.ok(g.stage[3] <= g['anim-box'][1] + 1 && g['anim-box'][3] <= g.statusbar[1] + 1, 'Animatör sahnenin altında');
+  });
+
+  it('belge ağacı: bileşenleri listeler, göz gizler, ada tıklamak seçer', async () => {
     assert.match(await win.textContent(row('root')), /Kafein.*24 atom/);
     const text = await win.textContent('#scene-tree');
     for (const t of ['5 üyeli halka', '6 üyeli halka', 'Amit', 'Üre']) assert.ok(text.includes(t), t);
     await win.click(`${row('eN')} .st-eye`);
     assert.equal(await win.evaluate(() => M3D.viewer.hiddenAtoms.size), 4);
     assert.match(await win.getAttribute(row('eN'), 'class'), /off/);
-    assert.match(await win.getAttribute(`${row('root')} .st-eye`, 'class'), /part/);
+    assert.equal(await win.getAttribute(`${row('root')} .st-eye`, 'aria-checked'), 'mixed');
     await win.click('#tree-show-all');
     assert.equal(await win.evaluate(() => M3D.viewer.hiddenAtoms.size), 0);
     // Hidrojen gözü, görünüm ayarıyla ve durum çubuğuyla aynıdır
@@ -70,20 +87,64 @@ describe('Pencere düzeni', () => {
     assert.doesNotMatch(await win.getAttribute(row('eH'), 'class'), /off/);
     await win.click(`${row('r1')} .st-name`);
     assert.equal(await win.getAttribute(row('r1'), 'aria-selected'), 'true');
-    // Klavye: sağ ok açar, aşağı ok iner
+    assert.equal(await win.evaluate(() => M3D.Selection.get().length), 6);
+    await win.click(`${row('r0')} .st-name`, { modifiers: ['Control'] });
+    assert.equal(await win.evaluate(() => M3D.Selection.get().length), 9, 'Ctrl ekler');
     await win.click(`${row('eC')} .st-tw`);
-    assert.ok(await win.isVisible(row('a0')) || await win.locator('#scene-tree .st-row[aria-level="4"]').count() === 8);
+    assert.equal(await win.locator('#scene-tree .st-row[aria-level="5"]').count() + await win.locator('#scene-tree .st-row[data-id^="a"]').count() > 0, true, 'element açılınca atomları listelenir');
+    await win.click(`${row('eC')} .st-tw`);
+    await win.keyboard.press('Escape');
   });
 
-  it('ağaç ve kütüphane paneli şeritten açılıp kapanır, seçim saklanır', async () => {
-    await ribbon(win, 'p-tree');
-    assert.equal(await win.isVisible('#tree-box'), false);
-    assert.equal(await win.getAttribute('#ts-p-tree', 'aria-pressed'), 'false');
-    assert.equal(await win.evaluate(() => localStorage.getItem('molview.agac')), '0');
-    await ribbon(win, 'p-tree');
-    assert.ok(await win.isVisible('#tree-box'));
-    const g = await win.evaluate(() => { const r = (s) => document.querySelector(s).getBoundingClientRect(); return [r('#library-panel').bottom, r('#tree-box').top, r('#tree-box').bottom, r('#statusbar').top]; });
-    assert.ok(g[0] <= g[1] + 1 && g[2] <= g[3] + 1, `üst üste binme: ${g}`);
+  it('ağaç araması: ad ve sorgu', async () => {
+    await win.fill('#tree-q', 'halka');
+    await win.waitForFunction(() => { const l = [...document.querySelectorAll('#scene-tree .st-row')].map((x) => x.textContent); return l.some((x) => /5 üyeli halka/.test(x)) && !l.some((x) => /Azot/.test(x)); });
+    await win.fill('#tree-q', '');
+    await win.waitForSelector(row('eN'));
+  });
+
+  it('paneller şeritten, ✕ düğmesinden ve Alt+rakamla açılıp kapanır; seçim saklanır', async () => {
+    const saved = (k) => win.evaluate((q) => JSON.parse(localStorage.getItem('molview.dock') || '{}')[q], k);
+    for (const [key, sel, st, digit] of [['hist', '#hist-box', 'hist', 3], ['assets', '#assets-box', 'assets', 4], ['anim', '#anim-box', 'anim', 7]]) {
+      await ribbon(win, `p-${key}`);
+      assert.equal(await win.isVisible(sel), false, `${key} kapandı`);
+      assert.equal(await win.getAttribute(`#ts-p-${key}`, 'aria-pressed'), 'false');
+      assert.equal(await saved(st), false);
+      await win.keyboard.press(`Alt+${digit}`);
+      assert.ok(await win.isVisible(sel), `${key} kısayolla açıldı`);
+      await win.click(`[data-close="${st}"]`);
+      assert.equal(await win.isVisible(sel), false, `${key} ✕ ile kapandı`);
+      await win.keyboard.press(`Alt+${digit}`);
+      assert.equal(await saved(st), true);
+    }
+    // Belge ve Denetçi sütunları
+    const w = () => win.evaluate(() => document.querySelector('#stage').clientWidth);
+    const w0 = await w();
+    await win.keyboard.press('Alt+1');
+    await win.waitForSelector('#scene-tree', { state: 'hidden' });
+    await win.keyboard.press('Alt+2');
+    await win.waitForSelector('#insp-pane', { state: 'hidden' });
+    await win.waitForFunction((k) => document.querySelector('#stage').clientWidth > k + 400, w0);
+    await win.keyboard.press('Alt+1');
+    await win.keyboard.press('Alt+2');
+    await win.waitForSelector('#scene-tree');
+    await win.waitForSelector('#insp-pane');
+    await win.waitForFunction((k) => Math.abs(document.querySelector('#stage').clientWidth - k) <= 2, w0);
+    // Denetçi | Bilgi: bilgi kartları öteki sekmede durur
+    await win.click('#tab-info');
+    assert.ok(await win.isVisible('#info h2') && !(await win.isVisible('#insp-pane')));
+    await win.click('#tab-insp');
+    assert.equal(await win.isVisible('#info-panel'), false);
+  });
+
+  it('durum çubuğu: üzerine gelinen aracın açıklaması ve son işlem', async () => {
+    await win.click('#rb-tab-home');
+    await win.hover('#ts-measure');
+    await win.waitForFunction(() => /Mesafe, açı ya da dihedral ölç/.test(document.querySelector('#sb-msg').textContent));
+    await win.click(`${row('eO')} .st-eye`);
+    await win.hover('#statusbar .sb-info');
+    await win.waitForFunction(() => /Gizle/.test(document.querySelector('#sb-msg').textContent));
+    await win.click(`${row('eO')} .st-eye`);
   });
 
   it('yön küpü görünümü çevirir ve sahneyi izler', async () => {
@@ -122,13 +183,12 @@ describe('Pencere düzeni', () => {
     assert.equal(await win.getAttribute('#btn-ortho', 'aria-pressed'), 'false');
   });
 
-  it('protein sekmesi yalnız protein açıkken görünür; ağaç zincirleri ve suyu ayırır', async () => {
-    assert.equal(await win.isVisible('#rb-tab-protein'), false);
+  it('biyoloji sekmesi proteini renklendirir ve çözümler; ağaç zincirleri ve suyu ayırır', async () => {
     await search(win, 'Hemoglobin');
     await waitForTitle(win, 'Hemoglobin');
-    await idle(win);
-    await win.waitForSelector('#rb-tab-protein:not([hidden])');
-    assert.equal(await win.locator('#scene-tree .st-row[aria-level="3"][data-id^="c"]').count(), 4);
+    await idle(win, { panels: false });
+    assert.equal(await win.locator('#scene-tree .st-row[aria-level="4"][data-id^="c"]').count(), 4);
+    assert.match(await win.textContent(row('water')), /Su.*221/);
     await ribbon(win, 'm-chain');
     assert.equal(await win.evaluate(() => M3D.viewer.state.color), 'chain');
     await win.click(`${row('cA')} .st-eye`);
@@ -137,9 +197,8 @@ describe('Pencere düzeni', () => {
     assert.equal(await win.getAttribute('#pa-tabs [data-pa="rama"]', 'aria-pressed').catch(() => 'true') !== 'false', true);
     await search(win, 'aspirin');
     await waitForTitle(win, 'Aspirin');
-    await idle(win);
-    await win.waitForFunction(() => document.querySelector('#rb-tab-protein').hidden);
-    assert.deepEqual(await win.evaluate(() => [M3D.Workbench.tab(), M3D.viewer.hiddenAtoms.size]), ['home', 0]);
+    await idle(win, { panels: false });
+    assert.equal(await win.evaluate(() => M3D.viewer.hiddenAtoms.size), 0, 'gizleme öteki belgeye geçmez');
   });
 
   it('kristal sekmesi CIF açılınca gelir ve kartın araçlarını doğrudan çalıştırır', async () => {

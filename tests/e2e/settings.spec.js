@@ -110,7 +110,7 @@ describe('Ayarlar, dil, lisanslar, günlük', { timeout: 600000 }, () => {
     await waitForTitle(win, 'Aspirin');
     await idle(win);
     assert.equal((await win.textContent('[data-tab="library"]')).trim(), 'Library');
-    assert.equal((await win.textContent('[data-tab="search"]')).trim(), 'Structure search');
+    assert.equal((await win.textContent('[data-tab="search"]')).trim(), 'Search');
     assert.match(await win.textContent('#info'), /Molar mass\s*180\.16/);
     assert.equal(await win.getAttribute('#search-input', 'placeholder'), 'Molecule name, SMILES or protein code (e.g. caffeine, CCO, 4HHB)');
     const cats = await win.$$eval('.lib-cat > summary', (s) => s.map((x) => x.firstChild.textContent.trim()));

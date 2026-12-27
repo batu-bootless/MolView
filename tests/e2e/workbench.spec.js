@@ -5,7 +5,7 @@
 'use strict';
 const { describe, it, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { launch, waitForTitle, idle, search } = require('./harness');
+const { ribbon, launch, waitForTitle, idle, search } = require('./harness');
 
 describe('Çalışma tezgâhı', () => {
   let ctx;
@@ -76,14 +76,14 @@ describe('Çalışma tezgâhı', () => {
       return [[3, 3], [3, img.height - 4]].map(([x, y]) => [...g.getImageData(x, y, 1, 1).data]);
     }, paper);
     const [top, bottom] = await px(false);
-    assert.ok(top[2] > bottom[2] + 50 && top[2] > top[0] && top[3] === 255, `${top} / ${bottom}`);
+    assert.ok(bottom[2] > top[2] + 50 && top[2] > top[0] && top[3] === 255, `${top} / ${bottom}`);
     assert.deepEqual(await px(true), [[255, 255, 255, 255], [255, 255, 255, 255]]);
-    assert.equal(await ctx.win.evaluate(() => M3D.viewer.state.bg), 'mavi');
+    assert.equal(await ctx.win.evaluate(() => M3D.viewer.state.bg), 'celik');
   });
 
   it('halka: galeriden seçilir, hidrojene tıklayınca bağlanır; geri al ve yinele', async () => {
     const { win } = ctx;
-    await win.click('#ts-ring');
+    await ribbon(win, 'ring');
     assert.ok(await win.locator('.ts-pop .ts-frag svg').count() > 20);
     await win.click('[data-frag="benz"]');
     assert.equal(await win.locator('.ts-pop:not([hidden])').count(), 0, 'seçince galeri kapanır');
@@ -102,13 +102,13 @@ describe('Çalışma tezgâhı', () => {
 
   it('element ve atom silme araçları tıklanan atomu değiştirir', async () => {
     const { win } = ctx;
-    await win.click('#ts-element');
+    await ribbon(win, 'element');
     await win.click('.ts-pt [data-el="Cl"]');
     assert.equal(await win.textContent('#ts-element .ts-glyph'), 'Cl');
     await clickAtom(frontH);
     await win.waitForFunction(() => M3D.viewer.atoms.filter((a) => a.elem === 'Cl').length === 1, null, { timeout: 10000 });
     const n = await natoms();
-    await win.click('#ts-delete');
+    await ribbon(win, 'delete');
     await clickAtom((atoms) => atoms.findIndex((a) => a.elem === 'Cl'));
     await win.waitForFunction((k) => M3D.viewer.atoms.length === k - 1 && !M3D.viewer.atoms.some((a) => a.elem === 'Cl'), n, { timeout: 10000 });
     await win.keyboard.press('Escape');
@@ -119,7 +119,7 @@ describe('Çalışma tezgâhı', () => {
     await search(win, 'Kafein');
     await waitForTitle(win, 'Kafein');
     await idle(win);
-    await win.click('#ts-bond');
+    await ribbon(win, 'bond');
     for (const k of [0, 1]) {
       const p = await win.evaluate((q) => {
         const v = M3D.viewer; const i = v.atoms.findIndex((a) => a.elem === 'O'); const a = v.atoms[q ? v.atoms[i].bonds[0] : i];
@@ -162,7 +162,7 @@ describe('Çalışma tezgâhı', () => {
     await waitForTitle(win, 'Hemoglobin');
     await idle(win);
     assert.match(await win.textContent('#statusbar'), /4\.779 atom.*574 kalıntı.*4 zincir/);
-    await win.click('#ts-ring');
+    await ribbon(win, 'ring');
     await win.waitForFunction(() => /küçük moleküllerde çalışır/.test(document.querySelector('#toast').textContent), null, { timeout: 5000 });
   });
 
@@ -174,7 +174,7 @@ describe('Çalışma tezgâhı', () => {
     await search(win, 'caffeine'); // sekmeler yeniden yüklemede geri gelir; açık olan sekmeye geçilir
     await win.waitForFunction(() => M3D.viewer.atoms.length === 24);
     assert.match(await win.textContent('#statusbar'), /24 atoms.*102 electrons.*neutral, singlet/);
-    await win.click('#ts-group');
+    await ribbon(win, 'group');
     const tr = await win.evaluate(() => {
       const t = [...document.querySelectorAll('#toolstrip [title], .ts-pop:not([hidden]) *, #toolstrip *')].flatMap((e) => [e.title, e.getAttribute('aria-label'), e.children.length ? '' : e.textContent]);
       return [...new Set(t.filter((x) => x && /[çğışÇĞİŞ]|ü(?!ller)/.test(x)))];
