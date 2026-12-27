@@ -1,3 +1,9 @@
+## MolView 0.49.1
+
+**Düzeltmeler**
+- Büyük bir dosyanın indirilmesi sırasında Durdur'a, istek başlatıldığı anda basıldığında iptal hatası sahipsiz kalıyordu; artık temiz duruyor ve indirme kaldığı yerden sürmeye hazır kalıyor.
+- Betik konsolu İngilizce arayüzde tam çevrildi: komut listesindeki açıklamalar, hata iletileri, örnek adları ve betik adı kutusunun ipucu artık İngilizce görünüyor (komut adları betik dili olduğu için olduğu gibi kalır).
+
 ## MolView 0.49.0
 
 **Yoğunluk topolojisi (QTAIM): bağlar nerede, ne kadar güçlü**
