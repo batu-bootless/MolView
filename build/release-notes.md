@@ -3,7 +3,7 @@
 **Yeni ana pencere düzeni**
 Profesyonel mühendislik ve moleküler modelleme programlarının ana pencereleri incelendi; ortak ve en verimli kalıplar uygulandı.
 - **Sekmeli araç şeridi:** araçlar beş sekmede toplandı — Ana sayfa, Görünüm, Çözümleme, Hesaplama, Veri ve çıktı. Her aracın altında adı, her grubun altında grup adı yazar. Pencere daraldığında gruplar küçük simgeye iner.
-- **Bağlam sekmeleri:** protein açıkken Protein, kristal açıkken Kristal sekmesi belirir (kurdele, zincir rengi, ligand, su, cep, dizi, Ramachandran; birim hücre, yüzey dilimi).
+- **Bağlam sekmeleri:** protein açıkken Protein, kristal açıkken Kristal sekmesi belirir (kurdele, zincir rengi, ligand, su, cep, dizi, Ramachandran; birim hücre, ısıl elipsoit, Miller düzlemi, toz deseni, temas yüzeyi, yüzey dilimi).
 - **Hızlı erişim ve komut arama:** yeni, aç, kaydet, geri al ve yinele sekmelerin solunda; komut arama kutusu sağında. Ctrl+K ile bütün araçlar adıyla bulunur ve çalıştırılır; arama Türkçe harflere duyarsızdır, son kullandıklarınız öne çıkar.
 - **Hesaplama sekmesi:** tek nokta, iyileştirme, frekans, UV-Vis, NMR, geçiş durumu ve konformer araması tek tıkla kurulu açılır.
 - Şerit ok düğmesiyle, sekmeye çift tıklayarak ya da Ctrl+F1 ile küçülür; küçükken sekmeye tıklayınca geçici açılır.

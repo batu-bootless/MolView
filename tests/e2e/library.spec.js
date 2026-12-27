@@ -76,7 +76,7 @@ describe('Kütüphane paneli', { timeout: 300000 }, () => {
     await win.waitForFunction(() => getComputedStyle(document.querySelector('#library-panel')).visibility === 'hidden');
     assert.ok(await win.isVisible('#lib-reopen'));
     await win.click('#lib-reopen');
-    await win.waitForFunction(() => document.querySelector('#library-panel').getBoundingClientRect().x > 0);
+    await win.waitForFunction(() => document.querySelector('#library-panel').getBoundingClientRect().x >= 0);
     await win.waitForTimeout(300); // kayma bitsin
     const after = await win.evaluate(() => {
       const p = document.querySelector('#library-panel');

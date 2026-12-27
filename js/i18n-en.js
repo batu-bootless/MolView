@@ -8,6 +8,10 @@
   const M3D = (root.M3D = root.M3D || {});
 
   const exact = {
+    Elipsoit: 'Ellipsoids', 'Miller düzlemi': 'Miller plane', 'Temas yüzeyi': 'Contact surface', 'Kristal gösterimi': 'Crystal display', 'Kristal çözümleme': 'Crystal analysis',
+    'Simetriyi uygulayıp hücreyi karttaki tekrar sayısıyla doldurur ve yeni sekmede açar': 'Applies the symmetry, fills the cell with the repeats set in the card and opens it in a new tab',
+    'Isıl elipsoitleri göster ya da gizle': 'Show or hide thermal ellipsoids', 'Kartta yazan (hkl) indisli örgü düzlemini sahneye ekler': 'Adds the lattice plane with the (hkl) indices set in the card',
+    'Hesaplanan toz kırınım deseni': 'Calculated powder diffraction pattern', 'Hirshfeld yüzeyi: komşu moleküllerle temaslar, parmak izi grafiği, boşluklar': 'Hirshfeld surface: contacts with neighbouring molecules, fingerprint plot, voids',
     // Sekmeli şerit, yapı ağacı, yön küpü, gezinme çubuğu, durum çubuğu anahtarları
     "Stil": "Style",
     "Yapıyı düzelt": "Clean up",

@@ -821,7 +821,7 @@ details.card > summary:hover { background: var(--hover); }
 }
 @media (max-width: 1180px) {
   .stage { margin: 0 var(--gap) 0 0; }
-  .view-switch { left: 34px; }
+  .view-switch { left: 36px; }
   .view-switch button { padding: 0 10px; }
   .rb-tab { padding: 0 11px; }
   .rb-find { width: 34px; padding: 0 9px; } .rb-find .pal-text, .rb-find kbd { display: none; }

@@ -275,6 +275,13 @@
     const card = (sel, none) => () => { const c = doc.querySelector(sel); if (!c || c.hidden) ctx.toast(T(none), 'info'); else openCard(sel); };
     const pane = (k, name, title, icon) => button(`p-${k}`, { name, title, icon, tool: true, run: () => { PANES[k].run(); sync(); } });
     const click = (sel) => () => { const b = doc.querySelector(sel); ctx.showPanel(); if (b) b.click(); };
+    // Kristal kartındaki denetimi şeritten kullanır; kart açılır ki ayarı (olasılık, hkl, tekrar) görünsün
+    const crystal = (sel, none) => () => {
+      const b = doc.querySelector(sel);
+      if (!b) { ctx.toast(T(none), 'info'); return; }
+      openCard('#crystal-card');
+      b.click();
+    };
     const analysis = (k) => () => { openCard('#protein-card'); click(`#pa-tabs [data-pa="${k}"]`)(); };
     const set = (patch) => () => { if (!['3d', 'split'].includes(ctx.view())) ctx.setView('3d'); ctx.update(typeof patch === 'function' ? patch() : patch); };
 
@@ -399,7 +406,14 @@
       ['crystal', 'Kristal', [
         g('Kristal',
           button('crystal', { name: 'Birim hücre', title: 'Kristal: birim hücre, ısıl elipsoit, Miller düzlemi, toz deseni', run: () => (doc.querySelector('#crystal-card').hidden ? ctx.toast('Bu araçlar için bir kristal yapı (CIF) açın.', 'error') : openCard('#crystal-card')) }),
-          button('x-poly', { name: 'Çokyüzlü', icon: 'shape', title: 'Eşgüdüm çokyüzlüleri', run: () => openCard('#shape-card') }),
+          button('x-fill', { name: 'Hücreyi doldur', icon: 'cube', title: 'Simetriyi uygulayıp hücreyi karttaki tekrar sayısıyla doldurur ve yeni sekmede açar', run: crystal('#cr-super') }),
+          button('x-poly', { name: 'Çokyüzlü', icon: 'shape', title: 'Eşgüdüm çokyüzlüleri', run: () => openCard('#shape-card') })),
+        g('Kristal gösterimi',
+          button('x-ell', { name: 'Elipsoit', icon: 'steric', title: 'Isıl elipsoitleri göster ya da gizle', run: crystal('#cr-ell', 'Bu dosyada ısıl titreşim değerleri yok.') }),
+          button('x-hkl', { name: 'Miller düzlemi', icon: 'mirror', title: 'Kartta yazan (hkl) indisli örgü düzlemini sahneye ekler', run: crystal('#cr-plane') })),
+        g('Kristal çözümleme',
+          button('x-xrd', { name: 'Toz deseni', icon: 'spectrum2', title: 'Hesaplanan toz kırınım deseni', run: crystal('#cr-powder') }),
+          button('x-hirsh', { name: 'Temas yüzeyi', icon: 'surface', title: 'Hirshfeld yüzeyi: komşu moleküllerle temaslar, parmak izi grafiği, boşluklar', run: crystal('#cr-hirshfeld') }),
           button('x-slab', { name: 'Yüzey dilimi', icon: 'builder', title: 'Dilim (yüzey) ve adsorpsiyon kurucu', run: act('builder-card') })),
       ], 'crystal'],
     ];

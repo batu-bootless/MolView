@@ -5,6 +5,7 @@
 'use strict';
 const { describe, it, before, after } = require('node:test');
 const assert = require('node:assert/strict');
+const path = require('path');
 const { launch, waitForTitle, idle, search, glide, ribbon } = require('./harness');
 
 describe('Pencere düzeni', () => {
@@ -139,6 +140,20 @@ describe('Pencere düzeni', () => {
     await idle(win);
     await win.waitForFunction(() => document.querySelector('#rb-tab-protein').hidden);
     assert.deepEqual(await win.evaluate(() => [M3D.Workbench.tab(), M3D.viewer.hiddenAtoms.size]), ['home', 0]);
+  });
+
+  it('kristal sekmesi CIF açılınca gelir ve kartın araçlarını doğrudan çalıştırır', async () => {
+    assert.equal(await win.isVisible('#rb-tab-crystal'), false);
+    await win.setInputFiles('#file-input', path.join(__dirname, '..', 'fixtures', 'kuvars.cif'));
+    await win.waitForFunction(() => !document.querySelector('#crystal-card').hidden && M3D.viewer.atoms.some((x) => x.elem === 'Si'));
+    await idle(win);
+    await win.waitForSelector('#rb-tab-crystal:not([hidden])');
+    await ribbon(win, 'x-hkl');
+    await win.waitForSelector('#miller-table');
+    assert.ok(await win.evaluate(() => M3D.viewer.extras.has('miller')));
+    await ribbon(win, 'x-xrd');
+    await win.waitForSelector('#xrd-title');
+    await win.keyboard.press('Escape');
   });
 
   it('konsol hatası yok', () => assert.deepEqual(ctx.errors, []));
