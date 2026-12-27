@@ -8,7 +8,7 @@
  */
 const { describe, it, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { launch, waitForTitle, idle, search } = require('./harness');
+const { ribbon, launch, waitForTitle, idle, search } = require('./harness');
 
 const DLG = '.pka-dialog';
 const dec = (s) => Number(String(s).replace(/\s/g, '').replace('−', '-').replace(',', '.'));
@@ -31,16 +31,8 @@ describe('pKa ve tautomer', { timeout: 420000 }, () => {
     await search(win, `smiles:${smi}`);
     await win.waitForFunction((k) => M3D.viewer.atoms.length === k, atoms, { timeout: 60000 });
     await idle(win);
-    await ribbon('pka');
+    await ribbon(win, 'pka');
     await win.waitForSelector(`${DLG}[open] #pka-sites`);
-  };
-  /** Şerit düğmesi: dar pencerede "»" menüsüne katlanmışsa oradan tıklanır. */
-  const ribbon = async (key) => {
-    if (await win.isVisible(`#ts-${key}`)) { await win.click(`#ts-${key}`); return; }
-    await win.click('#ts-more');
-    await win.waitForSelector('.ts-pop .ts-more-item');
-    const title = await win.getAttribute(`#ts-${key}`, 'title');
-    await win.click(`.ts-pop .ts-more-item:has-text("${title.split(':')[0]}")`);
   };
   const cells = (row) => win.$$eval(`${DLG} #pka-sites tbody tr`, (rs, i) => [...(rs[i] || { cells: [] }).cells].map((c) => c.textContent.trim()), row);
   const setPh = async (v) => {

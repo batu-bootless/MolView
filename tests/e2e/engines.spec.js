@@ -9,7 +9,7 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { launch, waitForTitle, idle } = require('./harness');
+const { launch, waitForTitle, idle, settingsTab } = require('./harness');
 const { fakePack, sha, DRIVER } = require('../helpers/fake-pack');
 const { platformKey, READY } = require('../../electron/engines/manager');
 
@@ -60,9 +60,8 @@ describe('Hesap motorları (Ayarlar)', { timeout: 600000 }, () => {
   it('bölüm görünür, durum "kurulu değil" ve indirme boyutu yazar', async () => {
     const { win } = ctx;
     await win.click('#open-settings');
-    const sec = win.locator('#eng-settings');
-    assert.equal(await sec.isVisible(), true);
-    await sec.locator('summary').click();
+    await settingsTab(win, 'motor');
+    assert.equal(await win.locator('#eng-settings').isVisible(), true);
     await win.waitForFunction(() => /Kurulu değil/.test(document.querySelector('#eng-status').textContent));
     assert.match(await statusText(win), /Kurulu değil\. İndirme \d+ MB/);
     assert.match(await win.locator('#eng-summary-state').innerText(), /Kurulu değil/);
@@ -125,6 +124,7 @@ describe('Hesap motorları (Ayarlar)', { timeout: 600000 }, () => {
     assert.equal(saved.qmJobs, 2);
     assert.equal(saved.qmTempDir, '');
     await win.click('#open-settings');
+    await settingsTab(win, 'motor');
     assert.equal(await win.inputValue('#eng-threads'), '3');
     assert.equal(await win.inputValue('#eng-mem'), '2,5');
     assert.equal(await win.inputValue('[name="qmJobs"]'), '2');
@@ -138,6 +138,7 @@ describe('Hesap motorları (Ayarlar)', { timeout: 600000 }, () => {
   it('öğrenmeli kuvvet alanı modeli seçilir, kaydedilir ve durum bildirir', async () => {
     const { win } = ctx;
     await win.click('#open-settings');
+    await settingsTab(win, 'motor');
     assert.equal(await win.inputValue('#eng-ml-path'), '', 'başlangıçta model seçili değil');
     let st = await win.evaluate(() => window.desktop.engines.status());
     assert.equal(st.mlModel.selected, false);
@@ -152,6 +153,7 @@ describe('Hesap motorları (Ayarlar)', { timeout: 600000 }, () => {
     assert.equal(saved.qmMlBackend, 'onnx');
     // Ayarlar yeniden açılınca yol görünür, durum seçili der; yol yalnız ana süreçte tutulur
     await win.click('#open-settings');
+    await settingsTab(win, 'motor');
     assert.equal(await win.inputValue('#eng-ml-path'), modelDir);
     st = await win.evaluate(() => window.desktop.engines.status());
     assert.deepEqual({ selected: st.mlModel.selected, exists: st.mlModel.exists, name: st.mlModel.name, backend: st.mlModel.backend },

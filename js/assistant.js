@@ -1,5 +1,5 @@
 /*
- * Mol — sağ alttaki düğmeyle, sağdaki kutunun (yapı bilgisi kartları) yerinde açılan sohbet penceresi (Ctrl+J). Model bu bilgisayarda çalışır (electron/ai);
+ * Mol — üst çubuktaki düğmeyle, sağdaki kutunun (yapı bilgisi kartları) yerinde açılan sohbet penceresi (Ctrl+J). Model bu bilgisayarda çalışır (electron/ai);
  * kurulum kartı (donanım, seviye önerisi, indir / içe aktar), sohbet (akış, araç çipleri, kaynaklar,
  * rapor taslağı onayı), ayarlar. Araçların kendisi app.js'teki M3D.assistTools'tadır.
  */

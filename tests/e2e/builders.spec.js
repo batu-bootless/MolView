@@ -9,7 +9,7 @@
 const { describe, it, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('path');
-const { launch, waitForTitle, idle } = require('./harness');
+const { ribbon, launch, waitForTitle, idle } = require('./harness');
 
 const DLG = '.bd-dialog';
 const CIF = path.join(__dirname, '..', 'fixtures', 'nacl.cif');
@@ -27,16 +27,8 @@ describe('Yapı kurucular', { timeout: 480000 }, () => {
   });
   after(async () => { if (ctx) await ctx.app.close(); });
 
-  /** Şerit düğmesi: dar pencerede "»" menüsüne katlanmışsa oradan tıklanır. */
-  const ribbon = async (key) => {
-    if (await win.isVisible(`#ts-${key}`)) { await win.click(`#ts-${key}`); return; }
-    await win.click('#ts-more');
-    await win.waitForSelector('.ts-pop .ts-more-item');
-    const title = await win.getAttribute(`#ts-${key}`, 'title');
-    await win.click(`.ts-pop .ts-more-item:has-text("${title.split(':')[0]}")`);
-  };
   const openCard = async () => {
-    if (!(await win.$(`${DLG}[open]`))) await ribbon('builder');
+    if (!(await win.$(`${DLG}[open]`))) await ribbon(win, 'builder');
     await win.waitForSelector(`${DLG}[open] #bd-mon-a`);
   };
   const tab = async (k) => {

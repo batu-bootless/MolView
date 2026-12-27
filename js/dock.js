@@ -43,7 +43,7 @@
 
     function ensureViewer() {
       if (v) return v;
-      v = root.$3Dmol.createViewer(els.viewer, { backgroundColor: '#0b1020', antialias: true });
+      v = root.$3Dmol.createViewer(els.viewer, { backgroundColor: '#4a5a80', backgroundAlpha: 0, antialias: true });
       return v;
     }
 
@@ -136,12 +136,12 @@
       v.addBox({
         center: { x: b.cx, y: b.cy, z: b.cz },
         dimensions: { w: b.sx, h: b.sy, d: b.sz },
-        color: '#38e8c6', opacity: 0.18, wireframe: false,
+        color: '#d7e6ff', opacity: 0.16, wireframe: false,
       });
       v.addBox({
         center: { x: b.cx, y: b.cy, z: b.cz },
         dimensions: { w: b.sx, h: b.sy, d: b.sz },
-        color: '#38e8c6', opacity: 0.9, wireframe: true,
+        color: '#ffffff', opacity: 0.9, wireframe: true,
       });
     }
     function drawPose(pose) {

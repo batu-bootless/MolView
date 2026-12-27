@@ -1,6 +1,6 @@
 /*
- * Çalışma tezgâhı: üst çubuğun altındaki araç şeridi, parça ve element seçicileri, bağ/açı/dihedral kutusu
- * ve pencerenin altındaki durum çubuğu. Düzenleme işlemlerini js/builder-ui.js yapar; burada yalnız denetimler vardır.
+ * Çalışma tezgâhı: üst çubuğun altındaki sekmeli araç şeridi (hızlı erişim, sekmeler, adları yazan gruplar, protein ve
+ * kristal için bağlam sekmesi), parça ve element seçicileri, bağ/açı/dihedral kutusu ve alttaki durum çubuğu. Düzenleme işlemlerini js/builder-ui.js yapar; burada yalnız denetimler vardır.
  */
 (function (root) {
   'use strict';
@@ -56,6 +56,34 @@
     image: '<rect x="3.500" y="5" width="17" height="14" rx="2"/><path d="m4.500 17 5-5 3.500 3.500 2.500-2.500 4 4"/><circle cx="15.500" cy="9.500" r="1.400"/>',
     movie: '<rect x="3.500" y="6" width="12" height="12" rx="2"/><path d="m15.500 10.500 5-3v9l-5-3z"/>',
     more: '<path d="m6 6 6 6-6 6M12 6l6 6-6 6"/>',
+    plib: '<rect x="3.500" y="4.500" width="17" height="15" rx="2"/><path d="M9.500 4.500v15"/><path d="M5.500 8h2M5.500 11h2M5.500 14h2"/>',
+    pinfo: '<rect x="3.500" y="4.500" width="17" height="15" rx="2"/><path d="M14.500 4.500v15"/><path d="M16.500 8h2M16.500 11h2M16.500 14h2"/>',
+    ptree: '<path d="M5 4v14.500h4M5 10h4"/><rect x="9" y="7.500" width="11" height="5" rx="1.200"/><rect x="9" y="16" width="11" height="5" rx="1.200"/><rect x="3" y="3" width="8" height="3" rx="1"/>',
+    pcube: '<path d="m12 3 8 4.500v9L12 21l-8-4.500v-9z"/><path d="M12 12v9M12 12l8-4.500M12 12 4 7.500"/>',
+    compute: '<path d="M7 4.500v15l12-7.500z" fill="currentColor"/>',
+    lastresult: '<path d="M4 4v16h16"/><path d="m7 15 3.500-5 3 3 5-7"/>',
+    job_sp: '<path d="M4 20h16"/><circle cx="12" cy="11" r="3" fill="currentColor"/><path d="M12 3v2.500M12 16.500V19M4 11h2.500M17.500 11H20"/>',
+    job_opt: '<path d="M4 5c2 10 5 13.500 8 13.500S18 15 20 5"/><circle cx="12" cy="16" r="2.200" fill="currentColor"/>',
+    job_optfreq: '<path d="M3 12h2.500l2-6 3.500 13 3.500-13 2.500 6H21"/>',
+    job_td: '<path d="M4 4v16h16"/><path d="M6 17c3 0 3-9 5.500-9S14 15 16 15s2 2 4 2"/>',
+    job_nmr: '<path d="M3 19h18"/><path d="M6 19v-6M9 19V6M11 19V9M15 19V4M18 19v-8"/>',
+    job_ts: '<path d="M3 18c4 0 5-12 9-12s4 8 9 8"/><circle cx="12" cy="6" r="2" fill="currentColor"/>',
+    job_conformers: '<path d="m4 8 4-3 4 3 4-3 4 3"/><path d="m4 14 4-3 4 3 4 3 4-3" stroke-dasharray="2.400 2"/><path d="m4 20 4-3 4 3 4-3 4 3" opacity="0.55"/>',
+    dock: '<path d="M4 6c0 9 3 13 8 13s8-4 8-13h-4c0 4-1 6-4 6s-4-2-4-6z"/><circle cx="12" cy="5.500" r="2.500" fill="currentColor"/>',
+    calcs: '<rect x="4" y="4" width="16" height="4.500" rx="1.200"/><rect x="4" y="10" width="16" height="4.500" rx="1.200"/><rect x="4" y="16" width="16" height="4.500" rx="1.200"/>',
+    calctable: '<rect x="3.500" y="4.500" width="17" height="15" rx="1.500"/><path d="M3.500 9.500h17M3.500 14.500h17M10 4.500v15"/>',
+    kinetics: '<path d="M4 4v16h16"/><path d="M6 7c2 8 5 10 13 10"/><path d="M6 17c4 0 5-9 13-9" stroke-dasharray="2.400 2"/>',
+    calcimport: '<path d="M7 3.500h7l4 4v13H7z"/><path d="M12.500 9v7m0 0-3-3m3 3 3-3"/>',
+    convert: '<path d="M4 8h13m0 0-3.500-3.500M17 8l-3.500 3.500"/><path d="M20 16H7m0 0 3.500-3.500M7 16l3.500 3.500"/>',
+    table: '<rect x="3.500" y="4.500" width="17" height="15" rx="1.500"/><path d="M3.500 9.500h17M9 9.500v10M15 9.500v10M3.500 14.500h17"/>',
+    report: '<path d="M7 3.500h7l4 4v13H7z"/><path d="M9.500 12h6M9.500 15.500h6M14 3.500V8h4"/>',
+    protocol: '<path d="M9.500 3.500h5M10.500 3.500v5.200l-5 8.800a2 2 0 0 0 1.800 3h9.400a2 2 0 0 0 1.800-3l-5-8.800V3.500"/><path d="M8 14.500h8"/>',
+    water: '<path d="M12 3.500c4 5 6 7.800 6 11a6 6 0 0 1-12 0c0-3.200 2-6 6-11z"/><path d="M9.500 15a2.500 2.500 0 0 0 2.500 2.500"/>',
+    predict: '<path d="M12 3.500v17M5 7l14 0"/><path d="m5 7-2.500 6.500h5zM19 7l-2.500 6.500h5z"/><path d="M8 20.500h8"/>',
+    safety: '<path d="m12 3.500 7.500 3v5.500c0 4.500-3 7.300-7.500 8.500-4.500-1.200-7.500-4-7.500-8.500V6.500z"/><path d="m9 12 2.200 2.200L15.200 10"/>',
+    mass: '<path d="M3 19.500h18"/><path d="M5.500 19.500v-4M8.500 19.500v-8M12 19.500v-15M15 19.500v-6M18.500 19.500v-10"/>',
+    mirror: '<path d="M12 3v18" stroke-dasharray="2.500 2"/><path d="M9 7 4 12l5 5zM15 7l5 5-5 5z"/>',
+    coords: '<path d="M7 17V5M7 17h12M7 17l-3.500 3.500"/><path d="m5 7 2-2 2 2M17 15l2 2-2 2"/><circle cx="13.500" cy="10.500" r="1.800" fill="currentColor"/>',
   };
   const svg = (k) => `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${ICON[k]}</svg>`;
 
@@ -170,79 +198,247 @@
   const GROUPS = { ring: ['ring'], group: ['func', 'ligand', 'user'], residue: ['amino', 'nucleo'] };
   const TITLES = { ring: 'Halkalar', group: 'Gruplar ve ligandlar', residue: 'Amino asitler ve nükleozitler' };
 
+  /**
+   * Şerit düğmesi. o: { title, name (düğmenin altındaki kısa ad), run, menu, tool, glyph, icon, size: 'lg' }
+   * Adı olan düğme simge + ad olarak çizilir; şerit daralınca grup yalnız simgeye iner (.sm).
+   */
   function button(key, o) {
-    const b = h('button', { type: 'button', class: `ts-btn${o.text ? ' has-text' : ''}${o.cls ? ` ${o.cls}` : ''}`, id: `ts-${key}`, title: o.title, 'aria-label': o.label || o.title, 'aria-haspopup': o.menu ? 'dialog' : null, 'aria-pressed': o.tool ? 'false' : null, onclick: o.run });
-    b.innerHTML = `${o.glyph ? `<span class="ts-glyph" data-noi18n>${o.glyph}</span>` : svg(o.icon || key)}${o.text ? `<span class="ts-text"></span>` : ''}${o.menu ? '<svg class="ts-caret" viewBox="0 0 10 10" aria-hidden="true"><path d="m2 3.5 3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>' : ''}`;
-    if (o.text) b.querySelector('.ts-text').textContent = o.text;
+    const b = h('button', { type: 'button', class: `ts-btn${o.name ? ' has-name' : ''}${o.cls ? ` ${o.cls}` : ''}`, id: `ts-${key}`, title: o.title, 'aria-label': o.label || o.title, 'aria-haspopup': o.menu ? 'dialog' : null, 'aria-pressed': o.tool ? 'false' : null, onclick: o.run });
+    b.innerHTML = `<span class="ts-ic">${o.glyph ? `<span class="ts-glyph" data-noi18n>${o.glyph}</span>` : svg(o.icon || key)}</span>${o.name ? '<span class="ts-name"></span>' : ''}${o.menu ? '<svg class="ts-caret" viewBox="0 0 10 10" aria-hidden="true"><path d="m2 3.5 3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>' : ''}`;
+    if (o.name) b.querySelector('.ts-name').textContent = o.name;
     btns[key] = b;
     return b;
   }
 
+  /* ---------- sekmeler ---------- */
+  const PREF = 'molview.serit';
+  function prefs(patch) {
+    let p = {};
+    try { p = JSON.parse(root.localStorage.getItem(PREF) || '{}') || {}; } catch { /* bozuk kayıt: varsayılan */ }
+    if (!patch) return p;
+    p = { ...p, ...patch };
+    try { root.localStorage.setItem(PREF, JSON.stringify(p)); } catch { /* depolama kapalı ya da dolu */ }
+    return p;
+  }
+  let body = null; // grupların durduğu satır
+  let tabbar = null;
+  const panels = {};
+  const tabs = {};
+  let tab = 'home';
+
+  /** Şerit sekmesi açar. Küçültülmüş şeritte gruplar sahnenin üstünde geçici açılır. */
+  function showTab(id, { focus = false, peek = true } = {}) {
+    if (!panels[id] || tabs[id].hidden) return;
+    const was = tab;
+    tab = id;
+    for (const k of Object.keys(panels)) {
+      panels[k].hidden = k !== id;
+      tabs[k].setAttribute('aria-selected', String(k === id));
+      tabs[k].tabIndex = k === id ? 0 : -1;
+    }
+    if (was !== id) closePop();
+    if (strip.classList.contains('rb-min')) strip.classList.toggle('rb-peek', peek);
+    panels[id].append(btns.more.closest('.ts-group'));
+    foldW = -1;
+    fold();
+    if (focus) tabs[id].focus();
+  }
+  /** Düğmenin bulunduğu sekmeyi öne getirir (menü, palet ve kısayoldan açılan seçiciler için). */
+  function reveal(b) {
+    const p = b.closest('.rb-panel');
+    if (p && p.dataset.rb !== tab) showTab(p.dataset.rb);
+    else if (strip.classList.contains('rb-min')) { strip.classList.add('rb-peek'); foldW = -1; fold(); }
+  }
+  function minimize(on) {
+    strip.classList.toggle('rb-min', on);
+    strip.classList.remove('rb-peek');
+    const m = strip.querySelector('#rb-min');
+    m.setAttribute('aria-expanded', String(!on));
+    m.title = T(on ? 'Şeridi aç (Ctrl+F1)' : 'Şeridi küçült (Ctrl+F1)');
+    m.setAttribute('aria-label', T(on ? 'Şeridi aç' : 'Şeridi küçült'));
+    prefs({ min: on });
+    foldW = -1;
+    fold();
+  }
+  /** Açılır/kapanır pencere bölümleri (Görünüm sekmesindeki "Paneller"). */
+  const PANES = {
+    lib: { get: () => (root.matchMedia('(max-width: 1180px)').matches ? doc.body.classList.contains('lib-open') : !doc.body.classList.contains('lib-collapsed')), run: () => ctx.run('toggle-library') },
+    info: { get: () => !doc.body.classList.contains('info-collapsed'), run: () => ctx.run('toggle-info') },
+    tree: { get: () => !!(M3D.SceneTree && M3D.SceneTree.isOpen()), run: () => M3D.SceneTree && M3D.SceneTree.toggle() },
+    cube: { get: () => !!(M3D.ViewCube && M3D.ViewCube.isShown()), run: () => M3D.ViewCube && M3D.ViewCube.toggle() },
+  };
+
   function build() {
     const act = (a) => () => ctx.run(a);
     const tool = (name) => () => useTool(name);
-    const g = (label, ...kids) => h('div', { class: 'ts-group', role: 'group', 'aria-label': label }, ...kids);
-    strip.append(
-      g('Dosya',
-        button('new', { title: 'Yeni molekül: seçili parça ya da elementle boş sahnede başla', run: () => startNew() }),
-        button('open', { title: 'Yapı dosyası ya da proje aç (Ctrl+O)', run: act('open') }),
-        button('save', { title: 'Projeyi kaydet (Ctrl+S)', run: act('save-project') }),
-        button('export', { title: 'Dışa aktar (Ctrl+Shift+E)', run: act('export-dialog') })),
-      g('Geçmiş',
-        button('undo', { title: 'Düzenlemeyi geri al (Ctrl+Z)', run: () => BU().undo() }),
-        button('redo', { title: 'Düzenlemeyi yinele (Ctrl+Y)', run: () => BU().redo() })),
-      g('Oluştur',
-        button('select', { title: 'Seç ve incele: atoma tıklayınca bilgisi görünür (Esc)', tool: true, run: tool('select') }),
-        button('box', { title: 'Dikdörtgenle seç: sürükleyerek atom seçer (Shift ekler, Ctrl çıkarır)', tool: true, run: () => useTool('box') }),
-        button('element', { glyph: 'C', title: 'Element: atomu seçtiğiniz elemente çevirir', menu: true, tool: true, run: () => openPop('element') }),
-        button('ring', { title: 'Halka ekle', menu: true, tool: true, run: () => openPop('ring') }),
-        button('group', { title: 'Fonksiyonel grup ya da ligand ekle', menu: true, tool: true, run: () => openPop('group') }),
-        button('residue', { title: 'Amino asit ya da nükleozit ekle', menu: true, tool: true, run: () => openPop('residue') })),
-      g('Geometri',
-        button('bond', { title: 'Bağ: iki atom seçip uzunluğu ve bağ derecesini değiştir', tool: true, run: tool('bond') }),
-        button('angle', { title: 'Açı: üç atom seçip açıyı değiştir', tool: true, run: tool('angle') }),
-        button('dihedral', { title: 'Dihedral: dört atom seçip burulma açısını değiştir', tool: true, run: tool('dihedral') })),
-      g('Düzenle',
-        button('addh', { title: 'Eksik hidrojenleri tamamla', run: () => edit(() => BU().hydrogens(true)) }),
-        button('delete', { title: 'Atom sil: tıklanan atomu ve hidrojenlerini siler', tool: true, run: tool('delete') }),
-        button('clean', { title: 'Temizle: yapıyı kuvvet alanıyla düzelt', run: () => edit(() => BU().clean()) }),
-        button('sym', { title: 'Simetri: nokta grubu ve simetrileştirme', run: () => openCard('#sym-card') })),
-      g('Ölçüm',
-        button('measure', { title: 'Mesafe, açı ya da dihedral ölç', menu: true, run: () => openPop('measure') })),
-      g('Gösterim',
-        button('style', { title: 'Gösterim biçimi: top-çubuk, çubuk, tel, dolu küre, kurdele', menu: true, run: () => openPop('style') }),
-        button('color', { title: 'Renklendirme ve zemin', menu: true, run: () => openPop('color') }),
-        button('label', { title: 'Atom etiketleri', menu: true, run: () => openPop('label') }),
-        button('surface', { title: 'Moleküler yüzey', menu: true, run: () => openPop('surface') }),
-        button('mode', { title: 'Görünüm kipi: yumuşak gölge, ana çizgi, yayın, izdüşüm, stereo', menu: true, run: () => openPop('mode') })),
-      g('Bakış',
-        button('fit', { title: 'Bütün yapıyı ekrana sığdır (R)', run: act('reset') }),
-        button('zoom', { title: 'Yakınlaş: seçime, çizilen alana, liganda', menu: true, run: () => openPop('zoom') }),
-        button('look', { title: 'Eksen boyunca bak', menu: true, run: () => openPop('look') }),
-        button('views', { title: 'Kayıtlı görünümler', menu: true, run: () => openPop('views') }),
-        button('spin', { title: 'Kendi çevresinde döndür (Boşluk)', tool: true, run: act('spin') })),
-      g('Çözümleme',
-        button('symel', { title: 'Simetri öğeleri: eksenleri, düzlemleri ve merkezi 3B\'de göster', run: () => openCard('#sym-card') }),
-        button('steric', { title: 'Sterik çözümleme: gömülü hacim, sterik harita, koni açısı, Sterimol', run: () => openCard('#steric-card') }),
-        button('shape', { title: 'Halkalar, düzlemler ve eşgüdüm çokyüzlüleri', run: () => openCard('#shape-card') }),
-        button('pka', { title: 'pKa ve tautomer: iyonlaşabilir merkezler, pH\'a göre yük ve mikro-tür dağılımı, tautomer sıralaması', run: act('pka-card') }),
-        button('builder', { title: 'Yapı kurucular: polimer zinciri, dilim (yüzey) ve adsorpsiyon, çözücü kutusu', run: act('builder-card') }),
-        button('spectrum2', { title: 'Ham spektrum ve doğrulama: ölçülen NMR verisini işler, tepe ve integral listesi çıkarır, yapıyla karşılaştırıp puanlar', run: act('nmr-card') }),
-        button('crystal', { title: 'Kristal: birim hücre, ısıl elipsoit, Miller düzlemi, toz deseni', run: () => (doc.querySelector('#crystal-card').hidden ? ctx.toast('Bu araçlar için bir kristal yapı (CIF) açın.', 'error') : openCard('#crystal-card')) }),
-        button('newman', { title: 'Newman izdüşümü: iki ya da dört atom seçin', run: act('newman') }),
-        button('multi', { title: 'Yan yana görünüm: yapıları birlikte döndürerek karşılaştır', run: act('multi-view') }),
-        button('totable', { title: 'Molekülün hesaplanan değerlerini tabloya kaydet', run: act('info-to-table') })),
-      g('Çıktı',
-        button('image', { title: 'Görüntü olarak kaydet', run: act('save-image') }),
-        button('movie', { title: 'Döndürme ya da görünüm turu videosu', run: act('movie') }),
-        button('script', { title: 'Betik konsolu: küçük betiklerle uygulamayı sür, eklentileri çalıştır', run: act('script-console') })),
-      h('div', { class: 'ts-group ts-more', hidden: true }, button('more', { title: 'Sığmayan araçlar', menu: true, run: () => openPop('more') })),
-    );
+    const g = (label, ...kids) => h('div', { class: 'ts-group', role: 'group', 'aria-label': label }, h('div', { class: 'ts-row' }, ...kids), h('span', { class: 'ts-cap', 'aria-hidden': 'true', text: label }));
+    const card = (sel, none) => () => { const c = doc.querySelector(sel); if (!c || c.hidden) ctx.toast(T(none), 'info'); else openCard(sel); };
+    const pane = (k, name, title, icon) => button(`p-${k}`, { name, title, icon, tool: true, run: () => { PANES[k].run(); sync(); } });
+    const click = (sel) => () => { const b = doc.querySelector(sel); ctx.showPanel(); if (b) b.click(); };
+    const analysis = (k) => () => { openCard('#protein-card'); click(`#pa-tabs [data-pa="${k}"]`)(); };
+    const set = (patch) => () => { if (!['3d', 'split'].includes(ctx.view())) ctx.setView('3d'); ctx.update(typeof patch === 'function' ? patch() : patch); };
+
+    const qat = h('div', { class: 'rb-qat', role: 'group', 'aria-label': 'Hızlı erişim' },
+      button('new', { title: 'Yeni molekül: seçili parça ya da elementle boş sahnede başla', run: () => startNew() }),
+      button('open', { title: 'Yapı dosyası ya da proje aç (Ctrl+O)', run: act('open') }),
+      button('save', { title: 'Projeyi kaydet (Ctrl+S)', run: act('save-project') }),
+      button('undo', { title: 'Düzenlemeyi geri al (Ctrl+Z)', run: () => BU().undo() }),
+      button('redo', { title: 'Düzenlemeyi yinele (Ctrl+Y)', run: () => BU().redo() }));
+
+    const TABS = [
+      ['home', 'Ana sayfa', [
+        g('Seçim',
+          button('select', { name: 'Seç', title: 'Seç ve incele: atoma tıklayınca bilgisi görünür (Esc)', tool: true, run: tool('select') }),
+          button('box', { name: 'Alan seç', title: 'Dikdörtgenle seç: sürükleyerek atom seçer (Shift ekler, Ctrl çıkarır)', tool: true, run: () => useTool('box') })),
+        g('Yapı ekle',
+          button('element', { name: 'Element', glyph: 'C', title: 'Element: atomu seçtiğiniz elemente çevirir', menu: true, tool: true, run: () => openPop('element') }),
+          button('ring', { name: 'Halka', title: 'Halka ekle', menu: true, tool: true, run: () => openPop('ring') }),
+          button('group', { name: 'Grup', title: 'Fonksiyonel grup ya da ligand ekle', menu: true, tool: true, run: () => openPop('group') }),
+          button('residue', { name: 'Kalıntı', title: 'Amino asit ya da nükleozit ekle', menu: true, tool: true, run: () => openPop('residue') })),
+        g('Düzenle',
+          button('addh', { name: 'H ekle', title: 'Eksik hidrojenleri tamamla', run: () => edit(() => BU().hydrogens(true)) }),
+          button('delete', { name: 'Sil', title: 'Atom sil: tıklanan atomu ve hidrojenlerini siler', tool: true, run: tool('delete') }),
+          button('clean', { name: 'Yapıyı düzelt', title: 'Düzelt: yapıyı kuvvet alanıyla iyileştirir', run: () => edit(() => BU().clean()) })),
+        g('Geometri',
+          button('measure', { name: 'Ölç', title: 'Mesafe, açı ya da dihedral ölç', menu: true, run: () => openPop('measure') }),
+          button('bond', { name: 'Bağ', title: 'Bağ: iki atom seçip uzunluğu ve bağ derecesini değiştir', tool: true, run: tool('bond') }),
+          button('angle', { name: 'Açı', title: 'Açı: üç atom seçip açıyı değiştir', tool: true, run: tool('angle') }),
+          button('dihedral', { name: 'Dihedral', title: 'Dihedral: dört atom seçip burulma açısını değiştir', tool: true, run: tool('dihedral') })),
+        g('Gösterim',
+          button('style', { name: 'Stil', title: 'Gösterim biçimi: top-çubuk, çubuk, tel, dolu küre, kurdele', menu: true, run: () => openPop('style') }),
+          button('color', { name: 'Renk', title: 'Renklendirme ve zemin', menu: true, run: () => openPop('color') }),
+          button('label', { name: 'Etiket', title: 'Atom etiketleri', menu: true, run: () => openPop('label') }),
+          button('surface', { name: 'Yüzey', title: 'Moleküler yüzey', menu: true, run: () => openPop('surface') })),
+        g('Hesap',
+          button('compute', { name: 'Hesapla', cls: 'ts-main', title: 'Hesapla: açık molekül için hesap kur ve çalıştır', run: act('calc-setup') }),
+          button('lastresult', { name: 'Sonuç', title: 'Son hesap sonucunu aç', run: act('calc-results') })),
+      ]],
+      ['view', 'Görünüm', [
+        g('Bakış',
+          button('fit', { name: 'Sığdır', title: 'Bütün yapıyı ekrana sığdır (R)', run: act('reset') }),
+          button('zoom', { name: 'Yakınlaş', title: 'Yakınlaş: seçime, çizilen alana, liganda', menu: true, run: () => openPop('zoom') }),
+          button('look', { name: 'Yön', title: 'Eksen boyunca bak', menu: true, run: () => openPop('look') }),
+          button('views', { name: 'Kayıtlı', title: 'Kayıtlı görünümler', menu: true, run: () => openPop('views') })),
+        g('Görüntü',
+          button('mode', { name: 'Kip', title: 'Görünüm kipi: yumuşak gölge, ana çizgi, yayın, izdüşüm, stereo', menu: true, run: () => openPop('mode') }),
+          button('spin', { name: 'Döndür', title: 'Kendi çevresinde döndür (Boşluk)', tool: true, run: act('spin') })),
+        g('Karşılaştır',
+          button('multi', { name: 'Yan yana', title: 'Yan yana görünüm: yapıları birlikte döndürerek karşılaştır', run: act('multi-view') }),
+          button('newman', { name: 'Newman', title: 'Newman izdüşümü: iki ya da dört atom seçin', run: act('newman') })),
+        g('Paneller',
+          pane('lib', 'Kütüphane', 'Kütüphane panelini göster ya da gizle (Ctrl+L)', 'plib'),
+          pane('tree', 'Yapı ağacı', 'Yapı ağacını göster ya da gizle', 'ptree'),
+          pane('info', 'Bilgi', 'Bilgi panelini göster ya da gizle (Ctrl+Shift+L)', 'pinfo'),
+          pane('cube', 'Yön küpü', 'Yön küpünü göster ya da gizle', 'pcube')),
+      ]],
+      ['analyze', 'Çözümleme', [
+        g('Yapı',
+          button('sym', { name: 'Simetri', title: 'Simetri: nokta grubu ve simetrileştirme', run: () => openCard('#sym-card') }),
+          button('symel', { name: 'Simetri öğeleri', title: 'Simetri öğeleri: eksenleri, düzlemleri ve merkezi 3B\'de göster', run: () => openCard('#sym-card') }),
+          button('shape', { name: 'Halka ve çokyüzlü', title: 'Halkalar, düzlemler ve eşgüdüm çokyüzlüleri', run: () => openCard('#shape-card') }),
+          button('steric', { name: 'Sterik', title: 'Sterik çözümleme: gömülü hacim, sterik harita, koni açısı, Sterimol', run: () => openCard('#steric-card') })),
+        g('Kimya',
+          button('pka', { name: 'pKa ve tautomer', title: 'pKa ve tautomer: iyonlaşabilir merkezler, pH\'a göre yük ve mikro-tür dağılımı, tautomer sıralaması', run: act('pka-card') }),
+          button('predict', { name: 'ADMET', title: 'Tahmini zararlılık ve ADMET', run: card('#predict-card', 'Bu yapı için tahmin yok.') }),
+          button('safety', { name: 'Güvenlik', title: 'Güvenlik ve mevzuat', run: card('#safety-card', 'Bu yapı için güvenlik kaydı yok.') })),
+        g('Spektrum',
+          button('spectrum2', { name: 'Ham spektrum', title: 'Ham spektrum ve doğrulama: ölçülen NMR verisini işler, tepe ve integral listesi çıkarır, yapıyla karşılaştırıp puanlar', run: act('nmr-card') }),
+          button('mass', { name: 'Kütle', title: 'Kütle spektrumu ve analitik hesaplayıcılar', run: card('#analytics-card', 'Önce bir molekül açın.') })),
+        g('Modelleme',
+          button('builder', { name: 'Yapı kurucular', title: 'Yapı kurucular: polimer zinciri, dilim (yüzey) ve adsorpsiyon, çözücü kutusu', run: act('builder-card') }),
+          button('mirror', { name: 'Ayna görüntüsü', title: 'Molekülün ayna görüntüsünü al', run: act('mirror') }),
+          button('coords', { name: 'Koordinatlar', title: 'Kartezyen koordinatlar ve Z-matrisi', run: act('coord-tables') })),
+      ]],
+      ['compute', 'Hesaplama', [
+        g('Yeni hesap',
+          ...[['sp', 'Tek nokta', 'Tek nokta enerji'], ['opt', 'İyileştir', 'Geometri iyileştirme'], ['optfreq', 'Frekans', 'İyileştirme ve frekans'], ['td', 'UV-Vis', 'Uyarılmış durumlar (UV-Vis)'], ['nmr', 'NMR', 'NMR perdelemesi ve kimyasal kayma'], ['ts', 'Geçiş durumu', 'Geçiş durumu araması'], ['conformers', 'Konformer', 'Konformer araması']]
+            .map(([k, name, title]) => button(`job-${k}`, { name, title, icon: `job_${k}`, run: act(`calc-job:${k}`) }))),
+        g('Yerleştirme',
+          button('dock', { name: 'Kenetlenme', title: 'Moleküler kenetlenme: ligandı protein cebine yerleştir', run: () => ctx.setView('dock') })),
+        g('Sonuçlar',
+          button('calcs', { name: 'Tüm hesaplar', title: 'Bütün hesapların listesi', run: act('calc-all') }),
+          button('calctable', { name: 'Sonuç tablosu', title: 'İşler arası sonuç tablosu', run: act('calc-table') }),
+          button('kinetics', { name: 'Hız ve kinetik', title: 'Kinetik: hız sabiti, tünelleme ve kinetik model', run: act('calc-kinetics') })),
+        g('Dosya',
+          button('calcimport', { name: 'İçe aktar', title: 'Harici hesap dosyasını içe aktar', run: act('calc-import') }),
+          button('convert', { name: 'Dönüştür', title: 'Biçim dönüştürücü', run: act('calc-convert') })),
+      ]],
+      ['output', 'Veri ve çıktı', [
+        g('Tablo',
+          button('table', { name: 'Tablo aç', title: 'Toplu molekül analizi: CSV/Excel/SDF içe aktar, özellik hesapla, süz', run: () => ctx.setView('table') }),
+          button('totable', { name: 'Tabloya kaydet', title: 'Molekülün hesaplanan değerlerini tabloya kaydet', run: act('info-to-table') })),
+        g('Belge',
+          button('report', { name: 'Rapor', title: 'Proje raporu ve çalışma notu', run: act('view-report') }),
+          button('protocol', { name: 'Protokol', title: 'Laboratuvar protokolleri', run: () => ctx.setView('protocol') })),
+        g('Kaydet',
+          button('image', { name: 'Görüntü', title: 'Görüntü olarak kaydet', run: act('save-image') }),
+          button('movie', { name: 'Video', title: 'Döndürme ya da görünüm turu videosu', run: act('movie') }),
+          button('export', { name: 'Dışa aktar', title: 'Dışa aktar (Ctrl+Shift+E)', run: act('export-dialog') })),
+        g('Betikler',
+          button('script', { name: 'Betik', title: 'Betik konsolu: küçük betiklerle uygulamayı sür, eklentileri çalıştır', run: act('script-console') })),
+      ]],
+      ['protein', 'Protein', [
+        g('Gösterim',
+          button('m-cartoon', { name: 'Kurdele', icon: 'residue', title: 'Kurdele gösterimi', run: set({ rep: 'cartoon' }) }),
+          button('m-side', { name: 'Yan zincir', icon: 'group', title: 'Kurdele ve yan zincirler', run: set({ rep: 'cartoon-sc' }) }),
+          button('m-trace', { name: 'Omurga izi', icon: 'profile', title: 'Omurga izi gösterimi', run: set({ rep: 'trace' }) })),
+        g('Renk',
+          button('m-ss', { name: 'İkincil yapı', icon: 'color', title: 'İkincil yapıya göre renklendir', run: set({ color: 'ss' }) }),
+          button('m-chain', { name: 'Zincir', icon: 'multi', title: 'Zincire göre renklendir', run: set({ color: 'chain' }) }),
+          button('m-hydro', { name: 'Hidrofobiklik', icon: 'surface', title: 'Hidrofobikliğe göre renklendir', run: set({ color: 'hydro' }) })),
+        g('Göster',
+          button('m-lig', { name: 'Ligand', icon: 'ring', title: 'Ligandları göster ya da gizle', tool: true, run: set(() => ({ ligands: !ctx.state().ligands })) }),
+          button('m-water', { name: 'Su', icon: 'water', title: 'Su moleküllerini göster ya da gizle', tool: true, run: set(() => ({ showWater: !ctx.state().showWater })) }),
+          button('m-pocket', { name: 'Cep', icon: 'steric', title: 'Ligand cebini göster ya da gizle', tool: true, run: set(() => ({ pocket: !ctx.state().pocket })) })),
+        g('Protein çözümleme',
+          button('m-seq', { name: 'Dizi', icon: 'totable', title: 'Amino asit dizisi', run: analysis('seq') }),
+          button('m-ix', { name: 'Etkileşim', icon: 'bond', title: 'Etkileşimler: hidrojen bağları ve tuz köprüleri', run: analysis('ix') }),
+          button('m-rama', { name: 'Ramachandran', icon: 'spectrum2', title: 'Ramachandran grafiği', run: analysis('rama') }),
+          button('m-find', { name: 'Cep ara', icon: 'zoom', title: 'Bağlanma cebi araması', run: analysis('pocket') })),
+      ], 'macro'],
+      ['crystal', 'Kristal', [
+        g('Kristal',
+          button('crystal', { name: 'Birim hücre', title: 'Kristal: birim hücre, ısıl elipsoit, Miller düzlemi, toz deseni', run: () => (doc.querySelector('#crystal-card').hidden ? ctx.toast('Bu araçlar için bir kristal yapı (CIF) açın.', 'error') : openCard('#crystal-card')) }),
+          button('x-poly', { name: 'Çokyüzlü', icon: 'shape', title: 'Eşgüdüm çokyüzlüleri', run: () => openCard('#shape-card') }),
+          button('x-slab', { name: 'Yüzey dilimi', icon: 'builder', title: 'Dilim (yüzey) ve adsorpsiyon kurucu', run: act('builder-card') })),
+      ], 'crystal'],
+    ];
+
+    tabbar = h('div', { class: 'rb-tabs', role: 'tablist', 'aria-label': 'Şerit sekmeleri' });
+    body = h('div', { class: 'rb-body' });
+    for (const [id, name, groups, when] of TABS) {
+      tabs[id] = h('button', { type: 'button', role: 'tab', class: `rb-tab${when ? ' rb-ctx' : ''}`, id: `rb-tab-${id}`, 'aria-controls': `rb-${id}`, 'aria-selected': 'false', tabindex: '-1', hidden: !!when, text: name });
+      tabs[id].addEventListener('click', () => {
+        if (id === tab && strip.classList.contains('rb-peek')) { strip.classList.remove('rb-peek'); return; }
+        showTab(id);
+      });
+      tabs[id].addEventListener('dblclick', () => minimize(!strip.classList.contains('rb-min')));
+      panels[id] = h('div', { class: 'rb-panel', role: 'tabpanel', id: `rb-${id}`, 'data-rb': id, 'aria-labelledby': `rb-tab-${id}`, hidden: true }, ...groups);
+      tabbar.append(tabs[id]);
+      body.append(panels[id]);
+    }
+    tabbar.addEventListener('keydown', (e) => {
+      const list = Object.keys(tabs).filter((k) => !tabs[k].hidden);
+      const i = list.indexOf(tab);
+      const to = { ArrowRight: list[(i + 1) % list.length], ArrowLeft: list[(i - 1 + list.length) % list.length], Home: list[0], End: list[list.length - 1] }[e.key];
+      if (!to || !e.target.closest('[role="tab"]')) return;
+      e.preventDefault();
+      showTab(to, { focus: true });
+    });
+    const more = h('div', { class: 'ts-group ts-more', hidden: true }, h('div', { class: 'ts-row' }, button('more', { title: 'Sığmayan araçlar', menu: true, run: () => openPop('more') })));
+    const min = h('button', { type: 'button', class: 'rb-ico', id: 'rb-min', html: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m6 14.500 6-6 6 6"/></svg>', onclick: () => minimize(!strip.classList.contains('rb-min')) });
+    const tail = h('div', { class: 'rb-tail' });
+    const find = doc.getElementById('open-palette'); // komut arama kutusu sekme satırının sağında
+    if (find) tail.append(find);
+    tail.append(min);
+    strip.append(h('div', { class: 'rb-head' }, qat, tabbar, tail), body);
+    panels.home.append(more);
     if (root.ResizeObserver) new root.ResizeObserver(fold).observe(strip);
-    fold();
+    showTab('home', { peek: false });
+    minimize(!!prefs().min);
   }
 
-  /* Sığmayan düğmeler sondan başlayarak "»" menüsüne geçer */
+  /* Dar pencerede sağdan başlayarak önce düğme adları kalkar (yalnız simge), yetmezse düğmeler "»" menüsüne geçer */
   let folded = [];
   let foldW = -1;
   function fold() {
@@ -250,20 +446,24 @@
     if (!W || W === foldW) return;
     foldW = W;
     closePop();
-    const more = btns.more.parentNode;
-    const groups = [...strip.querySelectorAll('.ts-group:not(.ts-more)')];
+    const panel = panels[tab];
+    const more = btns.more.closest('.ts-group');
+    const groups = [...panel.querySelectorAll('.ts-group:not(.ts-more)')];
     const all = groups.flatMap((g) => [...g.querySelectorAll('.ts-btn')]);
     for (const b of all) b.hidden = false;
-    for (const g of groups) g.hidden = false;
+    for (const g of groups) { g.hidden = false; g.classList.remove('sm'); }
     more.hidden = true;
     folded = [];
-    const over = () => strip.scrollWidth > strip.clientWidth + 1;
+    if (!panel.clientWidth) return; // küçültülmüş şerit
+    const over = () => panel.scrollWidth > panel.clientWidth + 1;
+    for (let i = groups.length - 1; i >= 0 && over(); i--) groups[i].classList.add('sm');
     if (!over()) return;
     more.hidden = false;
     for (let i = all.length - 1; i > 0 && over(); i--) {
       all[i].hidden = true;
       folded.unshift(all[i]);
-      if (all[i].parentNode.querySelectorAll('.ts-btn:not([hidden])').length === 0) all[i].parentNode.hidden = true;
+      const own = all[i].closest('.ts-group');
+      if (own.querySelectorAll('.ts-btn:not([hidden])').length === 0) own.hidden = true;
     }
   }
 
@@ -322,6 +522,7 @@
     const b = btns[kind];
     if (popFor === b) { closePop(); return; }
     closePop();
+    if (kind !== 'more') reveal(b);
     if ((kind === 'element' || GROUPS[kind]) && !usable()) return;
     pop.textContent = '';
     pop.className = `ts-pop ts-pop-${kind}`;
@@ -339,7 +540,7 @@
   }
   /** Açık seçiciyi düğmesinin altına yerleştirir (düğme "»" içindeyse onun altına). */
   function place() {
-    const r = (popFor.hidden || popFor.parentNode.hidden ? btns.more : popFor).getBoundingClientRect();
+    const r = (popFor.hidden || popFor.closest('.ts-group').hidden ? btns.more : popFor).getBoundingClientRect();
     pop.style.top = `${Math.round(r.bottom + 6)}px`;
     pop.style.left = `${Math.round(Math.max(8, Math.min(r.left, root.innerWidth - pop.offsetWidth - 8)))}px`;
   }
@@ -351,9 +552,9 @@
   function fillMore() {
     pop.setAttribute('aria-label', T('Sığmayan araçlar'));
     for (const b of folded) {
-      const key = b.id.slice(3);
       const it = h('button', { type: 'button', class: 'ts-item ts-more-item', disabled: b.disabled, 'aria-pressed': b.getAttribute('aria-pressed'), onclick: () => { closePop(); b.click(); } });
-      it.innerHTML = ICON[key] ? svg(key) : `<span class="ts-glyph" data-noi18n>${b.querySelector('.ts-glyph').textContent}</span>`;
+      const ic2 = b.querySelector('.ts-ic > svg');
+      it.innerHTML = ic2 ? ic2.outerHTML : `<span class="ts-glyph" data-noi18n>${b.querySelector('.ts-glyph').textContent}</span>`;
       it.append(h('span', { text: b.title.split(/: | \(/)[0] }));
       pop.append(it);
     }
@@ -474,6 +675,33 @@
     if (n) j.querySelector('span').textContent = jobs.running ? `${jobs.running} hesap sürüyor${jobs.queued ? `, ${jobs.queued} sırada` : ''}` : `${jobs.queued} hesap sırada`;
   }
 
+  /* ---------- bağlam sekmeleri ve durum çubuğu anahtarları ---------- */
+  /** Protein ve Kristal sekmeleri yalnız böyle bir yapı açıkken görünür. */
+  function syncTabs() {
+    const cr = doc.querySelector('#crystal-card');
+    const show = { protein: !!(current && current.info && current.info.isMacro), crystal: !!(current && cr && !cr.hidden) };
+    for (const [k, on] of Object.entries(show)) {
+      tabs[k].hidden = !on;
+      if (!on && tab === k) showTab('home', { peek: false });
+    }
+  }
+  // Durum çubuğunun sağındaki hızlı gösterim anahtarları
+  const TOGGLES = [
+    ['h', 'H', 'Hidrojenleri göster ya da gizle', (s) => s.showH, (s) => ({ showH: !s.showH })],
+    ['lab', 'Etiket', 'Atom etiketlerini göster ya da gizle', (s) => s.labels && s.labels !== 'none', (s) => ({ labels: s.labels && s.labels !== 'none' ? 'none' : 'number' })],
+    ['surf', 'Yüzey', 'Moleküler yüzeyi göster ya da gizle', (s) => s.surface && s.surface !== 'none', (s) => ({ surface: s.surface && s.surface !== 'none' ? 'none' : 'VDW' })],
+    ['axes', 'Eksen', 'Koordinat eksenlerini göster ya da gizle', (s) => s.axes, (s) => ({ axes: !s.axes })],
+    ['fog', 'Derinlik', 'Derinlik sisini aç ya da kapat', (s) => s.fog > 0, (s) => ({ fog: s.fog > 0 ? 0 : 60 })],
+    ['ortho', 'Ortografik', 'Ortografik izdüşüme geç ya da perspektife dön', (s) => s.ortho, (s) => ({ ortho: !s.ortho })],
+  ];
+  function buildToggles() {
+    return h('div', { class: 'sb-toggles', role: 'group', 'aria-label': 'Hızlı gösterim' },
+      ...TOGGLES.map(([k, name, title, , next]) => h('button', { type: 'button', class: 'sb-tg', id: `sb-${k}`, title, 'aria-pressed': 'false', text: name, onclick: () => { if (!['3d', 'split'].includes(ctx.view())) ctx.setView('3d'); ctx.update(next(ctx.state())); } })));
+  }
+  function syncToggles(st) {
+    for (const [k, , , on] of TOGGLES) { const b = bar.querySelector(`#sb-${k}`); if (b) { b.setAttribute('aria-pressed', String(!!on(st))); b.disabled = !current || (k === 'h' && !!current.info && !current.info.hasH); } }
+  }
+
   /* ---------- eşitleme ---------- */
   function hintText() {
     const t = BU().tool;
@@ -498,6 +726,11 @@
     btns.undo.disabled = !hist.undo;
     btns.redo.disabled = !hist.redo;
     if (ctx.spinning) btns.spin.setAttribute('aria-pressed', String(!!ctx.spinning()));
+    for (const k of Object.keys(PANES)) btns[`p-${k}`].setAttribute('aria-pressed', String(PANES[k].get()));
+    const st = ctx.state ? ctx.state() : {};
+    for (const [k, key] of [['m-lig', 'ligands'], ['m-water', 'showWater'], ['m-pocket', 'pocket']]) btns[k].setAttribute('aria-pressed', String(!!st[key]));
+    syncTabs();
+    syncToggles(st);
     const text = hintText();
     hint.hidden = !text;
     hint.querySelector('span').textContent = text;
@@ -521,18 +754,29 @@
     stage.append(ic, hint);
     build();
     bar.append(h('div', { class: 'sb-info' }), h('span', { class: 'sb-space' }),
-      h('button', { type: 'button', class: 'sb-jobs', id: 'sb-jobs', title: 'Hesap penceresini aç', hidden: true, onclick: () => ctx.run('view-calc') }, h('i', { class: 'sb-spin', 'aria-hidden': 'true' }), h('span')));
+      h('button', { type: 'button', class: 'sb-jobs', id: 'sb-jobs', title: 'Hesap penceresini aç', hidden: true, onclick: () => ctx.run('view-calc') }, h('i', { class: 'sb-spin', 'aria-hidden': 'true' }), h('span')), buildToggles());
     BU().onChange(sync);
     doc.addEventListener('pointerdown', (e) => {
       if (pop.hidden || pop.contains(e.target) || (popFor && popFor.contains(e.target))) return;
       closePop();
     }, true);
+    // Küçültülmüş şerit: geçici açılan gruplar dışarı tıklanınca kapanır
+    doc.addEventListener('pointerdown', (e) => {
+      if (strip.classList.contains('rb-peek') && !strip.contains(e.target) && !pop.contains(e.target)) strip.classList.remove('rb-peek');
+    }, true);
     doc.addEventListener('keydown', (e) => {
+      if (e.key === 'F1' && (e.ctrlKey || e.metaKey) && !doc.querySelector('dialog[open]')) { e.preventDefault(); minimize(!strip.classList.contains('rb-min')); return; }
       if (e.key !== 'Escape' || doc.querySelector('dialog[open]')) return;
       if (!pop.hidden) { const b = popFor; closePop(); if (b) b.focus(); } else if (BU().boxing || BU().tool !== 'select') leave();
     });
     root.addEventListener('resize', closePop);
     if (doc.fonts && doc.fonts.ready) doc.fonts.ready.then(() => { foldW = -1; fold(); });
+    if (root.MutationObserver) {
+      const watch = new root.MutationObserver(() => sync());
+      const cr = doc.querySelector('#crystal-card');
+      if (cr) watch.observe(cr, { attributes: true, attributeFilter: ['hidden'] });
+      watch.observe(doc.body, { attributes: true, attributeFilter: ['class'] });
+    }
     sync();
   }
 
@@ -559,6 +803,8 @@
       return true;
     },
     sync() { if (strip) sync(); },
+    /** Şerit sekmesi: 'home' | 'view' | 'analyze' | 'compute' | 'output' | 'protein' | 'crystal' */
+    tab(id) { if (strip && id) showTab(id); return tab; },
     _sketch: sketch,
   };
 })(typeof window !== 'undefined' ? window : globalThis);

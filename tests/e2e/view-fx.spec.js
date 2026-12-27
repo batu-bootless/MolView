@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { launch, waitForTitle, idle, search, waitFile, glide } = require('./harness');
+const { ribbon, launch, waitForTitle, idle, search, waitFile, glide } = require('./harness');
 
 describe('Görünüm araçları', () => {
   let ctx;
@@ -21,9 +21,7 @@ describe('Görünüm araçları', () => {
   const pick = async (kind) => {
     const { win } = ctx;
     await win.keyboard.press('Escape');
-    const folded = await win.$eval(`#ts-${kind}`, (b) => b.hidden || b.parentNode.hidden);
-    if (!folded) await win.click(`#ts-${kind}`);
-    else await win.evaluate((k) => M3D.Workbench.action(`pick:${k}`), kind);
+    await ribbon(win, kind);
     await win.waitForSelector(`.ts-pop-${kind}:not([hidden])`);
   };
   /** Sahnenin görünen görüntüsü (stereo dahil) küçültülmüş gri değerler. */
@@ -88,7 +86,7 @@ describe('Görünüm araçları', () => {
 
   it('yakınlaşma: çizilen alan, seçim, çift tıklama ve sığdırma', async () => {
     const { win } = ctx;
-    await win.click('#ts-fit');
+    await ribbon(win, 'fit');
     await glide(win, 700);
     const v0 = await view();
     await pick('zoom');
@@ -129,7 +127,7 @@ describe('Görünüm araçları', () => {
 
   it('kayıtlı görünümler: sakla, adlandır, git, sil; projede ve sekmede korunur', async () => {
     const { win } = ctx;
-    await win.click('#ts-fit');
+    await ribbon(win, 'fit');
     await glide(win, 700);
     await pick('views');
     await win.click('#vw-save');
@@ -200,19 +198,26 @@ describe('Görünüm araçları', () => {
     assert.ok(v.length > 1000);
   });
 
-  it('dar pencerede sığmayan araçlar "»" menüsündedir ve oradan çalışır', async () => {
-    const { win, app } = ctx;
-    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setContentSize(1100, 700));
-    await win.waitForFunction(() => innerWidth < 1140);
-    await win.waitForFunction(() => document.querySelector('#ts-image').hidden && !document.querySelector('.ts-more').hidden);
+  it('dar şeritte önce adlar kalkar, sonra sığmayan araçlar "»" menüsüne geçer ve oradan çalışır', async () => {
+    const { win } = ctx;
+    await win.click('#rb-tab-view');
+    const width = (px) => win.evaluate((w) => { document.querySelector('#toolstrip').style.width = w ? `${w}px` : ''; }, px);
+    await width(560);
+    await win.waitForFunction(() => document.querySelectorAll('#rb-view .ts-group.sm').length > 0);
+    assert.equal(await win.isVisible('#rb-view .ts-more'), false, 'yalnız simgeyle hâlâ sığar');
+    await width(130);
+    await win.waitForSelector('#rb-view .ts-more #ts-more');
+    assert.equal(await win.isVisible('#ts-p-cube'), false);
     await win.click('#ts-more');
     const list = await win.$$eval('.ts-pop .ts-more-item > span:last-child', (x) => x.map((e) => e.textContent));
-    assert.ok(list.includes('Görüntü olarak kaydet') && list.includes('Newman izdüşümü'), list.join(' | '));
+    assert.ok(list.includes('Newman izdüşümü') && list.includes('Yön küpünü göster ya da gizle'), list.join(' | '));
     await win.click('.ts-pop .ts-more-item:has-text("Kayıtlı görünümler")');
     await win.waitForSelector('.ts-pop-views:not([hidden]) .vw-row');
     const r = await win.locator('.ts-pop').boundingBox();
-    assert.ok(r.x >= 0 && r.x + r.width <= 1100 && r.y > 60, JSON.stringify(r));
+    assert.ok(r.x >= 0 && r.x + r.width <= 1440 && r.y > 60, JSON.stringify(r));
     await win.keyboard.press('Escape');
+    await width(0);
+    await win.waitForFunction(() => !document.querySelector('#rb-view .ts-group.sm'));
   });
 
   it('konsolda hata yok', () => assert.deepEqual(ctx.errors, []));

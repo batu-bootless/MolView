@@ -8,7 +8,7 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { launch, waitForTitle, idle, search } = require('./harness');
+const { launch, waitForTitle, idle, search, settingsTab } = require('./harness');
 
 const userData = fs.mkdtempSync(path.join(os.tmpdir(), 'molview-ayarlar-'));
 const send = (app, action) => app.evaluate(({ BrowserWindow }, a) => BrowserWindow.getAllWindows()[0].webContents.send('menu', a), action);
@@ -30,8 +30,9 @@ describe('Ayarlar, dil, lisanslar, günlük', { timeout: 600000 }, () => {
     await win.click('#open-settings');
     await win.selectOption('[name="smallRep"]', 'stick');
     await win.selectOption('[name="background"]', '#000000');
-    await win.fill('[name="startup"]', 'aspirin');
     await win.uncheck('[name="showH"]');
+    await settingsTab(win, 'calisma'); // açılış ve veri bölümü
+    await win.fill('[name="startup"]', 'aspirin');
     await win.uncheck('[name="restoreTabs"]'); // sekmeler geri gelmeyince açılış molekülü yüklenir
     await win.uncheck('[name="online"]');
     await win.click('#settings-save');
@@ -99,8 +100,9 @@ describe('Ayarlar, dil, lisanslar, günlük', { timeout: 600000 }, () => {
     let { win } = ctx;
     await win.click('#open-settings');
     await win.selectOption('[name="language"]', 'en');
-    await win.check('[name="online"]');
     await win.selectOption('[name="background"]', '#ffffff');
+    await settingsTab(win, 'calisma');
+    await win.check('[name="online"]');
     await win.click('#settings-save');
     // Arayüz yeniden yüklenir
     await win.waitForFunction(() => document.documentElement.lang === 'en', null, { timeout: 30000 });

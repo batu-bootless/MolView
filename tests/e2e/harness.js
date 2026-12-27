@@ -108,4 +108,24 @@ async function docsMenu(win, id) {
 const reportView = (win) => docsMenu(win, '#open-report');
 const protocolView = (win) => docsMenu(win, '#open-protocol');
 
-module.exports = { ROOT, launch, waitForTitle, idle, search, viewerHash, waitFile, glide, docsMenu, reportView, protocolView };
+// Ayarlar penceresi bölümlere ayrıldı: alanına dokunmadan önce bölümünü aç
+async function settingsTab(win, page) {
+  await win.click(`#st-tab-${page}`);
+  await win.waitForSelector(`#st-page-${page}:not([hidden])`);
+}
+
+/** Şerit düğmesi: sekmesini açar, sonra tıklar; dar pencerede "»" menüsüne geçmişse oradan. */
+async function ribbon(win, key) {
+  const at = `#ts-${key}`;
+  if (!(await win.isVisible(at))) {
+    const tab = await win.$eval(at, (b) => { const p = b.closest('.rb-panel'); return p ? p.dataset.rb : null; });
+    if (tab && (await win.isVisible(`#rb-tab-${tab}`))) await win.click(`#rb-tab-${tab}`);
+  }
+  if (await win.isVisible(at)) { await win.click(at); return; }
+  await win.click('#ts-more');
+  await win.waitForSelector('.ts-pop .ts-more-item');
+  const title = await win.getAttribute(at, 'title');
+  await win.click(`.ts-pop .ts-more-item:has-text("${title.split(/: | \(/)[0]}")`);
+}
+
+module.exports = { ribbon, ROOT, launch, waitForTitle, idle, search, viewerHash, waitFile, glide, docsMenu, reportView, protocolView, settingsTab };

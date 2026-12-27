@@ -1,3 +1,34 @@
+## MolView 0.53.0
+
+**Yeni ana pencere düzeni**
+Profesyonel mühendislik ve moleküler modelleme programlarının ana pencereleri incelendi; ortak ve en verimli kalıplar uygulandı.
+- **Sekmeli araç şeridi:** araçlar beş sekmede toplandı — Ana sayfa, Görünüm, Çözümleme, Hesaplama, Veri ve çıktı. Her aracın altında adı, her grubun altında grup adı yazar. Pencere daraldığında gruplar küçük simgeye iner.
+- **Bağlam sekmeleri:** protein açıkken Protein, kristal açıkken Kristal sekmesi belirir (kurdele, zincir rengi, ligand, su, cep, dizi, Ramachandran; birim hücre, yüzey dilimi).
+- **Hızlı erişim ve komut arama:** yeni, aç, kaydet, geri al ve yinele sekmelerin solunda; komut arama kutusu sağında. Ctrl+K ile bütün araçlar adıyla bulunur ve çalıştırılır; arama Türkçe harflere duyarsızdır, son kullandıklarınız öne çıkar.
+- **Hesaplama sekmesi:** tek nokta, iyileştirme, frekans, UV-Vis, NMR, geçiş durumu ve konformer araması tek tıkla kurulu açılır.
+- Şerit ok düğmesiyle, sekmeye çift tıklayarak ya da Ctrl+F1 ile küçülür; küçükken sekmeye tıklayınca geçici açılır.
+
+**Yapı ağacı**
+- Kütüphanenin altında, açık yapının bileşenleri listelenir: halkalar, fonksiyonel gruplar, elementler ve atomlar; proteinde zincirler, kalıntılar, ligandlar, iyonlar ve su. Sahneye eklenen yapılar da aynı listededir.
+- Göz düğmesi o parçayı gizler ya da gösterir; ada tıklamak parçayı sahnede vurgular. Kutunun üst kenarı sürüklenerek boyutlanır, istenirse kapatılır.
+
+**Yön küpü ve gezinme çubuğu**
+- Sahnenin sağ üstündeki küp yapının yönünü gösterir: yüzüne tıklayınca o yönden, köşesine tıklayınca eğik bakılır; sürükleyince yapı döner. Ev düğmesi önden bakışa döner ve sığdırır.
+- Görünüm düğmeleri sahnenin altında, ortada toplandı; yakınlaştır, uzaklaştır ve ortografik/perspektif eklendi.
+
+**Durum çubuğu anahtarları**
+- Hidrojenler, etiketler, yüzey, eksenler, derinlik ve ortografik izdüşüm sağ alttan tek tıkla açılıp kapanır.
+
+**Görünüş**
+- Paneller kenara yapışık, ince ayraçlı ve düz başlıklı; molekül bilgileri ad–değer listesi biçiminde. Simgeler iki renkli ve daha büyük.
+- Ayarlar penceresi beş bölüme ayrıldı: Görünüm ve dil, Açılış ve veri, Çalışma alanı, Hesap motorları, Şirket bilgileri.
+
+**Düzeltmeler**
+- Yardımcı düğmesi (Mol) üst çubuğa taşındı; artık hesap ekranındaki düğmeleri ve bilgi kutusunu örtmüyor.
+- Kenetlenme sahnesi öbür 3B sahnelerle aynı zemini kullanıyor.
+- "Son açılanlar"da uzun protein adları tek satırda kalıyor.
+- Yazı karşıtlığı bütün ana ekranlarda erişilebilirlik ölçütünü (AA) karşılıyor; istatistik tablosunun saydam kalan sabit başlığı düzeltildi.
+
 ## MolView 0.52.0
 
 **Ham spektrum işleme**

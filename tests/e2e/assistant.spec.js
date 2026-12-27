@@ -92,7 +92,7 @@ describe('Yerel asistan', { timeout: 600000 }, () => {
     fs.rmSync(keep, { recursive: true, force: true });
   });
 
-  it('sağ altta uygulama logolu "Mol" düğmesi; pencere sağdaki kutunun yerinde, aynı boyut ve tarzda açılır', async () => {
+  it('üst çubukta uygulama logolu "Mol" düğmesi; pencere sağdaki kutunun yerinde, aynı boyut ve tarzda açılır', async () => {
     const { win } = ctx;
     await win.waitForSelector('#agent-fab:not([hidden])');
     assert.equal((await win.textContent('#agent-fab')).trim(), 'Mol');
@@ -110,7 +110,7 @@ describe('Yerel asistan', { timeout: 600000 }, () => {
       const h = host.getBoundingClientRect();
       const cs = getComputedStyle(a);
       return { inRight: host.classList.contains('panel-right'), w: Math.round(r.width), hostW: host.clientWidth, dt: Math.round(r.top - h.top), db: Math.round(h.bottom - r.bottom),
-        infoShown: getComputedStyle(document.querySelector('#info')).display !== 'none', radius: cs.borderRadius, cardRadius: getComputedStyle(document.documentElement).getPropertyValue('--radius').trim() };
+        infoShown: getComputedStyle(document.querySelector('#info')).display !== 'none', radius: cs.borderRadius, cardRadius: getComputedStyle(document.querySelector('#info')).borderRadius };
     });
     assert.ok(g.inRight, 'pencere sağ kutunun içinde');
     assert.equal(g.w, g.hostW, 'sağ kutunun tam genişliği');

@@ -13,7 +13,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const zlib = require('zlib');
-const { launch, waitForTitle, idle, search, reportView } = require('./harness');
+const { launch, waitForTitle, idle, search, reportView, settingsTab } = require('./harness');
 
 const keep = fs.mkdtempSync(path.join(os.tmpdir(), 'molview-report-e2e-'));
 const outDir = path.join(keep, 'out');
@@ -109,6 +109,7 @@ describe('Raporlar: galeri, şerit ve proje altında kaydetme', { timeout: 90000
     await idle(ctx.win);
     // Başlık bloğundaki "Hazırlayan" ayarlardan gelir
     await ctx.win.click('#open-settings');
+    await settingsTab(ctx.win, 'alan');
     await ctx.win.fill('[name="userName"]', 'Dr. Deniz Kaya');
     await ctx.win.click('#settings-save');
     await ctx.win.waitForTimeout(300);

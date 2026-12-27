@@ -61,6 +61,15 @@
         </div>
       </div>
       <input type="file" id="file-input" accept=".molview,.pdb,.ent,.sdf,.sd,.mol,.mol2,.xyz,.cif,.mmcif,.pqr,.gro" hidden>
+      <button type="button" id="open-palette" class="rb-find" title="Komut ara: bütün araçları adıyla bulun (Ctrl+K)" aria-label="Komut ara">
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>
+        <span class="pal-text">Komut ara</span><kbd>Ctrl+K</kbd>
+      </button>
+      <!-- Mol: bu bilgisayarda çalışan yapay zekâ (js/assistant.js); sağdaki kutunun yerinde sohbet penceresini açar -->
+      <button type="button" id="agent-fab" class="btn ghost agent-fab" title="Mol: bu bilgisayarda çalışan yapay zekâ (Ctrl+J)" aria-expanded="false" aria-controls="assistant" hidden>
+        <svg class="mol-logo" viewBox="6 2 88 96" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="7.88" stroke-linecap="round" stroke-linejoin="round"><path d="M50 10 L84.6 30 L84.6 70 L50 90 L15.4 70 L15.4 30 Z"/><path d="M50 27.1 L69.8 38.6 L69.8 61.4 L50 72.9"/></svg>
+        <span>Mol</span>
+      </button>
       <button type="button" id="open-settings" class="btn ghost icon-only" title="Ayarlar (Ctrl+,)" aria-label="Ayarlar">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15.2a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4Z" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M19.4 13.5a7.6 7.6 0 0 0 0-3l2-1.6-2-3.4-2.4 1a7.4 7.4 0 0 0-2.6-1.5L14 2.5h-4l-.4 2.5A7.4 7.4 0 0 0 7 6.5l-2.4-1-2 3.4 2 1.6a7.6 7.6 0 0 0 0 3l-2 1.6 2 3.4 2.4-1a7.4 7.4 0 0 0 2.6 1.5l.4 2.5h4l.4-2.5a7.4 7.4 0 0 0 2.6-1.5l2.4 1 2-3.4Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>
       </button>
@@ -117,6 +126,15 @@
       <div id="ss-results" class="lib-results"></div>
     </div>
   </aside>
+  <!-- Yapı ağacı: kütüphanenin altında; js/scene-tree.js doldurur -->
+  <section class="tree-box" id="tree-box" aria-label="Yapı ağacı">
+    <div class="tree-head">
+      <h2 class="tree-title">Yapı ağacı</h2>
+      <button type="button" class="tree-btn" id="tree-show-all" title="Gizlenen bütün parçaları göster" aria-label="Gizlenen bütün parçaları göster"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M2.500 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12z"/><circle cx="12" cy="12" r="2.800"/></svg></button>
+      <button type="button" class="tree-btn" id="tree-close" title="Yapı ağacını kapat" aria-label="Yapı ağacını kapat">✕</button>
+    </div>
+    <div id="scene-tree" class="st-list" role="tree" aria-label="Yapı ağacı" data-noi18n></div>
+  </section>
   <div id="lib-scrim" class="scrim"></div>
 
   <main class="stage" id="stage" data-view="3d">
@@ -372,6 +390,17 @@
       <button type="button" class="icon-btn" id="btn-spin" title="Otomatik döndür (boşluk)" aria-label="Otomatik döndür" aria-pressed="false">
         <svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="12" rx="9" ry="4" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M17 6.5 19.5 8 17 9.6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="12" cy="12" r="1.8" fill="currentColor"/></svg>
       </button>
+      <span class="nav-sep" aria-hidden="true"></span>
+      <button type="button" class="icon-btn" id="btn-zin" title="Yakınlaştır" aria-label="Yakınlaştır">
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="10.500" cy="10.500" r="6.500"/><path d="m15.300 15.300 5.200 5.200M10.500 7.800v5.400M7.800 10.500h5.400"/></svg>
+      </button>
+      <button type="button" class="icon-btn" id="btn-zout" title="Uzaklaştır" aria-label="Uzaklaştır">
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="10.500" cy="10.500" r="6.500"/><path d="m15.300 15.300 5.200 5.200M7.800 10.500h5.400"/></svg>
+      </button>
+      <button type="button" class="icon-btn" id="btn-ortho" title="Ortografik ya da perspektif izdüşüm" aria-label="Ortografik izdüşüm" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M4 8.500h11v11H4zM4 8.500l5-5h11l-5 5M20 3.500v11l-5 5"/></svg>
+      </button>
+      <span class="nav-sep" aria-hidden="true"></span>
       <button type="button" class="icon-btn" id="btn-full" title="Tam ekran" aria-label="Tam ekran">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
       </button>
@@ -789,124 +818,144 @@
 <dialog id="settings-dialog" class="export-dialog settings-dialog" aria-labelledby="settings-title">
   <h2 id="settings-title">Ayarlar</h2>
   <form id="settings-form" class="settings-form" autocomplete="off">
-    <label class="pa-field">Dil / Language
-      <select name="language"><option value="tr">Türkçe</option><option value="en">English</option></select>
-    </label>
-    <label class="pa-field">Küçük moleküllerde varsayılan gösterim
-      <select name="smallRep">
-        <option value="ballstick">Top-çubuk</option><option value="stick">Çubuk</option>
-        <option value="line">Tel</option><option value="spacefill">Van der Waals</option>
-      </select>
-    </label>
-    <label class="pa-field">Proteinlerde varsayılan gösterim
-      <select name="macroRep">
-        <option value="cartoon">Kurdele</option><option value="cartoon-sc">Kurdele + yan zincir</option>
-        <option value="trace">Omurga izi</option><option value="line">Tel</option>
-      </select>
-    </label>
-    <label class="pa-field">Arka plan
-      <select name="background">
-        <option value="mavi">Mavi geçiş</option><option value="#ffffff">Beyaz</option><option value="#f1f4f8">Açık gri</option><option value="#3a4150">Koyu gri</option>
-        <option value="#0b0f17">Gece mavisi</option><option value="#000000">Siyah</option>
-      </select>
-    </label>
-    <label class="pa-field">Açılışta gösterilecek molekül (geri gelen sekme yoksa)
-      <input name="startup" type="text" placeholder="Boş bırakılırsa açılışta molekül yüklenmez" spellcheck="false">
-    </label>
-    <label class="check"><input type="checkbox" name="newTab"> Yeni molekülü yeni sekmede aç</label>
-    <label class="check"><input type="checkbox" name="restoreTabs"> Açılışta önceki sekmeleri geri getir</label>
-    <label class="check"><input type="checkbox" name="showH"> Küçük moleküllerde hidrojenleri göster</label>
-    <label class="check"><input type="checkbox" name="online"> Çevrimiçi kaynakları kullan (yapı veritabanları)</label>
-    <label class="check"><input type="checkbox" name="xl"> Genişletilmiş kütüphaneyi aç (27 milyon molekül)</label>
-    <label class="check"><input type="checkbox" name="checkUpdates"> Açılışta güncellemeleri denetle</label>
-    <div class="pa-field ws-settings-row" id="ws-settings-row" hidden>
-      <span>Çalışma klasörü</span>
-      <div class="ws-folder-row">
-        <input id="ws-dir-path" type="text" readonly spellcheck="false" aria-label="Çalışma klasörü yolu">
-        <button type="button" class="btn ghost small" id="ws-dir-change">Değiştir…</button>
-        <button type="button" class="btn ghost small" id="ws-dir-open">Klasörü aç</button>
-      </div>
-      <label class="check"><input type="checkbox" name="workspaceOnStart"> Açılışta çalışma alanını göster</label>
-      <label class="pa-field">Belge numarası deseni<input name="docPattern" type="text" spellcheck="false" placeholder="MV-{YYYY}-{NNNN}"></label>
-      <span class="pa-note">{YYYY} yıl, {YY} kısa yıl, {NNNN} sıra numarası (N sayısı kadar hane). Yeni projelere otomatik verilir.</span>
-    </div>
-    <label class="pa-field">Adınız soyadınız <span class="muted">(raporlarda "Hazırlayan")</span><input name="userName" type="text" spellcheck="false" autocomplete="name"></label>
-    <details class="settings-company settings-engines" id="eng-settings" hidden>
-      <summary>Hesap motorları <span class="muted" id="eng-summary-state"></span></summary>
-      <p class="pa-note">Kuantum kimya hesapları (geometri iyileştirme, titreşim, orbitaller, spektrumlar) için gereken motor paketi bir kez indirilir ve bu bilgisayarda çalışır. Hesaplar internete gönderilmez.</p>
-      <div class="eng-status" id="eng-status" role="status" aria-live="polite"></div>
-      <div class="eng-progress" id="eng-progress" hidden>
-        <div class="eng-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-label="Kurulum ilerlemesi"><span id="eng-bar-fill"></span></div>
-        <div class="eng-progress-text" id="eng-progress-text"></div>
-      </div>
-      <div class="eng-actions">
-        <button type="button" class="btn primary small" id="eng-install">Kur</button>
-        <button type="button" class="btn ghost small" id="eng-file" title="İnternete bağlı olmayan bilgisayarlar için: başka bir yerden getirilen paket dosyasından kurar">Paket dosyasından kur…</button>
-        <button type="button" class="btn ghost small" id="eng-cancel" hidden>Durdur</button>
-        <button type="button" class="btn ghost small" id="eng-open" hidden>Klasörü aç</button>
-        <button type="button" class="btn ghost small danger" id="eng-remove" hidden>Kaldır</button>
-      </div>
-      <div class="eng-confirm" id="eng-confirm" hidden>
-        <span>Hesap motorları bu bilgisayardan kaldırılsın mı? Hesap sonuçlarınız silinmez.</span>
-        <button type="button" class="btn ghost small danger" id="eng-remove-yes">Kaldır</button>
-        <button type="button" class="btn ghost small" id="eng-remove-no">Vazgeç</button>
-      </div>
-      <div class="field-row eng-res">
-        <label class="pa-field">İş parçacığı<input name="qmThreads" type="text" inputmode="numeric" id="eng-threads" spellcheck="false" autocomplete="off"></label>
-        <label class="pa-field">Bellek sınırı (GB)<input name="qmMemGB" type="text" inputmode="decimal" id="eng-mem" spellcheck="false" autocomplete="off"></label>
-        <label class="pa-field">Aynı anda hesap
-          <select name="qmJobs"><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option></select>
-        </label>
-      </div>
-      <span class="pa-note" id="eng-res-note">0 bırakılırsa kendiliğinden seçilir.</span>
-      <div class="pa-field"><span>Geçici dosya klasörü</span>
+    <nav class="st-nav" role="tablist" aria-label="Ayar bölümleri">
+      <button type="button" class="st-nav-item" id="st-tab-gorunum" data-page="gorunum" role="tab" aria-selected="true" aria-controls="st-page-gorunum">Görünüm ve dil</button>
+      <button type="button" class="st-nav-item" id="st-tab-calisma" data-page="calisma" role="tab" aria-selected="false" aria-controls="st-page-calisma">Açılış ve veri</button>
+      <button type="button" class="st-nav-item" id="st-tab-alan" data-page="alan" role="tab" aria-selected="false" aria-controls="st-page-alan">Çalışma alanı</button>
+      <button type="button" class="st-nav-item" id="st-tab-motor" data-page="motor" role="tab" aria-selected="false" aria-controls="st-page-motor">Hesap motorları</button>
+      <button type="button" class="st-nav-item" id="st-tab-sirket" data-page="sirket" role="tab" aria-selected="false" aria-controls="st-page-sirket">Şirket bilgileri</button>
+    </nav>
+    <div class="st-pages">
+      <section class="st-page" id="st-page-gorunum" data-page="gorunum" role="tabpanel" aria-labelledby="st-tab-gorunum">
+      <label class="pa-field">Dil / Language
+        <select name="language"><option value="tr">Türkçe</option><option value="en">English</option></select>
+      </label>
+      <label class="pa-field">Arka plan
+        <select name="background">
+          <option value="mavi">Mavi geçiş</option><option value="#ffffff">Beyaz</option><option value="#f1f4f8">Açık gri</option><option value="#3a4150">Koyu gri</option>
+          <option value="#0b0f17">Gece mavisi</option><option value="#000000">Siyah</option>
+        </select>
+      </label>
+      <label class="pa-field">Küçük moleküllerde varsayılan gösterim
+        <select name="smallRep">
+          <option value="ballstick">Top-çubuk</option><option value="stick">Çubuk</option>
+          <option value="line">Tel</option><option value="spacefill">Van der Waals</option>
+        </select>
+      </label>
+      <label class="pa-field">Proteinlerde varsayılan gösterim
+        <select name="macroRep">
+          <option value="cartoon">Kurdele</option><option value="cartoon-sc">Kurdele + yan zincir</option>
+          <option value="trace">Omurga izi</option><option value="line">Tel</option>
+        </select>
+      </label>
+      <label class="check"><input type="checkbox" name="showH"> Küçük moleküllerde hidrojenleri göster</label>
+      </section>
+      <section class="st-page" id="st-page-calisma" data-page="calisma" role="tabpanel" aria-labelledby="st-tab-calisma" hidden>
+      <label class="pa-field">Açılışta gösterilecek molekül (geri gelen sekme yoksa)
+        <input name="startup" type="text" placeholder="Boş bırakılırsa açılışta molekül yüklenmez" spellcheck="false">
+      </label>
+      <label class="check"><input type="checkbox" name="newTab"> Yeni molekülü yeni sekmede aç</label>
+      <label class="check"><input type="checkbox" name="restoreTabs"> Açılışta önceki sekmeleri geri getir</label>
+      <label class="check"><input type="checkbox" name="online"> Çevrimiçi kaynakları kullan (yapı veritabanları)</label>
+      <label class="check"><input type="checkbox" name="xl"> Genişletilmiş kütüphaneyi aç (27 milyon molekül)</label>
+      <label class="check"><input type="checkbox" name="checkUpdates"> Açılışta güncellemeleri denetle</label>
+      </section>
+      <section class="st-page" id="st-page-alan" data-page="alan" role="tabpanel" aria-labelledby="st-tab-alan" hidden>
+      <div class="pa-field ws-settings-row" id="ws-settings-row" hidden>
+        <span>Çalışma klasörü</span>
         <div class="ws-folder-row">
-          <input name="qmTempDir" id="eng-temp" type="text" readonly spellcheck="false" placeholder="Hesap klasörü içinde (varsayılan)" aria-label="Geçici dosya klasörü">
-          <button type="button" class="btn ghost small" id="eng-temp-change">Seç…</button>
-          <button type="button" class="btn ghost small" id="eng-temp-clear">Varsayılan</button>
+          <input id="ws-dir-path" type="text" readonly spellcheck="false" aria-label="Çalışma klasörü yolu">
+          <button type="button" class="btn ghost small" id="ws-dir-change">Değiştir…</button>
+          <button type="button" class="btn ghost small" id="ws-dir-open">Klasörü aç</button>
         </div>
+        <label class="check"><input type="checkbox" name="workspaceOnStart"> Açılışta çalışma alanını göster</label>
+        <label class="pa-field">Belge numarası deseni<input name="docPattern" type="text" spellcheck="false" placeholder="MV-{YYYY}-{NNNN}"></label>
+        <span class="pa-note">{YYYY} yıl, {YY} kısa yıl, {NNNN} sıra numarası (N sayısı kadar hane). Yeni projelere otomatik verilir.</span>
       </div>
-      <div class="pa-field" id="eng-ml">
-        <span>Öğrenmeli kuvvet alanı modeli</span>
-        <div class="ws-folder-row">
-          <input name="qmMlModel" id="eng-ml-path" type="text" readonly spellcheck="false" placeholder="Seçilmedi" aria-label="Öğrenmeli kuvvet alanı modelinin klasörü">
-          <button type="button" class="btn ghost small" id="eng-ml-choose">Seç…</button>
-          <button type="button" class="btn ghost small" id="eng-ml-clear">Temizle</button>
+      <label class="pa-field">Adınız soyadınız <span class="muted">(raporlarda "Hazırlayan")</span><input name="userName" type="text" spellcheck="false" autocomplete="name"></label>
+      </section>
+      <section class="st-page" id="st-page-motor" data-page="motor" role="tabpanel" aria-labelledby="st-tab-motor" hidden>
+      <details class="settings-company settings-engines" id="eng-settings" hidden open>
+        <summary>Hesap motorları <span class="muted" id="eng-summary-state"></span></summary>
+        <p class="pa-note">Kuantum kimya hesapları (geometri iyileştirme, titreşim, orbitaller, spektrumlar) için gereken motor paketi bir kez indirilir ve bu bilgisayarda çalışır. Hesaplar internete gönderilmez.</p>
+        <div class="eng-status" id="eng-status" role="status" aria-live="polite"></div>
+        <div class="eng-progress" id="eng-progress" hidden>
+          <div class="eng-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-label="Kurulum ilerlemesi"><span id="eng-bar-fill"></span></div>
+          <div class="eng-progress-text" id="eng-progress-text"></div>
         </div>
-        <span class="pa-note" id="eng-ml-note">Eğitilmiş bir modelle enerji ve kuvvet hesabı. Model dosyaları uygulamayla gelmez: kendi modelinizi gösterirsiniz. Klasörde ya bir .onnx dosyası ya da yüklemeyi anlatan bir mlpot.json bulunmalıdır. Modelin kendi lisans koşulları geçerlidir.</span>
-      </div>
-      <fieldset class="eng-ext" id="eng-ext">
-        <legend>Harici kuantum programı</legend>
-        <span class="pa-note">Bu bilgisayarda kurulu, lisanslı bir kuantum programıyla hesap: girdi Hesap ekranında hazırlanır, program çalıştırılır, çıktısı okunup sonuçlarda gösterilir.</span>
-        <div class="pa-field"><span>Program</span>
+        <div class="eng-actions">
+          <button type="button" class="btn primary small" id="eng-install">Kur</button>
+          <button type="button" class="btn ghost small" id="eng-file" title="İnternete bağlı olmayan bilgisayarlar için: başka bir yerden getirilen paket dosyasından kurar">Paket dosyasından kur…</button>
+          <button type="button" class="btn ghost small" id="eng-cancel" hidden>Durdur</button>
+          <button type="button" class="btn ghost small" id="eng-open" hidden>Klasörü aç</button>
+          <button type="button" class="btn ghost small danger" id="eng-remove" hidden>Kaldır</button>
+        </div>
+        <div class="eng-confirm" id="eng-confirm" hidden>
+          <span>Hesap motorları bu bilgisayardan kaldırılsın mı? Hesap sonuçlarınız silinmez.</span>
+          <button type="button" class="btn ghost small danger" id="eng-remove-yes">Kaldır</button>
+          <button type="button" class="btn ghost small" id="eng-remove-no">Vazgeç</button>
+        </div>
+        <div class="field-row eng-res">
+          <label class="pa-field">İş parçacığı<input name="qmThreads" type="text" inputmode="numeric" id="eng-threads" spellcheck="false" autocomplete="off"></label>
+          <label class="pa-field">Bellek sınırı (GB)<input name="qmMemGB" type="text" inputmode="decimal" id="eng-mem" spellcheck="false" autocomplete="off"></label>
+          <label class="pa-field">Aynı anda hesap
+            <select name="qmJobs"><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option></select>
+          </label>
+        </div>
+        <span class="pa-note" id="eng-res-note">0 bırakılırsa kendiliğinden seçilir.</span>
+        <div class="pa-field"><span>Geçici dosya klasörü</span>
           <div class="ws-folder-row">
-            <input name="qmExtPath" id="eng-ext-path" type="text" spellcheck="false" autocomplete="off" placeholder="Ayarlanmamış" aria-label="Harici kuantum programının yolu">
-            <button type="button" class="btn ghost small" id="eng-ext-choose">Seç…</button>
-            <button type="button" class="btn ghost small" id="eng-ext-clear">Temizle</button>
+            <input name="qmTempDir" id="eng-temp" type="text" readonly spellcheck="false" placeholder="Hesap klasörü içinde (varsayılan)" aria-label="Geçici dosya klasörü">
+            <button type="button" class="btn ghost small" id="eng-temp-change">Seç…</button>
+            <button type="button" class="btn ghost small" id="eng-temp-clear">Varsayılan</button>
           </div>
         </div>
-        <label class="pa-field">Komut kalıbı<input name="qmExtArgs" id="eng-ext-args" type="text" spellcheck="false" autocomplete="off" placeholder="{input}"></label>
-        <span class="pa-note">{input} girdi dosyasının adıdır (girdi.gjf), {base} uzantısızıdır. Program hesap klasöründe çalışır; çıktısını girdi.log, girdi.out ya da standart çıktıya yazmalıdır.</span>
-      </fieldset>
-    </details>
-    <details class="settings-company">
-      <summary>Şirket bilgileri <span class="muted">(rapor ve GBF taslaklarında kullanılır)</span></summary>
-      <label class="pa-field">Şirket adı<input name="compName" type="text" spellcheck="false"></label>
-      <label class="pa-field">Adres<input name="compAddr" type="text" spellcheck="false"></label>
-      <div class="field-row">
-        <label class="pa-field">Telefon<input name="compPhone" type="text" spellcheck="false"></label>
-        <label class="pa-field">E-posta<input name="compEmail" type="text" spellcheck="false"></label>
-      </div>
-      <label class="pa-field">Acil durum telefonu<input name="compEmergency" type="text" spellcheck="false" placeholder="114 (Ulusal Zehir Danışma Merkezi)"></label>
-      <div class="pa-field"><span>Logo</span>
-        <div class="logo-row">
-          <img id="comp-logo-preview" alt="" hidden>
-          <button type="button" class="btn ghost small" id="comp-logo-btn">Logo seç…</button>
-          <button type="button" class="btn ghost small" id="comp-logo-clear" hidden>Kaldır</button>
-          <input type="file" id="comp-logo-input" accept="image/png,image/jpeg,image/svg+xml" hidden>
+        <div class="pa-field" id="eng-ml">
+          <span>Öğrenmeli kuvvet alanı modeli</span>
+          <div class="ws-folder-row">
+            <input name="qmMlModel" id="eng-ml-path" type="text" readonly spellcheck="false" placeholder="Seçilmedi" aria-label="Öğrenmeli kuvvet alanı modelinin klasörü">
+            <button type="button" class="btn ghost small" id="eng-ml-choose">Seç…</button>
+            <button type="button" class="btn ghost small" id="eng-ml-clear">Temizle</button>
+          </div>
+          <span class="pa-note" id="eng-ml-note">Eğitilmiş bir modelle enerji ve kuvvet hesabı. Model dosyaları uygulamayla gelmez: kendi modelinizi gösterirsiniz. Klasörde ya bir .onnx dosyası ya da yüklemeyi anlatan bir mlpot.json bulunmalıdır. Modelin kendi lisans koşulları geçerlidir.</span>
         </div>
-      </div>
-    </details>
+        <fieldset class="eng-ext" id="eng-ext">
+          <legend>Harici kuantum programı</legend>
+          <span class="pa-note">Bu bilgisayarda kurulu, lisanslı bir kuantum programıyla hesap: girdi Hesap ekranında hazırlanır, program çalıştırılır, çıktısı okunup sonuçlarda gösterilir.</span>
+          <div class="pa-field"><span>Program</span>
+            <div class="ws-folder-row">
+              <input name="qmExtPath" id="eng-ext-path" type="text" spellcheck="false" autocomplete="off" placeholder="Ayarlanmamış" aria-label="Harici kuantum programının yolu">
+              <button type="button" class="btn ghost small" id="eng-ext-choose">Seç…</button>
+              <button type="button" class="btn ghost small" id="eng-ext-clear">Temizle</button>
+            </div>
+          </div>
+          <label class="pa-field">Komut kalıbı<input name="qmExtArgs" id="eng-ext-args" type="text" spellcheck="false" autocomplete="off" placeholder="{input}"></label>
+          <span class="pa-note">{input} girdi dosyasının adıdır (girdi.gjf), {base} uzantısızıdır. Program hesap klasöründe çalışır; çıktısını girdi.log, girdi.out ya da standart çıktıya yazmalıdır.</span>
+        </fieldset>
+      </details>
+      </section>
+      <section class="st-page" id="st-page-sirket" data-page="sirket" role="tabpanel" aria-labelledby="st-tab-sirket" hidden>
+      <details class="settings-company" open>
+        <summary>Şirket bilgileri <span class="muted">(rapor ve GBF taslaklarında kullanılır)</span></summary>
+        <label class="pa-field">Şirket adı<input name="compName" type="text" spellcheck="false"></label>
+        <label class="pa-field">Adres<input name="compAddr" type="text" spellcheck="false"></label>
+        <div class="field-row">
+          <label class="pa-field">Telefon<input name="compPhone" type="text" spellcheck="false"></label>
+          <label class="pa-field">E-posta<input name="compEmail" type="text" spellcheck="false"></label>
+        </div>
+        <label class="pa-field">Acil durum telefonu<input name="compEmergency" type="text" spellcheck="false" placeholder="114 (Ulusal Zehir Danışma Merkezi)"></label>
+        <div class="pa-field"><span>Logo</span>
+          <div class="logo-row">
+            <img id="comp-logo-preview" alt="" hidden>
+            <button type="button" class="btn ghost small" id="comp-logo-btn">Logo seç…</button>
+            <button type="button" class="btn ghost small" id="comp-logo-clear" hidden>Kaldır</button>
+            <input type="file" id="comp-logo-input" accept="image/png,image/jpeg,image/svg+xml" hidden>
+          </div>
+        </div>
+      </details>
+  
+      </section>
+    </div>
   </form>
   <p class="pa-note">Dil değiştirilince arayüz yeniden yüklenir. Ayarlar bu bilgisayarda saklanır.</p>
   <div class="shot-actions">
@@ -1376,12 +1425,6 @@
   </div>
 </dialog>
 
-<!-- Mol: bu bilgisayarda çalışan yapay zekâ (js/assistant.js). Sağ alttaki düğme, sağdaki kutunun yerinde sohbet penceresini açar. -->
-<button type="button" id="agent-fab" class="agent-fab" title="Mol: bu bilgisayarda çalışan yapay zekâ (Ctrl+J)" aria-expanded="false" aria-controls="assistant" hidden>
-  <svg class="mol-logo" viewBox="6 2 88 96" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="7.88" stroke-linecap="round" stroke-linejoin="round"><path d="M50 10 L84.6 30 L84.6 70 L50 90 L15.4 70 L15.4 30 Z"/><path d="M50 27.1 L69.8 38.6 L69.8 61.4 L50 72.9"/></svg>
-  <span>Mol</span>
-</button>
-
 <script src="js/i18n-en.js"></script>
 <script src="js/i18n.js"></script>
 <script src="js/menubar.js"></script>
@@ -1522,7 +1565,10 @@
 <script src="js/pane-window.js"></script>
 <script src="js/tabs.js"></script>
 <script src="js/docs.js"></script>
+<script src="js/view-cube.js"></script>
+<script src="js/scene-tree.js"></script>
 <script src="js/workbench.js"></script>
+<script src="js/palette.js"></script>
 <script src="js/cod.js"></script>
 <script src="js/mixture.js"></script>
 <script src="js/activity.js"></script>

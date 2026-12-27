@@ -380,6 +380,7 @@
     applyPendingHighlight();
     renderScene();
     if (M3D.BuilderUI) M3D.BuilderUI.update(current);
+    if (M3D.SceneTree) M3D.SceneTree.update(current);
     if (M3D.Workbench) M3D.Workbench.update(current);
     if (project.path || project.id) markDirty(); // bağlı projede yeni yapı yüklemek değişikliktir
     else syncTitle();
@@ -475,7 +476,7 @@
       if (info.ligands.length) {
         html += `
           <div class="block">
-            <div class="block-label">Ligandlar ve iyonlar <span class="muted">· tıklayınca yakınlaşır</span></div>
+            <div class="block-label">Ligandlar ve iyonlar <span class="muted">tıklayınca yakınlaşır</span></div>
             <div class="chips">${info.ligands
               .map((l) => `<button type="button" class="chip ligand" data-ligand="${esc(l.resn)}" title="${l.atoms} atom">${esc(l.resn)}${l.count > 1 ? ` <span class="muted">×${l.count}</span>` : ''}${l.ion ? ' <span class="muted">iyon</span>' : ''}</button>`)
               .join('')}</div>
@@ -1197,6 +1198,7 @@
     labelSel.value = s.labels;
     $$('[data-bg]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.bg === s.bg)));
     $('#btn-spin').setAttribute('aria-pressed', String(s.spin));
+    if ($('#btn-ortho')) $('#btn-ortho').setAttribute('aria-pressed', String(!!s.ortho));
     if (M3D.Workbench) M3D.Workbench.sync();
     $('#view-fx').value = s.fx;
     $('#opt-ortho').checked = s.ortho;
@@ -1209,6 +1211,7 @@
     viewer.set(patch);
     syncControls();
     renderLegend();
+    if (M3D.SceneTree && ['showH', 'showWater', 'ligands'].some((k) => k in patch)) M3D.SceneTree.refresh();
   }
 
   $('#rep-grid').addEventListener('click', (e) => {
@@ -1444,10 +1447,8 @@
     });
   }
 
-  // Görünüm düğmeleri grubu dar sahnede 3B araç çubuğuna ya da 3B + 2B görünümünde formül çubuğuna
-  // yatayda binerse o öğeler bir sıra aşağı iner: düğme grubu hiçbir düğmeyi örtmez (dil ve genişlikten bağımsız)
+  // Görünüm düğmeleri grubu 3B + 2B görünümünde formül çubuğuna yatayda binerse o çubuk bir sıra aşağı iner: düğme grubu hiçbir düğmeyi örtmez (dil ve genişlikten bağımsız)
   const viewSwitchEl = $('.view-switch');
-  const viewerToolbarEl = $('.toolbar');
   const formulaPaneEl = $('.formula-pane');
   function fitViewSwitch() {
     if (!viewSwitchEl || !els.stage) return;
@@ -1457,10 +1458,6 @@
     els.stage.style.setProperty('--vs-pad', `${Math.ceil(vs.right - els.stage.getBoundingClientRect().left + 4)}px`);
     const beside = (r) => r.width > 0 && r.left < vs.right + 8 && vs.left < r.right + 8 && r.top < vs.bottom + 8;
     const view = els.stage.dataset.view;
-    // Araç çubuğu aşağı inmiş olsa da yatay konumu aynıdır: denetim onu üst sırada varsayar (gidip gelme olmaz)
-    const tb = viewerToolbarEl ? viewerToolbarEl.getBoundingClientRect() : null;
-    const tbTop = tb && { left: tb.left, right: tb.right, width: tb.width, top: vs.top };
-    els.stage.classList.toggle('vs-tools-low', !!tbTop && (view === '3d' || view === 'split') && beside(tbTop));
     const fp = formulaPaneEl ? formulaPaneEl.getBoundingClientRect() : null;
     els.stage.classList.toggle('vs-pane-low', !!fp && view === 'split' && beside(fp));
   }
@@ -2404,6 +2401,7 @@
   function renderScene() {
     const card = $('#scene-card');
     const ovs = viewer.overlays;
+    if (M3D.SceneTree) M3D.SceneTree.refresh();
     card.hidden = !current || !ovs.length;
     if (card.hidden) {
       $('#scene-list').innerHTML = '';
@@ -2802,6 +2800,7 @@
     markActiveLibraryItem();
     renderScene();
     if (M3D.BuilderUI) M3D.BuilderUI.update(null);
+    if (M3D.SceneTree) M3D.SceneTree.update(null);
     if (M3D.Workbench) M3D.Workbench.update(null);
     renderStart();
   }
@@ -2812,7 +2811,7 @@
     if (!box) return;
     const list = readRecent();
     box.hidden = !list.length;
-    box.innerHTML = list.map((r) => `<button type="button" class="chip" data-recent="${esc(r.query)}">${esc(r.label)}</button>`).join('');
+    box.innerHTML = list.map((r) => `<button type="button" class="chip" data-recent="${esc(r.query)}" title="${esc(r.label)}">${esc(r.label)}</button>`).join('');
   }
 
   /* ---------- Molekül sekmeleri (js/docs.js) ----------
@@ -6132,7 +6131,7 @@
     const list = readRecent();
     els.recent.hidden = !list.length;
     els.recent.innerHTML = `<div class="block-label">Son açılanlar</div><div class="chips">${list
-      .map((r) => `<button type="button" class="chip" data-recent="${esc(r.query)}">${esc(r.label)}</button>`)
+      .map((r) => `<button type="button" class="chip" data-recent="${esc(r.query)}" title="${esc(r.label)}">${esc(r.label)}</button>`)
       .join('')}</div>`;
   }
   els.recent.addEventListener('click', (e) => {
@@ -6233,8 +6232,36 @@
     pendingLogo = null;
     showLogo(settings.compLogo || '');
     if (M3D.EnginesUI) M3D.EnginesUI.fill(settings);
+    settingsTab('gorunum');
     if (!settingsDialog.open) settingsDialog.showModal();
   }
+
+  // Ayarlar penceresi soldaki bölüm listesiyle gezilir
+  function settingsTab(page) {
+    const engOff = $('#eng-settings')?.hidden;
+    for (const b of settingsDialog.querySelectorAll('.st-nav-item')) {
+      if (b.dataset.page === 'motor') b.hidden = !!engOff;
+      const on = b.dataset.page === page;
+      b.setAttribute('aria-selected', String(on));
+      b.tabIndex = on ? 0 : -1;
+    }
+    for (const sec of settingsDialog.querySelectorAll('.st-page')) sec.hidden = sec.dataset.page !== page;
+  }
+  settingsDialog.addEventListener('click', (e) => {
+    const b = e.target.closest('.st-nav-item');
+    if (b) settingsTab(b.dataset.page);
+  });
+  settingsDialog.addEventListener('keydown', (e) => {
+    if (!e.target.classList?.contains('st-nav-item')) return;
+    const step = e.key === 'ArrowDown' || e.key === 'ArrowRight' ? 1 : e.key === 'ArrowUp' || e.key === 'ArrowLeft' ? -1 : 0;
+    if (!step) return;
+    e.preventDefault();
+    const tabs = [...settingsDialog.querySelectorAll('.st-nav-item')].filter((b) => !b.hidden);
+    const i = tabs.indexOf(e.target);
+    const next = tabs[(i + step + tabs.length) % tabs.length];
+    settingsTab(next.dataset.page);
+    next.focus();
+  });
   function showLogo(url) {
     const img = $('#comp-logo-preview');
     img.src = url || '';
@@ -6575,9 +6602,19 @@
       savePNG: (c, name) => saveOutput({ name: `${safeName()}-${name}.png`, dataUrl: c.toDataURL('image/png'), filterName: 'PNG görüntüsü', ext: 'png' }),
     });
   }
+  if (M3D.ViewCube) M3D.ViewCube.init({ viewer, update });
+  if (M3D.SceneTree) {
+    M3D.SceneTree.init({
+      viewer, update, title: () => (current ? entryLabel(current.entry) : ''),
+      overlay: {
+        show(id, on) { viewer.setOverlayVisible(id, on); markDirty(); renderScene(); },
+        remove(id) { viewer.removeOverlay(id); sceneResults.delete(id); markDirty(); renderScene(); },
+      },
+    });
+  }
   if (M3D.Workbench) {
     M3D.Workbench.init({
-      menu: viewMenus.menu, spinning: () => viewer.state.spin,
+      menu: viewMenus.menu, spinning: () => viewer.state.spin, state: () => viewer.state, update,
       run: runAction, toast, setView, fresh: openFresh,
       view: () => els.stage.dataset.view,
       atoms: () => viewer.atoms || [],

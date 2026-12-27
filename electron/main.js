@@ -1276,7 +1276,7 @@ if (process.argv.includes('--mol-denetle')) {
     loadSettings();
     rescueDataFromInstallDir();
     log.info(`MolView ${app.getVersion()} başladı · Electron ${process.versions.electron} · ${process.platform} ${os.release()}`);
-    nativeTheme.themeSource = 'light'; // menüler ve diyaloglar da açık temada
+    nativeTheme.themeSource = 'light';
     protocol.handle(SCHEME, async (req) => {
       const { pathname } = new URL(req.url);
       const rel = decodeURIComponent(pathname).replace(/^\/+/, '') || 'index.html';

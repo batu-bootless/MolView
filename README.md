@@ -36,6 +36,7 @@ Uygulama imzasız olduğu için Windows SmartScreen uyarı gösterebilir: "Ek bi
 - **2B formül:** açık formül, tam açık formül, çizgi-bağ ve ders kitabı tarzı karşılaştırma tablosu; PNG/SVG.
 - **Ölçüm:** mesafe, açı, torsiyon. **Notlar** kartı.
 - **Proje ve dışa aktarma:** `.molview` proje dosyası (yapılar, sahne, kamera, ölçümler, notlar); PNG 1×/2×/4× ve şeffaf arka plan, **STL** (3B yazıcı), **GLB** (renkli 3B model), **PDF rapor**.
+- **Arayüz:** sekmeli ve adları yazan araç şeridi (protein ve kristal için bağlam sekmesi), göz düğmeli **yapı ağacı**, **yön küpü**, sahne altında gezinme çubuğu, durum çubuğunda gösterim anahtarları, **komut arama (Ctrl+K)**, bölümlü ayarlar, sürüklenerek boyutlanan paneller.
 - **Uygulama:** ayarlar, Türkçe / İngilizce arayüz, hata günlüğü ve "Hata bildir", lisanslar ekranı, otomatik güncelleme, dosya ilişkilendirme (`.molview`, `.pdb`, `.sdf`, `.mol`, `.mol2`, `.xyz`, `.cif`).
 
 ## Geliştirme

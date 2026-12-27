@@ -291,6 +291,21 @@
       }).observe(body, { attributes: true, attributeFilter: ['class'] });
     }
 
+    // Yapı ağacı: kütüphanenin altındaki kutunun üst kenarı
+    const tree = $('#tree-box');
+    if (tree) {
+      const ST = () => M3D.SceneTree;
+      ctl.tree = box({
+        key: 'tree', cls: 'rz-in rz-tree', axis: 'y', dir: -1, label: 'Yapı ağacının üst kenarı', controls: 'tree-box',
+        mount: (h) => tree.appendChild(h), canShow: false,
+        min: 110, max: () => Math.max(110, app.clientHeight - 420), hideBelow: 60,
+        measure: () => tree.getBoundingClientRect().height,
+        apply: (px) => setVar(html, '--tree-h', px),
+        isHidden: () => tree.hidden,
+        hide: (h) => { if (ST() && ST().isOpen() === h) ST().toggle(); },
+      });
+    }
+
     // 3B + 2B: iki bölme arasındaki kenar. Sonuna kadar sürüklenince bir bölme gizlenir (yalnız 3B ya da yalnız 2B).
     ctl.split = (() => {
       const el = handle('rz-split', 'x', '3B ve 2B bölmeleri arasındaki kenar');
