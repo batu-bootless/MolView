@@ -5795,6 +5795,17 @@
       toSheet: (g) => saveSheetOf({ origin: `tablo|${g.title}`, name: g.title, head: g.head, rows: g.rows }),
     });
   });
+  $('#table-doe').addEventListener('click', () => {
+    if (!M3D.DoECard) return;
+    M3D.DoECard.open({
+      doc: document,
+      data: () => tableCtl.matrix(),
+      sheet: (g) => saveSheetOf(g),
+      save: (data, name, kind) => saveData(data, name, kind),
+      toast,
+      title: () => tableCtl.sheet.name,
+    });
+  });
   $('#table-sar').addEventListener('click', () => {
     if (!tableCtl.hasRows() || !M3D.SARCard) return;
     if (!M3D.ChemEngine || !M3D.ChemEngine.available()) { toast('SAR çözümlemesi masaüstü uygulamasında çalışır.', 'error'); return; }

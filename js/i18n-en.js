@@ -8,6 +8,30 @@
   const M3D = (root.M3D = root.M3D || {});
 
   const exact = {
+    // Deney tasarımı
+    'döndürülebilir': 'rotatable', 'yüz ortası': 'face centred', Yanıt: 'Response', 'etken': 'factor', 'düzey': 'level', 'nokta': 'points',
+    'Deney tasarımı': 'Design of experiments', 'Deney tasarımı…': 'Design of experiments…', Tasarım: 'Design', 'Bayesçi öneri': 'Bayesian suggestion',
+    Etkenler: 'Factors', 'Etken ekle': 'Add factor', 'Etken adı': 'Factor name', Kategorik: 'Categorical', Düzeyler: 'Levels', 'düzeyler, virgülle': 'levels, comma separated',
+    'Tam çarpanlı': 'Full factorial', 'Kesirli çarpanlı': 'Fractional factorial', 'Plackett–Burman tarama': 'Plackett–Burman screening',
+    'Merkezi birleşik': 'Central composite', 'Box–Behnken': 'Box–Behnken', 'Latin hiperküp': 'Latin hypercube',
+    Düzey: 'Levels', 'Deney sayısı': 'Runs', 'Merkez noktası': 'Centre points', Yineleme: 'Replicates', 'Sırayı karıştır': 'Randomise the order',
+    'Yanıt sütunu adı': 'Response column name', 'Yanıt sütunu': 'Response column', 'Etken sütunları': 'Factor columns',
+    'Tabloya yaz': 'Write to the table', 'Önce tasarımı kurun.': 'Build the design first.', 'Önce çözümleyin.': 'Analyse first.', 'Önce öneri alın.': 'Get a suggestion first.',
+    'Etkiler (Pareto)': 'Effects (Pareto)', 'Varyans çözümlemesi': 'Analysis of variance', 'Kareler toplamı': 'Sum of squares', Artık: 'Residual', 'düzeltilmiş': 'adjusted',
+    Etkileşimler: 'Interactions', 'Kare terimleri': 'Quadratic terms', Amaç: 'Goal', 'En büyüğü ara': 'Maximize', 'En küçüğü ara': 'Minimize',
+    'Kestirilen en yüksek yanıt': 'Predicted highest response', 'Kestirilen en düşük yanıt': 'Predicted lowest response',
+    'Yanıt yüzeyi': 'Response surface', 'Ölçülen ve kestirilen': 'Measured and predicted', 'ölçülen': 'measured', 'kestirilen': 'predicted', birebir: 'one to one', deneyler: 'experiments',
+    'Öneri sayısı': 'Number of suggestions', Öner: 'Suggest', 'Beklenen iyileşme': 'Expected improvement', 'Üst güven sınırı': 'Upper confidence bound',
+    'beklenen iyileşme': 'expected improvement', 'üst güven sınırı': 'upper confidence bound', 'deney önerisi': 'experiment suggestions', 'sonuçtan': 'results give',
+    'Deney önerileri': 'Experiment suggestions', kestirim: 'prediction', 'satır gösteriliyor': 'rows shown', 'İlk': 'First', alt: 'lower', üst: 'upper', sd: 'df',
+    'Kategorik etkende en az iki düzey gerekir': 'A categorical factor needs at least two levels',
+    'Terim sayısı deney sayısını aşıyor': 'There are more terms than experiments',
+    'Terim sayısı deney sayısına eşit: hata kestirilemiyor, p değeri verilemez.': 'There are as many terms as experiments: the error cannot be estimated, so no p value is given.',
+    'En az üç satır, bir yanıt sütunu ve bir etken sütunu seçin.': 'Select at least three rows, one response column and one factor column.',
+    'Tablo ekranında satır yok: önce tasarımı tabloya yazın ve sonuçları doldurun.': 'The table screen has no rows: write the design to the table first and fill in the results.',
+    'Kestirim yalnız denenen aralık içinde geçerlidir; uç noktada çıkan en iyi, aralığın dışına işaret edebilir.': 'The prediction holds only inside the tested range; an optimum at the edge may point outside it.',
+    'Öneriler Gauss süreci kestirimine dayanır: hem iyi görünen hem de az denenmiş bölgeler seçilir.': 'The suggestions come from a Gaussian process: both promising and little-explored regions are chosen.',
+    'Deney tasarımı kur (tam ve kesirli çarpanlı, tarama, yanıt yüzeyi, Latin hiperküp), sonuçların etki ve varyans çözümlemesini yap, sıradaki deneyleri öner': 'Build a design of experiments (full and fractional factorial, screening, response surface, Latin hypercube), analyse effects and variance, and suggest the next experiments',
     // Kinetik
     'Kinetik çözümleme': 'Kinetics', 'Kinetik…': 'Kinetics…', 'Hız sabiti': 'Rate constant', 'Kinetik model': 'Kinetic model',
     'Mikrokanonik (RRKM)': 'Microcanonical (RRKM)', Tünelleme: 'Tunnelling', 'Tünelleme κ': 'Tunnelling κ', tünellemesiz: 'without tunnelling',

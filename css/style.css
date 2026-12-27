@@ -3021,3 +3021,33 @@ canvas.md-map { max-width: 100%; border: 1px solid var(--line); border-radius: v
 
 /* Genişletilmiş kütüphane: diskten okunan satırlar gelene dek bekleme satırı */
 .lib-wait { padding: 6px 10px 6px 22px; font-size: 12.5px; }
+
+/* Deney tasarımı penceresi */
+.doe-dlg { width: min(980px, calc(100vw - 32px)); }
+.doe-factors { display: flex; flex-direction: column; gap: 6px; }
+.doe-frow { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.doe-frow input[type="text"] { width: 130px; height: 28px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--ink-0); font-size: 12px; padding: 0 6px; }
+.doe-frow select { height: 28px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--ink-0); font-size: 12px; }
+.doe-frow .doe-levels { width: 220px; }
+.doe-range { display: flex; gap: 4px; }
+.doe-range .calc-num { width: 80px; height: 28px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--ink-0); }
+.doe-tablewrap { max-height: 220px; overflow: auto; border: 1px solid var(--line); border-radius: var(--radius-sm); }
+.doe-tablewrap table { width: 100%; table-layout: fixed; }
+.doe-tablewrap th, .doe-tablewrap td { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.doe-tablewrap th:first-child, .doe-tablewrap td:first-child { width: 48px; }
+/* Sayı sütunlarında başlık da sağa yaslanır, değerlerin üstüne gelir */
+.doe-dlg .calc-table thead th + th { text-align: right; }
+.doe-tablewrap thead th { position: sticky; top: 0; background: var(--ink-0); z-index: 1; }
+.doe-cols { display: flex; gap: 14px; align-items: flex-start; flex-wrap: wrap; }
+.doe-cols > label { display: flex; flex-direction: column; gap: 2px; font-size: 11.5px; color: var(--muted); }
+.doe-cols select { height: 28px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--ink-0); font-size: 12px; }
+.doe-colset { border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 4px 8px 6px; margin: 0; display: flex; flex-wrap: wrap; gap: 4px 12px; }
+.doe-colset legend { font-size: 11.5px; color: var(--muted); padding: 0 4px; }
+.doe-chk { display: flex; align-items: center; gap: 4px; font-size: 12px; }
+.doe-pareto { display: flex; flex-direction: column; gap: 3px; }
+.doe-bar { display: grid; grid-template-columns: minmax(70px, 140px) 1fr 70px 90px; gap: 8px; align-items: center; font-size: 12px; }
+.doe-bar-l { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.doe-bar-t { background: color-mix(in srgb, var(--line) 50%, transparent); border-radius: 3px; height: 12px; overflow: hidden; }
+.doe-bar-t i { display: block; height: 100%; background: color-mix(in srgb, var(--accent) 35%, var(--line)); }
+.doe-bar-t i.on { background: var(--accent); }
+.doe-bar-v, .doe-bar-p { text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); }
