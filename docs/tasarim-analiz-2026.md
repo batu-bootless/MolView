@@ -1,16 +1,23 @@
-# Arayüz tasarımı: rakip incelemesi ve kararlar
+# Arayüz tasarımı: inceleme ve kararlar
 
 27 Aralık 2026 · 0.53.0 için hazırlandı
 
-Bu belge, ana pencerenin 0.53.0 düzeninin **hangi programdan hangi kalıbın alındığını** kaydeder.
-Kural: her karar incelenen programlarda görülen bir kalıba dayanır; hangisinde görüldüğü §2'deki
-tabloda yazar. Kalıplar (düzen, davranış) alınır; simge, metin, renk ve kod kopyalanmaz.
+Bu belge, ana pencerenin 0.53.0 düzeninin **nereden alındığını ve nerede ayrıldığını** kaydeder.
+Kural: her karar incelenen programlarda görülen bir kalıba dayanır. Kalıplar (yerleşim, davranış)
+alınır; simge, metin, renk ve kod kopyalanmaz. Program adları yalnız bu belgede geçer; arayüze ve
+sürüm notuna yazılmaz.
 
 ---
 
 ## 1. İncelenen programlar
 
-Aksi yazılmadıkça her biri için kendi belgesi okundu ve ana penceresinin ekran görüntüsüne bakıldı.
+**Asıl örnek: SAMSON (OneAngstrom).** Ana pencerenin sekiz bölümü, animatörü ve işleme efektleri bu
+programın düzenini izler. Kendi belgesinden okunan sayfalar
+([documentation.samson-connect.net](https://documentation.samson-connect.net/users/latest/first-look/)):
+arayüz, seçim, denetçi, geçmiş, kamera, tercihler, işleme efektleri, sunum ve 34 animasyon efektinin
+ayrı ayrı sayfaları. Program çalıştırılmadı; kodu ya da görselleri kullanılmadı.
+
+İlk düzen turunda bakılan öbür programlar (şerit, yön küpü, durum çubuğu kalıpları için). Aksi yazılmadıkça her biri için kendi belgesi okundu ve ana penceresinin ekran görüntüsüne bakıldı.
 
 | Program | Alan | Ana pencerede öne çıkan | Kaynak |
 |---|---|---|---|
@@ -28,78 +35,83 @@ sekmesi, bütün komutlar adlı, daralınca önce küçülme sonra taşma, sık 
 
 ---
 
-## 2. Kalıp karşılaştırması ve karar
+## 2. Sekiz bölüm: karşılıkları
 
-✓ incelenen belgede ya da ekran görüntüsünde görüldü · – görülmedi (programda olmadığı anlamına gelmez)
+| # | Örnekteki bölüm | MolView'deki karşılığı | Kod |
+|---|---|---|---|
+| 1 | Menü ve araç şeridi, komut arama | Dokuz sekme: Ana sayfa, Düzenle, Görselleştirme, Animasyon, Biyoloji, Hesaplama, Uygulamalar, Arayüz, Yardım (kristalde ayrıca Kristal); Ctrl+K | `js/workbench.js` |
+| 2 | Sahne: seçim süzgeci, yan araç şeritleri, yön küpü, alt çubuk, ölçek, ipucu kartı, işleme efektleri | Hepsi | `js/selection.js`, `js/stage-tools.js`, `js/view-cube.js`, `js/render-fx.js`, `js/move-tool.js`, `js/mini-md.js` |
+| 3 | Belge ağacı | Belge paneli (yanında Kütüphane ve Ara sekmeleri) | `js/scene-tree.js` |
+| 4 | Geçmiş | Geçmiş paneli; Ctrl+Z/Y aynı liste | `js/history.js` |
+| 5 | Denetçi | Denetçi (yanında Bilgi sekmesi: eski bilgi kartlarının tümü) | `js/inspector.js` |
+| 6 | Durum çubuğu | Son işlem, araç açıklaması, sayımlar, gösterim anahtarları | `js/workbench.js` |
+| 7 | Varlıklar | Varlıklar paneli | `js/assets.js` |
+| 8 | Animatör | Zaman çizgisi ve 34 efekt | `js/animator.js`, `js/anim-stage.js`, `js/animator-ui.js` |
 
-| Kalıp | Fusion | SAMSON | ChimeraX | Maestro | Mnova | 0.52.0 | Karar (0.53.0) |
-|---|---|---|---|---|---|---|---|
-| Sekmeli araç şeridi | ✓ | ✓ | ✓ | – | ✓ | tek satır, 40'tan çok adsız simge | **Alındı**: 5 ana sekme |
-| Simgenin altında ad ya da grubun altında grup adı | ✓ | ✓ | ✓ | ✓ | ✓ | yok | **Alındı**: ikisi de |
-| Bağlam sekmesi (şerit kılavuzunda da var) | ✓ | – | – | – | – | yok | **Alındı**: Protein, Kristal |
-| Hızlı erişim (kılavuzda da var) | ✓ | – | – | – | ✓ | şeridin içinde | **Alındı**: sekmelerin solunda |
-| Komut arama kutusu | – | ✓ | – | ✓ | – | yok | **Alındı**: sekmelerin sağında, Ctrl+K |
-| Şeridi küçültme | – | – | – | – | ✓ | yok | **Alındı**: ok düğmesi, çift tıklama, Ctrl+F1 |
-| Yapı ağacı, görünürlük düğmesi | ✓ | ✓ | ✓ | ✓ | – | yok | **Alındı**: kütüphanenin altında |
-| Yön küpü | ✓ | ✓ | – | – | – | yok | **Alındı**: sahnenin sağ üstünde |
-| Sahne altında gezinme çubuğu | ✓ | ✓ | – | – | – | sağ üstte, 5 düğme | **Alındı**: alt ortada, yaklaş/uzaklaş ve izdüşüm eklendi |
-| Alt çubukta gösterim anahtarları | – | – | – | ✓ | – | yalnız yazı | **Alındı**: H, etiket, yüzey, eksen, derinlik, ortografik |
-| Özellik listesi (Materials Studio'da da var) | – | ✓ | – | – | – | iki sütunlu kutucuklar | **Alındı** |
-| Kenara yapışık düz paneller | ✓ | ✓ | ✓ | ✓ | ✓ | yuvarlak, gölgeli kartlar | **Alındı** |
-| Yardımcı, sahneyi örtmeyen sabit yerde | ✓ | – | – | – | – | sahnenin üstünde yüzen düğme | **Alındı**: üst çubukta |
-| Bölümlü ayarlar | – | – | – | – | ✓ | tek uzun liste | **Alındı** |
-| Sağ tık halka menüsü | ✓ | – | – | – | – | düz sağ tık menüsü | Alınmadı: düz menü yeterli |
-| Zaman çizelgesi | ✓ | – | – | – | – | – | Alınmadı: geri al/yinele karşılıyor |
-
----
-
-## 3. Uygulanan düzen
+Yerleşim ızgarası `js/dock-layout.js` ve `css/dock.css` içindedir:
 
 ```
-belge sekmeleri
-logo · molekül arama · çalışma alanı · Mol · ayarlar
-hızlı erişim | Ana sayfa  Görünüm  Çözümleme  Hesaplama  Veri ve çıktı  (Protein) (Kristal) | komut ara | ^
-[ büyük simge + ad ] … gruplar, altında grup adı
-┌ kütüphane ───┬ 3B · 2B · 3B+2B · Çiz · Tablo … ─┬ özellik listesi ┐
-│              │ gösterge              yön küpü   │ ve açılır       │
-├ yapı ağacı ──┤                                  │ kartlar         │
-│ göz · ad · n │        gezinme çubuğu            │                 │
-└──────────────┴──────────────────────────────────┴─────────────────┘
-ad · atom · elektron · nokta grubu                 H Etiket Yüzey Eksen Derinlik Ortografik
+molekül sekmeleri ..................... molekül arama · Göster · Ekle · Çalışma Alanı · Mol · Ayarlar
+Ana sayfa Düzenle Görselleştirme … Yardım | Geri bildirim | Komut ara | ^
+[ büyük simge + ad, küçük üç sıralı düğmeler, altta grup adı ]
+┌ Belge · Kütüphane · Ara ┬ 3B · 2B · 3B+2B · Çiz · Tablo … ───┬ Denetçi · Bilgi ┐
+│ ara, bak                │ seçim süzgeci      hızlı erişim    │                 │
+│ ağaç                    │ sol şerit            sağ şerit     ├ Geçmiş ─────────┤
+│ geçerli seçim           │ yön küpü  gezinme çubuğu  ölçek    │                 │
+├ Animatör ───────────────┴──────────────┬ efektler ───────────┼ Varlıklar ──────┤
+└ durum çubuğu ──────────────────────────┴─────────────────────┴─────────────────┘
 ```
 
-- **Şerit** (`js/workbench.js`): her komut tek sekmede. Dar pencerede gruplar sağdan başlayarak iki
-  sıra küçük simgeye iner; o da sığmazsa düğmeler "»" menüsüne geçer. Menüden ya da komut
-  aramasından açılan bir seçici, düğmesinin sekmesini de öne getirir.
-- **Yapı ağacı** (`js/scene-tree.js`): küçük molekülde bileşenler, halkalar, fonksiyonel gruplar,
-  elementler → atomlar; proteinde zincirler → kalıntılar, ligandlar, iyonlar, su; ayrıca sahneye
-  eklenen yapılar. Göz gizler/gösterir, ad vurgular. Hidrojen, su ve ligand gözleri görünüm
-  ayarıyla aynı değeri kullanır.
-- **Yön küpü** (`js/view-cube.js`): yüz = düz bakış, köşe = eğik bakış, sürükleme = döndürme, ev =
-  önden bakıp sığdırma. Ekran görüntüsüne ve rapora girmez.
-- **Görünüş** (`css/workbench.css`, "Ana pencere, 2026 düzeni"): paneller 4 px ayraçla yan yana,
-  köşe yarıçapı 3–4 px, gölge yalnız açılır kutularda; mavi yalnız etkin durumda. Şerit simgeleri
-  iki renkli: gövde koyu, eylem mavi.
+---
 
-**Tema:** yalnız açık tema.
+## 3. Örnekten bilerek ayrılan yerler
+
+| Konu | Örnek | MolView | Neden |
+|---|---|---|---|
+| Renk | Koyu lacivert | Yalnız açık tema | Kullanıcı kararı |
+| Eski çalışma alanları | Yok | 2B formül, Çiz, Tablo, Kenetlenme, Hesap sahnenin üstünde sekme | Var olan hiçbir araç kaybolmaz |
+| Bilgi kartları | Yok | Denetçi'nin yanında Bilgi sekmesi | Aynı neden |
+| Panel kısayolları | Ctrl+sayı | Alt+1…8 | Ctrl+sayı burada başka işlere bağlı |
+| Benzetim | Seçilebilir kuvvet alanları | Tek, basit görsel benzetim | Nicel iş hesap motorlarındadır; ekranda da böyle yazar |
 
 ---
 
-## 4. Tarama ve sınama
+## 4. İşleme efektleri
 
-- Altı ana ekran (3B, 2B formül, çizim, tablo, kenetlenme, hesap) tek tek ölçüldü: yazı karşıtlığı
-  AA eşiğinin altında öğe 0, kutusundan taşan yazı 0.
-- 1440, 1280, 1120 ve 1000 px genişlikte şerit ölçüldü; hiçbirinde yatay taşma yok.
-- Bu taramada bulunup düzeltilenler: yüzen yardımcı düğmesi hesap ekranındaki "Dönüştür…"
-  düğmesini örtüyordu; uzun protein adı "Son açılanlar"da beş satıra çıkıyordu; kenetlenme sahnesi
-  koyu zeminde kalmıştı; komut aramada bazı açıklamalar kısayol gibi görünüyordu.
-- Testler: `tests/e2e/duzen.spec.js` (şerit, ağaç, küp, gezinme çubuğu, bağlam sekmesi),
-  `tests/unit/scene-tree.test.js` (fonksiyonel gruplar, ağaç verisi, küp dönüşümü).
+Efektler, çizicinin görüntüyü ekrana aktardığı son adıma girer; bu yüzden ekran görüntüsü, video ve
+stereo da kapsanır. Hepsi kapalıyken görüntü, efektler hiç eklenmemiş gibi pikseli pikseline aynıdır.
+
+- **Parlama:** eşiğin üstündeki parlaklık ayrılır, geçiş sayısı kadar küçültülüp bulanıklaştırılır,
+  güç katsayısıyla görüntüye eklenir. Alanlar: Etkin, geçiş sayısı, eşik, güç, Sıfırla.
+- **Alan derinliği, zemin ızgarası, zemin gölgesi, derinlik sisi, ortam gölgesi, ana çizgi, ölçek çubuğu.**
+- Ayarlar → İşleme sayfasında, sık kullanılanlar Görselleştirme sekmesinde.
+- Tarayıcı motoru gerekli çizim özelliğini vermiyorsa efektler kapalı kalır ve nedeni yazılır.
 
 ---
 
-## 5. Sonraki adımlar (bu sürümde yok)
+## 5. Animatör
 
-- Kullanıcının kendi hızlı erişim düğmelerini seçmesi.
-- Panellerin sürüklenerek başka kenara yerleştirilmesi.
-- Ağaçta çoklu seçim ve seçime göre renk/biçim verme.
+- Sunum: başlangıç ve bitiş karesi, kare süresi, bir kez / döngü / ileri-geri.
+- 34 efekt altı kümede: Görünürlük, Montaj, Hareket, Yol, Kamera, Sunum. 31 hız eğrisi.
+- `evaluate(sunum, kare)` saf bir işlevdir: aynı kare her zaman aynı görüntüyü verir; ileri, geri ve
+  atlayarak oynatmada sonuç değişmez.
+- Saydamlık ve katı hareket çizim nesnesinde değişir, geometri yeniden üretilmez. Sunum kapanınca
+  sahne bire bir geri gelir.
+- Sunumlar proje dosyasındaki isteğe bağlı alanlarda saklanır; eski proje dosyaları aynen açılır.
+
+---
+
+## 6. Sınama
+
+- Birim: `animator`, `selection`, `history`, `render-fx`, `mini-md`, `scene-tree`.
+- Uçtan uca: `duzen` (bölümler, örtüşme, paneller), `paneller` (süzgeç, geçmiş, denetçi, varlıklar,
+  taşıma, protein), `isleme` (parlama, ızgara, gölge, derinlik, kapalıyken aynı görüntü), `animator`
+  (efektler, video kaydı, kaydet–aç).
+- 1440, 1280, 1120 ve 1024 px genişlikte örtüşme ve taşma; Türkçe ve İngilizce.
+
+---
+
+## 7. Bu sürümde olmayanlar
+
+- Panellerin sürüklenerek başka kenara yerleştirilmesi ya da ayrı pencereye alınması.
+- Kullanıcının hız eğrisi çizmesi.

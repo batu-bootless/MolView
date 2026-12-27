@@ -299,11 +299,11 @@
     const els = [];
     for (const s of c.sections) {
       let rows = s.rows.filter(Boolean);
-      if (f) rows = rows.filter((r) => `${T(s.title)} ${r.raw ? r.label : T(r.label)}`.toLocaleLowerCase('tr').includes(f));
+      if (f) rows = rows.filter((r) => `${T(s.title)} ${T(r.label)}`.toLocaleLowerCase('tr').includes(f));
       if (!rows.length) continue;
       const open = f ? true : !opts.shut[s.id];
       els.push(M3D.h('section', { class: 'in-sec', 'data-sec': s.id }, M3D.h('button', { type: 'button', class: 'in-head', 'aria-expanded': String(open), onclick: () => { opts.shut[s.id] = open; keep(); draw(); } }, M3D.h('i', { class: `st-tw${open ? ' open' : ''}`, 'aria-hidden': 'true' }), M3D.h('span', { text: T(s.title) })),
-        open ? M3D.h('div', { class: 'in-rows' }, ...rows.map((r) => (r.type === 'button' ? M3D.h('div', { class: 'in-row wide' }, M3D.h('button', { type: 'button', class: 'btn ghost small', id: `in-${r.id}`, text: T(r.label), onclick: r.run })) : M3D.h('div', { class: 'in-row', title: r.hint ? T(r.hint) : null }, M3D.h('label', { for: `in-${r.id}`, text: r.raw ? r.label : T(r.label) }), field(r))))) : null));
+        open ? M3D.h('div', { class: 'in-rows' }, ...rows.map((r) => (r.type === 'button' ? M3D.h('div', { class: 'in-row wide' }, M3D.h('button', { type: 'button', class: 'btn ghost small', id: `in-${r.id}`, text: T(r.label), onclick: r.run })) : M3D.h('div', { class: 'in-row', title: r.hint ? T(r.hint) : null }, M3D.h('label', { for: `in-${r.id}`, text: T(r.label) }), field(r))))) : null));
     }
     body.replaceChildren(...(els.length ? els : [M3D.h('p', { class: 'dk-empty', text: T('Eşleşen öznitelik yok.') })]));
     body.scrollTop = top;
@@ -318,7 +318,7 @@
     const svg = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
     box.append(h('div', { class: 'in-top' },
       h('button', { type: 'button', class: 'dk-btn', id: 'in-fold', title: T('Bölümleri aç ya da kapat'), 'aria-label': T('Bölümleri aç ya da kapat'), html: svg('<path d="M5 6h14M5 12h14M5 18h14"/><path d="m16 9 2.500-3L21 9"/>'), onclick: () => { const c = content(); if (!c) return; const any = c.sections.some((s) => !opts.shut[s.id]); for (const s of c.sections) opts.shut[s.id] = any; keep(); draw(); } }),
-      h('button', { type: 'button', class: 'dk-btn', id: 'in-copy', title: T('Öznitelikleri kopyala'), 'aria-label': T('Öznitelikleri kopyala'), html: svg('<rect x="8" y="8" width="11" height="12" rx="1.500"/><path d="M5 16V5.500A1.500 1.500 0 0 1 6.500 4H15"/>'), onclick: () => { const c = content(); if (c) root.navigator.clipboard.writeText(c.sections.map((s) => `${T(s.title)}\n${s.rows.filter((r) => r && r.type !== 'button').map((r) => `  ${r.raw ? r.label : T(r.label)}\t${r.value ?? ''}`).join('\n')}`).join('\n')).then(() => env.toast(T('Öznitelikler kopyalandı.')), () => env.toast(T('Kopyalanamadı.'), 'error')); } }),
+      h('button', { type: 'button', class: 'dk-btn', id: 'in-copy', title: T('Öznitelikleri kopyala'), 'aria-label': T('Öznitelikleri kopyala'), html: svg('<rect x="8" y="8" width="11" height="12" rx="1.500"/><path d="M5 16V5.500A1.500 1.500 0 0 1 6.500 4H15"/>'), onclick: () => { const c = content(); if (c) root.navigator.clipboard.writeText(c.sections.map((s) => `${T(s.title)}\n${s.rows.filter((r) => r && r.type !== 'button').map((r) => `  ${T(r.label)}\t${r.value ?? ''}`).join('\n')}`).join('\n')).then(() => env.toast(T('Öznitelikler kopyalandı.')), () => env.toast(T('Kopyalanamadı.'), 'error')); } }),
       h('input', { type: 'search', id: 'in-q', class: 'dk-in', placeholder: T('Öznitelik süz…'), 'aria-label': T('Öznitelik süz'), oninput: (e) => { q = e.target.value.trim(); draw(); } })),
       h('div', { class: 'in-title' }), h('div', { class: 'in-body' }));
     o.bu.onChange(refresh);

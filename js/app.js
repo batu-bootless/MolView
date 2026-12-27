@@ -3014,7 +3014,7 @@
     const macro = entry && (entry.kind === 'macro' || m.pdbId);
     return {
       title: name,
-      tip: [name, linked && entry && entryLabel(entry) !== name ? entryLabel(entry) : '', p.docNo || p.path || '', srcLabel(m.source)].filter(Boolean).join('\n'),
+      tip: [name, linked && entry && entryLabel(entry) !== name ? entryLabel(entry) : '', p.docNo || p.path || '', M3D.I18N ? M3D.I18N.t(srcLabel(m.source)) : srcLabel(m.source)].filter(Boolean).join('\n'),
       icon: !entry ? 'blank' : linked ? 'project' : m.crystal || entry.format === 'cif' ? 'crystal' : macro ? 'protein' : 'small',
       key: doc ? doc.key || null : (current && current.key) || null,
       ident: doc ? identOf(doc.entry) : identOfCurrent(),

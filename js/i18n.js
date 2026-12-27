@@ -50,7 +50,8 @@
   }
 
   // Metin alanının içeriği kullanıcınındır; etiketi ve ipucu yine çevrilir
-  const labelled = (el) => el.tagName === 'TEXTAREA' && !(el.parentElement && el.parentElement.closest(SKIP));
+  // (data-i18n-attr: içeriği çevrilmeyen kutunun kendi etiketi çevrilir)
+  const labelled = (el) => (el.tagName === 'TEXTAREA' || el.hasAttribute('data-i18n-attr')) && !(el.parentElement && el.parentElement.closest(SKIP));
 
   function translateNode(node) {
     if (node.nodeType === 3) {

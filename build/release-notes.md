@@ -1,33 +1,48 @@
 ## MolView 0.53.0
 
-**Yeni ana pencere düzeni**
-Profesyonel mühendislik ve moleküler modelleme programlarının ana pencereleri incelendi; ortak ve en verimli kalıplar uygulandı.
-- **Sekmeli araç şeridi:** araçlar beş sekmede toplandı — Ana sayfa, Görünüm, Çözümleme, Hesaplama, Veri ve çıktı. Her aracın altında adı, her grubun altında grup adı yazar. Pencere daraldığında gruplar küçük simgeye iner.
-- **Bağlam sekmeleri:** protein açıkken Protein, kristal açıkken Kristal sekmesi belirir (kurdele, zincir rengi, ligand, su, cep, dizi, Ramachandran; birim hücre, ısıl elipsoit, Miller düzlemi, toz deseni, temas yüzeyi, yüzey dilimi).
-- **Hızlı erişim ve komut arama:** yeni, aç, kaydet, geri al ve yinele sekmelerin solunda; komut arama kutusu sağında. Ctrl+K ile bütün araçlar adıyla bulunur ve çalıştırılır; arama Türkçe harflere duyarsızdır, son kullandıklarınız öne çıkar.
-- **Hesaplama sekmesi:** tek nokta, iyileştirme, frekans, UV-Vis, NMR, geçiş durumu ve konformer araması tek tıkla kurulu açılır.
-- Şerit ok düğmesiyle, sekmeye çift tıklayarak ya da Ctrl+F1 ile küçülür; küçükken sekmeye tıklayınca geçici açılır.
+**Yeni ana pencere**
+Pencere sekiz bölümden oluşur; her panel iğnelenir, gizlenir ve kenarından sürüklenerek boyutlanır. Düzeniniz saklanır.
+- **Araç şeridi:** Ana sayfa, Düzenle, Görselleştirme, Animasyon, Biyoloji, Hesaplama, Uygulamalar, Arayüz ve Yardım sekmeleri; kristal açıkken Kristal sekmesi de gelir. Her aracın altında adı, her grubun altında grup adı yazar. Önceki sürümdeki bütün araçlar yerinde.
+- **Komut arama (Ctrl+K):** bütün araçlar adıyla bulunur ve çalıştırılır.
+- Şerit ok düğmesiyle, sekmeye çift tıklayarak ya da Ctrl+F1 ile küçülür.
 
-**Yapı ağacı**
-- Kütüphanenin altında, açık yapının bileşenleri listelenir: halkalar, fonksiyonel gruplar, elementler ve atomlar; proteinde zincirler, kalıntılar, ligandlar, iyonlar ve su. Sahneye eklenen yapılar da aynı listededir.
-- Göz düğmesi o parçayı gizler ya da gösterir; ada tıklamak parçayı sahnede vurgular. Kutunun üst kenarı sürüklenerek boyutlanır, istenirse kapatılır.
+**Belge paneli**
+- Açık yapının ağacı: halkalar, fonksiyonel gruplar, elementler, atomlar ve bağlar; proteinde zincirler, kalıntılar, omurga ve yan zincirler, ligandlar, su. Gruplar, notlar, ölçümler, konformasyonlar, kameralar (kayıtlı görünümler) ve sunumlar da buradadır.
+- Kutucuk görünürlüğü, ada tıklamak seçimi değiştirir. Ctrl ve Shift ile çoklu seçim, sağ tıkla menü.
+- Arama kutusuna sorgu yazılabilir: “zincir A”, “kalıntı 3-20”, “5 Å ligand”, “zincir A ve değil su”.
 
-**Yön küpü ve gezinme çubuğu**
-- Sahnenin sağ üstündeki küp yapının yönünü gösterir: yüzüne tıklayınca o yönden, köşesine tıklayınca eğik bakılır; sürükleyince yapı döner. Ev düğmesi önden bakışa döner ve sığdırır.
-- Görünüm düğmeleri sahnenin altında, ortada toplandı; yakınlaştır, uzaklaştır ve ortografik/perspektif eklendi.
+**Sahne**
+- **Seçim süzgeci:** atom, bağ, halka, fonksiyonel grup, molekül, kalıntı, omurga, yan zincir, zincir, ligand ya da su seçin. Ctrl ekler, Alt çıkarır; üst düzey, benzer, bağlı ve çevre seçimi vardır. Delete seçili atomları siler.
+- **Parlama (bloom) işlemesi:** görüntünün en parlak yerleri çevresine ışık yayar; geçiş sayısı, eşik ve güç ayarlanır.
+- **Alan derinliği, zemin ızgarası ve zemine düşen yumuşak gölge.** Bu efektler görüntü ve video kayıtlarına da girer. Sahnenin köşesinde canlı ölçek çubuğu vardır.
+- **Taşı** aracında oklar öteler, halkalar döndürür; **Bük** aracı bağın burulma açısını değiştirir. Izgara ve açı yakalaması vardır.
+- **Canlı benzetim:** yapı sahnede hareket eder, atomlar tutulup çekilebilir. Gösterim amaçlıdır; nicel sonuç için hesap araçlarını kullanın.
+- Yön küpü, gezinme çubuğu, kenarlarda düzenlenebilir araç şeritleri ve resimli ipucu kartları.
 
-**Durum çubuğu anahtarları**
-- Hidrojenler, etiketler, yüzey, eksenler, derinlik ve ortografik izdüşüm sağ alttan tek tıkla açılıp kapanır.
+**Animatör**
+- Zaman çizgisi, anahtar kareler ve 34 efekt: belirme, kaybolma, atom atom ortaya çıkma, birleştirme, dağıtma, kenetlenme, taşıma, döndürme, yol oynatma, kamera hareketleri ve daha fazlası.
+- Bir kez, döngü ve ileri-geri oynatma; 31 hız eğrisi; sürükleyerek zamanlama.
+- Sunum video, GIF ya da tek tek kare olarak kaydedilir ve proje dosyasında saklanır.
+
+**Denetçi, Geçmiş ve Varlıklar**
+- **Denetçi:** seçimin kimliği, yapısı, konumu ve özellikleri; element, yük, konum, renk ve gösterim buradan değişir. Molekül bilgi kartları yanındaki Bilgi sekmesindedir.
+- **Geçmiş:** yaptığınız her işlem adıyla listelenir; satıra tıklayınca belge o ana döner. Ctrl+Z ve Ctrl+Y aynı listeyi kullanır.
+- **Varlıklar:** halkalar, fonksiyonel gruplar, amino asitler, nükleozitler, çözücüler ve kütüphane yapıları küçük resimleriyle; çift tıklayın ya da sahneye sürükleyin.
+
+**Durum çubuğu**
+- Son işlem ve üzerine gelinen aracın açıklaması solda; atom, elektron ve nokta grubu bilgisi ile gösterim anahtarları sağda.
 
 **Görünüş**
-- Paneller kenara yapışık, ince ayraçlı ve düz başlıklı; molekül bilgileri ad–değer listesi biçiminde. Simgeler iki renkli ve daha büyük.
-- Ayarlar penceresi beş bölüme ayrıldı: Görünüm ve dil, Açılış ve veri, Çalışma alanı, Hesap motorları, Şirket bilgileri.
+- Paneller kenara yapışık, ince ayraçlı ve düz başlıklı; simgeler iki renkli ve daha büyük.
+- Ayarlar bölümlere ayrıldı; “İşleme” bölümünde bütün sahne efektleri bir arada.
+- Kısayol listesi konulara ayrıldı ve yeni panellerin kısayolları (Alt+1…8) eklendi.
 
 **Düzeltmeler**
-- Yardımcı düğmesi (Mol) üst çubuğa taşındı; artık hesap ekranındaki düğmeleri ve bilgi kutusunu örtmüyor.
+- Yardımcı düğmesi (Mol) üst çubuğa taşındı; hesap ekranındaki düğmeleri ve bilgi kutusunu örtmüyor.
 - Kenetlenme sahnesi öbür 3B sahnelerle aynı zemini kullanıyor.
-- "Son açılanlar"da uzun protein adları tek satırda kalıyor.
-- Yazı karşıtlığı bütün ana ekranlarda erişilebilirlik ölçütünü (AA) karşılıyor; istatistik tablosunun saydam kalan sabit başlığı düzeltildi.
+- “Son açılanlar”da uzun protein adları tek satırda kalıyor.
+- Yazı karşıtlığı bütün ana ekranlarda erişilebilirlik ölçütünü (AA) karşılıyor.
+- İngilizce arayüzde amino asit ve nükleotit adları ile bazı ipuçları Türkçe kalıyordu; çevrildi.
 
 ## MolView 0.52.0
 

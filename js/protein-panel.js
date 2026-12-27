@@ -11,7 +11,7 @@
   const $ = (sel, el = document) => el.querySelector(sel);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const fmt = (x, d = 1) => Number(x).toLocaleString((window.M3D && window.M3D.I18N ? window.M3D.I18N.locale : 'tr-TR'), { minimumFractionDigits: d, maximumFractionDigits: d });
-  const resName = (rn) => (C.AMINO[rn] ? C.AMINO[rn][0] : C.NUCLEIC[rn] || rn);
+  const resName = (rn) => { const n = C.AMINO[rn] ? C.AMINO[rn][0] : C.NUCLEIC[rn] || rn; return M3D.I18N ? M3D.I18N.t(n) : n; };
   const short = (rn) => rn.charAt(0) + rn.slice(1).toLowerCase();
   const resLabel = (r) => `${short(r.resn)}${r.resi}${r.icode || ''} (${r.chain || '–'})`;
 

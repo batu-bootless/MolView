@@ -36,7 +36,9 @@ Uygulama imzasız olduğu için Windows SmartScreen uyarı gösterebilir: "Ek bi
 - **2B formül:** açık formül, tam açık formül, çizgi-bağ ve ders kitabı tarzı karşılaştırma tablosu; PNG/SVG.
 - **Ölçüm:** mesafe, açı, torsiyon. **Notlar** kartı.
 - **Proje ve dışa aktarma:** `.molview` proje dosyası (yapılar, sahne, kamera, ölçümler, notlar); PNG 1×/2×/4× ve şeffaf arka plan, **STL** (3B yazıcı), **GLB** (renkli 3B model), **PDF rapor**.
-- **Arayüz:** sekmeli ve adları yazan araç şeridi (protein ve kristal için bağlam sekmesi), göz düğmeli **yapı ağacı**, **yön küpü**, sahne altında gezinme çubuğu, durum çubuğunda gösterim anahtarları, **komut arama (Ctrl+K)**, bölümlü ayarlar, sürüklenerek boyutlanan paneller.
+- **Arayüz:** sekiz bölümlü ana pencere — adları yazan sekmeli araç şeridi, **Belge** ağacı (sorgulu arama), **Denetçi** ve Bilgi, **Geçmiş**, **Varlıklar**, **Animatör**, durum çubuğu ve sahne. Paneller iğnelenir, gizlenir, sürüklenerek boyutlanır; **komut arama (Ctrl+K)**, yön küpü, gezinme çubuğu, resimli ipuçları.
+- **Sahne:** on iki seçim süzgeci ve seçim sorguları, **Taşı** ve **Bük** araçları, canlı (görsel) benzetim; işleme efektleri: **parlama (bloom)**, alan derinliği, zemin ızgarası, zemin gölgesi, derinlik sisi, ortam gölgesi, ölçek çubuğu.
+- **Animatör:** zaman çizgisi, anahtar kareler, 34 efekt, 31 hız eğrisi; video, GIF ve kare kaydı; sunumlar proje dosyasında saklanır.
 - **Uygulama:** ayarlar, Türkçe / İngilizce arayüz, hata günlüğü ve "Hata bildir", lisanslar ekranı, otomatik güncelleme, dosya ilişkilendirme (`.molview`, `.pdb`, `.sdf`, `.mol`, `.mol2`, `.xyz`, `.cif`).
 
 ## Geliştirme
@@ -111,6 +113,14 @@ index.html       Arayüz iskeleti
 css/             Stiller ve yerel yazı tipleri
 js/app.js        Arayüz mantığı (arama, bilgi kartı, sahne, proje, dışa aktarma, ayarlar)
 js/viewer.js     3Dmol.js üzerinde gösterim, renk, yüzey, etiket, ölçüm, vurgu ve sahne motoru
+js/workbench.js  Araç şeridi, komut arama, durum çubuğu
+js/dock-layout.js, js/resize.js  Panel ızgarası, iğneleme, boyutlama
+js/scene-tree.js, js/inspector.js, js/history.js, js/assets.js  Belge, Denetçi, Geçmiş, Varlıklar panelleri
+js/selection.js, js/move-tool.js, js/stage-tools.js, js/view-cube.js  Seçim, Taşı/Bük, sahne şeritleri, yön küpü
+js/render-fx.js  Parlama, alan derinliği, ızgara, gölge, ölçek çubuğu
+js/animator.js, js/anim-stage.js, js/animator-ui.js  Sunum modeli, sahneye uygulama, zaman çizgisi
+js/mini-md.js  Canlı (görsel) benzetim
+js/doc-extra.js  Belgeye bağlı gruplar, notlar, renkler, konformasyonlar, sunumlar
 js/sources.js    PubChem / RCSB / CACTUS / çevrimdışı paket / yerel kimya motoru kaynakları
 js/chem-*.js     Kimya motoru: RDKit.js + OpenChemLib (Web Worker'da)
 js/protein*.js   Protein analizi (hesap + panel)

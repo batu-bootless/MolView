@@ -137,7 +137,7 @@
   const AND = new Set(['ve', 'and', '&']);
   const NOT = new Set(['degil', 'not', '!']);
   function lex(text) {
-    const s = String(text).replace(/ya da/gi, 'veya').replace(/yan zincir/gi, 'yanzincir').replace(/side chain/gi, 'yanzincir').replace(/([(),|&!])/g, ' $1 ').replace(/(\d)\s*(Å|å|angstrom)/gi, '$1 Å');
+    const s = String(text).replace(/(\d),(\d+\s*(?:å|angstrom|a\b))/gi, '$1.$2').replace(/ya da/gi, 'veya').replace(/yan zincir/gi, 'yanzincir').replace(/side chain/gi, 'yanzincir').replace(/([(),|&!])/g, ' $1 ').replace(/(\d)\s*(Å|å|angstrom)/gi, '$1 Å');
     return s.split(/\s+/).filter(Boolean);
   }
   /** "zincir A ve kalıntı 3-20", "5 Å ligand", "element N", "PHE", "CA", "omurga değil" … → dizinler ya da null */
