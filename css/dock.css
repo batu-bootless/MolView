@@ -30,7 +30,7 @@
 }
 
 /* ---------- Üst satır: marka, molekül sekmeleri, arama ---------- */
-.topbar { align-items: center; gap: 8px; min-height: 37px; padding: 0 8px 0 10px; border-bottom: 1px solid var(--chrome-line); background: var(--app-bg); }
+.topbar { align-items: center; gap: 8px; min-height: 37px; padding: 0 8px 0 10px; border-bottom: 1px solid var(--chrome-line); background: var(--app-bg); --muted: #3d4a5f; }
 .topbar .brand { flex: none; }
 .brand-tile { width: 24px; height: 24px; }
 .brand-name { font-size: 14.5px; }
