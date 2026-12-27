@@ -267,6 +267,16 @@
           root.addEventListener('keydown', key, true);
         });
       },
+      /** Sahnenin baktığı nokta (yapı uzayı). */
+      center() { const w = viewer.v.getView(); return { x: -w[0], y: -w[1], z: -w[2] }; },
+      /** Ekran noktasının, bakılan noktadan geçen ekrana paralel düzlemdeki yeri. */
+      pointAt(x, y) {
+        const w = viewer.v.getView();
+        const r = viewer.el.getBoundingClientRect();
+        const k = 1 / Math.max(0.01, viewer.pxPerA());
+        const d = rotate([-w[4], -w[5], -w[6], w[7]], [(x - root.scrollX - r.left - r.width / 2) * k, -(y - root.scrollY - r.top - r.height / 2) * k, 0]);
+        return { x: d[0] - w[0], y: d[1] - w[1], z: d[2] - w[2] };
+      },
       /** Ekran noktasına en yakın görünür atomun dizini (px içinde) ya da −1. */
       nearest(x, y, px = 18) {
         let best = -1;

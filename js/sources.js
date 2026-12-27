@@ -753,7 +753,7 @@
 
   M3D.Sources = {
     load2D, ensure3D, localStructure, ChemText, setOnline, isOnline: () => ONLINE,
-    readPack: (name) => loadShard(name, { cache: false }), xlLookup, xlSmiles, libraryLabel,
+    readPack: (name) => loadShard(name, { cache: false }), xlLookup, xlSmiles, libraryLabel, pack: fromPack,
     resolve, autocomplete, loadFile, fromText, loadCID, loadName, loadSmiles, loadPDB, loadLigand,
     lookupDict, normalizeKey, looksLikeSmiles, LookupError, isAbort, CHEMBL_OFFSET,
   };

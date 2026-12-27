@@ -64,6 +64,7 @@
   let toastTimer = 0;
   function toast(msg, kind = 'info') {
     els.toast.textContent = msg;
+    if (M3D.Workbench) M3D.Workbench.message(els.toast.textContent);
     els.toast.dataset.kind = kind;
     els.toast.hidden = false;
     clearTimeout(toastTimer);
@@ -6823,6 +6824,13 @@
       view: (r) => viewMenus.goView(r),
       conf: (c) => M3D.BuilderUI.moveTo(c.xyz.slice(), `${T('Konformasyon')}: ${c.name}`),
       overlayShow: (id, on) => { viewer.setOverlayVisible(id, on); markDirty(); renderScene(); },
+    });
+  }
+  if (M3D.Assets) {
+    M3D.Assets.init({
+      viewer, bu: M3D.BuilderUI, toast, current: () => current, libName,
+      load: (q, label) => loadQuery(q, 'auto', label),
+      overlay: (entry, label) => { const ov = viewer.addOverlay(entry, { zoom: false }); ov.label = label; markDirty(); renderScene(); if (M3D.History) M3D.History.push(`${T('Ekle')}: ${label}`, 'add'); viewer.keepInView(); },
     });
   }
   if (M3D.Workbench) {

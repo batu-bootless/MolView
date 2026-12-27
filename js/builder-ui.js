@@ -543,6 +543,7 @@
     $('#build-frag').value = f.id;
     syncFragDel();
     setStatus(`${T('Parça kaydedildi')}: ${name}`);
+    if (M3D.Assets) M3D.Assets.refresh();
   }
 
   function fragDelOp() {
@@ -952,7 +953,8 @@
     rewind(h) { if (!h) return; while (h.canUndo) h.undo(); hist = h; macro = typeof h.current === 'string'; sel = []; updateUI(); },
     setState(s) { hist = (s && s.hist) || null; if (s && s.hist) macro = !!s.macro; sel = []; updateUI(); },
     symmetry: () => (symInfo ? { html: prettyGroup(symInfo.r.group), text: String(symInfo.r.group) } : null),
-    fragments: allFragments, fragment: findFrag, fragName, PT,
+    fragments: allFragments, fragment: findFrag, fragName, PT, saveFragment: fragSaveOp,
+    removeFragment(id) { saveUserFragments(userFragments().filter((f) => f.id !== id)); fillFragments(); },
     onChange: (fn) => { listeners.add(fn); return () => listeners.delete(fn); },
     currentModel: () => currentModel(), _sel: () => sel.slice(),
   };

@@ -909,6 +909,20 @@
     if (n) j.querySelector('span').textContent = jobs.running ? `${jobs.running} hesap sürüyor${jobs.queued ? `, ${jobs.queued} sırada` : ''}` : `${jobs.queued} hesap sırada`;
   }
 
+  /* ---------- durum çubuğu iletisi: üzerine gelinen komutun açıklaması, yoksa son işlem ---------- */
+  let last = '';
+  let over = null;
+  function message(t) { const e = bar.querySelector('#sb-msg'); if (e && e.textContent !== t) { e.textContent = t; e.title = t; } }
+  function messages() {
+    last = T('Hazır');
+    message(last);
+    const of = (e) => { const b = e.target && e.target.closest ? e.target.closest('button[title], select[title], input[title], [role="option"][title], .ts-btn') : null; return b && !b.closest('dialog, #sb-msg') ? b : null; };
+    const text = (b) => { const n = b.querySelector('.ts-name'); const t = (b.title || b.getAttribute('aria-label') || '').trim(); return n && t && !t.startsWith(n.textContent) ? `${n.textContent}: ${t}` : t; };
+    doc.addEventListener('pointerover', (e) => { const b = of(e); if (b === over) return; over = b; message(b ? text(b) : last); });
+    doc.documentElement.addEventListener('pointerleave', () => { over = null; message(last); });
+    if (M3D.History) M3D.History.onChange(() => { const r = M3D.History.rows; const c = r[M3D.History.at]; last = c ? T(c.name) : T('Hazır'); if (!over) message(last); });
+  }
+
   /* ---------- bağlam sekmeleri ve durum çubuğu anahtarları ---------- */
   /** Kristal sekmesi yalnız kristal yapı açıkken görünür; protein araçları protein yoksa pasiftir. */
   function syncTabs() {
@@ -999,8 +1013,9 @@
     hint = h('div', { class: 'tool-hint', id: 'tool-hint', role: 'status', hidden: true }, h('span', { 'data-noi18n': true }), h('kbd', { text: 'Esc' }), h('button', { type: 'button', class: 'link-btn', text: 'Bırak', onclick: leave }));
     stage.append(ic, hint);
     build();
-    bar.append(h('div', { class: 'sb-info' }), h('span', { class: 'sb-space' }),
+    bar.append(h('span', { class: 'sb-msg', id: 'sb-msg', role: 'status', 'aria-live': 'off', 'data-noi18n': true }), h('div', { class: 'sb-info' }), h('span', { class: 'sb-space' }),
       h('button', { type: 'button', class: 'sb-jobs', id: 'sb-jobs', title: 'Hesap penceresini aç', hidden: true, onclick: () => ctx.run('view-calc') }, h('i', { class: 'sb-spin', 'aria-hidden': 'true' }), h('span')), buildToggles());
+    messages();
     BU().onChange(sync);
     doc.addEventListener('pointerdown', (e) => {
       if (pop.hidden || pop.contains(e.target) || (popFor && popFor.contains(e.target))) return;
@@ -1053,6 +1068,9 @@
     /** Şerit düğmesini başka yerden çalıştırır (sahne şeritleri): menü o düğmenin yanında açılır. */
     press(key, from) { const b = btns[key]; if (!b || b.disabled) return; if (b.getAttribute('aria-haspopup')) openPop(key, from); else b.click(); },
     tool(key) { const b = btns[key]; if (!b) return null; const n = b.querySelector('.ts-name'); return { key, title: b.title, name: n ? n.textContent : b.title, disabled: b.disabled, pressed: b.getAttribute('aria-pressed'), html: b.querySelector('.ts-ic').innerHTML, menu: !!b.getAttribute('aria-haspopup') }; },
+    use: (name, o) => useTool(name, o),
+    /** Durum çubuğunun solundaki son işlem iletisi. */
+    message(t) { last = String(t || ''); if (bar && !over) message(last); },
     keyOf: (el) => { const b = el && el.closest ? el.closest('.rb-body .ts-btn') : null; return b ? b.id.slice(3) : null; },
     icon: (k) => svg(k),
     closePop: () => closePop(),
