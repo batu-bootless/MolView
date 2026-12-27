@@ -174,6 +174,17 @@
   const cross = (u, v) => [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
   const norm = (u) => Math.hypot(u[0], u[1], u[2]);
   const pt = (a) => ({ x: a.x, y: a.y, z: a.z });
+
+  /** Bir şekle çok parça ekler: çizici her parçada bütün noktaların sınır küresini yeniden hesaplar
+      (parça sayısının karesiyle artar); burada hesap sona bırakılır ve bir kez yapılır. */
+  function bulk(shape, fill) {
+    const G = shape.constructor;
+    const real = G.updateBoundingFromPoints;
+    if (typeof real !== 'function') { fill(); return; }
+    G.updateBoundingFromPoints = () => {};
+    try { fill(); } finally { G.updateBoundingFromPoints = real; }
+    for (const g of shape.geo.geometryGroups) if (g.vertices) real.call(G, shape.boundingSphere, shape.components, g.vertexArray, g.vertices);
+  }
   const mid = (...ps) => ({
     x: ps.reduce((s, p) => s + p.x, 0) / ps.length,
     y: ps.reduce((s, p) => s + p.y, 0) / ps.length,
@@ -667,21 +678,23 @@
       const quality = atoms.length > 600 ? 1 : 2;
       const all = v.addShape({ color: HIGHLIGHT_COLOR, opacity: 0.5 });
       this.hlShapes.push(all);
-      for (const a of atoms) {
-        const h = isHydrogen(a);
-        const big = this.info.isMacro && a.hetflag; // ligandın topları omurga çubuklarından iridir
-        const radius = vdw ? (h ? 1.35 : 1.95) : h ? 0.36 : big ? 0.78 : 0.56;
-        all.addSphere({ center: pt(a), radius, color: HIGHLIGHT_COLOR, quality });
-      }
-      if (!vdw) {
+      bulk(all, () => {
         for (const a of atoms) {
-          for (const j of a.bonds || []) {
-            const b = byIndex.get(j);
-            if (!b || j < a.index) continue;
-            all.addCylinder({ start: pt(a), end: pt(b), radius: 0.3, color: HIGHLIGHT_COLOR, fromCap: 1, toCap: 1 });
+          const h = isHydrogen(a);
+          const big = this.info.isMacro && a.hetflag; // ligandın topları omurga çubuklarından iridir
+          const radius = vdw ? (h ? 1.35 : 1.95) : h ? 0.36 : big ? 0.78 : 0.56;
+          all.addSphere({ center: pt(a), radius, color: HIGHLIGHT_COLOR, quality });
+        }
+        if (!vdw) {
+          for (const a of atoms) {
+            for (const j of a.bonds || []) {
+              const b = byIndex.get(j);
+              if (!b || j < a.index) continue;
+              all.addCylinder({ start: pt(a), end: pt(b), radius: 0.3, color: HIGHLIGHT_COLOR, fromCap: 1, toCap: 1 });
+            }
           }
         }
-      }
+      });
     }
 
     effectiveRep() {

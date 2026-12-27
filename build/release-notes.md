@@ -42,6 +42,7 @@ Pencere sekiz bölümden oluşur; her panel iğnelenir, gizlenir ve kenarından 
 - Kenetlenme sahnesi öbür 3B sahnelerle aynı zemini kullanıyor.
 - “Son açılanlar”da uzun protein adları tek satırda kalıyor.
 - Yazı karşıtlığı bütün ana ekranlarda erişilebilirlik ölçütünü (AA) karşılıyor.
+- Büyük proteinlerde çok sayıda atomu seçmek ya da vurgulamak birkaç kat hızlandı.
 - İngilizce arayüzde amino asit ve nükleotit adları ile bazı ipuçları Türkçe kalıyordu; çevrildi.
 
 ## MolView 0.52.0
