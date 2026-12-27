@@ -158,6 +158,35 @@ describe('Paneller', () => {
     await win.waitForFunction(() => /Belge/.test(document.querySelector('.in-title').textContent));
   });
 
+  it('Denetçi: yazarken yenilenirse yazılan değer kaybolmaz (yavaş ekran)', async () => {
+    const i = await win.evaluate(() => { const k = M3D.viewer.atoms.findIndex((a) => a.elem === 'O'); M3D.Selection.set([k]); return k; });
+    await win.waitForSelector('#in-px');
+    const x = () => win.evaluate((k) => M3D.viewer.atoms[k].x, i);
+    // Ekran kareleri geç gelir: değer, bekleyen yenilemeden önce yazılır
+    await win.evaluate(() => { const r = window.requestAnimationFrame.bind(window); window.eskiRaf = window.requestAnimationFrame; window.requestAnimationFrame = (f) => setTimeout(() => r(f), 250); });
+    try {
+      const x0 = await x();
+      await win.check('#in-rel');
+      await win.fill('#in-px', '0.5');
+      await win.waitForTimeout(500);
+      assert.equal(await win.inputValue('#in-px'), '0.5');
+      await win.keyboard.press('Enter');
+      await win.waitForFunction(([k, v]) => Math.abs(M3D.viewer.atoms[k].x - v - 0.5) < 1e-3, [i, x0], { timeout: 5000 });
+      await win.waitForFunction(() => document.querySelector('#in-px').value === '0', null, { timeout: 5000 });
+      // Vazgeçilen yazı: odak çıkınca kutu geçerli değere döner ve bekleyen yenileme yapılır
+      await win.uncheck('#in-rel');
+      await win.waitForFunction(([k]) => Math.abs(Number(document.querySelector('#in-px').value) - M3D.viewer.atoms[k].x) < 2e-3, [i], { timeout: 5000 });
+      await win.fill('#in-px', '7');
+      await win.evaluate(() => M3D.Selection.set([]));
+      await win.waitForFunction(() => /Belge/.test(document.querySelector('.in-title').textContent), null, { timeout: 5000 });
+      assert.ok(Math.abs(await x() - x0 - 0.5) < 1e-3, 'seçim değişince yarım yazı uygulanmaz');
+    } finally {
+      await win.evaluate(() => { window.requestAnimationFrame = window.eskiRaf; });
+    }
+    await win.click('#hs-0');
+    await win.keyboard.press('Escape');
+  });
+
   it('Denetçi: süzme kutusu ve katlanan bölümler', async () => {
     await win.fill('#in-q', 'kütle');
     await win.waitForFunction(() => document.querySelectorAll('.in-body .in-row').length === 1);

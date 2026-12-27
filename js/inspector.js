@@ -90,7 +90,7 @@
     const rel = opts.rel;
     return [
       { id: 'rel', label: 'Göreli konum', type: 'check', value: rel, hint: 'Açıkken yazılan değer şu anki konuma eklenir', set: (v) => { opts.rel = v; keep(); refresh(); } },
-      ...['x', 'y', 'z'].map((k, i) => ({ id: `p${k}`, label: k, raw: true, type: 'num', unit: 'Å', step: 0.1, value: rel ? 0 : Number(m.mid[i].toFixed(3)), set: (v) => { const d = [0, 0, 0]; d[i] = rel ? v : v - m.mid[i]; if (Math.abs(d[i]) > 1e-6) shift(idx, d); } })),
+      ...['x', 'y', 'z'].map((k, i) => ({ id: `p${k}`, label: k, raw: true, type: 'num', unit: 'Å', step: 0.1, value: rel ? 0 : Number(m.mid[i].toFixed(3)), set: (v) => { const d = [0, 0, 0]; d[i] = opts.rel ? v : v - m.mid[i]; if (Math.abs(d[i]) > 1e-6) shift(idx, d); } })),
     ];
   }
   function residueSections(R, idx) {
@@ -270,7 +270,7 @@
     const h = M3D.h;
     const id = `in-${r.id}`;
     const num = (v) => Number(String(v).replace(',', '.'));
-    const guard = (fn) => (e) => { try { fn(e); } catch (x) { env.toast(String((x && x.message) || x), 'error'); refresh(); } };
+    const guard = (fn) => (e) => { if (drawing) return; try { fn(e); } catch (x) { env.toast(String((x && x.message) || x), 'error'); refresh(); } };
     switch (r.type) {
       case 'text': return h('input', { type: 'text', id, class: 'dk-in', maxlength: '200', prop: { value: r.value }, onchange: guard((e) => r.set(e.target.value)) });
       case 'num': return h('span', { class: 'in-num' }, h('input', { type: 'number', id, class: 'dk-in', step: r.step || 'any', min: r.min, max: r.max, prop: { value: String(r.value) }, onchange: guard((e) => { const v = num(e.target.value); if (Number.isFinite(v)) r.set(Math.max(r.min ?? -Infinity, Math.min(r.max ?? Infinity, v))); }) }), r.unit ? h('span', { class: 'muted', text: r.unit }) : null);
@@ -282,6 +282,16 @@
     }
   }
   let timer = 0;
+  // Bir kutuya yazılırken gelen yenileme, yazılan değeri silmesin diye değer girilene ya da kutudan çıkılana kadar bekler
+  let typing = null; // yazılmakta olan kutu
+  let late = false; // bekleyen yenileme
+  let drawing = false; // kutular değiştirilirken gelen change/blur olayları değeri uygulamaz
+  let shown = '';
+  const target = () => { const l = M3D.Selection.get(); return `${l.length}:${l[0]}:${l[l.length - 1]}`; };
+  function settle() {
+    typing = null;
+    if (late) { late = false; refresh(); }
+  }
   function refresh() {
     if (!box || box.hidden) return;
     if (timer) return;
@@ -289,6 +299,15 @@
   }
   function draw() {
     const body = box.querySelector('.in-body');
+    const now = target();
+    if (typing && doc.activeElement === typing && body.contains(typing) && now === shown) { late = true; return; }
+    typing = null;
+    late = false;
+    shown = now;
+    drawing = true;
+    try { paint(body); } finally { drawing = false; }
+  }
+  function paint(body) {
     const act = doc.activeElement && body.contains(doc.activeElement) ? doc.activeElement.id : null;
     const top = body.scrollTop;
     let c = null;
@@ -321,6 +340,10 @@
       h('button', { type: 'button', class: 'dk-btn', id: 'in-copy', title: T('Öznitelikleri kopyala'), 'aria-label': T('Öznitelikleri kopyala'), html: svg('<rect x="8" y="8" width="11" height="12" rx="1.500"/><path d="M5 16V5.500A1.500 1.500 0 0 1 6.500 4H15"/>'), onclick: () => { const c = content(); if (c) root.navigator.clipboard.writeText(c.sections.map((s) => `${T(s.title)}\n${s.rows.filter((r) => r && r.type !== 'button').map((r) => `  ${T(r.label)}\t${r.value ?? ''}`).join('\n')}`).join('\n')).then(() => env.toast(T('Öznitelikler kopyalandı.')), () => env.toast(T('Kopyalanamadı.'), 'error')); } }),
       h('input', { type: 'search', id: 'in-q', class: 'dk-in', placeholder: T('Öznitelik süz…'), 'aria-label': T('Öznitelik süz'), oninput: (e) => { q = e.target.value.trim(); draw(); } })),
       h('div', { class: 'in-title' }), h('div', { class: 'in-body' }));
+    const body = box.querySelector('.in-body');
+    body.addEventListener('input', (e) => { if (!drawing && /^(text|number)$/.test(e.target.type)) typing = e.target; }, true);
+    body.addEventListener('change', () => { if (!drawing) settle(); }, true);
+    body.addEventListener('focusout', (e) => { if (!drawing && e.target === typing) settle(); });
     o.bu.onChange(refresh);
     if (M3D.SceneTree) M3D.SceneTree.onFocus(refresh);
     if (M3D.Extras) M3D.Extras.onChange(refresh);
