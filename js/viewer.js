@@ -329,7 +329,7 @@
       this.applyLabels();
       this.applySurface();
       this.drawCoordination();
-      v.zoomTo();
+      this.fit();
       v.render();
       this.emitMeasure();
       return I;
@@ -1208,8 +1208,30 @@
     }
 
     /* ----- Kamera ve dışa aktarma ----- */
+    /** Bütün sahneyi sığdırır; alttaki gezinme çubuğunun arkasında kalan varsa gerektiği kadar uzaklaşır. */
+    fit(ms = 0) {
+      const v = this.v;
+      const from = v.getView();
+      v.zoomTo();
+      const r = v.getCanvas().getBoundingClientRect();
+      const pad = r.height && this.padBottom ? this.padBottom() : 0;
+      if (pad > 0 && this.atoms.length) {
+        const step = Math.ceil(this.atoms.length / 2000);
+        const at = this.atoms.filter((a, i) => i % step === 0 && this.isVisible(a)).map(pt);
+        const mid = r.top + root.scrollY + r.height / 2;
+        const low = at.length ? Math.max(...v.modelToScreen(at).map((p) => p.y - mid)) + 16 : 0;
+        const room = r.height / 2 - pad;
+        if (low > room && room > 0) v.zoom(Math.max(0.6, room / low));
+      }
+      if (!ms || !this.fx) return;
+      const to = v.getView();
+      v.setView(from);
+      this.fx.go(to, ms);
+    }
+
     reset() {
-      this.v.zoomTo({}, 500);
+      this.fit(500);
+      this.v.render();
     }
 
     focusLigand(rn) {

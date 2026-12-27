@@ -195,6 +195,7 @@
       h('aside', { class: 'tip-card', id: 'tip-card', 'aria-label': T('İpucu'), 'data-noi18n': true, hidden: true }),
       h('div', { class: 'scale-bar', id: 'scale-bar', 'data-noi18n': true, hidden: true }, h('span'), h('i', { 'aria-hidden': 'true' })));
     stage.append(hud);
+    if (M3D.viewer) M3D.viewer.padBottom = () => { const t = stage.querySelector('.toolbar'); const c = M3D.viewer.v.getCanvas().getBoundingClientRect(); return t && t.offsetHeight ? Math.max(0, c.bottom - t.getBoundingClientRect().top + 4) : 0; };
     // Dar sahne (yan yana görünüm, küçük pencere): alt çubuk kısalır, sağa yaslanır
     if (root.ResizeObserver) new root.ResizeObserver(([e]) => { const w = e.contentRect.width; if (!w) return; stage.classList.toggle('is-narrow', w < 600); stage.classList.toggle('is-mid', w < 720); }).observe(hud);
     hud.addEventListener('contextmenu', (e) => { const b = e.target.closest('.sg-btn[data-key]'); if (b) { e.preventDefault(); pinMenu(b.dataset.key, e); } });

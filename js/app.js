@@ -2619,7 +2619,7 @@
           sceneResults.set(ov.id, { ok: false, text: `Çakıştırılamadı: ${e.message}` });
         }
       }
-      viewer.v.zoomTo({}, 500);
+      viewer.reset();
     } finally {
       setBusy(false);
       markDirty();
