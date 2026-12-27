@@ -264,7 +264,7 @@
   const PANES = {
     lib: { get: () => (root.matchMedia('(max-width: 1180px)').matches ? doc.body.classList.contains('lib-open') : !doc.body.classList.contains('lib-collapsed')), run: () => ctx.run('toggle-library') },
     info: { get: () => !doc.body.classList.contains('info-collapsed'), run: () => ctx.run('toggle-info') },
-    tree: { get: () => !!(M3D.SceneTree && M3D.SceneTree.isOpen()), run: () => M3D.SceneTree && M3D.SceneTree.toggle() },
+    tree: { get: () => M3D.Panels.isOpen('doc'), run: () => M3D.Panels.toggle('doc') },
     cube: { get: () => !!(M3D.ViewCube && M3D.ViewCube.isShown()), run: () => M3D.ViewCube && M3D.ViewCube.toggle() },
   };
 

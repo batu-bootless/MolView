@@ -291,20 +291,23 @@
       }).observe(body, { attributes: true, attributeFilter: ['class'] });
     }
 
-    // Yapı ağacı: kütüphanenin altındaki kutunun üst kenarı
-    const tree = $('#tree-box');
-    if (tree) {
-      const ST = () => M3D.SceneTree;
-      ctl.tree = box({
-        key: 'tree', cls: 'rz-in rz-tree', axis: 'y', dir: -1, label: 'Yapı ağacının üst kenarı', controls: 'tree-box',
-        mount: (h) => tree.appendChild(h), canShow: false,
-        min: 110, max: () => Math.max(110, app.clientHeight - 420), hideBelow: 60,
-        measure: () => tree.getBoundingClientRect().height,
-        apply: (px) => setVar(html, '--tree-h', px),
-        isHidden: () => tree.hidden,
-        hide: (h) => { if (ST() && ST().isOpen() === h) ST().toggle(); },
+    // Alt paneller: Animatör ile Varlıklar aynı yüksekliği paylaşır; Geçmiş'in kendi yüksekliği vardır
+    const dockBox = (id, key, k, name, label, min, hideBelow) => {
+      const el = $(`#${id}`);
+      if (!el || !M3D.Panels) return null;
+      return box({
+        key, cls: 'rz-in rz-dk', axis: 'y', dir: -1, label, controls: id,
+        mount: (h) => el.appendChild(h), canShow: false,
+        min, max: () => Math.max(min, app.clientHeight - 420), hideBelow,
+        measure: () => el.getBoundingClientRect().height - rootPx('--gap'),
+        apply: (px) => setVar(html, name, px),
+        isHidden: () => !M3D.Panels.isOpen(k),
+        hide: (h) => { if (M3D.Panels.isOpen(k) === h) M3D.Panels.toggle(k); },
       });
-    }
+    };
+    ctl.anim = dockBox('anim-box', 'dock.h', 'anim', '--dock-h', 'Animatörün üst kenarı', 150, 70);
+    ctl.assets = dockBox('assets-box', 'dock.h', 'assets', '--dock-h', 'Varlıklar panelinin üst kenarı', 150, 70);
+    ctl.hist = dockBox('hist-box', 'hist.h', 'hist', '--hist-h', 'Geçmiş panelinin üst kenarı', 62, 36);
 
     // 3B + 2B: iki bölme arasındaki kenar. Sonuna kadar sürüklenince bir bölme gizlenir (yalnız 3B ya da yalnız 2B).
     ctl.split = (() => {

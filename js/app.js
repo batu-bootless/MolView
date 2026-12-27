@@ -1469,6 +1469,7 @@
   if (viewSwitchEl) viewSwitchEl.addEventListener('transitionend', fitViewSwitch); // kütüphane gizlenince sola kayar
 
   // Kutu kenarları sürüklenerek boyutlandırılır; sonuna kadar sürüklenen kutu gizlenir (js/resize.js)
+  if (M3D.Panels) M3D.Panels.init({ run: (a) => runAction(a) });
   if (M3D.Resize) M3D.Resize.init({ setView, getView: () => els.stage.dataset.view, onLayout: fitViewSwitch });
 
   async function loadMol(entry) {
@@ -2163,9 +2164,13 @@
     let scanId = 0; // süren genişletilmiş kütüphane taraması
 
     function setTab(tab) {
-      $$('[data-tab]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === tab)));
+      $$('#library-panel [data-tab]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === tab)));
       $('#pane-library').hidden = tab !== 'library';
       $('#pane-search').hidden = tab !== 'search';
+      $('#tree-box').hidden = tab !== 'doc';
+      $('#library-panel').classList.toggle('is-doc', tab === 'doc');
+      if (M3D.Panels) M3D.Panels.remember({ left: tab });
+      if (tab === 'doc' && M3D.SceneTree) M3D.SceneTree.refresh();
       if (tab === 'search') warm();
     }
 
@@ -2319,7 +2324,7 @@
       markActiveLibraryItem();
     }
 
-    $$('[data-tab]').forEach((b) => b.addEventListener('click', () => setTab(b.dataset.tab)));
+    $$('#library-panel [data-tab]').forEach((b) => b.addEventListener('click', () => setTab(b.dataset.tab)));
     $$('[data-ssmode]').forEach((b) =>
       b.addEventListener('click', () => {
         setMode(b.dataset.ssmode);
@@ -2348,6 +2353,7 @@
       viewer.setHighlight(null);
       $('#ss-clear-hl').hidden = true;
     });
+    if (M3D.Panels) setTab(M3D.Panels.state().left); // saklanan sol sekme (Belge, Kütüphane ya da Yapı ara)
     $('#ss-cancel').addEventListener('click', () => {
       stopScan();
       status.textContent += ' · durduruldu';
@@ -6625,7 +6631,7 @@
         if (!['3d', 'split'].includes(els.stage.dataset.view)) setView('3d');
         viewer.setMeasureMode(kind);
       },
-      showPanel: () => document.body.classList.remove('info-collapsed'),
+      showPanel: () => (M3D.Panels ? M3D.Panels.show('info') : document.body.classList.remove('info-collapsed')),
     });
   }
   if (desktop) {

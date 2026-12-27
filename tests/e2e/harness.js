@@ -63,7 +63,19 @@ async function waitForTitle(win, text, timeout = 60000) {
   );
 }
 
-async function idle(win) {
+/**
+ * Yeni pencere düzeninde açılışta Belge ağacı ve Denetçi görünür. Kütüphaneyi ve bilgi kartlarını sınayan paketler için
+ * kullanıcının yapacağı gibi o sekmelere geçilir; { panels: false } verilirse düzen açıldığı gibi kalır.
+ */
+async function idle(win, { panels = true } = {}) {
+  await ready(win);
+  if (!panels) return;
+  for (const id of ['#tab-library', '#tab-info']) {
+    if ((await win.isVisible(id).catch(() => false)) && (await win.getAttribute(id, 'aria-selected')) !== 'true') await win.click(id);
+  }
+}
+
+async function ready(win) {
   // #loading HTML'de gizli başlar; betikler (sayfa sonunda) çalışmadan önce de gizli görünür.
   // Bu yüzden uygulama betiğinin kurulumunu bitirmesi (M3D.calcCtl, app.js'in son adımlarından) de beklenir.
   await win.waitForFunction(() => document.readyState === 'complete' && window.M3D && M3D.project && M3D.calcCtl &&

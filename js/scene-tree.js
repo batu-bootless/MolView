@@ -14,7 +14,6 @@
   const doc = root.document;
   const en = () => !!(M3D.I18N && M3D.I18N.lang === 'en');
   const T = (s) => (en() ? M3D.I18N.t(s) : s);
-  const KEY = 'molview.agac';
   const MAX = 1200; // bir düğümün altında en çok gösterilen satır
 
   const elem = (a) => { const s = String(a.elem || '').replace(/[^A-Za-z]/g, ''); return s.charAt(0).toUpperCase() + s.slice(1).toLowerCase(); };
@@ -145,7 +144,6 @@
   let nodes = [];
   let open = new Map();
   let sel = null;
-  let shown = true;
   let rows = new Map(); // satır kimliği → düğüm
 
   const EYE = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.700" stroke-linecap="round" stroke-linejoin="round"><path d="M2.500 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12z"/><circle cx="12" cy="12" r="2.800"/></svg>';
@@ -219,7 +217,7 @@
   }
 
   function refresh() {
-    if (!box || !shown) return;
+    if (!box || box.hidden) return;
     const top = list.scrollTop;
     const foc = doc.activeElement && list.contains(doc.activeElement) ? doc.activeElement.closest('.st-row') : null;
     const fid = foc && foc.dataset.id;
@@ -247,24 +245,11 @@
     refresh();
   }
 
-  function apply() {
-    if (!box) return;
-    doc.body.classList.toggle('tree-off', !shown);
-    box.hidden = !shown;
-    if (shown) refresh();
-  }
-  function setOpen(v) {
-    shown = !!v;
-    try { root.localStorage.setItem(KEY, shown ? '1' : '0'); } catch { /* depolama kapalı */ }
-    apply();
-  }
-
   function init(o) {
     env = o;
     box = doc.getElementById('tree-box');
     if (!box) return;
     list = box.querySelector('#scene-tree');
-    try { shown = root.localStorage.getItem(KEY) !== '0'; } catch { shown = true; }
     const flip = (n) => { open.set(n.id, !(open.has(n.id) ? open.get(n.id) : !!n.open)); refresh(); };
     list.addEventListener('click', (e) => {
       const r = e.target.closest('.st-row');
@@ -295,13 +280,11 @@
       e.preventDefault();
       e.stopPropagation();
     });
-    const x = box.querySelector('#tree-close');
-    if (x) x.addEventListener('click', () => { setOpen(false); if (M3D.Workbench) M3D.Workbench.sync(); });
     const all = box.querySelector('#tree-show-all');
     if (all) all.addEventListener('click', () => { if (cur) { env.viewer.setAtomsHidden([...env.viewer.hiddenAtoms], false); refresh(); } });
-    apply();
+    refresh();
   }
 
-  M3D.SceneTree = { init, update, refresh, groups, model, isOpen: () => shown, toggle: () => setOpen(!shown) };
+  M3D.SceneTree = { init, update, refresh, groups, model, isOpen: () => M3D.Panels.isOpen('doc'), toggle: () => M3D.Panels.toggle('doc') };
   if (typeof module !== 'undefined' && module.exports) module.exports = M3D.SceneTree;
 })(typeof window !== 'undefined' ? window : globalThis);

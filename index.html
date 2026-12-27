@@ -9,10 +9,10 @@
 <link rel="stylesheet" href="css/fonts.css">
 <link rel="stylesheet" href="css/style.css">
 <link rel="stylesheet" href="css/workbench.css">
+<link rel="stylesheet" href="css/dock.css">
 </head>
 <body>
 <div class="app">
-  <div id="doc-tabs" class="doc-tabs"></div>
   <header class="topbar">
     <div class="brand">
       <span class="brand-tile"><svg class="brand-mark" viewBox="6 2 88 96" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="7.88" stroke-linecap="round" stroke-linejoin="round">
@@ -21,6 +21,7 @@
       </svg></span>
       <span class="brand-name">Mol<span>View</span></span>
     </div>
+    <div id="doc-tabs" class="doc-tabs"></div>
 
     <form id="search-form" class="search" role="search" autocomplete="off">
       <select id="search-mode" aria-label="Arama türü">
@@ -82,13 +83,26 @@
   <aside class="panel panel-left" id="library-panel" aria-label="Kütüphane ve yapı araması">
     <div class="panel-top">
       <div class="panel-tabs" role="tablist" aria-label="Sol panel">
+        <button type="button" role="tab" id="tab-doc" data-tab="doc" aria-selected="false" aria-controls="tree-box">Belge</button>
         <button type="button" role="tab" id="tab-library" data-tab="library" aria-selected="true" aria-controls="pane-library">Kütüphane</button>
         <button type="button" role="tab" id="tab-search" data-tab="search" aria-selected="false" aria-controls="pane-search">Yapı ara</button>
       </div>
+      <button type="button" class="dk-btn dk-pin" data-pin="left" title="Sabitle: kapalıyken sahneye tıklayınca panel gizlenir, kenarına gelince açılır" aria-label="Paneli sabitle" aria-pressed="true"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M9.5 2.500 13.500 6.500 11 7.500l-2.500 2.500-.5 3L3 8l3-.5L8.500 5zM5.500 10.500 2.500 13.500"/></svg></button>
       <button type="button" id="toggle-library" class="lib-hide" title="Kütüphaneyi gizle (Ctrl+L)" aria-label="Kütüphaneyi gizle" aria-controls="library-panel">
         <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M9.5 4.5v15M16 9.5 13.5 12l2.5 2.5"/></svg>
       </button>
     </div>
+
+    <!-- Belge: yapı ağacı (js/scene-tree.js) -->
+    <section class="tree-box" id="tree-box" role="tabpanel" aria-labelledby="tab-doc" hidden>
+      <div class="tree-find">
+        <input type="search" id="tree-q" placeholder="Düğüm ara…" aria-label="Düğüm ara" spellcheck="false" autocomplete="off" title="Ad yazın ya da: zincir A · kalıntı 3-20 · ala · element N · 5 Å ligand · su">
+        <button type="button" class="dk-btn" id="tree-show-all" title="Gizlenen bütün parçaları göster" aria-label="Gizlenen bütün parçaları göster"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.500 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12z"/><circle cx="12" cy="12" r="3"/></svg></button>
+      </div>
+      <label class="tree-look"><span>Bak</span><select id="tree-look" aria-label="Ağaçta gösterilen düğüm türü"></select></label>
+      <div id="scene-tree" class="st-list" role="tree" aria-label="Belge" aria-multiselectable="true" data-noi18n></div>
+      <div class="tree-sel" id="tree-sel" data-noi18n></div>
+    </section>
 
     <div id="pane-library" role="tabpanel" aria-labelledby="tab-library">
       <div class="panel-head">
@@ -126,15 +140,6 @@
       <div id="ss-results" class="lib-results"></div>
     </div>
   </aside>
-  <!-- Yapı ağacı: kütüphanenin altında; js/scene-tree.js doldurur -->
-  <section class="tree-box" id="tree-box" aria-label="Yapı ağacı">
-    <div class="tree-head">
-      <h2 class="tree-title">Yapı ağacı</h2>
-      <button type="button" class="tree-btn" id="tree-show-all" title="Gizlenen bütün parçaları göster" aria-label="Gizlenen bütün parçaları göster"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M2.500 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12z"/><circle cx="12" cy="12" r="2.800"/></svg></button>
-      <button type="button" class="tree-btn" id="tree-close" title="Yapı ağacını kapat" aria-label="Yapı ağacını kapat">✕</button>
-    </div>
-    <div id="scene-tree" class="st-list" role="tree" aria-label="Yapı ağacı" data-noi18n></div>
-  </section>
   <div id="lib-scrim" class="scrim"></div>
 
   <main class="stage" id="stage" data-view="3d">
@@ -420,6 +425,15 @@
     <div id="drop-overlay" class="drop-overlay" hidden><div>Yapı dosyasını buraya bırakın<br><span class="muted">PDB · SDF · MOL · MOL2 · XYZ · CIF</span></div></div>
   </main>
 
+  <div class="right-col" id="right-col">
+  <header class="dk-head dk-tabs" id="right-head">
+    <div class="dk-tablist" role="tablist" aria-label="Sağ panel">
+      <button type="button" role="tab" id="tab-insp" data-rtab="insp" aria-selected="true" aria-controls="insp-pane">Denetçi</button>
+      <button type="button" role="tab" id="tab-info" data-rtab="info" aria-selected="false" aria-controls="info-panel">Bilgi</button>
+    </div>
+    <button type="button" class="dk-btn dk-pin" data-pin="right" title="Sabitle: kapalıyken panel başlığına toplanır, üzerine gelince açılır" aria-label="Paneli sabitle" aria-pressed="true"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M9.5 2.500 13.500 6.500 11 7.500l-2.500 2.500-.5 3L3 8l3-.5L8.500 5zM5.500 10.500 2.500 13.500"/></svg></button><button type="button" class="dk-btn dk-x" data-close="right" title="Paneli kapat" aria-label="Paneli kapat"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 4 8 8M12 4l-8 8"/></svg></button>
+  </header>
+  <section class="insp-pane" id="insp-pane" role="tabpanel" aria-labelledby="tab-insp" data-noi18n></section>
   <aside class="panel panel-right" id="info-panel" aria-label="Yapı bilgisi ve görünüm ayarları">
     <section id="assistant" class="assistant" hidden aria-label="Mol"></section>
     <section class="card info-card" id="info" aria-live="polite"></section>
@@ -744,6 +758,21 @@
     </details>
 
   </aside>
+  <section class="dk-box hist-box" id="hist-box" aria-label="Geçmiş">
+    <header class="dk-head"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h9M4 11h9M4 16h6"/><path d="M20 9a5 5 0 1 0 0 7M20 5.500V9h-3.500"/></svg><h2>Geçmiş</h2><button type="button" class="dk-btn dk-pin" data-pin="hist" title="Sabitle: kapalıyken panel başlığına toplanır, üzerine gelince açılır" aria-label="Paneli sabitle" aria-pressed="true"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M9.5 2.500 13.500 6.500 11 7.500l-2.500 2.500-.5 3L3 8l3-.5L8.500 5zM5.500 10.500 2.500 13.500"/></svg></button><button type="button" class="dk-btn dk-x" data-close="hist" title="Paneli kapat" aria-label="Paneli kapat"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 4 8 8M12 4l-8 8"/></svg></button></header>
+    <div class="hist-list" id="hist-list" role="listbox" aria-label="Geçmiş" tabindex="0" data-noi18n></div>
+  </section>
+  <section class="dk-box assets-box" id="assets-box" aria-label="Varlıklar">
+    <header class="dk-head"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3.500h8l4 4v11H7z"/><path d="M4 7v14h11"/></svg><h2 id="assets-title" data-noi18n>Varlıklar</h2><button type="button" class="dk-btn dk-pin" data-pin="assets" title="Sabitle: kapalıyken panel başlığına toplanır, üzerine gelince açılır" aria-label="Paneli sabitle" aria-pressed="true"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M9.5 2.500 13.500 6.500 11 7.500l-2.500 2.500-.5 3L3 8l3-.5L8.500 5zM5.500 10.500 2.500 13.500"/></svg></button><button type="button" class="dk-btn dk-x" data-close="assets" title="Paneli kapat" aria-label="Paneli kapat"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 4 8 8M12 4l-8 8"/></svg></button></header>
+    <div class="assets-body" id="assets-body" data-noi18n></div>
+  </section>
+  </div>
+
+  <!-- Animatör: zaman çizgisi ve efektler (js/animator-ui.js) -->
+  <section class="dk-box anim-box" id="anim-box" aria-label="Animatör">
+    <header class="dk-head"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.500" y="9" width="17" height="11" rx="1.500"/><path d="m3.500 9 1-4.500 16-1.500.500 3.500zM8.500 4.200l1.500 3.500M13 3.700l1.500 3.500"/></svg><h2 id="anim-title" data-noi18n>Animatör</h2><button type="button" class="dk-btn dk-pin" data-pin="anim" title="Sabitle: kapalıyken panel başlığına toplanır, üzerine gelince açılır" aria-label="Paneli sabitle" aria-pressed="true"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M9.5 2.500 13.500 6.500 11 7.500l-2.500 2.500-.5 3L3 8l3-.5L8.500 5zM5.500 10.500 2.500 13.500"/></svg></button><button type="button" class="dk-btn dk-x" data-close="anim" title="Paneli kapat" aria-label="Paneli kapat"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 4 8 8M12 4l-8 8"/></svg></button></header>
+    <div class="anim-body" id="anim-body" data-noi18n></div>
+  </section>
 
   <footer class="statusbar" id="statusbar" aria-label="Durum çubuğu"></footer>
 </div>
@@ -1565,6 +1594,7 @@
 <script src="js/pane-window.js"></script>
 <script src="js/tabs.js"></script>
 <script src="js/docs.js"></script>
+<script src="js/dock-layout.js"></script>
 <script src="js/view-cube.js"></script>
 <script src="js/scene-tree.js"></script>
 <script src="js/workbench.js"></script>
