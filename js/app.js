@@ -6900,5 +6900,7 @@
     else if (!docs && !back) els.info.innerHTML = EMPTY_INFO;
     // Açılışta çalışma alanı: bekleyen dosya yoksa ve kütüphane boş değilse yöneticiyi göster
     if (!pending && M3D.Workspace && M3D.Workspace.openOnStart) M3D.Workspace.openOnStart(settings);
+    // Günün ipucu: yapı sahneye gelince ve başka pencere açık değilken (testlerde açılmaz)
+    if (M3D.StageTools && !(desktop && desktop.noTour)) setTimeout(() => { if (current && els.stage.dataset.view === '3d' && !document.querySelector('dialog[open]')) M3D.StageTools.startup(); }, 2500);
   })();
 })();

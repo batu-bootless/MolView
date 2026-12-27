@@ -232,7 +232,8 @@ body.info-collapsed .anim-box { margin-right: 0; }
 .rfx-row { display: grid; grid-template-columns: 1fr 150px; align-items: center; gap: 10px; margin: 7px 0; font-size: 13px; }
 .rfx-form .check { margin: 7px 0; }
 .rfx-form .btn { margin-top: 8px; }
-.news-dialog { width: min(760px, 92vw); padding: 0; }
+.news-dialog { width: min(760px, 92vw); padding: 0; border: 0; border-radius: var(--radius-lg, 12px); background: var(--ink-0); color: var(--text); box-shadow: 0 18px 50px rgb(20 36 60 / 0.35); }
+.news-dialog::backdrop { background: rgb(20 32 52 / 0.45); }
 .news-dialog .modal-head { display: flex; align-items: center; justify-content: space-between; padding: 12px 14px 8px 18px; border-bottom: 1px solid var(--line); }
 .news-dialog h2 { margin: 0; font-size: 17px; }
 .news-list { display: grid; grid-template-columns: 1fr 1fr; gap: 0 22px; padding: 6px 18px 18px; }
