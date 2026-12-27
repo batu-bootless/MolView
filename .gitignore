@@ -21,3 +21,4 @@ _sina/
 
 # örnek kuantum çıktıları (test verisi)
 !tests/fixtures/qm/**/*.log
+build/release-body.md

@@ -3088,3 +3088,27 @@ canvas.md-map { max-width: 100%; border: 1px solid var(--line); border-radius: v
 .bd-row select { max-width: 240px; }
 .bd-plot { position: relative; flex: none; height: 220px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: #fff; }
 .bd-smiles { display: block; max-height: 72px; overflow: auto; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--ink-1); font-size: 12px; word-break: break-all; }
+
+/* Ham spektrum ve doğrulama penceresi */
+.nr-dialog { position: fixed; inset: 0; z-index: 300; margin: auto; width: min(1080px, calc(100vw - 48px)); max-height: calc(100vh - 48px); }
+.nr-dialog[open] { display: flex; flex-direction: column; }
+.nr-top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+.nr-body { display: flex; flex-direction: column; gap: 10px; overflow: auto; }
+.nr-row { display: flex; align-items: end; gap: 10px; flex-wrap: wrap; }
+.nr-row .num-input { width: 86px; }
+.nr-row select { max-width: 220px; }
+.nr-text { width: min(420px, 42vw); font-size: 12px; resize: vertical; }
+.nr-plot { position: relative; flex: none; height: 240px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: #fff; }
+.nr-table { max-height: 260px; overflow: auto; }
+.nr-table .shape-table { width: 100%; }
+.nr-dialog .shape-table thead th.num, .nr-dialog .shape-table tbody td.num { text-align: right; font-variant-numeric: tabular-nums; }
+.nr-score { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.nr-badge { display: inline-flex; align-items: baseline; gap: 2px; padding: 4px 12px; border-radius: 999px; border: 1px solid var(--line); font-size: 20px; }
+.nr-badge.ok { background: color-mix(in srgb, var(--ok, #2e7d32) 14%, transparent); border-color: var(--ok, #2e7d32); }
+.nr-badge.warn { background: color-mix(in srgb, #b26a00 14%, transparent); border-color: #b26a00; }
+.nr-badge.bad { background: color-mix(in srgb, var(--err, #b3261e) 14%, transparent); border-color: var(--err, #b3261e); }
+.nr-badge span { font-size: 12px; color: var(--muted); }
+.nr-verdict { font-size: 12px; color: var(--muted); }
+.nr-verdict strong { font-size: 13px; color: var(--fg); }
+.nr-table tr.nr-miss td, .nr-table tr.nr-extra td { color: var(--muted); }
+.nr-table tr.nr-best td { font-weight: 600; }

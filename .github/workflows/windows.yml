@@ -169,6 +169,12 @@ jobs:
           WIN=(dist/MolView-Kurulum-$V.exe dist/MolView-Kurulum-$V.exe.blockmap dist/MolView-Tasinabilir-$V.exe dist/latest.yml)
           for f in "${WIN[@]}"; do test -f "$f" || { echo "Eksik derleme çıktısı: $f"; exit 1; }; done
           FILES=("${WIN[@]}")
+          # Sürüm gövdesi: yalnız bu sürümün bölümü (GitHub en çok 125000 karakter alır)
+          BODY=build/release-body.md
+          awk -v v="## MolView $V" 'index($0, v) == 1 { f = 1; print; next } f && /^## MolView /{ exit } f { print }' build/release-notes.md > "$BODY"
+          if [ ! -s "$BODY" ]; then head -c 120000 build/release-notes.md > "$BODY"; fi
+          printf '\n[Bütün sürüm notları](https://github.com/%s/blob/main/build/release-notes.md)\n' "$GITHUB_REPOSITORY" >> "$BODY"
+          head -c 120000 "$BODY" > "$BODY.tmp" && mv "$BODY.tmp" "$BODY"
           for f in "dist/MolView-$V-mac-arm64.dmg" "dist/MolView-$V-mac-x64.dmg"; do
             if [ -f "$f" ]; then FILES+=("$f"); else echo "::warning::Mac dosyası yok: $f"; fi
           done
@@ -182,7 +188,7 @@ jobs:
             fi
             echo "$TAG var ama eksik; dosyalar tamamlanıyor: ${MISSING[*]}"
             gh release upload "$TAG" "${MISSING[@]}" --clobber --repo "$GITHUB_REPOSITORY"
-            gh release edit "$TAG" --title "MolView $V" --notes-file build/release-notes.md --repo "$GITHUB_REPOSITORY"
+            gh release edit "$TAG" --title "MolView $V" --notes-file "$BODY" --repo "$GITHUB_REPOSITORY"
           else
-            gh release create "$TAG" "${FILES[@]}" --target "$GITHUB_SHA" --title "MolView $V" --notes-file build/release-notes.md --repo "$GITHUB_REPOSITORY"
+            gh release create "$TAG" "${FILES[@]}" --target "$GITHUB_SHA" --title "MolView $V" --notes-file "$BODY" --repo "$GITHUB_REPOSITORY"
           fi

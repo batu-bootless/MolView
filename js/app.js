@@ -6389,6 +6389,39 @@
     });
   }
 
+  /** Ham spektrum ve yapı doğrulama penceresi. */
+  async function openNmrCard() {
+    if (!M3D.NmrCard) { toast('Bu araç bu ortamda yok.', 'error'); return null; }
+    const molOf = async (entry, desc) => {
+      let text = entry && /^(sdf|mol)$/i.test(entry.format || '') ? entry.data : null;
+      if (!text) {
+        const smiles = (desc && desc.smiles) || ((entry && entry.meta && entry.meta.props) || {}).SMILES;
+        if (smiles && Engine) { try { text = await Engine.depict2D(smiles); } catch (e) { text = null; } }
+      }
+      return text && /M {2}END/.test(String(text)) ? String(text) : null;
+    };
+    const mol = current ? await molOf(current.entry, current.descriptors) : null;
+    return M3D.NmrCard.open({
+      mol: () => mol,
+      title: () => (current ? entryLabel(current.entry) : ''),
+      safe: () => safeName(),
+      /** Açık sekmelerdeki yapılar: toplu sıralama için. */
+      candidates: () => {
+        const out = [];
+        if (mol) out.push({ name: current ? entryLabel(current.entry) : 'Yapı', mol });
+        for (const r of docs ? docs.list : []) {
+          if (docs && r.id === docs.active) continue;
+          const d = r.doc;
+          const e = d && ((d.mem && d.mem.entry) || d.entry);
+          const data = e && /^(sdf|mol)$/i.test(e.format || '') ? String(e.data) : null;
+          if (data && /M {2}END/.test(data)) out.push({ name: r.title || entryLabel(e), mol: data });
+        }
+        return out;
+      },
+      toast, save: saveData, sheet: saveSheetOf,
+    });
+  }
+
   /** Yapı kurucular penceresi: polimer, dilim/yüzey, çözücü kutusu. */
   function openBuilderCard() {
     if (!M3D.BuilderCard) { toast('Bu araç bu ortamda yok.', 'error'); return null; }
@@ -6426,6 +6459,7 @@
     'script-console': () => openScriptConsole(),
     'pka-card': () => openPkaCard(),
     'builder-card': () => openBuilderCard(),
+    'nmr-card': () => openNmrCard(),
     'export-structure': exportStructure,
     reset: () => viewer.reset(),
     spin: () => update({ spin: !viewer.state.spin }),
