@@ -300,6 +300,7 @@
     if (ev && ev.altKey) set(list, 'sub');
     else if (mod) set(list, 'toggle');
     else set(same ? [] : list);
+    if (!same && M3D.SceneTree && M3D.SceneTree.reveal) M3D.SceneTree.reveal(i);
   }
   const RUN = {
     all: () => set(shown(A().map((_a, i) => i))),

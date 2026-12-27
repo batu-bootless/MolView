@@ -6807,11 +6807,22 @@
   }
   if (M3D.SceneTree) {
     M3D.SceneTree.init({
-      viewer, update, title: () => (current ? entryLabel(current.entry) : ''),
+      viewer, bu: M3D.BuilderUI, update, title: () => (current ? entryLabel(current.entry) : ''), run: runAction, touch: () => markDirty(),
+      view: (r) => viewMenus.goView(r),
+      dropView: (r) => { viewer.views = viewer.views.filter((x) => x !== r); markDirty(); if (M3D.History) M3D.History.push(T('Görünümü sil'), 'add'); },
+      conf: (c) => M3D.BuilderUI.moveTo(c.xyz.slice(), `${T('Konformasyon')}: ${c.name}`),
       overlay: {
         show(id, on) { viewer.setOverlayVisible(id, on); markDirty(); renderScene(); const o = viewer.overlays.find((x) => x.id === id); if (M3D.History && o) M3D.History.push(`${T(on ? 'Göster' : 'Gizle')}: ${o.label}`, 'hide'); },
         remove(id) { const o = viewer.overlays.find((x) => x.id === id); viewer.removeOverlay(id); sceneResults.delete(id); markDirty(); renderScene(); if (M3D.History && o) M3D.History.push(`${T('Kaldır')}: ${o.label}`, 'edit'); },
       },
+    });
+  }
+  if (M3D.Inspector) {
+    M3D.Inspector.init({
+      viewer, bu: M3D.BuilderUI, update, toast, current: () => current, title: () => (current ? entryLabel(current.entry) : ''), touch: () => markDirty(),
+      view: (r) => viewMenus.goView(r),
+      conf: (c) => M3D.BuilderUI.moveTo(c.xyz.slice(), `${T('Konformasyon')}: ${c.name}`),
+      overlayShow: (id, on) => { viewer.setOverlayVisible(id, on); markDirty(); renderScene(); },
     });
   }
   if (M3D.Workbench) {
