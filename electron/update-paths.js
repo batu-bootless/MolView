@@ -109,5 +109,8 @@ function requiredBytes(files) {
 
 /** Hata iletisi disk dolu anlamına mı geliyor? */
 const isNoSpace = (msg) => /ENOSPC|no space|not enough space|disk (is )?full/i.test(String(msg || ''));
+// Yeni sürümün dosyaları sunucuya yüklenirken güncelleme bilgisi (latest.yml) henüz yoktur:
+// electron-updater bunu 404 olarak bildirir. Kullanıcıya ham hata yerine "biraz sonra deneyin" denir.
+const isMissingUpdate = (msg) => /HttpError:? 404|status(Code)?:? ?404|HTTP 404|\b404\b|Cannot find channel|latest\.yml|latest-mac\.yml/i.test(String(msg || ''));
 
-module.exports = { UPDATE_DIR_NAME, MODELS_DIR_NAME, updateBaseDir, oldUpdateDirs, modelsDirFor, modelsDirCandidates, hasModels, writableDir, freeBytes, requiredBytes, isNoSpace };
+module.exports = { UPDATE_DIR_NAME, MODELS_DIR_NAME, updateBaseDir, oldUpdateDirs, modelsDirFor, modelsDirCandidates, hasModels, writableDir, freeBytes, requiredBytes, isNoSpace, isMissingUpdate };

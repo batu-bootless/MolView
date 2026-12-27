@@ -4018,6 +4018,61 @@
     'İstatistikleri tabloya kaydet': 'Save the statistics to the table',
     /* Tablo grafikleri */
     'ortalama': 'mean',
+    /* pKa, protonasyon ve tautomer */
+    'pKa ve tautomer': 'pKa and tautomers', 'pKa ve iyonlaşma': 'pKa and ionization',
+    'Mikro-türler': 'Microspecies', 'Tautomerler': 'Tautomers', 'pKa merkezleri': 'pKa sites',
+    'İyonlaşan merkez': 'Ionizable site', 'Temel değer': 'Base value', 'Sübstitüent kayması': 'Substituent shift',
+    'İyonlaşmış pay': 'Ionized fraction', 'Komşu grupların temel değerden kaydırdığı miktar': 'How far neighbouring groups shift the base value',
+    'Seçili pH değerinde iyonlaşmış pay': 'Fraction ionized at the selected pH',
+    'asit': 'acid', 'baz': 'base',
+    'karboksilik asit': 'carboxylic acid', 'formik asit': 'formic acid', 'aromatik karboksilik asit': 'aromatic carboxylic acid',
+    'sülfonik asit': 'sulfonic acid', 'sülfinik asit': 'sulfinic acid', 'fosfonik asit': 'phosphonic acid',
+    'fosforik ester': 'phosphoric ester', 'hidroksamik asit': 'hydroxamic acid', 'fenol': 'phenol', 'alkol': 'alcohol',
+    'tiyol': 'thiol', 'aromatik tiyol': 'aromatic thiol', 'sülfonamit': 'sulfonamide', 'imit': 'imide',
+    'azol NH': 'azole NH', 'tetrazol': 'tetrazole', 'birincil amin': 'primary amine', 'ikincil amin': 'secondary amine',
+    'üçüncül amin': 'tertiary amine', 'anilin': 'aniline', 'amidin': 'amidine', 'guanidin': 'guanidine',
+    'piridin': 'pyridine', 'imidazol': 'imidazole', 'tiyazol': 'thiazole', 'oksazol': 'oxazole',
+    'triazol': 'triazole', 'pirimidin': 'pyrimidine',
+    'ortalama yük': 'mean charge', 'baskın tür': 'dominant species', 'izoelektrik nokta': 'isoelectric point',
+    'tür payı (%)': 'species fraction (%)', 'pH dağılım grafiği': 'pH distribution chart',
+    'Proton göçü': 'Proton shift', 'Bağıl (kcal/mol)': 'Relative (kcal/mol)', 'girdi yapısı': 'input structure',
+    'Baskın tautomeri aç': 'Open dominant tautomer', 'baskın tautomer': 'dominant tautomer',
+    'Baskın tautomer zaten açık olan yapıdır.': 'The dominant tautomer is the structure already open.',
+    'aromatik': 'aromatic', 'karbonil': 'carbonyl', 'tiyokarbonil': 'thiocarbonyl', 'amit': 'amide',
+    'imin C=N': 'imine C=N', 'iç hidrojen bağı': 'internal hydrogen bond', 'yük ayrımı': 'charge separation',
+    'bitişik aynı yük': 'adjacent like charges', 'eşlenik kesilmesi': 'broken conjugation', 'eşlenik enol': 'conjugated enol',
+    'Kuantum kimyası termodinamik döngüsü': 'Quantum chemical thermodynamic cycle',
+    'Çözücülü serbest enerjileri Hartree cinsinden girin: nötr asit ve eşlenik baz. Kıyas asidi verilirse bağıl döngü kullanılır; bu, çözünme enerjisindeki dizgesel hatayı büyük ölçüde götürür.':
+      'Enter the solvated free energies in hartree: the neutral acid and its conjugate base. With a reference acid the relative cycle is used, which cancels most of the systematic error in the solvation energy.',
+    'Kıyas G(AH)': 'Reference G(AH)', 'Kıyas G(A⁻)': 'Reference G(A⁻)', 'Kıyas pKa': 'Reference pKa',
+    'mutlak': 'absolute', 'bağıl': 'relative',
+    'Serbest enerjiler gerekir': 'Free energies are required',
+    'Bağıl döngü için kıyas asidinin enerjileri ve pKa değeri gerekir': 'The relative cycle needs the reference acid\'s energies and pKa value',
+    'Kestirim kural tabanlıdır (grup temel değeri + komşu grupların kaydırması); tipik sapma bir pKa biriminin altındadır. Kesin değer için termodinamik döngüyü kullanın.':
+      'The estimate is rule based (group base value plus the shift from neighbouring groups); the typical deviation is below one pKa unit. For an exact value use the thermodynamic cycle.',
+    'Mikro-türler merkezlerin birbirinden bağımsız iyonlaştığı varsayımıyla hesaplanır; yakın merkezlerde gerçek dağılım biraz farklı olur.':
+      'Microspecies are computed assuming the sites ionize independently; for sites close together the real distribution differs somewhat.',
+    'Sıralama kural tabanlıdır: aromatiklik, karbonil, amit ve iç hidrojen bağı katkıları toplanır. Kesin sıra için tautomerleri hesaba verin.':
+      'The ranking is rule based: aromaticity, carbonyl, amide and internal hydrogen bond contributions are summed. For an exact order submit the tautomers to a calculation.',
+    'İyonlaşabilir merkez bulunamadı: bu yapı seçili pH aralığında yük değiştirmez.':
+      'No ionizable site was found: this structure does not change charge over the chosen pH range.',
+    'Gösterilecek mikro-tür yok.': 'There is no microspecies to show.', 'Tautomer bulunamadı.': 'No tautomer was found.',
+    'Bu araç için yapının bağ bilgisi gerekir: molekülü 3B olarak açın.': 'This tool needs the structure\'s bond information: open the molecule in 3D.',
+    'Bu araç küçük moleküller içindir (en çok 300 atom).': 'This tool is for small molecules (at most 300 atoms).',
+    'Bu araç küçük moleküller içindir.': 'This tool is for small molecules.',
+    'Bu yapının bağ bilgisi okunamadı.': 'The bond information of this structure could not be read.',
+    'Bu araç bu ortamda yok.': 'This tool is not available in this environment.',
+    'Keto–enol': 'Keto–enol', 'Eşlenik türü aç': 'Open conjugate species', 'Grup': 'Group',
+    'Yapı okunamadı.': 'The structure could not be read.', 'Yapıda atom yok.': 'The structure has no atoms.',
+    'Yapı açılamadı.': 'The structure could not be opened.',
+    'eşlenik baz': 'conjugate base', 'eşlenik asit': 'conjugate acid',
+    'Bu merkezde kopacak hidrojen yok.': 'This site has no hydrogen to lose.',
+    'Seçili merkezin protonu alınmış (ya da eklenmiş) yapısını açar: termodinamik döngü için ikinci hesap bu yapıyla kurulur':
+      'Opens the structure with the proton removed (or added) at the selected site: the second calculation of the thermodynamic cycle is set up with it',
+    'Karbon–hidrojen göçlerini de say (keto–enol); kapalıyken yalnız hetero atomlar arası göçler sayılır':
+      'Count carbon–hydrogen shifts as well (keto–enol); when off only shifts between heteroatoms are counted',
+    'pKa ve tautomer: iyonlaşabilir merkezler, pH\'a göre yük ve mikro-tür dağılımı, tautomer sıralaması':
+      'pKa and tautomers: ionizable sites, charge and microspecies distribution against pH, tautomer ranking',
   };
 
   // Çözücü adları: veri dosyasındaki İngilizce ad (js/data/solvents.js)
@@ -4033,6 +4088,10 @@
 
   // Kalıplar: sırayla uygulanır (yalnızca birebir eşleşme yoksa)
   const subs = [
+    // pKa ve tautomer
+    [/^Yapı okunamadı: (.+)$/, 'The structure could not be read: $1'],
+    [/^Merkezler bulunamadı: (.+)$/, 'The ionizable sites could not be found: $1'],
+    [/^Yapı açılamadı: (.+)$/, 'The structure could not be opened: $1'],
     // Betik konsolu
     [/^Betik okunamadı: (.+)$/, 'The script could not be read: $1'],
     [/^Betik ortamı açılamadı: (.+)$/, 'The script worker could not be started: $1'],

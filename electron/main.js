@@ -555,7 +555,7 @@ function issueURL() {
 }
 
 /* ---------- Güncelleme dosyalarının yeri (bkz. update-paths.js) ---------- */
-const { updateBaseDir, oldUpdateDirs, writableDir, freeBytes, requiredBytes, isNoSpace } = require('./update-paths');
+const { updateBaseDir, oldUpdateDirs, writableDir, freeBytes, requiredBytes, isNoSpace, isMissingUpdate } = require('./update-paths');
 const driveOf = (p) => path.parse(path.resolve(p)).root;
 const localAppData = () => process.env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local');
 const gb = (n) => (n / 1024 ** 3).toFixed(1).replace('.', ',');
@@ -607,12 +607,29 @@ async function checkForUpdatesMac(manual) {
           : 'İndirme sayfası tarayıcıda açılır. Mac’inize uygun .dmg dosyasını indirip açın ve MolView’i Uygulamalar klasörüne sürükleyin (eskisinin yerine). Projeleriniz ve ayarlarınız korunur.',
       });
       if (r.response === 0 && /^https:\/\/github\.com\//.test(rel.html_url || '')) shell.openExternal(rel.html_url);
+    } else if (manual && latest && !hasMac && cmpVersion(latest, app.getVersion()) > 0) {
+      info(
+        isEn ? 'The update files have not been published yet.' : 'Güncelleme dosyaları henüz yayımlanmamış.',
+        isEn
+          ? `MolView ${latest} is being published; its Mac files are still being uploaded. Check for updates again from the Help menu in a few minutes.`
+          : `MolView ${latest} yayımlanıyor; Mac dosyaları sunucuya yükleniyor. Birkaç dakika sonra Yardım menüsünden güncellemeleri yeniden denetleyin.`,
+      );
     } else if (manual) {
       info(isEn ? `MolView is up to date (${app.getVersion()}).` : `MolView güncel (${app.getVersion()}).`);
     }
   } catch (e) {
-    log.warn('Güncelleme denetlenemedi (macOS):', e && e.message);
-    if (manual) info(isEn ? 'Could not check for updates.' : 'Güncelleme denetlenemedi.', String((e && e.message) || e));
+    const msg = String((e && e.message) || e);
+    log.warn('Güncelleme denetlenemedi (macOS):', msg);
+    if (!manual) return;
+    if (isMissingUpdate(msg)) {
+      return info(
+        isEn ? 'The update files have not been published yet.' : 'Güncelleme dosyaları henüz yayımlanmamış.',
+        isEn
+          ? "This happens while a new version's files are still being uploaded. Check for updates again from the Help menu in a few minutes."
+          : 'Yeni sürümün dosyaları sunucuya yüklenirken bu ileti çıkar. Birkaç dakika sonra Yardım menüsünden güncellemeleri yeniden denetleyin.',
+      );
+    }
+    info(isEn ? 'Could not check for updates.' : 'Güncelleme denetlenemedi.', msg);
   }
 }
 
@@ -686,6 +703,14 @@ function checkForUpdates(manual) {
         return info(
           isEn() ? 'The update could not be downloaded: not enough disk space.' : 'Güncelleme indirilemedi: diskte yeterli alan yok.',
           free != null ? spaceDetail(workDir(), 0, free) : '',
+        );
+      }
+      if (isMissingUpdate(msg)) {
+        return updater.manual && info(
+          isEn() ? 'The update files have not been published yet.' : 'Güncelleme dosyaları henüz yayımlanmamış.',
+          isEn()
+            ? "This happens while a new version's installer files are still being uploaded. Check for updates again from the Help menu in a few minutes."
+            : 'Yeni sürümün kurulum dosyaları sunucuya yüklenirken bu ileti çıkar. Birkaç dakika sonra Yardım menüsünden güncellemeleri yeniden denetleyin.',
         );
       }
       if (updater.manual) info(isEn() ? 'Could not check for updates.' : 'Güncelleme denetlenemedi.', msg);

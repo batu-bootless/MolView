@@ -6367,6 +6367,28 @@
     });
   }
 
+  /** pKa ve tautomer penceresi: bağ bilgisi olan bir mol dosyası gerekir. */
+  async function openPkaCard() {
+    if (!M3D.PkaCard) { toast('Bu araç bu ortamda yok.', 'error'); return null; }
+    if (!current) { toast('Önce bir molekül açın.', 'error'); return null; }
+    if (current.info && current.info.isMacro) { toast('Bu araç küçük moleküller içindir.', 'error'); return null; }
+    let text = /^(sdf|mol)$/i.test(current.entry.format || '') ? current.entry.data : null;
+    if (!text) {
+      const smiles = (current.descriptors && current.descriptors.smiles) || (current.entry.meta.props || {}).SMILES;
+      if (smiles && Engine) { try { text = await Engine.depict2D(smiles); } catch (e) { text = null; } }
+    }
+    if (!text || !/M {2}END/.test(String(text))) { toast('Bu yapının bağ bilgisi okunamadı.', 'error'); return null; }
+    const mol = String(text);
+    return M3D.PkaCard.open({
+      mol: () => mol,
+      title: () => (current ? entryLabel(current.entry) : ''),
+      safe: () => safeName(),
+      logP: () => (current && current.descriptors && Number.isFinite(current.descriptors.logP) ? current.descriptors.logP : null),
+      openText: async (name, body) => { try { await showEntry(Sources.fromText(name, body)); } catch (e) { toast(`Yapı açılamadı: ${(e && e.message) || e}`, 'error'); } },
+      toast, save: saveData, sheet: saveSheetOf,
+    });
+  }
+
   const actions = {
     open: openFileDialog,
     'focus-search': () => {
@@ -6380,6 +6402,7 @@
     'save-view': async () => { const r = await viewMenus.saveView(); if (r) toast(`Görünüm saklandı: ${r.name}`); },
     'info-to-table': () => { if (current) saveInfoToTable(); else toast('Önce bir molekül açın.', 'error'); },
     'script-console': () => openScriptConsole(),
+    'pka-card': () => openPkaCard(),
     'export-structure': exportStructure,
     reset: () => viewer.reset(),
     spin: () => update({ spin: !viewer.state.spin }),

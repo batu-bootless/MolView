@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const path = require('node:path');
 const os = require('node:os');
 const fs = require('node:fs');
-const { updateBaseDir, oldUpdateDirs, requiredBytes, isNoSpace, freeBytes, writableDir, UPDATE_DIR_NAME } = require('../../electron/update-paths');
+const { updateBaseDir, oldUpdateDirs, requiredBytes, isNoSpace, isMissingUpdate, freeBytes, writableDir, UPDATE_DIR_NAME } = require('../../electron/update-paths');
 
 const win = path.win32;
 const LOCAL = 'C:\\Users\\kullanici\\AppData\\Local';
@@ -113,4 +113,18 @@ test('eski güncelleme klasörleri (silinmek üzere)', () => {
   assert.deepEqual(oldUpdateDirs({ platform: 'win32', execPath: 'D:\\Programlar\\MolView\\MolView.exe', path: win }), ['D:\\Programlar\\MolView-guncelleme', 'D:\\MolView-guncelleme']);
   assert.deepEqual(oldUpdateDirs({ platform: 'win32', execPath: 'D:\\MolView\\MolView.exe', path: win }), ['D:\\MolView-guncelleme']);
   assert.deepEqual(oldUpdateDirs({ platform: 'linux', execPath: '/opt/MolView/molview' }), []);
+});
+
+test('güncelleme dosyası henüz yokken çıkan hata tanınır (yükleme sürerken 404)', () => {
+  const yes = [
+    'HttpError: 404 Not Found "method: GET url: https://github.com/.../latest.yml"',
+    'Cannot find channel "latest.yml" update info: HttpError: 404',
+    'HTTP 404',
+    'statusCode: 404',
+  ];
+  for (const m of yes) assert.equal(isMissingUpdate(m), true, m);
+  const no = ['ENOSPC: no space left on device', 'net::ERR_INTERNET_DISCONNECTED', 'HttpError: 403 rate limit exceeded', ''];
+  for (const m of no) assert.equal(isMissingUpdate(m), false, m);
+  // yer sorunu ile karışmaz
+  assert.equal(isNoSpace('HttpError: 404'), false);
 });
