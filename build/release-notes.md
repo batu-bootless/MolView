@@ -1,3 +1,21 @@
+## MolView 0.50.0
+
+**Kinetik: hız sabitinden tepkime modeline**
+- İşler şeridine ve Sonuçlar menüsüne "Kinetik…" eklendi. Bitmiş frekans hesaplarından girenleri, geçiş durumunu ve ürünleri seçtiğinizde geçiş durumu kuramıyla hız sabiti hesaplanır: ΔG‡, ΔH‡, ΔS‡, denge sabiti, yarı ömür ve ters yöndeki hız bir tabloda görünür.
+- Standart durum seçilebilir (gaz fazı 1 atm ya da çözeltide 1 M); iki ya da daha çok molekülün birleştiği tepkimelerde derişim düzeltmesi kendiliğinden uygulanır.
+- Tünelleme: Wigner düzeltmesi ya da asimetrik Eckart engeli. Küçük sanal frekansta düzeltme bire yaklaşır, engel büyüdükçe parabolik sınıra oturur — ikisi de sınanıyor.
+- Sıcaklık taraması k(T) eğrisini çizer; aynı veriden Arrhenius (Eₐ, A) ve Eyring (ΔH‡, ΔS‡) uydurmaları yapılır. Değişimsel kuramda yol boyunca en yüksek serbest enerjili nokta seçilir.
+- **Kinetik model**: "2A + B -> C ; k=1e3" gibi satırlarla şema yazılır, tersinir adımlar da yazılabilir. Derişimler zamana göre çözülür (hızlı ve yavaş adımların birlikte bulunduğu katı sistemlerde de kararlı), akı ve duyarlılık tabloları çıkar, deneysel eğri yapıştırılırsa hız sabitleri ona uydurulur.
+- **Mikrokanonik (RRKM)**: doğrudan sayımla durum yoğunluğu, enerjiye bağlı k(E) tablosu ve grafiği; engel seçilen yapılardan kendiliğinden gelir.
+- Doğruluk: tek moleküllü hız sabiti (k_BT/h)·e^(−ΔG‡/RT) ile birebir aynı çıkıyor, birinci mertebe çözüm analitik sonuçtan 1×10⁻⁶ sapıyor, kütle korunuyor, uydurma sentetik veriden hız sabitini geri buluyor.
+
+**Deney tasarımı ve Bayesçi deney önerisi**
+- Tablo şeridine "Deney tasarımı…" eklendi: deneyi kurmak, sonuçları çözümlemek ve sıradakini seçmek için üç sekme.
+- **Tasarım**: tam çarpanlı (iki ya da üç düzey), kesirli çarpanlı (üreteçleri yazılır), Plackett–Burman tarama, merkezi birleşik (döndürülebilir ya da yüz ortası), Box–Behnken ve Latin hiperküp. Etkenler sayısal ya da kategorik olabilir; merkez noktası, yineleme, sıranın karıştırılması ve tohum ayarlanır. Tasarım tabloya yazılır ya da CSV kaydedilir; sonuç sütununu doldurup geri dönersiniz.
+- **Çözümleme**: yanıt ve etken sütunlarını seçtiğinizde ana etkiler ve etkileşimler büyüklüğe göre sıralanır (Pareto çubukları, anlamlı olanlar koyu), varyans çözümlemesi kareler toplamı, F ve p ile verilir, yanıt yüzeyi çizilir ve denenen aralık içinde en iyi nokta kestirilir. Terim sayısı deney sayısına eşitse hata kestirilemediği açıkça söylenir.
+- **Bayesçi öneri**: elinizdeki sonuçlardan Gauss süreci kurulur (uzunluk ölçeği ve gürültü en büyük olabilirlikle seçilir) ve beklenen iyileşme ya da üst güven sınırına göre sıradaki deneyler önerilir — birden çok öneri aynı anda, kategorik etkenler dahil. Her öneri kestirimi ve belirsizliğiyle gelir, tabloya yazılabilir.
+- Doğruluk: tasarımların sütunları dik ve dengeli, regresyon bilinen katsayıları geri veriyor, F dağılımı çizelge değerleriyle uyuşuyor, Gauss süreci eğitim noktalarından geçiyor ve öneri döngüsü bilinen en iyiyi on iki adımda buluyor.
+
 ## MolView 0.49.1
 
 **Düzeltmeler**
