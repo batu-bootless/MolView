@@ -556,7 +556,8 @@ function issueURL() {
 }
 
 /* ---------- Güncelleme dosyalarının yeri (bkz. update-paths.js) ---------- */
-const { updateBaseDir, oldUpdateDirs, writableDir, freeBytes, requiredBytes, isNoSpace, isMissingUpdate } = require('./update-paths');
+const { updateBaseDir, oldUpdateDirs, writableDir, freeBytes, requiredBytes, isNoSpace } = require('./update-paths');
+const { repoOf, pageUrl, latestRelease, isMissingUpdate, shortError } = require('./update-check');
 const driveOf = (p) => path.parse(path.resolve(p)).root;
 const localAppData = () => process.env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local');
 const gb = (n) => (n / 1024 ** 3).toFixed(1).replace('.', ',');
@@ -579,22 +580,37 @@ function cmpVersion(a, b) {
   return 0;
 }
 
+const updateRepo = () => repoOf(require('../package.json'));
+
+/** Güncelleme yapılamadı: nedeni ve elle indirme yolu. */
+async function updateProblem(message, msg) {
+  if (!win) return;
+  const isEn = settings.language === 'en';
+  const r = await dialog.showMessageBox(win, {
+    type: 'warning',
+    buttons: isEn ? ['Open download page', 'Close'] : ['İndirme sayfasını aç', 'Kapat'],
+    defaultId: 0,
+    cancelId: 1,
+    title: isEn ? 'Updates' : 'Güncellemeler',
+    message,
+    detail: `${isEn
+      ? 'Check your internet connection and try again from the Help menu, or install the new version from the download page. Your projects and settings are kept.'
+      : 'İnternet bağlantınızı denetleyip Yardım menüsünden yeniden deneyin ya da yeni sürümü indirme sayfasından kurun. Projeleriniz ve ayarlarınız korunur.'}${msg ? `\n\n${isEn ? 'Details' : 'Ayrıntı'}: ${shortError(msg)}` : ''}`,
+  });
+  if (r.response === 0) shell.openExternal(pageUrl(updateRepo()));
+}
+
 // macOS: Apple geliştirici imzası olmayan uygulama kendini güncelleyemez. Yeni sürüm varsa
 // kullanıcıya bildirilir ve indirme sayfası tarayıcıda açılır.
 async function checkForUpdatesMac(manual) {
   const isEn = settings.language === 'en';
   const info = (message, detail = '') => win && dialog.showMessageBox(win, { type: 'info', title: isEn ? 'Updates' : 'Güncellemeler', message, detail });
   const notify = (payload) => win && win.webContents.send('updater', payload);
-  const pub = ((require('../package.json').build || {}).publish || [])[0] || {};
   if (manual) notify({ state: 'checking' });
   try {
-    const res = await net.fetch(`https://api.github.com/repos/${pub.owner}/${pub.repo}/releases/latest`, {
-      headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'MolView' },
-    });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const rel = await res.json();
-    const latest = String(rel.tag_name || '').replace(/^v/, '');
-    const hasMac = (rel.assets || []).some((a) => /-mac-.*\.dmg$/.test(a.name || ''));
+    const rel = await latestRelease({ fetch: (u, o) => net.fetch(u, o), repo: updateRepo() });
+    const latest = rel.version;
+    const hasMac = rel.mac;
     if (latest && hasMac && cmpVersion(latest, app.getVersion()) > 0) {
       const r = await dialog.showMessageBox(win, {
         type: 'info',
@@ -607,7 +623,7 @@ async function checkForUpdatesMac(manual) {
           ? 'The download page opens in your browser. Download the .dmg file for your Mac, open it and drag MolView into Applications (replace the old one). Your projects and settings are kept.'
           : 'İndirme sayfası tarayıcıda açılır. Mac’inize uygun .dmg dosyasını indirip açın ve MolView’i Uygulamalar klasörüne sürükleyin (eskisinin yerine). Projeleriniz ve ayarlarınız korunur.',
       });
-      if (r.response === 0 && /^https:\/\/github\.com\//.test(rel.html_url || '')) shell.openExternal(rel.html_url);
+      if (r.response === 0) shell.openExternal(rel.url);
     } else if (manual && latest && !hasMac && cmpVersion(latest, app.getVersion()) > 0) {
       info(
         isEn ? 'The update files have not been published yet.' : 'Güncelleme dosyaları henüz yayımlanmamış.',
@@ -621,16 +637,7 @@ async function checkForUpdatesMac(manual) {
   } catch (e) {
     const msg = String((e && e.message) || e);
     log.warn('Güncelleme denetlenemedi (macOS):', msg);
-    if (!manual) return;
-    if (isMissingUpdate(msg)) {
-      return info(
-        isEn ? 'The update files have not been published yet.' : 'Güncelleme dosyaları henüz yayımlanmamış.',
-        isEn
-          ? "This happens while a new version's files are still being uploaded. Check for updates again from the Help menu in a few minutes."
-          : 'Yeni sürümün dosyaları sunucuya yüklenirken bu ileti çıkar. Birkaç dakika sonra Yardım menüsünden güncellemeleri yeniden denetleyin.',
-      );
-    }
-    info(isEn ? 'Could not check for updates.' : 'Güncelleme denetlenemedi.', msg);
+    if (manual) updateProblem(isEn ? 'Could not check for updates.' : 'Güncelleme denetlenemedi.', msg);
   }
 }
 
@@ -689,6 +696,8 @@ function checkForUpdates(manual) {
         });
         if (r.response !== 0) return notify({ state: 'idle' });
       }
+      updater.fetching = true;
+      updater.next = i.version;
       notify({ state: 'downloading', version: i.version });
       updater.downloadUpdate().catch(() => {}); // hatalar 'error' olayıyla gelir
     });
@@ -698,7 +707,10 @@ function checkForUpdates(manual) {
     });
     updater.on('error', (e) => {
       const msg = String((e && e.message) || e);
-      log.warn('Güncelleme denetlenemedi:', msg);
+      const fetching = !!updater.fetching; // indirme mi, yalnız denetim mi yarıda kaldı
+      updater.fetching = false;
+      log.warn(fetching ? 'Güncelleme indirilemedi:' : 'Güncelleme denetlenemedi:', msg);
+      if (fetching) notify({ state: 'idle' });
       if (isNoSpace(msg)) {
         const free = freeBytes(workDir());
         return info(
@@ -714,9 +726,20 @@ function checkForUpdates(manual) {
             : 'Yeni sürümün kurulum dosyaları sunucuya yüklenirken bu ileti çıkar. Birkaç dakika sonra Yardım menüsünden güncellemeleri yeniden denetleyin.',
         );
       }
-      if (updater.manual) info(isEn() ? 'Could not check for updates.' : 'Güncelleme denetlenemedi.', msg);
+      // Geçici sunucu ya da ağ hatası: kullanıcıya söylemeden önce bir kez daha denenir
+      if (!fetching && updater.retries > 0) {
+        updater.retries -= 1;
+        updater.retrying = true;
+        setTimeout(() => { updater.retrying = false; runUpdateCheck(); }, 4000);
+        return undefined;
+      }
+      // İndirme başladığında "hazır olunca haber verilecek" denmişti: yarıda kalırsa da söylenir
+      if (fetching) return updateProblem(isEn() ? 'The update could not be downloaded.' : 'Güncelleme indirilemedi.', msg);
+      if (updater.manual) updateProblem(isEn() ? 'Could not check for updates.' : 'Güncelleme denetlenemedi.', msg);
+      return undefined;
     });
     updater.on('update-downloaded', async (i) => {
+      updater.fetching = false;
       notify({ state: 'ready', version: i.version });
       const r = await dialog.showMessageBox(win, {
         type: 'info',
@@ -740,9 +763,22 @@ function checkForUpdates(manual) {
       }
     });
   }
-  updater.manual = !!manual;
+  // Süren bir denetim ya da indirme varken ikincisi başlatılmaz; elle istenen denetimin sonucu her zaman gösterilir
+  if (updater.fetching) {
+    if (manual) notify({ state: 'downloading', version: updater.next });
+    return undefined;
+  }
+  updater.manual = !!manual || !!(updater.busy && updater.manual);
   if (manual) notify({ state: 'checking' });
-  updater.checkForUpdates().catch(() => {});
+  if (updater.busy) return undefined;
+  updater.busy = true;
+  updater.retries = 1;
+  runUpdateCheck();
+  return undefined;
+}
+
+function runUpdateCheck() {
+  updater.checkForUpdates().catch(() => {}).finally(() => { if (!updater.retrying) updater.busy = false; });
 }
 
 /* ---------- Açılış ekranı (splash) ---------- */

@@ -38,6 +38,9 @@ Pencere sekiz bölümden oluşur; her panel iğnelenir, gizlenir ve kenarından 
 - Kısayol listesi konulara ayrıldı ve yeni panellerin kısayolları (Alt+1…8) eklendi.
 
 **Düzeltmeler**
+- Mac’te güncelleme denetimi her zaman HTTP 404 hatası veriyordu (0.52.0’da “dosyalar henüz yayımlanmamış” diye görünüyordu); düzeltildi. **Mac kullanıcıları bu sürümü bir kez sürümler sayfasından elle kurmalı**; sonraki sürümler uygulamada bildirilir.
+- Güncelleme sunucusu geçici olarak yanıt vermezse yeniden denenir. Yine olmazsa nedeni yazılır ve “İndirme sayfasını aç” düğmesi çıkar.
+- Yarıda kalan güncelleme indirmesi artık sessizce bırakılmıyor, bildiriliyor.
 - Yardımcı düğmesi (Mol) üst çubuğa taşındı; hesap ekranındaki düğmeleri ve bilgi kutusunu örtmüyor.
 - Kenetlenme sahnesi öbür 3B sahnelerle aynı zemini kullanıyor.
 - “Son açılanlar”da uzun protein adları tek satırda kalıyor.
