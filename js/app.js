@@ -6833,6 +6833,18 @@
       overlay: (entry, label) => { const ov = viewer.addOverlay(entry, { zoom: false }); ov.label = label; markDirty(); renderScene(); if (M3D.History) M3D.History.push(`${T('Ekle')}: ${label}`, 'add'); viewer.keepInView(); },
     });
   }
+  if (M3D.AnimUI) {
+    M3D.AnimStage.init({ viewer, bu: M3D.BuilderUI });
+    M3D.AnimUI.init({
+      viewer, bu: M3D.BuilderUI, toast, current: () => current, title: () => (current ? entryLabel(current.entry) : ''), label: safeName,
+      thumb: () => { try { return viewMenus.thumbNow(60, 40); } catch { return null; } },
+      save: (f) => saveOutput({ name: f.name, bytes: f.bytes, filterName: f.filter, ext: f.ext }),
+      source: () => (current ? { format: current.entry.format, text: String(current.entry.data || '') } : null),
+      jobs: async () => (desktop && desktop.qm ? (await desktop.qm.list()) || [] : []),
+      job: (id) => desktop.qm.get(id),
+      readJob: (id, name) => desktop.qm.readFile(id, name, { maxBytes: 200 * 1024 * 1024 }),
+    });
+  }
   if (M3D.Workbench) {
     M3D.Workbench.init({
       menu: viewMenus.menu, spinning: () => viewer.state.spin, state: () => viewer.state, update,

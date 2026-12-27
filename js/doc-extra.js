@@ -93,7 +93,7 @@
   function changed(quiet) { paint(); for (const f of subs) f(quiet); }
 
   M3D.Extras = {
-    blank, clean, remap, mapping, uid, empty,
+    MAX, blank, clean, remap, mapping, uid, empty,
     init(o) { env = o; },
     get: () => cur,
     /** fn(ekler) içinde değişiklik yapılır; ad verilirse geçmişe yazılır. */

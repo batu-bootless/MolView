@@ -454,6 +454,7 @@ body.calc-own-window .view-switch [data-view='calc']::after { content: ''; displ
 .mini-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 14px; }
 .mini-grid > :first-child { grid-column: 1 / -1; }
 .mini-grid input:not([type='checkbox']) { height: 30px; }
+#anim-export :is(select, input:not([type='checkbox'])) { height: 32px; padding: 0 8px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--ink-0); color: var(--text); font: inherit; font-size: 13px; }
 .mini-foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
 .mini-dialog progress { width: 100%; }
 

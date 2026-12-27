@@ -71,10 +71,10 @@
     const KEEP = ['rep', 'color', 'uniformColor', 'showH', 'labels', 'surface', 'surfaceOpacity', 'fog', 'clip', 'fx', 'ortho'];
     let seq = 0;
     async function thumb() {
+      try { return shrink(viewer.capture({ copy: true }).canvas, 96, 64); } catch { return ''; }
+    }
+    function shrink(canvas, W, h) {
       try {
-        const { canvas } = viewer.capture({ copy: true });
-        const W = 96;
-        const h = 64;
         const c = doc.createElement('canvas');
         c.width = W * 2; c.height = h * 2;
         const f = Math.max(c.width / canvas.width, c.height / canvas.height);
@@ -316,7 +316,7 @@
         box.setAttribute('aria-label', T(titles[kind] || kind));
         if (MENUS[kind]) MENUS[kind](box);
       },
-      movie, area, zoomToSelection, saveView, goView,
+      movie, area, zoomToSelection, saveView, goView, thumbNow: (W = 60, h = 40) => shrink(viewer.capture({ copy: true }).canvas, W, h),
     };
   }
 

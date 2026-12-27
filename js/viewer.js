@@ -1206,9 +1206,9 @@
 
     /** Zemin: düz renk ya da geçiş; clear: şeffaf (yakalama sırasında). */
     applyBackdrop(clear = false) {
-      this.bands = (!clear && BACKDROPS[this.state.bg]) || null;
+      this.bands = (!clear && !this.animBg && BACKDROPS[this.state.bg]) || null;
       this.hookClear();
-      this.v.setBackgroundColor(solidBg(this.state.bg), clear ? 0 : 1);
+      this.v.setBackgroundColor((!clear && this.animBg) || solidBg(this.state.bg), clear ? 0 : 1);
     }
 
     /**
@@ -1252,7 +1252,13 @@
       }
     }
 
-    bgNumber() { return toNum(solidBg(this.state.bg)); }
+    bgNumber() { return toNum(this.animBg || solidBg(this.state.bg)); }
+
+    /** Animatör: geçici düz zemin rengi; null ayarlardaki zemine döner. */
+    animBackground(hex) {
+      this.animBg = hex || null;
+      this.applyBackdrop();
+    }
 
     /** Yapının merkezinde 1 Å'nın ekrandaki uzunluğu (px). */
     pxPerA() {
