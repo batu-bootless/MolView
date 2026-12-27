@@ -1,3 +1,21 @@
+## MolView 0.51.0
+
+**pKa, protonasyon durumu ve tautomerler**
+- Çözümleme şeridine "pKa ve tautomer…" eklendi. Açık yapıdaki iyonlaşabilir merkezler bulunur ve her biri için pKa kestirilir: grubun temel değeri, aromatik halkaya bağlıysa Hammett σ/σ⁻ katkıları (orto, meta, para ayrı), zincirde uzaklıkla sönen Taft benzeri toplam, amino asitlerde iç yük etkileşimi. Her merkezin katkıları ayrı ayrı tabloda görünür, böylece sayının nereden geldiği okunabilir.
+- pH'ı değiştirdiğinizde ortalama yük, baskın tür ve mikro-tür payları anında güncellenir; tür payları pH'a karşı çizilir, izoelektrik nokta ve dağılma katsayısı (logD) hesaplanır.
+- Seçtiğiniz merkezin eşlenik asidini ya da bazını tek düğmeyle yeni sekmede açabilirsiniz; termodinamik döngü bölümünde iki yapının kuantum kimyası serbest enerjileriyle mutlak ya da kıyas asidine göre bağıl pKa bulunur.
+- Tautomer sekmesi 1,3 ve 1,5 proton göçlerini sayar (keto–enol anahtarı isteğe bağlı), bakışımla eşdeğer olanları ayıklar ve kural tabanlı bir ölçütle sıralar: amit imidik asitten, keto enolden, 2-piridon hidroksipiridinden kararlı çıkar. Kuantum kimyası enerjisi varsa sıralama ona göre yeniden yapılır; baskın tautomer sahnede açılabilir.
+- Bütün tablolar CSV olarak kaydedilebilir ya da tablo ekranına yazılabilir.
+
+**Yapı kurucular: polimer, yüzey ve çözücü kutusu**
+- Çözümleme şeridine "Yapı kurucular…" eklendi; üç sekmesi var.
+- **Polimer**: 17 hazır monomerden (etilen, propilen, stiren, metil metakrilat, laktik asit, etilen tereftalat, dimetilsiloksan ve ötekiler) zincir kurulur. Homopolimer ya da iki monomerle ardışık, blok ve rastgele kopolimer; izotaktik, sindiyotaktik ve ataktik yazım; uç grubu seçimi. Zincirin formülü, kütlesi ve SMILES'i anında görünür, "3B zinciri kur" ile yapı sahnede açılır. Flory–Schulz ya da Schulz–Zimm dağılımıyla Mn, Mw ve dağılım genişliği (Đ) hesaplanır ve eğri çizilir.
+- **Dilim ve yüzey**: açık kristalden istediğiniz (hkl) düzleminde dilim kesilir — katman sayısı, iki yüzey arasındaki vakum ve sonlandırma düzlemi seçilir, yüzey normali z eksenine döndürülür. Yüzey alanı, kalınlık ve atom sayısı bildirilir. Üst, köprü ve çukur bölgeler bulunur; H, O, OH, CO, su, amonyak ya da açık moleküldeki yapı seçtiğiniz bölgeye verilen yükseklikte yerleştirilir ve yeni sekmede açılır.
+- **Çözücü kutusu**: 20 yaygın çözücüden biri seçilir, hedef yoğunluktan molekül sayısı bulunur ve periyodik kutu çakışmasız doldurulur. Açık molekül varsa çözünen olarak ortaya konur, yükü karşı iyonlarla dengelenir, istenirse ayrıca iyon eklenir. Aynı tohum her zaman aynı kutuyu verir; sonuç sahnede açılır ya da dosyaya kaydedilir.
+
+**Düzeltmeler**
+- Yeni sürüm yayımlanırken güncelleme dosyaları henüz yüklenmemişken denetim yapıldığında çıkan ham "HTTP 404" hatası artık anlaşılır bir iletiyle veriliyor: dosyaların henüz yayımlanmadığı söyleniyor ve birkaç dakika sonra yeniden denemeniz öneriliyor.
+
 ## MolView 0.50.0
 
 **Kinetik: hız sabitinden tepkime modeline**
