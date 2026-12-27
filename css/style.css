@@ -1137,6 +1137,31 @@ div.calc-job.on { background: color-mix(in srgb, var(--accent) 8%, #fff); }
   .calc-rxn-arrow { padding: 0; text-align: center; transform: rotate(90deg); }
   .calc-grid3 { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
 }
+/* Kinetik penceresi */
+.calc-kin-dlg { width: min(960px, calc(100vw - 32px)); }
+.calc-kin-tabs { display: flex; gap: 4px; flex-wrap: wrap; margin-bottom: 8px; border-bottom: 1px solid var(--line); padding-bottom: 6px; }
+.calc-kin-pane { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.calc-kin-pick { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr); gap: 10px; align-items: start; }
+.calc-kin-opts { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: flex-end; }
+.calc-kin-opts > label { display: flex; flex-direction: column; gap: 2px; font-size: 11.5px; color: var(--muted); }
+.calc-kin-opts > label > span { white-space: nowrap; }
+.calc-kin-opts select, .calc-kin-opts .calc-num { height: 28px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--ink-0); font-size: 12px; }
+.calc-kin-opts .calc-num { width: 86px; }
+.calc-kin-opts label.calc-kin-chk { flex-direction: row; align-items: center; gap: 5px; }
+.calc-kin-out { display: flex; flex-direction: column; gap: 6px; }
+.calc-kin-out .calc-msg { margin: 0; }
+.calc-kin-out h4 { margin: 8px 0 2px; font-size: 12.5px; }
+.calc-kin-out table { width: 100%; }
+.calc-kin-out thead th { white-space: nowrap; }
+.calc-kin-pair { display: flex; gap: 4px; }
+.calc-kin-plot { position: relative; height: 260px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: #fff; }
+.calc-kin-scheme, .calc-kin-exp { width: 100%; font: 12px/1.5 var(--font-mono); border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 6px 8px; background: var(--ink-0); resize: vertical; }
+.calc-kin-c0 { display: flex; flex-wrap: wrap; gap: 6px 10px; }
+.calc-kin-c0i { display: flex; align-items: center; gap: 5px; font-size: 12px; }
+.calc-kin-c0i .calc-num { width: 80px; height: 28px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--ink-0); }
+.calc-kin-foot { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 4px; }
+@media (max-width: 760px) { .calc-kin-pick { grid-template-columns: minmax(0, 1fr); } }
+
 /* Ortak grafik */
 .plot { position: absolute; inset: 0; }
 .plot canvas { display: block; width: 100%; height: 100%; outline: none; }

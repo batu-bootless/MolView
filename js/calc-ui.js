@@ -2243,6 +2243,7 @@
       stripHead.append(h('h3', { class: 'calc-h', text: 'İşler' }),
         h('span', { class: 'muted', text: all.length ? `${all.length} hesap${running ? ` · ${running} sürüyor` : ''}${queued ? ` · ${queued} sırada` : ''}` : '' }));
       if (list.some((r) => r.status === 'done')) stripHead.append(h('button', { type: 'button', class: 'btn ghost small', id: 'calc-table', text: 'Sonuç tablosu…', title: 'Bitmiş hesapların enerji, termokimya, dipol ve orbital değerlerini tek tabloda karşılaştır', onclick: () => openTable() }));
+      if (list.some((r) => r.status === 'done')) stripHead.append(h('button', { type: 'button', class: 'btn ghost small', id: 'calc-kinetics', text: 'Kinetik…', title: 'Bitmiş frekans hesaplarından hız sabiti (geçiş durumu kuramı, tünelleme), k(T) eğrisi ve kinetik model çözümü', onclick: () => openKinetics() }));
       stripHead.append(h('button', { type: 'button', class: 'btn ghost small', id: 'calc-study', text: 'Yakınsama çalışması…', title: 'Temel seti, ızgarayı ya da k noktası ağını basamak basamak artırıp enerjinin ne zaman oturduğunu bulur', onclick: () => openStudy() }));
       stripHead.append(h('button', { type: 'button', class: 'btn ghost small', id: 'calc-import', text: 'İçe aktar…', title: 'Harici hesap çıktısı, orbital, hacim verisi ya da girdi dosyası', onclick: () => importFile() }));
       stripHead.append(h('button', { type: 'button', class: 'btn ghost small', id: 'calc-convert', text: 'Dönüştür…', title: 'Geometri dosyasını başka bir biçime çevir (xyz, Z-matris, mol, sdf, pdb, harici program girdisi)', onclick: () => showConvert() }));
@@ -2806,6 +2807,28 @@
           return r && !r.error ? r : p ? recordToRec(p) : null;
         },
         report: (png, label, names) => appendReport(M3D.CalcSpecMix.reportBlock(png, label, names), `${label} spektrumu`),
+      });
+    }
+
+    /** Kinetik penceresi (js/kinetics-card.js): bitmiş frekans hesaplarından hız sabiti ve kinetik model. */
+    async function openKinetics() {
+      await refreshList();
+      const list = [...rows.values()].filter((r) => r.status === 'done').sort((a2, b2) => String(b2.finishedAt || '').localeCompare(String(a2.finishedAt || '')));
+      const known = new Set(list.map((r) => r.id));
+      for (const p of projectRecs) if (!known.has(p.id) && p.status === 'done') list.push({ ...recordToRec(p).state, fromProject: true });
+      if (!list.length) { toast('Kinetik için bitmiş hesap yok.', 'error'); return null; }
+      return M3D.KineticsCard.open({
+        h, modal: modalShell, toast, save, unit: results.unit(),
+        records: list.map((r) => ({ id: r.id, label: [r.title || r.formula || r.id, r.label, R().JOB_LABEL[r.jobType] || r.jobType, r.fromProject ? 'projede' : ''].filter(Boolean).join(' · ') })),
+        load: async (id) => {
+          if (memRecs.has(id)) return memRecs.get(id).rec;
+          const cur = results.current();
+          if (cur && cur.state && cur.state.id === id) return cur;
+          const p = projectRecs.find((x) => x.id === id);
+          const r = qm && rows.has(id) ? await qm.get(id).catch(() => null) : null;
+          return r && !r.error ? r : p ? recordToRec(p) : null;
+        },
+        report: (html, title) => appendReport(html, title),
       });
     }
 
@@ -3457,6 +3480,7 @@
       openReaction: (rec) => openReaction(rec || results.current()),
       openDiagram: (rec) => openDiagram(rec || results.current()),
       openTable: (o) => openTable(o),
+      openKinetics: () => openKinetics(),
       structures: jobStructures,
       openSpecMix: (kind, rec) => openSpecMix(rec || results.current(), kind),
       importFile: (file) => importFile(file),

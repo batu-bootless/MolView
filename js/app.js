@@ -6399,6 +6399,7 @@
     'calc-guide': async () => { await setView('calc'); if (M3D.calcCtl) M3D.calcCtl.guide(); },
     'calc-import': async () => { await setView('calc'); if (M3D.calcCtl) M3D.calcCtl.importFile(); },
     'calc-table': async () => { await setView('calc'); if (M3D.calcCtl) M3D.calcCtl.openTable(); },
+    'calc-kinetics': async () => { await setView('calc'); if (M3D.calcCtl) M3D.calcCtl.openKinetics(); },
     'calc-convert': async () => { await setView('calc'); if (M3D.calcCtl) M3D.calcCtl.showConvert(); },
     workspace: () => M3D.Workspace && M3D.Workspace.open && M3D.Workspace.open(),
     'save-project': () => saveProject(false),

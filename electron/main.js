@@ -128,7 +128,7 @@ const MENU_EN = {
   Hesapla: 'Calculate', 'Hesap kurulumu…': 'Calculation setup…', 'Tek nokta enerji': 'Single-point energy', 'Geometri iyileştirme': 'Geometry optimization',
   'İyileştirme ve frekans': 'Optimization and frequencies', 'Uyarılmış durumlar (UV-Vis)': 'Excited states (UV-Vis)', NMR: 'NMR', 'Geçiş durumu': 'Transition state', 'Konformer araması': 'Conformer search',
   Sonuçlar: 'Results', Özet: 'Summary', Adımlar: 'Steps', Titreşimler: 'Vibrations', Termokimya: 'Thermochemistry', Yüzeyler: 'Surfaces', Orbitaller: 'Orbitals', 'Yükler ve bağlar': 'Charges and bonds', 'UV-Vis ve ECD': 'UV-Vis and ECD', 'NMR ve EPR': 'NMR and EPR',
-  'Bütün hesaplar…': 'All calculations…', 'Sonuç tablosu…': 'Results table…', Pencere: 'Window', 'Hesap penceresi': 'Calculation window', 'Rapor penceresi': 'Report window', 'Hesabı ana pencereye yerleştir / ayır': 'Dock / undock calculation', 'Raporu ana pencereye yerleştir / ayır': 'Dock / undock report',
+  'Bütün hesaplar…': 'All calculations…', 'Sonuç tablosu…': 'Results table…', 'Kinetik…': 'Kinetics…', Pencere: 'Window', 'Hesap penceresi': 'Calculation window', 'Rapor penceresi': 'Report window', 'Hesabı ana pencereye yerleştir / ayır': 'Dock / undock calculation', 'Raporu ana pencereye yerleştir / ayır': 'Dock / undock report',
   'Alana yakınlaş': 'Zoom to area', 'Seçime yakınlaş': 'Zoom to selection', 'Bu görünümü sakla': 'Save this view', 'Kayıtlı görünümler…': 'Saved views…', 'Video ya da GIF kaydet…': 'Save video or GIF…',
   'Bilgi panelini göster/gizle': 'Show/hide info panel', 'Simge durumuna küçült': 'Minimize',
 };
@@ -260,6 +260,7 @@ function menuTemplate() {
         { label: L('NMR ve EPR'), click: menuAction('calc-tab:mag') },
         { type: 'separator' },
         { label: L('Sonuç tablosu…'), click: menuAction('calc-table') },
+        { label: L('Kinetik…'), click: menuAction('calc-kinetics') },
         { label: L('Bütün hesaplar…'), click: menuAction('calc-all') },
       ],
     },
