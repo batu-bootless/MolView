@@ -6389,6 +6389,28 @@
     });
   }
 
+  /** Yapı kurucular penceresi: polimer, dilim/yüzey, çözücü kutusu. */
+  function openBuilderCard() {
+    if (!M3D.BuilderCard) { toast('Bu araç bu ortamda yok.', 'error'); return null; }
+    return M3D.BuilderCard.open({
+      crystal: () => { const r = sceneCrystal(); return r && r.c ? r.c : null; },
+      molecule: () => {
+        if (!current || current.info.isMacro || !viewer.atoms.length) return null;
+        return viewer.atoms.map((a) => ({ el: a.elem || a.el, x: a.x, y: a.y, z: a.z }));
+      },
+      charge: () => (current && current.info && Number.isFinite(current.info.charge) ? current.info.charge : 0),
+      title: () => (current ? entryLabel(current.entry) : ''),
+      safe: () => safeName(),
+      to3D: async (smiles, title) => {
+        if (!Engine) throw new Error('Kimya motoru hazır değil.');
+        const r = await Engine.to3D(smiles, title || '');
+        return r && r.molblock ? r.molblock : null;
+      },
+      openText: async (name, body) => { try { await showEntry(Sources.fromText(name, body)); } catch (e) { toast(`Yapı açılamadı: ${(e && e.message) || e}`, 'error'); } },
+      toast, save: saveData, sheet: saveSheetOf,
+    });
+  }
+
   const actions = {
     open: openFileDialog,
     'focus-search': () => {
@@ -6403,6 +6425,7 @@
     'info-to-table': () => { if (current) saveInfoToTable(); else toast('Önce bir molekül açın.', 'error'); },
     'script-console': () => openScriptConsole(),
     'pka-card': () => openPkaCard(),
+    'builder-card': () => openBuilderCard(),
     'export-structure': exportStructure,
     reset: () => viewer.reset(),
     spin: () => update({ spin: !viewer.state.spin }),
