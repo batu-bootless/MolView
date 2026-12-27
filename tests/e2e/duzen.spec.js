@@ -215,5 +215,30 @@ describe('Pencere düzeni', () => {
     await win.keyboard.press('Escape');
   });
 
+  it('dar pencerede ve yan yana görünümde sahne araçları birbirini örtmez', async () => {
+    const size = (w, h) => ctx.app.evaluate(({ BrowserWindow }, [a, b]) => { BrowserWindow.getAllWindows()[0].setBounds({ x: 0, y: 0, width: a, height: b }); }, [w, h]);
+    const clash = () => win.evaluate(() => {
+      const l = ['#sg-filter', '#sg-quick', '#sg-left', '#sg-right', '.vcube', '.toolbar', '#legend', '#scale-bar'].map((k) => [k, document.querySelector(k)])
+        .filter(([, e]) => e && e.offsetWidth).map(([k, e]) => [k, e.getBoundingClientRect()]);
+      const st = document.querySelector('#stage').getBoundingClientRect();
+      const out = l.filter(([, r]) => r.left < st.left || r.right > st.right).map(([k]) => `${k} dışarıda`);
+      l.forEach(([a, r], i) => { for (const [b, q] of l.slice(i + 1)) if (Math.min(r.right, q.right) - Math.max(r.left, q.left) > 3 && Math.min(r.bottom, q.bottom) - Math.max(r.top, q.top) > 3) out.push(`${a} × ${b}`); });
+      return out;
+    });
+    try {
+      for (const [w, h] of [[1280, 800], [1024, 720]]) {
+        await size(w, h);
+        for (const v of ['3d', 'split']) {
+          await win.click(`.view-switch [data-view="${v}"]`);
+          await win.waitForTimeout(600);
+          assert.deepEqual(await clash(), [], `${w} px, ${v}`);
+        }
+      }
+    } finally {
+      await size(1440, 900);
+      await win.click('.view-switch [data-view="3d"]');
+    }
+  });
+
   it('konsol hatası yok', () => assert.deepEqual(ctx.errors, []));
 });

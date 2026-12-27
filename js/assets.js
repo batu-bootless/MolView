@@ -14,7 +14,7 @@
   const doc = root.document;
   const T = (s) => (M3D.I18N && M3D.I18N.lang === 'en' ? M3D.I18N.t(s) : s);
   const KEY = 'molview.varliklar';
-  const SIZES = [50, 60, 84, 112];
+  const SIZES = [50, 64, 84, 112];
   const DRAG = 'application/x-molview-asset';
   let opts = { size: 1, list: false, recent: [], path: [] };
   try {

@@ -195,6 +195,8 @@
       h('aside', { class: 'tip-card', id: 'tip-card', 'aria-label': T('İpucu'), 'data-noi18n': true, hidden: true }),
       h('div', { class: 'scale-bar', id: 'scale-bar', 'data-noi18n': true, hidden: true }, h('span'), h('i', { 'aria-hidden': 'true' })));
     stage.append(hud);
+    // Dar sahne (yan yana görünüm, küçük pencere): alt çubuk kısalır, sağa yaslanır
+    if (root.ResizeObserver) new root.ResizeObserver(([e]) => { const w = e.contentRect.width; if (!w) return; stage.classList.toggle('is-narrow', w < 600); stage.classList.toggle('is-mid', w < 720); }).observe(hud);
     hud.addEventListener('contextmenu', (e) => { const b = e.target.closest('.sg-btn[data-key]'); if (b) { e.preventDefault(); pinMenu(b.dataset.key, e); } });
     const on = (id, fn) => { const b = $(id); if (b) b.addEventListener('click', fn); };
     on('btn-fitsel', () => o.run('zoom-selection'));
