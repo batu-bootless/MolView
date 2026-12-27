@@ -590,7 +590,20 @@
         const t = angle(w[0], i, w[1]);
         if (t > 160) { const k = nb[i].slice().sort((a, b) => short(a) - short(b))[0]; m.bonds[k[1]].o = 3; done.add(i); done.add(k[0]); }
         else if (t > 115.5 && nb[i].some((x) => gain(x[1]) > 0.03)) sp2.push(i);
+        else if (t > 100 && nb[i].some((x) => gain(x[1]) > 0.06) && flatFive(i)) sp2.push(i);   // pirol, imidazol, tiyofen: iç açı ≈ 108°
       } else if (w.length === 1 && gain(nb[i][0][1]) > 0.12) sp2.push(i);
+    }
+    function flatFive(i) {                                               // düzlemsel beşli halkanın üyesi mi
+      const [a, b] = nb[i].map((x) => x[0]);
+      for (const [c] of nb[a]) for (const [d] of nb[b]) {
+        if (c === i || d === i || c === d || c === b || d === a || !nb[c].some((x) => x[0] === d)) continue;
+        const P = [i, a, c, d, b].map((k) => xyz(m.atoms[k]));
+        const o = [0, 1, 2].map((k) => P.reduce((s, q) => s + q[k], 0) / 5);
+        const n = V3.cross(V3.sub(P[1], P[0]), V3.sub(P[3], P[0]));
+        const l = V3.len(n) || 1;
+        if (P.every((q) => Math.abs(V3.dot(n, V3.sub(q, o))) / l < 0.1)) return true;
+      }
+      return false;
     }
     function gain(k) {                                                   // tek bağ uzunluğundan ne kadar kısa (Å)
       const { a, b } = m.bonds[k];

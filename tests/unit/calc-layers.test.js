@@ -244,3 +244,14 @@ test('ligandın hidrojenleri: tamsa olduğu gibi alınır ve yük hidrojen sayı
   assert.equal(S.formula(d.high.map((i) => d.atoms[i][0])), 'C10H15N2O3S');
   assert.equal(C.components(d.atoms).filter((x) => x.some((i) => d.high.includes(i))).length, 1);
 });
+
+test('bağ mertebesi: beşli aromatik halkadaki CH karbonları doymuş sayılmaz', () => {
+  const ring = (el, r) => el.map((e, k) => ({ el: e, x: r * Math.cos((k * 2 * Math.PI) / 5), y: r * Math.sin((k * 2 * Math.PI) / 5), z: 0 }));
+  const Bd = require('../../js/builder3d.js');
+  const L = require('../../js/calc-layers.js');
+  const imidazole = L.perceiveBonds(Bd.fromAtoms(ring(['N', 'C', 'N', 'C', 'C'], 1.155)));        // bağlar ≈ 1,36 Å
+  assert.strictEqual(imidazole.bonds.filter((b) => b.o === 2).length, 2);
+  assert.deepStrictEqual(imidazole.atoms.map((_, i) => Bd.implicitH(imidazole, i)).reduce((a, b) => a + b, 0), 4);
+  const cyclopentane = L.perceiveBonds(Bd.fromAtoms(ring(['C', 'C', 'C', 'C', 'C'], 1.306)));      // düz ama tek bağ uzunluğunda
+  assert.strictEqual(cyclopentane.bonds.filter((b) => b.o === 2).length, 0);
+});
