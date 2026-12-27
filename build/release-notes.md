@@ -1,3 +1,18 @@
+## MolView 0.52.0
+
+**Ham spektrum işleme**
+- Çözümleme şeridine "Ham spektrum ve doğrulama…" eklendi. Cihazdan gelen ham NMR verisi (FID) doğrudan okunur: JCAMP-DX NTUPLES sayfaları ya da zaman–gerçek–sanal sütunlu düz metin. İşlenmiş spektrum dosyaları da açılabilir.
+- İşleme adımları pencereden ayarlanır: çizgi genişletme (üstel pencere), sıfır doldurma, hızlı Fourier dönüşümü, sabit (ph0) ve birinci derece (ph1) faz düzeltmesi, eşitsiz en küçük karelerle temel çizgi ve referans kaydırması. "Kendiliğinden faz" seçeneği fazı kendisi arar; bulduğu değerler alanlara yazılır, istenirse elle değiştirilebilir.
+- Spektrum ppm ekseninde (azalan) çizilir; tepeler gürültü katına ve en küçük tepe oranına göre seçilir, parabolik uç ile alt nokta hassasiyetinde yerleştirilir. Yakın çizgiler tek çokluk olarak toplanır: çizgi sayısından s, d, t, q, quint, sext, sept adları, dd ve dt ayrımı ve J değerleri (Hz) bulunur. Her bölgenin integrali ve bağıl proton payı tabloya yazılır; tablo CSV olarak kaydedilebilir ya da tablo ekranına aktarılabilir.
+
+**Otomatik yapı doğrulama**
+- "Doğrulama" sekmesi açık yapının kestirilen kaymalarıyla ölçülen tepeleri karşılaştırır. Kestirim kuantum hesabı gerektirmez: sp³ karbonda Grant–Paul bağıntısı ve hetero atom α/β/γ katkıları, aromatik halkada ipso/orto/meta/para katkıları, karbonil alt türlerine (aldehit, keton, asit, ester, amit) göre temel değerler, aynı karbondaki elektronegatif gruplar için çift düzeltmesi kullanılır; eşdeğer atomlar tek sinyalde toplanır. Tipik sapma ¹H için ±0,3 ppm, ¹³C için ±4 ppm; değişken protonlar (OH, NH) geniş hoşgörüyle değerlendirilir. Kuantum perdeleme sonucunuz varsa kaymaları "elle girilen liste" olarak yapıştırabilirsiniz.
+- Eşleştirme en küçük toplam farkı veren atamadır (Macar yöntemi), yani yakın iki sinyal birbirine karışmaz. Sonuç 0–100 arası bir puan ve "uyuyor / kararsız / uymuyor" yargısıdır; ortalama ve en büyük sapma, eşleşen, eksik ve fazla tepe sayısı ile integral uyumu ayrı ayrı görünür. Atama tablosu hangi atomun hangi tepeye düştüğünü, farkını ve proton sayısını gösterir.
+- "Açık yapıları sırala" düğmesi sekmelerdeki bütün yapıları aynı spektruma göre puanlar ve en iyiden başlayarak sıralar; birinciyle ikinci arasındaki fark da yazılır. Bütün tablolar CSV olarak kaydedilebilir.
+
+**Düzeltme**
+- 0.51.0 yayını, sürüm notları dosyası GitHub'ın 125 000 karakterlik gövde sınırını aştığı için tamamlanamamıştı. Yayın adımı artık gövdeyi yalnız o sürümün bölümünden kuruyor; 0.51.0 ile gelen pKa–tautomer penceresi ve yapı kurucular (polimer, dilim/yüzey ve adsorpsiyon, çözücü kutusu) bu sürümle birlikte geliyor.
+
 ## MolView 0.51.0
 
 **pKa, protonasyon durumu ve tautomerler**
