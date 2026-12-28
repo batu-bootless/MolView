@@ -61,6 +61,9 @@
   let busy = 0;
   let others = []; // sekmeye sığmayan ligandlar
   let pin = true;
+  let solo = false; // diyagram açıkken ekranda yalnız 3B ve diyagram kalır
+  let again = null; // diyagram ekrandan çekilince geri gelen paneller; dönünce yalnız bunlar yeniden gizlenir
+  let quiet = false; // kenara kendiliğinden çekildi: paneller yerinden oynamaz
 
   const extras = () => M3D.Extras.get();
   const list = () => extras().diagrams || [];
@@ -705,6 +708,7 @@
     save: '<path d="M5 4h11l3.500 3.500V20H5z"/><path d="M8.500 4v5h6V4M8.500 20v-6h7v6"/>',
     gear: '<circle cx="12" cy="12" r="3"/><path d="M12 3.500v2.600M12 17.900v2.600M3.500 12h2.600M17.900 12h2.600M6 6l1.800 1.800M16.200 16.200 18 18M18 6l-1.800 1.800M7.800 16.200 6 18"/><circle cx="12" cy="12" r="5.900"/>',
     pin: '<path d="M8 3.500h8M9.500 3.500v6L7 13h10l-2.500-3.500v-6M12 13v7.500"/>',
+    panels: '<rect x="3" y="4.500" width="18" height="15" rx="1.500"/><path d="M9 4.500v15M9 14h12"/>',
     min: '<path d="M5 18h14"/>', max: '<rect x="5" y="5" width="14" height="14" rx="1"/>', x: '<path d="m6 6 12 12M18 6 6 18"/>',
     left: '<path d="m14.500 6-6 6 6 6"/>', right: '<path d="m9.500 6 6 6-6 6"/>', more: '<path d="m6 9.500 6 6 6-6"/>',
     sheet: '<path d="M6 3.500h8l4 4v13H6z"/><path d="M14 3.500V8h4"/>',
@@ -725,10 +729,11 @@
     el = { b: {} };
     el.b.saveTop = btn('save', 'Çizimi kaydet', (e) => saveMenu(e.currentTarget));
     el.b.pin = btn('pin', 'Sabitle: kapalıyken sahneye tıklanınca pencere kenara çekilir', () => { pin = !pin; el.b.pin.setAttribute('aria-pressed', String(pin)); }, 'dk-btn dk-pin', { at: { 'aria-pressed': 'true' } });
+    el.b.panels = btn('panels', 'Öbür paneller: gizli olanları göster', (e) => panelMenu(e.currentTarget), 'dk-btn', { at: { 'aria-haspopup': 'menu' } });
     el.b.max = btn('max', 'Bütün alanı kapla', () => maximize(), 'dk-btn', { at: { 'aria-pressed': 'false' } });
     const head = h('header', { class: 'dk-head ix-head' }, h('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true', html: SVGS.head }), h('h2', { id: 'ix-title', text: T('Etkileşim tasarımcısı') }),
       btn('help', 'Yardım', () => M3D.IxDialogs.help(T)), el.b.saveTop, btn('gear', 'Diyagram ayarları', () => openSettings()), h('span', { class: 'ix-gap' }),
-      el.b.pin, btn('min', 'Kenara çek', () => tuck(true)), el.b.max, btn('x', 'Kapat', () => close()));
+      el.b.panels, el.b.pin, btn('min', 'Kenara çek', () => tuck(true)), el.b.max, btn('x', 'Kapat', () => close()));
     el.tabs = h('div', { class: 'ix-tabs', role: 'tablist', 'aria-label': T('Çizimler') });
     el.tabs.addEventListener('scroll', arrows, { passive: true });
     el.tabs.addEventListener('wheel', (e) => { if (!e.deltaX) { el.tabs.scrollLeft += e.deltaY; e.preventDefault(); } }, { passive: false });
@@ -789,10 +794,38 @@
         isHidden: () => env.stage.dataset.ix !== 'on', hide: (v) => { if (v) tuck(true); else tuck(false); },
       });
     }
-    env.viewer.el.addEventListener('pointerdown', () => { if (!pin && isOpen()) tuck(true); }, true);
+    env.viewer.el.addEventListener('pointerdown', () => { if (!pin && isOpen()) tuck(true, true); }, true);
+  }
+  /** Diyagram ekrandayken öbür panelleri ve şeridi gizler; kapanınca ya da başka görünüme geçilince geri getirir. */
+  function focus() {
+    const P = M3D.Panels;
+    if (!P || !P.focus) return;
+    const { ix, view } = env.stage.dataset;
+    const want = solo && view === '3d' && (ix === 'on' || (ix === 'min' && quiet));
+    if (want === P.focusing()) return;
+    if (want) P.focus(true, again); else again = P.focus(false);
+  }
+  function setSolo(on) {
+    solo = on;
+    again = null;
+    if (on && M3D.Panels.focusing()) M3D.Panels.focus(true); // sonradan açılanlar da gizlenir
+    focus();
+  }
+  function panelMenu(b) {
+    const P = M3D.Panels;
+    const W = M3D.Workbench;
+    const r = b.getBoundingClientRect();
+    const one = (k, label, key) => ({ label, key, checked: P.isOpen(k), run: () => P.toggle(k) });
+    M3D.ctxMenu(r.left, r.bottom + 2, [
+      P.focused() ? { label: 'Bütün panelleri göster', run: () => setSolo(false) } : { label: 'Yalnız 3B ve diyagram', run: () => setSolo(true) },
+      { sep: true },
+      { label: 'Araç şeridi', key: 'Ctrl+F1', checked: !W.folded(), run: () => W.fold(!W.folded()) },
+      one('doc', 'Belge', 'Alt+1'), one('insp', 'Denetçi', 'Alt+2'), one('info', 'Bilgi'), one('hist', 'Geçmiş', 'Alt+3'), one('assets', 'Varlıklar', 'Alt+4'), one('anim', 'Animatör', 'Alt+7'),
+    ]);
   }
   function layout(state) {
     env.stage.dataset.ix = state;
+    focus();
     root.requestAnimationFrame(() => { root.dispatchEvent(new root.Event('dock-change')); env.viewer.v.resize(); env.viewer.v.render(); });
     if (M3D.Workbench) M3D.Workbench.sync();
   }
@@ -800,12 +833,12 @@
     if (!el) build();
     if (env.stage.dataset.view !== '3d') env.setView('3d');
     const was = isOpen();
-    if (!was) layout('on');
+    if (!was) { solo = true; again = null; layout('on'); }
     sync();
     return !was;
   }
-  function close() { if (!el) return; maximize(false); layout(''); sync(); }
-  function tuck(on) { if (!el) return; if (on) maximize(false); layout(on ? 'min' : 'on'); sync(); }
+  function close() { if (!el) return; maximize(false); solo = false; layout(''); sync(); }
+  function tuck(on, auto = false) { if (!el) return; if (on) maximize(false); quiet = on && auto; layout(on ? 'min' : 'on'); sync(); }
   function maximize(on = !env.stage.classList.contains('ix-max')) {
     env.stage.classList.toggle('ix-max', on);
     el.b.max.setAttribute('aria-pressed', String(on));
@@ -923,11 +956,12 @@
       selAtoms = s;
       if (isOpen()) paint();
     });
-    if (root.MutationObserver) new root.MutationObserver(() => { if (el) { if (isOpen() && env.stage.dataset.view === '3d') paint(); } }).observe(env.stage, { attributes: true, attributeFilter: ['data-view'] });
+    if (root.MutationObserver) new root.MutationObserver(() => { if (el) { focus(); if (isOpen() && env.stage.dataset.view === '3d') paint(); } }).observe(env.stage, { attributes: true, attributeFilter: ['data-view'] });
   }
 
   M3D.IxDesigner = {
     init, create, open, close, toggle, update, cleanPrefs, setTool, align, isOpen, RANGE,
+    solo: (on) => { if (el) setSolo(on); },
     get tool() { return tool; },
     /** Testler ve öbür ekranlar için: etkin çizimin sahnesi ve kaydı */
     state: () => ({ open: isOpen(), sheet: active(), scene: cur(), view: active() ? viewOf(active()) : null, show3d, others: others.length, stale: staleNow(), busy: busy > 0 }),

@@ -7,6 +7,8 @@
  *   M3D.Panels.isOpen(k) / show(k) / hide(k) / toggle(k)     k: doc | insp | info | hist | assets | anim
  *   M3D.Panels.remember(parça)          durumu saklar
  *   M3D.Panels.onChange(fn)             bir panel açılıp kapandığında
+ *   M3D.Panels.focus(açık, yalnız?)     bir ekran sahneyi tek başına kullanırken bütün panelleri ve şeridi geçici gizler;
+ *                                       focus(false) eskisini geri getirir. Geçici gizlilik diske yazılmaz.
  *   M3D.h(etiket, öznitelik, ...çocuk)  küçük DOM kurucusu (yeni panellerin ortak yardımcısı)
  */
 (function (root) {
@@ -75,7 +77,9 @@
   let env = {};
   let ready = false;
   const subs = [];
-  const save = () => { try { root.localStorage.setItem(KEY, JSON.stringify(st)); } catch { /* depolama kapalı ya da dolu */ } };
+  let held = null; // geçici gizlemeden önce açık olanlar: left | right | anim | ribbon
+  const holds = (k) => !!held && held.has(k);
+  const save = () => { try { root.localStorage.setItem(KEY, JSON.stringify({ ...st, anim: st.anim || holds('anim') })); } catch { /* depolama kapalı ya da dolu */ } };
   const drawer = () => root.matchMedia('(max-width: 1180px)').matches;
   const $ = (id) => doc.getElementById(id);
 
@@ -112,10 +116,10 @@
   function isOpen(k) {
     if (k === 'doc' || k === 'library' || k === 'search') return st.left === k && leftShown();
     if (k === 'insp' || k === 'info') return st.right === k && !doc.body.classList.contains('info-collapsed');
-    return !!st[k];
+    return !!st[k] && (k === 'anim' || !doc.body.classList.contains('info-collapsed')); // Geçmiş ve Varlıklar sağ sütundadır
   }
   function show(k) {
-    if (k === 'doc' || k === 'library' || k === 'search') { const t = $(`tab-${k}`); if (t) t.click(); showLeft(true); } else if (k === 'insp' || k === 'info') { st.right = k; doc.body.classList.remove('info-collapsed'); } else st[k] = true;
+    if (k === 'doc' || k === 'library' || k === 'search') { const t = $(`tab-${k}`); if (t) t.click(); showLeft(true); } else if (k === 'insp' || k === 'info') { st.right = k; doc.body.classList.remove('info-collapsed'); } else { st[k] = true; if (k !== 'anim') doc.body.classList.remove('info-collapsed'); }
     changed();
   }
   function hide(k) {
@@ -125,6 +129,38 @@
     changed();
   }
   const toggle = (k) => (isOpen(k) ? hide(k) : show(k));
+
+  /* ---------- Geçici gizleme ---------- */
+  const PART = {
+    left: { shown: () => !doc.body.classList.contains('lib-collapsed'), set: (on) => doc.body.classList.toggle('lib-collapsed', !on) },
+    right: { shown: () => !doc.body.classList.contains('info-collapsed'), set: (on) => doc.body.classList.toggle('info-collapsed', !on) },
+    anim: { shown: () => st.anim, set: (on) => { st.anim = on; } },
+    ribbon: { shown: () => !!M3D.Workbench && !M3D.Workbench.folded(), set: (on) => M3D.Workbench.fold(!on) },
+  };
+  /**
+   * @param {boolean} on
+   * @param {string[]} only  yalnız bunlar gizlenir (yarım bırakılan gizlemeyi sürdürmek için)
+   * @returns {string[]} focus(false): geri gelene kadar gizli duranlar
+   */
+  function focus(on, only = null) {
+    const back = [];
+    if (on) {
+      held = held || new Set();
+      doc.body.classList.remove('lib-open');
+      for (const [k, p] of Object.entries(PART)) {
+        if (!p.shown()) continue;
+        held.add(k); // gizlenmeden önce eklenir: saklanan durum "açık" kalır
+        if (!only || only.includes(k)) p.set(false);
+      }
+    } else if (held) {
+      for (const k of held) if (!PART[k].shown()) { back.push(k); PART[k].set(true); }
+      held = null;
+    }
+    changed();
+    return back;
+  }
+  /** Geçici gizlenenlerden hâlâ gizli olan var mı? */
+  const focused = () => !!held && [...held].some((k) => !(k === 'left' && drawer()) && !PART[k].shown());
 
   function init(o = {}) {
     env = o;
@@ -176,7 +212,8 @@
   }
 
   M3D.Panels = {
-    init, isOpen, show, hide, toggle, clean,
+    init, isOpen, show, hide, toggle, clean, focus, focused, holds,
+    focusing: () => !!held,
     remember(p) { Object.assign(st, p); if (ready) changed(); },
     onChange: (f) => subs.push(f),
     state: () => st,

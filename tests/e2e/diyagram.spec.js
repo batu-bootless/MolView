@@ -24,6 +24,40 @@ const snap = (win) => win.evaluate(() => {
   };
 });
 
+/** Ekranda hangi paneller duruyor; ayrıca saklanan düzen (geçici gizleme oraya yazılmamalı). */
+const layout = (win) => win.evaluate(() => {
+  const vis = (q) => {
+    const e = document.querySelector(q);
+    if (!e || getComputedStyle(e).visibility === 'hidden') return false;
+    const r = e.getBoundingClientRect();
+    return r.width > 40 && r.height > 14;
+  };
+  const get = (k) => JSON.parse(localStorage.getItem(k) || '{}');
+  return {
+    open: Object.entries({ belge: '#library-panel', denetci: '#insp-pane, #info-panel:not([hidden])', gecmis: '#hist-box', varliklar: '#assets-box', animator: '#anim-box', serit: '#toolstrip .rb-body' })
+      .filter(([, q]) => q.split(', ').some(vis)).map(([k]) => k),
+    stage: document.querySelector('#stage').getBoundingClientRect().width / window.innerWidth,
+    saved: { anim: get('molview.dock').anim !== false, left: !(get('molview.yerlesim').left || {}).hidden, right: !(get('molview.yerlesim').right || {}).hidden, ribbon: !get('molview.serit').min },
+  };
+});
+const ALL = ['belge', 'denetci', 'gecmis', 'varliklar', 'animator', 'serit'];
+const SAVED = { anim: true, left: true, right: true, ribbon: true };
+/** Panellerin beklenen hale gelmesini bekler (sütun kayması kısa bir geçiştir). */
+async function panels(win, want, msg) {
+  let l;
+  for (let i = 0; i < 40; i++) {
+    l = await layout(win);
+    if (l.open.join() === want.join()) return l;
+    await win.waitForTimeout(150);
+  }
+  assert.deepEqual(l.open, want, msg);
+  return l;
+}
+async function panelMenu(win, label) {
+  await win.click('#ix-pane [data-act="panels"]');
+  await win.click(`.ctx-menu button:has-text("${label}")`);
+}
+
 /** Çizim hesabı eşzamansızdır: en az n etiketli bir sahne bekler. */
 async function ready(win, n = 3) {
   await win.waitForFunction((k) => {
@@ -109,6 +143,42 @@ describe('Etkileşim diyagramı', { timeout: 900000 }, () => {
     assert.ok(s.rows >= 6, `açıklama satırı: ${s.rows}`);
     assert.ok(await win.isVisible('#ix-pane .ix-left'));
     assert.ok(await win.isVisible('#ix-pane .ix-bottom'));
+  });
+
+  it('açılınca ekranda yalnız 3B ve diyagram kalır; paneller istenince açılır', async () => {
+    const { win } = ctx;
+    let l = await panels(win, [], 'paneller ve şerit gizli');
+    assert.ok(l.stage > 0.97, `sahne bütün genişliği kaplar: ${l.stage}`);
+    assert.ok(await win.isVisible('#viewer') && await win.isVisible('#ix-host'));
+    assert.deepEqual(l.saved, SAVED, 'geçici gizleme saklanan düzene yazılmaz');
+
+    await panelMenu(win, 'Belge');
+    l = await panels(win, ['belge'], 'yalnız istenen panel açılır');
+    assert.equal((await snap(win)).open, true, 'diyagram açık kalır');
+    await panelMenu(win, 'Belge');
+    l = await panels(win, [], 'yeniden gizlenir');
+    assert.deepEqual(l.saved, SAVED);
+
+    await win.click('.rz-right.rz-hidden');
+    await panels(win, ['denetci', 'gecmis', 'varliklar'], 'sağ kenardaki tutamak sağ sütunu açar');
+    await panelMenu(win, 'Bütün panelleri göster');
+    await panels(win, ALL, 'hepsi geri gelir');
+    assert.equal((await snap(win)).open, true);
+    await panelMenu(win, 'Yalnız 3B ve diyagram');
+    await panels(win, [], 'yeniden yalnız 3B ve diyagram');
+  });
+
+  it('başka görünümde paneller geri gelir, 3B’ye dönünce yeniden gizlenir', async () => {
+    const { win } = ctx;
+    await win.click('.view-switch [data-view="table"]');
+    await panels(win, ['belge', 'denetci', 'serit'], 'tabloda paneller yerinde');
+    await win.click('.view-switch [data-view="3d"]');
+    await panels(win, []);
+    await win.click('#ix-pane [data-act="min"]');
+    await panels(win, ALL, 'diyagram kenara çekilince paneller döner');
+    await win.click('.ix-tuck');
+    await panels(win, []);
+    await ready(win, 3);
   });
 
   it('açıklama: tık gizler, çift tık renk penceresi açar', async () => {
@@ -301,6 +371,18 @@ describe('Etkileşim diyagramı', { timeout: 900000 }, () => {
     await win.click('#ix-pane [data-act="x"]');
     await idle(win);
     assert.equal((await snap(win)).open, false);
+    const l = await panels(win, ALL, 'kapanınca önceki düzen döner');
+    assert.deepEqual(l.saved, SAVED);
+
+    // Diyagramdan önce kapalı olan panel, diyagram kapanınca da kapalı kalır
+    await win.click('#anim-box [data-close="anim"]');
+    const rest = ALL.filter((k) => k !== 'animator');
+    await panels(win, rest);
+    await ribbon(win, 'h-diagram');
+    await ready(win, 3);
+    await panels(win, []);
+    await win.click('#ix-pane [data-act="x"]');
+    await panels(win, rest, 'kapalı panel açılmaz');
     await ribbon(win, 'h-diagram');
     await ready(win, 3);
     assert.equal((await snap(win)).open, true);

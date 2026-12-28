@@ -16,6 +16,8 @@ Ligandın çevresiyle kurduğu etkileşimleri tek tıkla 2B kâğıda çizer. An
 - **2B ile 3B birlikte çalışır:** çizimde tıklanan etiket, atom ya da çizgi 3B'de de seçilir (Ctrl ekler),
   çift tık 3B görünümü oraya yakınlaştırır; aynı simgeler 3B sahnede de görünür, "3B'yi hizala" sahneyi
   çizimle aynı yöne çevirir.
+- **Sade ekran:** diyagram açılınca ekranda yalnız 3B ve diyagram kalır; öbür paneller diyagram başlığındaki
+  menüden ya da pencere kenarından istenince açılır, diyagram kapanınca eski düzen geri gelir.
 - **Çizimde düzenleme:** Ekle aracıyla seçili elementi ya da hazır parçayı tıklanan atoma bağlarsınız,
   Sil aracıyla atom kaldırılır; değişiklik 3B yapıya işlenir ve geri alınabilir. Protein dosyalarında
   ligand düzenleme PDB biçiminde çalışır.
@@ -26,8 +28,9 @@ Ligandın çevresiyle kurduğu etkileşimleri tek tıkla 2B kâğıda çizer. An
 - **Kayıt:** PNG, JPEG, BMP, SVG, TIFF ve EPS; temas listesi CSV; "Tabloya kaydet" ve "Rapora ekle".
   Çizimler proje dosyasında saklanır, açınca yerli yerinde gelir.
 - Hidrojeni olmayan kristal yapılarda hidrojen bağları uzaklıktan bulunur; bu davranış ayarlardan kapatılabilir.
-- Çizim geometriktir, enerji hesabı değildir. Ölçütler ve kaynaklar: `docs/etkilesim-diyagrami.md`.
+- Çizim geometriktir, enerji hesabı değildir.
 
 **Düzeltmeler**
-- Beş üyeli aromatik halkalarda bağ mertebesi algısı düzeltildi (`js/calc-layers.js`).
-- Reseptör seçiminde su ve ligand sorgusu düzeltildi (kenetlenme penceresi).
+- Beş üyeli aromatik halkalarda bağ mertebesi algısı düzeltildi.
+- “Sık kullanılanlar”daki reseptör seçimi artık çalışıyor (su ve ligand dışındaki atomları seçer).
+- Sağ sütun kapalıyken Geçmiş ve Varlıklar kısayolları (Alt+3, Alt+4) artık sütunu açar.

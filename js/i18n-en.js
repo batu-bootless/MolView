@@ -9,6 +9,11 @@
 
   const exact = {
     /* Etkileşim diyagramı tasarımcısı */
+    "Öbür paneller: gizli olanları göster": "Other panels: show the hidden ones",
+    "Bütün panelleri göster": "Show all panels",
+    "Yalnız 3B ve diyagram": "Only 3D and the diagram",
+    "Araç şeridi": "Ribbon",
+    "Geçmiş": "History",
     "Etkileşim diyagramı: seçili ligandın (seçim yoksa bütün ligandların) çevresiyle etkileşimlerini 2B çiz": "Interaction diagram: draw the selected ligand's interactions with its surroundings in 2D (all ligands when nothing is selected)",
     "Etkileşim diyagramı: ligandın çevresiyle etkileşimlerini 2B çiz, düzenle, kaydet": "Interaction diagram: draw, edit and save the ligand's interactions with its surroundings in 2D",
     "atom seçin.": "select atoms.",

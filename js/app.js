@@ -6667,7 +6667,7 @@
     feedback: () => { window.open('https://github.com/batu-bootless/molview/issues/new', '_blank', 'noopener'); },
     'layout-reset': () => {
       for (const k of ['molview.dock', 'molview.agac', 'molview.yerlesim']) try { localStorage.removeItem(k); } catch { /* depolama kapalı */ }
-      
+      M3D.IxDesigner.solo(false);
       for (const k of ['insp', 'hist', 'assets', 'anim', 'doc']) M3D.Panels.show(k);
       M3D.StageTools.reset();
     },

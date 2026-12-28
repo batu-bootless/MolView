@@ -109,6 +109,7 @@
    *   apply(px)  boyutu uygular; apply(null) CSS'teki varsayılana döner
    *   isHidden() / hide(bool)
    *   canShow    gizliyken tutamaktan geri açılabilir mi (varsayılan evet)
+   *   held()     kutu geçici olarak mı gizleniyor (öyleyse gizliliği saklanmaz)
    *   onChange() her değişiklikten sonra
    */
   function box(o) {
@@ -149,7 +150,7 @@
       }
       changed();
     }
-    function persist() { save(o.key, { size, hidden: !!o.isHidden() }); }
+    function persist() { save(o.key, { size, hidden: !!o.isHidden() && !(o.held && o.held()) }); }
 
     drag(el, {
       axis: o.axis,
@@ -259,6 +260,7 @@
       measure: () => rootPx('--left-w'),
       apply: (px) => setVar(html, '--left-w', px),
       isHidden: () => body.classList.contains('lib-collapsed'),
+      held: () => !!M3D.Panels && M3D.Panels.holds('left'),
       hide: (h) => body.classList.toggle('lib-collapsed', h),
     });
 
@@ -271,6 +273,7 @@
       measure: () => rootPx('--right-w'),
       apply: (px) => setVar(html, '--right-w', px),
       isHidden: () => body.classList.contains('info-collapsed'),
+      held: () => !!M3D.Panels && M3D.Panels.holds('right'),
       hide: (h) => body.classList.toggle('info-collapsed', h),
     });
     // "Mol" penceresi sağ kutunun yerinde açılır: kutu gizliyse geri gelir
@@ -285,9 +288,16 @@
     // Kütüphane düğmeyle ya da Ctrl+L ile gizlenip açılınca tutamak ve saklanan durum güncellenir
     if (root.MutationObserver) {
       let libWas = body.classList.contains('lib-collapsed');
+      let infoWas = body.classList.contains('info-collapsed');
       new root.MutationObserver(() => {
         const now = body.classList.contains('lib-collapsed');
-        if (now !== libWas) { libWas = now; ctl.left.remember(); }
+        if (now !== libWas) {
+          libWas = now;
+          // Geçici gizleme (diyagram açıkken) saklanmaz: uygulama öyle kapanırsa kutu sonraki açılışta yerinde olur
+          if (now && M3D.Panels && M3D.Panels.holds('left')) ctl.left.sync(); else ctl.left.remember();
+        }
+        const info = body.classList.contains('info-collapsed');
+        if (info !== infoWas) { infoWas = info; ctl.right.sync(); }
       }).observe(body, { attributes: true, attributeFilter: ['class'] });
     }
 
@@ -302,6 +312,7 @@
         measure: () => el.getBoundingClientRect().height - rootPx('--gap'),
         apply: (px) => setVar(html, name, px),
         isHidden: () => !M3D.Panels.isOpen(k),
+        held: () => M3D.Panels.holds(k),
         hide: (h) => { if (M3D.Panels.isOpen(k) === h) M3D.Panels.toggle(k); },
       });
     };

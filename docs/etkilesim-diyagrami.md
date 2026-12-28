@@ -66,16 +66,25 @@ da uygulanır. Ayarlardan kapatılırsa hidrojeni olmayan dosyada hidrojen bağ�
   (4,60 Å'deki kalıntı var, 4,93 Å'deki yok). Karbon–π'de LYS 745 (4,90 Å, 27°) var, MET 766 (3,80 Å, 31°)
   yok; donör–π'de ASP 855 N (3,79 Å, 12°) var; π–π'de PHE 856 (5,56 Å) var; halojen bağında LEU 788 O
   (3,23 Å, 160°) var; çakışmada HOH 78 (2,52 Å) var, HOH 18 (2,63 Å) yok.
-- **3S8L** (sülfat iyonu): LYS 913'te 3, ARG 803'te 2 iyonik çizgi.
-- **1AZM** (karbonik anhidraz): çinko bağı ve amit ağı.
+- **3POZ'daki sülfat iyonu:** yalnız iyonik çizgiler; LYS 913'te 3, ARG 803'te 2.
+- **3S8L** (çok kalıntılı peptit ligand): ligand tek çizim olur; amit, katyon–π ve fosfat etkileşimleri.
+- **1AZM** (karbonik anhidraz): çinko bağı; aynı çinkoya bağlı azotlar hidrojen bağı sayılmaz.
 - Bu üç yapı `tests/fixtures/ix-*.pdb` altında; ölçütlerin sınır içi/dışı davranışı
   `tests/unit/ix-detect.test.js` ve `tests/unit/ix-scene.test.js` ile sınanır.
 - **Geniş deneme:** 12 ayrı kristal yapı (1A4W, 1HVR, 1M17, 1OYT, 1STP, 1T4E, 2BSM, 2VTA, 3ERT, 4EY7,
-  4HBV, 5P21 — kinaz, proteaz, reseptör, şeker zinciri, iyon ve çözücü molekülleri) artı üç kabul yapısı:
-  **28 ligandın hepsinde hatasız**, en yavaş ligandda tanıma 32 ms. 9 002 atomlu yapıda (4EY7) tanıma 18–30 ms,
+  4HBV, 5P21): bulunan **28 ligandın hepsinde tanıma hata vermeden tamamlandı** (sonuçlar bu yapılarda tek tek
+  bir kaynakla karşılaştırılmadı); en yavaş ligandda tanıma 32 ms. 9 002 atomlu yapıda (4EY7) tanıma 18–30 ms,
   çözücü erişimi 2–7 ms.
 - Çözücü erişimi beklenen yönde: gömülü ligandda açık alan %8–15 (1HVR XK2 %8, 4EY7 E20 %13), yüzeydeki
   şeker zincirinde %70–74, sülfat iyonunda %55.
+
+## Ekran düzeni
+
+Diyagram açılınca ekranda yalnız 3B sahne ile diyagram kalır: sol ve sağ sütun, Animatör ve araç şeridinin
+düğmeleri gizlenir (şerit sekmeleri kalır). İstenen panel diyagram başlığındaki **Öbür paneller** menüsünden,
+pencerenin sol ve sağ kenarındaki tutamaktan, Arayüz sekmesinden ya da Alt+1…7 ile açılır. Diyagram kapanınca,
+kenara çekilince ya da başka bir görünüme geçilince önceki düzen geri gelir. Bu gizlilik geçicidir, saklanan
+panel düzenine yazılmaz.
 
 ## Çizimde düzenleme
 
@@ -91,7 +100,8 @@ Ekle ve Sil araçları 2B'de çalışır, değişiklik hep 3B yapıya uygulanır
 
 ## Kayıt
 
-Çizim PNG, JPEG, BMP, SVG, TIFF ve EPS olarak kaydedilir (resimler 300 nokta/inç, 2× ölçekli tuvalden).
+Çizim PNG, JPEG, BMP, SVG, TIFF ve EPS olarak kaydedilir (resimler 2× ölçekli tuvalden; dosyadaki
+çözünürlük bilgisi 300, BMP'de 72 nokta/inç).
 Temas listesi CSV olarak yazılır (tür, grup, zincir, ligand atomu, uzaklık, açı, bölge, sayı) ve aynı veri
 "Tabloya kaydet" ile tablo sekmesine, "Rapora ekle" ile rapora blok olarak eklenir. Çizimler `.molview`
 proje dosyasında `diyagramlar` alanında saklanır; eski sürümler bu alanı yok sayar.

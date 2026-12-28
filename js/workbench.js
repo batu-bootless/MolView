@@ -305,7 +305,7 @@
     m.setAttribute('aria-expanded', String(!on));
     m.title = T(on ? 'Şeridi aç (Ctrl+F1)' : 'Şeridi küçült (Ctrl+F1)');
     m.setAttribute('aria-label', T(on ? 'Şeridi aç' : 'Şeridi küçült'));
-    prefs({ min: on });
+    prefs({ min: on && !(M3D.Panels && M3D.Panels.holds('ribbon')) }); // geçici küçültme saklanmaz
     foldW = -1;
     fold();
   }
@@ -1069,6 +1069,8 @@
       return true;
     },
     sync() { if (strip) sync(); },
+    fold: (on) => { if (strip) minimize(on); },
+    folded: () => !strip || strip.classList.contains('rb-min'),
     /** Şerit düğmesini başka yerden çalıştırır (sahne şeritleri): menü o düğmenin yanında açılır. */
     press(key, from) { const b = btns[key]; if (!b || b.disabled) return; if (b.getAttribute('aria-haspopup')) openPop(key, from); else b.click(); },
     tool(key) { const b = btns[key]; if (!b) return null; const n = b.querySelector('.ts-name'); return { key, title: b.title, name: n ? n.textContent : b.title, disabled: b.disabled, pressed: b.getAttribute('aria-pressed'), html: b.querySelector('.ts-ic').innerHTML, menu: !!b.getAttribute('aria-haspopup') }; },

@@ -1048,7 +1048,12 @@
     if (f) { f.hidden = false; f.setAttribute('aria-expanded', 'false'); f.focus({ preventScroll: true }); }
     deactivate();
   }
-  const toggle = () => (panel && !panel.hidden ? close() : openPanel());
+  // Sağ sütun gizliyken (ör. diyagram açık) açık sohbet görünmez: kısayol onu kapatmaz, geri getirir
+  const toggle = () => {
+    if (!panel || panel.hidden) return openPanel();
+    if (!document.body.classList.contains('info-collapsed')) return close();
+    return document.body.classList.remove('info-collapsed');
+  };
 
   function init() {
     const f = fab();
