@@ -24,7 +24,7 @@
   'use strict';
   const M3D = (root.M3D = root.M3D || {});
 
-  const TIMEOUT = { sarPrepare: 180000, to3D: 60000, conformers: 60000, minimize3D: 60000, stereoLabels: 30000, substructure: 90000, similar: 90000, propSearch: 120000, identify: 120000, verifySub: 120000, scoreSim: 120000, profileBatch: 120000, warm: 90000, ligandPdbqt: 60000, receptorPdbqt: 60000 };
+  const TIMEOUT = { sarPrepare: 180000, to3D: 60000, conformers: 60000, minimize3D: 60000, stereoLabels: 30000, substructure: 90000, similar: 90000, propSearch: 120000, identify: 120000, verifySub: 120000, scoreSim: 120000, profileBatch: 120000, warm: 90000, ligandPdbqt: 60000, receptorPdbqt: 60000, prepareReceptor: 60000, inspectReceptor: 30000, prepareLigand: 90000 };
   let worker = null;
   let seq = 0;
   const pending = new Map();
@@ -103,5 +103,8 @@
     mcsMap: (a, b) => call('mcsMap', { a, b }),
     ligandPdbqt: (input, title) => call('ligandPdbqt', { input, title }),
     receptorPdbqt: (pdbText, opts = {}) => call('receptorPdbqt', { pdbText, ...opts }),
+    prepareLigand: (input, opts = {}) => call('prepareLigand', { input, ...opts }),
+    inspectReceptor: (pdbText) => call('inspectReceptor', { pdbText }),
+    prepareReceptor: (pdbText, opts = {}) => call('prepareReceptor', { pdbText, opts }),
   };
 })(typeof window !== 'undefined' ? window : globalThis);

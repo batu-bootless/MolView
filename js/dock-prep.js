@@ -88,7 +88,7 @@
   }
 
   const f = (n, w, d = 3) => n.toFixed(d).padStart(w);
-  function pdbqtLine(serial, name, resn, resi, x, y, z, type, charge = 0) {
+  function pdbqtLine(serial, name, resn, resi, x, y, z, type, charge = 0, chain = 'A') {
     const atomName = (name.length < 4 ? ' ' + name : name).padEnd(4).slice(0, 4);
     return (
       'ATOM  ' +
@@ -97,7 +97,7 @@
       atomName +
       ' ' +
       resn.padEnd(3).slice(0, 3) +
-      ' A' +
+      ' ' + (chain || 'A').slice(0, 1) +
       String(resi).padStart(4) +
       '    ' +
       f(x, 8) +
@@ -216,51 +216,126 @@
     return { pdbqt, torsions: fedges.length, atomMap };
   }
 
-  // Protein PDB → PDBQT (ağır atomlar; AutoDock türleri kalıntı/atom adından). Su ve seçili ligand atılır.
-  // Not: apolar H birleştirilir; polar H eklenmez (basitleştirme) — reseptör verici H-bağları modellenmez.
+  /* ---------- Reseptör ---------- */
+  // Protein PDB → PDBQT. Polar hidrojenler (N–H, O–H) HD olarak yazılır: motor bir ağır atomu ancak
+  // komşusunda HD varsa H-bağı VERİCİSİ sayar (kaynak: model.cpp assign_types/bonded_to_HD). S–H standart
+  // kurala uyarak HS yazılır (motorun H-bağı terimine girmez). Apolar (C–H) hidrojenler birleştirilir.
   const AROM_C = {
     PHE: new Set(['CG', 'CD1', 'CD2', 'CE1', 'CE2', 'CZ']),
     TYR: new Set(['CG', 'CD1', 'CD2', 'CE1', 'CE2', 'CZ']),
     TRP: new Set(['CG', 'CD1', 'CD2', 'CE2', 'CE3', 'CZ2', 'CZ3', 'CH2']),
     HIS: new Set(['CG', 'CD2', 'CE1']),
   };
+  for (const alias of ['HID', 'HIE', 'HIP', 'HSD', 'HSE', 'HSP']) AROM_C[alias] = AROM_C.HIS;
+  AROM_C.TRP.add('CH2');
   const HIS_N = new Set(['ND1', 'NE2']);
+  const HIS_RES = new Set(['HIS', 'HID', 'HIE', 'HIP', 'HSD', 'HSE', 'HSP']);
+  const WATER_RES = new Set(['HOH', 'WAT', 'DOD', 'H2O', 'SOL', 'TIP3']);
+  const RECEPTOR_METALS = new Set(['NA', 'MG', 'K', 'CA', 'MN', 'FE', 'ZN', 'CO', 'NI', 'CU', 'CD', 'HG']);
   function receptorType(resn, atomName, el) {
     if (el === 'C') return (AROM_C[resn] && AROM_C[resn].has(atomName)) ? 'A' : 'C';
-    if (el === 'N') return resn === 'HIS' && HIS_N.has(atomName) ? 'NA' : 'N';
+    if (el === 'N') return HIS_RES.has(resn) && HIS_N.has(atomName) ? 'NA' : 'N';
     if (el === 'O') return 'OA';
     if (el === 'S') return 'SA';
     return el;
   }
-  function receptorPDBQT(pdbText, { excludeLigand = null, keepMetals = true } = {}) {
-    const metals = new Set(['NA', 'MG', 'K', 'CA', 'MN', 'FE', 'ZN', 'CO', 'NI', 'CU', 'CD']);
+  /** H atomlarının bağlı olduğu ağır atomu bulur (hücreli arama, ≤ 1,35 Å) */
+  function attachHydrogens(heavy, hydro) {
+    const cell = 1.6;
+    const grid = new Map();
+    const gk = (p) => `${Math.floor(p.x / cell)},${Math.floor(p.y / cell)},${Math.floor(p.z / cell)}`;
+    heavy.forEach((a, i) => {
+      const k = gk(a);
+      let b = grid.get(k);
+      if (!b) grid.set(k, (b = []));
+      b.push(i);
+    });
     const out = [];
-    let serial = 0;
-    let atomCount = 0;
+    for (const h of hydro) {
+      const cx = Math.floor(h.x / cell);
+      const cy = Math.floor(h.y / cell);
+      const cz = Math.floor(h.z / cell);
+      let best = -1;
+      let bd = 1.35;
+      for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) for (let dz = -1; dz <= 1; dz++) {
+        const b = grid.get(`${cx + dx},${cy + dy},${cz + dz}`);
+        if (!b) continue;
+        for (const j of b) {
+          const a = heavy[j];
+          const d = Math.hypot(a.x - h.x, a.y - h.y, a.z - h.z);
+          if (d < bd) { bd = d; best = j; }
+        }
+      }
+      out.push({ h, parent: best });
+    }
+    return out;
+  }
+  /**
+   * receptorPDBQT(pdbText, opts) → { pdbqt, atomCount, donors, hydrogens }
+   * opts: { excludeLigand, keepMetals, keepWaters, keepHetero }
+   * donors: HD taşıyan ağır atom sayısı (hazırlığın işe yaradığının ölçüsü).
+   */
+  function receptorPDBQT(pdbText, { excludeLigand = null, keepMetals = true, keepWaters = false, keepHetero = false } = {}) {
+    const heavy = [];
+    const hydro = [];
     for (const line of String(pdbText).split(/\r?\n/)) {
       const rec = line.slice(0, 6).trim();
       if (rec !== 'ATOM' && rec !== 'HETATM') continue;
-      const resn = line.slice(17, 20).trim();
-      if (resn === 'HOH' || resn === 'WAT' || resn === 'DOD') continue;
+      const resn = line.slice(17, 20).trim().toUpperCase();
+      const water = WATER_RES.has(resn);
+      if (water && !keepWaters) continue;
       if (excludeLigand && resn === excludeLigand) continue;
-      let el = line.slice(76, 78).trim().toUpperCase();
       const atomName = line.slice(12, 16).trim();
-      if (!el) el = atomName.replace(/[^A-Za-z]/g, '').slice(0, 1); // element sütunu yoksa addan
-      if (el === 'H' || el === 'D') continue; // apolar H birleştir
-      const isHet = rec === 'HETATM';
-      if (isHet && metals.has(el.toUpperCase()) && !keepMetals) continue;
+      let el = line.slice(76, 78).trim().toUpperCase();
+      if (!el) el = atomName.replace(/[^A-Za-z]/g, '').slice(0, 1);
       const x = parseFloat(line.slice(30, 38));
       const y = parseFloat(line.slice(38, 46));
       const z = parseFloat(line.slice(46, 54));
-      if (!Number.isFinite(x)) continue;
-      const elc = el.length === 2 ? el[0] + el[1].toLowerCase() : el;
-      const type = metals.has(el.toUpperCase()) ? elc : receptorType(resn, atomName, el);
+      if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z)) continue;
+      const isHet = rec === 'HETATM';
+      const metal = RECEPTOR_METALS.has(el);
+      if (isHet && metal && !keepMetals) continue;
+      const rec2 = {
+        name: atomName, resn, el,
+        resi: parseInt(line.slice(22, 26), 10) || 1,
+        chain: line.slice(21, 22).trim() || 'A',
+        x, y, z, het: isHet, metal, water,
+      };
+      if (el === 'H' || el === 'D') hydro.push(rec2); else heavy.push(rec2);
+    }
+    const links = attachHydrogens(heavy, hydro);
+    const hOf = heavy.map(() => []);
+    for (const { h, parent } of links) if (parent >= 0 && /^[NOS]$/.test(heavy[parent].el)) hOf[parent].push(h);
+    const out = [];
+    let serial = 0;
+    let atomCount = 0;
+    let donors = 0;
+    let hydrogens = 0;
+    heavy.forEach((a, i) => {
+      // yabancı gruplar (kofaktör, başka ligand) yalnız istenince girer; metal ve su ayrı seçeneklerle
+      if (a.het && !a.metal && !a.water && !keepHetero && !isAminoResn(a.resn)) return;
+      const type = a.metal ? (a.el.length === 2 ? a.el[0] + a.el[1].toLowerCase() : a.el) : receptorType(a.resn, a.name, a.el);
       serial++;
       atomCount++;
-      out.push(pdbqtLine(serial, atomName, resn, parseInt(line.slice(22, 26), 10) || 1, x, y, z, type));
-    }
-    return { pdbqt: `REMARK  MolView receptor\n${out.join('\n')}\nTER\n`, atomCount };
+      out.push(pdbqtLine(serial, a.name, a.resn, a.resi, a.x, a.y, a.z, type, 0, a.chain));
+      const hs = hOf[i];
+      if (hs.length) {
+        if (a.el === 'N' || a.el === 'O') donors++;
+        for (const h of hs) {
+          serial++;
+          atomCount++;
+          hydrogens++;
+          out.push(pdbqtLine(serial, h.name || 'H', a.resn, a.resi, h.x, h.y, h.z, a.el === 'S' ? 'HS' : 'HD', 0, a.chain));
+        }
+      }
+    });
+    return { pdbqt: `REMARK  MolView receptor\n${out.join('\n')}\nTER\n`, atomCount, donors, hydrogens };
   }
+  const AMINO_RESN = new Set(['ALA', 'ARG', 'ASN', 'ASP', 'CYS', 'CYX', 'GLN', 'GLU', 'GLY', 'HIS', 'HID', 'HIE',
+    'HIP', 'HSD', 'HSE', 'HSP', 'ILE', 'LEU', 'LYS', 'MET', 'MSE', 'PHE', 'PRO', 'SEC', 'SER', 'THR', 'TRP', 'TYR', 'VAL',
+    'DA', 'DT', 'DG', 'DC', 'DU', 'A', 'U', 'G', 'C']);
+  const isAminoResn = (r) => AMINO_RESN.has(r);
 
-  M3D.DockPrep = { parseMolblock, perceive, rotatableBonds, atomTypes, ligandPDBQT, receptorPDBQT, pdbqtLine };
+  M3D.DockPrep = { parseMolblock, perceive, rotatableBonds, atomTypes, ligandPDBQT, receptorPDBQT, pdbqtLine, receptorType, attachHydrogens };
+  if (typeof module !== 'undefined' && module.exports) module.exports = M3D.DockPrep;
 })(typeof window !== 'undefined' ? window : globalThis);

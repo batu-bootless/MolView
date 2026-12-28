@@ -4,7 +4,7 @@
  * Kütüphaneler ilk ihtiyaçta yüklenir; RDKit ~7 MB wasm, OpenChemLib ~2,5 MB.
  */
 'use strict';
-importScripts('sar.js', 'chem-core.js', 'dock-prep.js', '../vendor/rdkit/RDKit_minimal.js');
+importScripts('sar.js', 'chem-core.js', 'pka.js', 'prep-protein.js', 'prep-ligand.js', 'dock-prep.js', '../vendor/rdkit/RDKit_minimal.js');
 
 const here = (p) => new URL(p, self.location.href).href;
 let rdP = null;
@@ -102,9 +102,66 @@ const OPS = {
     const r = self.M3D.DockPrep.ligandPDBQT(await rdkit(), molblock, { name: 'LIG' });
     return { pdbqt: r.pdbqt, torsions: r.torsions, molblock };
   },
-  async receptorPdbqt({ pdbText, excludeLigand, keepMetals }) {
+  /**
+   * Ligand hazırlama: 3B yapı → pH'a göre mikro-tür → PDBQT (+ istenirse halka konformerleri).
+   * pH verilmezse protonasyon değiştirilmez, yalnız merkezler bildirilir.
+   */
+  async prepareLigand({ input, title, pH, confs }) {
+    const OCL = await ocl();
+    const PL = self.M3D.PrepLigand;
+    const base = Core.to3D(OCL, input, { title: title || 'LIG' }).molblock;
+    const prot = Number.isFinite(pH)
+      ? PL.protonate(base, { pH })
+      : { molblock: base, charge: PL.summary(base).charge, changes: [], sites: PL.microstate(base, 7.4).sites };
+    const RD = await rdkit();
+    const main = self.M3D.DockPrep.ligandPDBQT(RD, prot.molblock, { name: 'LIG' });
+    const out = {
+      molblock: prot.molblock, pdbqt: main.pdbqt, torsions: main.torsions, atomMap: main.atomMap,
+      charge: prot.charge, changes: prot.changes, sites: prot.sites, summary: PL.summary(prot.molblock),
+      conformers: [],
+    };
+    const want = Math.max(0, Math.min(8, Number(confs) || 0));
+    if (want > 1) {
+      const { coords } = Core.conformers(OCL, prot.molblock, { count: want, budgetMs: 6000 });
+      for (const c of coords.slice(0, want)) {
+        try {
+          const mb = PL.withCoords(prot.molblock, c);
+          out.conformers.push({ molblock: mb, pdbqt: self.M3D.DockPrep.ligandPDBQT(RD, mb, { name: 'LIG' }).pdbqt });
+        } catch { /* bu konformer atlanır */ }
+      }
+    }
+    return out;
+  },
+  async receptorPdbqt({ pdbText, excludeLigand, keepMetals, keepWaters, keepHetero }) {
     // Reseptör: gerçek koordinatlar korunur (protein); su ve seçili ligand atılır
-    return self.M3D.DockPrep.receptorPDBQT(pdbText, { excludeLigand: excludeLigand || null, keepMetals: keepMetals !== false });
+    return self.M3D.DockPrep.receptorPDBQT(pdbText, {
+      excludeLigand: excludeLigand || null,
+      keepMetals: keepMetals !== false,
+      keepWaters: keepWaters === true,
+      keepHetero: keepHetero === true,
+    });
+  },
+  // Protein dosyasının içeriği: zincirler, sular, yabancı gruplar, metaller, eksik atomlar, kopukluklar
+  async inspectReceptor({ pdbText }) {
+    return self.M3D.PrepProtein.inspect(pdbText);
+  },
+  /**
+   * Reseptör hazırlama: zincir/altloc/su seçimi, pH'a göre kalıntı durumları, polar hidrojen ve PDBQT.
+   * donors: HD taşıyan ağır atom sayısı — hidrojensiz reseptörde motor hiç H-bağı vericisi görmez.
+   */
+  async prepareReceptor({ pdbText, opts }) {
+    const o = opts || {};
+    const prep = self.M3D.PrepProtein.prepare(pdbText, o);
+    const r = self.M3D.DockPrep.receptorPDBQT(prep.pdb, {
+      excludeLigand: o.excludeLigand || null,
+      keepMetals: o.keepMetals !== false,
+      keepWaters: o.waters === 'keep' || o.waters === 'pocket',
+      keepHetero: o.hetero === 'keep' || !!o.keepLigand,
+    });
+    return {
+      pdb: prep.pdb, log: prep.log, states: prep.states, counts: prep.counts,
+      pdbqt: r.pdbqt, atomCount: r.atomCount, donors: r.donors, hydrogens: r.hydrogens,
+    };
   },
   async sarPrepare({ items, opts }) {
     return { items: Core.sarPrepare(await rdkit(), items, opts || {}) };
