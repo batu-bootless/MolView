@@ -1,7 +1,6 @@
 # Sürüm notu taslağı — Etkileşim diyagramı
 
-> Bu dosya taslaktır. Yayın istendiğinde bu metin `build/release-notes.md` dosyasının başına
-> yeni sürüm başlığıyla eklenir; sürüm numarası bu işte **değiştirilmedi**.
+> Bu metin 0.54.0 sürümünde yayımlandı; geçerli hali `build/release-notes.md` dosyasındadır.
 
 **Etkileşim diyagramı**
 Ligandın çevresiyle kurduğu etkileşimleri tek tıkla 2B kâğıda çizer. Ana sayfa ve Biyoloji şeridindeki

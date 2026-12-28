@@ -9,6 +9,7 @@
 
   const exact = {
     /* Etkileşim diyagramı tasarımcısı */
+    "Ligandın çevresiyle etkileşimlerini 2B kâğıda çizer; 3B sahneyle birlikte çalışır, çizimde düzenlenir ve kaydedilir.": "Draws a ligand's interactions with its surroundings on a 2D sheet; works together with the 3D scene, and can be edited and saved.",
     "Öbür paneller: gizli olanları göster": "Other panels: show the hidden ones",
     "Bütün panelleri göster": "Show all panels",
     "Yalnız 3B ve diyagram": "Only 3D and the diagram",

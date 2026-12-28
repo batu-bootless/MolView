@@ -44,8 +44,9 @@
     ['gecmis', 'Geçmiş', 'Yaptığınız her işlem adıyla listelenir. Bir satıra tıklayınca belge o ana döner.', () => M3D.Panels.show('hist')],
     ['belge', 'Belgede arama', 'Belge panelindeki kutuya ad ya da sorgu yazın: “zincir A”, “kalıntı 3-20”, “5 Å ligand”. Bulunanlar tek tıkla seçilir.', () => env.run('tree-find')],
   ];
-  /** 0.53.0 yenilikleri: başlık, metin, ilgili şerit sekmesi. */
+  /** Son sürümlerin yenilikleri (yeni olan üstte): başlık, metin, ilgili şerit sekmesi. */
   const NEWS = [
+    ['Etkileşim diyagramı', 'Ligandın çevresiyle etkileşimlerini 2B kâğıda çizer; 3B sahneyle birlikte çalışır, çizimde düzenlenir ve kaydedilir.', 'home'],
     ['Yeni ana pencere', 'Belge ağacı, Denetçi, Geçmiş, Varlıklar ve Animatör panelleri; her biri iğnelenir, gizlenir, kenarından boyutlanır.', 'iface'],
     ['Animatör', 'Sahnedeki yapılardan ve kameradan sunum hazırlayın: 34 efekt, anahtar kareler, 31 hız eğrisi, video ve GIF kaydı.', 'anim'],
     ['İşleme efektleri', 'Parlama, alan derinliği, zemin ızgarası ve zemine düşen yumuşak gölge.', 'view'],
