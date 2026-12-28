@@ -1,6 +1,6 @@
 /*
- * Belgeye bağlı ekler: adlı gruplar, sahne notları, atom renkleri, saklanan konumlar (konformasyon), yollar, sunumlar ve
- * etkileşim diyagramları.
+ * Belgeye bağlı ekler: adlı gruplar, sahne notları, atom renkleri, saklanan konumlar (konformasyon), yollar, sunumlar,
+ * etkileşim diyagramları ve yerleştirme kayıtları.
  * Her molekül sekmesi kendi eklerini taşır; proje dosyasına isteğe bağlı alanlar olarak yazılır, okurken doğrulanır.
  *
  *   clean(ham, atomSayısı)     doğrulanmış ekler (saf)
@@ -11,10 +11,10 @@
 (function (root) {
   'use strict';
   const M3D = (root.M3D = root.M3D || {});
-  const MAX = { groups: 200, notes: 300, confs: 200, paths: 40, shows: 20, diagrams: 60 };
+  const MAX = { groups: 200, notes: 300, confs: 200, paths: 40, shows: 20, diagrams: 60, docks: 40 };
   const PATH_NUMBERS = 6e6; // yol başına en çok sayı (yaklaşık 2 milyon koordinat üçlüsü)
 
-  const blank = () => ({ groups: [], notes: [], tint: [], confs: [], paths: [], shows: [], active: null, diagrams: [], sheet: null });
+  const blank = () => ({ groups: [], notes: [], tint: [], confs: [], paths: [], shows: [], active: null, diagrams: [], sheet: null, docks: [] });
   const str = (s, n) => String(s == null ? '' : s).slice(0, n);
   const hex = (s) => (/^#[0-9a-f]{6}$/i.test(s) ? s.toLowerCase() : null);
   let seq = 0;
@@ -43,7 +43,41 @@
     out.active = out.shows.some((s) => s.id === r.active) ? r.active : out.shows.length ? out.shows[0].id : null;
     for (const d of list(r.diagrams).slice(0, MAX.diagrams)) { const v = diagram(d, idx); if (v) out.diagrams.push(v); }
     out.sheet = out.diagrams.some((d) => d.id === r.sheet) ? r.sheet : out.diagrams.length ? out.diagrams[0].id : null;
+    for (const d of list(r.docks).slice(0, MAX.docks)) { const v = dockRun(d); if (v) out.docks.push(v); }
     return out;
+  }
+
+  /**
+   * Yerleştirme kaydı: hazırlık özeti, bölge ve kutu, motor ayarları, poz tablosu ve en iyi pozun yapısı.
+   * Atom dizini tutmaz (ligand ayrı bir yapıdır), bu yüzden yeniden eşlemeden etkilenmez.
+   * Skor bir tahmindir; kayıt da bunu başlığıyla taşır.
+   */
+  function dockRun(d) {
+    if (!d || typeof d !== 'object') return null;
+    const n6 = (v) => (Number.isFinite(+v) ? Math.round(+v * 1e4) / 1e4 : null);
+    const obj = (o, keys) => { const m = {}; if (o && typeof o === 'object') for (const k of keys) if (o[k] != null) m[k] = typeof o[k] === 'string' ? str(o[k], 80) : n6(o[k]); return m; };
+    const poses = (Array.isArray(d.poses) ? d.poses : []).slice(0, 60).map((x) => ({
+      pose: n6(x && x.pose), score: n6(x && x.score), rmsdLb: n6(x && x.rmsdLb), rmsdUb: n6(x && x.rmsdUb),
+      cluster: str(x && x.cluster, 4), efficiency: n6(x && x.efficiency),
+    })).filter((x) => x.score != null);
+    if (!poses.length) return null;
+    const contacts = (Array.isArray(d.contacts) ? d.contacts : []).slice(0, 80)
+      .map((c) => ({ type: str(c && c.type, 24), label: str(c && c.label, 60), d: n6(c && c.d) }))
+      .filter((c) => c.type);
+    return {
+      id: str(d.id || uid('yl'), 40),
+      name: str(d.name, 120),
+      date: str(d.date, 40),
+      receptor: obj(d.receptor, ['name', 'chains', 'donors', 'hydrogens', 'atoms']),
+      ligand: obj(d.ligand, ['name', 'heavy', 'torsions', 'charge', 'mass', 'smiles']),
+      site: obj(d.site, ['cx', 'cy', 'cz', 'volume']),
+      box: obj(d.box, ['cx', 'cy', 'cz', 'sx', 'sy', 'sz', 'spacing']),
+      opts: obj(d.opts, ['scoring', 'mode', 'exhaustiveness', 'numModes', 'energyRange', 'seed', 'flex', 'ms']),
+      poses,
+      contacts,
+      best: str(d.best, 400000) || null,
+      rmsd: n6(d.rmsd),
+    };
   }
 
   /**
@@ -94,6 +128,7 @@
         d.at.forEach((i, k) => { const j = f(i); if (j != null) { at.push(j); xy.push(d.xy[k]); } });
         return { ...d, atoms: go(d.atoms), at, xy };
       }).filter((d) => d.atoms.length || d.blank),
+      docks: (x.docks || []).slice(), // yerleştirme kayıtları atom dizini tutmaz
     };
   }
 
@@ -101,7 +136,7 @@
   let cur = blank();
   let env = null;
   const subs = [];
-  const empty = (x) => !x.groups.length && !x.notes.length && !x.tint.length && !x.confs.length && !x.paths.length && !x.shows.length && !(x.diagrams || []).length;
+  const empty = (x) => !x.groups.length && !x.notes.length && !x.tint.length && !x.confs.length && !x.paths.length && !x.shows.length && !(x.diagrams || []).length && !(x.docks || []).length;
 
   /** Notları ve atom renklerini sahneye işler. */
   function paint() {
@@ -129,7 +164,7 @@
     get: () => cur,
     /** fn(ekler) içinde değişiklik yapılır; ad verilirse geçmişe yazılır. */
     change(fn, name, kind = 'doc') {
-      cur = { ...cur, groups: cur.groups.slice(), notes: cur.notes.slice(), tint: cur.tint.slice(), confs: cur.confs.slice(), paths: cur.paths.slice(), shows: cur.shows.slice(), diagrams: cur.diagrams.slice() };
+      cur = { ...cur, groups: cur.groups.slice(), notes: cur.notes.slice(), tint: cur.tint.slice(), confs: cur.confs.slice(), paths: cur.paths.slice(), shows: cur.shows.slice(), diagrams: cur.diagrams.slice(), docks: (cur.docks || []).slice() };
       fn(cur);
       changed();
       if (env && env.touch) env.touch();
@@ -144,9 +179,10 @@
         gruplar: cur.groups, notlar3b: cur.notes, renkler: cur.tint, konformasyonlar: cur.confs.map((c) => ({ ...c, xyz: r3(c.xyz) })),
         yollar: cur.paths.map((p) => ({ ...p, frames: p.frames.map(r3) })), sunumlar: cur.shows, etkinSunum: cur.active,
         ...(cur.diagrams.length ? { diyagramlar: cur.diagrams, etkinDiyagram: cur.sheet } : {}),
+        ...((cur.docks || []).length ? { yerlestirme: cur.docks } : {}),
       };
     },
-    unpack(p, n) { const r = p && typeof p === 'object' ? p : {}; return clean({ groups: r.gruplar, notes: r.notlar3b, tint: r.renkler, confs: r.konformasyonlar, paths: r.yollar, shows: r.sunumlar, active: r.etkinSunum, diagrams: r.diyagramlar, sheet: r.etkinDiyagram }, n); },
+    unpack(p, n) { const r = p && typeof p === 'object' ? p : {}; return clean({ groups: r.gruplar, notes: r.notlar3b, tint: r.renkler, confs: r.konformasyonlar, paths: r.yollar, shows: r.sunumlar, active: r.etkinSunum, diagrams: r.diyagramlar, sheet: r.etkinDiyagram, docks: r.yerlestirme }, n); },
     onChange: (f) => { subs.push(f); },
     paint,
   };

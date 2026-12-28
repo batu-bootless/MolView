@@ -268,6 +268,17 @@
    * Tablo satırları: poz, skor (tahmin), RMSD alt/üst sınırı, küme, ligand verimi, terimler,
    * kutu kenarına uzaklık ve uyarılar.
    */
+  /**
+   * Burulma cezası = bildirilen skor − (moleküller arası + molekül içi).
+   * Motor bunu ayrı bir REMARK olarak yazmayabilir; o durumda skordan çıkarılır.
+   */
+  function torsionalTerm(p) {
+    if (p.interIntra == null) return null;
+    const base = p.confIndependent != null ? p.confIndependent : p.energy;
+    if (base == null) return null;
+    return +(base - p.interIntra).toFixed(3);
+  }
+
   function summarize(poses, { heavy = 0, box = null, cut = 2, elements = null, bonds = null, match = 'graph', conformer = null } = {}) {
     const cl = cluster(poses, { cut, match, elements, bonds });
     return poses.map((p, i) => {
@@ -292,7 +303,7 @@
         efficiency: efficiency(p.energy, heavy || atoms.length),
         inter: p.inter,
         intra: p.intra,
-        torsional: p.confIndependent != null && p.interIntra != null ? +(p.confIndependent - p.interIntra).toFixed(3) : null,
+        torsional: torsionalTerm(p),
         unbound: p.unbound,
         edge,
         conformer,
@@ -320,7 +331,7 @@
   }
 
   M3D.DockResults = {
-    poseAtoms, poseHeavy, poseToMolblock, automorphisms, rmsd, rmsdInOrder, rmsdBest,
+    poseAtoms, poseHeavy, poseToMolblock, torsionalTerm, automorphisms, rmsd, rmsdInOrder, rmsdBest,
     hungarian, cluster, efficiency, summarize, toCsv, CSV_COLS,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = M3D.DockResults;

@@ -6006,26 +6006,55 @@
     }
   });
 
-  /* ---------- Moleküler kenetlenme ---------- */
+  /* ---------- Yerleştirme (protein-ligand) ---------- */
   const dockCtl = M3D.Dock.create({
     els: {
-      viewer: $('#dock-viewer'), warn: $('#dock-warn'),
-      useReceptor: $('#dock-use-receptor'), useLigand: $('#dock-use-ligand'),
-      recStatus: $('#dock-receptor-status'), ligStatus: $('#dock-ligand-status'),
-      cx: $('#dock-cx'), cy: $('#dock-cy'), cz: $('#dock-cz'), sx: $('#dock-sx'), sy: $('#dock-sy'), sz: $('#dock-sz'),
-      centerBtn: $('#dock-center'), exh: $('#dock-exh'),
-      run: $('#dock-run'), progress: $('#dock-progress'), progressText: $('#dock-progress-text'),
-      poses: $('#dock-poses'), exportBtn: $('#dock-export'), calcBtn: $('#dock-calc'),
+      pane: $('#dock-pane'), side: $('#dock-side'), viewer: $('#dock-viewer'),
+      results: $('#dock-poses'), file: $('#dock-receptor-file'),
     },
     engine: () => Engine,
     dockEngine: M3D.DockEngine,
     getCurrent: () => current,
     toCalc: (cluster, title) => { setView('calc'); return M3D.calcCtl.openCluster(cluster, title); },
+    // Pozu ana sahneye alır: hazırlanmış protein yapı olarak açılır, poz ek yapı olur
+    toScene: async ({ receptor, pose, name }) => {
+      if (receptor) await showEntry({ data: receptor, format: 'pdb', name: `${name} · protein`, meta: {} });
+      await setView('3d');
+      if (pose) {
+        try { viewer.addOverlay({ data: pose, format: 'mol', meta: {} }, { color: '#2aa66b', zoom: false }); } catch (e) { toast(e.message, 'error'); }
+      }
+    },
+    // Poz + protein ile 2B etkileşim diyagramını açar
+    toDiagram: async ({ receptor, pose, name }) => {
+      if (receptor) await showEntry({ data: receptor, format: 'pdb', name: `${name} · protein`, meta: {} });
+      await setView('3d');
+      if (pose) { try { viewer.addOverlay({ data: pose, format: 'mol', meta: {} }, { color: '#2aa66b', zoom: false }); } catch { /* ek yapı eklenemedi */ } }
+      if (M3D.IxDesigner && M3D.IxDesigner.open) M3D.IxDesigner.open();
+    },
+    askLigand: () => { $('#dock-ligand-input').value = ''; $('#dock-ligand-dialog').showModal(); },
+    askExport: () => $('#dock-export-dialog').showModal(),
+    fromDrawing: async () => {
+      let text = null;
+      try { text = M3D.DrawBoard && M3D.DrawBoard.isOpen() ? await M3D.DrawBoard.molfile() : null; } catch { text = null; }
+      if (text && /^\s*\S/.test(text) && /[A-Za-z]/.test(text)) dockCtl.setLigandText(text, 'Çizim');
+      else toast('Çizim tahtasında bir yapı yok; önce Çizim ekranında molekülü çizin.', 'error');
+    },
+    // Koşuyu açık belgenin eklerine yazar (proje dosyasına "yerlestirme" alanı olarak gider)
+    saveRun: (rec) => {
+      if (!M3D.Extras) return 0;
+      let n = 0;
+      M3D.Extras.change((x) => {
+        const list = [...(x.docks || []), rec].slice(-M3D.Extras.MAX.docks);
+        x.docks = M3D.Extras.clean({ docks: list }, viewer.atoms.length || Infinity).docks;
+        n = x.docks.length;
+      }, 'Yerleştirme kaydı');
+      return n;
+    },
     toast, setBusy, num, esc, company,
     exportPDF: (html, name) => (desktop && desktop.exportPDF ? desktop.exportPDF(html, name) : Promise.resolve(null)),
     saveOutput,
   });
-  $('#dock-receptor-file-btn').addEventListener('click', () => $('#dock-receptor-file').click());
+  M3D.dockCtl = dockCtl; // testler ve betik konsolu için
   $('#dock-receptor-file').addEventListener('change', async (e) => {
     const f = e.target.files[0];
     e.target.value = '';
@@ -6033,22 +6062,17 @@
     const text = await f.text();
     dockCtl.setReceptor(text, f.name.replace(/\.[^.]+$/, ''));
   });
-  $('#dock-ligand-text-btn').addEventListener('click', () => {
-    $('#dock-ligand-input').value = '';
-    $('#dock-ligand-dialog').showModal();
-  });
   $('#dock-ligand-add').addEventListener('click', () => {
     const t = $('#dock-ligand-input').value;
     $('#dock-ligand-dialog').close();
     if (t.trim()) dockCtl.setLigandText(t);
   });
-  $('#dock-export').addEventListener('click', () => $('#dock-export-dialog').showModal());
   $$('[data-dexp]').forEach((b) =>
     b.addEventListener('click', () => {
       $('#dock-export-dialog').close();
-      const fmt = b.dataset.dexp;
-      if (fmt === 'pdf') dockCtl.exportReport();
-      else dockCtl.exportPose(fmt);
+      const kind = b.dataset.dexp;
+      if (kind === 'pdf') dockCtl.exportReport();
+      else dockCtl.exportPose(kind);
     }),
   );
 

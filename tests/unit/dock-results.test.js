@@ -150,3 +150,18 @@ describe('Yerleştirme sonuçları', { timeout: 180000 }, () => {
     assert.ok(csv.endsWith('\n'));
   });
 });
+
+describe('Burulma cezası', () => {
+  it('CONF_INDEPENDENT yokken skordan çıkarılır', () => {
+    // Motorun bu derlemesi CONF_INDEPENDENT yazmıyor: skor − (ara + iç)
+    assert.equal(Res.torsionalTerm({ energy: -2.521, interIntra: -2.595, confIndependent: null }), 0.074);
+    // Yazdığında onu kullanır
+    assert.equal(Res.torsionalTerm({ energy: -9.1, interIntra: -10.4, confIndependent: -9.3 }), 1.1);
+    assert.equal(Res.torsionalTerm({ energy: -9.1, interIntra: null }), null);
+    const rows = Res.summarize([{
+      index: 1, energy: -2.521, interIntra: -2.595, inter: -2.595, intra: 0,
+      pdbqt: 'ATOM      1  C   LIG A   1       0.000   0.000   0.000  0.00  0.00     0.000 C \n',
+    }], { heavy: 3, match: 'order' });
+    assert.equal(rows[0].torsional, 0.074);
+  });
+});

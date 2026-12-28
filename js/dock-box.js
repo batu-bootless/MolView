@@ -7,7 +7,7 @@
  *   bounds(box)                      → { min, max }
  *   fit(points, { pad, min, max })   → noktaları saran kutu (motorun autobox kuralı: her yönde +4 Å)
  *   volume(box) · voxels(box, aralık)· contains(box, p) · outside(box, points)
- *   warnings(box, { spacing, ligandSpan, outside }) → [{ level, text }]
+ *   warnings(box, { spacing, ligandSpan, outside, fitVolume }) → [{ level, text }]
  *   handles(box)                     → 6 yüz + merkez tutamağı
  *   resizeFace(box, id, delta, opts) → yüzü eksende kaydırır (simetrik seçeneğiyle)
  *   moveBy(box, [dx,dy,dz], opts)
@@ -67,7 +67,7 @@
   }
 
   /** Kutu için uyarılar; `level`: 'warn' (çalışır ama dikkat) ya da 'error' (çalıştırılmaz). */
-  function warnings(b, { spacing = SPACING, ligandSpan = 0, outside: out = 0, pocketVolume = 0 } = {}) {
+  function warnings(b, { spacing = SPACING, ligandSpan = 0, outside: out = 0, fitVolume = 0 } = {}) {
     const w = [];
     if (!(b.sx > 0 && b.sy > 0 && b.sz > 0)) w.push({ level: 'error', text: 'Kutu kenarı sıfır ya da eksi olamaz.' });
     const v = volume(b);
@@ -77,7 +77,8 @@
       w.push({ level: 'warn', text: `En dar kenar ${smallest.toFixed(1)} Å; ligandın en uzun ekseni ${ligandSpan.toFixed(1)} Å. Kutuyu büyütün.` });
     }
     if (out > 0) w.push({ level: 'warn', text: `${out} ligand atomu kutunun dışında; başlangıç konumu kutuya taşınır.` });
-    if (pocketVolume && v > 12 * pocketVolume) w.push({ level: 'warn', text: 'Kutu cebe göre çok büyük; gereksiz hacim taranıyor.' });
+    // Cebe sığdırılmış kutunun üç katından büyükse gereksiz hacim taranıyor demektir
+    if (fitVolume && v > 3 * fitVolume) w.push({ level: 'warn', text: 'Kutu cebe göre çok büyük; gereksiz hacim taranıyor.' });
     if (spacing !== SPACING) w.push({ level: 'warn', text: `Izgara aralığı ${spacing} Å (öntanımlı ${SPACING} Å).` });
     return w;
   }
@@ -155,7 +156,8 @@
   function draw() {
     if (!svg) return;
     const stage = doc.getElementById('stage');
-    const on = visible && !!box && !!V().model && ['3d', 'split'].includes(stage ? stage.dataset.view : '3d');
+    const inStage = !env.host || env.host === stage;              // ana sahnede yalnız 3B/yan yana görünümde
+    const on = visible && !!box && !!V().model && (!inStage || !stage || ['3d', 'split'].includes(stage.dataset.view));
     svg.style.display = on ? '' : 'none';
     if (!on) { wire(null); return; }
     wire(box);
@@ -254,13 +256,14 @@
     return true;
   }
 
+  /** attach({ viewer, host }): viewer bir MolViewer örneği, host SVG katmanının ekleneceği öğe (öntanımlı ana sahne). */
   function attach(o) {
     env = o;
-    const stage = doc.getElementById('stage');
-    if (!stage) return;
+    const host = o.host || doc.getElementById('stage');
+    if (!host) return;
     svg = el('svg', { class: 'db-layer', 'aria-hidden': 'true' });
     svg.style.display = 'none';
-    stage.append(svg);
+    host.append(svg);
     svg.addEventListener('pointerdown', begin);
     svg.addEventListener('pointermove', move);
     svg.addEventListener('pointerup', end);
