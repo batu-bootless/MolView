@@ -38,6 +38,23 @@ async function clickAt(win, sel) {
   await win.mouse.click(b.x, b.y);
 }
 
+/** Üstünde başka öğe olmayan ilk eşleşmeye tıklar (çizgilerin görünmez tıklama yolları etiketi örtebilir). */
+async function clickTop(win, sel) {
+  const hit = await win.evaluate((q) => {
+    for (const g of document.querySelectorAll(`#ix-pane ${q}`)) {
+      const r = g.getBoundingClientRect();
+      if (!r.width) continue;
+      const x = r.x + r.width / 2;
+      const y = r.y + r.height / 2;
+      const e = document.elementFromPoint(x, y);
+      if (e && (e === g || g.contains(e))) return { x, y };
+    }
+    return null;
+  }, sel);
+  if (!hit) throw new Error(`tıklanabilir öğe bulunamadı: ${sel}`);
+  await win.mouse.click(hit.x, hit.y);
+}
+
 /** Üstünde başka öğe olmayan bir ligand atomuna tıklar; tıklanan 2B atom dizinini döndürür. */
 async function clickAtom(win, only = null) {
   const hit = await win.evaluate((want) => {
@@ -98,12 +115,18 @@ describe('Etkileşim diyagramı', { timeout: 900000 }, () => {
     const { win } = ctx;
     const before = await snap(win);
     await clickAt(win, '[data-row="hbond"]');
+    // Gizleme çizimi yeniden kurar; yük altında birkaç kare sürebilir
+    await win.waitForFunction((n) => {
+      const st = window.M3D.IxDesigner.state();
+      return !!(st.sheet && st.sheet.hidden.includes('hbond')) && document.querySelectorAll('#ix-pane [data-line]').length < n;
+    }, before.lines, { timeout: 30000 });
     await idle(win);
     const off = await snap(win);
     assert.ok(off.lines < before.lines, `çizgi azalmalı: ${before.lines} → ${off.lines}`);
     assert.equal(off.labels, before.labels, 'etiketler kalır');
     assert.ok(off.sheet.hidden.includes('hbond'), 'çizimde gizli olarak saklanır');
     await clickAt(win, '[data-row="hbond"]');
+    await win.waitForFunction((n) => document.querySelectorAll('#ix-pane [data-line]').length === n, before.lines, { timeout: 30000 });
     await idle(win);
     assert.equal((await snap(win)).lines, before.lines, 'yeniden gösterilir');
 
@@ -140,7 +163,7 @@ describe('Etkileşim diyagramı', { timeout: 900000 }, () => {
 
   it('2B–3B eşleme: etiket tıklanınca 3B’de seçilir', async () => {
     const { win } = ctx;
-    await clickAt(win, '[data-label]');
+    await clickTop(win, '[data-label]');
     await idle(win);
     const s = await snap(win);
     assert.ok(s.sel > 0, '3B seçim oluştu');
@@ -243,6 +266,34 @@ describe('Etkileşim diyagramı', { timeout: 900000 }, () => {
     assert.ok(r.count >= 1, 'projede çizim var');
     assert.ok(r.sheet, 'etkin çizim yazılır');
     assert.ok(r.keys.includes('diyagramlar'));
+  });
+
+  it('1440, 1280 ve 1024 px: pencere parçaları birbirini örtmez, dışarı taşmaz', async () => {
+    const { win } = ctx;
+    const size = (w, h) => ctx.app.evaluate(({ BrowserWindow }, [a, b]) => { BrowserWindow.getAllWindows()[0].setBounds({ x: 0, y: 0, width: a, height: b }); }, [w, h]);
+    const clash = () => win.evaluate(() => {
+      const pane = document.querySelector('#ix-pane').getBoundingClientRect();
+      const l = ['.ix-head', '.ix-tabs', '.ix-left', '.ix-bottom', '#ix-host'].map((k) => [k, document.querySelector(`#ix-pane ${k}`)])
+        .filter(([, e]) => e && e.offsetWidth).map(([k, e]) => [k, e.getBoundingClientRect()]);
+      const out = l.filter(([, r]) => r.left < pane.left - 1 || r.right > pane.right + 1 || r.bottom > pane.bottom + 1).map(([k]) => `${k} dışarıda`);
+      const over = (a, b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 3 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 3;
+      // Sol ve alt araç çubukları kâğıdın üstünde durur; aralarında ve başlıkla örtüşme olmamalı
+      const pairs = [['.ix-head', '.ix-tabs'], ['.ix-head', '.ix-left'], ['.ix-head', '.ix-bottom'], ['.ix-tabs', '.ix-left'], ['.ix-tabs', '.ix-bottom'], ['.ix-left', '.ix-bottom']];
+      const at = Object.fromEntries(l);
+      for (const [a, b] of pairs) if (at[a] && at[b] && over(at[a], at[b])) out.push(`${a} × ${b}`);
+      return out;
+    });
+    try {
+      for (const [w, h] of [[1440, 900], [1280, 800], [1024, 720]]) {
+        await size(w, h);
+        await win.waitForTimeout(500);
+        assert.deepEqual(await clash(), [], `${w} px`);
+        assert.ok(await win.isVisible('#ix-host'), `${w} px: kâğıt görünür`);
+      }
+    } finally {
+      await size(1440, 900);
+      await win.waitForTimeout(400);
+    }
   });
 
   it('pencere kapanıp yeniden açılır, konsol hatası yok', async () => {
