@@ -163,6 +163,16 @@ test('kapanış: boşalan yere yeni iş başlamaz, bekleyen kuyrukta kalır; yen
   await waitFor(async () => (await q.get(b)).state.status === 'running');
 });
 
+test('kapanış: disk yavaşken de işin son durumu yazılmadan dönülmez', async (t) => {
+  const { q } = setup(t, { env: { MOLVIEW_QM_FAKE_HANG: '1' } });
+  const { id } = await q.submit({ title: 'A', molecule: WATER, steps: [{ type: 'opt', level: GFN2 }] });
+  await waitFor(async () => (await q.get(id)).state.status === 'running');
+  const real = q._writeJson;
+  q._writeJson = async function slow(...x) { await new Promise((r) => setTimeout(r, 300)); return real.apply(this, x); };
+  await q.shutdown({ waitMs: 6000 });
+  assert.strictEqual((await q.get(id)).state.status, 'cancelled');
+});
+
 test('hazırlanırken iptal: süreç hiç başlatılmaz; kapanışta hazırlanan iş kuyruğa döner', async (t) => {
   let spawned = 0;
   const { q } = setup(t, { env: { MOLVIEW_QM_FAKE_HANG: '1' } });

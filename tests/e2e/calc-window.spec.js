@@ -204,7 +204,8 @@ describe('Hesap penceresi', () => {
 
   it('İngilizce arayüzde pencere de İngilizcedir', async () => {
     const { win } = ctx;
-    await win.evaluate(async () => { await window.desktop.setSettings({ language: 'en' }); location.reload(); });
+    // Yenileme, evaluate yanıtı döndükten sonra başlar (yoksa yanıt giden sayfayla birlikte kaybolabilir)
+    await win.evaluate(async () => { await window.desktop.setSettings({ language: 'en' }); setTimeout(() => location.reload(), 50); });
     await win.waitForFunction(() => M3D.I18N && M3D.I18N.lang === 'en' && M3D.viewer && M3D.viewer.model, null, { timeout: 30000 });
     await idle(win);
     cw = await openCalc();

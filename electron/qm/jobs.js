@@ -217,6 +217,7 @@ class JobQueue extends EventEmitter {
     this.dirs = new Map();         // id → mutlak klasör (çalışma alanı değişse de süren iş bulunur)
     this.initialized = new Set();  // açılışta yarıda kalanları işaretlenen tabanlar
     this.locks = new Map();        // id → durum yazımı zinciri (eşzamanlı yazımlar sıraya girer)
+    this.ending = new Set();       // süreci bitmiş ama son durumu daha yazılmamış işler (söz)
     this.aux = new Map();          // id → süren yardımcı iş (küp üretimi) { child, timer }
     this.auxTimeoutMs = o.auxTimeoutMs || AUX_TIMEOUT_MS;
     this.external = o.external || (() => null); // harici program: () => {path, args} | null
@@ -409,8 +410,14 @@ class JobQueue extends EventEmitter {
     const max = Math.max(1, Math.min(4, this.resources().jobs || 1));
     while (this.running.size < max && this.queue.length) {
       const id = this.queue.shift();
-      this._start(id).catch((e) => this.emit('log', `iş başlatılamadı ${id}: ${e && e.message}`));
+      this._ending(this._start(id), `iş başlatılamadı ${id}: `);
     }
+  }
+
+  /** Durum yazımı sürerken kapanış beklesin diye sözü izler; hatası günlüğe düşer. */
+  _ending(work, label = '') {
+    const p = work.catch((e) => this.emit('log', `${label}${(e && e.message) || e}`)).finally(() => this.ending.delete(p));
+    this.ending.add(p);
   }
 
   /** Süreç başlamadan durdurulan iş: iptalse biter, uygulama kapanıyorsa kuyrukta kalır (açılışta başlar). */
@@ -479,7 +486,7 @@ class JobQueue extends EventEmitter {
     child.stderr.on('data', (chunk) => this._onLog(rec, chunk));
     child.on('error', (e) => { rec.error = { code: 'E_ENGINE', msg: 'Hesap süreci başlatılamadı', detail: String(e.message || e) }; });
     rec.started = this._setState(id, { status: 'running', pid: child.pid }).catch(() => {});
-    child.on('close', (code, signal) => { Promise.resolve(rec.started).then(() => this._onExit(rec, code, signal)).catch((e) => this.emit('log', String(e))); });
+    child.on('close', (code, signal) => this._ending(Promise.resolve(rec.started).then(() => this._onExit(rec, code, signal))));
     await rec.started;
   }
 
@@ -646,7 +653,7 @@ class JobQueue extends EventEmitter {
     rec.poll = setInterval(() => this._extPoll(rec), this.extPollMs);
     if (rec.poll.unref) rec.poll.unref();
     rec.started = this._setState(id, { status: 'running', pid: child.pid }).catch(() => {});
-    child.on('close', (code, signal) => { Promise.resolve(rec.started).then(() => this._onExit(rec, code, signal)).catch((e) => this.emit('log', String(e))); });
+    child.on('close', (code, signal) => this._ending(Promise.resolve(rec.started).then(() => this._onExit(rec, code, signal))));
     await rec.started;
     return undefined;
   }
@@ -960,7 +967,8 @@ class JobQueue extends EventEmitter {
     for (const a of this.aux.values()) { a.cancel = true; if (a.child) this._kill(a); }
     for (const r of recs) { r.cancel = true; this._kill(r); }
     const t0 = Date.now();
-    while (this.running.size && Date.now() - t0 < waitMs) await new Promise((r) => setTimeout(r, 50));
+    // Süreç durduktan sonra işin son durumu diske yazılana kadar da beklenir
+    while ((this.running.size || this.ending.size) && Date.now() - t0 < waitMs) await sleep(25);
     return recs.length;
   }
 

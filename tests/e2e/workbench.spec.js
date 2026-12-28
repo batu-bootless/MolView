@@ -168,7 +168,8 @@ describe('Çalışma tezgâhı', () => {
 
   it('İngilizce arayüzde şerit, galeri ve durum çubuğu İngilizcedir', async () => {
     const { win } = ctx;
-    await win.evaluate(async () => { await window.desktop.setSettings({ language: 'en' }); location.reload(); });
+    // Yenileme, evaluate yanıtı döndükten sonra başlar (yoksa yanıt giden sayfayla birlikte kaybolabilir)
+    await win.evaluate(async () => { await window.desktop.setSettings({ language: 'en' }); setTimeout(() => location.reload(), 50); });
     await win.waitForFunction(() => M3D.I18N && M3D.I18N.lang === 'en' && M3D.viewer && M3D.viewer.model && document.querySelectorAll('#statusbar .sb-item').length >= 4, null, { timeout: 30000 });
     await idle(win);
     await search(win, 'caffeine'); // sekmeler yeniden yüklemede geri gelir; açık olan sekmeye geçilir
