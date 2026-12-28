@@ -206,9 +206,10 @@ describe('Etkileşim diyagramı', { timeout: 900000 }, () => {
     await win.press('#ixc-hex', 'Tab');
     await win.click('#ixc-ok').catch(() => {}); // Enter ile kapanmışsa düğme çoktan kalkmış olur
     await win.waitForSelector('dialog.ixc-dialog', { state: 'detached' });
+    // Ayar değişince çizim arka planda yeniden hesaplanır; yeni renk hem simgede hem açıklamada görünmeli
+    await win.waitForFunction(() => ['[data-symbol]', '[data-row="hbond"]'].every((q) => [...document.querySelectorAll(`#ix-pane ${q} *`)]
+      .some((x) => ['fill', 'stroke'].some((k) => (x.getAttribute(k) || '').toLowerCase() === '#aa3300'))), null, { timeout: 30000 });
     await idle(win);
-    assert.ok(await win.evaluate(() => [...document.querySelectorAll('#ix-pane [data-symbol] *, #ix-pane [data-row="hbond"] *')]
-      .some((x) => ['fill', 'stroke'].some((k) => (x.getAttribute(k) || '').toLowerCase() === '#aa3300'))), 'yeni renk simgelerde ve açıklamada');
   });
 
   it('ayarlar: tür kapanır, renkler sıfırlanır', async () => {
@@ -237,7 +238,8 @@ describe('Etkileşim diyagramı', { timeout: 900000 }, () => {
     await idle(win);
     const s = await snap(win);
     assert.ok(s.sel > 0, '3B seçim oluştu');
-    assert.ok(await win.$$eval('#ix-pane [data-label] rect', (r) => r.some((x) => (x.getAttribute('fill') || '').toLowerCase() === '#fff3e4')), 'seçili etiket vurgulanır');
+    // Seçili etiket vurgulanır (çizim bir sonraki ekran karesinde yenilenir)
+    await win.waitForFunction(() => [...document.querySelectorAll('#ix-pane [data-label] rect')].some((x) => (x.getAttribute('fill') || '').toLowerCase() === '#fff3e4'), null, { timeout: 30000 });
     assert.ok(s.show3d, '3B gösterim açık');
     await win.click('#ix-pane [data-act="show"]');
     await idle(win);
