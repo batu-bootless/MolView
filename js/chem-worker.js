@@ -4,7 +4,7 @@
  * Kütüphaneler ilk ihtiyaçta yüklenir; RDKit ~7 MB wasm, OpenChemLib ~2,5 MB.
  */
 'use strict';
-importScripts('sar.js', 'chem-core.js', 'pka.js', 'prep-protein.js', 'prep-ligand.js', 'dock-prep.js', '../vendor/rdkit/RDKit_minimal.js');
+importScripts('sar.js', 'chem-core.js', 'pka.js', 'prep-protein.js', 'prep-ligand.js', 'pocket.js', 'dock-prep.js', '../vendor/rdkit/RDKit_minimal.js');
 
 const here = (p) => new URL(p, self.location.href).href;
 let rdP = null;
@@ -140,6 +140,10 @@ const OPS = {
       keepWaters: keepWaters === true,
       keepHetero: keepHetero === true,
     });
+  },
+  // Cep taraması: ağır iş parçacığında, 10 000 atomda ~0,2 sn
+  async findPockets({ atoms, opts }) {
+    return self.M3D.Pocket.find(atoms, opts || {}).map((s) => ({ ...s, points: s.points }));
   },
   // Protein dosyasının içeriği: zincirler, sular, yabancı gruplar, metaller, eksik atomlar, kopukluklar
   async inspectReceptor({ pdbText }) {
