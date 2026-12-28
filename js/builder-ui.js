@@ -643,6 +643,84 @@
    * Atomların yeni konumlarını yapıya işler (Taşı, Bük, benzetim, yol). xyz: [[x, y, z], …] ya da düz dizi.
    * Proteinde yalnız PDB biçimi yazılabilir; yazılamazsa false döner.
    */
+  /* ---------- Protein dosyasındaki ligandı düzenleme (yalnız PDB) ---------- */
+  const COL = { ser: [6, 11], name: [12, 16], resn: [17, 20], chain: [21, 22], resi: [22, 26], icode: [26, 27], xyz: [30, 54], el: [76, 78] };
+  const cut = (l, k) => l.slice(COL[k][0], COL[k][1]).trim();
+  const isAtom = (l) => /^(ATOM {2}|HETATM)/.test(l);
+  /** Atom satırı yazar (PDB sütunları). */
+  function pdbLine(a) {
+    const nm = a.name.length >= 4 ? a.name.slice(0, 4) : ` ${a.name.padEnd(3)}`;
+    const n = (v) => v.toFixed(3).padStart(8).slice(0, 8);
+    return `HETATM${String(a.serial).padStart(5)} ${nm}${(a.alt || ' ')}${a.resn.padStart(3)} ${(a.chain || ' ').slice(0, 1)}${String(a.resi).padStart(4)}${a.icode || ' '}   ${n(a.x)}${n(a.y)}${n(a.z)}  1.00  0.00          ${a.el.toUpperCase().padStart(2)}  `;
+  }
+  /**
+   * Protein (PDB) dosyasındaki ligandı düzenler; sahnedeki atom dizinleriyle çalışır:
+   *   del: [dizin]                                silinecek atomlar (bağlı uç hidrojenleriyle)
+   *   add: [{ el, x, y, z, bond: [dizin|yeniNo] }] eklenecek atomlar (yeniNo: aynı çağrıdaki öteki yeni atom, -1-k)
+   *   set: [{ i: dizin, el }]                      elementi değişen atomlar
+   * Dönen: true (yazıldı) ya da false (biçim uygun değil).
+   */
+  function editMacro({ del = [], add = [], set = [] } = {}, name = 'Yapıyı düzenle') {
+    const cur = ctx.getCurrent();
+    if (!cur) return false;
+    if (!/^pdb$/i.test(cur.entry.format || '')) { ctx.toast(T('Ligand yalnız PDB biçimindeki protein dosyalarında düzenlenebilir. Dosyayı PDB olarak kaydedip yeniden açın.'), 'error'); return false; }
+    const at = ctx.viewer.atoms;
+    const gone = new Set();
+    for (const i of del) {
+      if (!at[i]) continue;
+      gone.add(at[i].serial);
+      if (normEl(at[i].elem) !== 'H') for (const j of at[i].bonds || []) if (at[j] && normEl(at[j].elem) === 'H' && (at[j].bonds || []).length === 1) gone.add(at[j].serial);
+    }
+    const host = add.length ? at[add.find((a) => (a.bond || []).some((b) => b >= 0)) ? add.find((a) => (a.bond || []).some((b) => b >= 0)).bond.find((b) => b >= 0) : -1] : null;
+    const byEl = new Map(set.map((x) => [at[x.i] && at[x.i].serial, normEl(x.el)]));
+    const lines = String(cur.entry.data).split('\n');
+    let maxSer = 0;
+    let last = -1; // ligandın son satırı
+    const used = new Set();
+    lines.forEach((l, k) => {
+      if (!isAtom(l)) return;
+      const ser = parseInt(l.slice(6, 11), 10);
+      if (ser > maxSer) maxSer = ser;
+      if (host && cut(l, 'chain') === (host.chain || '').trim() && cut(l, 'resi') === String(host.resi) && cut(l, 'resn') === (host.resn || '').trim()) { last = k; used.add(cut(l, 'name')); }
+    });
+    if (add.length && last < 0) { ctx.toast(T('Eklenecek yer bulunamadı.'), 'error'); return false; }
+    const fresh = [];
+    add.forEach((a, k) => {
+      const el = normEl(a.el);
+      let n = 1;
+      let nm = `${el.toUpperCase()}${n}`;
+      while (used.has(nm)) nm = `${el.toUpperCase()}${++n}`;
+      used.add(nm);
+      fresh.push({ ...a, el, name: nm, serial: ++maxSer, resn: (host.resn || 'LIG').trim(), chain: host.chain, resi: host.resi, icode: (host.icode || ' ') });
+    });
+    const serOf = (b) => (b >= 0 ? (at[b] ? at[b].serial : null) : (fresh[-1 - b] ? fresh[-1 - b].serial : null));
+    const conect = [];
+    fresh.forEach((a) => { for (const b of a.bond || []) { const s = serOf(b); if (s && !gone.has(s)) conect.push(`CONECT${String(a.serial).padStart(5)}${String(s).padStart(5)}`); } });
+    const out = [];
+    lines.forEach((l, k) => {
+      if (isAtom(l)) {
+        const ser = parseInt(l.slice(6, 11), 10);
+        if (gone.has(ser)) return;
+        const el = byEl.get(ser);
+        // Element değişince atom adı da yeni elementle yazılır (ad, sahnedeki etiketi verir)
+        if (el) { const nm = `${el.toUpperCase()}${cut(l, 'name').replace(/^[A-Za-z]+/, '') || ''}`.slice(0, 4); l = `${l.slice(0, 12)}${(nm.length >= 4 ? nm : ` ${nm.padEnd(3)}`)}${l.slice(16, 76)}${el.toUpperCase().padStart(2)}${l.slice(78)}`; }
+      } else if (/^CONECT/.test(l)) {
+        const nums = (l.slice(6).match(/.{1,5}/g) || []).map((x) => parseInt(x, 10)).filter((x) => Number.isFinite(x) && !gone.has(x));
+        if (nums.length < 2) return;
+        l = `CONECT${nums.map((x) => String(x).padStart(5)).join('')}`;
+      }
+      out.push(l);
+      if (k === last) for (const a of fresh) out.push(pdbLine(a));
+    });
+    const text = `${out.join('\n').replace(/\nEND\s*$/, '')}\n${conect.join('\n')}${conect.length ? '\n' : ''}END\n`;
+    if (!hist) hist = B().history(cur.entry.data);
+    macro = true;
+    hist.push(text);
+    applyMacro(text);
+    if (M3D.History) M3D.History.push(T(name), 'edit');
+    return true;
+  }
+
   function moveTo(xyz, name = 'Taşı', o = {}) {
     const at = (i) => (Array.isArray(xyz[0]) ? xyz[i] : [xyz[3 * i], xyz[3 * i + 1], xyz[3 * i + 2]]);
     const cur = ctx.getCurrent();
@@ -944,7 +1022,7 @@
     model: () => currentModel(),
     boxSelect, get boxing() { return !!box; }, grow: growSel, select: setSel, newman,
     setTool, get tool() { return tool; }, get element() { return element; },
-    geometry, setGeometry, bondOrder: bondOp, startWith, commit, restore, moveTo, setCharge, addFragment: fragAdd, deleteSel: deleteOp, setElement(el) { if (el) chooseElement(el); setElementOp(); }, addAtom(el) { if (el) chooseElement(el); addAtomOp(); },
+    geometry, setGeometry, bondOrder: bondOp, startWith, commit, restore, moveTo, editMacro, pdbLine, setCharge, addFragment: fragAdd, deleteSel: deleteOp, setElement(el) { if (el) chooseElement(el); setElementOp(); }, addAtom(el) { if (el) chooseElement(el); addAtomOp(); },
     undo: () => undoOp(false), redo: () => undoOp(true), hydrogens: hydrogensOp, clean: cleanOp,
     history: () => ({ undo: !!(hist && hist.canUndo), redo: !!(hist && hist.canRedo) }),
     /** Molekül sekmeleri: geri alma geçmişi sekmeyle birlikte saklanır ve geri konur. */

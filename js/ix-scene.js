@@ -3,7 +3,7 @@
  *   prepare(atoms, ligandIdx, settings)      → { result, mol: { text, keep }, open, free } ya da null
  *   compose(prep, atoms, mol2d, settings)    → çizilecek sahne (mol2d: Formula2D.parseMolblock çıktısı ya da null)
  *   relayout(scene, { hidden, fixed })       → türler gizlenince ya da etiket taşınınca çizgi ve simgeleri yeniden yerleştirir
- *   settings: { limits, types, waters, labelForm: 'auto'|'short'|'chain', pocket, font, view }
+ *   settings: { limits, types, waters, labelForm: 'auto'|'short'|'chain', pocket, font, target, xy: Map }
  * Atomlar IxDetect ile aynı biçimdedir; hiçbir işlev atom listesini değiştirmez.
  */
 (function (root) {
@@ -36,20 +36,25 @@
     }));
   }
 
-  /** P'yi Q'ya en çok benzeyecek biçimde döndürür (gerekirse aynalar); ölçek değişmez */
-  function orient(P, Q) {
-    const n = P.length;
-    if (n < 2) return P;
-    const mean = (A) => A.reduce((s, p) => [s[0] + p[0] / n, s[1] + p[1] / n], [0, 0]);
+  /**
+   * P'yi Q'ya en çok benzeyecek biçimde döndürür (gerekirse aynalar); ölçek değişmez. sub verilirse eşleme yalnız o
+   * noktalarla yapılır; move: sonuç Q'nun üzerine taşınır (yoksa ağırlık merkezi 0'dadır).
+   */
+  function orient(P, Q, { sub = null, move = false } = {}) {
+    const id = sub || P.map((_, i) => i);
+    const n = id.length;
+    if (n < 1) return P;
+    const mean = (A) => id.reduce((s, i) => [s[0] + A[i][0] / n, s[1] + A[i][1] / n], [0, 0]);
     const p0 = mean(P);
     const q0 = mean(Q);
-    const fit = (m) => { let c = 0; let s = 0; P.forEach((p, i) => { const x = m * (p[0] - p0[0]); const y = p[1] - p0[1]; const u = Q[i][0] - q0[0]; const v = Q[i][1] - q0[1]; c += x * u + y * v; s += x * v - y * u; }); return { m, r: Math.hypot(c, s), t: Math.atan2(s, c) }; };
+    const fit = (m) => { let c = 0; let s = 0; for (const i of id) { const x = m * (P[i][0] - p0[0]); const y = P[i][1] - p0[1]; const u = Q[i][0] - q0[0]; const v = Q[i][1] - q0[1]; c += x * u + y * v; s += x * v - y * u; } return { m, r: Math.hypot(c, s), t: Math.atan2(s, c) }; };
     const a = fit(1);
     const b = fit(-1);
     const f = b.r > a.r * 1.0001 ? b : a;
     const c = Math.cos(f.t);
     const s = Math.sin(f.t);
-    return P.map((p) => { const x = f.m * (p[0] - p0[0]); const y = p[1] - p0[1]; return [x * c - y * s, x * s + y * c]; });
+    const o = move ? q0 : [0, 0];
+    return P.map((p) => { const x = f.m * (p[0] - p0[0]); const y = p[1] - p0[1]; return [x * c - y * s + o[0], x * s + y * c + o[1]]; });
   }
 
   function compose(prep, atoms, mol2d, settings = {}) {
@@ -65,9 +70,13 @@
       ];
     }
     let P = LY().coords(L, good ? mol2d.atoms : null, mol.keep);
-    // Ekrandaki 3B duruşa benzeyen yön: view = kameranın sağ ve aşağı eksenleri
-    const v = settings.view;
-    if (v) P = orient(P, L.xyz.map((q) => [q[0] * v[0][0] + q[1] * v[0][1] + q[2] * v[0][2], q[0] * v[1][0] + q[1] * v[1][1] + q[2] * v[1][2]]));
+    // xy: önceki çizimdeki yerler (atom → [x, y]) korunur; target: atomların 3B görünümdeki yerleri (çizim ona döndürülür)
+    const kept = settings.xy ? L.atoms.map((i) => settings.xy.get(i) || null) : [];
+    const known = kept.map((p, i) => (p ? i : -1)).filter((i) => i >= 0);
+    if (known.length) {
+      if (known.length < P.length) P = orient(P, kept, { sub: known, move: true });
+      for (const i of known) P[i] = kept[i];
+    } else if (settings.target) P = orient(P, settings.target);
     const wet = settings.waters !== false;
     const groups = r.groups.filter((g) => wet || g.kind !== 'water');
     const keys = new Set(groups.map((g) => g.key));
@@ -85,7 +94,7 @@
       groups: groups.map((g) => ({ ...g, near: near.get(g.key).i, at: near.get(g.key).p })),
       labels: labelTexts(groups, settings.labelForm), font: settings.font || 1,
       open: prep.open, free: prep.free,
-      halo: prep.open.map(SF().haloRadius),
+      halo: r.groups.length ? prep.open.map(SF().haloRadius) : prep.open.map(() => 0), // tek başına molekülde açıklık anlamsızdır
       pocket: settings.pocket === false ? [] : SF().pocketPaths(P, prep.open, prep.free),
     };
     return relayout(scene, { fixed: settings.fixed, hidden: settings.hidden });

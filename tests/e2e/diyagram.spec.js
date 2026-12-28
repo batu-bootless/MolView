@@ -1,0 +1,258 @@
+'use strict';
+/* Etkileşim diyagramı tasarımcısı: çizim, sekme, açıklama, renk, ayar, 2B–3B eşleme, çizim araçları, kayıt. */
+const { describe, it, before, after } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { launch, waitForTitle, idle, ribbon, waitFile, ROOT } = require('./harness');
+
+const PDB = path.join(ROOT, 'tests/fixtures/ix-3poz.pdb');
+
+/** Ekrandaki durumun sayıları (sahne nesnesi olduğu gibi taşınamaz). */
+const snap = (win) => win.evaluate(() => {
+  const D = window.M3D.IxDesigner;
+  const s = D.state();
+  const sc = s.scene;
+  const q = (sel) => document.querySelectorAll(`#ix-pane ${sel}`).length;
+  return {
+    open: s.open, tool: D.tool, stale: s.stale, show3d: s.show3d, sheet: s.sheet ? { id: s.sheet.id, name: s.sheet.name, hidden: s.sheet.hidden.slice() } : null,
+    labels: sc ? Object.keys(sc.labels).length : 0, contacts: sc ? sc.contacts.length : 0, groups: sc ? sc.groups.length : 0,
+    atoms: sc ? sc.ligand.atoms.length : 0, elems: sc ? sc.ligand.elems.join('') : '',
+    tabs: q('.ix-tab'), lines: q('[data-line]'), symbols: q('[data-symbol]'), rows: q('[data-row]'), labelEls: q('[data-label]'),
+    sel: window.M3D.Selection ? window.M3D.Selection.get().length : 0,
+  };
+});
+
+/** Çizim hesabı eşzamansızdır: en az n etiketli bir sahne bekler. */
+async function ready(win, n = 3) {
+  await win.waitForFunction((k) => {
+    const s = window.M3D.IxDesigner.state();
+    return !!(s.open && s.scene && !s.stale && Object.keys(s.scene.labels).length >= k);
+  }, n, { timeout: 180000 });
+  await idle(win);
+}
+/** Tuvaldeki bir öğenin ortasına tıklar. */
+async function clickAt(win, sel) {
+  const b = await win.$eval(`#ix-pane ${sel}`, (e) => { const r = e.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
+  await win.mouse.click(b.x, b.y);
+}
+
+/** Üstünde başka öğe olmayan bir ligand atomuna tıklar; tıklanan 2B atom dizinini döndürür. */
+async function clickAtom(win, only = null) {
+  const hit = await win.evaluate((want) => {
+    for (const g of document.querySelectorAll('#ix-pane [data-atom]')) {
+      const i = Number(g.dataset.atom);
+      if (want != null && i !== want) continue;
+      const r = g.getBoundingClientRect();
+      if (!r.width) continue;
+      const x = r.x + r.width / 2;
+      const y = r.y + r.height / 2;
+      const e = document.elementFromPoint(x, y);
+      if (e && e.closest('[data-atom]') === g) return { i, x, y };
+    }
+    return null;
+  }, only);
+  if (!hit) throw new Error(`tıklanabilir atom bulunamadı${only == null ? '' : `: ${only}`}`);
+  await win.mouse.click(hit.x, hit.y);
+  return hit.i;
+}
+
+describe('Etkileşim diyagramı', { timeout: 900000 }, () => {
+  let ctx;
+  let tmp;
+  before(async () => {
+    tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'molview-diyagram-'));
+    ctx = await launch({ offline: true, env: { GALLIUM_OVERRIDE_CPU_CAPS: 'sse4.1' } });
+    await waitForTitle(ctx.win, 'Kafein');
+    await idle(ctx.win);
+    await ctx.app.evaluate(({ dialog }, d) => {
+      dialog.showSaveDialog = async (_w, o) => ({ canceled: false, filePath: `${d}/${String(o.defaultPath).split(/[\\/]/).pop()}` });
+    }, tmp);
+  });
+  after(async () => {
+    if (ctx) await ctx.app.close();
+    fs.rmSync(tmp, { recursive: true, force: true });
+  });
+
+  it('şerit düğmesi proteindeki ligandlar için çizim açar', async () => {
+    const { win } = ctx;
+    await win.setInputFiles('#file-input', PDB);
+    await waitForTitle(win, 'ix-3poz');
+    await idle(win);
+    await ribbon(win, 'h-diagram');
+    await ready(win, 20);
+    const s = await snap(win);
+    assert.ok(s.open, 'pencere açık');
+    assert.match(s.sheet.name, /Çizim 1$/);
+    assert.ok(s.labels >= 25, `etiket: ${s.labels}`);
+    assert.ok(s.contacts >= 20, `temas: ${s.contacts}`);
+    assert.equal(s.tabs, 2, 'her ligand bir sekme');
+    assert.ok(s.lines >= 20 && s.symbols >= 10, `çizgi ${s.lines}, simge ${s.symbols}`);
+    assert.ok(s.rows >= 6, `açıklama satırı: ${s.rows}`);
+    assert.ok(await win.isVisible('#ix-pane .ix-left'));
+    assert.ok(await win.isVisible('#ix-pane .ix-bottom'));
+  });
+
+  it('açıklama: tık gizler, çift tık renk penceresi açar', async () => {
+    const { win } = ctx;
+    const before = await snap(win);
+    await clickAt(win, '[data-row="hbond"]');
+    await idle(win);
+    const off = await snap(win);
+    assert.ok(off.lines < before.lines, `çizgi azalmalı: ${before.lines} → ${off.lines}`);
+    assert.equal(off.labels, before.labels, 'etiketler kalır');
+    assert.ok(off.sheet.hidden.includes('hbond'), 'çizimde gizli olarak saklanır');
+    await clickAt(win, '[data-row="hbond"]');
+    await idle(win);
+    assert.equal((await snap(win)).lines, before.lines, 'yeniden gösterilir');
+
+    await win.dblclick('#ix-pane [data-row="hbond"]');
+    await win.waitForSelector('dialog.ixc-dialog[open]');
+    await win.fill('#ixc-hex', '#aa3300');
+    await win.press('#ixc-hex', 'Tab');
+    await win.click('#ixc-ok').catch(() => {}); // Enter ile kapanmışsa düğme çoktan kalkmış olur
+    await win.waitForSelector('dialog.ixc-dialog', { state: 'detached' });
+    await idle(win);
+    assert.ok(await win.evaluate(() => [...document.querySelectorAll('#ix-pane [data-symbol] *, #ix-pane [data-row="hbond"] *')]
+      .some((x) => ['fill', 'stroke'].some((k) => (x.getAttribute(k) || '').toLowerCase() === '#aa3300'))), 'yeni renk simgelerde ve açıklamada');
+  });
+
+  it('ayarlar: tür kapanır, renkler sıfırlanır', async () => {
+    const { win } = ctx;
+    await win.click('#ix-pane [data-act="gear"]');
+    await win.waitForSelector('dialog.ixs-dialog[open]');
+    await win.uncheck('#ixs-t-clash');
+    await win.click('#ixs-colors');
+    await win.click('#ixs-ok');
+    await win.waitForSelector('dialog.ixs-dialog', { state: 'detached' });
+    await ready(win, 20);
+    assert.ok(!(await win.evaluate(() => [...document.querySelectorAll('#ix-pane [data-symbol] *, #ix-pane [data-row="hbond"] *')]
+      .some((x) => ['fill', 'stroke'].some((k) => (x.getAttribute(k) || '').toLowerCase() === '#aa3300')))), 'renkler sıfırlandı');
+    assert.equal(await win.$$eval('#ix-pane [data-row="clash"]', (r) => r.length), 0, 'kapalı tür açıklamada yok');
+    await win.click('#ix-pane [data-act="gear"]');
+    await win.waitForSelector('dialog.ixs-dialog[open]');
+    await win.check('#ixs-t-clash');
+    await win.click('#ixs-ok');
+    await win.waitForSelector('dialog.ixs-dialog', { state: 'detached' });
+    await ready(win, 20);
+  });
+
+  it('2B–3B eşleme: etiket tıklanınca 3B’de seçilir', async () => {
+    const { win } = ctx;
+    await clickAt(win, '[data-label]');
+    await idle(win);
+    const s = await snap(win);
+    assert.ok(s.sel > 0, '3B seçim oluştu');
+    assert.ok(await win.$$eval('#ix-pane [data-label] rect', (r) => r.some((x) => (x.getAttribute('fill') || '').toLowerCase() === '#fff3e4')), 'seçili etiket vurgulanır');
+    assert.ok(s.show3d, '3B gösterim açık');
+    await win.click('#ix-pane [data-act="show"]');
+    await idle(win);
+    assert.equal((await snap(win)).show3d, false, '3B gösterim kapanır');
+    await win.click('#ix-pane [data-act="show"]');
+    await idle(win);
+  });
+
+  it('sekmeler: ikinci çizim açılır, sekme kapanır', async () => {
+    const { win } = ctx;
+    const ids = await win.$$eval('#ix-pane .ix-tab', (t) => t.map((x) => x.dataset.id));
+    await win.click(`#ix-pane .ix-tab[data-id="${ids[1]}"] .ix-tab-name`);
+    await ready(win, 3);
+    assert.equal((await snap(win)).sheet.id, ids[1]);
+    await win.click(`#ix-pane .ix-tab[data-id="${ids[1]}"] .ix-tab-x`);
+    await win.waitForFunction(() => document.querySelectorAll('#ix-pane .ix-tab').length === 1, null, { timeout: 60000 });
+    await idle(win);
+    const s = await snap(win);
+    assert.equal(s.tabs, 1);
+    assert.equal(s.sheet.id, ids[0]);
+  });
+
+  it('çizim araçları: ligand atomuna oksijen ekler, siler', async () => {
+    const { win } = ctx;
+    await ready(win, 20);
+    const before = await snap(win);
+    await win.click('#ix-pane [data-tool="add"]');
+    await win.waitForSelector('#ix-pane .ix-adds:not([hidden])');
+    await win.click('#ix-pane .ix-adds .ix-el[data-el="O"]');
+    const which = await clickAtom(win);
+    await win.waitForFunction((n) => {
+      const s = window.M3D.IxDesigner.state();
+      return !!(s.scene && !s.stale && s.scene.ligand.atoms.length === n);
+    }, before.atoms + 1, { timeout: 60000 }).catch(async () => {
+      const d = await win.evaluate(() => {
+        const s = window.M3D.IxDesigner.state();
+        const t = document.querySelector('#toast');
+        return { atoms: s.scene ? s.scene.ligand.atoms.length : null, stale: s.stale, tool: window.M3D.IxDesigner.tool, el: window.M3D.IxEdit.element, msg: document.querySelector('#ix-pane .ix-msg').textContent, toast: t.hidden ? '' : t.textContent };
+      });
+      throw new Error(`atom eklenmedi (tıklanan ${which}, önce ${before.atoms}): ${JSON.stringify(d)}`);
+    });
+    await idle(win);
+    const mid = await snap(win);
+    assert.equal(mid.atoms, before.atoms + 1, 'atom eklendi');
+    assert.equal(mid.elems.split('O').length, before.elems.split('O').length + 1, 'eklenen atom oksijen');
+
+    await win.click('#ix-pane [data-tool="erase"]');
+    const last = mid.atoms - 1;
+    assert.equal(await win.$eval(`#ix-pane [data-atom="${last}"] text`, (t) => t.textContent), 'O', 'son atom eklenen oksijen');
+    assert.equal(await clickAtom(win, last), last);
+    await win.waitForFunction((n) => {
+      const s = window.M3D.IxDesigner.state();
+      return !!(s.scene && !s.stale && s.scene.ligand.atoms.length === n);
+    }, before.atoms, { timeout: 180000 });
+    await idle(win);
+    assert.equal((await snap(win)).atoms, before.atoms, 'atom silindi');
+    await win.click('#ix-pane [data-tool="select"]');
+    assert.equal((await snap(win)).tool, 'select');
+  });
+
+  it('kayıt: SVG, PNG, BMP ve CSV dosyaya yazılır', async () => {
+    const { win } = ctx;
+    for (const [item, ext] of [['SVG', 'svg'], ['PNG', 'png'], ['BMP', 'bmp'], ['CSV', 'csv']]) {
+      await win.click('#ix-pane .ix-bottom [data-act="save"]');
+      await win.waitForSelector('.ctx-menu');
+      await win.click(`.ctx-menu button:has-text("${item}")`);
+      await win.waitForSelector('.ctx-menu', { state: 'detached' });
+      const t0 = Date.now();
+      let hit = null;
+      while (Date.now() - t0 < 60000 && !hit) {
+        hit = fs.readdirSync(tmp).find((f) => f.toLowerCase().endsWith(`.${ext}`));
+        if (!hit) await new Promise((r) => setTimeout(r, 200));
+      }
+      assert.ok(hit, `${ext} yazılmadı: ${fs.readdirSync(tmp).join(', ') || 'klasör boş'}`);
+      const b = await waitFile(path.join(tmp, hit), 60000);
+      assert.ok(b.length > 300, `${hit}: ${b.length} bayt`);
+      if (ext === 'svg') assert.match(b.toString('utf8').slice(0, 120), /<svg/);
+      if (ext === 'png') assert.equal(b.subarray(1, 4).toString('latin1'), 'PNG');
+      if (ext === 'bmp') assert.equal(b.subarray(0, 2).toString('latin1'), 'BM');
+      if (ext === 'csv') {
+        const rows = b.toString('utf8').trim().split('\n');
+        assert.ok(rows.length > 10, `temas satırı: ${rows.length}`);
+        assert.ok(rows[0].split(';').length >= 7, rows[0]);
+      }
+    }
+  });
+
+  it('proje: çizimler kaydedilip geri yüklenir', async () => {
+    const { win } = ctx;
+    const r = await win.evaluate(() => {
+      const X = window.M3D.Extras;
+      const p = X.pack();
+      const back = X.unpack(p, window.M3D.Viewer ? 0 : 0);
+      return { count: (p.diyagramlar || []).length, sheet: p.etkinDiyagram, keys: Object.keys(p), backNames: (back.diagrams || []).map((d) => d.name) };
+    });
+    assert.ok(r.count >= 1, 'projede çizim var');
+    assert.ok(r.sheet, 'etkin çizim yazılır');
+    assert.ok(r.keys.includes('diyagramlar'));
+  });
+
+  it('pencere kapanıp yeniden açılır, konsol hatası yok', async () => {
+    const { win, errors } = ctx;
+    await win.click('#ix-pane [data-act="x"]');
+    await idle(win);
+    assert.equal((await snap(win)).open, false);
+    await ribbon(win, 'h-diagram');
+    await ready(win, 3);
+    assert.equal((await snap(win)).open, true);
+    assert.deepEqual(errors, []);
+  });
+});

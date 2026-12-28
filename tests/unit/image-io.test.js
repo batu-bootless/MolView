@@ -187,3 +187,30 @@ describe('görüntü biçimleri', () => {
     assert.equal(IO.sizeOf({ width: NaN, unit: 'px', dpi: 96, aspect: 1 }), null);
   });
 });
+
+describe('BMP', () => {
+  it('24 bit, satırlar alttan üste, 4 bayta hizalı', () => {
+    const img = sample(5, 3, false);
+    const b = IO.toBMP(img);
+    const v = new DataView(b.buffer, b.byteOffset, b.byteLength);
+    assert.equal(String.fromCharCode(b[0], b[1]), 'BM');
+    assert.equal(v.getUint32(2, true), b.length);
+    assert.equal(v.getUint32(10, true), 54); // veri başlangıcı
+    assert.equal(v.getUint32(14, true), 40); // BITMAPINFOHEADER
+    assert.equal(v.getInt32(18, true), 5);
+    assert.equal(v.getInt32(22, true), 3);
+    assert.equal(v.getUint16(28, true), 24);
+    assert.equal(v.getUint32(30, true), 0); // sıkıştırma yok
+    const row = (5 * 3 + 3) & ~3;
+    assert.equal(b.length, 54 + row * 3);
+    // ilk satır dosyanın sonunda: BGR sırası
+    const k = 54 + (3 - 1) * row;
+    assert.deepEqual([b[k + 2], b[k + 1], b[k]], [img.data[0], img.data[1], img.data[2]]);
+  });
+  it('saydam köşe beyaza düzleşir', () => {
+    const b = IO.toBMP(sample(8, 8, true));
+    const row = (8 * 3 + 3) & ~3;
+    const k = 54 + (8 - 1) * row;
+    assert.ok(b[k] > 150 && b[k + 1] > 150 && b[k + 2] > 150, 'beyaza karışmış olmalı');
+  });
+});

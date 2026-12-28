@@ -71,7 +71,7 @@
 
   const DEFAULTS = {
     hidden: new Set(), colors: {}, selected: { atoms: new Set(), groups: new Set() }, hoverGroup: null, legend: null, showLegend: true,
-    background: true, noClash: false, noLines: false, font: 1, handles: false, pivot: -1, title: '',
+    background: true, noClash: false, noLines: false, font: 1, pivot: -1, tips: null,
   };
   const colorOf = (opts, key) => opts.colors?.[key] || STYLE[key]?.color || LAYER[key]?.color || '#000000';
 
@@ -109,11 +109,11 @@
     const rows = scene.rows;
     if (!rows.length) return '';
     const S = legendSize(rows, tr);
-    let s = `<g data-legend="1" transform="translate(${n2(pos.x)} ${n2(pos.y)})"><rect data-legend-box="1" width="${S.w}" height="${S.h}" rx="8" fill="#ffffff" stroke="#23272e" stroke-width="1.2"/>`;
+    let s = `<g data-legend="1" transform="translate(${n2(pos.x)} ${n2(pos.y)})${pos.s && pos.s !== 1 ? ` scale(${n2(pos.s)})` : ''}"><rect data-legend-box="1" width="${S.w}" height="${S.h}" rx="8" fill="#ffffff" stroke="#23272e" stroke-width="1.2"/>`;
     rows.forEach((k, i) => {
       const off = opts.hidden.has(k) || (k === 'clash' && opts.noClash);
       const y = LEG.padY + i * LEG.row + LEG.row / 2;
-      s += `<g data-row="${k}"${off ? ' opacity="0.32"' : ''}><rect x="4" y="${n2(y - LEG.row / 2)}" width="${S.w - 8}" height="${LEG.row}" rx="4" fill="#ffffff" fill-opacity="0"/>`
+      s += `<g data-row="${k}"${off ? ' opacity="0.32"' : ''}>${opts.tips ? `<title>${esc(tr(off ? 'Göster (çift tık: renk)' : 'Gizle (çift tık: renk)'))}</title>` : ''}<rect x="4" y="${n2(y - LEG.row / 2)}" width="${S.w - 8}" height="${LEG.row}" rx="4" fill="#ffffff" fill-opacity="0"/>`
         + `<g transform="translate(${LEG.padX + 24} ${n2(y)})">${legendIcon(k, opts)}</g><text x="${LEG.padX + LEG.icon}" y="${n2(y + 4)}" font-size="${LEG.font}" fill="#23272e">${esc(rowName(k, tr))}</text></g>`;
     });
     return `${s}</g>`;
@@ -178,7 +178,8 @@
       if (opts.pivot === i) s += `<circle cx="${n2(x)}" cy="${n2(y)}" r="${n2(k * 0.28)}" fill="none" stroke="${SELECT}" stroke-width="1.6" stroke-dasharray="3 2"/>`;
       atoms += `<g data-atom="${i}"><circle cx="${n2(x)}" cy="${n2(y)}" r="${n2(k * 0.3)}" fill="#ffffff" fill-opacity="0"/>${s}</g>`;
     });
-    return `<g data-layer="ligand"><g fill="none" stroke-width="${n2(w)}" stroke-linecap="round">${bonds}</g>${atoms}</g>`;
+    // Atomlar ayrı döner: etkileşim çizgilerinin ÜSTÜNDE çizilir (harfler okunur kalsın, tıklama atoma gitsin)
+    return { bonds: `<g data-layer="ligand"><g fill="none" stroke-width="${n2(w)}" stroke-linecap="round">${bonds}</g></g>`, atoms: `<g data-layer="atoms">${atoms}</g>` };
   }
 
   /** Seçili atomların turuncu dış çizgisi: dairelerin ve bağların birleşimi, ortası boş */
@@ -198,7 +199,7 @@
 
   /* ---------- Bütün çizim ---------- */
   /**
-   * opts.width/height verilirse o ölçüde; tr: çeviri işlevi. Dönen metin tek başına açılabilen bir SVG belgesidir.
+   * opts.width/height verilirse o ölçüde; tr: çeviri işlevi; tips: kimlik → ipucu metni. Dönen metin tek başına açılabilen bir SVG belgesidir.
    */
   function svg(scene, view, options = {}) {
     const opts = { ...DEFAULTS, ...options };
@@ -206,6 +207,7 @@
     const k = view.k;
     const X = (p) => [view.x + p[0] * k, view.y + p[1] * k];
     const off = (key) => opts.hidden.has(key);
+    const tip = (id) => (opts.tips?.has(id) ? `<title>${esc(opts.tips.get(id))}</title>` : '');
     const showLine = (l) => !opts.noLines && l.types.some((t) => !off(t) && !(t === 'clash' && opts.noClash));
     let halo = '';
     if (!off('halo')) scene.halo.forEach((h, i) => { if (h > 0) { const [x, y] = X(scene.P[i]); halo += `<circle cx="${n2(x)}" cy="${n2(y)}" r="${n2(h * k)}" fill="url(#ixh)"/>`; } });
@@ -231,7 +233,7 @@
       const pattern = l.part === 'both' && !off('bb') && !off('sc')
         ? one(bb, ` stroke-dasharray="${gapDash.join(' ')}"`) + one(sc, ` stroke-dasharray="${gapDash.join(' ')}" stroke-dashoffset="${n2(-k * 0.23)}"`)
         : one(l.part === 'bb' || (l.part === 'both' && off('sc')) ? bb : l.part ? sc : colorOf(opts, 'other'), ` stroke-dasharray="${dash.join(' ')}"`);
-      lines += `<g data-line="${esc(l.id)}">${pattern}<path d="${d}" fill="none" stroke="#ffffff" stroke-opacity="0" stroke-width="9"/></g>`;
+      lines += `<g data-line="${esc(l.id)}">${tip(l.id)}${pattern}<path d="${d}" fill="none" stroke="#ffffff" stroke-opacity="0" stroke-width="9"/></g>`;
       if (l.anchor.kind !== 'atom') {
         const id = `${l.anchor.kind}:${l.anchor.i}`;
         if (!dotDone.has(id)) {
@@ -249,7 +251,7 @@
     for (const q of scene.place.symbols) {
       if (!shown.has(q.line) || off(q.type) || (q.type === 'clash' && opts.noClash)) continue;
       const [x, y] = X([q.x, q.y]);
-      symbols += `<g data-symbol="${esc(q.id)}" transform="translate(${n2(x)} ${n2(y)}) scale(${n2(rs)})">${symbol(q.type, colorOf(opts, q.type))}</g>`;
+      symbols += `<g data-symbol="${esc(q.id)}" transform="translate(${n2(x)} ${n2(y)}) scale(${n2(rs)})">${tip(q.id)}${symbol(q.type, colorOf(opts, q.type))}</g>`;
     }
     let labels = '';
     if (!off('groups')) for (const l of scene.place.labels) {
@@ -258,9 +260,10 @@
       const c = sel ? SELECT : colorOf(opts, 'groups');
       const w = l.w * k;
       const h = l.h * k;
-      labels += `<g data-label="${esc(l.key)}"><rect x="${n2(x - w / 2)}" y="${n2(y - h / 2)}" width="${n2(w)}" height="${n2(h)}" rx="${n2(h * 0.24)}" fill="${sel ? '#fff3e4' : '#ffffff'}" ${stroke(c)} stroke-width="${n2(Math.max(1, k * 0.035))}"/>`
+      labels += `<g data-label="${esc(l.key)}">${tip(l.key)}<rect x="${n2(x - w / 2)}" y="${n2(y - h / 2)}" width="${n2(w)}" height="${n2(h)}" rx="${n2(h * 0.24)}" fill="${sel ? '#fff3e4' : '#ffffff'}" ${stroke(c)} stroke-width="${n2(Math.max(1, k * 0.035))}"/>`
         + `<text x="${n2(x)}" y="${n2(y + k * opts.font * LY().SIZE.font * 0.36)}" font-size="${n2(k * opts.font * LY().SIZE.font)}" text-anchor="middle" ${fill(sel ? SELECT : '#23272e')}>${esc(l.text)}</text></g>`;
     }
+    const lig = ligandSvg(scene, view, opts);
     const legend = opts.showLegend && opts.legend ? legendSvg(scene, opts, opts.legend, tr) : '';
     const [hc, ha] = paint(colorOf(opts, 'halo'));
     const W = opts.width || 800;
@@ -268,7 +271,7 @@
     return `<svg xmlns="http://www.w3.org/2000/svg" width="${n2(W)}" height="${n2(H)}" viewBox="0 0 ${n2(W)} ${n2(H)}" font-family="${FONT}">`
       + `<defs><radialGradient id="ixh"><stop offset="0" stop-color="${hc}" stop-opacity="${n2(0.85 * ha)}"/><stop offset="0.45" stop-color="${hc}" stop-opacity="${n2(0.42 * ha)}"/><stop offset="1" stop-color="${hc}" stop-opacity="0"/></radialGradient></defs>`
       + (opts.background ? `<rect width="${n2(W)}" height="${n2(H)}" fill="#ffffff"/>` : '')
-      + `<g data-layer="halo">${halo}</g>${outline(scene, view, opts.selected.atoms)}<g data-layer="pocket">${pocket}</g>${ligandSvg(scene, view, opts)}<g data-layer="lines">${lines}</g><g data-layer="dots">${dots}</g><g data-layer="labels">${labels}</g><g data-layer="symbols">${symbols}</g>${legend}</svg>`;
+      + `<g data-layer="halo">${halo}</g>${outline(scene, view, opts.selected.atoms)}<g data-layer="pocket">${pocket}</g>${lig.bonds}<g data-layer="lines">${lines}</g><g data-layer="dots">${dots}</g>${lig.atoms}<g data-layer="labels">${labels}</g><g data-layer="symbols">${symbols}</g>${legend}</svg>`;
   }
 
   /** Harfi yazılan atomlar: karbon olmayanlar, yüklü ya da bağsız karbonlar */

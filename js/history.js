@@ -97,6 +97,8 @@
     seek(f) { if (L.seek(f)) tell(); },
     /** İçeride yapılan değişiklikler geçmişe yazılmaz. */
     quiet(fn) { busy++; try { return fn(); } finally { busy--; } },
+    /** Etkin satırın durumunu satır eklemeden değiştirir (hesapla tamamlanan ekler için): fn(durum) → durum. */
+    amend(fn) { const r = L.rows[L.at]; if (r) r.snap = fn(r.snap); },
     getState: () => L.dump(), setState(s) { L.load(s); tell(); },
     onChange: (f) => subs.push(f),
   };

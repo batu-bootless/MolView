@@ -437,6 +437,7 @@
     renderScene();
     if (M3D.BuilderUI) M3D.BuilderUI.update(current);
     if (M3D.SceneTree) M3D.SceneTree.update(current);
+    if (M3D.IxDesigner) M3D.IxDesigner.update();
     if (M3D.Workbench) M3D.Workbench.update(current);
     if (project.path || project.id) markDirty(); // bağlı projede yeni yapı yüklemek değişikliktir
     else syncTitle();
@@ -2808,7 +2809,7 @@
       reports: Array.isArray(p.reports) ? p.reports : (p.report && typeof p.report === 'object' ? [p.report] : []),
       calcs: p.calcs,
       qm: p.qm && typeof p.qm === 'object' ? p.qm : null,
-      ekler: Object.fromEntries(['gruplar', 'notlar3b', 'renkler', 'konformasyonlar', 'yollar', 'sunumlar', 'etkinSunum'].filter((k) => p[k] != null).map((k) => [k, p[k]])),
+      ekler: Object.fromEntries(['gruplar', 'notlar3b', 'renkler', 'konformasyonlar', 'yollar', 'sunumlar', 'etkinSunum', 'diyagramlar', 'etkinDiyagram'].filter((k) => p[k] != null).map((k) => [k, p[k]])),
       project: {
         path: filePath || null,
         name: (name || (filePath ? filePath.split(/[\\/]/).pop() : null) || p.name || 'Proje'),
@@ -2938,6 +2939,7 @@
     renderScene();
     if (M3D.BuilderUI) M3D.BuilderUI.update(null);
     if (M3D.SceneTree) M3D.SceneTree.update(null);
+    if (M3D.IxDesigner) M3D.IxDesigner.update();
     if (M3D.Workbench) M3D.Workbench.update(null);
     renderStart();
   }
@@ -6677,7 +6679,9 @@
       M3D.Selection.set(r);
       return viewMenus.zoomToSelection();
     },
-    'fav-receptor': () => { const I = M3D.Selection.index(viewer.atoms); M3D.Selection.set(viewer.atoms.map((_a, i) => i).filter((i) => !I.water[i] && !I.lig[i])); },
+    diagram: () => M3D.IxDesigner.create(),
+    'diagram-pane': () => M3D.IxDesigner.toggle(),
+    'fav-receptor': () => { const I = M3D.Selection.index(viewer.atoms); M3D.Selection.set(viewer.atoms.map((_a, i) => i).filter((i) => !I.water(i) && !I.lig(i))); },
     shortcuts: () => $('#help-dialog').showModal(),
     settings: openSettings,
     'settings:isleme': () => { openSettings(); settingsTab('isleme'); },
@@ -6792,6 +6796,20 @@
   }
   if (M3D.Extras) M3D.Extras.init({ viewer, touch: () => markDirty() });
   if (M3D.History) M3D.History.init({ take: takeSnap, put: putSnap });
+  if (M3D.IxDesigner) {
+    M3D.IxDesigner.init({
+      viewer, stage: els.stage, toast, setView, current: () => current, bu: M3D.BuilderUI,
+      title: () => (current ? entryLabel(current.entry) : T('Yeni molekül')), safe: () => safeName(),
+      save: (f) => saveOutput({ name: f.name, bytes: f.bytes, text: f.text, filterName: f.filter, ext: f.ext }),
+      sheet: (g) => saveSheetOf(g),
+      report: async (html, name) => {
+        if (!M3D.Report) return false;
+        const r = M3D.Report.upsert({ name, html, template: 'diyagram' });
+        if (r) M3D.Report.open(r.id);
+        return !!r;
+      },
+    });
+  }
   if (M3D.Selection) {
     M3D.Selection.init({
       viewer, bu: M3D.BuilderUI, toast,

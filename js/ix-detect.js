@@ -721,7 +721,7 @@
     return {
       ligand: {
         atoms: M.src.map((a) => a.index), elems: M.atoms.map((a) => a.el), charges: M.atoms.map((a) => a.charge || 0), bonds: M.bonds.map((b) => ({ a: b.a, b: b.b, o: b.o || 1 })),
-        xyz: M.src.map((a) => [a.x, a.y, a.z]), rings: LR.map((r) => r.atoms.map((a) => pos.get(a))), amides: LA.map((q) => q.atoms.map((a) => pos.get(a))), hasH: M.hasH, hydrogens: M.hyd.map((h) => h.length),
+        xyz: M.src.map((a) => [a.x, a.y, a.z]), rings: LR.map((r) => r.atoms.map((a) => pos.get(a))), amides: LA.map((q) => q.atoms.map((a) => pos.get(a))), hasH: M.hasH, hydrogens: M.hyd.map((h) => h.length), hAtoms: M.hyd.map((h) => h.map((a) => a.index)),
         names: M.src.map((a) => P.name(a)), units: lone.map(label),
       },
       groups: groups.map(({ heavy, ...g }) => g),
@@ -729,6 +729,6 @@
     };
   }
 
-  M3D.IxDetect = { analyze, ligands, units, molecule, ringsOf, aromaticRings, normal, TYPES, LIMITS, VDW, label, metalEl };
+  M3D.IxDetect = { analyze, ligands, units, molecule, ringsOf, aromaticRings, normal, TYPES, LIMITS, VDW, label, metalEl, elemOf: EL };
   if (typeof module !== 'undefined' && module.exports) module.exports = M3D.IxDetect;
 })(typeof window !== 'undefined' ? window : globalThis);

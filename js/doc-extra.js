@@ -1,5 +1,6 @@
 /*
- * Belgeye bağlı ekler: adlı gruplar, sahne notları, atom renkleri, saklanan konumlar (konformasyon), yollar ve sunumlar.
+ * Belgeye bağlı ekler: adlı gruplar, sahne notları, atom renkleri, saklanan konumlar (konformasyon), yollar, sunumlar ve
+ * etkileşim diyagramları.
  * Her molekül sekmesi kendi eklerini taşır; proje dosyasına isteğe bağlı alanlar olarak yazılır, okurken doğrulanır.
  *
  *   clean(ham, atomSayısı)     doğrulanmış ekler (saf)
@@ -10,10 +11,10 @@
 (function (root) {
   'use strict';
   const M3D = (root.M3D = root.M3D || {});
-  const MAX = { groups: 200, notes: 300, confs: 200, paths: 40, shows: 20 };
+  const MAX = { groups: 200, notes: 300, confs: 200, paths: 40, shows: 20, diagrams: 60 };
   const PATH_NUMBERS = 6e6; // yol başına en çok sayı (yaklaşık 2 milyon koordinat üçlüsü)
 
-  const blank = () => ({ groups: [], notes: [], tint: [], confs: [], paths: [], shows: [], active: null });
+  const blank = () => ({ groups: [], notes: [], tint: [], confs: [], paths: [], shows: [], active: null, diagrams: [], sheet: null });
   const str = (s, n) => String(s == null ? '' : s).slice(0, n);
   const hex = (s) => (/^#[0-9a-f]{6}$/i.test(s) ? s.toLowerCase() : null);
   let seq = 0;
@@ -40,8 +41,32 @@
     }
     if (M3D.Animator) for (const s of list(r.shows).slice(0, MAX.shows)) { const v = M3D.Animator.clean(s, n); if (v) out.shows.push(v); }
     out.active = out.shows.some((s) => s.id === r.active) ? r.active : out.shows.length ? out.shows[0].id : null;
+    for (const d of list(r.diagrams).slice(0, MAX.diagrams)) { const v = diagram(d, idx); if (v) out.diagrams.push(v); }
+    out.sheet = out.diagrams.some((d) => d.id === r.sheet) ? r.sheet : out.diagrams.length ? out.diagrams[0].id : null;
     return out;
   }
+
+  /**
+   * Etkileşim diyagramı: ligandın atomları, 2B konumları (at/xy eş uzunlukta), elle taşınan etiket ve simgeler,
+   * gizlenen satırlar, açıklama kutusunun yeri, renk ve ölçüt ayarları.
+   */
+  function diagram(d, idx) {
+    if (!d || typeof d !== 'object') return null;
+    const pair = (p) => (Array.isArray(p) && p.length === 2 && p.every((v) => Number.isFinite(v) && Math.abs(v) < 1e4) ? [p[0], p[1]] : null);
+    const pairs = (o) => { const m = {}; if (o && typeof o === 'object') for (const [k, v] of Object.entries(o).slice(0, 2000)) { const p = pair(v); if (p) m[str(k, 160)] = p; } return m; };
+    const atoms = idx(d.atoms).slice(0, 2000);
+    if (!atoms.length && !d.blank) return null;
+    const on = new Set(atoms);
+    const at = [];
+    const xy = [];
+    if (Array.isArray(d.at) && Array.isArray(d.xy) && d.at.length === d.xy.length) d.at.forEach((i, k) => { const p = pair(d.xy[k]); if (on.has(i) && p && !at.includes(i)) { at.push(i); xy.push(p); } });
+    const prefs = d.prefs && typeof d.prefs === 'object' && M3D.IxDesigner ? M3D.IxDesigner.cleanPrefs(d.prefs) : null;
+    return {
+      id: str(d.id || uid('d'), 40), name: str(d.name, 120), atoms, at, xy, labels: pairs(d.labels), symbols: pairs(d.symbols),
+      hidden: list1(d.hidden).filter((h) => typeof h === 'string').slice(0, 40).map((h) => str(h, 20)), legend: pair(d.legend), blank: !!d.blank, ...(prefs ? { prefs } : {}),
+    };
+  }
+  const list1 = (x) => (Array.isArray(x) ? x : []);
 
   /** Eski atom → yeni atom eşlemesi: sayı ve elementler aynıysa birebir, değilse element ve konuma göre. */
   function mapping(a, b) {
@@ -63,6 +88,12 @@
       confs: same ? x.confs : [], // atom sayısı değişince saklanan konumlar geçersizdir
       paths: same ? x.paths : [],
       shows: M3D.Animator ? x.shows.map((s) => M3D.Animator.remap(s, go, same)) : x.shows,
+      diagrams: (x.diagrams || []).map((d) => {
+        const at = [];
+        const xy = [];
+        d.at.forEach((i, k) => { const j = f(i); if (j != null) { at.push(j); xy.push(d.xy[k]); } });
+        return { ...d, atoms: go(d.atoms), at, xy };
+      }).filter((d) => d.atoms.length || d.blank),
     };
   }
 
@@ -70,7 +101,7 @@
   let cur = blank();
   let env = null;
   const subs = [];
-  const empty = (x) => !x.groups.length && !x.notes.length && !x.tint.length && !x.confs.length && !x.paths.length && !x.shows.length;
+  const empty = (x) => !x.groups.length && !x.notes.length && !x.tint.length && !x.confs.length && !x.paths.length && !x.shows.length && !(x.diagrams || []).length;
 
   /** Notları ve atom renklerini sahneye işler. */
   function paint() {
@@ -98,7 +129,7 @@
     get: () => cur,
     /** fn(ekler) içinde değişiklik yapılır; ad verilirse geçmişe yazılır. */
     change(fn, name, kind = 'doc') {
-      cur = { ...cur, groups: cur.groups.slice(), notes: cur.notes.slice(), tint: cur.tint.slice(), confs: cur.confs.slice(), paths: cur.paths.slice(), shows: cur.shows.slice() };
+      cur = { ...cur, groups: cur.groups.slice(), notes: cur.notes.slice(), tint: cur.tint.slice(), confs: cur.confs.slice(), paths: cur.paths.slice(), shows: cur.shows.slice(), diagrams: cur.diagrams.slice() };
       fn(cur);
       changed();
       if (env && env.touch) env.touch();
@@ -112,9 +143,10 @@
       return {
         gruplar: cur.groups, notlar3b: cur.notes, renkler: cur.tint, konformasyonlar: cur.confs.map((c) => ({ ...c, xyz: r3(c.xyz) })),
         yollar: cur.paths.map((p) => ({ ...p, frames: p.frames.map(r3) })), sunumlar: cur.shows, etkinSunum: cur.active,
+        ...(cur.diagrams.length ? { diyagramlar: cur.diagrams, etkinDiyagram: cur.sheet } : {}),
       };
     },
-    unpack(p, n) { const r = p && typeof p === 'object' ? p : {}; return clean({ groups: r.gruplar, notes: r.notlar3b, tint: r.renkler, confs: r.konformasyonlar, paths: r.yollar, shows: r.sunumlar, active: r.etkinSunum }, n); },
+    unpack(p, n) { const r = p && typeof p === 'object' ? p : {}; return clean({ groups: r.gruplar, notes: r.notlar3b, tint: r.renkler, confs: r.konformasyonlar, paths: r.yollar, shows: r.sunumlar, active: r.etkinSunum, diagrams: r.diyagramlar, sheet: r.etkinDiyagram }, n); },
     onChange: (f) => { subs.push(f); },
     paint,
   };

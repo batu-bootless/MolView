@@ -2,6 +2,7 @@
  * Görüntü biçimleri: piksellerden PNG, JPEG, TIFF ve EPS; çözünürlük (nokta/inç) ve gri tonlama.
  *
  *   gray(img)                      → { width, height, data } tek kanallı parlaklık (saydam yerler beyaz zemine)
+ *   toBMP(img)                     → Uint8Array (sıkıştırmasız 24 bit)
  *   toTIFF(img, { dpi, gray, alpha }) → Uint8Array (LZW, yatay fark; RGB ya da gri, istenirse saydamlık kanalıyla)
  *   toEPS(img, { dpi, gray, title })  → Promise<Uint8Array> (PostScript 3, Flate + ASCII85)
  *   vectorEPS(cmds, { w, h, width, fontSize, gray, title }) → metin: grafik çizim komutlarından vektör EPS
@@ -355,6 +356,33 @@
     return out;
   }
 
+  /* ---------- BMP ---------- */
+  /** Sıkıştırmasız 24 bit BMP (Windows v3): satırlar alttan üste, 4 bayta hizalı. */
+  function toBMP(img) {
+    const { width: w, height: h } = img;
+    const rgb = flatten(img);
+    const row = (w * 3 + 3) & ~3;
+    const size = 54 + row * h;
+    const out = new Uint8Array(size);
+    const v = new DataView(out.buffer);
+    out[0] = 0x42; out[1] = 0x4d;
+    v.setUint32(2, size, true);
+    v.setUint32(10, 54, true);
+    v.setUint32(14, 40, true);
+    v.setInt32(18, w, true);
+    v.setInt32(22, h, true);
+    v.setUint16(26, 1, true);
+    v.setUint16(28, 24, true);
+    v.setUint32(34, row * h, true);
+    v.setInt32(38, 2835, true); // 72 nokta/inç
+    v.setInt32(42, 2835, true);
+    for (let y = 0; y < h; y++) {
+      let p = 54 + (h - 1 - y) * row;
+      for (let x = 0; x < w; x++) { const k = (y * w + x) * 3; out[p++] = rgb[k + 2]; out[p++] = rgb[k + 1]; out[p++] = rgb[k]; }
+    }
+    return out;
+  }
+
   /* ---------- boyut ve kodlama ---------- */
   /**
    * İstenen genişlikten piksel boyutu. o: { width, unit: 'px' | 'cm' | 'in', dpi, aspect (en/boy) }
@@ -402,5 +430,5 @@
     return { ...base, bytes: f === FORMATS.tiff ? toTIFF(im, { dpi, gray: o.gray, alpha: keep }) : await toEPS(im, { dpi, gray: o.gray, title: o.title }) };
   }
 
-  M3D.ImageIO = { FORMATS, MAX_SIDE, flatten, gray, lzw, toTIFF, toEPS, vectorEPS, textRuns, rgbOf, ascii85, setPngDpi, setJpegDpi, sizeOf, encode };
+  M3D.ImageIO = { FORMATS, MAX_SIDE, flatten, gray, lzw, toTIFF, toBMP, toEPS, vectorEPS, textRuns, rgbOf, ascii85, setPngDpi, setJpegDpi, sizeOf, encode };
 })(typeof window !== 'undefined' ? window : globalThis);

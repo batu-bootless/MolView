@@ -1,0 +1,143 @@
+/* Etkileşim tasarımcısı: 3B sahnenin sağındaki 2B diyagram penceresi (js/ix-designer.js) */
+.stage { --ix-w: 56%; }
+.stage[data-ix='on'][data-view='3d'] { --ix-r: min(var(--ix-w), calc(100% - 200px)); }
+.stage[data-ix='min'][data-view='3d'] { --ix-r: 24px; }
+.ix-pane, .ix-tuck { display: none; }
+
+.stage[data-ix='on'][data-view='3d'] .ix-pane {
+  position: absolute;
+  top: var(--stage-head);
+  right: 0;
+  bottom: 0;
+  z-index: 7;
+  display: flex;
+  flex-direction: column;
+  width: var(--ix-r);
+  min-width: 0;
+  border-left: 1px solid var(--chrome-line);
+  background: var(--ink-0);
+}
+.stage[data-ix='on'].ix-max[data-view='3d'] .ix-pane { width: 100%; border-left: 0; }
+.stage[data-ix='min'][data-view='3d'] .ix-tuck {
+  position: absolute;
+  top: var(--stage-head);
+  right: 0;
+  bottom: 0;
+  z-index: 7;
+  display: grid;
+  place-items: start center;
+  width: 24px;
+  padding: 12px 0 0;
+  border: 0;
+  border-left: 1px solid var(--chrome-line);
+  background: var(--bar);
+  color: var(--text);
+  font: 600 12px/1 var(--font-body);
+}
+.ix-tuck span { writing-mode: vertical-rl; }
+.ix-tuck:hover { background: var(--fill-blue); }
+
+/* Sahnenin öbür araçları 3B'nin kalan alanına sığar */
+.stage:is([data-ix='on'], [data-ix='min'])[data-view='3d'] :is(.viewer, .stage-hud) { right: var(--ix-r); }
+.stage:is([data-ix='on'], [data-ix='min'])[data-view='3d'] .legend { right: calc(var(--ix-r) + 12px); }
+.stage:is([data-ix='on'], [data-ix='min'])[data-view='3d'] :is(.measure-hint, .tool-hint, .ic-pop) { left: calc((100% - var(--ix-r)) / 2); max-width: calc(100% - var(--ix-r) - 24px); }
+.stage:is([data-ix='on'], [data-ix='min'])[data-view='3d']:not(.is-narrow) .toolbar { left: calc((100% - var(--ix-r)) / 2); }
+.stage:is([data-ix='on'], [data-ix='min'])[data-view='3d'].is-narrow .toolbar { right: calc(var(--ix-r) + 8px); left: auto; transform: none; }
+
+/* Üst çubuk ve sekmeler */
+.ix-head { cursor: default; }
+.ix-head h2 { flex: 0 1 auto; margin-right: 4px; }
+.ix-gap { flex: 1; }
+.ix-tabrow { display: flex; align-items: stretch; flex: none; height: 28px; padding: 0 2px 0 0; border-bottom: 1px solid var(--chrome-line); background: var(--ink-2); }
+.ix-tabs { display: flex; flex: 1; min-width: 0; overflow: hidden; }
+.ix-tab { position: relative; display: flex; align-items: center; flex: none; max-width: 240px; border-right: 1px solid var(--chrome-line); }
+.ix-tab-name { height: 100%; min-width: 0; padding: 0 4px 0 11px; overflow: hidden; border: 0; background: none; color: var(--muted); font: 500 12px/1 var(--font-body); text-overflow: ellipsis; white-space: nowrap; }
+.ix-tab:has([aria-selected='true']) { background: var(--ink-0); box-shadow: inset 0 2px 0 var(--accent); }
+.ix-tab-name[aria-selected='true'] { color: var(--accent-strong); font-weight: 600; }
+.ix-tab:not(:has([aria-selected='true'])):hover { background: var(--hover); }
+.ix-tab-x { width: 18px; height: 18px; margin-right: 4px; padding: 0; border: 0; border-radius: 3px; background: none; color: var(--muted); font: 15px/1 var(--font-body); }
+.ix-tab-x:hover { background: var(--hover); color: var(--text); }
+.ix-tabrow > .dk-btn { align-self: center; }
+.ix-tabrow > .dk-btn:disabled { opacity: 0.35; }
+
+/* Kâğıt */
+.ix-body { position: relative; flex: 1; min-height: 0; }
+.ix-host { position: absolute; inset: 0; overflow: hidden; background: #ffffff; outline: none; touch-action: none; user-select: none; }
+.ix-host:focus-visible { box-shadow: inset 0 0 0 2px var(--accent); }
+.ix-sheet, .ix-sheet > svg { position: absolute; inset: 0; display: block; }
+.ix-host[data-tool='select'] :is([data-atom], [data-bond], [data-line], [data-row]) { cursor: pointer; }
+.ix-host[data-tool='select'] :is([data-label], [data-symbol], [data-legend-box]) { cursor: move; }
+.ix-host[data-tool='add'] { cursor: crosshair; }
+.ix-host[data-tool='erase'] { cursor: crosshair; }
+.ix-host[data-tool='erase'] :is([data-atom], [data-bond]):hover { opacity: 0.45; }
+.ix-rubber { position: absolute; z-index: 2; border: 1px solid var(--accent); background: rgb(37 99 235 / 0.1); pointer-events: none; }
+.ix-msg { position: absolute; top: 34%; left: 50%; max-width: min(340px, calc(100% - 120px)); margin: 0; color: var(--muted); font: 13px/1.5 var(--font-body); text-align: center; transform: translateX(-50%); pointer-events: none; }
+.ix-msg.wait { top: 10px; padding: 5px 12px; border-radius: 4px; background: var(--ink-2); font-size: 12px; }
+.ix-bar { position: absolute; z-index: 2; border-radius: 3px; background: var(--edge-blue); touch-action: none; }
+.ix-bar:hover { background: var(--accent); }
+.ix-bar.h { bottom: 2px; height: 6px; }
+.ix-bar.v { right: 2px; width: 6px; }
+
+/* Araç çubukları */
+.ix-left, .ix-bottom, .ix-adds { position: absolute; z-index: 3; display: flex; gap: 2px; padding: 3px; border: 1px solid var(--chrome-line); border-radius: 6px; background: rgb(244 248 252 / 0.95); box-shadow: 0 1px 5px rgb(22 32 47 / 0.18); }
+.ix-left { top: 8px; left: 8px; flex-direction: column; }
+.ix-bottom { bottom: 14px; left: 50%; max-width: calc(100% - 20px); transform: translateX(-50%); }
+.ix-adds { top: 8px; left: 50px; right: 12px; flex-wrap: wrap; width: fit-content; }
+.ix-tool { display: grid; place-items: center; flex: none; width: 32px; height: 30px; padding: 0; border: 1px solid transparent; border-radius: 4px; background: none; color: #33435a; }
+.ix-tool svg { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.ix-tool:hover:not(:disabled) { border-color: var(--edge-blue); background: var(--ink-0); }
+.ix-tool[aria-pressed='true'] { border-color: var(--edge-blue); background: var(--fill-blue); color: var(--accent-strong); }
+.ix-tool:disabled { opacity: 0.35; }
+.ix-adds .ix-el { min-width: 28px; width: auto; height: 26px; padding: 0 7px; font: 600 12.5px/1 var(--font-body); }
+.ix-adds select { height: 26px; max-width: 170px; padding: 0 4px; border: 1px solid var(--line-strong); border-radius: 3px; background: var(--ink-0); color: var(--text); font-size: 12px; }
+.rz-ix { position: absolute; top: 0; bottom: 0; left: -5px; z-index: 8; }
+.stage.ix-max .rz-ix { display: none; }
+
+/* Renk penceresi */
+.ixc-dialog { width: min(640px, calc(100vw - 32px)); }
+.ixc-body { display: flex; flex-wrap: wrap; gap: 20px; }
+.ixc-left h3 { margin: 0 0 6px; font: 600 12.5px/1.3 var(--font-body); }
+.ixc-left h3 ~ h3 { margin-top: 14px; }
+.ixc-left .btn { width: 100%; margin-top: 8px; }
+.ixc-grid { display: grid; grid-template-columns: repeat(8, 24px); gap: 4px; }
+.ixc-sw { width: 24px; height: 20px; padding: 0; border: 1px solid #7f8ea3; border-radius: 2px; }
+.ixc-sw:is(button):hover, .ixc-sw:is(button):focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.ixc-sw.none { border-style: dashed; border-color: var(--line-strong); background: var(--ink-1); }
+.ixc-right { flex: 1; min-width: 270px; }
+.ixc-pads { display: flex; gap: 12px; }
+.ixc-pads canvas { border: 1px solid var(--line-strong); border-radius: 2px; touch-action: none; cursor: crosshair; }
+.ixc-nums { display: flex; gap: 12px; margin-top: 12px; }
+.ixc-now { flex: none; width: 46px; border: 1px solid var(--line-strong); border-radius: 3px; }
+.ixc-col { display: grid; flex: 1; align-content: start; gap: 5px; }
+.ixc-col label { display: grid; grid-template-columns: 1fr 58px; align-items: center; gap: 6px; font-size: 12px; }
+.ixc-col label:has(#ixc-hex) { grid-template-columns: auto 1fr; }
+.ixc-col input { width: 100%; height: 25px; padding: 0 5px; border: 1px solid var(--line-strong); border-radius: 3px; background: var(--ink-0); color: var(--text); font-size: 12.5px; }
+.ixc-col input[aria-invalid='true'] { border-color: var(--on-red); }
+
+/* Ayarlar */
+.ixs-dialog { width: min(760px, calc(100vw - 32px)); }
+.ixs-body { display: grid; gap: 12px; max-height: min(66vh, 640px); overflow: auto; }
+.ixs-row { display: grid; grid-template-columns: 24px minmax(150px, 1fr) auto; align-items: center; gap: 8px; min-height: 30px; }
+.ixs-ic svg { display: block; }
+.ixs-lims { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px 14px; }
+.ixs-num { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
+.ixs-num input { width: 56px; height: 26px; padding: 0 6px; border: 1px solid var(--line-strong); border-radius: 3px; background: var(--ink-0); color: var(--text); font-size: 12.5px; text-align: right; }
+.ixs-num input[aria-invalid='true'] { border-color: var(--on-red); outline: 1px solid var(--on-red); }
+.ixs-num i { width: 10px; font-style: normal; }
+.ixs-sub { margin: -4px 0 0 32px; }
+.ixs-note { margin: -2px 0 2px 32px; font-size: 12px; color: var(--muted); }
+.ixs-line { display: flex; align-items: center; gap: 10px; font-size: 12.5px; }
+.ixs-line select { height: 28px; padding: 0 6px; border: 1px solid var(--line-strong); border-radius: 3px; background: var(--ink-0); color: var(--text); font-size: 12.5px; }
+.ixs-line input[type='range'] { width: 200px; }
+.ixs-line .ixs-num { font-size: 12.5px; color: var(--text); }
+.ixh-dialog { width: min(620px, calc(100vw - 32px)); }
+.ixh-dialog > p { margin: 0 0 14px; font-size: 13px; line-height: 1.5; }
+.ixh-dialog .keys > div { grid-template-columns: 210px 1fr; }
+
+/* Dar 3B alanda renk açıklaması yön küpünün yanına sarar */
+.stage[data-ix='on'][data-view='3d'].is-narrow .legend { left: 134px; }
+
+@media (max-width: 640px) {
+  .ixs-row { grid-template-columns: 24px 1fr; }
+  .ixs-lims { grid-column: 2; justify-content: flex-start; }
+}

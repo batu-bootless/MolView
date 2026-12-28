@@ -292,6 +292,7 @@
       this.axisShapes = [];
       this.overlays = [];
       this.tags = null;
+      this.sticks = null;
       this.extras.clear();
       this.hiddenAtoms.clear();
 
@@ -351,6 +352,7 @@
       this.axisShapes = [];
       this.overlays = [];
       this.tags = null;
+      this.sticks = null;
       this.extras.clear();
       this.model = null;
       this.info = null;
@@ -526,6 +528,14 @@
         this.extras.set(name, { shapes, labels: spec.labels || [] });
       }
       this.applyLabels();
+    }
+
+    /** Kurdele üstünde çubuk olarak görünecek atomlar (dizin kümesi); null: kaldır. */
+    setSticks(set) {
+      const next = set && set.size ? set : null;
+      if (!next && !this.sticks) return;
+      this.sticks = next;
+      if (this.model && POLYMER_REPS.has(this.effectiveRep())) this.applyStyle();
     }
 
     /** Büyüyen yapı görüş alanından taştıysa (bakış yönünü koruyarak) sığdırır. */
@@ -839,6 +849,13 @@
         if (s.showWater) {
           add({ predicate: (a) => isWater(a) && !isHydrogen(a) && vis(a) }, { sphere: { radius: 0.24, color: '#ff6b6b' } });
         }
+        // Etkileşim diyagramındaki kalıntılar (js/ix-designer.js)
+        if (this.sticks) {
+          const on = this.sticks;
+          const seen = (a) => on.has(a.index) && !this.hiddenAtoms.has(a.index) && !isHydrogen(a);
+          add({ predicate: (a) => seen(a) && !isWater(a) && !a.hetflag }, { stick: { radius: 0.13, colorscheme: 'Jmol' } });
+          add({ predicate: (a) => seen(a) && isWater(a) }, { sphere: { radius: 0.24, color: '#ff6b6b' } });
+        }
         // Vurgulanan kalıntılar (dizi, cep tablosu…) kurdele üzerinde çubuk olarak görünür
         if (this.highlight) {
           const hl = this.highlight;
@@ -991,7 +1008,9 @@
 
       if (this.axisShapes.length) for (const x of this.axisEnds) v.addLabel(x.name, { ...base, fontSize: 13, backgroundColor: x.color, backgroundOpacity: 0.9, position: x.at }, undefined, true);
 
-      for (const ex of this.extras.values()) for (const l of ex.labels) v.addLabel(l.text, { ...base, fontSize: 13, backgroundColor: l.color || '#334155', backgroundOpacity: 0.88, position: l.at }, undefined, true);
+      // image: harf kutusu yerine hazır resim (diyagram simgeleri)
+      for (const ex of this.extras.values()) for (const l of ex.labels) if (l.image) v.addLabel('', { position: l.at, backgroundImage: l.image, showBackground: false, backgroundColor: '#ffffff', backgroundOpacity: 0, inFront: true, alignment: 'center' }, undefined, true);
+      for (const ex of this.extras.values()) for (const l of ex.labels) if (!l.image) v.addLabel(l.text, { ...base, fontSize: 13, backgroundColor: l.color || '#334155', backgroundOpacity: 0.88, position: l.at }, undefined, true);
 
       for (const m of this.measure.items) {
         v.addLabel(m.text, {

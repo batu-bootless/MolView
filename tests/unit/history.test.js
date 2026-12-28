@@ -87,3 +87,50 @@ test('atom silinince ekler yeni dizinlere taşınır', () => {
   const s = X.remap(x, a, a.map((p) => ({ ...p, x: p.x + 5 })));
   assert.deepEqual([s.groups.length, s.confs.length], [2, 1]);
 });
+
+test('diyagramlar: bozuk kayıtlar atılır, atom eşlemesi uygulanır, pakette yer alır', () => {
+  const c = X.clean({
+    diagrams: [
+      { id: 'd1', name: 'Çizim 1', atoms: [0, 2, 2, 9], at: [0, 2], xy: [[1, 2], [3, 4]], labels: { a: 'x' }, hidden: ['hbond', 5] },
+      { id: 'd2', atoms: [], blank: true },
+      { atoms: [1] }, null, 7,
+      { id: 'd4', atoms: [0], at: [0], xy: [[1, 'x']] },
+    ],
+    sheet: 'd1',
+  }, 3);
+  assert.deepEqual([c.diagrams.length, c.diagrams[0].id, c.diagrams[1].id, c.diagrams[3].id], [4, 'd1', 'd2', 'd4'], 'nesne olmayanlar düşer, kimliksize yeni kimlik verilir');
+  assert.match(c.diagrams[2].id, /^d/, 'kimliksiz kayda kimlik üretilir');
+  assert.deepEqual([c.diagrams[0].atoms, c.diagrams[0].at, c.diagrams[0].xy], [[0, 2], [0, 2], [[1, 2], [3, 4]]]);
+  assert.deepEqual(c.diagrams[0].hidden, ['hbond'], 'metin olmayan tür atılır');
+  assert.deepEqual(c.diagrams[3].xy, [], 'sayı olmayan konum atılır');
+  assert.equal(c.sheet, 'd1');
+  assert.equal(X.clean({ diagrams: [{ id: 'd1', atoms: [0] }], sheet: 'yok' }, 3).sheet, 'd1', 'olmayan etkin çizim ilk çizime döner');
+  assert.equal(X.clean({ sheet: 'yok' }, 3).sheet, null);
+  assert.ok(!X.empty(c));
+  X.put(c);
+  const p = X.pack();
+  assert.ok(p.diyagramlar && p.diyagramlar.length === 4 && p.etkinDiyagram === 'd1');
+  assert.deepEqual(X.unpack(p, 3).diagrams.map((d) => d.id), c.diagrams.map((d) => d.id));
+});
+
+test('diyagram atom dizinleri silinen atomla birlikte kayar', () => {
+  const at = (n) => Array.from({ length: n }, (_, i) => ({ el: 'C', x: i, y: 0, z: 0 }));
+  const a = at(4);
+  const b = [a[0], a[2], a[3]]; // 1 silindi
+  const x = X.clean({ diagrams: [{ id: 'd1', atoms: [1, 2, 3], at: [1, 3], xy: [[0, 0], [1, 1]] }, { id: 'd2', atoms: [1] }] }, 4);
+  const r = X.remap(x, a, b);
+  assert.deepEqual(r.diagrams.map((d) => d.id), ['d1'], 'atomu kalmayan çizim düşer');
+  assert.deepEqual([r.diagrams[0].atoms, r.diagrams[0].at, r.diagrams[0].xy], [[1, 2], [2], [[1, 1]]]);
+});
+
+test('amend: satır eklemeden o satırın durumunu günceller', () => {
+  const calls = [];
+  let n = 0;
+  H.init({ take: () => ({ n: n++ }), put: (s) => calls.push(s) });
+  H.push('ilk', 'doc');
+  H.amend((s) => ({ ...s, extra: 1 }));
+  assert.equal(H.rows.length, 1, 'yeni satır açılmaz');
+  H.push('ikinci', 'doc');
+  H.undo();
+  assert.deepEqual(calls.at(-1).extra, 1, 'güncellenen durum geri gelir');
+});
