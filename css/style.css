@@ -867,6 +867,8 @@ html[lang='en'] .rp-doc hr.rp-pagebreak::after { content: 'Page break'; }
 /* Kenetlenme çalışma alanı */
 .dock-pane { position: absolute; inset: 0; display: none; z-index: 3; background: var(--ink-1); }
 /* Yerleştirme ekranı: sol adımlar | sahne | pozlar */
+.dock-side .warn-soft { color: #8a5a00; background: #fff6e0; border-radius: 6px; padding: 4px 6px; }
+
 .dock-posepane { width: 320px; flex: 0 0 320px; overflow-y: auto; padding: 54px 12px 14px; border-left: 1px solid var(--line); background: var(--ink-2); display: flex; flex-direction: column; gap: 10px; }
 .dock-pose-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
 .dock-pose-head h3 { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 0; }

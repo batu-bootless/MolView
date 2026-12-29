@@ -46,7 +46,8 @@
     if (!['dock', 'local', 'score', 'random'].includes(j.mode)) throw new Error(`Bilinmeyen kip: ${j.mode}`);
     if (!j.receptorPdbqt) throw new Error('Reseptör PDBQT yok.');
     if (!j.ligandPdbqt) throw new Error('Ligand PDBQT yok.');
-    if (j.mode !== 'score' && !j.box) throw new Error('Arama kutusu gerekli.');
+    // Yalnız skor ve yerel iyileştirme kutusuz da çalışır (motor haritayı ligandın çevresinden kurar).
+    if (j.mode !== 'score' && j.mode !== 'local' && !j.box) throw new Error('Arama kutusu gerekli.');
     return j;
   }
 
@@ -57,11 +58,15 @@
     if (j.flexPdbqt) a.push('--flex', '/flex.pdbqt');
     if (j.mode !== 'score') a.push('--out', '/ligand_out.pdbqt');
     if (j.scoring !== 'vina') a.push('--scoring', j.scoring);
-    if (j.box && j.mode !== 'score') {
+    if (j.box) {
       const b = j.box;
       a.push('--center_x', String(b.cx), '--center_y', String(b.cy), '--center_z', String(b.cz),
         '--size_x', String(b.sx), '--size_y', String(b.sy), '--size_z', String(b.sz));
       if (j.spacing !== DEFAULTS.spacing) a.push('--spacing', String(j.spacing));
+    } else if (j.mode === 'score' || j.mode === 'local') {
+      // Kutu verilmediyse motor haritayı ligandın çevresinden kurar (ligand + tampon); yoksa
+      // "Grid box dimensions must be greater than 0" hatası verir.
+      a.push('--autobox');
     }
     if (j.mode === 'score') a.push('--score_only');
     else if (j.mode === 'local') a.push('--local_only');
@@ -77,6 +82,40 @@
   }
 
   const num = (v) => (v == null || v === '' ? null : parseFloat(v));
+  /** Motorun kendi hata satırları ve iş parçacığı çökmesi: beklemeden bildirilir. */
+  const ERROR_LINE = /^\s*(ERROR|Parse error|Error):?\s*(.+)$/im;
+  const WORKER_FAIL = /worker sent an error|Uncaught \d+|Aborted\(/i;
+  function engineError(text) {
+    const s = String(text || '');
+    const m = ERROR_LINE.exec(s);
+    if (m) return m[2].trim();
+    if (WORKER_FAIL.test(s)) return 'motor iş parçacığı durdu (dosya biçimi ya da bellek)';
+    return null;
+  }
+
+  /**
+   * İşin kabaca büyüklüğü: motorun adım sayısı (50 + hareketli atom + 10·serbestlik derecesi)
+   * ile orantılıdır (vina.cpp:891). Etanol ≈ 1; büyük ligand ve esnek yan zincir bunu büyütür.
+   */
+  function workUnits(ligandPdbqt, flexPdbqt) {
+    const lig = String(ligandPdbqt || '');
+    const m = /^TORSDOF\s+(\d+)/m.exec(lig);
+    const tors = m ? Number(m[1]) : 0;
+    const atoms = (lig.match(/^ATOM/gm) || []).length;
+    const flexDof = (String(flexPdbqt || '').match(/^BRANCH/gm) || []).length;
+    const flexAtoms = (String(flexPdbqt || '').match(/^ATOM/gm) || []).length;
+    return Math.max(0.5, (50 + atoms + flexAtoms + 10 * (tors + flexDof)) / 100);
+  }
+
+  /** Zaman aşımı ligandın büyüklüğüne ve titizliğe göre; iptal düğmesi her zaman çalışır. */
+  function timeLimit(j) {
+    if (j.timeoutMs) return j.timeoutMs;
+    if (j.mode === 'score' || j.mode === 'random') return 120000;
+    const unit = workUnits(j.ligandPdbqt, j.flexPdbqt);
+    const ms = j.exhaustiveness * 60000 * unit * (j.mode === 'local' ? 0.25 : 1);
+    return Math.min(3600000, Math.max(180000, Math.round(ms)));
+  }
+
   const pick = (block, label) => {
     const m = new RegExp(`^REMARK\\s+${label}:?\\s*(-?\\d+\\.?\\d*)`, 'm').exec(block);
     return m ? parseFloat(m[1]) : null;
@@ -203,9 +242,16 @@
         print: (s) => {
           out.push(s);
           onLog(s);
+          const e = engineError(s);
+          if (e) { fail(new Error(`Motor: ${e}`)); return; }
           if (/\*/.test(s)) onProgress(progressOf(out.join('\n')));
         },
-        printErr: (s) => { err.push(s); onLog(s); },
+        printErr: (s) => {
+          err.push(s);
+          onLog(s);
+          const e = engineError(s);
+          if (e) fail(new Error(`Motor: ${e}`));
+        },
         preRun: [function () {
           mod.FS.writeFile('/receptor.pdbqt', j.receptorPdbqt);
           mod.FS.writeFile('/ligand.pdbqt', j.ligandPdbqt);
@@ -254,7 +300,7 @@
       factory(mod).then(() => {
         onProgress(0.02);
         try { mod.callMain(args); } catch { /* proxy main: onExit ile biter */ }
-        const limit = j.timeoutMs || Math.max(120000, j.exhaustiveness * 90000);
+        const limit = timeLimit(j);
         timer = setInterval(() => {
           if (settled) { clearInterval(timer); return; }
           if (j.mode !== 'score' && /ENDMDL/.test(readOut())) { finish(); return; }
@@ -288,6 +334,6 @@
 
   M3D.DockEngine = {
     run, queue, cancel, dock, buildArgs, normalize, parsePoses, parseTable, parseScoreOnly,
-    progressOf, isolated, defaultCpu, DEFAULTS,
+    progressOf, isolated, defaultCpu, DEFAULTS, engineError, workUnits, timeLimit,
   };
 })(typeof self !== 'undefined' ? self : globalThis);

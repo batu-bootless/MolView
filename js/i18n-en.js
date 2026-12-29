@@ -5351,6 +5351,8 @@
 
   // Kalıplar: sırayla uygulanır (yalnızca birebir eşleşme yoksa)
   const subs = [
+    [/^pH’a çok yakın merkez \((.+)\): nötr tür kullanıldı\.$/, (m) => `Centre very close to the pH (${m[1].replace(/pKa/g, 'pKa').replace(/[^\s,]+/g, (w) => exact[w] || w)}): the neutral form was used.`],
+    [/^Motor: (.+)$/, (m) => `Engine: ${m[1]}`],
     /* Yerleştirme */
     [/^Esnek yan zincirler \((\d+)\/(\d+)\)$/, 'Flexible side chains ($1/$2)'],
     [/^Etkileşimler \((\d+)\)$/, 'Interactions ($1)'],

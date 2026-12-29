@@ -231,3 +231,32 @@ describe('Kuantum kimyası termodinamik döngüsü', () => {
     assert.throws(() => P.cyclePka({ gAH: 1, gA: 2, ref: { pka: 4 } }), /kıyas asidi/);
   });
 });
+
+describe('Üre ve amit azotu baz değildir', () => {
+  it('üre (C=O iki azot arası) merkez vermez', () => {
+    const ure = mol('C N C O N C', [[0, 1], [1, 2], [2, 3, 2], [2, 4], [4, 5]]);
+    assert.equal(P.sites(ure).length, 0, 'üre azotları suda baz değildir (eşlenik asit pKa ≈ 0)');
+  });
+  it('karbamat ve sülfonamit azotu da merkez vermez', () => {
+    const karbamat = mol('C O C O N C', [[0, 1], [1, 2], [2, 3, 2], [2, 4], [4, 5]]);
+    assert.equal(P.sites(karbamat).filter((x) => x.kind === 'baz').length, 0);
+    const sulfonamit = mol('C S N O O', [[0, 1], [1, 2], [1, 3, 2], [1, 4, 2]]);
+    const ss = P.sites(sulfonamit);
+    assert.equal(ss.filter((x) => x.kind === 'baz').length, 0, 'sülfonamit azotu baz değildir');
+    assert.equal(ss.filter((x) => x.kind === 'asit').length, 1, 'sülfonamit zayıf asittir');
+  });
+  it('gerçek amidin ve guanidin baz kalır', () => {
+    const bz = mol('N C N C C C C C C', [[0, 1], [1, 2, 2], [1, 3], [3, 4, 2], [4, 5], [5, 6, 2], [6, 7], [7, 8, 2], [8, 3]]);
+    const a = P.sites(bz).filter((s) => s.group === 'amidin');
+    assert.equal(a.length, 1);
+    assert.ok(a[0].pka > 10, `amidin pKa yüksek olmalı: ${a[0].pka}`);
+    const gu = mol('N C N N', [[0, 1], [1, 2, 2], [1, 3]]);
+    assert.equal(P.sites(gu).filter((s) => s.group === 'guanidin').length, 1);
+  });
+  it('asil guanidinde amit kolu değil guanidin kolu baz olur', () => {
+    // CH3-C(=O)-NH-C(=NH)-NH2
+    const ag = mol('C C O N C N N', [[0, 1], [1, 2, 2], [1, 3], [3, 4], [4, 5, 2], [4, 6]]);
+    const bazlar = P.sites(ag).filter((s) => s.kind === 'baz');
+    assert.ok(bazlar.every((s) => s.group === 'guanidin' || s.group === 'amidin'), JSON.stringify(bazlar));
+  });
+});

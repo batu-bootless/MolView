@@ -121,3 +121,37 @@ describe('Ligand hazırlama', { timeout: 180000 }, () => {
     assert.equal(lines.length, heavy + polarH, 'PDBQT: ağır atomlar + polar hidrojenler');
   });
 });
+
+describe('pH sınırındaki merkez', { timeout: 180000 }, () => {
+  let make;
+  before(async () => {
+    const O = await import(pathToFileURL(path.join(ROOT, 'node_modules/openchemlib/dist/openchemlib.js')).href);
+    O.Resources.registerFromNodejs();
+    make = (smiles) => Core.to3D(O, smiles, { title: 'LIG' }).molblock;
+  });
+  it('yarı yarıya merkez nötr bırakılır ve sınırda diye işaretlenir', () => {
+    const PK = require('../../js/pka.js');
+    const asil = PK.fraction;
+    PK.fraction = (st, pH) => (st.group === 'piridin' ? 0.51 : asil(st, pH));
+    try {
+      const ms = Lig.microstate(make('c1ccncc1'), 7.4);
+      const n = ms.sites.filter((x) => x.group === 'piridin');
+      assert.ok(n.length, 'piridin azotu merkez olmalı');
+      assert.equal(n[0].ionized, false, 'yarı yarıya merkez protonlanmaz');
+      assert.equal(n[0].borderline, true, 'sınırda diye işaretlenir');
+      assert.equal(ms.charge, 0);
+    } finally { PK.fraction = asil; }
+  });
+  it('açık çoğunluk varsa protonlanır, sınırda sayılmaz', () => {
+    const ms = Lig.microstate(make('CCN'), 7.4);
+    const b = ms.sites.find((x) => x.kind === 'baz');
+    assert.ok(b && b.ionized, 'amin pH 7,4\'te protonludur');
+    assert.equal(b.borderline, false);
+    assert.equal(ms.charge, 1);
+  });
+  it('üre ve sülfonamit azotu protonlanmaz', () => {
+    assert.equal(Lig.microstate(make('CNC(=O)NC'), 7.4).charge, 0, 'üre nötr kalır');
+    const su = Lig.microstate(make('CS(N)(=O)=O'), 7.4);
+    assert.ok(su.sites.every((x) => x.kind !== 'baz'), 'sülfonamit azotu baz değildir');
+  });
+});

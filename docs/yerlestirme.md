@@ -47,6 +47,10 @@ pH'a göre mikro-tür seçilir: karboksil −1, alifatik amin +1 vb.; hidrojen s
 buna göre düzeltilir. Panelde ağır atom sayısı, dönebilen bağ sayısı, kütle ve net yük görünür.
 10'dan çok dönebilen bağda uyarı çıkar.
 
+pKa'sı pH'a çok yakın merkezlerde (pay %40–60) iki tür de bulunur; **nötr tür** kullanılır ve
+panelde “pH'a çok yakın merkez” diye bildirilir. Amit, üre, karbamat ve sülfonamit azotu baz
+sayılmaz (üre eşlenik asidi pKa ≈ 0); amidin ve guanidin baz kalır.
+
 ## 5 · Aktif bölge
 
 Izgara tabanlı cep bulucu (kendi kodumuz): 0,8 Å ızgara, protein atomlarının van der Waals
@@ -90,7 +94,12 @@ başlayan burulma ağacıyla hareketli bırakılır; halka içindeki bağlar dö
 rijit tarafta kalır. Her esnek kalıntı aramayı yavaşlatır.
 
 Arama sürerken ilerleme çubuğu dolar ve iptal edilebilir; iptalde o ana kadar yazılmış pozlar
-listelenir.
+listelenir. Motor kendi hata satırını yazdığında (örneğin kutu boyutu sıfır) ya da iş parçacığı
+düştüğünde iş hemen hatayla biter, zaman aşımı beklenmez.
+
+**Tür tablosu.** Motor yalnız şu atom türlerini tanır: C, A, N, NA, OA, S, SA, P, F, Cl, Br, I,
+metaller, H ve HD. NS/OS/HS yoktur; bu yüzden kükürde bağlı polar hidrojen de **HD** yazılır
+(HS yazılırsa çözümleyici dosyayı reddeder ve iş parçacığı düşer).
 
 ## 8 · Pozlar ve skorlar
 
@@ -122,12 +131,54 @@ motor ayarlarını, poz tablosunu ve en iyi pozun temaslarını içerir; en üst
 olduğu uyarısı yazar. Koşu, projeye `yerlestirme` alanı olarak kaydedilir (eski sürümler bu alanı
 görmezden gelir).
 
+## Ölçümler (yeniden yerleştirme)
+
+Ölçüt: kristal yapıdan ligand çıkarılır, SMILES'ten yeniden kurulur, kendi cebine yerleştirilir
+(bölge kristal liganddan, kutu + 4 Å, tohum 42, titizlik 8, pH 7,4, su atılır, metal tutulur).
+Karşılaştırma simetri düzeltmeli RMSD'dir (her atom kendi elementinden en uygun eşle eşlenir;
+üst üste bindirme **yapılmaz** — poz olduğu yerde kıyaslanır). Ölçümler bu depodaki kodla,
+tam kristal yapılar üzerinde alınmıştır (8 çekirdek, 2026-12):
+
+| Yapı | Ligand | Ağır atom · burulma | Süre | En iyi skor | 1. pozun RMSD'si | 9 poz içindeki en iyi RMSD |
+|---|---|---|---|---|---|---|
+| 3PTB (tripsin) | benzamidin | 9 · 1 | 6,3 sn | −6,00 | **2,06 Å** | 1,62 Å |
+| 1AZM (karbonik anhidraz I) | asetazolamid | 13 · 3 | 9,4 sn | −6,24 | **2,96 Å** | 2,72 Å |
+| 3POZ (EGFR) | TAK-285 | 38 · 10 | 70 sn | −10,50 | **3,76 Å** | 3,76 Å |
+
+Planın hedefi (1AZM ≤ 2,0 Å, büyük ligand ≤ 2,5 Å) **tutmadı**; sayılar olduğu gibi yazılmıştır.
+Ölçümler sırasında bulunanlar:
+
+- **Titizlik artırmak düzeltmiyor.** 1AZM'de titizlik 32 ile de RMSD 2,95 Å; bütün pozlar
+  2,6–3,4 Å aralığında. Yani sorun arama derinliği değil, skor yüzeyinin çözünürlüğü.
+- **Skorlama değiştirmek de düzeltmiyor.** İki skorlama ve "su tut/at" seçeneklerinin dördünde de
+  1. pozun RMSD'si aynı kalıyor (3PTB: 2,04–2,06 Å; 1AZM: 2,71–2,96 Å). Su tutmak skoru
+  iyileştiriyor (3PTB −6,00 → −6,43), poz yerini değiştirmiyor.
+- **Hata bizde değil, çözünürlükte.** Doğrulananlar: kutu merkezi kristal ligandın merkeziyle
+  örtüşüyor (3PTB 0,21 Å, 1AZM 0,36 Å); kurduğumuz konformerin iç geometrisi kristaldekiyle
+  uyuşuyor (1AZM'de iç uzaklık farkı ortalama 0,16 Å); ligand ve cep atom türleri doğru
+  (benzamidin amidini iki HD vericili, Asp189 iki OA alıcılı); poz merkezi kristal poz merkezinden
+  0,18 Å uzakta. Yani poz doğru cepte ve doğru derinlikte; sapma yönelimdedir.
+- **Temaslar doğru çıkıyor.** 1AZM'de ilk pozda çinko koordinasyonu (2,31 / 2,61 Å) ve THR199,
+  HIS94/119/200 temasları bilinen bağlanma biçimiyle aynı.
+
+Bu, motorun kendi yayımlanmış doğruluğuyla uyumludur: özgün çalışmada "doğru poz" ölçütü 2 Å'dır
+ve test kümesinin yaklaşık dörtte birinde tutmaz. Çinko içeren cepte (1AZM) metal koordinasyonu
+için özel bir terim olmadığından sapma daha büyüktür. Pratik sonuç: **tek bir pozu doğru kabul
+etmeyin**, ilk birkaç pozu ve temas örüntüsünü birlikte değerlendirin.
+
+Hız (aynı makine): etanol titizlik 1 → 3 sn; benzamidin titizlik 8 → 6 sn; asetazolamid → 9 sn;
+38 ağır atomlu, 10 burulmalı ligand → 70 sn. Zaman aşımı ligandın büyüklüğüne göre hesaplanır
+(atom + 10 × burulma), en az 3 dakika; arama her an iptal edilebilir.
+
 ## Sınırlar
 
 - Skor deneysel afinite değildir; sıralama bile her zaman doğru değildir.
 - Protein rijittir (seçili yan zincirler dışında); büyük konformasyon değişimleri modellenmez.
 - Çözücü açıkça modellenmez; kristal suları isteğe bağlı tutulur.
-- Metal koordinasyonu ve kovalent bağlanma özel olarak ele alınmaz.
+- Metal koordinasyonu ve kovalent bağlanma özel olarak ele alınmaz; çinko içeren ceplerde
+  pozun yönelimi 2–3 Å sapabilir (yukarıdaki ölçümlere bakın).
+- İlk pozun kristal poza yakınlığı tipik olarak 2 Å dolayındadır; bu bir tahmin sınırıdır,
+  hesabın hassasiyeti değildir.
 - Eksik yan zincir atomları olan kalıntılar hazırlıkta uyarı olarak bildirilir, tamamlanmaz.
 - Entropi, tautomer dengesi ve pH etkisi yaklaşık ele alınır.
 

@@ -410,7 +410,10 @@
       // --- Bazlar: azot merkezleri ---
       if (a.el === 'N' && a.charge <= 0) {
         const ring = ringOf(g, i);
-        const amide = hv.some((x) => el(g, x) === 'C' && (hasDoubleTo(g, x, 'O') || hasDoubleTo(g, x, 'S')));
+        // Amit/üre/karbamat (C=O, C=S) ve sülfonamit/fosforamit (S=O, P=O) azotu baz değildir:
+        // elektron çifti karbonile ya da sülfonile çekilir (sülfonamit tersine zayıf asittir).
+        const amide = hv.some((x) => (el(g, x) === 'C' && (hasDoubleTo(g, x, 'O') || hasDoubleTo(g, x, 'S')))
+          || ((el(g, x) === 'S' || el(g, x) === 'P') && hasDoubleTo(g, x, 'O')));
         const nitro = hv.filter((x) => el(g, x) === 'O').length >= 2;
         const nitrile = g.adj[i].some((e) => e.order === 3);
         if (nitro || nitrile) continue;
@@ -424,15 +427,9 @@
           add(site(g, i, 'baz', group, ring, ov(i)));
           continue;
         }
-        if (amide) {
-          const c = hv.find((x) => el(g, x) === 'C' && (hasDoubleTo(g, x, 'O') || hasDoubleTo(g, x, 'S')));
-          const nOther = heavyNbrs(g, c).filter((x) => el(g, x) === 'N' && x !== i);
-          if (hasDoubleTo(g, c, 'N') || nOther.length) {         // amidin / guanidin
-            const nN = heavyNbrs(g, c).filter((x) => el(g, x) === 'N').length;
-            add(site(g, i, 'baz', nN >= 3 ? 'guanidin' : 'amidin', [c, ...nOther], ov(i)));
-          }
-          continue;                                             // sıradan amit: suda baz değil
-        }
+        // Amit, üre, karbamat, sülfonamit: azotu suda baz değildir (üre eşlenik asidi pKa ≈ 0).
+        // Amidin/guanidin karbonunda C=O değil C=N bulunur; o durum aşağıdaki çift bağ dalında geçer.
+        if (amide) continue;
         if (g.adj[i].some((e) => e.order === 2)) {               // imin ya da amidin azotu
           const c = g.adj[i].find((e) => e.order === 2).j;
           const nN = heavyNbrs(g, c).filter((x) => el(g, x) === 'N').length;

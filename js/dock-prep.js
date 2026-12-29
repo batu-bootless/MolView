@@ -219,7 +219,8 @@
   /* ---------- Reseptör ---------- */
   // Protein PDB → PDBQT. Polar hidrojenler (N–H, O–H) HD olarak yazılır: motor bir ağır atomu ancak
   // komşusunda HD varsa H-bağı VERİCİSİ sayar (kaynak: model.cpp assign_types/bonded_to_HD). S–H standart
-  // kurala uyarak HS yazılır (motorun H-bağı terimine girmez). Apolar (C–H) hidrojenler birleştirilir.
+  // polar hidrojenler HD yazılır (motorun tür tablosunda HS/NS/OS yok: HS yazılırsa çözümleyici çöker).
+  // Apolar (C–H) hidrojenler birleştirilir.
   const AROM_C = {
     PHE: new Set(['CG', 'CD1', 'CD2', 'CE1', 'CE2', 'CZ']),
     TYR: new Set(['CG', 'CD1', 'CD2', 'CE1', 'CE2', 'CZ']),
@@ -337,7 +338,7 @@
           serial++;
           atomCount++;
           hydrogens++;
-          out.push(pdbqtLine(serial, h.name || 'H', a.resn, a.resi, h.x, h.y, h.z, a.el === 'S' ? 'HS' : 'HD', 0, a.chain));
+          out.push(pdbqtLine(serial, h.name || 'H', a.resn, a.resi, h.x, h.y, h.z, 'HD', 0, a.chain));
         }
       }
     });
@@ -430,7 +431,7 @@
         lines.push(pdbqtLine(serial, a.name, a.resn, a.resi, a.x, a.y, a.z, receptorType(a.resn, a.name, a.el), 0, a.chain));
         for (const h of polarH(n)) {
           serial++;
-          lines.push(pdbqtLine(serial, h.name || 'H', a.resn, a.resi, h.x, h.y, h.z, a.el === 'S' ? 'HS' : 'HD', 0, a.chain));
+          lines.push(pdbqtLine(serial, h.name || 'H', a.resn, a.resi, h.x, h.y, h.z, 'HD', 0, a.chain));
         }
       };
       /** Bir grubu (dönmeyen bağlarla bağlı atomlar) yazar, sonra alt dalları açar. */

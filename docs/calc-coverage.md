@@ -179,7 +179,7 @@ Durum: ✔ var · ≈ yakın karşılık (farkı yazılı) · ✘ kapsam dışı
 | E-04 | Hesap raporu | Rapor › Hesap raporu şablonu | ✔ | — | `birim/calc-report › rapor: her iş türünün`<br>`ekran/calc-report › kur → hesapla → rapor`<br>`ekran/calc-report › PDF` |
 | E-05 | Tablodan toplu hesap | Tablo › Toplu hesap | ✔ | — | `birim/calc-batch › plan ve çalıştırma`<br>`ekran/calc-batch › hesap: sonuç sütunları` |
 | E-06 | Yardımcıyla hesap kurma | Mol: hesap_rehberi, hesap_kur, hesap_durumu, hesap_sonucu, spektrum_goster | ✔ | — | `birim/calc-guide › serbest metinden iş türü`<br>`birim/calc-guide › amaca göre öneri`<br>`ekran/calc › Mol araçları`<br>`ekran/calc-td › Mol: spektrum_goster`<br>`ekran/calc-nmr › Mol: spektrum_goster` |
-| E-07 | Protein cebinden katmanlı hesap | Kenetlenme › Hesaba al (katmanlı) | ✔ | — | `birim/calc-layers › protein cebi`<br>`ekran/dock › seçili poz` |
+| E-07 | Protein cebinden katmanlı hesap | Yerleştirme › Hesaba al (katmanlı) | ✔ | — | `birim/calc-layers › protein cebi`<br>`ekran/dock › 8 · poz seçimi` |
 | E-08 | Hesap kılavuzu ve tanıtım turu | Yardım › Hesap kılavuzu; Hesap ekranı › Kılavuz | ✔ | — | `birim/calc-guide › amaca göre hesap`<br>`ekran/calc-guide › kılavuz: bölümler` |
 | E-09 | Kristal dosyasından kristal hesabı | Bilgi kartı › Kristal hesabı | ✔ | — | `ekran/crystal › bilgi kartındaki "Kristal hesabı"` |
 | E-10 | Yakınsama panosu (ölçüt ÷ eşik, hedefe uzaklık, tanı, kuruluma uygulanan öneri) ve SCF özeti | Sonuçlar › Adımlar | ✔ | — | `birim/converge › tanı`<br>`ekran/converge › düzgün yakınsayan`<br>`ekran/converge › duraksayan` |

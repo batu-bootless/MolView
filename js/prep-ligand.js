@@ -107,9 +107,15 @@
     const Pka = PK();
     if (!Pka) throw new Error('pKa modülü yüklü değil.');
     const g = Pka.graph(molblock);
+    // pKa'sı pH'a çok yakın merkezlerde iki tür de yarı yarıya bulunur; yerleştirmede nötr tür
+    // kullanılır ve merkez "sınırda" diye bildirilir (kullanıcı elle değiştirebilir).
+    const EDGE = 0.6;
     const sites = Pka.sites(g).map((s) => {
       const fraction = Pka.fraction(s, pH);
-      return { i: s.i, kind: s.kind, group: s.group, pka: s.pka, label: s.label, fraction, ionized: fraction > 0.5 };
+      return {
+        i: s.i, kind: s.kind, group: s.group, pka: s.pka, label: s.label, fraction,
+        ionized: fraction >= EDGE, borderline: fraction > 1 - EDGE && fraction < EDGE,
+      };
     });
     let charge = g.atoms.reduce((acc, a) => acc + (a.charge || 0), 0);
     for (const s of sites) if (s.ionized) charge += s.kind === 'asit' ? -1 : 1;

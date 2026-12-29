@@ -411,6 +411,8 @@
       const l = state.ligand;
       const s = l && l.summary;
       const changed = l && l.changes ? l.changes.filter((c) => c.kind) : [];
+      // pKa'sı pH'a çok yakın merkezler nötr bırakılır; kullanıcı bunu bilsin
+      const edge = l && l.sites ? l.sites.filter((c) => c.borderline) : [];
       return `<div class="dock-group" data-step="2">
         <h3>2-4 · Ligand, 3B yapı ve protonasyon</h3>
         <div class="dock-row">
@@ -424,6 +426,7 @@
         ${l ? `<p class="dock-status"><b>${esc(l.name)}</b> · ${s.heavy} ağır atom · ${l.torsions} dönebilen bağ · ${fmt(s.mass, 2)} g/mol · net yük ${l.charge}</p>
           ${l.conformers && l.conformers.length ? `<p class="dock-status muted">${l.conformers.length} halka konformeri hazır.</p>` : ''}
           ${changed.length ? `<p class="dock-status">pH ${state.opts.pH}: ${changed.map((c) => `${esc(c.group || '')} ${c.kind === 'asit' ? '−1' : '+1'}`).join(', ')}</p>` : '<p class="dock-status muted">Bu pH’ta iyonlaşan merkez yok.</p>'}
+          ${edge.length ? `<p class="dock-status warn-soft">pH’a çok yakın merkez (${edge.map((c) => `${esc(c.group || '')} pKa ${fmt(c.pka, 1)}`).join(', ')}): nötr tür kullanıldı.</p>` : ''}
           ${l.torsions > 10 ? '<p class="dock-warn">10’dan çok dönebilen bağ: arama uzun sürer, titizliği artırın.</p>' : ''}`
         : '<p class="dock-status muted">Seçilmedi</p>'}
       </div>`;

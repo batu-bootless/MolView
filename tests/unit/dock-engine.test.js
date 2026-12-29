@@ -48,12 +48,20 @@ describe('Yerleştirme motoru: komut satırı', () => {
     assert.equal(E.normalize({ ...base, exhaustiveness: 1, cpu: 8 }).cpu, 1);
   });
 
-  it('kipler: yalnız skor kutusuz, yerel iyileştirme, rastgele, iyileştirmesiz', () => {
+  it('kipler: yalnız skor, yerel iyileştirme, rastgele, iyileştirmesiz', () => {
     const s = argMap(E.buildArgs({ ...base, mode: 'score' }));
     assert.ok(s.has('score_only'));
-    assert.ok(!s.has('center_x'), 'yalnız skor kipinde kutu yazılmaz');
+    // Motor yalnız skorda da haritayı kurar: kutu verilmişse yazılır
+    assert.equal(s.get('center_x'), String(base.box.cx));
+    assert.ok(!s.has('autobox'), 'kutu varken autobox gerekmez');
     assert.ok(!s.has('out'), 'yalnız skor kipinde çıktı dosyası yok');
     assert.ok(!s.has('exhaustiveness'));
+    // Kutu yoksa motor haritayı ligandın çevresinden kurar
+    const nb = argMap(E.buildArgs({ ...base, box: null, mode: 'score' }));
+    assert.ok(nb.has('autobox'), 'kutusuz yalnız skorda autobox gerekir');
+    assert.ok(!nb.has('center_x'));
+    const nl = argMap(E.buildArgs({ ...base, box: null, mode: 'local' }));
+    assert.ok(nl.has('autobox') && nl.has('local_only'));
     const l = argMap(E.buildArgs({ ...base, mode: 'local' }));
     assert.ok(l.has('local_only') && l.has('center_x'));
     assert.ok(argMap(E.buildArgs({ ...base, mode: 'random' })).has('randomize_only'));
@@ -223,5 +231,36 @@ describe('Esnek yan zincir PDBQT', () => {
     assert.ok(f.residues.length <= 6, `kalıntı sayısı ${f.residues.length}`);
     assert.throws(() => DockPrep.flexPDBQT(pdb, ['Z|999']), /Esnek yan zincir yazılamadı/);
     assert.throws(() => DockPrep.flexPDBQT(pdb, []), /Esnek yan zincir yazılamadı/);
+  });
+});
+
+describe('Motor hata satırları', () => {
+  it('ERROR satırı ve iş parçacığı çökmesi tanınır', () => {
+    assert.equal(E.engineError('ERROR: Grid box dimensions must be greater than 0 Angstrom.'), 'Grid box dimensions must be greater than 0 Angstrom.');
+    assert.equal(E.engineError('Parse error on line 12 in file /receptor.pdbqt: unknown type'), 'on line 12 in file /receptor.pdbqt: unknown type');
+    assert.match(E.engineError('worker sent an error! vina.worker.js:2: Uncaught 298776'), /iş parçacığı durdu/);
+    assert.equal(E.engineError('Computing Vina grid ... done.'), null);
+    assert.equal(E.engineError('mode |   affinity | dist from best mode'), null);
+    assert.equal(E.engineError(''), null);
+  });
+});
+
+describe('Zaman aşımı ligand büyüklüğüne göre', () => {
+  const lig = (n, tors) => ['ROOT', ...Array.from({ length: n }, (_, i) => `ATOM  ${i}`), 'ENDROOT', `TORSDOF ${tors}`].join('\n');
+  it('büyük ligand daha uzun süre alır', () => {
+    const small = E.timeLimit({ mode: 'dock', exhaustiveness: 8, ligandPdbqt: lig(9, 0) });
+    const big = E.timeLimit({ mode: 'dock', exhaustiveness: 8, ligandPdbqt: lig(45, 7) });
+    assert.ok(big > small, 'büyük ligandın sınırı daha yüksek olmalı');
+    assert.ok(small >= 180000, 'en az üç dakika');
+    assert.ok(big <= 3600000, 'en çok bir saat');
+  });
+  it('esnek yan zincir işi büyütür', () => {
+    const rigid = E.workUnits(lig(20, 3), '');
+    const flex = E.workUnits(lig(20, 3), ['BEGIN_RES', 'ATOM 1', 'ATOM 2', 'BRANCH 1 2', 'BRANCH 2 3', 'END_RES'].join('\n'));
+    assert.ok(flex > rigid);
+  });
+  it('verilen süre aynen kullanılır, yalnız skor kısa tutulur', () => {
+    assert.equal(E.timeLimit({ mode: 'dock', exhaustiveness: 8, timeoutMs: 5000, ligandPdbqt: lig(9, 0) }), 5000);
+    assert.equal(E.timeLimit({ mode: 'score', exhaustiveness: 8, ligandPdbqt: lig(45, 7) }), 120000);
   });
 });
