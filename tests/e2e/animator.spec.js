@@ -65,7 +65,8 @@ describe('Animatör', { timeout: 300000 }, () => {
     await win.waitForSelector('.an-row');
     assert.equal(await win.textContent('#anim-title'), 'Animatör - Sunum 1');
     assert.match(await last(), /^Efekt ekle: Kafein: Belir/);
-    assert.match(await win.textContent('#insp-pane'), /Hız eğrisi/); // seçili efekt Denetçi'de
+    // Denetçi efekt eklendikten sonra yenilenir; yavaş makinede bir kare sonra dolar
+    await win.waitForFunction(() => /Hız eğrisi/.test(document.querySelector('#insp-pane').textContent), null, { timeout: 15000 });
     const k0 = await keys();
     const [x, y] = await middle(win.locator('.an-key').nth(2));
     await win.mouse.move(x, y);
