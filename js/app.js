@@ -1558,6 +1558,7 @@
     if (v === '2d' || v === 'split') renderFormula();
     if (v === 'draw') openDraw().catch(() => {}); // hata iletisi tahtanın yerinde gösterilir
     if (v === 'dock') dockCtl.activate();
+    else if (was === 'dock') dockCtl.deactivate();
     if (v === 'calc' && M3D.calcCtl) M3D.calcCtl.activate();
     if (v === 'report' && M3D.Report) M3D.Report.activate();
     if (v === 'protocol' && M3D.Protocols) M3D.Protocols.activate();

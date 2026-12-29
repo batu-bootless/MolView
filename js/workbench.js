@@ -500,7 +500,7 @@
           button('m-rama', { name: 'Ramachandran', icon: 'spectrum2', title: 'Ramachandran grafiği', run: analysis('rama') }),
           button('m-find', { name: 'Cep ara', icon: 'zoom', title: 'Bağlanma cebi araması', run: analysis('pocket') })),
         g('Yerleştirme',
-          button('dock', { name: 'Kenetlenme', title: 'Moleküler kenetlenme: ligandı protein cebine yerleştir', run: () => ctx.setView('dock') })),
+          button('dock', { name: 'Yerleştirme', title: 'Yerleştirme: ligandı protein cebine yerleştir', run: () => ctx.setView('dock') })),
       ]],
       ['compute', 'Hesaplama', [
         g('Hesap',

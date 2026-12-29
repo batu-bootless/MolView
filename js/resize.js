@@ -377,7 +377,7 @@
     const dockSide = dockPane && $('.dock-side', dockPane);
     if (dockSide) {
       ctl.dock = box({
-        key: 'dock', cls: 'rz-in rz-dock', axis: 'x', dir: 1, label: 'Kenetlenme ayar sütununun kenarı',
+        key: 'dock', cls: 'rz-in rz-dock', axis: 'x', dir: 1, label: 'Yerleştirme ayar sütununun kenarı',
         mount: (h) => dockSide.after(h),
         min: 260, max: () => Math.min(640, dockPane.clientWidth - 280), hideBelow: 150,
         measure: () => dockSide.getBoundingClientRect().width,

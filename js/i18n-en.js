@@ -2073,7 +2073,7 @@
     "Kütüphane kutusunun kenarı": "Library box edge",
     "Bilgi kutusunun kenarı": "Info box edge",
     "3B ve 2B bölmeleri arasındaki kenar": "Edge between the 3D and 2D panes",
-    "Kenetlenme ayar sütununun kenarı": "Docking settings column edge",
+    "Yerleştirme ayar sütununun kenarı": "Docking settings column edge",
     "Hesap kurulum sütununun kenarı": "Calculation setup column edge",
     "Hesap sonuç sütununun kenarı": "Calculation results column edge",
     "Hesap sonuçlarının üst kenarı": "Calculation results top edge",
@@ -3287,7 +3287,10 @@
     'baz pik': 'base peak', 'Moleküler iyon [M]⁺•': 'Molecular ion [M]⁺•', 'Monoizotopik pik': 'Monoisotopic peak', 'İzotop': 'Isotope',
     'Laboratuvar hesaplayıcıları': 'Lab calculators', Molarite: 'Molarity', Seyreltme: 'Dilution', Tampon: 'Buffer', Verim: 'Yield', Saflık: 'Purity',
     /* --- Kenetlenme --- */
-    Kenetlenme: 'Docking', 'Moleküler kenetlenme': 'Molecular docking', 'Reseptör (protein)': 'Receptor (protein)', 'Ligand (küçük molekül)': 'Ligand (small molecule)',
+    "Gömülülük (7'de)": 'Buriedness (of 7)', 'Cep noktalarının ortalama gömülülüğü: yedi doğrultudan kaçı proteinle kapalı': 'Mean buriedness of the pocket points: how many of seven directions are closed by protein',
+    Kenetlenme: 'Docking', 'Yerleştirme': 'Docking', 'Yerleştirme tamamlandı': 'Docking finished',
+    'Yerleştirme: ligandı protein cebine yerleştir, bağlanma skorunu kestir': 'Docking: place the ligand in a protein pocket and estimate the binding score',
+    'Yerleştirme: ligandı protein cebine yerleştir': 'Docking: place the ligand in a protein pocket', 'Moleküler kenetlenme': 'Molecular docking', 'Reseptör (protein)': 'Receptor (protein)', 'Ligand (küçük molekül)': 'Ligand (small molecule)',
     'Açık proteini kullan': 'Use open protein', 'PDB aç…': 'Open PDB…', 'Açık molekülü kullan': 'Use open molecule', 'SMILES/ad…': 'SMILES/name…',
     'Arama kutusu (Å)': 'Search box (Å)', 'Merkez X': 'Center X', 'Merkez Y': 'Center Y', 'Merkez Z': 'Center Z', 'Boyut X': 'Size X', 'Boyut Y': 'Size Y', 'Boyut Z': 'Size Z',
     'Reseptöre ortala': 'Center on receptor', Titizlik: 'Exhaustiveness', 'Hızlı (1)': 'Fast (1)', 'Dengeli (4)': 'Balanced (4)', 'İyi (8)': 'Good (8)', 'Hassas (16)': 'Precise (16)',
@@ -5351,6 +5354,10 @@
 
   // Kalıplar: sırayla uygulanır (yalnızca birebir eşleşme yoksa)
   const subs = [
+    [/^Yalnız skor için konumlanmış bir poz gerekir: önce arama yapın, sonra bir pozu seçin\.$/,
+      () => 'Score-only needs a placed pose: run a search first, then pick a pose.'],
+    [/^Yerel iyileştirme için konumlanmış bir poz gerekir: önce arama yapın, sonra bir pozu seçin\.$/,
+      () => 'Local refinement needs a placed pose: run a search first, then pick a pose.'],
     [/^pH’a çok yakın merkez \((.+)\): nötr tür kullanıldı\.$/, (m) => `Centre very close to the pH (${m[1].replace(/pKa/g, 'pKa').replace(/[^\s,]+/g, (w) => exact[w] || w)}): the neutral form was used.`],
     [/^Motor: (.+)$/, (m) => `Engine: ${m[1]}`],
     /* Yerleştirme */
@@ -5372,7 +5379,7 @@
     [/^Poz sahneye alınamadı: (.+)$/, 'The pose could not be put in the scene: $1'],
     [/^Hesaba alınamadı: (.+)$/, 'It could not be sent to a calculation: $1'],
     [/^(\d+) halka konformeri hazır\.$/, '$1 ring conformers are ready.'],
-    [/^(\d+) ligand atomu kutunun dışında; başlangıç konumu kutuya taşınır\.$/, '$1 ligand atoms are outside the box; the starting position is moved into the box.'],
+    [/^Ligand kutunun dışında kuruldu; tam aramada başlangıç konumu kutu içinde seçilir \((\d+) ağır atom\)\.$/, 'The ligand was built outside the box; in a full search the starting position is picked inside the box ($1 heavy atoms).'],
     [/^Kutu hacmi (.+) Å³; arama uzun sürer ve bellek artar\.$/, 'Box volume $1 Å³; the search takes longer and uses more memory.'],
     [/^En dar kenar (.+) Å; ligandın en uzun ekseni (.+) Å\. Kutuyu büyütün\.$/, 'The narrowest edge is $1 Å; the ligand\u2019s longest axis is $2 Å. Enlarge the box.'],
     [/^Izgara aralığı (.+) Å \(öntanımlı (.+) Å\)\.$/, 'Grid spacing $1 Å (default $2 Å).'],

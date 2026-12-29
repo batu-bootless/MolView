@@ -94,6 +94,16 @@
       });
     }
     /** Seçili pozu sahneye ek yapı olarak koyar ve temasları çizer. */
+    /** Sahneyi bağlanma bölgesine getirir: poz varsa pozun çevresine, yoksa kutuya/yapıya. */
+    function zoomSite() {
+      if (!v || !v.model) return;
+      const last = v.overlays.length ? v.overlays[v.overlays.length - 1] : null;
+      try {
+        if (last) { v.v.zoomTo({ model: last.model }); v.v.zoom(0.5, 250); } // çevredeki kalıntılar da görünsün
+        else if (state.box) v.v.center({ x: state.box.cx, y: state.box.cy, z: state.box.cz }, 250);
+        else v.v.zoomTo();
+      } catch { /* görüntüleyici seçimi desteklemiyorsa olduğu gibi kalır */ }
+    }
     function drawPose(zoom) {
       if (!v || !v.model) return;
       for (const ov of [...v.overlays]) v.removeOverlay(ov.id);
@@ -103,10 +113,7 @@
         v.addOverlay({ data: pdbqtToPdb(pose.pdbqt), format: 'pdb', meta: {} }, { color: '#2aa66b', zoom: false });
       } catch (e) { toast(`Poz sahneye alınamadı: ${e.message}`, 'error'); return; }
       drawContacts();
-      if (zoom) {
-        const c = Results().poseHeavy(pose.pdbqt);
-        if (c.length) v.v.zoomTo({ model: v.overlays[v.overlays.length - 1].model });
-      }
+      if (zoom) zoomSite();
       v.v.render();
     }
     function drawScene(zoom = true) {
@@ -279,7 +286,18 @@
       if (state.opts.mode !== 'score' && !state.box) throw new Error('Önce aktif bölgeyi ve kutuyu belirleyin.');
       const o = state.opts;
       let receptorPdbqt = p.prepared.pdbqt;
+      let ligandPdbqt = l.pdbqt;
       let flexPdbqt = null;
+      if (o.mode === 'score' || o.mode === 'local') {
+        // Bu iki kip ligandı bulunduğu yerde değerlendirir: kurulmuş konformer kutunun dışındadır.
+        const pose = currentPose();
+        if (!pose) {
+          throw new Error(o.mode === 'score'
+            ? 'Yalnız skor için konumlanmış bir poz gerekir: önce arama yapın, sonra bir pozu seçin.'
+            : 'Yerel iyileştirme için konumlanmış bir poz gerekir: önce arama yapın, sonra bir pozu seçin.');
+        }
+        ligandPdbqt = pose.pdbqt;
+      }
       if (state.flex.length) {
         const f = DockPrep().flexPDBQT(p.prepared.pdb, state.flex, { max: 6 });
         flexPdbqt = f.pdbqt;
@@ -288,7 +306,7 @@
         }).pdbqt;
       }
       return {
-        receptorPdbqt, ligandPdbqt: l.pdbqt, flexPdbqt, box: state.box, spacing: o.spacing,
+        receptorPdbqt, ligandPdbqt, flexPdbqt, box: state.box, spacing: o.spacing,
         scoring: o.scoring, mode: o.mode, exhaustiveness: o.exhaustiveness, numModes: o.numModes,
         energyRange: o.energyRange, seed: o.seed,
       };
@@ -358,6 +376,7 @@
     /** Seçili poz + hazırlanmış protein → etkileşim listesi (0.54.0'daki tanıma). */
     function analyzeContacts() {
       state.contacts = null;
+      state.contactError = null;
       const pose = currentPose();
       if (!pose || !state.protein || !state.protein.prepared || !M3D.IxDetect) return;
       try {
@@ -372,7 +391,10 @@
         }));
         const all = [...prot, ...lig];
         state.contacts = M3D.IxDetect.analyze(all, lig.map((a) => a.index), {});
-      } catch { state.contacts = null; }
+      } catch (e) {
+        state.contacts = null;
+        state.contactError = e && e.message ? e.message : 'bilinmeyen hata';
+      }
     }
     function drawContacts() {
       if (!v) return;
@@ -393,7 +415,7 @@
           <button type="button" class="btn ghost small" id="dk-use-rec">Açık proteini kullan</button>
           <button type="button" class="btn ghost small" id="dk-open-rec">PDB aç…</button>
         </div>
-        ${p ? `<p class="dock-status"><b>${esc(p.name)}</b> · ${ins.chains.length} zincir · ${ins.waters} su · ${ins.hetero.length} yabancı grup${ins.gaps ? ` · ${ins.gaps} kopukluk` : ''}</p>
+        ${p ? `<p class="dock-status"><b>${esc(p.name)}</b> · ${ins.chains.length} zincir · ${ins.waters} su · ${ins.hetero.length} yabancı grup${ins.gaps && ins.gaps.length ? ` · ${ins.gaps.length} kopukluk` : ''}</p>
         <div class="dock-box-grid">
           <label>Zincir${sel('dk-chain', chains, state.opts.chain)}</label>
           <label>Su${sel('dk-water', [['drop', 'At'], ['pocket', 'Cepte kalanlar'], ['keep', 'Koru']], state.opts.waters)}</label>
@@ -440,7 +462,7 @@
           <button type="button" class="btn ghost small" id="dk-pockets">Cepleri bul</button>
           <button type="button" class="btn ghost small" id="dk-site-crystal">Kristal liganddan</button>
         </div>
-        ${list.length ? `<table class="dock-pockets"><thead><tr><th>#</th><th>Hacim (Å³)</th><th>Gömülülük</th><th>Kalıntı</th></tr></thead><tbody>
+        ${list.length ? `<table class="dock-pockets"><thead><tr><th>#</th><th>Hacim (Å³)</th><th title="Cep noktalarının ortalama gömülülüğü: yedi doğrultudan kaçı proteinle kapalı">Gömülülük (7&apos;de)</th><th>Kalıntı</th></tr></thead><tbody>
           ${list.map((p, i) => `<tr data-pocket="${i}"${s === p ? ' class="sel"' : ''}><td>${p.rank}</td><td class="num">${fmt(p.volume, 0)}</td><td class="num">${fmt(p.buried, 1)}</td><td>${p.residues.length}</td></tr>`).join('')}
         </tbody></table>` : '<p class="dock-status muted">Henüz taranmadı</p>'}
         ${s ? `<p class="dock-status">Seçili bölge: merkez ${fmt(s.center.x, 1)} / ${fmt(s.center.y, 1)} / ${fmt(s.center.z, 1)}${s.volume ? ` · ${fmt(s.volume, 0)} Å³` : ''}
@@ -471,7 +493,7 @@
         </div>
         <p class="dock-status">Hacim ${fmt(B.volume(b), 0)} Å³ · ızgara ${vox.nx}×${vox.ny}×${vox.nz} (${fmt(vox.points / 1000, 0)} bin nokta)</p>
         <p class="dock-note muted">Kutu kenarındaki tutamakları sahnede sürükleyin: karşı yüz yerinde kalır, Alt ile iki yüz birden.</p>
-        ${warns.map((w) => `<p class="dock-warn">${esc(w.text)}</p>`).join('')}
+        ${warns.map((w) => `<p class="${w.level === 'note' ? 'dock-note muted' : 'dock-warn'}">${esc(w.text)}</p>`).join('')}
       </div>`;
     }
     /** Ligandın başlangıç konumunda kutu dışında kalan ağır atom sayısı. */
@@ -698,15 +720,21 @@
       if (!mb || !ctx.toDiagram) { toast('2B diyagram bu ekranda yok.', 'error'); return; }
       ctx.toDiagram({ receptor: state.protein.prepared.pdb, pose: mb, name: state.ligand.name });
     }
+    // Dosya adı: SMILES gibi girdiler yol/dosya için geçersiz imler taşıyabilir
+    function fileBase(fallback) {
+      const raw = String((state.ligand && state.ligand.name) || '').trim();
+      const safe = raw.replace(/[\\/:*?"<>|#%&{}$!'`;=@+\u0000-\u001f]/g, '_').replace(/\s+/g, ' ').replace(/^[._ ]+|[._ ]+$/g, '').slice(0, 40);
+      return safe || fallback;
+    }
     function exportCsv() {
       if (!state.rows.length) return;
       const csv = Results().toCsv(state.rows);
-      saveOutput({ name: `${(state.ligand && state.ligand.name) || 'yerlestirme'}-pozlar.csv`, text: csv, filterName: 'CSV tablosu', ext: 'csv' });
+      saveOutput({ name: `${fileBase('yerlestirme')}-pozlar.csv`, text: csv, filterName: 'CSV tablosu', ext: 'csv' });
     }
     function exportPose(kind) {
       const pose = currentPose();
       if (!pose) { toast('Önce bir poz seçin.', 'error'); return; }
-      const name = `${(state.ligand && state.ligand.name) || 'poz'}-${state.selected + 1}`;
+      const name = `${fileBase('poz')}-${state.selected + 1}`;
       if (kind === 'pdbqt') saveOutput({ name: `${name}.pdbqt`, text: pose.pdbqt, filterName: 'Yerleştirme yapısı', ext: 'pdbqt' });
       else if (kind === 'sdf' || kind === 'mol') {
         const mb = poseMolblock();
@@ -790,21 +818,37 @@
         <h2>6 · En iyi pozun etkileşimleri</h2>
         ${c ? tbl(['Tür', 'Kalıntı', 'Uzaklık (Å)'], c.contacts.slice(0, 40).map((x) => `<tr><td>${esc(typeName(x.type))}</td><td>${esc(contactLabel(x, c))}</td><td class="num">${fmt(x.d, 2)}</td></tr>`).join('')) : '<p class="muted">Etkileşim çözümlemesi yok.</p>'}
         </body></html>`;
-      const name = `${(l && l.name) || 'yerlestirme'}-rapor`;
+      const name = `${fileBase('yerlestirme')}-rapor`;
       const r2 = await exportPDF(doc2, `${name}.pdf`);
       if (r2 === null) saveOutput({ name: `${name}.html`, text: doc2, filterName: 'HTML rapor', ext: 'html' });
     }
 
+    // Ekran açıkken yan paneller gizlenir: 3B sahneye yer kalır. Çıkışta geri gelir.
+    let panelsBack = null;
+    let panelsMine = false;
+    function focusPanels(on) {
+      const P = M3D.Panels;
+      if (!P || !P.focus) return;
+      if (on) {
+        if (!P.focusing()) { P.focus(true, panelsBack); panelsMine = true; }
+      } else if (panelsMine && P.focusing()) { panelsBack = P.focus(false); panelsMine = false; }
+    }
     function activate() {
       ensureViewer();
+      focusPanels(true);
       render();
       if (state.protein) drawScene(false);
       if (v) { v.v.resize(); v.v.render(); }
+      // Paneller gizlendikten sonra sahne genişler: bir kare sonra yeniden ölçülür
+      root.requestAnimationFrame(() => { if (v) { v.v.resize(); v.v.render(); } });
+    }
+    function deactivate() {
+      focusPanels(false);
     }
 
     render();
     return {
-      activate, setReceptor, setLigandText, useOpenReceptor, useOpenLigand, run, cancel,
+      activate, deactivate, setReceptor, setLigandText, useOpenReceptor, useOpenLigand, run, cancel,
       exportPose, exportReport, exportCsv, poseToCalc, selectPose, findPockets, prepareProtein,
       _state: state, _viewer: () => v,
     };

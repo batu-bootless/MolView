@@ -108,7 +108,7 @@
     molecule: { open: ['Molekül açıldı', 'Molecule opened'], file: ['Yapı dosyası açıldı', 'Structure file opened'], draw: ['Çizim 3B\'ye aktarıldı', 'Drawing shown in 3D'] },
     safety: { card: ['Güvenlik kartı açıldı', 'Safety card opened'], mixture: ['Karışım sınıflandırıldı', 'Mixture classified'] },
     analysis: {
-      dock: ['Kenetlenme tamamlandı', 'Docking finished'], qm: ['Kuantum hesap tamamlandı', 'Quantum calculation finished'],
+      dock: ['Yerleştirme tamamlandı', 'Docking finished'], qm: ['Kuantum hesap tamamlandı', 'Quantum calculation finished'],
       table: ['Tabloya molekül aktarıldı', 'Molecules imported into the table'], align: ['Yapılar çakıştırıldı', 'Structures superposed'],
     },
     mol: { ask: ['Mol\'e soruldu', 'Asked Mol'] },

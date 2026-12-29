@@ -87,7 +87,11 @@ dönebilen bağ sayısına bağlı bir bölenle düzeltilir; panelde "burulma ce
 İkinci skorlama seçeneği (arayüzde "yüzey uyumlu") daha dar Gauss ve ayrı yarıçap tablosu kullanır.
 
 **Kipler:** tam arama, yerel iyileştirme (verilen konumdan başlayıp en yakın en düşük noktaya iner),
-yalnız skor (kutu gerekmez; terim dökümünü verir).
+yalnız skor (terim dökümünü verir). Son iki kip ligandı *bulunduğu yerde* değerlendirir: kurulan
+konformer kutunun dışında durduğu için bu iki kip ancak seçili bir poz varsa çalışır — önce arama
+yapılır, sonra bir poz seçilir, sonra kip değiştirilir. Poz yoksa arayüz bunu söyler. Motor bu iki
+kipte de ızgara kurduğu için kutu her zaman gönderilir (kutu yoksa ligandın çevresine otomatik kutu
+kurulur).
 
 **Esnek yan zincirler:** seçilen en çok 6 kalıntının yan zinciri ayrı bir dosyada, CA kökünden
 başlayan burulma ağacıyla hareketli bırakılır; halka içindeki bağlar dönebilir sayılmaz, omurga
@@ -148,8 +152,9 @@ tam kristal yapılar üzerinde alınmıştır (8 çekirdek, 2026-12):
 Planın hedefi (1AZM ≤ 2,0 Å, büyük ligand ≤ 2,5 Å) **tutmadı**; sayılar olduğu gibi yazılmıştır.
 Ölçümler sırasında bulunanlar:
 
-- **Titizlik artırmak düzeltmiyor.** 1AZM'de titizlik 32 ile de RMSD 2,95 Å; bütün pozlar
-  2,6–3,4 Å aralığında. Yani sorun arama derinliği değil, skor yüzeyinin çözünürlüğü.
+- **Titizlik artırmak düzeltmiyor.** 1AZM'de titizlik 32 ile de RMSD 2,95 Å (bütün pozlar
+  2,6–3,4 Å); 3POZ'da titizlik 32 → 318,7 sn ve RMSD 3,73 Å (titizlik 8'de 3,76 Å). Dört kat
+  arama, yüzde bir kazanç: sorun arama derinliği değil, skor yüzeyinin çözünürlüğü.
 - **Skorlama değiştirmek de düzeltmiyor.** İki skorlama ve "su tut/at" seçeneklerinin dördünde de
   1. pozun RMSD'si aynı kalıyor (3PTB: 2,04–2,06 Å; 1AZM: 2,71–2,96 Å). Su tutmak skoru
   iyileştiriyor (3PTB −6,00 → −6,43), poz yerini değiştirmiyor.
@@ -181,6 +186,13 @@ Hız (aynı makine): etanol titizlik 1 → 3 sn; benzamidin titizlik 8 → 6 sn;
   hesabın hassasiyeti değildir.
 - Eksik yan zincir atomları olan kalıntılar hazırlıkta uyarı olarak bildirilir, tamamlanmaz.
 - Entropi, tautomer dengesi ve pH etkisi yaklaşık ele alınır.
+
+## Ekran düzeni
+
+Ekran açıldığında yan paneller gizlenir ve 3B sahne genişler; başka bir görünüme geçilince
+paneller geri gelir (elle de açılabilir). Sol sütun on adımın kartlarını, sağ pano pozları,
+terimleri ve etkileşimleri taşır. Poz seçildiğinde sahne pozun çevresine yaklaşır, arama kutusu
+ve çeperdeki kalıntılar da görünür kalır.
 
 ## Kaynaklar (yöntem)
 

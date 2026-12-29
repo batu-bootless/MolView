@@ -50,8 +50,12 @@ describe('Yerleştirme arama kutusu', () => {
     assert.match(big[0].text, /hacmi/);
     const narrow = Box.warnings(Box.make({ cx: 0, cy: 0, cz: 0, sx: 12, sy: 12, sz: 12 }), { ligandSpan: 14 });
     assert.ok(narrow.some((w) => /en uzun ekseni/.test(w.text)), 'ligand sığmıyor uyarısı');
+    // Kurulan konformer kutunun dışındadır: bu olağan durum uyarı değil bilgi satırıdır
     const out = Box.warnings(Box.make({ cx: 0, cy: 0, cz: 0, sx: 12, sy: 12, sz: 12 }), { outside: 3 });
-    assert.ok(out.some((w) => /kutunun dışında/.test(w.text)));
+    const note = out.find((w) => /kutunun dışında kuruldu/.test(w.text));
+    assert.ok(note, 'kutu dışı bilgisi yok');
+    assert.equal(note.level, 'note');
+    assert.match(note.text, /3 ağır atom/);
     const bad = Box.warnings({ cx: 0, cy: 0, cz: 0, sx: 0, sy: 12, sz: 12 }, {});
     assert.equal(bad[0].level, 'error');
     assert.equal(Box.warnings(Box.make({ cx: 0, cy: 0, cz: 0, sx: 22, sy: 22, sz: 22 }), {}).length, 0, 'olağan kutuda uyarı yok');

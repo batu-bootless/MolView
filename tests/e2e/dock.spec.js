@@ -44,11 +44,14 @@ describe('Yerleştirme', { timeout: 600000 }, () => {
     await win.click('[data-view="dock"]');
     await win.waitForSelector('#dock-viewer canvas', { timeout: 30000 });
     assert.equal(await win.$eval('#stage', (s) => s.dataset.view), 'dock');
-    const text = await side();
+    // Kart başlıkları biçemle büyük harfe çevrilir; karşılaştırma harf durumuna bakmaz
+    const low = (t) => String(t).toLocaleLowerCase('tr');
+    await win.waitForFunction(() => /hazırlanmış protein/i.test(document.querySelector('#dock-side').innerText.toLocaleLowerCase('tr')), null, { timeout: 30000 });
+    const text = low(await side());
     for (const h of ['1 · Hazırlanmış protein', '2-4 · Ligand', '5 · Aktif bölge', '7 · Motor ayarları']) {
-      assert.ok(text.includes(h), `${h} başlığı yok`);
+      assert.ok(text.includes(low(h)), `${h} başlığı yok`);
     }
-    assert.match(text, /Skor bir tahmindir/, 'tahmin uyarısı yok');
+    assert.ok(text.includes(low('Skor bir tahmindir')), 'tahmin uyarısı yok');
     assert.match(await win.$eval('#dock-poses', (s) => s.innerText), /tahmin/i);
   });
 
@@ -182,12 +185,15 @@ describe('Yerleştirme', { timeout: 600000 }, () => {
       const c2 = M3D.dockCtl._state.contacts;
       return c2 ? { n: c2.contacts.length, types: [...new Set(c2.contacts.map((x) => x.type))] } : null;
     });
-    assert.ok(c, 'etkileşim çözümlemesi yok');
+    assert.ok(c, `etkileşim çözümlemesi yok (${await dock(() => M3D.dockCtl._state.contactError || 'hata yok')})`);
     assert.ok(c.n >= 1, 'temas bulunamadı');
-    assert.match(await win.$eval('#dock-poses', (s) => s.innerText), /Etkileşimler \(\d+\)/);
+    // Başlık biçemle büyük harfe çevrilir; Türkçe 'İ' harfi için yerele göre küçültülür
+    const pane = (await win.$eval('#dock-poses', (s) => s.innerText)).toLocaleLowerCase('tr');
+    assert.match(pane, /etkileşimler \(\d+\)/, `etkileşim başlığı yok: ${pane.slice(0, 200)}`);
     // CSV
     await win.click('#dk-csv');
-    const csv = (await waitFile(path.join(tmp, 'Ligand-pozlar.csv'), 60000)).toString('utf8');
+    // dosya adı ligand adından türer (SMILES girildiğinde SMILES'in kendisi)
+    const csv = (await waitFile(path.join(tmp, 'CCO-pozlar.csv'), 60000)).toString('utf8');
     assert.match(csv.split('\n')[0], /"Skor \(kcal\/mol, tahmin\)"/, 'CSV başlığında tahmin yazmıyor');
     assert.ok(csv.split('\n').length >= 2, 'CSV satırı yok');
     // projeye kayıt
@@ -198,9 +204,11 @@ describe('Yerleştirme', { timeout: 600000 }, () => {
     assert.ok(rec.poses.length >= 1 && rec.receptor.donors > 0, JSON.stringify(rec.receptor));
   });
 
-  it('“yalnız skor” kipi terim dökümü verir', async () => {
+  it('“yalnız skor” kipi seçili pozu yeniden değerlendirir', async () => {
     const { win } = ctx;
+    // Yalnız skor ligandı bulunduğu yerde değerlendirir: konumlanmış poz yoksa uyarı verir
     await win.selectOption('#dk-mode', 'score');
+    assert.ok(await dock(() => !!M3D.dockCtl._state.result), 'önceki arama sonucu olmalı');
     await win.click('#dk-run');
     await win.waitForFunction(() => /Tahmini bağlanma skoru/.test(document.querySelector('#dock-poses').innerText), null, { timeout: 180000 });
     const s = await dock(() => M3D.dockCtl._state.result.score);

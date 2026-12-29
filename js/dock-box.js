@@ -76,7 +76,8 @@
     if (ligandSpan && smallest < ligandSpan + 2) {
       w.push({ level: 'warn', text: `En dar kenar ${smallest.toFixed(1)} Å; ligandın en uzun ekseni ${ligandSpan.toFixed(1)} Å. Kutuyu büyütün.` });
     }
-    if (out > 0) w.push({ level: 'warn', text: `${out} ligand atomu kutunun dışında; başlangıç konumu kutuya taşınır.` });
+    // Kurulan konformer başlangıçta kutunun dışındadır; tam aramada bu olağandır, uyarı değil bilgidir
+    if (out > 0) w.push({ level: 'note', text: `Ligand kutunun dışında kuruldu; tam aramada başlangıç konumu kutu içinde seçilir (${out} ağır atom).` });
     // Cebe sığdırılmış kutunun üç katından büyükse gereksiz hacim taranıyor demektir
     if (fitVolume && v > 3 * fitVolume) w.push({ level: 'warn', text: 'Kutu cebe göre çok büyük; gereksiz hacim taranıyor.' });
     if (spacing !== SPACING) w.push({ level: 'warn', text: `Izgara aralığı ${spacing} Å (öntanımlı ${SPACING} Å).` });
@@ -162,6 +163,8 @@
     if (!on) { wire(null); return; }
     wire(box);
     const pts = project(corners(box));
+    // Görünüm değişiminde (tuval gizliyken) izdüşüm NaN dönebilir: çizmeden çık
+    if (!pts.every((q) => Number.isFinite(q[0]) && Number.isFinite(q[1]))) { svg.style.display = 'none'; return; }
     const g = el('g', { class: 'db-gizmo' });
     for (const [a, c] of EDGES) {
       g.append(el('line', { x1: pts[a][0].toFixed(1), y1: pts[a][1].toFixed(1), x2: pts[c][0].toFixed(1), y2: pts[c][1].toFixed(1), class: 'db-edge' }));
