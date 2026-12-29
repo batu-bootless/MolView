@@ -22,11 +22,13 @@ ortada 3B sahne, sağda pozlar olmak üzere üç sütun.
   alınabilir. Seçilen cep sahnede noktalarla görünür.
 - **6 · Arama kutusu.** Kutu sahnede tel çerçeve olarak çizilir; altı yüz tutamağı sürüklenerek
   büyütülür küçültülür (karşı yüz yerinde kalır, Alt ile iki yüz birden), merkez tutamağı taşır.
-  Hacim, ızgara nokta sayısı ve uyarılar (çok büyük kutu, dar kenar, kutu dışında kalan atom)
+  Hacim, ızgara nokta sayısı ve uyarılar (çok büyük kutu, dar kenar, cebe göre aşırı hacim)
   anında güncellenir.
 - **7 · Motor.** İki skorlama, üç kip (tam arama, yerel iyileştirme, yalnız skor), titizlik, poz
   sayısı, enerji aralığı ve tohum; en çok 6 **esnek yan zincir**; ilerleme çubuğu ve **İptal**
-  (iptalde o ana kadarki pozlar listelenir).
+  (iptalde o ana kadarki pozlar listelenir). Yerel iyileştirme ve yalnız skor ligandı bulunduğu
+  yerde değerlendirir: bu iki kip seçili pozu yeniden puanlar. Motor hata verirse ya da iş
+  parçacığı durursa bekleme olmadan bildirilir; zaman sınırı ligandın büyüklüğüne göre ayarlanır.
 - **8 · Pozlar ve skorlar.** Poz, tahmini skor, RMSD alt/üst sınırı, küme ve ligand verimi;
   seçili poz için moleküller arası, molekül içi ve burulma terimleri ile kutu kenarına uzaklık.
   Kümeleme simetri düzeltmeli RMSD ile yapılır (benzen halkasının dönmesi 0 Å verir).
@@ -43,5 +45,8 @@ ortada 3B sahne, sağda pozlar olmak üzere üç sütun.
 değildir; aynı hedefte benzer büyüklükteki ligandlar için kaba bir sıralama verir. Bu not
 arayüzde, CSV başlığında ve raporun en üstünde yazar. Yöntem, ölçülen sayılar ve sınırlar:
 `docs/yerlestirme.md`.
+
+**Ekran düzeni.** Yerleştirme açılınca yan paneller gizlenir ve 3B sahne genişler; başka bir
+görünüme geçilince paneller geri gelir. Poz seçildiğinde sahne pozun çevresine yaklaşır.
 
 **Motor** uygulamayla birlikte gelir, internetsiz ve çok iş parçacıklı çalışır; ek kurulum yoktur.
