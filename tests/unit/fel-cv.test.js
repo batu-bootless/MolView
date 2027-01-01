@@ -140,7 +140,7 @@ test('yeni değişken türü eklenebilir; eksik tanım reddedilir', () => {
 });
 
 test('belgedeki ekleme örneği olduğu gibi çalışır', () => {
-  const md = fs.readFileSync(path.join(__dirname, '../../docs/serbest-enerji.md'), 'utf8'); const code = md.match(/```js\n([\s\S]*?)```/)[1];
+  const md = fs.readFileSync(path.join(__dirname, '../../docs/serbest-enerji.md'), 'utf8'); const code = md.match(/```js\r?\n([\s\S]*?)```/)[1];
   new Function('M3D', code)({ FelCV: CV }); const v = run({ type: 'uc_uca', sels: { a: 'ad CA' } }); const ca = top.atoms.map((a, i) => [a.atom, i]).filter((q) => q[0] === 'CA').map((q) => q[1]); const [i, j] = [3 * ca[0], 3 * ca.at(-1)]; const X = frames[0].xyz;
   assert.ok(Math.abs(v[0] - Math.hypot(X[i] - X[j], X[i + 1] - X[j + 1], X[i + 2] - X[j + 2])) < 1e-9 && v[0] > 3, String(v[0]));
 });
