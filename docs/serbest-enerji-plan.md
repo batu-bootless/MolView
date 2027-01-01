@@ -10,7 +10,7 @@ kullanım için: `serbest-enerji.md`.
 |---|---|---|
 | Arayüz | Çerçevesiz JavaScript; `M3D` üstünde modüller, `sandbox: true` | Şartnamedeki klasör önerisi yerine aynı düzen: `js/fel-*.js` |
 | Arka uç | Python motoru (numpy, scipy, pyscf) isteğe bağlı bir paket; uygulama onsuz da açılır | Çözümleme arayüz tarafında, ayrı iş parçacığında; motor yalnız kendi örneklememiz için |
-| 3B görüntüleyici | Ana sahne tek görüntüleyici | Sağdaki küçük yapı görünümü ayrı örnek; "Sahneye al" ana sahneyi kullanır |
+| 3B görüntüleyici | Ana sahne tek görüntüleyici | Soldaki 3B sahne ayrı örnek; "Sahneye al" ana sahneyi kullanır |
 | Grafik | `M3D.Plot` çizgi grafikleri | Kontur ve yüzey için ayrı çizici; 1B eğriler ortak grafikte kalır |
 | Proje, rapor, etkinlik | `doc-extra`, `activity`, `saveOutput` var | Yeni kayıt sistemi kurulmadı, bunlara bağlandı |
 | Bağımlılık | Kurulum büyümemeli | Yeni bağımlılık yok; XTC, HDF5 ve ZIP yazımı/okuması kendi kodumuz |

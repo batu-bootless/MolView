@@ -41,8 +41,11 @@
 
   function create(el) {
     const doc = el.ownerDocument; let v = null; let off = null; let count = 0; let last = null;
-    const make = (host) => { const q = root.$3Dmol.createViewer(host, { backgroundColor: 'white', antialias: true, preserveDrawingBuffer: true }); q.setBackgroundColor(0xffffff, 1); return q; };
-    const live = () => (v = v || make(el));
+    /** Ekrandaki sahnenin zemini saydamdır (rengini CSS verir); küçük resimler beyaz zeminlidir. */
+    const make = (host, alpha) => { const q = root.$3Dmol.createViewer(host, { backgroundColor: 'white', backgroundAlpha: alpha, antialias: true, preserveDrawingBuffer: true }); q.setBackgroundColor(0xffffff, alpha); return q; };
+    /** Yapı dar ve yüksek alanda da kenarlara taşmaz. */
+    const fit = (q, ar) => { q.zoomTo(); q.zoom(Math.min(1, Math.max(0.35, ar)) * 0.94); };
+    const live = () => (v = v || make(el, 0));
     /** Modelleri kurar; kare başına bir model. Değişen bölge, kimlik numarasıyla (serial) boyanır. */
     function fill(q, o) {
       q.removeAllModels(); q.removeAllShapes(); q.removeAllLabels(); const s = o.struct; const big = cas(s) >= 4; const skip = s.atoms.length > 1500 ? isWater : null; const reg = o.region;
@@ -56,12 +59,12 @@
     }
     return {
       viewer: live,
-      show(o) { const q = live(); const view = count && o.keep !== false && last === o.struct ? q.getView() : null; fill(q, o); if (view) q.setView(view); else q.zoomTo(); count++; last = o.struct; q.render(); el.dataset.shown = String(count); },
+      show(o) { const q = live(); const view = count && o.keep !== false && last === o.struct ? q.getView() : null; fill(q, o); if (view) q.setView(view); else fit(q, el.clientWidth / Math.max(1, el.clientHeight)); count++; last = o.struct; q.render(); el.dataset.shown = String(count); },
       image(o) {
-        const w = o.w || 340; const h = o.h || 300; if (!off) { const d = doc.createElement('div'); d.className = 'fel-offscreen'; d.style.cssText = `position:absolute;left:-4000px;top:0;width:${w}px;height:${h}px`; doc.body.append(d); off = { d, v: make(d) }; }
+        const w = o.w || 340; const h = o.h || 300; if (!off) { const d = doc.createElement('div'); d.className = 'fel-offscreen'; d.style.cssText = `position:absolute;left:-4000px;top:0;width:${w}px;height:${h}px`; doc.body.append(d); off = { d, v: make(d, 1) }; }
         fill(off.v, { ...o, max: o.max || 8 }); off.v.zoomTo(); if (v && count && last === o.struct) { const a = v.getView(); const b = off.v.getView(); for (let i = 4; i < 8; i++) b[i] = a[i]; off.v.setView(b); } off.v.zoom(1.15); off.v.render(); return { image: off.v.pngURI(), iw: w, ih: h };
       },
-      png: () => (v ? v.pngURI() : null), clear() { if (v) { v.removeAllModels(); v.render(); } last = null; count = 0; delete el.dataset.shown; }, resize() { if (v) { v.resize(); v.render(); } }, zoom() { if (v) { v.zoomTo(); v.render(); } },
+      png: () => (v ? v.pngURI() : null), clear() { if (v) { v.removeAllModels(); v.render(); } last = null; count = 0; delete el.dataset.shown; }, resize() { if (v) { v.resize(); v.render(); } }, zoom() { if (v) { fit(v, el.clientWidth / Math.max(1, el.clientHeight)); v.render(); } },
       destroy() { if (off) { off.d.remove(); off = null; } },
     };
   }

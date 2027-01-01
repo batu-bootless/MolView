@@ -9,6 +9,76 @@
   const M3D = (root.M3D = root.M3D || {});
   const TEXT = String.raw`
 Serbest enerji => Free energy
+Kolektif değişkenler => Collective variables
+Serbest enerji yüzeyi hesaplandı => Free-energy surface computed
+Serbest enerji kaydı => Free-energy record
+Kareleri ve örnekleme verisini serbest enerji ekranına aktarır => Sends the frames and the sampling data to the free-energy screen
+Benzetim çözümleme => Simulation analysis
+Serbest enerji yüzeyi: yörüngeden havzalar, engeller ve temsilci yapılar => Free-energy surface: basins, barriers and representative structures from a trajectory
+yan yana için yer dar => too narrow for side by side
+Yalnız seçili koşul çizildi. Sayfayı genişletin ya da açık çekmeceyi kapatın. => Only the selected condition is drawn. Widen the page or close the open drawer.
+Koşullar ve ızgara => Conditions and grid
+Gelişmiş => Advanced
+Yapı görünümü => Structure view
+Sabitle: kapalıyken sahneye tıklanınca sayfa kenara çekilir => Pin: when off, clicking the scene tucks the page to the edge
+Bütün alanı kapla => Fill the whole area
+Dışa aktar: şekil, veri, yapı ve rapor => Export: figure, data, structures and report
+Kenara çek => Tuck to the edge
+Bütün gösterimler => All views
+Önceki sekmeler => Previous tabs
+Sonraki sekmeler => Next tabs
+Önceki adım => Previous step
+Sonraki adım => Next step
+Ayarları kapat => Close settings
+Sonuçları kapat => Close results
+Hesap adımları => Calculation steps
+Yüzey araçları => Surface tools
+Serbest enerji sayfasını aç => Open the free-energy page
+Serbest enerji sayfasının kenarı => Edge of the free-energy page
+Ayar çekmecesinin kenarı => Edge of the settings drawer
+Sonuç çekmecesinin kenarı => Edge of the results drawer
+Hesap sürüyor => Calculation running
+Hesaplanamıyor: {1t} => Cannot compute: {1t}
+{1t}: {2} uyarı => {1t}: {2} warnings
+Öbür paneller: gizli olanları göster => Other panels: show the hidden ones
+Yalnız 3B ve yüzey => 3D and surface only
+Serbest enerji: kullanım => Free energy: how to use
+Sıra => Order
+Adım => Step
+Ne yapılır => What to do
+İşlem => Action
+4  Hesapla => 4  Compute
+Yapı ve yörünge dosyasını birlikte seçin; COLVAR, HILLS ya da pencere dosyaları da eklenir. => Select the structure and trajectory files together; COLVAR, HILLS or window files can be added as well.
+Önerilen çifti seçin ya da kendiniz tanımlayın. X ve Y düğmeleri eksenleri belirler. => Pick a suggested pair or define your own. The X and Y buttons set the axes.
+Yansız yörüngede histogram; sapmalı koşuda verinin türüne uygun kestirici. => Histogram for an unbiased trajectory; for biased runs, the estimator that fits the data.
+Sol çubuktaki üçgen. Eksik bir ayar varsa ilgili bölümü açar. => The triangle in the left bar. If a setting is missing, it opens the section concerned.
+Yüzeyde => On the surface
+Tıkla => Click
+O noktadaki enerji yazılır, en yakın karelerin yapısı 3B sahnede açılır. => Shows the energy at that point and opens the structures of the nearest frames in the 3D scene.
+Tekerlek, sürükle => Wheel, drag
+Haritayı yakınlaştırır ve kaydırır; 3B yüzeyi döndürür. => Zooms and pans the map; rotates the 3D surface.
+Çift tıkla => Double-click
+Yakınlaştırmayı sıfırlar. => Resets the zoom.
+Sağ çubuk => Right bar
+Havzalar, engeller, güvenilirlik denetimleri, yorum ve kalıntı profili. => Basins, barriers, reliability checks, interpretation and the residue profile.
+Örneklenmeyen aralık boş bırakılır; düzleştirme siz açmadıkça yapılmaz. => Unsampled bins are left empty; no smoothing is applied unless you turn it on.
+1 değişken => 1 variable
+{1} değişken => {1} variables
+Sığdır: yakınlaştırmayı ve yönü sıfırlar (çift tık) => Fit: resets the zoom and the orientation (double-click)
+Renk ölçeği ve üst sınır => Colour scale and upper limit
+Üst sınır… => Upper limit…
+Çizgilerdeki değerler => Values on the lines
+Havza sınırı: minimumdan 2 kT içindeki bölge => Basin outline: the region within 2 kT of the minimum
+En düşük geçitli yol => Lowest-pass path
+Ağ çizgileri => Mesh lines
+Işık ve gölge => Light and shading
+Boş alanı tavanda göster: örneklenmemiş aralıklar en üst renkte düz gösterilir; değer değildir => Show empty area at the ceiling: unsampled bins are drawn flat in the top colour; they are not values
+Değişkenleri ve yöntemi sol çubuktan denetleyin, sonra üçgene basın. => Check the variables and the method in the left bar, then press the triangle.
+Yapıyı sığdır => Fit the structure
+Topluluk: yakın kareleri saydam olarak üst üste gösterir => Ensemble: overlays nearby frames, transparent
+Sahneye al: gösterilen kareyi ana 3B sahnede açar => Send to scene: opens the shown frame in the main 3D scene
+Gösterilen kareleri kaydet (PDB) => Save the shown frames (PDB)
+Değişkenlerin kare boyunca değişimi => The variables along the frames
 2B harita => 2D map
 3B yüzey => 3D surface
 1B profil => 1D profile
@@ -38,15 +108,8 @@ Seyrek sapma ve istatistik sınaması gerekir; sapmalı koşulardan hız verilme
 İşlem durduruldu. => Stopped.
 Örnek aç => Open example
 Uygulamayla gelen küçük peptit yörüngesi: vakum ve su, iki koşul => Small peptide trajectory shipped with the app: vacuum and water, two conditions
-Dışa aktar ▾ => Export ▾
-Şekil, veri, yapı ve rapor => Figure, data, structures and report
-Paneller ▾ => Panels ▾
-Bu ekranın bölmeleri ve uygulama panelleri => The panes of this screen and the app panels
 Yüzey gösterimi => Surface view
 Seçilen karelerin 3B yapısı => 3D structure of the selected frames
-Yapı ve sonuçlar => Structure and results
-Serbest enerji ayar sütununun kenarı => Edge of the free-energy settings column
-Yapı ve sonuçlar sütununun kenarı => Edge of the structure and results column
 Kare dizisinin üst kenarı => Top edge of the frame series
 Kareler => Frames
 Kare => Frame
@@ -54,7 +117,6 @@ kare => frame
 Kare dizisi => Frame series
 Uygulama panelleri => App panels
 Bütün panelleri göster => Show all panels
-Yalnız bu ekran => This screen only
 Önce çalışan işlem bitsin ya da durdurulsun. => Wait for the running task to finish, or stop it.
 Önce çalışan işlem bitsin. => Wait for the running task to finish.
 Dosya türü tanınmadı: {1} => File type not recognised: {1}
@@ -92,9 +154,6 @@ Ağırlık sütununu seçin. => Choose the weight column.
 1  Veri => 1  Data
 2  Kolektif değişkenler => 2  Collective variables
 3  Yöntem => 3  Method
-4  Koşullar ve ızgara => 4  Conditions and grid
-5  Kareler => 5  Frames
-6  Gelişmiş => 6  Advanced
 Dosya ekle… => Add files…
 Yapı: PDB, mmCIF, GRO, PSF, PRMTOP · Yörünge: XTC, TRR, DCD, NetCDF, çok modelli PDB/GRO/XYZ · Değişkenler: COLVAR, xvg, CSV · HILLS · ızgara => Structure: PDB, mmCIF, GRO, PSF, PRMTOP · Trajectory: XTC, TRR, DCD, NetCDF, multi-model PDB/GRO/XYZ · Variables: COLVAR, xvg, CSV · HILLS · grid
 Şemsiye pencereleri… => Umbrella windows…
@@ -219,7 +278,6 @@ Renkler => Colours
 Eş enerji çizgileri => Contour lines
 Değerler => Values
 Havza sınırı => Basin outline
-Minimumdan 2 kT içindeki bölge => The region within 2 kT of the minimum
 Yol => Path
 Kareler (nokta) => Frames (points)
 Noktalar => Points
@@ -228,11 +286,8 @@ Ağ => Mesh
 Işık => Light
 Taban => Floor
 Boş alanı tavanda göster => Show empty area at the ceiling
-Örneklenmemiş aralıklar en üst renkte düz gösterilir; değer değildir => Unsampled bins are drawn flat in the top colour; they are not values
-Renk ölçeğinin üst sınırı; boşsa en büyük değer => Upper limit of the colour scale; the largest value if empty
 Üst sınır => Upper limit
 Sığdır => Fit
-Yakınlaştırmayı ve yönü sıfırlar (çift tık) => Resets zoom and direction (double click)
 en düşük değer = 0 => lowest value = 0
 {1} kare => {1} frames
 {1} tepe => {1} hills
@@ -258,7 +313,6 @@ Eşit => Equal
 düzleştirme σ = {1} aralık => smoothing σ = {1} bins
 Yüzey henüz hesaplanmadı => The surface has not been calculated yet
 Yörünge ekleyin => Add a trajectory
-Solda değişkenleri ve yöntemi denetleyip hesaplayın. => Check the variables and the method on the left, then calculate.
 Yapı ve yörünge dosyasını birlikte seçin; değişkenler yapıya göre önerilir. Denemek için hazır örneği açabilirsiniz. => Choose the structure and trajectory files together; variables are suggested from the structure. To try it, open the bundled example.
 oklar: gözlenen ortalama bekleme süresi => arrows: observed mean residence time
 Çizgiler karelerin %90, %70, %50 ve %30 kadarını çevreler; yoğunluk eğrileri yumuşatılmıştır, enerji değeri okunmaz. => The lines enclose 90%, 70%, 50% and 30% of the frames; density curves are smoothed, do not read energies from them.
@@ -276,9 +330,7 @@ Zincir boyunca => Along the chain
 Zincirlere göre => By chain
 Elementlere göre => By element
 Topluluk => Ensemble
-Yakın kareleri saydam olarak üst üste gösterir => Overlays nearby frames as transparent structures
 Sahneye al => Send to scene
-Gösterilen kareyi ana 3B sahnede açar => Opens the shown frame in the main 3D scene
 Yüzeyde bir noktaya tıklayın: o noktadaki değer ve en yakın karelerin yapısı açılır. => Click a point on the surface: its value and the structures of the nearest frames open.
 Yüzeyde bir noktaya tıklayın: o noktadaki değer yazılır. => Click a point on the surface to read its value.
 Bu aralık örneklenmedi; değer yok. => This bin was not sampled; there is no value.
@@ -372,7 +424,10 @@ Sapma biçimi => Bias form
 Yay sabitinin tanımı programdan programa değişir; yanlış seçim sonucu iki kat bozar => Programs define the spring constant differently; the wrong choice changes the result by a factor of two
 Önce yüzeyi hesaplayın. => Calculate the surface first.
 Şekil => Figure
-PNG görüntüsü (3×) => PNG image (3×)
+PNG görüntüsü (yüksek çözünürlük) => PNG image (high resolution)
+Hesaba katılmadı: {1t} => Left out of the calculation: {1t}
+{1}: "{2}" sütunu yok. => {1}: no column "{2}".
+{1}: {2t} için yörünge gerekli. => {1}: {2t} needs a trajectory.
 SVG vektör çizimi => SVG vector drawing
 Veri => Data
 Yüzey (CSV) => Surface (CSV)
@@ -782,7 +837,7 @@ En az üç atom seçin. => Select at least three atoms.
 En çok 2000 atom seçin. => Select at most 2000 atoms.
 Profil hesaplanıyor => Calculating the profile
 Ortalama yapıya hizalanıyor => Aligning to the mean structure
-{1} özeti => Checksum of {1}
+Dosya özeti: {1} => File checksum: {1}
 Dosya beklenenden kısa (yarım kalmış kare). => The file is shorter than expected (incomplete frame).
 Dosya okunamadı. => The file could not be read.
 Dosya okunamadı ya da okuma sırasında değişti. => The file could not be read or changed while it was being read.
@@ -944,16 +999,16 @@ Kurallar: listede olmayan sayı, kaynak, mekanizma ya da bağlanma gücü yazma.
   for (const line of TEXT.split('\n')) {
     const i = line.indexOf(' => '); if (i < 0) continue; const tr = line.slice(0, i); const en = line.slice(i + 4);
     if (!/\{\dt?\}/.test(tr)) { exact[tr] = en; continue; }
-    const order = []; const re = new RegExp(`^${esc(tr).replace(/\\\{(\d)t?\\\}/g, (_m, k) => { order.push(k); return '(.+?)'; })}$`, 's');
+    const order = []; const re = new RegExp(`^${esc(tr).replace(/\\\{(\d)t?\\\}/g, (_m, k) => { order.push(k); return /^\{1\} (?:tepe|kare|örnek|değişken|pencere|satır|atom)$/.test(tr) ? '([\\d.,]+)' : '(.+?)'; })}$`, 's'); // sayı + birim yalnız sayıyı yakalar
     subs.push([re, (...m) => en.replace(/\{(\d)(t?)\}/g, (_q, k, f) => { const v = m[order.indexOf(k) + 1]; return f ? t(v) : v; }), tr.length]);
   }
   subs.sort((a, b) => b[2] - a[2]); // özel kalıp genelden önce
-  // Nokta ile ayrılmış özet satırları: her parça ayrı çevrilir
-  subs.push([/^((?:[IVX]+ havzası|Kare [\d.,]+|[\d.,]+ (?:atom|kare|satır|tepe|pencere)) · .+)$/s, (m) => m.split(' · ').map(t).join(' · ')]);
-  subs.push([/^temsilci kare ([\d.,]+)$/, 'representative frame $1'], [/^yapı çeşitliliği ([\d.,]+) Å$/, 'structural spread $1 Å'], [/^([IVX]+) havzasına göre değişen: (.+)$/, 'changed against basin $1: $2'], [/^Kare ([\d.,]+)$/, 'Frame $1'], [/^([\d.,]+) atom$/, '$1 atoms'], [/^([\d.,]+) satır$/, '$1 rows'], [/^([\d.,]+) yineleme$/, '$1 replicas'], [/^([\d.,]+) tepe, γ = (.+)$/, '$1 hills, γ = $2'], [/^(.+ × .+|[\d.,]+) ızgara$/, '$1 grid']);
+  // Nokta ile ayrılmış özet satırları: her parça ayrı çevrilir. Genel kalıptır; uygulamanın kendi kalıplarından sonra denenir.
+  const loose = []; loose.push([/^(?!1 atom · )((?:[IVX]+ havzası|Kare [\d.,]+|[\d.,]+ (?:atom|kare|satır|tepe|pencere)) · .+)$/s, (m) => m.split(' · ').map(t).join(' · ')]);
+  subs.push([/^temsilci kare ([\d.,]+)$/, 'representative frame $1'], [/^yapı çeşitliliği ([\d.,]+) Å$/, 'structural spread $1 Å'], [/^([IVX]+) havzasına göre değişen: (.+)$/, 'changed against basin $1: $2'], [/^Kare ([\d.,]+)$/, 'Frame $1'], [/^([\d.,]+) atom$/, (m, n) => (n === '1' ? m : `${n} atoms`)], [/^([\d.,]+) satır$/, '$1 rows'], [/^([\d.,]+) yineleme$/, '$1 replicas'], [/^([\d.,]+) tepe, γ = (.+)$/, '$1 hills, γ = $2'], [/^(.+ × .+|[\d.,]+) ızgara$/, '$1 grid']);
 
   const D = (M3D.I18N_EN = M3D.I18N_EN || { exact: {}, subs: [] });
   for (const [k, v] of Object.entries(exact)) if (!(k in D.exact)) D.exact[k] = v;
-  D.subs = [...subs, ...D.subs];
-  if (typeof module !== 'undefined' && module.exports) module.exports = { exact, subs };
+  D.subs = [...subs, ...D.subs, ...loose];
+  if (typeof module !== 'undefined' && module.exports) module.exports = { exact, subs: [...subs, ...loose], loose };
 })(typeof window !== 'undefined' ? window : globalThis);

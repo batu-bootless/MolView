@@ -10,19 +10,29 @@ anlatır.
 
 ## 1 · Hızlı başlangıç
 
-1. Üstteki **Serbest enerji** sekmesini açın. Ekranda yalnız bu çalışma alanı kalır; öteki paneller
-   **Paneller ▾** düğmesinden açılır.
+1. Üstteki **Serbest enerji** sekmesini açın. Ekranda yalnız 3B sahne ve yüzey sayfası kalır; öteki
+   paneller sayfa başlığındaki **Öbür paneller** düğmesinden açılır.
 2. **Örnek aç**'a basın: uygulamayla gelen küçük peptit, boşlukta ve örtük suda, hesaplanmış olarak gelir.
-3. Haritada bir noktaya tıklayın. O noktanın değeri yazar, en yakın karelerin yapısı sağda açılır.
-   **Sahneye al** yapıyı ana 3B görünüme taşır.
-4. Kendi verinizle: **Dosya ekle…** → yapı ve yörünge → değişkenleri seçin → **Hesapla**.
+3. Haritada bir noktaya tıklayın. O noktanın değeri sayfanın altına yazılır, en yakın karelerin yapısı
+   soldaki 3B sahnede açılır. **Sahneye al** yapıyı uygulamanın ana 3B görünümüne taşır.
+4. Kendi verinizle: **Dosya ekle…** ile yapıyı ve yörüngeyi birlikte seçin. Değişkenler bölümü
+   kendiliğinden açılır; **Yüzeyi hesapla**'ya basınca kapanır ve yüzey öne çıkar.
+
+Ekran, etkileşim diyagramı sayfasıyla aynı düzendedir. Ayarlar ve sonuçlar istenince açılır.
 
 | Bölge | Ne var |
 |---|---|
-| Sol | Veri kümeleri, kolektif değişkenler, yöntem, sıcaklık, birim, ızgara, kare aralığı, belirsizlik |
-| Orta | 2B harita, 3B yüzey, 1B profil, olasılık, yapılar, durumlar, karşılaştırma, fark ve ±, çiftler |
-| Sağ | 3B yapı; havzalar, engeller, güvenilirlik, yorum, kalıntı profili |
-| Alt | Kare numarası ve zaman, oynat / durdur / ileri / geri, değişkenlerin zaman çizgisi |
+| 3B sahne (solda) | Seçilen karelerin yapısı; renklendirme, topluluk, sahneye al, PDB kaydı |
+| Sayfa başlığı | Yardım, dışa aktar, ayarlar, durum satırı; öbür paneller, sabitle, kenara çek, bütün alanı kapla, kapat |
+| Sekmeler | 2B harita, 3B yüzey, 1B profil, olasılık, yapılar, durumlar, karşılaştırma, fark ve ±, çiftler |
+| Sol çubuk | Veri, kolektif değişkenler, yöntem, koşullar ve ızgara, kareler, gelişmiş; en altta **hesapla** |
+| Sağ çubuk | Havzalar (sayısıyla), engeller, güvenilirlik (uyarı sayısıyla), yorum, kalıntı profili |
+| Alt çubuk | O gösterimin araçları: sığdır, dışa aktar, renk ölçeği, çizgiler, havza sınırı, yol, kareler … |
+| Oynatma çubuğu | Kare numarası ve zaman, oynat, ileri, geri; sağdaki düğme değişkenlerin kare boyunca dizisini açar |
+
+Çubuktaki düğmeye ikinci kez basmak çekmeceyi kapatır. Sayfanın, çekmecelerin ve kare dizisinin kenarı
+sürüklenir; sonuna kadar sürüklenen bölme gizlenir, çift tık ilk boyutuna döndürür. İki çekmece birden
+sığmıyorsa son açılan kalır. **Sabitle** kapalıyken 3B sahneye tıklamak sayfayı kenara çeker.
 
 ## 2 · Dosya biçimleri
 
@@ -69,7 +79,7 @@ ikilileriyle karşılaştırılabilir.
 | Kullanıcı formülü | Yalnız sayılar, `cv1 cv2 …` ve listedeki matematik fonksiyonları; kod çalışmaz |
 
 **RMSF bir değişken değildir:** kare başına değil kalıntı başına bir sayı verir, bu yüzden yüzey ekseni
-olamaz. Sağdaki **Profil** sekmesinde temas sıklığı haritasıyla birlikte gösterilir.
+olamaz. Sağ çubuktaki **Profil** bölümünde temas sıklığı haritasıyla birlikte gösterilir.
 
 **Seçim dili.** `ad CA` · `zincir A ve kalıntı 3-20` · `no 5+7` · `ligand` · `protein ve ağır` ·
 `omurga` · `5 Å ligand`. Sayıdaki `no` atomun dosyadaki sırasıdır, `ad` atom adıdır. İngilizce
@@ -118,7 +128,7 @@ kare alınabilir; ikisi de rapora geçer.
 ### Şemsiye örnekleme
 
 Her pencerenin merkezi, yay sabiti ve sıcaklığı bilinmelidir; biri eksikse hesap yapılmaz. Pencere
-dağılımları, örtüşme ve bağımsız örnek sayıları **Güvenilirlik** sekmesindedir. Birbirine bağlanmayan
+dağılımları, örtüşme ve bağımsız örnek sayıları sağ çubuktaki **Güvenilirlik** bölümündedir. Birbirine bağlanmayan
 pencereler için hata iletisi çıkar, çünkü aralarındaki fark belirlenemez.
 
 ### Kendi örneklemenizi üretmek
@@ -185,7 +195,7 @@ gönderilmez. Asistanın yanıtı hesap sonucu değildir, denetlenmelidir.
 
 | Çıktı | İçerik |
 |---|---|
-| PNG (3×), SVG, PDF | Açık olan şekil; SVG ve PDF vektördür |
+| PNG, SVG, PDF | Açık olan şekil; PNG en az 2400 piksel genişliktedir, SVG ve PDF vektördür |
 | CSV | Yüzey, havzalar, engeller, kare dizisi, geçişler |
 | JSON | Ayarlar, köken kaydı ve sonuçlar |
 | HDF5 | Bütün ızgaralar |

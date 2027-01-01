@@ -5,8 +5,8 @@
 **Serbest enerji çalışma alanı.** Yörüngenizi ve yapınızı seçin, bir ya da iki değişken belirleyin;
 uygulama serbest enerji yüzeyini, havzaları, aralarındaki engelleri ve payları hesaplar. 2B kontur
 haritası, tabanında izdüşümü olan 3B yüzey, 1B profil, olasılık, havzalara çizgiyle bağlı yapılar,
-geçiş süreleriyle durum çizimi ve koşul karşılaştırması aynı ekranda. Açıkken öteki paneller gizlenir,
-istenince açılır.
+geçiş süreleriyle durum çizimi ve koşul karşılaştırması aynı ekranda. Düzen, etkileşim diyagramı
+sayfasıyla aynıdır: solda 3B sahne, sağda yüzey; ayarlar, sonuçlar ve öteki paneller istenince açılır.
 
 **Yüzeydeki noktadan yapıya.** Haritada ya da 3B yüzeyde bir noktaya tıklayınca o noktadaki kareler
 3B'de açılır. Kareler oynatılır; değişkenlerin zaman çizgisi aynı anda ilerler.
@@ -21,7 +21,7 @@ hidrojen bağı, yol değişkeni, PCA, TICA, dosyadaki sütun ve kullanıcı for
 HILLS, xvg, CSV ve ortalama kuvvet ızgaraları.
 
 **Güvenilirlik.** Bağımsız örnek sayısı, iki yarının farkı, yinelemeler, aralık sayısına duyarlılık,
-pencere örtüşmesi ve blok önyüklemesiyle %95 aralık. Yorum sekmesindeki her cümle dayandığı sayıyı
+pencere örtüşmesi ve blok önyüklemesiyle %95 aralık. Yorum bölümündeki her cümle dayandığı sayıyı
 gösterir.
 
 **Dinamikte geliştirilmiş örnekleme.** Hesap ekranındaki moleküler dinamik işine metadinamik, şemsiye

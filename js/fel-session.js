@@ -381,7 +381,7 @@
     }
     async hash({ id }) {
       const d = this.get(id);
-      for (const f of d.files) { if (f.sha256) continue; const h = sha256(); if (f.text != null) h.update(new TextEncoder().encode(f.text)); else { const W = 4 << 20; for (let p = 0; p < f.size; p += W) { h.update(await f.src.bytes(p, Math.min(W, f.size - p))); await this.tick(p / f.size, `${f.name} özeti`); } } f.sha256 = h.hex(); }
+      for (const f of d.files) { if (f.sha256) continue; const h = sha256(); if (f.text != null) h.update(new TextEncoder().encode(f.text)); else { const W = 4 << 20; for (let p = 0; p < f.size; p += W) { h.update(await f.src.bytes(p, Math.min(W, f.size - p))); await this.tick(p / f.size, `Dosya özeti: ${f.name}`); } } f.sha256 = h.hex(); }
       return d.files.map((f) => ({ role: f.role, name: f.name, size: f.size, sha256: f.sha256 }));
     }
     remove({ id }) { this.drop(id); return this.D.delete(id); }

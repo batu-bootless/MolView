@@ -48,6 +48,17 @@ test('kalıplar: sayı biçimi ve iç içe parçalar', () => {
   assert.equal(I.t('I havzası · temsilci kare 1,974 · yapı çeşitliliği 0.38 Å'), 'Basin I · representative frame 1,974 · structural spread 0.38 Å');
 });
 
+test('şerit, kayıt ve hesap ekranındaki serbest enerji metinleri de çevrilir', () => {
+  const left = []; let n = 0; for (const f of fs.readdirSync(JS).filter((q) => q.endsWith('.js') && !/^(fel-|i18n)/.test(q))) for (const s of strings(fs.readFileSync(path.join(JS, f), 'utf8'))) { const q = typeof s === 'string' ? s : s.s || s.text || ''; if (!/erbest enerji (?:yüzey|ekran|kayd|çalışma)|Benzetim çözümleme/.test(q)) continue; n++; if (TR.test(I.t(q))) left.push(`${f}: ${q}`); }
+  assert.ok(n >= 5, `yalnız ${n} metin bulundu`); assert.deepEqual(left, []);
+});
+
+test('serbest enerji kalıpları uygulamanın öteki metinlerini ele geçirmez', () => {
+  assert.equal(I.t('3 atom · H2O · yük 0'), '3 atoms · H2O · charge 0');
+  assert.equal(I.t('1 atom · Na · yük 1 · çokluk 2'), '1 atom · Na · charge 1 · multiplicity 2');
+  for (const s of ['En yüksek beş tepe', 'Güvenlik özeti', 'eksik kare']) assert.doesNotMatch(I.t(s), /hills|Checksum|frames|summary of/, s);
+});
+
 test('yorum, istem ve rapor İngilizce arayüzde bütünüyle İngilizcedir', async () => {
   const { Session } = { Session: require('../../js/fel-session.js') }; const P = require('../../js/fel-interpret.js'); const E = require('../../js/fel-export.js'); const S = new (Session.Session || Session)(); const dir = path.join(__dirname, '../fixtures/fel/sapma');
   await S.open({ id: 'c', name: 'Chain' }).catch(() => null); const T = (n) => fs.readFileSync(path.join(dir, n), 'utf8'); await S.attach({ id: 'c', kind: 'table', file: 'COLVAR', text: T('colvar.dat') }); await S.attach({ id: 'c', kind: 'hills', file: 'HILLS', text: T('hills.dat') });
