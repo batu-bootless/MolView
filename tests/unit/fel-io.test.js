@@ -241,3 +241,10 @@ test('şemsiye pencere listesi ve ABF ızgaraları', () => {
   assert.deepEqual(g.count, [10, 20, 0]);
   assert.throws(() => IO.grid('# 1\n# 0 0.5 3 0\n0.25 1\n'), /3 satır/);
 });
+
+test('benzetim sırasında parçalanan molekül, atom sırası hatasından ayrı bildirilir', async () => {
+  const top = await IO.topology('3\nsu\nO 0 0 0\nH 0.96 0 0\nH -0.24 0.93 0\n', 'su.xyz');
+  const ok = Float32Array.of(0, 0, 0, 0.96, 0, 0, -0.24, 0.93, 0); const bad = Float32Array.of(0, 0, 0, 4150, 0, 0, -0.24, 0.93, 0); const wrong = Float32Array.of(0.96, 0, 0, 30, 0, 0, -20, 0.93, 0);
+  const a = await IO.validate(top, IO.memory([ok, ok, bad, bad, bad])); assert.equal(a.ok, false); assert.ok(a.issues.some((i) => i.code === 'BROKEN' && /3\. karede/.test(i.msg)));
+  const b = await IO.validate(top, IO.memory([wrong, wrong])); assert.ok(b.issues.some((i) => i.code === 'ORDER' && i.level === 'error'));
+});

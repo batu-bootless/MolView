@@ -495,14 +495,16 @@
   }
 
   /** Tersinir TICA: C₀ ve C_τ zaman yönü bakımından simetrik kurulur; gecikme kare cinsinden. */
-  function tica(X, F, n, lag, k = 3) {
-    const L = Math.round(lag); const m = F - L;
-    if (!(L >= 1) || m < Math.max(20, 5)) fail(`Gecikme (${lag} kare) yörüngeye göre çok uzun; ${F} kare var.`);
+  function tica(X, F, n, lag, k = 3, parts = null) {
+    const L = Math.round(lag); const P0 = parts && parts.length ? parts : [0]; const at = [];
+    P0.forEach((a, i) => { const e = i + 1 < P0.length ? P0[i + 1] : F; for (let t = a; t + L < e; t++) at.push(t); });
+    const m = at.length;
+    if (!(L >= 1) || m < 20) fail(`Gecikme (${lag} kare) yörüngeye göre çok uzun; ${F} kare var.`);
     const mean = new Float64Array(n);
-    for (let t = 0; t < m; t++) for (let i = 0; i < n; i++) mean[i] += X[t * n + i] + X[(t + L) * n + i];
+    for (const t of at) for (let i = 0; i < n; i++) mean[i] += X[t * n + i] + X[(t + L) * n + i];
     for (let i = 0; i < n; i++) mean[i] /= 2 * m;
     const C0 = new Float64Array(n * n); const Ct = new Float64Array(n * n); const a = new Float64Array(n); const b = new Float64Array(n);
-    for (let t = 0; t < m; t++) {
+    for (const t of at) {
       for (let i = 0; i < n; i++) { a[i] = X[t * n + i] - mean[i]; b[i] = X[(t + L) * n + i] - mean[i]; }
       for (let i = 0; i < n; i++) { const p = a[i]; const q = b[i]; for (let j = i; j < n; j++) { C0[i * n + j] += p * a[j] + q * b[j]; Ct[i * n + j] += p * b[j] + q * a[j]; } }
     }

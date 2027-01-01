@@ -189,6 +189,18 @@
     });
   }
 
+  /** Sayım ve kalma süresinden hız (1/zaman), ortalama geçiş süresi ve Poisson %95 aralığı. */
+  function ratesFrom(N, stay, dt) {
+    const list = []; const K = N.length;
+    for (let i = 0; i < K; i++) for (let j = 0; j < K; j++) {
+      if (i === j || !N[i][j]) continue; const n = N[i][j]; const time = dt ? stay[i] * dt : null;
+      // χ² dağılımının Wilson–Hilferty yaklaşımı
+      const chi = (p, v) => v * (1 - 2 / (9 * v) + p * Math.sqrt(2 / (9 * v))) ** 3; const lo = chi(-1.96, 2 * n) / 2; const hi = chi(1.96, 2 * n + 2) / 2;
+      list.push({ from: i, to: j, count: n, time, rate: time ? n / time : null, tau: time ? time / n : null, tauLo: time ? time / hi : null, tauHi: time ? time / lo : null });
+    }
+    return list;
+  }
+
   /* ---------- havzalar arası geçişler (yansız yörünge) ---------- */
   /**
    * Çekirdek yöntemi: bir havzaya giriş, minimuma coreCut enerjisinden yakın bir aralığa gelince sayılır; çıkış, başka bir
@@ -199,13 +211,7 @@
     const core = new Int32Array(r.F.length).fill(-1); for (let k = 0; k < core.length; k++) { const b = B.label[k]; if (b >= 0 && r.F[k] - B.list[b].F <= cc) core[k] = b; }
     const N = Array.from({ length: K }, () => new Int32Array(K)); const stay = new Float64Array(K); const seq = new Int32Array(bins.length); let s = -1; const events = [];
     for (let t = 0; t < bins.length; t++) { const c = bins[t] >= 0 ? core[bins[t]] : -1; if (c >= 0 && c !== s) { if (s >= 0) { N[s][c]++; events.push([t, s, c]); } s = c; } seq[t] = s; if (s >= 0) stay[s]++; }
-    const list = [];
-    for (let i = 0; i < K; i++) for (let j = 0; j < K; j++) {
-      if (i === j || !N[i][j]) continue; const n = N[i][j]; const time = dt ? stay[i] * dt : null;
-      // Poisson %95: χ² dağılımının Wilson–Hilferty yaklaşımı
-      const chi = (p, v) => v * (1 - 2 / (9 * v) + p * Math.sqrt(2 / (9 * v))) ** 3; const lo = chi(-1.96, 2 * n) / 2; const hi = chi(1.96, 2 * n + 2) / 2;
-      list.push({ from: i, to: j, count: n, time, rate: time ? n / time : null, tau: time ? time / n : null, tauLo: time ? time / hi : null, tauHi: time ? time / lo : null });
-    }
+    const list = ratesFrom(N, stay, dt);
     return { counts: N.map((x) => Array.from(x)), stay: Array.from(stay), stayTime: dt ? Array.from(stay, (v) => v * dt) : null, list, events, state: seq, coreCut: cc, total: events.length };
   }
 
@@ -240,6 +246,9 @@
     return { ...r, P, F: F.map((v) => v - m), smoothed: sigma };
   }
 
-  M3D.FelAnalysis = { neighbors, basins, path, pairs, assign, tauOf, blockSize, rmsDiff, drift, halves, bootstrap, drain, binScan, transitions, nearest, medoid, kde, smooth, nameOf, dGs, masses };
+  /** Karşılaştırma eğrileri için sürekli yoğunluk: örneklenmemiş aralığa da taşar, yalnız yoğunluk çiziminde kullanılır. */
+  function density(r, sigma = 1.5) { const f = { ...r, F: new Float64Array(r.P.length), P: r.P, T: r.T }; return smooth(f, sigma).P; }
+
+  M3D.FelAnalysis = { density, neighbors, basins, path, pairs, assign, tauOf, blockSize, rmsDiff, drift, halves, bootstrap, drain, binScan, ratesFrom, transitions, nearest, medoid, kde, smooth, nameOf, dGs, masses };
   if (typeof module !== 'undefined' && module.exports) module.exports = M3D.FelAnalysis;
 })(typeof window !== 'undefined' ? window : globalThis);

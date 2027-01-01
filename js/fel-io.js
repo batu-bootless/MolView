@@ -806,7 +806,7 @@
     const idx = [...new Set(Array.from({ length: Math.min(samples, F) }, (_x, k) => Math.round((k * (F - 1)) / Math.max(1, Math.min(samples, F) - 1))))];
     const heavy = top.bonds.filter(([i, j]) => top.atoms[i].elem !== 'X' && top.atoms[j].elem !== 'X');
     const pick = heavy.length > 20000 ? heavy.filter((_b, k) => k % Math.ceil(heavy.length / 20000) === 0) : heavy;
-    let worst = 0; let wrap = 0; let boxes = 0; let nan = 0; let zero = 0; let short = 0;
+    let worst = 0; let first = 0; let broke = -1; let wrap = 0; let boxes = 0; let nan = 0; let zero = 0; let short = 0;
     const vols = []; const times = [];
     for (const i of idx) {
       const f = await traj.frame(i);
@@ -823,11 +823,12 @@
         if (r < 0.35 * lim) tiny++;
         if (r > lim * 1.8 + 0.3) { if (f.box && Math.hypot(...minImage(d, f.box)) <= lim * 1.8 + 0.3) jump++; else bad++; }
       }
-      if (pick.length) { worst = Math.max(worst, bad / pick.length); wrap = Math.max(wrap, jump); short = Math.max(short, tiny / pick.length); }
+      if (pick.length) { if (i === idx[0]) first = bad / pick.length; else if (broke < 0 && bad / pick.length > 0.03) broke = i; worst = Math.max(worst, bad / pick.length); wrap = Math.max(wrap, jump); short = Math.max(short, tiny / pick.length); }
     }
     if (nan) add('error', 'NAN', 'Yörüngede sayı olmayan konumlar var; dosya bozuk ya da benzetim ıraksamış.');
     if (zero) add('warn', 'ZERO', 'Bazı karelerde birden çok atom (0, 0, 0) noktasında; eksik atom olabilir.');
-    if (pick.length && worst > 0.05) add('error', 'ORDER', `Topolojideki bağların %${Math.round(worst * 100)}'i yörüngede kopuk görünüyor. Atom sırası uyuşmuyor; eşleme tahmin edilmez, aynı sıradaki topolojiyi seçin.`);
+    if (pick.length && first < 0.01 && broke > 0) add('error', 'BROKEN', `İlk karede bağlar sağlam, ${broke + 1}. karede molekül parçalanmış. Benzetim ıraksamış olabilir (ör. zaman adımı büyük); bozulmadan önceki kareleri ayrı dosyaya alın ya da benzetimi yineleyin.`);
+    else if (pick.length && worst > 0.05) add('error', 'ORDER', `Topolojideki bağların %${Math.round(worst * 100)}'i yörüngede kopuk görünüyor. Atom sırası uyuşmuyor olmalı; eşleme tahmin edilmez, aynı sıradaki topolojiyi seçin.`);
     else if (pick.length && short > 0.5) add('error', 'UNIT', 'Yörüngedeki bağlar beklenenden çok kısa; uzunluk birimi uyuşmuyor olabilir.');
     else if (pick.length) add('info', 'ORDER', `Atom sırası denetlendi: ${pick.length} bağ, ${idx.length} karede.`);
     else add('warn', 'ORDER', 'Topolojide bağ bilgisi ve konum yok; atom sırası denetlenemedi. Sıranın yörüngeyle aynı olduğundan emin olun.');
@@ -954,6 +955,24 @@
     return { axes: g.axes, grad: g.values, count: c ? c.values.map((v) => v[0]) : null };
   }
 
-  M3D.FelIO = { FelError, source, topology, trajectory, memory, validate, table, hills, windows, abf, grid, minImage, cellFrom, volume, guessBonds, guessElement, massOf, attach, WATER, AMINO, ext };
+  /**
+   * Dosya adı ve ilk baytlardan tür: { kind:'top'|'traj'|'both'|'hills'|'table'|'windows'|'grad'|'count'|null, format }.
+   * 'both': hem yapı hem yörünge olabilir (çok modelli PDB, GRO, XYZ).
+   */
+  function classify(name, head) {
+    const e = ext(name); const t = typeof head === 'string' ? head : new TextDecoder('latin1').decode(head || new Uint8Array(0)); const L = t.split(/\r?\n/);
+    if (['xtc', 'trr', 'dcd', 'nc', 'ncdf', 'netcdf', 'mdcrd'].includes(e)) return { kind: 'traj', format: e };
+    if (['cif', 'mmcif', 'psf', 'prmtop', 'parm7', 'top'].includes(e)) return { kind: 'top', format: e };
+    if (e === 'pdb' || e === 'ent') return { kind: (t.match(/^MODEL\s/gm) || []).length > 1 ? 'both' : 'top', format: 'pdb' };
+    if (e === 'xyz' || e === 'gro' || e === 'trj') { const n = Number((L[e === 'gro' ? 1 : 0] || '').trim()); return { kind: n > 0 && L.length > n + (e === 'gro' ? 4 : 3) && (L[n + (e === 'gro' ? 3 : 2)] || '').trim() ? 'both' : 'top', format: e === 'trj' ? 'xyz' : e }; }
+    const F = L.find((l) => /^#!\s*FIELDS/.test(l)); if (F) return { kind: /\bheight\b/.test(F) && /\bsigma_/.test(F) ? 'hills' : 'table', format: 'fields' };
+    const rows = L.filter((l) => l.trim() && !/^[#@;&]/.test(l)).slice(0, 20).map((l) => l.trim().split(/[\s,;]+/)); if (!rows.length) return { kind: null };
+    // Izgara başlığı: "# 2" ardından "# alt genişlik n periyodik"
+    const g = L.filter((l) => /^#/.test(l)).map((l) => l.replace(/^#\s*/, '').trim().split(/\s+/).map(Number)); if (g.length > 1 && g[0].length === 1 && g[0][0] >= 1 && g[0][0] <= 3 && g[1].length === 4 && g[1].every(Number.isFinite)) return { kind: /count/i.test(name) ? 'count' : 'grad', format: 'grid' };
+    if (rows.every((r) => r.length >= 3 && !Number.isFinite(Number(r[0])) && r.slice(1).every((v) => Number.isFinite(Number(v))))) return { kind: 'windows', format: 'list' };
+    return rows.slice(1).every((r) => r.every((v) => Number.isFinite(Number(v)) || v === '')) && rows.length > 1 ? { kind: 'table', format: e || 'text' } : { kind: null };
+  }
+
+  M3D.FelIO = { classify, FelError, source, topology, trajectory, memory, validate, table, hills, windows, abf, grid, minImage, cellFrom, volume, guessBonds, guessElement, massOf, attach, WATER, AMINO, ext };
   if (typeof module !== 'undefined' && module.exports) module.exports = M3D.FelIO;
 })(typeof window !== 'undefined' ? window : globalThis);
