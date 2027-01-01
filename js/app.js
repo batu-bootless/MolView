@@ -6395,6 +6395,7 @@
       onJobs: (j) => M3D.Workbench && M3D.Workbench.jobs(j),
       addToProject: calcAddToProject,
       openReport: async (id) => { if (!(reportWindow && reportWindow.wanted()) && calcWindow) calcWindow.focusMain(); await setView('report'); M3D.Report.open(id); },
+      openFel: toMain(async (o) => { await setView('fel'); await felCtl.openFrames(o); }),
       openWorkspace: toMain((tab) => M3D.Workspace && M3D.Workspace.open && M3D.Workspace.open({ tab: tab || 'calcs' })),
     });
     M3D.calcCtl.setProjectRecords(projectCalcs);

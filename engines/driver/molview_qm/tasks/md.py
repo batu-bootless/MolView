@@ -9,6 +9,9 @@ Temel setli yöntemlerde çoklu zaman adımı (r-RESPA; Tuckerman, Berne, Martyn
 titreşimler GFN2 kuvvetiyle her adımda, istenen yöntemle GFN2 arasındaki yavaş değişen fark ise MTS_FS'de bir uygulanır.
 Yörünge istenen yöntemin enerjisini korur; pahalı hesap sayısı birkaç kat azalır.
 
+Kolektif değişken sapması (metadinamik, şemsiye pencereleri, uyarlanır sapma kuvveti) bias.py'de; seçenek 'bias'. Sapma
+kuvveti en iç adımda uygulanır. Şemsiyede verilen süre pencere başınadır. Etot sapma enerjisini içermez.
+
 Birimler: konum Å, hız Å/fs, kütle amu, kuvvet Eh/Bohr, zaman fs.
 """
 import json
@@ -17,6 +20,7 @@ import numpy as np
 
 from .. import constraints as C
 from .. import engines, progress
+from ..bias import Bias
 from ..errors import QMError
 from ..job import task
 from ..level import BASIS_SET, TIGHT_BINDING, normalize
@@ -74,6 +78,74 @@ def _fast_engine(ctx, level, mol, opts, dt, nsteps):
     return low, inner
 
 
+def simulate(x, v, m, eg, low_eg, *, dt, inner, nsteps, every, T0, thermostat, tau, ndof, rng, bias=None, on_frame=None):
+    """Hız Verlet (gerekirse iki zaman adımlı) + termostat + sapma. eg(x), low_eg(x) → (Eh, Eh/Bohr). Son konumu döndürür."""
+    acc = lambda grad: -np.asarray(grad, dtype=float) / m[:, None] * ACC
+    push = lambda q: acc(bias.force(q)[1])
+    x = np.array(x, dtype=float)
+    v = np.array(v, dtype=float)
+    start = x.copy()
+    e, g = eg(x)
+    a = acc(g)
+    fast = acc(low_eg(x)[1]) if low_eg else a
+    b = push(x) if bias else 0.0
+    big = inner * dt
+    ek_target = 0.5 * ndof * KB_HARTREE * T0
+    tau_steps = tau / big
+    per = nsteps // len(bias.order) if bias and bias.windows is not None else 0
+    pick = max(1, int(round(5.0 / big))) * inner          # şemsiyede değişken 5 fs'de bir yazılır
+    if on_frame:
+        if bias:
+            bias.record(0.0)
+        on_frame(0, x, v, e, bias)
+    for k in range(inner, nsteps + 1, inner):
+        if low_eg:
+            v += 0.5 * big * (a - fast)
+            for _ in range(inner):
+                v += 0.5 * dt * (fast + b)
+                x += dt * v
+                fast = acc(low_eg(x)[1])
+                if bias:
+                    b = push(x)
+                v += 0.5 * dt * (fast + b)
+        else:
+            v += 0.5 * dt * (a + b)
+            x += dt * v
+        e, g = eg(x)
+        a = acc(g)
+        if low_eg:
+            v += 0.5 * big * (a - fast)
+        else:
+            if bias:
+                b = push(x)
+            v += 0.5 * dt * (a + b)
+        if thermostat != 'none' and T0 > 0:
+            ek = _ekin(m, v)
+            if thermostat == 'berendsen':
+                lam = np.sqrt(max(0.0, 1 + (1 / tau_steps) * (ek_target / ek - 1))) if ek > 0 else 1.0
+            else:
+                lam = _csvr_factor(ek, ek_target, ndof, tau_steps, rng)
+            v *= lam
+        if bias:
+            if bias.after(k, x, g):
+                b = push(x)
+            if per and k % pick == 0 and (k - 1) % per >= bias.discard * per:
+                bias.sample(k * dt)
+        if on_frame and (k % every == 0 or k == nsteps):
+            if bias:
+                bias.record(k * dt)
+            on_frame(k, x, v, e, bias)
+        if per and k % per == 0 and k < nsteps:
+            bias.window += 1
+            if bias.window == bias.restart:               # öteki yöne başlangıç yapısından
+                x = start.copy()
+                e, g = eg(x)
+                a = acc(g)
+                fast = acc(low_eg(x)[1]) if low_eg else a
+            b = push(x)
+    return x
+
+
 @task('md')
 def dynamics(ctx, step, mol):
     level = prepare(ctx, step)
@@ -124,18 +196,17 @@ def dynamics(ctx, step, mol):
         v *= np.sqrt(0.5 * ndof * KB_HARTREE * T0 / ek) if ek > 0 else 0.0
     else:
         v = np.zeros((n, 3))
+    bias = Bias(opts['bias'], n, m, T0, dt, x) if opts.get('bias') else None
+    if bias and thermostat == 'none':
+        raise QMError('E_INPUT', 'Sapmalı örnekleme için termostat gerekir (NVT)')
+    if bias and bias.windows is not None:
+        nsteps *= len(bias.order)
+        if nsteps > MAX_STEPS:
+            raise QMError('E_INPUT', f'Bütün pencerelerin toplam adım sayısı en çok {MAX_STEPS} olabilir ({nsteps} istendi)')
     traj = open(ctx.path('md.xyz'), 'w', encoding='utf-8')
     rec = {'t_fs': [], 'T_K': [], 'Epot_Eh': [], 'Ekin_Eh': [], 'Etot_Eh': [], 'rmsd_ang': [], 'L_hbar': []}
     try:
-        e, g = eng.energy_gradient(x, need_grad=True)
-        acc = lambda grad: -np.asarray(grad, dtype=float) / m[:, None] * ACC
-        a = acc(g)
-        fast = acc(low.energy_gradient(x, need_grad=True)[1]) if low else a
-        big = inner * dt
-        ek_target = 0.5 * ndof * KB_HARTREE * T0
-        tau_steps = tau / big
-
-        def record(k):
+        def record(k, x, v, e, bias):
             ek = _ekin(m, v)
             t = k * dt
             temp = 2 * ek / (ndof * KB_HARTREE)
@@ -144,32 +215,11 @@ def dynamics(ctx, step, mol):
             for key, val in (('t_fs', t), ('T_K', temp), ('Epot_Eh', float(e)), ('Ekin_Eh', ek), ('Etot_Eh', float(e) + ek), ('rmsd_ang', r), ('L_hbar', ang)):
                 rec[key].append(val)
             traj.write(mol.with_coords(x.tolist()).xyz(f't={t:.2f} fs E={e:.10f} T={temp:.2f}'))
+            extra = {'cv': np.round(bias.s, 5).tolist(), 'Vb': round(bias.V, 5), 'window': bias.order[bias.window] + 1 if bias.windows is not None else None} if bias else {}
             progress.emit('md', step=k, total=nsteps, t_fs=t, T=temp, Epot=float(e), Ekin=ek, Etot=float(e) + ek,
-                          rmsd=r, L=ang, xyz=np.round(x, 6).tolist())
-        record(0)
-        for k in range(inner, nsteps + 1, inner):
-            if low:
-                v += 0.5 * big * (a - fast)
-                for _ in range(inner):
-                    v += 0.5 * dt * fast
-                    x += dt * v
-                    fast = acc(low.energy_gradient(x, need_grad=True)[1])
-                    v += 0.5 * dt * fast
-            else:
-                v += 0.5 * dt * a
-                x += dt * v
-            e, g = eng.energy_gradient(x, need_grad=True)
-            a = acc(g)
-            v += 0.5 * big * (a - fast) if low else 0.5 * dt * a
-            if thermostat != 'none' and T0 > 0:
-                ek = _ekin(m, v)
-                if thermostat == 'berendsen':
-                    lam = np.sqrt(max(0.0, 1 + (1 / tau_steps) * (ek_target / ek - 1))) if ek > 0 else 1.0
-                else:
-                    lam = _csvr_factor(ek, ek_target, ndof, tau_steps, rng)
-                v *= lam
-            if k % every == 0 or k == nsteps:
-                record(k)
+                          rmsd=r, L=ang, xyz=np.round(x, 6).tolist(), **extra)
+        x = simulate(x, v, m, lambda q: eng.energy_gradient(q, need_grad=True), (lambda q: low.energy_gradient(q, need_grad=True)) if low else None,
+                     dt=dt, inner=inner, nsteps=nsteps, every=every, T0=T0, thermostat=thermostat, tau=tau, ndof=ndof, rng=rng, bias=bias, on_frame=record)
     finally:
         traj.close()
     try:
@@ -183,9 +233,15 @@ def dynamics(ctx, step, mol):
                   mean_T=float(np.mean(rec['T_K'][half:])) if rec['T_K'] else None,
                   std_T=float(np.std(rec['T_K'][half:])) if rec['T_K'] else None,
                   drift_Eh_ps=drift)
+        files = []
+        if bias:
+            files = bias.write(ctx.path)
+            for q in files:
+                progress.emit('file', **q)
+            md['bias'] = dict(bias.summary(), files=[q['name'] for q in files])
         with open(ctx.path('md.json'), 'w', encoding='utf-8') as f:
             json.dump(md, f, separators=(',', ':'))
-        res = {'md': md, 'files': [{'name': 'md.xyz', 'kind': 'trajectory'}, {'name': 'md.json', 'kind': 'data'}]}
+        res = {'md': md, 'files': [{'name': 'md.xyz', 'kind': 'trajectory'}, {'name': 'md.json', 'kind': 'data'}, *files]}
         if thermostat == 'none' and abs(drift) > 1e-3:
             w = {'code': 'W_MD_DRIFT', 'msg': f'Toplam enerji kayması {drift:.2e} Eh/ps; zaman adımını küçültün'}
             res['warnings'] = [w]

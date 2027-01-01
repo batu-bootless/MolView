@@ -1754,6 +1754,11 @@
           const title = `${rec.state.title || rec.state.formula || 'Hesap'} (${rec.state.label || 'hesap'})`;
           await ctx.showStructure(title, R().toXYZ(atoms, title), { charge: rec.job && rec.job.molecule ? rec.job.molecule.charge : 0 });
           toast('Hesaplanan geometri ana sahneye yüklendi.', 'info');
+        } else if (kind === 'fel') {
+          if (!ctx.openFel) return;
+          const P = extra.P;
+          const frames = async () => (M3D.Xyz.parse(await readText(id, P.trajectory, 512 * 1024 * 1024)).frames || []).map((f) => f.atoms);
+          await ctx.openFel(await M3D.CalcBias.payload(P, { title: rec.state.title || rec.state.formula || 'Dinamik', atoms: rec.job && rec.job.molecule ? rec.job.molecule.atoms : null, frames, read: (n) => readText(id, n, 256 * 1024 * 1024) }));
         } else if (kind === 'project') {
           if (ctx.addToProject) ctx.addToProject(projectRecord(rec));
         } else if (kind === 'report') {

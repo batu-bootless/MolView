@@ -33,7 +33,7 @@
     const h = M3D.h; const E = M3D.FelEngine; const CV = M3D.FelCV; const C = M3D.FelCore; const { pane } = env.els; const X = {}; let built = false; let solo = true; let seq = 0;
     const S = {
       sets: [], active: null, pending: null, defs: [], axes: [0, 1], method: 'histogram', T: 300, unit: 'kJ/mol', length: 'Å', bins: [50, 50], lo: [null, null], hi: [null, null], minCount: 1, minDepth: '', smooth: 0, boot: 100, seed: 1, block: '', coreCut: '', repSel: '', biasRange: '',
-      range: { from: 1, to: '', stride: 1, discard: 0 }, weight: { field: '', kind: 'energy', unit: 'kJ/mol' }, biasf: '', convention: 'scaled', rwmode: 'rct', R: null, on: 0, used: null, dirty: false, tab: 'map', side: 'basins', open: { data: true, cv: true, method: true, cond: true, frames: false, adv: false },
+      range: { from: 1, to: '', stride: 1, discard: 0 }, weight: { field: '', kind: 'energy', unit: 'kJ/mol' }, axisNames: ['', ''], axisUnits: ['', ''], periods: ['auto', 'auto'], equil: 0, biasf: '', convention: 'scaled', rwmode: 'rct', R: null, on: 0, used: null, dirty: false, tab: 'map', side: 'basins', open: { data: true, cv: true, method: true, cond: true, frames: false, adv: false },
       look: { palette: 'yayin', isolines: true, isolabels: false, names: true, outlines: false, points: false, path: true, marginals: false, cap: false, mesh: true, light: true, max: '', all: true }, pair: null, pick: null, near: [], t: -1, ens: true, one: {}, matrix: null, diff: [0, 1], busy: null, prof: null, color: 0,
     };
     let fig = null; let strip = null; let mol = null; const structs = new Map(); const cache = new Map(); const refs = new Map(); let imgs = {}; let play = null; let token = 0; let plots = [];
@@ -89,7 +89,7 @@
     }
     const TIME = /^(time|zaman|t|t\/ps|time\s*\(ps\)|step|adım)$/i; const BIAS = /bias|rbias|sapma|rct|ağırlık|weight|^w$/i;
     /** Açısal sütun: değerler −π…π içinde ve aralık geniş. */
-    const columns = (t) => t.fields.filter((q) => !TIME.test(q) && !BIAS.test(q)).map((q) => ({ type: 'column', label: q, sels: {}, params: { field: q, unit: '', period: /^(phi|psi|omega|chi\d?|φ|ψ|ω|dih|tors)/i.test(q) ? 'rad' : '' } }));
+    const columns = (t) => t.fields.filter((q) => !TIME.test(q) && !BIAS.test(q)).map((q) => ({ type: 'column', label: q, sels: {}, params: { field: q, unit: '', period: t.periods && t.periods[t.fields.indexOf(q)] ? t.periods[t.fields.indexOf(q)] : /^(phi|psi|omega|chi\d?|φ|ψ|ω|dih|tors)/i.test(q) ? 'rad' : '' } }));
     async function openFiles(files) {
       if (!files.length) return; const G = { top: [], traj: [], both: [], hills: [], table: [], windows: [], grad: [], count: [] }; const bad = [];
       for (const x of files) { const q = M3D.FelIO.sniff(x.name, new Uint8Array(await x.slice(0, 1 << 20).arrayBuffer())); (q.kind ? G[q.kind] : bad).push(x); }
@@ -117,11 +117,15 @@
     async function dropSet(s) { S.sets = S.sets.filter((q) => q !== s); if (S.active === s.id) S.active = S.sets.length ? S.sets[0].id : null; if (S.R) { S.R = S.R.filter((r) => r.id !== s.id); S.on = 0; if (!S.R.length) clearRun(); } await E.call('remove', { id: s.id }); structs.delete(s.id); paint(); }
     function clearRun() { S.R = null; S.used = null; S.dirty = false; S.pick = null; S.near = []; S.t = -1; S.one = {}; S.matrix = null; S.pair = null; S.prof = null; imgs = {}; cache.clear(); refs.clear(); if (mol) mol.clear(); }
     /** Hesap ekranından ya da sahneden gelen kareler: atoms [[simge, x, y, z]…] */
-    async function openFrames({ name, atoms, frames, times = null, T = null, top = null, colvar = null, hills = null }) {
+    /** Uygulamanın kendi dinamiğinden gelen kareler ve örnekleme verisi (js/calc-bias.js payload). */
+    async function openFrames({ name, atoms, frames, times = null, T = null, top = null, colvar = null, hills = null, windows = null, grid = null, axes = null }) {
+      if (!built) { build(); paint(); } if (axes) { S.axisNames = [0, 1].map((i) => (axes[i] ? axes[i].name : '')); S.axisUnits = [0, 1].map((i) => (axes[i] ? axes[i].unit : '')); } S.periods = ['auto', 'auto']; S.lo = [null, null]; S.hi = [null, null]; S.equil = 0;
       const id = `v${++seq}`; const t = top || { name: `${name}.xyz`, text: `${atoms.length}\n${name}\n${atoms.map((a) => `${a[0]} ${a[1]} ${a[2]} ${a[3]}`).join('\n')}\n` };
       let info = await job(`${name} alınıyor`, (tick) => E.call('open', { id, name, top: t, memory: { name, frames: frames.map((x) => (x instanceof Float32Array ? x : Float32Array.from(x.flatMap((a) => (a.length === 4 ? a.slice(1) : a))))), times } }, tick));
       if (colvar) info = await E.call('attach', { id, kind: 'table', file: 'COLVAR', text: colvar, energy: 'kJ/mol' }) || await E.call('info', { id }); if (hills) info = await E.call('attach', { id, kind: 'hills', file: 'HILLS', text: hills, energy: 'kJ/mol' }) || await E.call('info', { id });
-      S.defs = []; if (T) S.T = T; adopt(id, info, { top: t, trajs: null }); if (hills) S.method = 'metad'; paint(); return id;
+      if (windows) info = await E.call('attach', { id, kind: 'windows', list: windows.list, file: 'pencereler.dat', files: windows.files, energy: 'kJ/mol' }) || await E.call('info', { id });
+      if (grid) info = await E.call('attach', { id, kind: 'grid', file: 'abf.grad', grad: grid.grad, count: grid.count, countFile: 'abf.count', energy: 'kJ/mol' }) || await E.call('info', { id });
+      S.defs = []; if (T) S.T = T; adopt(id, info, { top: t, trajs: null }); if (axes && colvar) { const cols = info.table ? columns(info.table) : []; if (cols.length) { S.defs = cols.slice(0, 2).map((d, i) => ({ ...d, label: axes[i] ? axes[i].name : d.label, params: { ...d.params, unit: axes[i] ? axes[i].unit : '' } })); S.axes = S.defs.length > 1 ? [0, 1] : [0, null]; } } if (hills) S.method = 'metad'; if (windows) S.method = 'mbar'; if (grid) S.method = 'abf'; paint(); if (hills || windows || grid) await run(); return id;
     }
     async function useCurrent() {
       const c = env.getCurrent && env.getCurrent(); if (!c || !c.entry || !c.entry.data) { env.toast('Sahnede yapı yok; önce bir PDB ya da mmCIF açın.', 'error'); return; } const fm = String(c.entry.format || 'pdb').toLowerCase();
@@ -158,7 +162,7 @@
       X.side.scrollTop = keep; if (fid) { const e = document.getElementById(fid); if (e) e.focus({ preventScroll: true }); } status();
     }
     function dataBody(s) {
-      const B = [h('div', { class: 'fel-row' }, btn('Dosya ekle…', () => env.els.file.click(), { id: 'fel-add', cls: 'btn sm', title: 'Yapı: PDB, mmCIF, GRO, PSF, PRMTOP · Yörünge: XTC, TRR, DCD, NetCDF, çok modelli PDB/GRO/XYZ · Değişkenler: COLVAR, xvg, CSV · HILLS · ızgara' }), btn('Şemsiye pencereleri…', () => umbrella({}).catch(err), { id: 'fel-umb-open' }), btn('Sahnedeki yapı', () => useCurrent().catch(err), { title: 'Sahnede açık yapıyı topoloji olarak kullanır' }))];
+      const B = [h('div', { class: 'fel-row' }, btn('Dosya ekle…', () => env.els.file.click(), { id: 'fel-add', cls: 'btn ghost sm', title: 'Yapı: PDB, mmCIF, GRO, PSF, PRMTOP · Yörünge: XTC, TRR, DCD, NetCDF, çok modelli PDB/GRO/XYZ · Değişkenler: COLVAR, xvg, CSV · HILLS · ızgara' }), btn('Şemsiye pencereleri…', () => umbrella({}).catch(err), { id: 'fel-umb-open' }), btn('Sahnedeki yapı', () => useCurrent().catch(err), { title: 'Sahnede açık yapıyı topoloji olarak kullanır' }))];
       const old = env.saved ? env.saved() : []; if (old.length) B.push(field('Projedeki kayıt', select('', [['', 'Ayarlarını yükle…'], ...old.map((q, i) => [String(i), `${q.name} · ${String(q.at).slice(0, 10)}`])], (v) => { if (v === '') return; restore(old[Number(v)]); env.toast('Kayıttaki ayarlar yüklendi; aynı dosyaları seçip hesaplayın.'); }, { raw: true, id: 'fel-saved' }), null, 'wide'));
       if (S.pending) B.push(note('info', `Yapı hazır: ${S.pending.name}. Yörüngeyi ekleyin.`)); if (S.waiting) B.push(note('warn', `Yapı dosyası bekleniyor: ${S.waiting.map((x) => x.name).join(', ')}`)); if (!S.sets.length) B.push(h('p', { class: 'fel-empty', text: 'Dosyaları buraya bırakabilirsiniz. Her koşul ya da molekül ayrı bir satır olur; aynı koşulun yinelemeleri birlikte seçilir.' }));
       for (const q of S.sets) {
@@ -198,6 +202,11 @@
       if (S.method === 'weighted' && I && I.table) P.push(field('Sütun', select(S.weight.field, [['', 'Seçin…'], ...I.table.fields.map((z) => [z, z])], (v) => { S.weight.field = v; touch(); }, { raw: true, id: 'fel-weight' })), field('İçerik', select(S.weight.kind, [['energy', 'Sapma enerjisi V'], ['weight', 'Ağırlık w'], ['log', 'ln w']], (v) => { S.weight.kind = v; touch(); })), ...(S.weight.kind === 'energy' ? [field('Birim', select(S.weight.unit, [['kJ/mol', 'kJ/mol'], ['kcal/mol', 'kcal/mol'], ['kT', 'kT']], (v) => { S.weight.unit = v; touch(); }))] : []));
       if (S.method === 'metad' || S.method === 'metadrw') P.push(field('Sapma çarpanı γ', number(S.biasf, (v) => { S.biasf = v; touch(); }, { min: 1, ph: I && I.hills && I.hills.biasf > 1 ? f(I.hills.biasf, 1) : 'dosyadan' }), 'Boşsa tepe dosyasındaki değer kullanılır'), field('Yükseklikler', select(S.convention, [['scaled', 'F ölçekli (γ/(γ−1) uygulanmış)'], ['raw', 'Ham sapma yüksekliği']], (v) => { S.convention = v; touch(); }), 'HILLS dosyasındaki yüksekliklerin anlamı; iyi ayarlı koşularda dosya genellikle F ölçeklidir'));
       if (S.method === 'metadrw') P.push(field('Ağırlık', select(S.rwmode, [['rct', 'V(s, t) − c(t)'], ['final', 'Son sapma V(s, t_son)']], (v) => { S.rwmode = v; touch(); })));
+      if (!frameMethod()) {
+        const D = I ? (I.windows ? I.windows.D : I.grid ? I.grid.axes.length : I.hills ? I.hills.names.length : 1) : 1; const w = S.method === 'wham' || S.method === 'mbar'; const ph = (i) => (I && I.windows && w ? I.windows.cvs[i].label : I && I.hills && S.method === 'metad' ? I.hills.names[i] : `Değişken ${i + 1}`); const txt = (key, i, label, p) => { const t = h('input', { type: 'text', 'data-noi18n': true, placeholder: p, 'aria-label': label, id: `fel-${key}${i}`, onchange: () => { S[key][i] = t.value.trim(); touch(); } }); t.value = S[key][i]; return field(label, t); };
+        if (w) P.push(field('Dengelenme payı', number(S.equil, (v) => { S.equil = Math.max(0, Math.min(0.9, v || 0)); touch(); }, { min: 0, max: 0.9, step: 0.05, id: 'fel-equil' }), 'Her pencerenin başından atılan oran (0–0,9)'));
+        for (let i = 0; i < D; i++) { P.push(txt('axisNames', i, `${i + 1}. eksen adı`, ph(i)), txt('axisUnits', i, `${i + 1}. eksen birimi`, 'ör. Å, °')); if (w) P.push(field(`${i + 1}. eksen dönemi`, select(S.periods[i], [['auto', 'Dosyadan'], ['', 'Yok'], ['rad', '−π … π'], ['deg', '−180 … 180']], (v) => { S.periods[i] = v; touch(); }, { id: `fel-period${i}` }), 'Açı değişkenlerinde iki uç aynı noktadır')); }
+      }
       if (P.length) B.push(h('div', { class: 'fel-grid' }, ...P)); B.push(h('div', { class: 'fel-row' }, btn('Yöntem uygunluğu…', matrixDialog, { id: 'fel-methods' }))); return B;
     }
     function condBody() {
@@ -220,6 +229,7 @@
     /* ---------- çalıştırma ---------- */
     function config() {
       const v = (q) => (q === '' || q == null ? null : Number(q)); const cfg = { method: S.method, T: Number(S.T), bins: S.bins.slice(), lo: S.lo.slice(), hi: S.hi.slice(), minCount: S.minCount, minDepth: v(S.minDepth), smooth: Number(S.smooth) || 0, boot: frameMethod() ? Number(S.boot) || 0 : Math.min(50, Number(S.boot) || 0), seed: Number(S.seed) || 1, blockFrames: v(S.block), coreCut: v(S.coreCut), repSel: S.repSel || null };
+      if (!frameMethod()) { cfg.axisLabels = S.axisNames.slice(); cfg.axisUnits = S.axisUnits.slice(); cfg.periods = S.periods.slice(); cfg.discard = Number(S.equil) || 0; }
       if (S.method === 'weighted') cfg.weight = { ...S.weight }; if (S.method === 'metad' || S.method === 'metadrw') { cfg.biasf = v(S.biasf); cfg.convention = S.convention; cfg.rwmode = S.rwmode; const b = S.biasRange.split(',').map((q) => q.split(':').map(Number)).filter((q) => q.length === 2 && q.every(Number.isFinite)); if (b.length) cfg.biasRange = b; } return cfg;
     }
     const range = () => ({ from: Math.max(1, Number(S.range.from) || 1), to: S.range.to === '' ? null : Number(S.range.to), stride: Math.max(1, Number(S.range.stride) || 1), discard: Math.max(0, Number(S.range.discard) || 0) });
@@ -301,7 +311,7 @@
     }
     async function showBasin(b) { const r = R(); const q = r.reps && r.reps[b]; if (!q || q.frame == null) return; S.t = q.near.length ? (q.near.find((z) => z.frame === q.frame) || q.near[0]).t : -1; S.moved = null; await show([q.frame, ...q.near.map((z) => z.frame).filter((z) => z !== q.frame)], { basin: b, text: '' }); const B = r.basins[b]; X.molinfo.textContent = `${B.name} havzası · temsilci kare ${big(q.frame + 1)}${q.diversity != null ? ` · yapı çeşitliliği ${f(q.diversity, 2)} Å` : ''}${S.moved && modeOf() === 'region' && S.moved.names.length ? ` · ${r.basins[S.moved.ref].name} havzasına göre değişen: ${S.moved.names.slice(0, 6).join(', ')}${S.moved.names.length > 6 ? ' …' : ''}` : ''}`; marks(); }
     function molbar() {
-      if (!built) return; X.molbar.textContent = ''; const r = R(); const has = r && r.series && S.sets.some((q) => q.id === r.id && q.info.top); if (!has) { X.molinfo.textContent = r ? 'Bu veri kümesinde yörünge yok; yapı gösterilemez.' : 'Yüzeyden bir nokta seçince yapı burada açılır.'; return; }
+      if (!built) return; X.molbar.textContent = ''; const r = R(); const has = r && r.series && S.sets.some((q) => q.id === r.id && q.info.top); if (!has) { X.molinfo.textContent = r ? S.sets.some((q) => q.id === r.id && q.info.parts.length) ? 'Yapılar için bu koşunun değişken dosyası da (COLVAR) gerekir.' : 'Bu veri kümesinde yörünge yok; yapı gösterilemez.' : 'Yüzeyden bir nokta seçince yapı burada açılır.'; return; }
       X.molbar.append(select(modeOf(), [['region', 'Değişen bölge'], ['ss', 'Zincir boyunca'], ['chain', 'Zincirlere göre'], ['elem', 'Elementlere göre']], (v) => { S.look.mode = v; redo(); }, { aria: 'Renklendirme', id: 'fel-mode' }), check('Topluluk', S.ens, (v) => { S.ens = v; redo(); }, 'Yakın kareleri saydam olarak üst üste gösterir'), btn('Sahneye al', () => toScene().catch(err), { disabled: !S.shown, id: 'fel-toscene', title: 'Gösterilen kareyi ana 3B sahnede açar' }), btn('Sığdır', () => mol && mol.zoom()));
     }
     function redo() { imgs = {}; if (!S.shown) { draw(); return; } const { basin, frames, text } = S.shown; (basin != null ? showBasin(basin) : show(frames.length > 1 || !S.ens ? frames : [frames[0], ...S.near.map((q) => q.frame).filter((q) => q !== frames[0])], { text })).then(() => { if (['atlas', 'states'].includes(S.tab)) draw(); }).catch(err); }

@@ -19,6 +19,7 @@
   const U = () => M3D.QMUnits || (typeof require === 'function' ? require('./qm-units.js') : null);
   const TH = () => M3D.Thermo || (typeof require === 'function' ? require('./thermo.js') : null);
   const HARTREE_KCAL = 627.5094740631;
+  const BI = () => M3D.CalcBias || (typeof require === 'function' ? require('./calc-bias.js') : null);
 
   const KINDS = { atom: [1, 1000], xyz: [1, 1000], distance: [2, 2], angle: [3, 3], dihedral: [4, 4] };
   const KIND_LABEL = { atom: 'Atom(lar)ı dondur', xyz: 'Kartezyen konumu dondur', distance: 'Uzaklık', angle: 'Açı', dihedral: 'Dihedral' };
@@ -33,7 +34,7 @@
       tsHessian: 'first', hessFrom: null, guessFrom: null,
       nebProduct: null, nebGuess: null, nebImages: 7, nebSpring: 0.1, nebClimbing: true,
       ircDirection: 'both', ircMaxpoints: 60, ircStep: 0.1, ircPathFreqs: 0,
-      mdThermostat: 'csvr', mdTemp: 298.15, mdTime: 1000, mdStep: 0.5, mdTau: 100, mdSave: 10, mdSeed: 42, mdMts: true,
+      mdThermostat: 'csvr', mdTemp: 298.15, mdTime: 1000, mdStep: 0.5, mdTau: 100, mdSave: 10, mdSeed: 42, mdMts: true, mdBias: null,
     };
   }
   const SETUP_KEYS = Object.keys(defaults());
@@ -46,7 +47,7 @@
     return Math.max(1, Math.floor((m.method === 'hf' ? MTS_FS / 2 : MTS_FS) / num(m.mdStep, 0.5) + 1e-9));
   }
   /** Kullanıcı şablonuna girmeyen (yapıya özgü) alanlar. */
-  const STRUCTURE_KEYS = ['constraints', 'scanCoords', 'nebProduct', 'nebGuess', 'hessFrom', 'guessFrom'];
+  const STRUCTURE_KEYS = ['constraints', 'scanCoords', 'nebProduct', 'nebGuess', 'hessFrom', 'guessFrom', 'mdBias'];
 
   /** "1 2 3", "1,2", "1-5 8" → 0 tabanlı sıralar. */
   function parseAtoms(text, n) {
@@ -157,6 +158,8 @@
       o.save_every = clampI(m.mdSave, 1, 10000, 10);
       o.seed = clampI(m.mdSeed, 0, 2 ** 31 - 1, 42);
       o.mts = m.mdMts === false ? 1 : 'auto';
+      const bias = BI() && BI().options(m);
+      if (bias) o.bias = bias;
     }
     return o;
   }
@@ -230,7 +233,9 @@
       if (!(steps >= 1)) errors.push({ code: 'E_INPUT', msg: 'Süre ve zaman adımı pozitif olmalı' });
       else if (steps > 200000) errors.push({ code: 'E_INPUT', msg: `En çok 200 000 adım (${steps} istendi): zaman adımını büyütün ya da süreyi kısaltın` });
       if (num(m.mdStep, 0.5) > 1 && mol && mol.atoms.some((a) => a[0] === 'H')) warnings.push({ code: 'W_MD_STEP', msg: 'Hidrojen içeren sistemde 1 fs üstü zaman adımı enerjiyi korumayabilir' });
-      if (m.mdThermostat === 'none') warnings.push({ code: 'W_MD_NVE', msg: 'Termostat yok (NVE): sıcaklık başlangıç hızlarıyla belirlenir ve dalgalanır' });
+      const bi = BI() && BI().validate(m, mol);
+      if (bi) { errors.push(...bi.errors); warnings.push(...bi.warnings); }
+      if (m.mdThermostat === 'none' && !(bi && BI().active(m))) warnings.push({ code: 'W_MD_NVE', msg: 'Termostat yok (NVE): sıcaklık başlangıç hızlarıyla belirlenir ve dalgalanır' });
     }
     return { errors, warnings };
   }
@@ -249,7 +254,7 @@
       const dirs = m.ircDirection === 'both' ? 2 : 1;
       return hess + dirs * clampI(m.ircMaxpoints, 5, 500, 60) * 0.5 * grad + 2 * 10 * grad + clampI(m.ircPathFreqs, 0, 25, 0) * hess;
     }
-    if (job === 'md') return Math.ceil(num(m.mdTime, 1000) / num(m.mdStep, 0.5) / mtsOf(model)) * grad * 0.85;
+    if (job === 'md') return Math.ceil(num(m.mdTime, 1000) / num(m.mdStep, 0.5) / mtsOf(model)) * grad * 0.85 * (BI() ? BI().times(m) : 1);
     return 0;
   }
 
@@ -597,8 +602,9 @@
       h('div', { class: 'calc-grid2' }, fieldL('Zaman adımı (fs)', mdDt), fieldL('τ (fs)', mdTau, 'Termostatın sıcaklığı hedefe çekme süresi')),
       h('div', { class: 'calc-grid2' }, fieldL('Kayıt aralığı (adım)', mdSave), fieldL('Tohum', mdSeed, 'Aynı tohum aynı başlangıç hızlarını verir')),
       mdMtsRow, mdInfo);
+    const bias = BI() ? BI().build({ ...env, parse: parseAtoms }) : null;
 
-    const el = h('div', { class: 'calc-paths' }, consBox, scanBox, tsBox, nebBox, ircBox, mdBox);
+    const el = h('div', { class: 'calc-paths' }, consBox, scanBox, tsBox, nebBox, ircBox, mdBox, bias ? bias.el : null);
 
     function sync() {
       const m = { ...defaults(), ...M() };
@@ -637,6 +643,7 @@
         mdMtsRow.hidden = mtsOf({ ...M(), mdMts: true }) < 2;
         const every = Math.max(1, Math.round(num(m.mdSave, 10) / mts)) * mts;
         mdInfo.textContent = `${steps.toLocaleString('tr-TR')} adım · ${Math.floor(steps / every) + 1} kare kaydedilir`;
+        if (bias) bias.sync();
       }
     }
     return { el, sync };
@@ -1003,7 +1010,9 @@
           ['Tohum', String(P.seed)],
         ]));
         box.append(h('div', { class: 'calc-actions wrap' },
-          h('button', { type: 'button', class: 'btn ghost', text: 'Yörüngeyi oynat', onclick: async () => { const fr = await frames(P.trajectory); if (fr) env.setFrames(fr.map((a, k) => ({ atoms: a, label: `t = ${fmt(t[k], 1)} fs · T ${fmt(P.T_K[k], 0)} K` })), 0); } })));
+          h('button', { type: 'button', class: 'btn ghost', text: 'Yörüngeyi oynat', onclick: async () => { const fr = await frames(P.trajectory); if (fr) env.setFrames(fr.map((a, k) => ({ atoms: a, label: `t = ${fmt(t[k], 1)} fs · T ${fmt(P.T_K[k], 0)} K` })), 0); } }),
+          !env.readFile ? null : h('button', { type: 'button', class: 'btn primary', id: 'md-to-fel', text: 'Serbest enerji yüzeyinde aç', title: 'Kareleri ve örnekleme verisini serbest enerji ekranına aktarır', onclick: () => env.onAction('fel', { P }) })));
+        if (BI()) BI().result(box, env, P, { kv, plotBox, fmt });
         mdAnalysis();
       }
     }

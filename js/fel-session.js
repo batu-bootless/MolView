@@ -21,6 +21,8 @@
   const MAX_FEATURE_BYTES = 1.2e9;
   const CACHE_BYTES = 4e8;
   const num = (v) => typeof v === 'number' && Number.isFinite(v);
+  /** Dosyadaki "SET min_ad / max_ad" satırlarından dönem: 'deg', 'rad' ya da '' (bilinmiyor ya da dönemsiz). */
+  const periodOf = (set, name) => { const a = Number(set && set[`min_${name}`]); const b = Number(set && set[`max_${name}`]); if (Math.abs(a + 180) < 1e-6 && Math.abs(b - 180) < 1e-6) return 'deg'; return Math.abs(a + Math.PI) < 1e-3 && Math.abs(b - Math.PI) < 1e-3 ? 'rad' : ''; };
 
   /* ---------- SHA-256 (parça parça; büyük dosya belleğe alınmaz) ---------- */
   const K256 = (() => { const k = []; const p = (n) => { for (let i = 2; i * i <= n; i++) if (n % i === 0) return false; return true; }; for (let n = 2; k.length < 64; n++) if (p(n)) k.push(((Math.cbrt(n) % 1) * 2 ** 32) | 0); return Int32Array.from(k); })();
@@ -99,9 +101,9 @@
         id, name: d.name, ok: d.ok !== false, issues: d.issues, nFrames: d.nFrames, dt: d.dt, hasTime: d.parts.length ? d.parts.every((p) => p.traj.hasTime || p.traj.times) : !!(d.table && this.timeField(d.table) >= 0),
         parts: d.parts.map((p, i) => ({ name: p.name, format: p.traj.format, frames: p.traj.nFrames, start: d.start[i], dt: p.dt })),
         top: d.top ? { name: d.top.name, format: d.top.format, atoms: d.top.atoms.length, residues: res.size, chains: [...new Set(d.top.atoms.map((a) => a.chain).filter(Boolean))], hasXYZ: d.top.hasXYZ, bonds: d.top.bonds.length, bondSource: d.top.bondSource, hydrogens: d.top.atoms.some((a) => a.elem === 'H') } : null,
-        table: d.table ? { name: d.table.name, fields: d.table.fields, n: d.table.n, dropped: d.table.dropped, link: d.table.link } : null,
+        table: d.table ? { name: d.table.name, fields: d.table.fields, periods: d.table.fields.map((q) => periodOf(d.table.set, q)), n: d.table.n, dropped: d.table.dropped, link: d.table.link } : null,
         hills: d.hills ? { name: d.hills.name, names: d.hills.names, n: d.hills.n, biasf: d.hills.biasf, kernel: d.hills.kernel, periodic: d.hills.periodic, sigma: d.hills.sigma ? d.hills.sigma.map((s) => s[0]) : null, height: [d.hills.height[0], d.hills.height[d.hills.n - 1]], pace: d.hills.n > 1 ? (d.hills.time[d.hills.n - 1] - d.hills.time[0]) / (d.hills.n - 1) : null, tEnd: d.hills.time[d.hills.n - 1], range: d.hills.centers.map((c, i) => { let a = Infinity; let b = -Infinity; for (const v of c) { if (v < a) a = v; if (v > b) b = v; } const s = d.hills.sigma ? d.hills.sigma[i][0] : 0; return [a - 3 * s, b + 3 * s]; }) } : null,
-        windows: d.windows ? { n: d.windows.length, D: d.windows[0].center.length, list: d.windows.map((w) => ({ name: w.name, center: w.center, k: w.k, n: w.s[0].length, T: w.T })), fields: d.windows.fields } : null,
+        windows: d.windows ? { n: d.windows.length, D: d.windows[0].center.length, list: d.windows.map((w) => ({ name: w.name, center: w.center, k: w.k, n: w.s[0].length, T: w.T })), fields: d.windows.fields, cvs: d.windows.cvs } : null,
         grid: d.grid ? { axes: d.grid.axes, samples: d.grid.count ? d.grid.count.reduce((a, b) => a + b, 0) : null } : null,
         files: d.files.map((f) => ({ role: f.role, name: f.name, size: f.size, sha256: f.sha256 || null })),
         suggestions: d.top && d.parts.length ? suggest(d.top) : [],
@@ -119,9 +121,9 @@
         const L = o.list ? IO.windows(o.list) : o.windows; const D = L[0].center.length; const by = new Map(o.files.map((f) => [f.name, f])); const miss = L.filter((w) => !by.has(w.file)).map((w) => w.file);
         if (miss.length) fail(`Listedeki ${miss.length} pencere dosyası seçilmedi: ${miss.slice(0, 5).join(', ')}${miss.length > 5 ? ' …' : ''}.`, 'E_WINDOW');
         const kf = E[o.energy || 'kJ/mol']; if (!kf) fail('Enerji birimi tanınmadı.');
-        let fields = null;
-        d.windows = L.map((w) => { const t = IO.table(by.get(w.file).text); fields = fields || t.fields; const c = o.columns && o.columns.length === D ? o.columns : Array.from({ length: D }, (_v, i) => i + (t.cols.length > D ? 1 : 0)); if (c.some((i) => !t.cols[i])) fail(`${w.file}: beklenen sütun yok.`, 'E_WINDOW'); return { name: w.file, center: w.center, k: w.k.map((v) => v * kf * (o.half === false ? 2 : 1)), T: w.temperature, s: c.map((i) => t.cols[i]) }; });
-        d.windows.fields = fields; d.files = d.files.filter((f) => f.role !== 'pencere'); for (const w of L) addFile('pencere', w.file, by.get(w.file).text); if (o.list) addFile('pencere listesi', o.file || 'pencereler.dat', o.list);
+        let fields = null; let set = null;
+        d.windows = L.map((w) => { const t = IO.table(by.get(w.file).text); if (!fields) { fields = t.fields; set = t.set; } const c = o.columns && o.columns.length === D ? o.columns : Array.from({ length: D }, (_v, i) => i + (t.cols.length > D ? 1 : 0)); if (c.some((i) => !t.cols[i])) fail(`${w.file}: beklenen sütun yok.`, 'E_WINDOW'); return { name: w.file, center: w.center, k: w.k.map((v) => v * kf * (o.half === false ? 2 : 1)), T: w.temperature, s: c.map((i) => t.cols[i]) }; });
+        d.windows.fields = fields; const first = o.columns && o.columns.length === D ? o.columns : Array.from({ length: D }, (_v, i) => i + (fields.length > D ? 1 : 0)); d.windows.cvs = first.map((i) => ({ label: fields[i], unit: typeof set[`unit_${fields[i]}`] === 'string' ? set[`unit_${fields[i]}`] : '', period: periodOf(set, fields[i]) })); d.files = d.files.filter((f) => f.role !== 'pencere'); for (const w of L) addFile('pencere', w.file, by.get(w.file).text); if (o.list) addFile('pencere listesi', o.file || 'pencereler.dat', o.list);
       } else if (o.kind === 'grid') { const g = IO.abf(o.grad, o.count); const f = E[o.energy || 'kJ/mol']; d.grid = { axes: g.axes, count: g.count, grad: g.grad.map((v) => v.map((x) => x * f)) }; addFile('gradyan ızgarası', o.file, o.grad); if (o.count) addFile('sayım ızgarası', o.countFile || 'count', o.count); } else fail('Bilinmeyen dosya türü.');
       d.ver = ++this.ver; this.drop(o.id);
       return this.info(o.id);
@@ -232,7 +234,7 @@
     async analyze({ ids, defs = [], axes: pick = [0, 1], range = {}, length = 'Å', cfg }) {
       const m = cfg.method; const E = C.byId(m); const T = Number(cfg.T); if (!(T > 0)) fail('Sıcaklık gerekli: kelvin cinsinden sıfırdan büyük bir değer girin.', 'E_TEMPERATURE');
       const t0 = Date.now(); let R;
-      if (m === 'metad') R = [await this.runHills(ids[0], cfg)]; else if (m === 'wham' || m === 'mbar') R = [await this.runWindows(ids[0], cfg)]; else if (m === 'abf') R = [this.runGrid(ids[0], cfg)]; else R = await this.runFrames(ids, defs, pick, range, length, cfg);
+      if (m === 'metad') R = [await this.runHills(ids[0], cfg, range)]; else if (m === 'wham' || m === 'mbar') R = [await this.runWindows(ids[0], cfg, range)]; else if (m === 'abf') R = [await this.runGrid(ids[0], cfg, range)]; else R = await this.runFrames(ids, defs, pick, range, length, cfg);
       for (const r of R) { r.method = m; r.methodName = E.name; r.formula = E.formula; r.T = T; r.kT = C.KB * T; r.seconds = (Date.now() - t0) / 1000; }
       return R;
     }
@@ -258,7 +260,7 @@
           input.biasCvs = h.names.map((nm) => this.column(d, { params: { field: (cfg.biasFields && cfg.biasFields[h.names.indexOf(nm)]) || nm } }, o.sel, 'Sapma değişkeninin sütunu').values);
           input.biasAxes = h.names.map((_n, i) => { const inf = this.info(o.id).hills; return h.periodic[i] ? C.axis({ n: 200, periodic: h.periodic[i] }) : C.axis({ lo: cfg.biasRange ? cfg.biasRange[i][0] : inf.range[i][0], hi: cfg.biasRange ? cfg.biasRange[i][1] : inf.range[i][1], n: h.names.length === 1 ? 400 : 150 }); });
         }
-        if (cfg.method === 'histogram' && (d.hills || (d.table && d.table.fields.some((f) => /bias|sapma/i.test(f))))) notes.push({ level: 'warn', code: 'BIASED', msg: 'Bu veri kümesinde sapma (bias) bilgisi var ama ağırlıklandırma yapılmadı: gösterilen yüzey sapmalı dağılımdır, serbest enerji değildir. Yöntemi değiştirin.' });
+        if (cfg.method === 'histogram' && (d.hills || d.windows || d.grid || (d.table && d.table.fields.some((f) => /bias|sapma/i.test(f))))) notes.push({ level: 'warn', code: 'BIASED', msg: 'Bu veri kümesinde sapma (bias) bilgisi var ama ağırlıklandırma yapılmadı: gösterilen yüzey sapmalı dağılımdır, serbest enerji değildir. Yöntemi değiştirin.' });
         await this.tick(p0, `Yüzey kestiriliyor: ${o.name}`); input.onStep = null; const r = C.byId(cfg.method).estimate(input);
         const res = await this.post(r, { ...input, bins: r.bins, weights: r.weights }, o, d, cfg, use, notes, p0, 1 / S.length); res.id = o.id; res.name = o.name; res.series = { frames: o.sel.frames, starts: o.sel.starts, parts: o.sel.parts.map((i) => (d.parts[i] ? d.parts[i].name : d.name)), time: o.time, stride: o.sel.stride, discarded: o.sel.discarded, cvs: o.cvs.map((c) => ({ ...c, atoms: Array.from(c.atoms) })) }; res.use = use; out.push(res);
       }
@@ -309,8 +311,17 @@
     }
 
     /* ---------- tepe toplamı, şemsiye, ABF ---------- */
-    label(cfg, d, i, name) { return { label: (cfg.axisLabels && cfg.axisLabels[i]) || name, unit: (cfg.axisUnits && cfg.axisUnits[i]) || '' }; }
-    async runHills(id, cfg) {
+    /** Kareden bağımsız yöntemlerde (tepe toplamı, pencereler, ızgara) aynı koşunun kareleri varsa yüzeye bağlanır: noktaya basınca yapı açılır. */
+    async linkFrames(res, r, B, d, names, range, cfg) {
+      if (!d.nFrames || !d.table) return res;
+      const F = names || d.table.fields.filter((q, i) => i !== this.timeField(d.table) && !/bias|sapma|rct|ağırlık|weight|^w$/i.test(q)); if (F.length !== r.axes.length || F.some((q) => !d.table.fields.includes(q))) return res;
+      const sel = this.select(d, range); const cvs = F.map((q, i) => ({ ...this.column(d, { params: { field: q } }, sel), label: res.axes[i].label, unit: res.axes[i].unit, periodic: r.axes[i].periodic })); const o = { id: d.id, name: d.name, sel, cvs }; const bins = C.bins(r.axes, cvs.map((c) => c.values));
+      res.series = { frames: sel.frames, starts: sel.starts, parts: sel.parts.map((i) => (d.parts[i] ? d.parts[i].name : d.name)), time: this.times(d, sel), stride: sel.stride, discarded: sel.discarded, cvs: cvs.map((c) => ({ ...c, atoms: [] })) }; res.use = F.map((_q, i) => i); res.linked = true;
+      if (d.parts.length && B.list.length) { await this.tick(0.96, 'Temsilci kareler seçiliyor'); res.reps = await this.representatives(d, o, cvs.map((c) => c.values), { ...r, bins }, B, cfg); }
+      return res;
+    }
+    label(cfg, d, i, name, unit = '') { return { label: (cfg.axisLabels && cfg.axisLabels[i]) || name, unit: (cfg.axisUnits && cfg.axisUnits[i]) || unit || '' }; }
+    async runHills(id, cfg, range = {}) {
       const d = this.get(id); const h = d.hills || fail(`${d.name}: tepe dosyası (HILLS) yüklenmedi.`, 'E_HILLS'); const inf = this.info(id).hills; const T = Number(cfg.T); const D = h.names.length;
       const ax = h.names.map((_n, i) => { const n = Math.round((cfg.bins && cfg.bins[i]) || (D === 1 ? 200 : 80)); const lo = cfg.lo && num(cfg.lo[i]) ? cfg.lo[i] : null; const hi = cfg.hi && num(cfg.hi[i]) ? cfg.hi[i] : null; return h.periodic[i] ? C.axis({ lo, hi, n, periodic: h.periodic[i] }) : C.axis({ lo: lo == null ? inf.range[i][0] : lo, hi: hi == null ? inf.range[i][1] : hi, n }); });
       await this.tick(0.1, 'Tepeler toplanıyor'); const r = C.byId('metad').estimate({ hills: h, axes: ax, T, biasf: cfg.biasf || undefined, convention: cfg.convention, snapshots: 10 }); const fake = { cvs: h.names.map((n, i) => this.label(cfg, d, i, n)) }; const B = A.basins(r, { minDepth: cfg.minDepth || null }); const kT = C.KB * T;
@@ -320,17 +331,17 @@
       const L = res.drift; const half = L.filter((q) => q.fraction >= 0.5); if (B.list.length > 1 && half.length > 2) { const w = half.map((q) => q.dG[1]).filter(num); const s = Math.max(...w) - Math.min(...w); res.notes.push({ level: s > 2 * kT ? 'warn' : 'info', code: 'DRIFT', msg: `Son yarıda I ile II arasındaki fark ${s.toFixed(1)} kJ/mol aralığında değişti.` }); }
       res.hillSeries = { time: h.time, height: h.height, centers: h.centers }; res.noRates = 'Metadinamikte geçiş hızı doğrudan hesaplanmaz; sapma zaman ölçeğini bozar.'; res.noBoot = 'Tepe toplamında blok önyüklemesi uygulanmaz; belirsizlik için yüzeyin zamanla değişimine bakın ya da kareleri ağırlıklandırın.';
       if (h.kernel !== 'stretched-gaussian' && h.kernel !== 'gaussian') res.notes.push({ level: 'warn', code: 'KERNEL', msg: `Tepe biçimi "${h.kernel}"; kesilmiş Gauss olarak toplandı.` });
-      return res;
+      return this.linkFrames(res, r, B, d, h.names, range, cfg);
     }
     bare(r, o, B) { return { F: r.F, P: r.P, N: r.N, axes: r.axes.map((a, i) => ({ lo: a.lo, hi: a.hi, n: a.n, width: a.width, centers: a.centers, periodic: a.periodic, period: a.period, ...o.cvs[i] })), basins: B.list, label: B.label, minDepth: B.minDepth, islands: B.islands, pairs: A.pairs(r, B), notes: [...(r.notes || [])], diagnostics: r.diagnostics, smooth: 0, samples: r.samples, outside: r.outside || 0, ess: r.ess || null, ...(r.axes.length === 2 ? { marginals: [0, 1].map((k) => { const q = C.marginal(r, k); return { F: q.F, P: q.P }; }) } : {}) }; }
-    async runWindows(id, cfg) {
-      const d = this.get(id); const W = d.windows || fail(`${d.name}: pencere listesi yüklenmedi.`, 'E_WINDOW'); const D = W[0].center.length; const per = (cfg.periods || []).map((p) => (p === 'deg' ? [-180, 180] : p === 'rad' ? [-Math.PI, Math.PI] : null)); const disc = Math.min(0.95, Math.max(0, cfg.discard || 0)); const T = Number(cfg.T); const kT = C.KB * T;
+    async runWindows(id, cfg, range = {}) {
+      const d = this.get(id); const W = d.windows || fail(`${d.name}: pencere listesi yüklenmedi.`, 'E_WINDOW'); const D = W[0].center.length; const per = W.cvs.map((c, i) => (cfg.periods && cfg.periods[i] != null && cfg.periods[i] !== 'auto' ? cfg.periods[i] : c.period)).map((p) => (p === 'deg' ? [-180, 180] : p === 'rad' ? [-Math.PI, Math.PI] : null)); const disc = Math.min(0.95, Math.max(0, cfg.discard || 0)); const T = Number(cfg.T); const kT = C.KB * T;
       // Her pencere ayrı ayrı: dengeleme atılır, ilişkili örnekler seyreltilir (bağımsız örnek sayısı olduğundan büyük görünmesin)
       const axF = Array.from({ length: D }, (_v, i) => ({ period: per[i] ? per[i][1] - per[i][0] : 0 }));
       const win = W.map((w) => { const n = w.s[0].length; const a = Math.floor(disc * n); const s = w.s.map((c) => c.subarray(a)); const g = Math.max(1, Math.round(2 * A.blockSize(s, axF).tau)); return { ...w, s, g, raw: n }; });
       const thin = cfg.subsample === false ? win : win.map((w) => ({ ...w, s: w.s.map((c) => Float64Array.from({ length: Math.ceil(c.length / w.g) }, (_v, i) => c[i * w.g])) }));
       const ax = this.axesFor(Array.from({ length: D }, (_v, i) => ({ label: `Değişken ${i + 1}`, periodic: per[i], parts: win.map((w) => w.s[i]) })), cfg); await this.tick(0.1, 'Pencereler birleştiriliyor');
-      const mk = (x, f0) => ({ windows: x, axes: ax, T, minCount: cfg.minCount || 1, f0 }); const r = C.byId(cfg.method).estimate(mk(thin)); const fake = { cvs: ax.map((_a, i) => this.label(cfg, d, i, (W.fields && W.fields[i + 1]) || `Değişken ${i + 1}`)) }; const B = A.basins(r, { minDepth: cfg.minDepth || null }); const res = { ...this.bare(r, fake, B), id, name: d.name, sampleKind: 'örnek' };
+      const mk = (x, f0) => ({ windows: x, axes: ax, T, minCount: cfg.minCount || 1, f0 }); const r = C.byId(cfg.method).estimate(mk(thin)); const fake = { cvs: ax.map((_a, i) => this.label(cfg, d, i, W.cvs[i].label || `Değişken ${i + 1}`, W.cvs[i].unit)) }; const B = A.basins(r, { minDepth: cfg.minDepth || null }); const res = { ...this.bare(r, fake, B), id, name: d.name, sampleKind: 'örnek' };
       res.windows = { list: win.map((w, i) => ({ name: w.name, center: w.center, k: w.k, raw: w.raw, g: w.g, used: thin[i].s[0].length, f: r.f[i] })), overlap: r.diagnostics.overlap, hist: D === 1 ? win.map((w) => { const h = new Float64Array(ax[0].n); for (const b of C.bins(ax, w.s)) if (b >= 0) h[b]++; return Array.from(h); }) : null }; const wide = win.map((w, i) => { const s = (k) => { const per1 = ax[k].periodic; const m = CV.mean(w.s[k], per1); let q = 0; for (const v of w.s[k]) q += CV.wrap(v - m, per1) ** 2; return Math.sqrt(q / w.s[k].length); }; return { i, off: Math.max(...w.center.map((c, k) => Math.abs(CV.wrap(CV.mean(w.s[k], ax[k].periodic) - c, ax[k].periodic)) / (Math.sqrt(kT / w.k[k]) + s(k)))) }; }).filter((q) => q.off > 6);
       if (wide.length) res.notes.push({ level: 'warn', code: 'CENTER', msg: `${wide.length} pencerenin örnekleri merkezinden çok uzak (${wide.slice(0, 3).map((q) => win[q.i].name).join(', ')}); birim, sütun ya da yay sabiti yanlış olabilir.` });
       if (win.some((w) => w.T == null)) res.notes.push({ level: 'info', code: 'WINT', msg: `Pencere listesinde sıcaklık yazmıyor; hepsi ${T} K sayıldı.` });
@@ -340,11 +351,11 @@
         for (let b = 0; b < nb; b++) { const x = thin.map((w) => { const N = w.s[0].length; const ix = Int32Array.from({ length: N }, () => Math.floor(rnd() * N)); return { ...w, s: w.s.map((c) => Float64Array.from(ix, (i) => c[i])) }; }); const y = C.wham({ ...mk(x, r.f.map((v) => v / kT)), tol: 1e-5 }); let s = 0; let m = 0; for (let i = 0; i < S; i++) if (r.F[i] < 2 * kT && num(y.F[i])) { s += y.F[i] - r.F[i]; m++; } s = m ? s / m : 0; for (let i = 0; i < S; i++) if (num(y.F[i])) { const v = y.F[i] - s; a[i] += v; q[i] += v * v; n[i]++; } A.dGs(A.masses({ P: y.P, axes: ax }, B.label, B.list.length), kT).forEach((v, i) => { if (v != null) dg[i].push(v); }); await this.tick(0.2 + (0.75 * b) / nb, `Belirsizlik: ${b + 1} / ${nb}`); }
         const sd = Float64Array.from(a, (v, i) => (n[i] > nb / 2 ? Math.sqrt(Math.max(0, q[i] / n[i] - (v / n[i]) ** 2)) : NaN)); res.boot = { sd, n: nb, block: 1, seed: cfg.seed || 1, dG: dg.map((l, i) => { if (!i) return { sd: 0, lo: 0, hi: 0 }; if (l.length < nb / 2) return null; l.sort((u, v) => u - v); const mu = l.reduce((u, v) => u + v, 0) / l.length; return { sd: Math.sqrt(l.reduce((u, v) => u + (v - mu) ** 2, 0) / l.length), lo: l[Math.round(0.025 * (l.length - 1))], hi: l[Math.round(0.975 * (l.length - 1))] }; }), population: null, note: M ? 'Pencere içi önyükleme (ilişkisiz örnekler), histogramlı çözümle' : null };
       }
-      res.noRates = 'Şemsiye örneklemede geçiş hızı hesaplanmaz; sapma zaman ölçeğini bozar.'; return res;
+      res.noRates = 'Şemsiye örneklemede geçiş hızı hesaplanmaz; sapma zaman ölçeğini bozar.'; return this.linkFrames(res, r, B, d, W.cvs.map((c) => c.label), range, cfg);
     }
-    runGrid(id, cfg) {
+    async runGrid(id, cfg, range = {}) {
       const d = this.get(id); const g = d.grid || fail(`${d.name}: gradyan dosyası yüklenmedi.`, 'E_GRID'); const ax = g.axes.map((a) => { const hi = a.lo + a.n * a.width; return C.axis({ lo: a.lo, hi, n: a.n, periodic: a.periodic ? [a.lo, hi] : null }); });
-      const r = C.byId('abf').estimate({ axes: ax, grad: g.grad, count: g.count, T: Number(cfg.T), minCount: cfg.minCount || 1 }); const res = this.bare(r, { cvs: ax.map((_a, i) => this.label(cfg, d, i, `Değişken ${i + 1}`)) }, A.basins(r, { minDepth: cfg.minDepth || null })); res.noRates = 'ABF çıktısından geçiş hızı hesaplanmaz.'; res.noBoot = 'Gradyan ızgarasından belirsizlik çıkarılamaz; ayrı koşuları karşılaştırın.'; return { ...res, id, name: d.name, sampleKind: 'örnek' };
+      const r = C.byId('abf').estimate({ axes: ax, grad: g.grad, count: g.count, T: Number(cfg.T), minCount: cfg.minCount || 1 }); const B = A.basins(r, { minDepth: cfg.minDepth || null }); const res = this.bare(r, { cvs: ax.map((_a, i) => this.label(cfg, d, i, `Değişken ${i + 1}`)) }, B); res.noRates = 'ABF çıktısından geçiş hızı hesaplanmaz.'; res.noBoot = 'Gradyan ızgarasından belirsizlik çıkarılamaz; ayrı koşuları karşılaştırın.'; return this.linkFrames({ ...res, id, name: d.name, sampleKind: 'örnek' }, r, B, d, null, range, cfg);
     }
 
     /* ---------- kareler, profiller, özetler ---------- */

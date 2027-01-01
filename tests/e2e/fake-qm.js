@@ -660,14 +660,29 @@ async function fakePath(step, atoms, base) {
       await sleep(DELAY / 6);
     }
     writeFrames('md.xyz', frames, sym, rec.t_fs.map((t) => `t=${t} fs`));
+    // Geliştirilmiş örnekleme: gerçek sürücünün dosya biçimleri (engines/driver bias.py), çift kuyulu bilinen yüzey
+    const files = [{ name: 'md.xyz', kind: 'trajectory' }];
+    let bias = null;
+    if (o.bias) {
+      const nm = o.bias.cvs.map((c) => c.name);
+      const values = rec.t_fs.map((_t, k) => nm.map(() => +(2 + Math.sin(k)).toFixed(5)));
+      const put = (name, text) => { fs.writeFileSync(path.join(dir, name), text); files.push({ name, kind: 'data' }); };
+      put('colvar.dat', `#! FIELDS time ${nm.join(' ')} sapma.bias\n${rec.t_fs.map((t, k) => [t / 1000, ...values[k], 0.5].join(' ')).join('\n')}\n`);
+      bias = { kind: o.bias.kind, cvs: o.bias.cvs.map((c) => ({ name: c.name, type: c.type, unit: ['angle', 'dihedral'].includes(c.type) ? '°' : 'Å', atoms: c.atoms, periodic: c.type === 'dihedral' })), values, walls: [] };
+      if (o.bias.kind === 'metad') {
+        const L = []; for (let k = 0; k < 60; k++) { const s = k % 3 === 2 ? 3 : 1.5; L.push([(k + 1) / 1000, ...nm.map(() => s + 0.1 * Math.sin(k)), ...nm.map(() => 0.15), (1.2 / (1 + k / 20)).toFixed(4), 10].join(' ')); }
+        put('hills.dat', `#! FIELDS time ${nm.join(' ')} ${nm.map((n) => `sigma_${n}`).join(' ')} height biasf\n#! SET multivariate false\n#! SET kerneltype gaussian\n${L.join('\n')}\n`);
+        Object.assign(bias, { hills: 60, height: o.bias.height, sigma: o.bias.sigma, biasfactor: o.bias.biasfactor, pace_fs: o.bias.pace_fs, last_height: 0.3 });
+      }
+    }
     const half = Math.floor(nfr / 2);
     const tail = rec.T_K.slice(half);
     const mean = tail.reduce((a, b) => a + b, 0) / tail.length;
     return { md: {
       ...rec, thermostat: o.thermostat || 'csvr', timestep_fs: dt, time_fs: time, steps: Math.round(time / dt), save_every: o.save_every || 10,
       target_T: T0, tau_fs: o.tau_fs || 100, seed: o.seed != null ? o.seed : 42, ndof: 3 * atoms.length - 6, trajectory: 'md.xyz',
-      mean_T: mean, std_T: Math.sqrt(tail.reduce((a, b) => a + (b - mean) ** 2, 0) / tail.length), drift_Eh_ps: 2e-6,
-    }, files: [{ name: 'md.xyz', kind: 'trajectory' }] };
+      mean_T: mean, std_T: Math.sqrt(tail.reduce((a, b) => a + (b - mean) ** 2, 0) / tail.length), drift_Eh_ps: 2e-6, ...(bias ? { bias } : {}),
+    }, files };
   }
   return null;
 }
