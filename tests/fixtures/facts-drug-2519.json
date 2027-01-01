@@ -1,0 +1,1206 @@
+{
+ "Record": {
+  "RecordType": "CID",
+  "RecordNumber": 2519,
+  "RecordTitle": "Caffeine",
+  "Section": [
+   {
+    "TOCHeading": "Drug and Medication Information",
+    "Description": "This section provides drug and medication information for this compound, including drug indications, labeling, clinical trials, idiosyncrasies, tolerance, reported fatal doses, etc.",
+    "Section": [
+     {
+      "TOCHeading": "Drug Indication",
+      "Description": "A drug indication refers to any valid reason (e.g., signs/symptoms or diseases/disorders) to use a certain drug.  Many indications are label indications, approved by a regulatory agency (e.g., the U.S. Food and Drug Administration or European Medical Agency), meaning that the manufacturer is allowed to market the drug for the approved indications.  However, some indications are not approved, and therefore, they are called off-label indications.  This section may include both label indications and off-label indications.",
+      "DisplayControls": {
+       "ShowAtMost": 3
+      },
+      "Information": [
+       {
+        "ReferenceNumber": 20,
+        "Value": {
+         "ExternalTableName": "chembl_drug_indications"
+        }
+       },
+       {
+        "ReferenceNumber": 35,
+        "Value": {
+         "StringWithMarkup": [
+          {
+           "String": "Caffeine is indicated for the short term treatment of apnea of prematurity in infants and off label for the prevention and treatment of bronchopulmonary dysplasia caused by premature birth. In addition, it is indicated in combination with sodium benzoate to treat respiratory depression resulting from an overdose with CNS depressant drugs. Caffeine has a broad range of over the counter uses, and is found in energy supplements, athletic enhancement products, pain relief products, as well as cosmetic products.",
+           "Markup": [
+            {
+             "Start": 0,
+             "Length": 8,
+             "URL": "https://pubchem.ncbi.nlm.nih.gov/compound/Caffeine",
+             "Type": "PubChem Internal Link",
+             "Extra": "CID-2519"
+            },
+            {
+             "Start": 239,
+             "Length": 15,
+             "URL": "https://pubchem.ncbi.nlm.nih.gov/compound/sodium%20benzoate",
+             "Type": "PubChem Internal Link",
+             "Extra": "CID-517055"
+            },
+            {
+             "Start": 341,
+             "Length": 8,
+             "URL": "https://pubchem.ncbi.nlm.nih.gov/compound/Caffeine",
+             "Type": "PubChem Internal Link",
+             "Extra": "CID-2519"
+            }
+           ]
+          }
+         ]
+        }
+       },
+       {
+        "ReferenceNumber": 35,
+        "URL": "http://s3-us-west-2.amazonaws.com/drugbank/fda_labels/DB00201.pdf?1265922810",
+        "Value": {
+         "StringWithMarkup": [
+          {
+           "String": "FDA Label"
+          }
+         ]
+        }
+       },
+       {
+        "ReferenceNumber": 290,
+        "Value": {
+         "StringWithMarkup": [
+          {
+           "String": "Caffeine is a naturally occurring central nervous system (CNS) stimulant belonging to the methylxanthine class and is widely recognized as the most utilized psychoactive stimulant worldwide. Although this drug is most commonly sourced from coffee beans, it can also naturally occur in certain types of tea and cacao beans. Moreover, the stimulant is also an additive to soda and energy drinks. Caffeine consumption primarily alleviates fatigue and drowsiness but has numerous additional therapeutic applications.",
+           "Markup": [
+            {
+             "Start": 0,
+             "Length": 8,
+             "URL": "https://pubchem.ncbi.nlm.nih.gov/compound/Caffeine",
+             "Type": "PubChem Internal Link",
+             "Extra": "CID-2519"
+            },
+            {
+             "Start": 90,
+             "Length": 14,
+             "URL": "https://pubchem.ncbi.nlm.nih.gov/compound/methylxanthine",
+             "Type": "PubChem Internal Link",
+             "Extra": "CID-11147906"
+            },
+            {
+             "Start": 394,
+             "Length": 8,
+             "URL": "https://pubchem.ncbi.nlm.nih.gov/compound/Caffeine",
+             "Type": "PubChem Internal Link",
+             "Extra": "CID-2519"
+            }
+           ]
+          }
+         ]
+        }
+       }
+      ]
+     },
+     {
+      "TOCHeading": "LiverTox Summary",
+      "Description": "Summary of liver toxicity for this compound, provided by LiverTox.  This section provides an overview of drug induced liver injury, diagnostic criteria, assessment of causality and severity, descriptions of different clinical patterns (phenotypes), information on management and treatment, and standardized nomenclature.  The role of liver biopsy and major histological patterns of drug induced liver disease are also given.",
+      "URL": "https://www.ncbi.nlm.nih.gov/books/NBK547852/",
+      "Information": [
+       {
+        "ReferenceNumber": 97,
+        "Value": {
+         "StringWithMarkup": [
+          {
+           "String": "Caffeine is xanthine alkaloid that occurs naturally in seeds, leaves and fruit of several plants and trees that acts as a natural pesticide. Caffeine is a major component of coffee, tea and chocolate and in humans acts as a central nervous system (CNS) stimulant. Consumption of caffeine, even in high doses, has not been associated with elevations in serum enzyme elevations or instances of clinically apparent liver injury.",
+           "Markup": [
+            {
+             "Start": 0,
+             "Length": 8,
+             "URL": "https://pubchem.ncbi.nlm.nih.gov/compound/Caffeine",
+             "Type": "PubChem Internal Link",
+             "Extra": "CID-2519"
+            },
+            {
+             "Start": 12,
+             "Length": 8,
+             "URL": "https://pubchem.ncbi.nlm.nih.gov/compound/xanthine",
+             "Type": "PubChem Internal Link",
+             "Extra": "CID-1188"
+            },
+            {
+             "Start": 141,
+             "Length": 8,
+             "URL": "https://pubchem.ncbi.nlm.nih.gov/compound/Caffeine",
+             "Type": "PubChem Internal Link",
+             "Extra": "CID-2519"
+            },
+            {
+             "Start": 279,
+             "Length": 8,
+             "URL": "https://pubchem.ncbi.nlm.nih.gov/compound/caffeine",
+             "Type": "PubChem Internal Link",
+             "Extra": "CID-2519"
+            }
+           ]
+          }
+         ]
+        }
+       }
+      ]
+     },
+     {
+      "TOCHeading": "Drug Classes",
+      "Description": "Drug classes of this compound, based on its therapeutic uses and/or structure. The data presented in this section is from LiverTox.",
+      "URL": "https://pubchem.ncbi.nlm.nih.gov/source/15404",
+      "Information": [
+       {
+        "ReferenceNumber": 37,
+        "Value": {
+         "StringWithMarkup": [
+          {
+           "String": "Breast Feeding; Lactation; Milk, Human; Central Nervous System Stimulants; Phosphodiesterase Inhibitors; Purinergic P1 Receptor Antagonists; Xanthines"
+          }
+         ]
+        }
+       },
+       {
+        "ReferenceNumber": 97,
+        "Value": {
+         "StringWithMarkup": [
+          {
+           "String": "CNS Stimulants, Xanthine Derivatives",
+           "Markup": [
+            {
+             "Start": 16,
+             "Length": 8,
+             "URL": "https://pubchem.ncbi.nlm.nih.gov/compound/Xanthine",
+             "Type": "PubChem Internal Link",
+             "Extra": "CID-1188"
+            }
+           ]
+          }
+         ]
+        }
+       }
+      ]
+     },
+     {
+      "TOCHeading": "FDA Approved Drugs",
+      "Description": "Drugs@FDA includes information about approved drugs and biological products for human use in the United States.",
+      "URL": "https://www.fda.gov/drugs/drug-approvals-and-databases/about-drugsfda",
+      "DisplayControls": {
+       "ShowAtMost": 1
+      },
+      "Information": [
+       {
+        "ReferenceNumber": 38,
+        "Value": {
+         "ExternalTableName": "collection=fdadrug&query_type=synonym&query='^CAFFEINE$'"
+        }
+       }
+      ]
+     },
+     {
+      "TOCHeading": "FDA Orange Book",
+      "Description": "The Orange Book identifies drug products approved on the basis of safety and effectiveness by the U.S. Food and Drug Administration (FDA) under the Federal Food, Drug, and Cosmetic Act and and related patent and exclusivity information.",
+      "URL": "https://www.fda.gov/drugs/drug-approvals-and-databases/approved-drug-products-therapeutic-equivalence-evaluations-orange-book",
+      "DisplayControls": {
+       "ShowAtMost": 1
+      },
+      "Information": [
+       {
+        "ReferenceNumber": 60,
+        "Value": {
+         "ExternalTableName": "collection=fdaorangebook&query_type=synonym&query='^CAFFEINE$'"
+        }
+       }
+      ]
+     },
+     {
+      "TOCHeading": "FDA National Drug Code Directory",
+      "Description": "The National Drug Code (NDC) is a unique product identifier in three-segment number used in the United States for human drugs (the Drug Listing Act of 1972).",
+      "URL": "https://www.fda.gov/drugs/drug-approvals-and-databases/national-drug-code-directory",
+      "DisplayControls": {
+       "ShowAtMost": 1
+      },
+      "Information": [
+       {
+        "ReferenceNumber": 236,
+        "Value": {
+         "ExternalTableName": "collection=fdandc&query_type=synonym&query='^CAFFEINE$'"
+        }
+       }
+      ]
+     },
+     {
+      "TOCHeading": "Drug Labels",
+      "Description": "This section provides the drug labeling information for drug products associated with this compound. This information is from The National Library of Medicine (NLM)'s DailyMed, which provides the most recent labeling submitted to the Food and Drug Administration (FDA) by companies and currently in use (i.e., \"in use\" labeling). DailyMed contains labeling for prescription and nonprescription drugs for human and animal use, and for additional products such as medical gases, devices, cosmetics, dietary supplements, and medical foods.",
+      "URL": "https://dailymed.nlm.nih.gov/dailymed/",
+      "DisplayControls": {
+       "ShowAtMost": 1
+      },
+      "Information": [
+       {
+        "ReferenceNumber": 30,
+        "Name": "Drug and label",
+        "Value": {
+         "ExternalTableName": "collection=dailymed&query_type=synonym&query='^CAFFEINE$'"
+        }
+       },
+       {
+        "ReferenceNumber": 30,
+        "Name": "Active ingredient and drug",
+        "Value": {
+         "ExternalTableName": "collection=dailymed_i&query_type=synonym&query='^CAFFEINE$'"
+        }
+       },
+       {
+        "ReferenceNumber": 30,
+        "Name": "Homeopathic product and label",
+        "Value": {
+         "ExternalTableName": "collection=dailymed_h&query_type=synonym&query='^CAFFEINE$'"
+        }
+       }
+      ]
+     },
+     {
+      "TOCHeading": "Clinical Trials",
+      "Description": "Clinical trials are research studies performed in people to evaluate a medical, surgical, or behavioral intervention. They are the primary way that researchers find out if a new treatment (e.g., a drug or diet) or medical device (e.g., a pacemaker) is safe and effective in people.  This section provides information on clinical trials for this chemical.",
+      "Section": [
+       {
+        "TOCHeading": "ClinicalTrials.gov",
+        "Description": "Brief clinical trials summary from ClinicalTrials.gov at the U.S. National Library of Medicine.",
+        "URL": "http://clinicaltrials.gov/",
+        "Information": [
+         {
+          "ReferenceNumber": 23,
+          "Name": "ClinicalTrials.gov",
+          "Value": {
+           "ExternalTableName": "clinicaltrials",
+           "ExternalTableNumRows": 270
+          }
+         }
+        ]
+       },
+       {
+        "TOCHeading": "EU Clinical Trials Register",
+        "Description": "Brief clinical trials summary from the EU Clinical Trials Register.",
+        "URL": "https://www.clinicaltrialsregister.eu/",
+        "Information": [
+         {
+          "ReferenceNumber": 49,
+          "Name": "EU Clinical Trials Register",
+          "Value": {
+           "ExternalTableName": "clinicaltrials_eu",
+           "ExternalTableNumRows": 13
+          }
+         }
+        ]
+       },
+       {
+        "TOCHeading": "NIPH Clinical Trials Search of Japan",
+        "Description": "Brief clinical trials summary from the NIPH Clinical Trials Search of Japan, which allows one to cross-search four national clinical research information registries in Japan: the Japan Registry of Clinical Trials (JRCT), the University Hospital Medical Information Network Center (UMIN-CTR), the Japan Pharmaceutical Information Center (JAPIC), and the Japan Medical Association Center for Clinical Trials (JMACCT).",
+        "URL": "https://rctportal.niph.go.jp/en/",
+        "Information": [
+         {
+          "ReferenceNumber": 251,
+          "Name": "NIPH Clinical Trials Search of Japan",
+          "Value": {
+           "ExternalTableName": "clinicaltrials_jp",
+           "ExternalTableNumRows": 12
+          }
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "TOCHeading": "DEA Drug and Chemical Information",
+      "Description": "DEA drug factsheet, controlled substances, and chemical information include the drug name, street names, uses, effects, legal status in the U.S. and the links to the DEA website.",
+      "URL": "https://www.deadiversion.usdoj.gov/drug_chem_info/",
+      "Information": [
+       {
+        "ReferenceNumber": 33,
+        "Name": "DEA NFLIS Substance",
+        "Value": {
+         "StringWithMarkup": [
+          {
+           "String": "Caffeine (Class: Stimulants, Added Date: 10-1998)",
+           "Markup": [
+            {
+             "Start": 0,
+             "Length": 8,
+             "URL": "https://pubchem.ncbi.nlm.nih.gov/compound/Caffeine",
+             "Type": "PubChem Internal Link",
+             "Extra": "CID-2519"
+            }
+           ]
+          }
+         ]
+        }
+       }
+      ]
+     },
+     {
+      "TOCHeading": "EMA Drug Information",
+      "Description": "Drug information from the European Medicines Agency (EMA).",
+      "URL": "https://www.ema.europa.eu/en",
+      "Information": [
+       {
+        "ReferenceNumber": 55,
+        "Value": {
+         "ExternalTableName": "emadrug"
+        }
+       }
+      ]
+     },
+     {
+      "TOCHeading": "Therapeutic Uses",
+      "Description": "Therapeutic uses information for this compound, provided by the Hazardous Substances Data Bank (HSDB).",
+      "URL": "https://pubchem.ncbi.nlm.nih.gov/source/11933",
+      "Information": [
+       {
+        "ReferenceNumber": 67,
+        "Description": "PEER REVIEWED",
+        "Reference": [
+         "National Library of Medicine's Medical Subject Headings. Caffeine. Online file (MeSH, 2014). Available from, as of January 30, 2014: https://www.nlm.nih.gov/mesh/2014/mesh_browser/MBrowser.html"
+        ],
+        "ExtendedReference": [
+         {
+          "Citation": "National Library of Medicine's Medical Subject Headings. Caffeine. Online file (MeSH, 2014). Available from, as of January 30, 2014: https://www.nlm.nih.gov/mesh/2014/mesh_browser/MBrowser.html",
+          "Matched": {
+           "PCLID": 900057699,
+           "Citation": "National Library of Medicine's Medical Subject Headings. Caffeine. Online file (MeSH, 2014). Available from, as of January 30, 2014: https://www.nlm.nih.gov/mesh/2014/mesh_browser/MBrowser.html"
+          }
+         }
+        ],
+        "Value": {
+         "StringWithMarkup": [
+          {
+           "String": "Central Nervous System Stimulants; Phosphodiesterase Inhibitors; Purinergic P1 Receptor Antagonists"
+          }
+         ]
+        }
+       },
+       {
+        "ReferenceNumber": 67,
+        "Description": "PEER REVIEWED",
+        "Reference": [
+         "American Society of Health-System Pharmacists 2013; Drug Information 2013. Bethesda, MD. 2013, p. 2567"
+        ],
+        "ExtendedReference": [
+         {
+          "Citation": "American Society of Health-System Pharmacists 2013; Drug Information 2013. Bethesda, MD. 2013, p. 2567",
+          "Matched": {
+           "PCLID": 900077058,
+           "Citation": "American Society of Health-System Pharmacists 2013; Drug Information 2013. Bethesda, MD. 2013, p. 2567"
+          }
+         }
+        ],
+        "Value": {
+         "StringWithMarkup": [
+          {
+           "String": "Caffeine is used orally as a mild CNS stimulant to aid in staying awake and to restore mental alertness in fatigued patients.",
+           "Markup": [
+            {
+             "Start": 0,
+             "Length": 8,
+             "URL": "https://pubchem.ncbi.nlm.nih.gov/compound/Caffeine",
+             "Type": "PubChem Internal Link",
+             "Extra": "CID-2519"
+            }
+           ]
+          }
+         ]
+        }
+       },
+       {
+        "ReferenceNumber": 67,
+        "Description": "PEER REVIEWED",
+        "Reference": [
+         "American Society of Health-System Pharmacists 2013; Drug Information 2013. Bethesda, MD. 2013, p. 2567"
+        ],
+        "ExtendedReference": [
+         {
+          "Citation": "American Society of Health-System Pharmacists 2013; Drug Information 2013. Bethesda, MD. 2013, p. 2567",
+          "Matched": {
+           "PCLID": 900077058,
+           "Citation": "American Society of Health-System Pharmacists 2013; Drug Information 2013. Bethesda, MD. 2013, p. 2567"
+          }
+         }
+        ],
+        "Value": {
+         "StringWithMarkup": [
+          {
+           "String": "Apnea of prematurity. Caffeine citrate is used iv or orally in the short-term (10-12 days) treatment of apnea of prematurity in neonates who are between 28 and less than 33 weeks of gestational age. Caffeine is designated an orphan drug by the US Food and Drug Administration (FDA) for use in apnea in premature neonates.",
+           "Markup": [
+            {
+             "Start": 22,
+             "Length": 16,
+             "URL": "https://pubchem.ncbi.nlm.nih.gov/compound/Caffeine%20citrate",
+             "Type": "PubChem Internal Link",
+             "Extra": "CID-6241"
+            },
+            {
+             "Start": 199,
+             "Length": 8,
+             "URL": "https://pubchem.ncbi.nlm.nih.gov/compound/Caffeine",
+             "Type": "PubChem Internal Link",
+             "Extra": "CID-2519"
+            }
+           ]
+          }
+         ]
+        }
+       },
+       {
+        "ReferenceNumber": 67,
+        "Description": "PEER REVIEWED",
+        "Reference": [
+         "American Society of Health-System Pharmacists 2013; Drug Information 2013. Bethesda, MD. 2013, p. 2567"
+        ],
+        "ExtendedReference": [
+         {
+          "Citation": "American Society of Health-System Pharmacists 2013; Drug Information 2013. Bethesda, MD. 2013, p. 2567",
+          "Matched": {
+           "PCLID": 900077058,
+           "Citation": "American Society of Health-System Pharmacists 2013; Drug Information 2013. Bethesda, MD. 2013, p. 2567"
+          }
+         }
+        ],
+        "Value": {
+         "StringWithMarkup": [
+          {
+           "String": "Caffeine is used in combination with ergotamine tartrate to abort vascular headaches such as migraine and cluster headaches (histamine cephalalgia).",
+           "Markup": [
+            {
+             "Start": 0,
+             "Length": 8,
+             "URL": "https://pubchem.ncbi.nlm.nih.gov/compound/Caffeine",
+             "Type": "PubChem Internal Link",
+             "Extra": "CID-2519"
+            },
+            {
+             "Start": 37,
+             "Length": 19,
+             "URL": "https://pubchem.ncbi.nlm.nih.gov/compound/ergotamine%20tartrate",
+             "Type": "PubChem Internal Link",
+             "Extra": "CID-9787"
+            },
+            {
+             "Start": 125,
+             "Length": 9,
+             "URL": "https://pubchem.ncbi.nlm.nih.gov/compound/histamine",
+             "Type": "PubChem Internal Link",
+             "Extra": "CID-774"
+            }
+           ]
+          }
+         ]
+        }
+       },
+       {
+        "ReferenceNumber": 67,
+        "Description": "PEER REVIEWED",
+        "Value": {
+         "StringWithMarkup": [
+          {
+           "String": "For more Therapeutic Uses (Complete) data for CAFFEINE (11 total), please visit the HSDB record page.",
+           "Markup": [
+            {
+             "Start": 84,
+             "Length": 16,
+             "URL": "https://pubchem.ncbi.nlm.nih.gov/source/hsdb/36#section=Therapeutic-Uses-(Complete)"
+            },
+            {
+             "Start": 46,
+             "Length": 8,
+             "URL": "https://pubchem.ncbi.nlm.nih.gov/compound/CAFFEINE",
+             "Type": "PubChem Internal Link",
+             "Extra": "CID-2519"
+            }
+           ]
+          }
+         ]
+        }
+       }
+      ]
+     },
+     {
+      "TOCHeading": "Drug Development Summary",
+      "Description": "Development summary of drugs or clinical candidate drugs",
+      "DisplayControls": {
+       "CreateTable": {
+        "FromInformationIn": "Subsections",
+        "NumberOfColumns": 2,
+        "ColumnContents": [
+         "Name",
+         "Value"
+        ]
+       }
+      },
+      "Section": [
+       {
+        "TOCHeading": "Max Phase",
+        "Description": "Maximum phase of development reached for the compound. Possible values are approved, phase 3, phase 2, phase 1, early phase 1 and unknown.",
+        "URL": "https://chembl.blogspot.com/2023/03/what-is-max-phase-in-chembl.html",
+        "Information": [
+         {
+          "ReferenceNumber": 20,
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "Approved"
+            }
+           ]
+          }
+         }
+        ]
+       },
+       {
+        "TOCHeading": "First Approval",
+        "Description": "Earliest known approval year for the drug",
+        "Information": [
+         {
+          "ReferenceNumber": 20,
+          "Value": {
+           "Number": [
+            1948
+           ]
+          }
+         }
+        ]
+       },
+       {
+        "TOCHeading": "Availability Type",
+        "Description": "Marking status of a drug's availability, such as prescription, over-the-counter, or discontinued.",
+        "Information": [
+         {
+          "ReferenceNumber": 20,
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "Over the Counter"
+            }
+           ]
+          }
+         }
+        ]
+       },
+       {
+        "TOCHeading": "Route of Administration",
+        "Description": "Route of administration refers to the pathway by which a drug is introduced into the body to achieve its therapeutic effect. Common values include oral, parenteral, and topical.",
+        "Information": [
+         {
+          "ReferenceNumber": 20,
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "Oral; Parenteral; Topical"
+            }
+           ]
+          }
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "TOCHeading": "Drug Warnings",
+      "Description": "Drug warnings information collected by external sources such as the Hazardous Substances Data Bank (HSDB) from various sources, including US Pharmacopeia (USP), physicians desk references, MSDS, etc.",
+      "URL": "https://pubchem.ncbi.nlm.nih.gov/source/11933",
+      "Information": [
+       {
+        "ReferenceNumber": 67,
+        "Description": "PEER REVIEWED",
+        "Reference": [
+         "American Society of Health-System Pharmacists 2013; Drug Information 2013. Bethesda, MD. 2013, p. 2568"
+        ],
+        "ExtendedReference": [
+         {
+          "Citation": "American Society of Health-System Pharmacists 2013; Drug Information 2013. Bethesda, MD. 2013, p. 2568",
+          "Matched": {
+           "PCLID": 900124143,
+           "Citation": "American Society of Health-System Pharmacists 2013; Drug Information 2013. Bethesda, MD. 2013, p. 2568"
+          }
+         }
+        ],
+        "Value": {
+         "StringWithMarkup": [
+          {
+           "String": "Because it has been suggested that caffeine may promote gastric ulceration, the drug should be used cautiously in patients with a history of peptic ulcer. Because of its suspected arrhythmogenic potential, it is generally recommended that caffeine be avoided in patients with symptomatic cardiac arrhythmias and/or palpitations and during the first several days to weeks after an acute myocardial infarction",
+           "Markup": [
+            {
+             "Start": 35,
+             "Length": 8,
+             "URL": "https://pubchem.ncbi.nlm.nih.gov/compound/caffeine",
+             "Type": "PubChem Internal Link",
+             "Extra": "CID-2519"
+            },
+            {
+             "Start": 239,
+             "Length": 8,
+             "URL": "https://pubchem.ncbi.nlm.nih.gov/compound/caffeine",
+             "Type": "PubChem Internal Link",
+             "Extra": "CID-2519"
+            }
+           ]
+          }
+         ]
+        }
+       },
+       {
+        "ReferenceNumber": 67,
+        "Description": "PEER REVIEWED",
+        "Reference": [
+         "American Society of Health-System Pharmacists 2013; Drug Information 2013. Bethesda, MD. 2013, p. 2568"
+        ],
+        "ExtendedReference": [
+         {
+          "Citation": "American Society of Health-System Pharmacists 2013; Drug Information 2013. Bethesda, MD. 2013, p. 2568",
+          "Matched": {
+           "PCLID": 900124143,
+           "Citation": "American Society of Health-System Pharmacists 2013; Drug Information 2013. Bethesda, MD. 2013, p. 2568"
+          }
+         }
+        ],
+        "Value": {
+         "StringWithMarkup": [
+          {
+           "String": "Prior to initiation of caffeine citrate therapy, baseline serum concentrations of caffeine should be measured in neonates previously treated with theophylline, since preterm neonates metabolize theophylline to caffeine. Similarly, baseline serum concentrations of caffeine should be measured in infants born to mothers who consumed caffeine prior to delivery since caffeine readily crosses the placenta.  Serious toxicity has been reported when serum caffeine concentrations exceed 50 ug/mL. /Caffeine citrate/",
+           "Markup": [
+            {
+             "Start": 23,
+             "Length": 16,
+             "URL": "https://pubchem.ncbi.nlm.nih.gov/compound/caffeine%20citrate",
+             "Type": "PubChem Internal Link",
+             "Extra": "CID-6241"
+            },
+            {
+             "Start": 82,
+             "Length": 8,
+             "URL": "https://pubchem.ncbi.nlm.nih.gov/compound/caffeine",
+             "Type": "PubChem Internal Link",
+             "Extra": "CID-2519"
+            },
+            {
+             "Start": 146,
+             "Length": 12,
+             "URL": "https://pubchem.ncbi.nlm.nih.gov/compound/theophylline",
+             "Type": "PubChem Internal Link",
+             "Extra": "CID-2153"
+            },
+            {
+             "Start": 194,
+             "Length": 12,
+             "URL": "https://pubchem.ncbi.nlm.nih.gov/compound/theophylline",
+             "Type": "PubChem Internal Link",
+             "Extra": "CID-2153"
+            },
+            {
+             "Start": 210,
+             "Length": 8,
+             "URL": "https://pubchem.ncbi.nlm.nih.gov/compound/caffeine",
+             "Type": "PubChem Internal Link",
+             "Extra": "CID-2519"
+            },
+            {
+             "Start": 264,
+             "Length": 8,
+             "URL": "https://pubchem.ncbi.nlm.nih.gov/compound/caffeine",
+             "Type": "PubChem Internal Link",
+             "Extra": "CID-2519"
+            },
+            {
+             "Start": 332,
+             "Length": 8,
+             "URL": "https://pubchem.ncbi.nlm.nih.gov/compound/caffeine",
+             "Type": "PubChem Internal Link",
+             "Extra": "CID-2519"
+            },
+            {
+             "Start": 365,
+             "Length": 8,
+             "URL": "https://pubchem.ncbi.nlm.nih.gov/compound/caffeine",
+             "Type": "PubChem Internal Link",
+             "Extra": "CID-2519"
+            },
+            {
+             "Start": 451,
+             "Length": 8,
+             "URL": "https://pubchem.ncbi.nlm.nih.gov/compound/caffeine",
+             "Type": "PubChem Internal Link",
+             "Extra": "CID-2519"
+            },
+            {
+             "Start": 493,
+             "Length": 16,
+             "URL": "https://pubchem.ncbi.nlm.nih.gov/compound/Caffeine%20citrate",
+             "Type": "PubChem Internal Link",
+             "Extra": "CID-6241"
+            }
+           ]
+          }
+         ]
+        }
+       },
+       {
+        "ReferenceNumber": 67,
+        "Description": "PEER REVIEWED",
+        "Reference": [
+         "American Society of Health-System Pharmacists 2013; Drug Information 2013. Bethesda, MD. 2013, p. 2568"
+        ],
+        "ExtendedReference": [
+         {
+          "Citation": "American Society of Health-System Pharmacists 2013; Drug Information 2013. Bethesda, MD. 2013, p. 2568",
+          "Matched": {
+           "PCLID": 900124143,
+           "Citation": "American Society of Health-System Pharmacists 2013; Drug Information 2013. Bethesda, MD. 2013, p. 2568"
+          }
+         }
+        ],
+        "Value": {
+         "StringWithMarkup": [
+          {
+           "String": "In clinical trials reported in the literature, cases of hypoglycemia and hyperglycemia have been reported in patients receiving caffeine; therefore, blood glucose concentration may need to be monitored periodically in neonates receiving caffeine citrate. /Caffeine citrate/",
+           "Markup": [
+            {
+             "Start": 128,
+             "Length": 8,
+             "URL": "https://pubchem.ncbi.nlm.nih.gov/compound/caffeine",
+             "Type": "PubChem Internal Link",
+             "Extra": "CID-2519"
+            },
+            {
+             "Start": 155,
+             "Length": 7,
+             "URL": "https://pubchem.ncbi.nlm.nih.gov/compound/glucose",
+             "Type": "PubChem Internal Link",
+             "Extra": "CID-5793"
+            },
+            {
+             "Start": 237,
+             "Length": 16,
+             "URL": "https://pubchem.ncbi.nlm.nih.gov/compound/caffeine%20citrate",
+             "Type": "PubChem Internal Link",
+             "Extra": "CID-6241"
+            },
+            {
+             "Start": 256,
+             "Length": 16,
+             "URL": "https://pubchem.ncbi.nlm.nih.gov/compound/Caffeine%20citrate",
+             "Type": "PubChem Internal Link",
+             "Extra": "CID-6241"
+            }
+           ]
+          }
+         ]
+        }
+       },
+       {
+        "ReferenceNumber": 67,
+        "Description": "PEER REVIEWED",
+        "Reference": [
+         "American Society of Health-System Pharmacists 2013; Drug Information 2013. Bethesda, MD. 2013, p. 2568"
+        ],
+        "ExtendedReference": [
+         {
+          "Citation": "American Society of Health-System Pharmacists 2013; Drug Information 2013. Bethesda, MD. 2013, p. 2568",
+          "Matched": {
+           "PCLID": 900124143,
+           "Citation": "American Society of Health-System Pharmacists 2013; Drug Information 2013. Bethesda, MD. 2013, p. 2568"
+          }
+         }
+        ],
+        "Value": {
+         "StringWithMarkup": [
+          {
+           "String": "During the placebo-controlled trial of caffeine citrate establishing efficacy in the US for apnea of prematurity, 6 cases of necrotizing enterocolitis developed among the 85 neonates studied, 3 cases of which were fatal.  Five of the 6 neonates had been randomized to treatment with or had been exposed to caffeine citrate.  Reports in the literature have raised the possibility of an association betwen the use of methylxanthines and the development of necrotizing enterocolitis, although a causal relationship between methylxanthine use and the development of necrotizing enterocolitis have not been established.  Therefore, as with all premature neonates, patients being treated with caffeine citrate should be monitored carefully for the development of necrotizing enterocolitis. /Caffeine citrate/",
+           "Markup": [
+            {
+             "Start": 39,
+             "Length": 16,
+             "URL": "https://pubchem.ncbi.nlm.nih.gov/compound/caffeine%20citrate",
+             "Type": "PubChem Internal Link",
+             "Extra": "CID-6241"
+            },
+            {
+             "Start": 306,
+             "Length": 16,
+             "URL": "https://pubchem.ncbi.nlm.nih.gov/compound/caffeine%20citrate",
+             "Type": "PubChem Internal Link",
+             "Extra": "CID-6241"
+            },
+            {
+             "Start": 520,
+             "Length": 14,
+             "URL": "https://pubchem.ncbi.nlm.nih.gov/compound/methylxanthine",
+             "Type": "PubChem Internal Link",
+             "Extra": "CID-11147906"
+            },
+            {
+             "Start": 687,
+             "Length": 16,
+             "URL": "https://pubchem.ncbi.nlm.nih.gov/compound/caffeine%20citrate",
+             "Type": "PubChem Internal Link",
+             "Extra": "CID-6241"
+            },
+            {
+             "Start": 785,
+             "Length": 16,
+             "URL": "https://pubchem.ncbi.nlm.nih.gov/compound/Caffeine%20citrate",
+             "Type": "PubChem Internal Link",
+             "Extra": "CID-6241"
+            }
+           ]
+          }
+         ]
+        }
+       },
+       {
+        "ReferenceNumber": 67,
+        "Description": "PEER REVIEWED",
+        "Value": {
+         "StringWithMarkup": [
+          {
+           "String": "For more Drug Warnings (Complete) data for CAFFEINE (25 total), please visit the HSDB record page.",
+           "Markup": [
+            {
+             "Start": 81,
+             "Length": 16,
+             "URL": "https://pubchem.ncbi.nlm.nih.gov/source/hsdb/36#section=Drug-Warnings-(Complete)"
+            },
+            {
+             "Start": 43,
+             "Length": 8,
+             "URL": "https://pubchem.ncbi.nlm.nih.gov/compound/CAFFEINE",
+             "Type": "PubChem Internal Link",
+             "Extra": "CID-2519"
+            }
+           ]
+          }
+         ]
+        }
+       }
+      ]
+     },
+     {
+      "TOCHeading": "Reported Fatal Dose",
+      "Description": "The fatal dose (also called lethal dose) is the amount of a chemical that is likely to cause death; it varies in relation to the type of animal and the route of administration.  This section provides information on the fatal human dose from the Hazardous Substances Data Bank (HSDB).",
+      "URL": "https://pubchem.ncbi.nlm.nih.gov/source/11933",
+      "Information": [
+       {
+        "ReferenceNumber": 67,
+        "Description": "PEER REVIEWED",
+        "Reference": [
+         "American Society of Health-System Pharmacists 2013; Drug Information 2013. Bethesda, MD. 2013, p. 2569"
+        ],
+        "ExtendedReference": [
+         {
+          "Citation": "American Society of Health-System Pharmacists 2013; Drug Information 2013. Bethesda, MD. 2013, p. 2569",
+          "Matched": {
+           "PCLID": 900124786,
+           "Citation": "American Society of Health-System Pharmacists 2013; Drug Information 2013. Bethesda, MD. 2013, p. 2569"
+          }
+         }
+        ],
+        "Value": {
+         "StringWithMarkup": [
+          {
+           "String": "In adults, iv doses of 57 mg/kg and oral doses of 18-50 g have been fatal."
+          }
+         ]
+        }
+       },
+       {
+        "ReferenceNumber": 67,
+        "Description": "PEER REVIEWED",
+        "Reference": [
+         "American Society of Health-System Pharmacists 2013; Drug Information 2013. Bethesda, MD. 2013, p. 2569"
+        ],
+        "ExtendedReference": [
+         {
+          "Citation": "American Society of Health-System Pharmacists 2013; Drug Information 2013. Bethesda, MD. 2013, p. 2569",
+          "Matched": {
+           "PCLID": 900124786,
+           "Citation": "American Society of Health-System Pharmacists 2013; Drug Information 2013. Bethesda, MD. 2013, p. 2569"
+          }
+         }
+        ],
+        "Value": {
+         "StringWithMarkup": [
+          {
+           "String": "In one 5-year-old patient, death occurred following oral ingestion of approximately 3 g of caffeine.",
+           "Markup": [
+            {
+             "Start": 91,
+             "Length": 8,
+             "URL": "https://pubchem.ncbi.nlm.nih.gov/compound/caffeine",
+             "Type": "PubChem Internal Link",
+             "Extra": "CID-2519"
+            }
+           ]
+          }
+         ]
+        }
+       }
+      ]
+     },
+     {
+      "TOCHeading": "Drug Tolerance",
+      "Description": "Drug tolerance refers to the reduced reaction of the body to a drug following its repeated use. Although increasing its dosage may re-amplify the drug's effects, this may accelerate tolerance, further reducing the drug's effects.  This section provides information on drug tolerance in humans and other species.",
+      "Information": [
+       {
+        "ReferenceNumber": 67,
+        "Description": "PEER REVIEWED",
+        "Reference": [
+         "American Society of Health-System Pharmacists 2013; Drug Information 2013. Bethesda, MD. 2013, p. 2569"
+        ],
+        "ExtendedReference": [
+         {
+          "Citation": "American Society of Health-System Pharmacists 2013; Drug Information 2013. Bethesda, MD. 2013, p. 2569",
+          "Matched": {
+           "PCLID": 900124786,
+           "Citation": "American Society of Health-System Pharmacists 2013; Drug Information 2013. Bethesda, MD. 2013, p. 2569"
+          }
+         }
+        ],
+        "Value": {
+         "StringWithMarkup": [
+          {
+           "String": "Prolonged, high intake of caffeine may produce tolerance...",
+           "Markup": [
+            {
+             "Start": 26,
+             "Length": 8,
+             "URL": "https://pubchem.ncbi.nlm.nih.gov/compound/caffeine",
+             "Type": "PubChem Internal Link",
+             "Extra": "CID-2519"
+            }
+           ]
+          }
+         ]
+        }
+       }
+      ]
+     },
+     {
+      "TOCHeading": "Biomarker Information",
+      "Description": "The term \"biomarker\", a portmanteau of \"biological marker\", is a measurable substance in an organism whose presence is indicative of some phenomenon such as disease, infection, or environmental exposure.",
+      "Information": [
+       {
+        "ReferenceNumber": 99,
+        "Value": {
+         "ExternalTableName": "markerdb"
+        }
+       }
+      ]
+     },
+     {
+      "TOCHeading": "Drug Targets",
+      "Description": "Drug targets for this compound. Drug targets are the specific molecules in the body that a drug interacts with to produce its effects.",
+      "Information": [
+       {
+        "ReferenceNumber": 269,
+        "Value": {
+         "ExternalTableName": "opentargets_known_drugs"
+        }
+       }
+      ]
+     },
+     {
+      "TOCHeading": "Drug-Drug Interactions",
+      "Description": "Drug-drug interactions for this compound.  Drug-drug interactions occur when two or more drugs react with each other. This drug-drug interaction may cause you to experience an unexpected side effect. For example, mixing a drug you take to help you sleep (a sedative) and a drug you take for allergies (an antihistamine) can slow your reactions and make driving a car or operating machinery dangerous.",
+      "URL": "https://www.fda.gov/drugs/resources-you-drugs/drug-interactions-what-you-should-know",
+      "Information": [
+       {
+        "ReferenceNumber": 35,
+        "Value": {
+         "ExternalTableName": "drugbankddi"
+        }
+       }
+      ]
+     }
+    ]
+   }
+  ],
+  "Reference": [
+   {
+    "ReferenceNumber": 20,
+    "SourceName": "ChEMBL",
+    "SourceID": "Compound::CHEMBL113",
+    "Name": "CAFFEINE",
+    "Description": "ChEMBL or ChEMBLdb is a manually curated chemical database of bioactive molecules with drug-like properties. It is maintained by the European Bioinformatics Institute (EBI), of the European Molecular Biology Laboratory (EMBL), based at the Wellcome Trust Genome Campus, Hinxton, UK.",
+    "URL": "https://www.ebi.ac.uk/chembl/explore/compound/CHEMBL113",
+    "LicenseNote": "Access to the web interface of ChEMBL is made under the EBI's Terms of Use (http://www.ebi.ac.uk/Information/termsofuse.html). The ChEMBL data is made available on a Creative Commons Attribution-Share Alike 3.0 Unported License (http://creativecommons.org/licenses/by-sa/3.0/).",
+    "LicenseURL": "http://www.ebi.ac.uk/Information/termsofuse.html",
+    "ANID": 31424975
+   },
+   {
+    "ReferenceNumber": 35,
+    "SourceName": "DrugBank",
+    "SourceID": "DB00201",
+    "Name": "Caffeine",
+    "Description": "The DrugBank database is a unique bioinformatics and cheminformatics resource that combines detailed drug (i.e. chemical, pharmacological and pharmaceutical) data with comprehensive drug target (i.e. sequence, structure, and pathway) information.",
+    "URL": "https://go.drugbank.com/drugs/DB00201",
+    "LicenseNote": "Creative Common's Attribution-NonCommercial 4.0 International License (http://creativecommons.org/licenses/by-nc/4.0/legalcode)",
+    "LicenseURL": "https://www.drugbank.ca/legal/terms_of_use",
+    "ANID": 3600734
+   },
+   {
+    "ReferenceNumber": 290,
+    "SourceName": "StatPearls",
+    "SourceID": "article-18756",
+    "Name": "Caffeine",
+    "Description": "StatPearls review books and articles identify knowledge deficits and assist in the learning process. Review books and articles are not intended to be a source of the knowledge base of medicine. The authors and editors do not warrant the information is complete or accurate. All drug indications and dosages should be verified before administration.",
+    "URL": "https://www.ncbi.nlm.nih.gov/books/n/statpearls/article-18756/",
+    "LicenseNote": "This book is distributed under the terms of the Creative Commons Attribution-NonCommercial-NoDerivatives 4.0 International (CC BY-NC-ND 4.0) ( http://creativecommons.org/licenses/by-nc-nd/4.0/ ), which permits others to distribute the work, provided that the article is not altered or used commercially. You are not required to obtain permission to distribute this article, provided that you credit the author and journal.",
+    "ANID": 49087191
+   },
+   {
+    "ReferenceNumber": 23,
+    "SourceName": "ClinicalTrials.gov",
+    "SourceID": "cid2519",
+    "Description": "ClinicalTrials.gov is an NIH registry and results database of publicly and privately supported clinical studies of human participants conducted around the world.",
+    "URL": "https://clinicaltrials.gov/",
+    "LicenseNote": "The ClinicalTrials.gov data carry an international copyright outside the United States and its Territories or Possessions. Some ClinicalTrials.gov data may be subject to the copyright of third parties; you should consult these entities for any additional terms of use.",
+    "LicenseURL": "https://clinicaltrials.gov/ct2/about-site/terms-conditions#Use",
+    "ANID": 5187137
+   },
+   {
+    "ReferenceNumber": 30,
+    "SourceName": "DailyMed",
+    "SourceID": "40b2d5c486b7ef00c1b9ae13c63bd6c6",
+    "Name": "CAFFEINE",
+    "Description": "The U.S. National Library of Medicine's DailyMed provides trustworthy information about marketed drugs. DailyMed is the official provider of FDA label information (package inserts).",
+    "URL": "https://dailymed.nlm.nih.gov/dailymed/search.cfm?labeltype=all&query=CAFFEINE",
+    "LicenseURL": "https://www.nlm.nih.gov/copyright.html",
+    "ANID": 30969432
+   },
+   {
+    "ReferenceNumber": 33,
+    "SourceName": "Drug Enforcement Administration (DEA)",
+    "SourceID": "NFLIS-Caffeine",
+    "Name": "Caffeine",
+    "Description": "This is a substance from the DEA National Forensic Laboratory Information System (NFLIS)-Drug Database.",
+    "URL": "https://www.nflis.deadiversion.usdoj.gov/substance-view.xhtml",
+    "LicenseNote": "Unless otherwise indicated, information on Department of Justice websites is in the public domain and may be copied and distributed without permission. Citation of the Department of Justice as source of the information is appreciated, as appropriate.",
+    "LicenseURL": "https://www.justice.gov/legalpolicies",
+    "ANID": 55554464
+   },
+   {
+    "ReferenceNumber": 37,
+    "SourceName": "Drugs and Lactation Database (LactMed)",
+    "SourceID": "LM582",
+    "Name": "Caffeine",
+    "Description": "The LactMed(R) database contains information on drugs and other chemicals to which breastfeeding mothers may be exposed. https://www.ncbi.nlm.nih.gov/books/NBK501922/",
+    "URL": "https://www.ncbi.nlm.nih.gov/books/n/lactmed/LM582/",
+    "LicenseURL": "https://www.nlm.nih.gov/copyright.html",
+    "ANID": 24797118
+   },
+   {
+    "ReferenceNumber": 97,
+    "SourceName": "LiverTox",
+    "SourceID": "Caffeine",
+    "Name": "Caffeine",
+    "Description": "LIVERTOX provides up-to-date, accurate, and easily accessed information on the diagnosis, cause, frequency, patterns, and management of liver injury attributable to prescription and nonprescription medications, herbals and dietary supplements.",
+    "URL": "https://www.ncbi.nlm.nih.gov/books/n/livertox/Caffeine/",
+    "LicenseURL": "https://www.nlm.nih.gov/copyright.html",
+    "IsToxnet": true,
+    "ANID": 9158358
+   },
+   {
+    "ReferenceNumber": 38,
+    "SourceName": "Drugs@FDA",
+    "SourceID": "40b2d5c486b7ef00c1b9ae13c63bd6c6",
+    "Name": "CAFFEINE",
+    "Description": "Drugs@FDA includes most of the drug products approved for human use since 1939. This includes prescription, generic, over-the-counter and therapeutic biological products. The majority of patient information, labels, approval letters and reviews are available for drug products approved since 1998.",
+    "URL": "https://www.accessdata.fda.gov/scripts/cder/daf/",
+    "LicenseNote": "Unless otherwise noted, the contents of the FDA website (www.fda.gov), both text and graphics, are not copyrighted. They are in the public domain and may be republished, reprinted and otherwise used freely by anyone without the need to obtain permission from FDA. Credit to the U.S. Food and Drug Administration as the source is appreciated but not required.",
+    "LicenseURL": "https://www.fda.gov/about-fda/about-website/website-policies#linking",
+    "ANID": 38969387
+   },
+   {
+    "ReferenceNumber": 49,
+    "SourceName": "EU Clinical Trials Register",
+    "SourceID": "cid2519",
+    "Description": "The EU Clinical Trials Register contains information on interventional clinical trials on medicines conducted in the European Union (EU), or the European Economic Area (EEA) which started after 1 May 2004.",
+    "URL": "https://www.clinicaltrialsregister.eu/",
+    "ANID": 6479052
+   },
+   {
+    "ReferenceNumber": 55,
+    "SourceName": "European Medicines Agency (EMA)",
+    "SourceID": "3b633ca4e1c28312e87ad3834cccc610",
+    "Name": "CAFFEINE",
+    "Description": "The European Medicines Agency (EMA) presents information on regulatory topics of the medicinal product lifecycle in EU countries.",
+    "URL": "https://www.ema.europa.eu/en/homepage",
+    "LicenseNote": "Information on the European Medicines Agency's (EMA)  website is subject to a disclaimer and copyright and limited reproduction notices.",
+    "LicenseURL": "https://www.ema.europa.eu/en/about-us/about-website/legal-notice",
+    "ANID": 55597913
+   },
+   {
+    "ReferenceNumber": 60,
+    "SourceName": "FDA Orange Book",
+    "SourceID": "dc64c1e418da2adc577180a88b5abc6c",
+    "Name": "CAFFEINE",
+    "Description": "The publication, Approved Drug Products with Therapeutic Equivalence Evaluations (the List, commonly known as the Orange Book), identifies drug products approved on the basis of safety and effectiveness by the Food and Drug Administration (FDA) under the Federal Food, Drug, and Cosmetic Act (the Act).",
+    "URL": "https://www.fda.gov/drugs/drug-approvals-and-databases/approved-drug-products-therapeutic-equivalence-evaluations-orange-book",
+    "LicenseNote": "Unless otherwise noted, the contents of the FDA website (www.fda.gov), both text and graphics, are not copyrighted. They are in the public domain and may be republished, reprinted and otherwise used freely by anyone without the need to obtain permission from FDA. Credit to the U.S. Food and Drug Administration as the source is appreciated but not required.",
+    "LicenseURL": "https://www.fda.gov/about-fda/about-website/website-policies#linking",
+    "ANID": 35234264
+   },
+   {
+    "ReferenceNumber": 67,
+    "SourceName": "Hazardous Substances Data Bank (HSDB)",
+    "SourceID": "36",
+    "Name": "CAFFEINE",
+    "Description": "The Hazardous Substances Data Bank (HSDB) is a toxicology database that focuses on the toxicology of potentially hazardous chemicals. It provides information on human exposure, industrial hygiene, emergency handling procedures, environmental fate, regulatory requirements, nanomaterials, and related areas. The information in HSDB has been assessed by a Scientific Review Panel.",
+    "URL": "https://pubchem.ncbi.nlm.nih.gov/source/hsdb/36",
+    "LicenseURL": "https://www.nlm.nih.gov/web_policies.html",
+    "IsToxnet": true,
+    "ANID": 7
+   },
+   {
+    "ReferenceNumber": 99,
+    "SourceName": "MarkerDB",
+    "SourceID": "Compound::664",
+    "Name": "Caffeine",
+    "Description": "MarkerDB is a freely available electronic database that attempts to consolidate information on all known clinical and a selected set of pre-clinical biomarkers into a single resource.",
+    "URL": "https://markerdb.ca/chemicals/664",
+    "LicenseNote": "This work is licensed under a Creative Commons Attribution-NonCommercial 4.0 International License.",
+    "LicenseURL": "https://markerdb.ca/",
+    "ANID": 19432323
+   },
+   {
+    "ReferenceNumber": 236,
+    "SourceName": "National Drug Code (NDC) Directory",
+    "SourceID": "db946667bedcae296fe898ee07efaa71",
+    "Name": "CAFFEINE",
+    "Description": "The National Drug Code (NDC) is a unique, three-segment number that serves as FDA's identifier for drugs. The NDC Directory contains information on active and certified finished and unfinished drugs submitted to FDA.",
+    "URL": "https://www.fda.gov/drugs/drug-approvals-and-databases/national-drug-code-directory",
+    "LicenseNote": "Unless otherwise noted, the contents of the FDA website (www.fda.gov), both text and graphics, are not copyrighted. They are in the public domain and may be republished, reprinted and otherwise used freely by anyone without the need to obtain permission from FDA. Credit to the U.S. Food and Drug Administration as the source is appreciated but not required.",
+    "LicenseURL": "https://www.fda.gov/about-fda/about-website/website-policies#linking",
+    "ANID": 31082830
+   },
+   {
+    "ReferenceNumber": 251,
+    "SourceName": "NIPH Clinical Trials Search of Japan",
+    "SourceID": "cid2519",
+    "Description": "NIPH Clinical Trials Search of Japan allows one to search clinical research (trials) from the registries of three institutions; the University Hospital Medical Information Network Center (UMIN-CTR), the Japan Pharmaceutical Information Center (JAPIC), and the Japan Medical Association Center for Clinical Trials.",
+    "URL": "https://rctportal.mhlw.go.jp/en/",
+    "ANID": 6486682
+   },
+   {
+    "ReferenceNumber": 269,
+    "SourceName": "Open Targets",
+    "SourceID": "Compound::CHEMBL113",
+    "Name": "CAFFEINE",
+    "Description": "The Open Targets Platform is a comprehensive tool that supports systematic identification and prioritisation of potential therapeutic drug targets.",
+    "URL": "https://platform.opentargets.org/drug/CHEMBL113",
+    "LicenseNote": "Datasets generated by the Open Targets Platform are freely available for download.",
+    "LicenseURL": "https://platform-docs.opentargets.org/licence",
+    "ANID": 45234555
+   }
+  ]
+ }
+}

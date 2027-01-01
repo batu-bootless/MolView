@@ -1,0 +1,753 @@
+{
+ "Record": {
+  "RecordType": "CID",
+  "RecordNumber": 5281800,
+  "RecordTitle": "Verbascoside",
+  "Section": [
+   {
+    "TOCHeading": "Spectral Information",
+    "Description": "Spectral data for this compound, including 1-D and 2-D nuclear magnetic resonance (NMR), Infrared (IR), Raman, and Ultraviolet (UV) spectroscopy, mass spectrometry (MS), and chromatography.",
+    "Section": [
+     {
+      "TOCHeading": "1D NMR Spectra",
+      "Description": "One-dimensional (1D) nuclear magnetic resonance (NMR) spectra.",
+      "DisplayControls": {
+       "CreateTable": {
+        "FromInformationIn": "ThisSection",
+        "NumberOfColumns": 2,
+        "ColumnContents": [
+         "Name",
+         "Value"
+        ]
+       },
+       "ShowAtMost": 2
+      },
+      "Section": [
+       {
+        "TOCHeading": "13C NMR Spectra",
+        "Description": "Carbon-13 nuclear magnetic resonance (NMR) spectroscopy (also known as 13C NMR) is a version of NMR spectroscopy used to elucidate the structure of carbon-containing compounds.",
+        "DisplayControls": {
+         "CreateTable": {
+          "FromInformationIn": "ThisSection",
+          "NumberOfColumns": 2,
+          "ColumnContents": [
+           "Name",
+           "Value"
+          ]
+         },
+         "ShowAtMost": 2
+        },
+        "Information": [
+         {
+          "ReferenceNumber": 49,
+          "Name": "Copyright",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "Copyright © 2016-2025 W. Robien, Inst. of Org. Chem., Univ. of Vienna. All Rights Reserved."
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 49,
+          "Name": "Thumbnail",
+          "URL": "https://spectrabase.com/spectrum/IdklpwH6eJp",
+          "Value": {
+           "ExternalDataURL": [
+            "https://pubchem.ncbi.nlm.nih.gov/image/imgsrv.fcgi?spectrabaseid=IdklpwH6eJp"
+           ],
+           "MimeType": "image/png"
+          }
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "TOCHeading": "Mass Spectrometry",
+      "Description": "Mass spectrometry (MS or mass spec) is a technique to determine molecular structure through ionization and fragmentation of the parent compound into smaller components.",
+      "URL": "https://chem.libretexts.org/Bookshelves/Organic_Chemistry/Supplemental_Modules_(Organic_Chemistry)/Spectroscopy/Mass_Spectrometry",
+      "DisplayControls": {
+       "CreateTable": {
+        "FromInformationIn": "ThisSection",
+        "NumberOfColumns": 2,
+        "ColumnContents": [
+         "Name",
+         "Value"
+        ]
+       },
+       "ShowAtMost": 2
+      },
+      "Section": [
+       {
+        "TOCHeading": "MS-MS",
+        "Description": "Data from tandem mass spectrometry (MS-MS) experiments.",
+        "URL": "https://goldbook.iupac.org/terms/view/T06250",
+        "DisplayControls": {
+         "CreateTable": {
+          "FromInformationIn": "ThisSection",
+          "NumberOfColumns": 2,
+          "ColumnContents": [
+           "Name",
+           "Value"
+          ]
+         },
+         "ShowAtMost": 2
+        },
+        "Information": [
+         {
+          "ReferenceNumber": 44,
+          "Name": "NIST Number",
+          "Value": {
+           "Number": [
+            1164144
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 44,
+          "Name": "Instrument Type",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "IT/ion trap"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 44,
+          "Name": "Collision Energy",
+          "Value": {
+           "Number": [
+            0
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 44,
+          "Name": "Spectrum Type",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "MS2"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 44,
+          "Name": "Precursor Type",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "[M-H]-"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 44,
+          "Name": "Precursor m/z",
+          "Value": {
+           "Number": [
+            623.1981
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 44,
+          "Name": "Total Peaks",
+          "Value": {
+           "Number": [
+            24
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 44,
+          "Name": "m/z Top Peak",
+          "Value": {
+           "Number": [
+            461.2
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 44,
+          "Name": "m/z 2nd Highest",
+          "Value": {
+           "Number": [
+            462.1
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 44,
+          "Name": "m/z 3rd Highest",
+          "Value": {
+           "Number": [
+            625.2
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 44,
+          "Name": "Thumbnail",
+          "Value": {
+           "ExternalDataURL": [
+            "https://pubchem.ncbi.nlm.nih.gov/rest/pug_view/data/key/282452_1"
+           ],
+           "MimeType": "image/png"
+          }
+         }
+        ]
+       },
+       {
+        "TOCHeading": "Other MS",
+        "Description": "This section provides this compound's mass spectrometry (MS) information that is not shown in other sections.",
+        "DisplayControls": {
+         "CreateTable": {
+          "FromInformationIn": "ThisSection",
+          "NumberOfColumns": 2,
+          "ColumnContents": [
+           "Name",
+           "Value"
+          ]
+         },
+         "ShowAtMost": 2
+        },
+        "Information": [
+         {
+          "ReferenceNumber": 35,
+          "Name": "MoNA ID",
+          "URL": "https://mona.fiehnlab.ucdavis.edu/spectra/display/MSn035465",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "MSn035465"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 35,
+          "Name": "MS Category",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "Experimental"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 35,
+          "Name": "MS Type",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "Other"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 35,
+          "Name": "MS Level",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "MS2"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 35,
+          "Name": "Precursor Type",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "[M+NH4]+"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 35,
+          "Name": "Precursor m/z",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "642.239243"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 35,
+          "Name": "Instrument",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "Orbitrap ID-X"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 35,
+          "Name": "Instrument Type",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "Orbitrap"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 35,
+          "Name": "Ionization Mode",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "positive"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 35,
+          "Name": "Collision Energy",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "20.0,15.0,60.0"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 35,
+          "Name": "Top 5 Peaks",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "163.039072 100"
+            },
+            {
+             "String": "325.092064 29.11"
+            },
+            {
+             "String": "71.04895 13.76"
+            },
+            {
+             "String": "145.028472 13.63"
+            },
+            {
+             "String": "85.028272 12.62"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 35,
+          "Name": "SPLASH",
+          "URL": "https://mona.fiehnlab.ucdavis.edu/spectra/browse?query=exists(splash.splash:%27splash10-03di-2902000000-bfe001532839b8302a4c%27)",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "splash10-03di-2902000000-bfe001532839b8302a4c"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 35,
+          "Name": "Thumbnail",
+          "URL": "https://pubchem.ncbi.nlm.nih.gov/image/ms.cgi?peaks=163.039072:100,325.092064:29.11,71.04895:13.76,145.028472:13.63,85.028272:12.62",
+          "Value": {
+           "ExternalDataURL": [
+            "https://pubchem.ncbi.nlm.nih.gov/image/ms.cgi?peaks=163.039072:100,325.092064:29.11,71.04895:13.76,145.028472:13.63,85.028272:12.62"
+           ],
+           "MimeType": "image/svg"
+          }
+         },
+         {
+          "ReferenceNumber": 36,
+          "Name": "MoNA ID",
+          "URL": "https://mona.fiehnlab.ucdavis.edu/spectra/display/MSn035464",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "MSn035464"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 36,
+          "Name": "MS Category",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "Experimental"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 36,
+          "Name": "MS Type",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "Other"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 36,
+          "Name": "MS Level",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "MS2"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 36,
+          "Name": "Precursor Type",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "[M+H]+"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 36,
+          "Name": "Precursor m/z",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "625.212696"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 36,
+          "Name": "Instrument",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "Orbitrap ID-X"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 36,
+          "Name": "Instrument Type",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "Orbitrap"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 36,
+          "Name": "Ionization Mode",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "positive"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 36,
+          "Name": "Collision Energy",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "20.0,15.0,60.0"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 36,
+          "Name": "Top 5 Peaks",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "163.039095 100"
+            },
+            {
+             "String": "325.092559 25.25"
+            },
+            {
+             "String": "145.028961 16.44"
+            },
+            {
+             "String": "135.044479 15.73"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 36,
+          "Name": "SPLASH",
+          "URL": "https://mona.fiehnlab.ucdavis.edu/spectra/browse?query=exists(splash.splash:%27splash10-03di-0901000000-1f605bddcdfbf21739eb%27)",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "splash10-03di-0901000000-1f605bddcdfbf21739eb"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 36,
+          "Name": "Thumbnail",
+          "URL": "https://pubchem.ncbi.nlm.nih.gov/image/ms.cgi?peaks=163.039095:100,325.092559:25.25,145.028961:16.44,135.044479:15.73",
+          "Value": {
+           "ExternalDataURL": [
+            "https://pubchem.ncbi.nlm.nih.gov/image/ms.cgi?peaks=163.039095:100,325.092559:25.25,145.028961:16.44,135.044479:15.73"
+           ],
+           "MimeType": "image/svg"
+          }
+         },
+         {
+          "ReferenceNumber": 37,
+          "Name": "MoNA ID",
+          "URL": "https://mona.fiehnlab.ucdavis.edu/spectra/display/MSn027138",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "MSn027138"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 37,
+          "Name": "MS Category",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "Experimental"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 37,
+          "Name": "MS Type",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "Other"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 37,
+          "Name": "MS Level",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "MS2"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 37,
+          "Name": "Precursor Type",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "[M+Cl]-"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 37,
+          "Name": "Precursor m/z",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "659.174821"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 37,
+          "Name": "Instrument",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "Orbitrap ID-X"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 37,
+          "Name": "Instrument Type",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "Orbitrap"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 37,
+          "Name": "Ionization Mode",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "negative"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 37,
+          "Name": "Collision Energy",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "20.0,15.0"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 37,
+          "Name": "Top 5 Peaks",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "623.195762 100"
+            },
+            {
+             "String": "161.023437 3.03"
+            },
+            {
+             "String": "69.247124 2.43"
+            },
+            {
+             "String": "69.24222 2.16"
+            },
+            {
+             "String": "317.879948 1.49"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 37,
+          "Name": "SPLASH",
+          "URL": "https://mona.fiehnlab.ucdavis.edu/spectra/browse?query=exists(splash.splash:%27splash10-00di-0000009000-d25c5a95a5ea3709e802%27)",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "splash10-00di-0000009000-d25c5a95a5ea3709e802"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 37,
+          "Name": "Thumbnail",
+          "URL": "https://pubchem.ncbi.nlm.nih.gov/image/ms.cgi?peaks=623.195762:100,161.023437:3.03,69.247124:2.43,69.24222:2.16,317.879948:1.49",
+          "Value": {
+           "ExternalDataURL": [
+            "https://pubchem.ncbi.nlm.nih.gov/image/ms.cgi?peaks=623.195762:100,161.023437:3.03,69.247124:2.43,69.24222:2.16,317.879948:1.49"
+           ],
+           "MimeType": "image/svg"
+          }
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ],
+  "Reference": [
+   {
+    "ReferenceNumber": 35,
+    "SourceName": "MassBank of North America (MoNA)",
+    "SourceID": "MSn035465",
+    "Name": "Acteoside",
+    "Description": "MassBank of North America (MoNA) is a metadata-centric, auto-curating repository designed for efficient storage and querying of mass spectral records. There are total 16 MS data records(16 experimental records) for this compound, click the link above to see all spectral information at MoNA website.",
+    "URL": "https://mona.fiehnlab.ucdavis.edu/spectra/browse?query=exists(compound.metaData.name:%27InChIKey%27%20and%20compound.metaData.value:%27FBSKJMQYURKNSU-ZLSOWSIRSA-N%27)",
+    "LicenseNote": "The content of the MoNA database is licensed under CC BY 4.0.",
+    "LicenseURL": "https://mona.fiehnlab.ucdavis.edu/documentation/license",
+    "ANID": 58423917
+   },
+   {
+    "ReferenceNumber": 36,
+    "SourceName": "MassBank of North America (MoNA)",
+    "SourceID": "MSn035464",
+    "Name": "Acteoside",
+    "Description": "MassBank of North America (MoNA) is a metadata-centric, auto-curating repository designed for efficient storage and querying of mass spectral records. There are total 16 MS data records(16 experimental records) for this compound, click the link above to see all spectral information at MoNA website.",
+    "URL": "https://mona.fiehnlab.ucdavis.edu/spectra/browse?query=exists(compound.metaData.name:%27InChIKey%27%20and%20compound.metaData.value:%27FBSKJMQYURKNSU-ZLSOWSIRSA-N%27)",
+    "LicenseNote": "The content of the MoNA database is licensed under CC BY 4.0.",
+    "LicenseURL": "https://mona.fiehnlab.ucdavis.edu/documentation/license",
+    "ANID": 58423918
+   },
+   {
+    "ReferenceNumber": 37,
+    "SourceName": "MassBank of North America (MoNA)",
+    "SourceID": "MSn027138",
+    "Name": "Acteoside",
+    "Description": "MassBank of North America (MoNA) is a metadata-centric, auto-curating repository designed for efficient storage and querying of mass spectral records. There are total 16 MS data records(16 experimental records) for this compound, click the link above to see all spectral information at MoNA website.",
+    "URL": "https://mona.fiehnlab.ucdavis.edu/spectra/browse?query=exists(compound.metaData.name:%27InChIKey%27%20and%20compound.metaData.value:%27FBSKJMQYURKNSU-ZLSOWSIRSA-N%27)",
+    "LicenseNote": "The content of the MoNA database is licensed under CC BY 4.0.",
+    "LicenseURL": "https://mona.fiehnlab.ucdavis.edu/documentation/license",
+    "ANID": 58430946
+   },
+   {
+    "ReferenceNumber": 44,
+    "SourceName": "NIST Mass Spectrometry Data Center",
+    "SourceID": "MS-MS #1 for FBSKJMQYURKNSU-ZLSOWSIRSA-N",
+    "Name": "Acteoside",
+    "Description": "The NIST Mass Spectrometry Data Center, a Group in the Biomolecular Measurement Division (BMD), develops evaluated mass spectral libraries and provides related software tools. These products are intended to assist compound identification by providing reference mass spectra for GC/MS (by electron ionization) and LC-MS/MS (by tandem mass spectrometry) as well as gas phase retention indices for GC.",
+    "URL": "http://www.nist.gov/srd/nist1a.cfm",
+    "LicenseNote": "Data covered by the Standard Reference Data Act of 1968 as amended.",
+    "LicenseURL": "https://www.nist.gov/srd/public-law",
+    "ANID": 282452
+   },
+   {
+    "ReferenceNumber": 49,
+    "SourceName": "SpectraBase",
+    "SourceID": "IdklpwH6eJp",
+    "Name": "ACTEOSIDE;FRACTION-I",
+    "Description": "Wiley Science Solutions (https://sciencesolutions.wiley.com) is a leading publisher of spectral databases and KnowItAll spectroscopy software. SpectraBase provides fast text access to hundreds of thousands of NMR, IR, Raman, UV-Vis, and mass spectra.",
+    "URL": "https://spectrabase.com/spectrum/IdklpwH6eJp",
+    "ANID": 4493359
+   }
+  ]
+ }
+}

@@ -1,0 +1,3202 @@
+{
+ "Record": {
+  "RecordType": "CID",
+  "RecordNumber": 2519,
+  "RecordTitle": "Caffeine",
+  "Section": [
+   {
+    "TOCHeading": "Spectral Information",
+    "Description": "Spectral data for this compound, including 1-D and 2-D nuclear magnetic resonance (NMR), Infrared (IR), Raman, and Ultraviolet (UV) spectroscopy, mass spectrometry (MS), and chromatography.",
+    "Section": [
+     {
+      "TOCHeading": "1D NMR Spectra",
+      "Description": "One-dimensional (1D) nuclear magnetic resonance (NMR) spectra.",
+      "DisplayControls": {
+       "CreateTable": {
+        "FromInformationIn": "ThisSection",
+        "NumberOfColumns": 2,
+        "ColumnContents": [
+         "Name",
+         "Value"
+        ]
+       },
+       "ShowAtMost": 2
+      },
+      "Information": [
+       {
+        "ReferenceNumber": 67,
+        "Description": "PEER REVIEWED",
+        "Reference": [
+         "Lide, D.R., G.W.A. Milne (eds.). Handbook of Data on Organic Compounds. Volume I. 3rd ed. CRC Press, Inc. Boca Raton ,FL. 1994., p. V5: 4607"
+        ],
+        "ExtendedReference": [
+         {
+          "Citation": "Lide, D.R., G.W.A. Milne (eds.). Handbook of Data on Organic Compounds. Volume I. 3rd ed. CRC Press, Inc. Boca Raton ,FL. 1994., p. V5: 4607",
+          "Matched": {
+           "PCLID": 900158955,
+           "Citation": "Lide, D.R., G.W.A. Milne (eds.). Handbook of Data on Organic Compounds. Volume I. 3rd ed. CRC Press, Inc. Boca Raton ,FL. 1994., p. V5: 4607"
+          }
+         }
+        ],
+        "Value": {
+         "StringWithMarkup": [
+          {
+           "String": "NMR: 204 (Varian Associates NMR Spectra Catalogue)"
+          }
+         ]
+        }
+       },
+       {
+        "ReferenceNumber": 266,
+        "Name": "1D NMR Spectra",
+        "Value": {
+         "StringWithMarkup": [
+          {
+           "String": "NMRShiftDB Link",
+           "Markup": [
+            {
+             "Start": 0,
+             "Length": 15,
+             "URL": "http://nmrshiftdb.nmr.uni-koeln.de//portal/js_pane/P-Results/nmrshiftdbaction/showDetailsFromHome/molNumber/10016316"
+            }
+           ]
+          }
+         ]
+        }
+       }
+      ],
+      "Section": [
+       {
+        "TOCHeading": "1H NMR Spectra",
+        "Description": "Hydrogen-1 nuclear magnetic resonance (NMR) spectroscopy (also known as H1 NMR or proton NMR) is a version of NMR spectroscopy used to elucidate the structure of hydrogen-containing compounds.",
+        "DisplayControls": {
+         "CreateTable": {
+          "FromInformationIn": "ThisSection",
+          "NumberOfColumns": 2,
+          "ColumnContents": [
+           "Name",
+           "Value"
+          ]
+         },
+         "ShowAtMost": 2
+        },
+        "Information": [
+         {
+          "ReferenceNumber": 78,
+          "Name": "Spectra ID",
+          "URL": "https://hmdb.ca/spectra/nmr_one_d/166389",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "166389"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 78,
+          "Name": "Frequency",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "500 MHz"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 78,
+          "Name": "Solvent",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "CDCl3"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 78,
+          "Name": "Shifts [ppm]",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "3.41, 7.50, 3.59, 3.99"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 78,
+          "Name": "Thumbnail",
+          "URL": "https://pubchem.ncbi.nlm.nih.gov/image/nmr.cgi?peaks=3.41,7.50,3.59,3.99",
+          "Value": {
+           "ExternalDataURL": [
+            "https://pubchem.ncbi.nlm.nih.gov/image/nmr.cgi?peaks=3.41,7.50,3.59,3.99"
+           ],
+           "MimeType": "image/svg"
+          }
+         },
+         {
+          "ReferenceNumber": 79,
+          "Name": "Spectra ID",
+          "URL": "https://hmdb.ca/spectra/nmr_one_d/1751",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "1751"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 79,
+          "Name": "Instrument Type",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "Varian"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 79,
+          "Name": "Frequency",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "500 MHz"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 79,
+          "Name": "Solvent",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "CDCl3"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 79,
+          "Name": "pH",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "Not Applic"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 79,
+          "Name": "Shifts [ppm]:Intensity",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "3.59:100.00, 4.00:89.41, 7.51:24.72, 3.41:99.81"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 79,
+          "Name": "Thumbnail",
+          "URL": "https://pubchem.ncbi.nlm.nih.gov/image/nmr.cgi?peaks=3.59:100.00,4.00:89.41,7.51:24.72,3.41:99.81",
+          "Value": {
+           "ExternalDataURL": [
+            "https://pubchem.ncbi.nlm.nih.gov/image/nmr.cgi?peaks=3.59:100.00,4.00:89.41,7.51:24.72,3.41:99.81"
+           ],
+           "MimeType": "image/svg"
+          }
+         },
+         {
+          "ReferenceNumber": 80,
+          "Name": "Spectra ID",
+          "URL": "https://hmdb.ca/spectra/nmr_one_d/2495",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "2495"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 80,
+          "Name": "Instrument Type",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "JEOL"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 80,
+          "Name": "Frequency",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "90 MHz"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 80,
+          "Name": "Solvent",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "CDCl3"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 80,
+          "Name": "Shifts [ppm]:Intensity",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "4.00:550.00, 3.58:1000.00, 4.00:536.00, 7.53:116.00, 7.52:113.00, 3.40:988.00"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 80,
+          "Name": "Thumbnail",
+          "URL": "https://pubchem.ncbi.nlm.nih.gov/image/nmr.cgi?peaks=4.00:550.00,3.58:1000.00,4.00:536.00,7.53:116.00,7.52:113.00,3.40:988.00",
+          "Value": {
+           "ExternalDataURL": [
+            "https://pubchem.ncbi.nlm.nih.gov/image/nmr.cgi?peaks=4.00:550.00,3.58:1000.00,4.00:536.00,7.53:116.00,7.52:113.00,3.40:988.00"
+           ],
+           "MimeType": "image/svg"
+          }
+         }
+        ]
+       },
+       {
+        "TOCHeading": "13C NMR Spectra",
+        "Description": "Carbon-13 nuclear magnetic resonance (NMR) spectroscopy (also known as 13C NMR) is a version of NMR spectroscopy used to elucidate the structure of carbon-containing compounds.",
+        "DisplayControls": {
+         "CreateTable": {
+          "FromInformationIn": "ThisSection",
+          "NumberOfColumns": 2,
+          "ColumnContents": [
+           "Name",
+           "Value"
+          ]
+         },
+         "ShowAtMost": 2
+        },
+        "Information": [
+         {
+          "ReferenceNumber": 81,
+          "Name": "Spectra ID",
+          "URL": "https://hmdb.ca/spectra/nmr_one_d/3192",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "3192"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 81,
+          "Name": "Instrument Type",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "Varian"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 81,
+          "Name": "Frequency",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "25.16 MHz"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 81,
+          "Name": "Solvent",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "CDCl3"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 81,
+          "Name": "Shifts [ppm]:Intensity",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "33.57:680.00, 148.67:380.00, 151.66:360.00, 29.70:735.00, 155.32:470.00, 27.88:770.00, 107.51:265.00, 141.57:1000.00"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 81,
+          "Name": "Thumbnail",
+          "URL": "https://pubchem.ncbi.nlm.nih.gov/image/nmr.cgi?peaks=33.57:680.00,148.67:380.00,151.66:360.00,29.70:735.00,155.32:470.00,27.88:770.00,107.51:265.00,141.57:1000.00",
+          "Value": {
+           "ExternalDataURL": [
+            "https://pubchem.ncbi.nlm.nih.gov/image/nmr.cgi?peaks=33.57:680.00,148.67:380.00,151.66:360.00,29.70:735.00,155.32:470.00,27.88:770.00,107.51:265.00,141.57:1000.00"
+           ],
+           "MimeType": "image/svg"
+          }
+         },
+         {
+          "ReferenceNumber": 285,
+          "Name": "Copyright",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "Database Compilation Copyright © 2021-2025 John Wiley & Sons, Inc. All Rights Reserved."
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 285,
+          "Name": "Thumbnail",
+          "URL": "https://spectrabase.com/spectrum/8msw21Y0ncX",
+          "Value": {
+           "ExternalDataURL": [
+            "https://pubchem.ncbi.nlm.nih.gov/image/imgsrv.fcgi?spectrabaseid=8msw21Y0ncX"
+           ],
+           "MimeType": "image/png"
+          }
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "TOCHeading": "2D NMR Spectra",
+      "Description": "Two-dimensional (2D) nuclear magnetic resonance (NMR) spectroscopy is a set of nuclear magnetic resonance spectroscopy (NMR) methods, which give data plotted in a space defined by two frequency axes. 2D NMR includes correlation spectroscopy (COSY), J-Resolved spectroscopy (JRES), exchange spectroscopy (EXSY), and nuclear Overhauser effect spectroscopy (NOESY).",
+      "DisplayControls": {
+       "CreateTable": {
+        "FromInformationIn": "ThisSection",
+        "NumberOfColumns": 2,
+        "ColumnContents": [
+         "Name",
+         "Value"
+        ]
+       },
+       "ShowAtMost": 2
+      },
+      "Section": [
+       {
+        "TOCHeading": "1H-1H NMR Spectra",
+        "Description": "Two-dimensional (2D) 1H-1H nuclear magnetic resonance (NMR) spectra.",
+        "DisplayControls": {
+         "CreateTable": {
+          "FromInformationIn": "ThisSection",
+          "NumberOfColumns": 2,
+          "ColumnContents": [
+           "Name",
+           "Value"
+          ]
+         },
+         "ShowAtMost": 2
+        },
+        "Information": [
+         {
+          "ReferenceNumber": 82,
+          "Name": "2D NMR Spectra Type",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "1H-1H TOCSY"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 82,
+          "Name": "Spectra ID",
+          "URL": "https://hmdb.ca/spectra/nmr_two_d/1088",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "1088"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 82,
+          "Name": "Shifts [ppm] (F2:F1)",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "3.88:7.88, 3.24:3.24, 3.23:3.40, 3.41:3.41, 7.88:7.88, 7.02:4.84, 3.89:3.88, 4.83:4.83"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 82,
+          "Name": "Thumbnail",
+          "URL": "https://pubchem.ncbi.nlm.nih.gov/image/nmr2d.cgi?peaks=3.88:7.88,3.24:3.24,3.23:3.40,3.41:3.41,7.88:7.88,7.02:4.84,3.89:3.88,4.83:4.83",
+          "Value": {
+           "ExternalDataURL": [
+            "https://pubchem.ncbi.nlm.nih.gov/image/nmr2d.cgi?peaks=3.88:7.88,3.24:3.24,3.23:3.40,3.41:3.41,7.88:7.88,7.02:4.84,3.89:3.88,4.83:4.83"
+           ],
+           "MimeType": "image/svg"
+          }
+         }
+        ]
+       },
+       {
+        "TOCHeading": "1H-13C NMR Spectra",
+        "Description": "Two-dimensional (2D) 1H-13C nuclear magnetic resonance (NMR) spectra.",
+        "DisplayControls": {
+         "CreateTable": {
+          "FromInformationIn": "ThisSection",
+          "NumberOfColumns": 2,
+          "ColumnContents": [
+           "Name",
+           "Value"
+          ]
+         },
+         "ShowAtMost": 2
+        },
+        "Information": [
+         {
+          "ReferenceNumber": 83,
+          "Name": "2D NMR Spectra Type",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "1H-13C HSQC"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 83,
+          "Name": "Spectra ID",
+          "URL": "https://hmdb.ca/spectra/nmr_two_d/1691",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "1691"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 83,
+          "Name": "Instrument Type",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "Bruker"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 83,
+          "Name": "Frequency",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "600 MHz"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 83,
+          "Name": "Solvent",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "CDCl3"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 83,
+          "Name": "pH",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "7.00"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 83,
+          "Name": "Shifts [ppm] (F2:F1):Intensity",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "3.42:28.00:1.00, 4.00:33.74:0.94, 7.51:141.42:0.09, 3.59:29.61:0.69"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 83,
+          "Name": "Thumbnail",
+          "URL": "https://pubchem.ncbi.nlm.nih.gov/image/nmr2d.cgi?peaks=3.42:28.00:1.00,4.00:33.74:0.94,7.51:141.42:0.09,3.59:29.61:0.69",
+          "Value": {
+           "ExternalDataURL": [
+            "https://pubchem.ncbi.nlm.nih.gov/image/nmr2d.cgi?peaks=3.42:28.00:1.00,4.00:33.74:0.94,7.51:141.42:0.09,3.59:29.61:0.69"
+           ],
+           "MimeType": "image/svg"
+          }
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "TOCHeading": "Mass Spectrometry",
+      "Description": "Mass spectrometry (MS or mass spec) is a technique to determine molecular structure through ionization and fragmentation of the parent compound into smaller components.",
+      "URL": "https://chem.libretexts.org/Bookshelves/Organic_Chemistry/Supplemental_Modules_(Organic_Chemistry)/Spectroscopy/Mass_Spectrometry",
+      "DisplayControls": {
+       "CreateTable": {
+        "FromInformationIn": "ThisSection",
+        "NumberOfColumns": 2,
+        "ColumnContents": [
+         "Name",
+         "Value"
+        ]
+       },
+       "ShowAtMost": 2
+      },
+      "Section": [
+       {
+        "TOCHeading": "GC-MS",
+        "Description": "Data from gas chromatography-mass spectrometry (GC-MS) experiments.",
+        "URL": "https://chem.libretexts.org/Bookshelves/General_Chemistry/Book%3A_Structure_and_Reactivity_in_Organic_Biological_and_Inorganic_Chemistry_(Schaller)/II%3A_Practical_Aspects_of_Structure_-_Purification_and_Spectroscopy/06%3A_Introductory_Mass_Spectrometry/6.03%3A_GC-MS_and_LC-MS",
+        "DisplayControls": {
+         "CreateTable": {
+          "FromInformationIn": "ThisSection",
+          "NumberOfColumns": 2,
+          "ColumnContents": [
+           "Name",
+           "Value"
+          ]
+         },
+         "ShowAtMost": 2
+        },
+        "Information": [
+         {
+          "ReferenceNumber": 69,
+          "Name": "Spectra ID",
+          "URL": "https://hmdb.ca/spectra/c_ms/1536",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "1536"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 69,
+          "Name": "Instrument Type",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "GC-MS"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 69,
+          "Name": "SPLASH",
+          "URL": "https://mona.fiehnlab.ucdavis.edu/spectra/browse?query==exists(splash.splash:%27splash10-0536-3900000000-4430852b279a72e34822%27)",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "splash10-0536-3900000000-4430852b279a72e34822"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 69,
+          "Name": "Top 5 Peaks",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "194.0 1"
+            },
+            {
+             "String": "109.0 0.99"
+            },
+            {
+             "String": "82.0 0.65"
+            },
+            {
+             "String": "193.0 0.19"
+            },
+            {
+             "String": "81.0 0.15"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 69,
+          "Name": "Thumbnail",
+          "URL": "https://pubchem.ncbi.nlm.nih.gov/image/ms.cgi?peaks=194.0:1,109.0:0.99,82.0:0.65,193.0:0.19,81.0:0.15",
+          "Value": {
+           "ExternalDataURL": [
+            "https://pubchem.ncbi.nlm.nih.gov/image/ms.cgi?peaks=194.0:1,109.0:0.99,82.0:0.65,193.0:0.19,81.0:0.15"
+           ],
+           "MimeType": "image/svg"
+          }
+         },
+         {
+          "ReferenceNumber": 70,
+          "Name": "Spectra ID",
+          "URL": "https://hmdb.ca/spectra/c_ms/26866",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "26866"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 70,
+          "Name": "Instrument Type",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "EI-B"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 70,
+          "Name": "Ionization Mode",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "positive"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 70,
+          "Name": "SPLASH",
+          "URL": "https://mona.fiehnlab.ucdavis.edu/spectra/browse?query==exists(splash.splash:%27splash10-0006-0900000000-51898e93480e848d7da1%27)",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "splash10-0006-0900000000-51898e93480e848d7da1"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 70,
+          "Name": "Top 5 Peaks",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "194.0 99.99"
+            },
+            {
+             "String": "109.0 34.80"
+            },
+            {
+             "String": "195.0 10.24"
+            },
+            {
+             "String": "193.0 10.15"
+            },
+            {
+             "String": "137.0 8.98"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 70,
+          "Name": "Thumbnail",
+          "URL": "https://pubchem.ncbi.nlm.nih.gov/image/ms.cgi?peaks=194.0:99.99,109.0:34.80,195.0:10.24,193.0:10.15,137.0:8.98",
+          "Value": {
+           "ExternalDataURL": [
+            "https://pubchem.ncbi.nlm.nih.gov/image/ms.cgi?peaks=194.0:99.99,109.0:34.80,195.0:10.24,193.0:10.15,137.0:8.98"
+           ],
+           "MimeType": "image/svg"
+          }
+         },
+         {
+          "ReferenceNumber": 70,
+          "Name": "Notes",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "instrument=HITACHI M-80"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 71,
+          "Name": "Spectra ID",
+          "URL": "https://hmdb.ca/spectra/c_ms/27428",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "27428"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 71,
+          "Name": "Instrument Type",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "CI-B"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 71,
+          "Name": "Ionization Mode",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "positive"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 71,
+          "Name": "SPLASH",
+          "URL": "https://mona.fiehnlab.ucdavis.edu/spectra/browse?query==exists(splash.splash:%27splash10-0002-0900000000-2aed5d425b6a95add5db%27)",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "splash10-0002-0900000000-2aed5d425b6a95add5db"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 71,
+          "Name": "Top 5 Peaks",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "195.0 99.99"
+            },
+            {
+             "String": "194.0 30"
+            },
+            {
+             "String": "196.0 10"
+            },
+            {
+             "String": "110.0 3"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 71,
+          "Name": "Thumbnail",
+          "URL": "https://pubchem.ncbi.nlm.nih.gov/image/ms.cgi?peaks=195.0:99.99,194.0:30,196.0:10,110.0:3",
+          "Value": {
+           "ExternalDataURL": [
+            "https://pubchem.ncbi.nlm.nih.gov/image/ms.cgi?peaks=195.0:99.99,194.0:30,196.0:10,110.0:3"
+           ],
+           "MimeType": "image/svg"
+          }
+         },
+         {
+          "ReferenceNumber": 71,
+          "Name": "Notes",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "instrument=Unknown"
+            }
+           ]
+          }
+         }
+        ]
+       },
+       {
+        "TOCHeading": "MS-MS",
+        "Description": "Data from tandem mass spectrometry (MS-MS) experiments.",
+        "URL": "https://goldbook.iupac.org/terms/view/T06250",
+        "DisplayControls": {
+         "CreateTable": {
+          "FromInformationIn": "ThisSection",
+          "NumberOfColumns": 2,
+          "ColumnContents": [
+           "Name",
+           "Value"
+          ]
+         },
+         "ShowAtMost": 2
+        },
+        "Information": [
+         {
+          "ReferenceNumber": 75,
+          "Name": "Spectra ID",
+          "URL": "https://hmdb.ca/spectra/ms_ms/1702",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "1702"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 75,
+          "Name": "Instrument Type",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "Quattro_QQQ"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 75,
+          "Name": "Ionization Mode",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "Positive"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 75,
+          "Name": "SPLASH",
+          "URL": "https://mona.fiehnlab.ucdavis.edu/spectra/browse?query==exists(splash.splash:%27splash10-0006-0900000000-447fc72b2c709e2e18a9%27)",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "splash10-0006-0900000000-447fc72b2c709e2e18a9"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 75,
+          "Name": "Top 5 Peaks",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "194.729 100"
+            },
+            {
+             "String": "153.833 44.16"
+            },
+            {
+             "String": "108.662 31.28"
+            },
+            {
+             "String": "60.224 25.25"
+            },
+            {
+             "String": "195.61 19.29"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 75,
+          "Name": "Thumbnail",
+          "URL": "https://pubchem.ncbi.nlm.nih.gov/image/ms.cgi?peaks=194.729:100,153.833:44.16,108.662:31.28,60.224:25.25,195.61:19.29",
+          "Value": {
+           "ExternalDataURL": [
+            "https://pubchem.ncbi.nlm.nih.gov/image/ms.cgi?peaks=194.729:100,153.833:44.16,108.662:31.28,60.224:25.25,195.61:19.29"
+           ],
+           "MimeType": "image/svg"
+          }
+         },
+         {
+          "ReferenceNumber": 75,
+          "Name": "Notes",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "delivery=Flow_Injectionanalyzer=Triple_Quad"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 76,
+          "Name": "Spectra ID",
+          "URL": "https://hmdb.ca/spectra/ms_ms/1703",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "1703"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 76,
+          "Name": "Instrument Type",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "Quattro_QQQ"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 76,
+          "Name": "Ionization Mode",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "Positive"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 76,
+          "Name": "SPLASH",
+          "URL": "https://mona.fiehnlab.ucdavis.edu/spectra/browse?query==exists(splash.splash:%27splash10-000i-1900000000-5e3b29de16ad91c79fe0%27)",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "splash10-000i-1900000000-5e3b29de16ad91c79fe0"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 76,
+          "Name": "Top 5 Peaks",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "138.23 100"
+            },
+            {
+             "String": "138.608 67.04"
+            },
+            {
+             "String": "137.475 55.97"
+            },
+            {
+             "String": "194.981 26.56"
+            },
+            {
+             "String": "110.046 18.54"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 76,
+          "Name": "Thumbnail",
+          "URL": "https://pubchem.ncbi.nlm.nih.gov/image/ms.cgi?peaks=138.23:100,138.608:67.04,137.475:55.97,194.981:26.56,110.046:18.54",
+          "Value": {
+           "ExternalDataURL": [
+            "https://pubchem.ncbi.nlm.nih.gov/image/ms.cgi?peaks=138.23:100,138.608:67.04,137.475:55.97,194.981:26.56,110.046:18.54"
+           ],
+           "MimeType": "image/svg"
+          }
+         },
+         {
+          "ReferenceNumber": 76,
+          "Name": "Notes",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "delivery=Flow_Injectionanalyzer=Triple_Quad"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 77,
+          "Name": "Spectra ID",
+          "URL": "https://hmdb.ca/spectra/ms_ms/1704",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "1704"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 77,
+          "Name": "Instrument Type",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "Quattro_QQQ"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 77,
+          "Name": "Ionization Mode",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "Positive"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 77,
+          "Name": "SPLASH",
+          "URL": "https://mona.fiehnlab.ucdavis.edu/spectra/browse?query==exists(splash.splash:%27splash10-0006-9100000000-d6f6c52ac36c8f25a500%27)",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "splash10-0006-9100000000-d6f6c52ac36c8f25a500"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 77,
+          "Name": "Top 5 Peaks",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "42.485 100"
+            },
+            {
+             "String": "42.611 94.84"
+            },
+            {
+             "String": "68.527 23.73"
+            },
+            {
+             "String": "83.247 20.59"
+            },
+            {
+             "String": "68.401 18.69"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 77,
+          "Name": "Thumbnail",
+          "URL": "https://pubchem.ncbi.nlm.nih.gov/image/ms.cgi?peaks=42.485:100,42.611:94.84,68.527:23.73,83.247:20.59,68.401:18.69",
+          "Value": {
+           "ExternalDataURL": [
+            "https://pubchem.ncbi.nlm.nih.gov/image/ms.cgi?peaks=42.485:100,42.611:94.84,68.527:23.73,83.247:20.59,68.401:18.69"
+           ],
+           "MimeType": "image/svg"
+          }
+         },
+         {
+          "ReferenceNumber": 77,
+          "Name": "Notes",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "delivery=Flow_Injectionanalyzer=Triple_Quad"
+            }
+           ]
+          }
+         }
+        ]
+       },
+       {
+        "TOCHeading": "LC-MS",
+        "Description": "Data from liquid chromatography-mass spectrometry (LC-MS) experiments.",
+        "URL": "https://chem.libretexts.org/Bookshelves/General_Chemistry/Book%3A_Structure_and_Reactivity_in_Organic_Biological_and_Inorganic_Chemistry_(Schaller)/II%3A_Practical_Aspects_of_Structure_-_Purification_and_Spectroscopy/06%3A_Introductory_Mass_Spectrometry/6.03%3A_GC-MS_and_LC-MS",
+        "DisplayControls": {
+         "CreateTable": {
+          "FromInformationIn": "ThisSection",
+          "NumberOfColumns": 2,
+          "ColumnContents": [
+           "Name",
+           "Value"
+          ]
+         },
+         "ShowAtMost": 2
+        },
+        "Information": [
+         {
+          "ReferenceNumber": 101,
+          "Name": "Accession ID",
+          "URL": "https://massbank.eu/MassBank/RecordDisplay?id=MSBNK-ACES_SU-AS000159",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "MSBNK-ACES_SU-AS000159"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 101,
+          "Name": "Authors",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "ACESx, Jonathan W. Martin Group"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 101,
+          "Name": "Instrument",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "QExactive Orbitrap HF-X (Thermo Scientific)"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 101,
+          "Name": "Instrument Type",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "LC-ESI-QFT"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 101,
+          "Name": "MS Level",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "MS2"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 101,
+          "Name": "Ionization Mode",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "POSITIVE"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 101,
+          "Name": "Ionization",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "ESI"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 101,
+          "Name": "Collision Energy",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "Ramp 20%-70% (nominal)"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 101,
+          "Name": "Fragmentation Mode",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "HCD"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 101,
+          "Name": "Column Name",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "Waters; Acquity UPLC BEH C18, 2.1 x 100 mm, 1.7 um, Waters"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 101,
+          "Name": "Retention Time",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "8.582000"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 101,
+          "Name": "Precursor Adduct",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "[M+H]+"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 101,
+          "Name": "Top 5 Peaks",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "195.08748 999"
+            },
+            {
+             "String": "138.0665 336"
+            },
+            {
+             "String": "110.07152 127"
+            },
+            {
+             "String": "83.06789 46"
+            },
+            {
+             "String": "69.04475 45"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 101,
+          "Name": "SPLASH",
+          "URL": "https://massbank.eu/MassBank/search?splash=splash10-0002-0900000000-77a505314972ed415260",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "splash10-0002-0900000000-77a505314972ed415260"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 101,
+          "Name": "Thumbnail",
+          "URL": "https://pubchem.ncbi.nlm.nih.gov/image/ms.cgi?peaks=195.08748:999,138.0665:336,110.07152:127,83.06789:46,69.04475:45",
+          "Value": {
+           "ExternalDataURL": [
+            "https://pubchem.ncbi.nlm.nih.gov/image/ms.cgi?peaks=195.08748:999,138.0665:336,110.07152:127,83.06789:46,69.04475:45"
+           ],
+           "MimeType": "image/svg"
+          }
+         },
+         {
+          "ReferenceNumber": 101,
+          "Name": "License",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "CC BY"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 102,
+          "Name": "Accession ID",
+          "URL": "https://massbank.eu/MassBank/RecordDisplay?id=MSBNK-ACES_SU-AS000913",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "MSBNK-ACES_SU-AS000913"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 102,
+          "Name": "Authors",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "ACESx, National Facility for Exposomics"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 102,
+          "Name": "Instrument",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "Exploris 480 Orbitrap (Thermo Scientific)"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 102,
+          "Name": "Instrument Type",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "LC-ESI-QFT"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 102,
+          "Name": "MS Level",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "MS2"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 102,
+          "Name": "Ionization Mode",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "POSITIVE"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 102,
+          "Name": "Ionization",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "ESI"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 102,
+          "Name": "Collision Energy",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "Ramp 20%-70% (nominal)"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 102,
+          "Name": "Fragmentation Mode",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "HCD"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 102,
+          "Name": "Column Name",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "Waters; Acquity UPLC BEH C18, 3.0 x 100 mm, 1.7 um, Waters"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 102,
+          "Name": "Retention Time",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "6.69"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 102,
+          "Name": "Precursor m/z",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "195.0873"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 102,
+          "Name": "Precursor Adduct",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "[M+H]+"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 102,
+          "Name": "Top 5 Peaks",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "195.08723 999"
+            },
+            {
+             "String": "138.06627 447"
+            },
+            {
+             "String": "110.07127 117"
+            },
+            {
+             "String": "69.04458 32"
+            },
+            {
+             "String": "83.06026 22"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 102,
+          "Name": "SPLASH",
+          "URL": "https://massbank.eu/MassBank/search?splash=splash10-0002-0900000000-b1e843bb28c99c3640c3",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "splash10-0002-0900000000-b1e843bb28c99c3640c3"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 102,
+          "Name": "Thumbnail",
+          "URL": "https://pubchem.ncbi.nlm.nih.gov/image/ms.cgi?peaks=195.08723:999,138.06627:447,110.07127:117,69.04458:32,83.06026:22",
+          "Value": {
+           "ExternalDataURL": [
+            "https://pubchem.ncbi.nlm.nih.gov/image/ms.cgi?peaks=195.08723:999,138.06627:447,110.07127:117,69.04458:32,83.06026:22"
+           ],
+           "MimeType": "image/svg"
+          }
+         },
+         {
+          "ReferenceNumber": 102,
+          "Name": "License",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "CC BY"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 103,
+          "Name": "Accession ID",
+          "URL": "https://massbank.eu/MassBank/RecordDisplay?id=MSBNK-Athens_Univ-AU276601",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "MSBNK-Athens_Univ-AU276601"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 103,
+          "Name": "Authors",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "Nikiforos Alygizakis, Katerina Galani, Nikolaos Thomaidis, University of Athens"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 103,
+          "Name": "Instrument",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "Bruker maXis Impact"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 103,
+          "Name": "Instrument Type",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "LC-ESI-QTOF"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 103,
+          "Name": "MS Level",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "MS2"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 103,
+          "Name": "Ionization Mode",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "POSITIVE"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 103,
+          "Name": "Ionization",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "ESI"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 103,
+          "Name": "Collision Energy",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "10 eV"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 103,
+          "Name": "Fragmentation Mode",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "CID"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 103,
+          "Name": "Column Name",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "Acclaim RSLC C18 2.2um, 2.1x100mm, Thermo"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 103,
+          "Name": "Retention Time",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "3.075 min"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 103,
+          "Name": "Precursor m/z",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "195.0877"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 103,
+          "Name": "Precursor Adduct",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "[M+H]+"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 103,
+          "Name": "Top 5 Peaks",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "133.0844 999"
+            },
+            {
+             "String": "151.0947 259"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 103,
+          "Name": "SPLASH",
+          "URL": "https://massbank.eu/MassBank/search?splash=splash10-001i-0900000000-2cfcf838cd73f71c7116",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "splash10-001i-0900000000-2cfcf838cd73f71c7116"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 103,
+          "Name": "Thumbnail",
+          "URL": "https://pubchem.ncbi.nlm.nih.gov/image/ms.cgi?peaks=133.0844:999,151.0947:259,",
+          "Value": {
+           "ExternalDataURL": [
+            "https://pubchem.ncbi.nlm.nih.gov/image/ms.cgi?peaks=133.0844:999,151.0947:259,"
+           ],
+           "MimeType": "image/svg"
+          }
+         },
+         {
+          "ReferenceNumber": 103,
+          "Name": "License",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "CC BY"
+            }
+           ]
+          }
+         }
+        ]
+       },
+       {
+        "TOCHeading": "MALDI",
+        "Description": "MALDI (matrix-assisted laser desorption/ionization) is an ionization technique that uses a laser energy absorbing matrix to create ions from large molecules with minimal fragmentation.",
+        "URL": "https://chem.libretexts.org/Courses/BethuneCookman_University/BCU%3A_CH-346_Instrumental_Analysis/Mass_Spectrometry/MALDI-TOF",
+        "DisplayControls": {
+         "CreateTable": {
+          "FromInformationIn": "ThisSection",
+          "NumberOfColumns": 2,
+          "ColumnContents": [
+           "Name",
+           "Value"
+          ]
+         },
+         "ShowAtMost": 2
+        },
+        "Information": [
+         {
+          "ReferenceNumber": 151,
+          "Name": "Accession ID",
+          "URL": "https://massbank.eu/MassBank/RecordDisplay?id=MSBNK-JEOL_Ltd-JEL00040",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "MSBNK-JEOL_Ltd-JEL00040"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 151,
+          "Name": "Authors",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "JEOL Ltd."
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 151,
+          "Name": "Instrument",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "JMS-S3000"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 151,
+          "Name": "Instrument Type",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "MALDI-TOFTOF"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 151,
+          "Name": "MS Level",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "MS2"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 151,
+          "Name": "Ionization Mode",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "POSITIVE"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 151,
+          "Name": "Precursor m/z",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "195.08765"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 151,
+          "Name": "Top 5 Peaks",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "28.0875 999"
+            },
+            {
+             "String": "15.0757 971"
+            },
+            {
+             "String": "42.0905 648"
+            },
+            {
+             "String": "67.0915 375"
+            },
+            {
+             "String": "40.0829 271"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 151,
+          "Name": "SPLASH",
+          "URL": "https://massbank.eu/MassBank/search?splash=splash10-016u-9100000000-5fcc8177fdf24832d2bf",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "splash10-016u-9100000000-5fcc8177fdf24832d2bf"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 151,
+          "Name": "Thumbnail",
+          "URL": "https://pubchem.ncbi.nlm.nih.gov/image/ms.cgi?peaks=28.0875:999,15.0757:971,42.0905:648,67.0915:375,40.0829:271",
+          "Value": {
+           "ExternalDataURL": [
+            "https://pubchem.ncbi.nlm.nih.gov/image/ms.cgi?peaks=28.0875:999,15.0757:971,42.0905:648,67.0915:375,40.0829:271"
+           ],
+           "MimeType": "image/svg"
+          }
+         },
+         {
+          "ReferenceNumber": 151,
+          "Name": "License",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "CC BY-NC-SA"
+            }
+           ]
+          }
+         }
+        ]
+       },
+       {
+        "TOCHeading": "Other MS",
+        "Description": "This section provides this compound's mass spectrometry (MS) information that is not shown in other sections.",
+        "DisplayControls": {
+         "CreateTable": {
+          "FromInformationIn": "ThisSection",
+          "NumberOfColumns": 2,
+          "ColumnContents": [
+           "Name",
+           "Value"
+          ]
+         },
+         "ShowAtMost": 2
+        },
+        "Information": [
+         {
+          "ReferenceNumber": 67,
+          "Description": "PEER REVIEWED",
+          "Reference": [
+           "Lide, D.R., G.W.A. Milne (eds.). Handbook of Data on Organic Compounds. Volume I. 3rd ed. CRC Press, Inc. Boca Raton ,FL. 1994., p. V5: 4607"
+          ],
+          "ExtendedReference": [
+           {
+            "Citation": "Lide, D.R., G.W.A. Milne (eds.). Handbook of Data on Organic Compounds. Volume I. 3rd ed. CRC Press, Inc. Boca Raton ,FL. 1994., p. V5: 4607",
+            "Matched": {
+             "PCLID": 900158955,
+             "Citation": "Lide, D.R., G.W.A. Milne (eds.). Handbook of Data on Organic Compounds. Volume I. 3rd ed. CRC Press, Inc. Boca Raton ,FL. 1994., p. V5: 4607"
+            }
+           }
+          ],
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "MASS: 22394 (NIST/EPA/MSDC Mass Spectral Database, 1990 version)",
+             "Markup": [
+              {
+               "Start": 22,
+               "Length": 4,
+               "URL": "https://pubchem.ncbi.nlm.nih.gov/compound/MSDC",
+               "Type": "PubChem Internal Link",
+               "Extra": "CID-131526"
+              }
+             ]
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 100,
+          "Name": "Accession ID",
+          "URL": "https://massbank.eu/MassBank/RecordDisplay?id=MSBNK-ACES_SU-AS000088",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "MSBNK-ACES_SU-AS000088"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 100,
+          "Name": "Authors",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "ACESx, Jonathan W. Martin Group"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 100,
+          "Name": "Instrument",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "QExactive Orbitrap HF-X (Thermo Scientific)"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 100,
+          "Name": "Instrument Type",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "LC-APCI-QFT"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 100,
+          "Name": "MS Level",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "MS2"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 100,
+          "Name": "Ionization Mode",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "POSITIVE"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 100,
+          "Name": "Ionization",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "APCI"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 100,
+          "Name": "Collision Energy",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "Ramp 20%-70% (nominal)"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 100,
+          "Name": "Fragmentation Mode",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "HCD"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 100,
+          "Name": "Column Name",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "Waters; Acquity UPLC BEH C18, 2.1 x 100 mm, 1.7 um, Waters"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 100,
+          "Name": "Retention Time",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "8.555100"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 100,
+          "Name": "Precursor m/z",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "195.0878"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 100,
+          "Name": "Precursor Adduct",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "[M+H]+"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 100,
+          "Name": "Top 5 Peaks",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "195.08772 999"
+            },
+            {
+             "String": "138.06645 353"
+            },
+            {
+             "String": "110.07135 136"
+            },
+            {
+             "String": "83.06039 51"
+            },
+            {
+             "String": "69.04469 42"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 100,
+          "Name": "SPLASH",
+          "URL": "https://massbank.eu/MassBank/search?splash=splash10-0002-0900000000-b5a979ae7ba9d458755a",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "splash10-0002-0900000000-b5a979ae7ba9d458755a"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 100,
+          "Name": "Thumbnail",
+          "URL": "https://pubchem.ncbi.nlm.nih.gov/image/ms.cgi?peaks=195.08772:999,138.06645:353,110.07135:136,83.06039:51,69.04469:42",
+          "Value": {
+           "ExternalDataURL": [
+            "https://pubchem.ncbi.nlm.nih.gov/image/ms.cgi?peaks=195.08772:999,138.06645:353,110.07135:136,83.06039:51,69.04469:42"
+           ],
+           "MimeType": "image/svg"
+          }
+         },
+         {
+          "ReferenceNumber": 100,
+          "Name": "License",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "CC BY"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 138,
+          "Name": "Accession ID",
+          "URL": "https://massbank.eu/MassBank/RecordDisplay?id=MSBNK-Fac_Eng_Univ_Tokyo-JP000558",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "MSBNK-Fac_Eng_Univ_Tokyo-JP000558"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 138,
+          "Name": "Authors",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "HASHIMOTO K, KYOTO COLLEGE OF PHARMACY"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 138,
+          "Name": "Instrument",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "HITACHI M-80"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 138,
+          "Name": "Instrument Type",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "EI-B"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 138,
+          "Name": "MS Level",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "MS"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 138,
+          "Name": "Ionization Mode",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "POSITIVE"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 138,
+          "Name": "Ionization",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "ENERGY 20 eV"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 138,
+          "Name": "Top 5 Peaks",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "194 999"
+            },
+            {
+             "String": "109 348"
+            },
+            {
+             "String": "195 102"
+            },
+            {
+             "String": "193 102"
+            },
+            {
+             "String": "137 90"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 138,
+          "Name": "SPLASH",
+          "URL": "https://massbank.eu/MassBank/search?splash=splash10-0006-0900000000-51898e93480e848d7da1",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "splash10-0006-0900000000-51898e93480e848d7da1"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 138,
+          "Name": "Thumbnail",
+          "URL": "https://pubchem.ncbi.nlm.nih.gov/image/ms.cgi?peaks=194:999,109:348,195:102,193:102,137:90",
+          "Value": {
+           "ExternalDataURL": [
+            "https://pubchem.ncbi.nlm.nih.gov/image/ms.cgi?peaks=194:999,109:348,195:102,193:102,137:90"
+           ],
+           "MimeType": "image/svg"
+          }
+         },
+         {
+          "ReferenceNumber": 138,
+          "Name": "License",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "CC BY-NC-SA"
+            }
+           ]
+          }
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "TOCHeading": "UV Spectra",
+      "Description": "Ultraviolet (UV) spectroscopy (or Spectrophotometry) is an analytical technique used to measure how much a molecule absorbs light in the ultraviolet spectral region.  This technique is particularly useful to study aromatic, conjugated, and other substances containing a pi bond.  Modern ultraviolet spectrophotometers also cover the visible light range, in which case the technique is called ultraviolet-visible (UV-Vis) spectroscopy.",
+      "URL": "https://chem.libretexts.org/Courses/Brevard_College/CHE_202%3A_Organic_Chemistry_II/05%3A_Structural__Determination_I/5.05%3A_Ultraviolet_and_visible_spectroscopy",
+      "Information": [
+       {
+        "ReferenceNumber": 67,
+        "Description": "PEER REVIEWED",
+        "Reference": [
+         "Weast, R.C. (ed.). Handbook of Chemistry and Physics. 60th ed. Boca Raton, Florida: CRC Press Inc., 1979., p. C-234"
+        ],
+        "ExtendedReference": [
+         {
+          "Citation": "Weast, R.C. (ed.). Handbook of Chemistry and Physics. 60th ed. Boca Raton, Florida: CRC Press Inc., 1979., p. C-234",
+          "Matched": {
+           "PCLID": 900096611,
+           "Citation": "Weast, R.C. (ed.). Handbook of Chemistry and Physics. 60th ed. Boca Raton, Florida: CRC Press Inc., 1979., p. C-234"
+          }
+         }
+        ],
+        "Value": {
+         "StringWithMarkup": [
+          {
+           "String": "MAX ABSORPTION (ALCOHOL): 227 NM (LOG E= 4.3); 235 NM (LOG E= 4.3); 274 NM (LOG E= 4.3)"
+          }
+         ]
+        }
+       },
+       {
+        "ReferenceNumber": 67,
+        "Description": "PEER REVIEWED",
+        "Reference": [
+         "Lide, D.R., G.W.A. Milne (eds.). Handbook of Data on Organic Compounds. Volume I. 3rd ed. CRC Press, Inc. Boca Raton ,FL. 1994., p. V5: 4607"
+        ],
+        "ExtendedReference": [
+         {
+          "Citation": "Lide, D.R., G.W.A. Milne (eds.). Handbook of Data on Organic Compounds. Volume I. 3rd ed. CRC Press, Inc. Boca Raton ,FL. 1994., p. V5: 4607",
+          "Matched": {
+           "PCLID": 900158955,
+           "Citation": "Lide, D.R., G.W.A. Milne (eds.). Handbook of Data on Organic Compounds. Volume I. 3rd ed. CRC Press, Inc. Boca Raton ,FL. 1994., p. V5: 4607"
+          }
+         }
+        ],
+        "Value": {
+         "StringWithMarkup": [
+          {
+           "String": "UV: 315 (Sadtler Research Laboratories Spectral Collection)"
+          }
+         ]
+        }
+       }
+      ]
+     },
+     {
+      "TOCHeading": "IR Spectra",
+      "Description": "Infrared spectroscopy (IR spectroscopy) is the spectroscopy that deals with the infrared region of the electromagnetic spectrum extending from 780 nm to about 20000 nm.  The IR spectra tells you what types of vibrational mode (motion) responses occur in a molecule interacting with infrared light.  It is used to help determine the functional groups in a molecule.",
+      "URL": "https://chem.libretexts.org/Bookshelves/Physical_and_Theoretical_Chemistry_Textbook_Maps/Supplemental_Modules_(Physical_and_Theoretical_Chemistry)/Spectroscopy/Vibrational_Spectroscopy/Infrared_Spectroscopy",
+      "DisplayControls": {
+       "CreateTable": {
+        "FromInformationIn": "ThisSection",
+        "NumberOfColumns": 2,
+        "ColumnContents": [
+         "Name",
+         "Value"
+        ]
+       },
+       "ShowAtMost": 2
+      },
+      "Section": [
+       {
+        "TOCHeading": "FTIR Spectra",
+        "Description": "Fourier transform infrared spectroscopy (FTIR) results for this chemical.",
+        "URL": "https://chem.libretexts.org/Courses/Howard_University/Howard%3A_Physical_Chemistry_Laboratory/14._Fourier_Transform_Infrared_Spectroscopy_(FTIR)",
+        "DisplayControls": {
+         "CreateTable": {
+          "FromInformationIn": "ThisSection",
+          "NumberOfColumns": 2,
+          "ColumnContents": [
+           "Name",
+           "Value"
+          ]
+         },
+         "ShowAtMost": 2
+        },
+        "Information": [
+         {
+          "ReferenceNumber": 282,
+          "Name": "Technique",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "KBr WAFER"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 282,
+          "Name": "Source of Sample",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "Monsanto Company, St. Louis, Missouri"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 282,
+          "Name": "Copyright",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "Copyright © 1980, 1981-2025 John Wiley & Sons, Inc. All Rights Reserved."
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 282,
+          "Name": "Thumbnail",
+          "URL": "https://spectrabase.com/spectrum/74wRHXd5yNK",
+          "Value": {
+           "ExternalDataURL": [
+            "https://pubchem.ncbi.nlm.nih.gov/image/imgsrv.fcgi?spectrabaseid=74wRHXd5yNK"
+           ],
+           "MimeType": "image/png"
+          }
+         }
+        ]
+       },
+       {
+        "TOCHeading": "ATR-IR Spectra",
+        "Description": "Attenuated total reflection infrared (ATR-IR) spectral data.  ATR is a sampling technique that enables samples to be examined directly in the solid or liquid state without further preparation.  ATR-IR can be applied to the same chemical or biological systems as the transmission IR.  An advantage of ATR-IR over the transmission IR is the limited path length into the sample, because ATR-IR avoids the problem of strong attenuation of the IR signal in highly absorbing media such as aqueous solutions.",
+        "URL": "https://chem.libretexts.org/Bookshelves/Analytical_Chemistry/Supplemental_Modules_(Analytical_Chemistry)/Instrumental_Analysis/Spectrometer/ATR-FTIR",
+        "DisplayControls": {
+         "CreateTable": {
+          "FromInformationIn": "ThisSection",
+          "NumberOfColumns": 2,
+          "ColumnContents": [
+           "Name",
+           "Value"
+          ]
+         },
+         "ShowAtMost": 2
+        },
+        "Information": [
+         {
+          "ReferenceNumber": 281,
+          "Name": "Instrument Name",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "Bio-Rad FTS"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 281,
+          "Name": "Technique",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "ATR-Neat (DuraSamplIR II)"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 281,
+          "Name": "Source of Spectrum",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "Forensic Spectral Research"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 281,
+          "Name": "Source of Sample",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "Alltech Associates, Inc., Grace Davison Discovery Sciences"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 281,
+          "Name": "Catalog Number",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "01728"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 281,
+          "Name": "Lot Number",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "391"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 281,
+          "Name": "Copyright",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "Copyright © 2009-2025 John Wiley & Sons, Inc. All Rights Reserved."
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 281,
+          "Name": "Thumbnail",
+          "URL": "https://spectrabase.com/spectrum/2ZwtP2rJT11",
+          "Value": {
+           "ExternalDataURL": [
+            "https://pubchem.ncbi.nlm.nih.gov/image/imgsrv.fcgi?spectrabaseid=2ZwtP2rJT11"
+           ],
+           "MimeType": "image/png"
+          }
+         }
+        ]
+       },
+       {
+        "TOCHeading": "Vapor Phase IR Spectra",
+        "Description": "Infrared (IR) spectral data recorded in the vapor phase (gas) of this chemical.",
+        "URL": "https://chem.libretexts.org/Bookshelves/Physical_and_Theoretical_Chemistry_Textbook_Maps/Supplemental_Modules_(Physical_and_Theoretical_Chemistry)/Spectroscopy/Vibrational_Spectroscopy/Infrared_Spectroscopy",
+        "DisplayControls": {
+         "CreateTable": {
+          "FromInformationIn": "ThisSection",
+          "NumberOfColumns": 2,
+          "ColumnContents": [
+           "Name",
+           "Value"
+          ]
+         },
+         "ShowAtMost": 2
+        },
+        "Information": [
+         {
+          "ReferenceNumber": 283,
+          "Name": "Instrument Name",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "DIGILAB FTS-14"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 283,
+          "Name": "Technique",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "Vapor Phase"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 283,
+          "Name": "Copyright",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "Copyright © 1980, 1981-2025 John Wiley & Sons, Inc. All Rights Reserved."
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 283,
+          "Name": "Thumbnail",
+          "URL": "https://spectrabase.com/spectrum/LOPuC8E2HvM",
+          "Value": {
+           "ExternalDataURL": [
+            "https://pubchem.ncbi.nlm.nih.gov/image/imgsrv.fcgi?spectrabaseid=LOPuC8E2HvM"
+           ],
+           "MimeType": "image/png"
+          }
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "TOCHeading": "Raman Spectra",
+      "Description": "Raman spectroscopy is a spectroscopic technique typically used to study vibrational modes of a molecular system, although it can also be used to observe rotational and other low-frequency modes of the system.  Raman spectroscopy is based on inelastic scattering of photons, known as Raman scattering.",
+      "URL": "https://chem.libretexts.org/Bookshelves/Analytical_Chemistry/Map%3A_Principles_of_Instrumental_Analysis_(Skoog_et_al.)/18%3A_Raman_Spectroscopy",
+      "DisplayControls": {
+       "CreateTable": {
+        "FromInformationIn": "ThisSection",
+        "NumberOfColumns": 2,
+        "ColumnContents": [
+         "Name",
+         "Value"
+        ]
+       },
+       "ShowAtMost": 2
+      },
+      "Information": [
+       {
+        "ReferenceNumber": 276,
+        "Name": "Type",
+        "Value": {
+         "StringWithMarkup": [
+          {
+           "String": "Raman Spectrum"
+          }
+         ]
+        }
+       },
+       {
+        "ReferenceNumber": 276,
+        "Name": "Mineral",
+        "Value": {
+         "StringWithMarkup": [
+          {
+           "String": "Caffeine"
+          }
+         ]
+        }
+       },
+       {
+        "ReferenceNumber": 276,
+        "Name": "RRUFF ID",
+        "URL": "https://www.rruff.net/D120006",
+        "Value": {
+         "StringWithMarkup": [
+          {
+           "String": "D120006"
+          }
+         ]
+        }
+       },
+       {
+        "ReferenceNumber": 276,
+        "Name": "Sample",
+        "Value": {
+         "StringWithMarkup": [
+          {
+           "String": "Oriented"
+          }
+         ]
+        }
+       },
+       {
+        "ReferenceNumber": 276,
+        "Name": "Raman Data",
+        "Value": {
+         "StringWithMarkup": [
+          {
+           "String": "Processed"
+          }
+         ]
+        }
+       },
+       {
+        "ReferenceNumber": 276,
+        "Name": "Wave Length",
+        "Value": {
+         "StringWithMarkup": [
+          {
+           "String": "532 nm"
+          }
+         ]
+        }
+       },
+       {
+        "ReferenceNumber": 276,
+        "Name": "Thumbnail",
+        "URL": "https://pubchem.ncbi.nlm.nih.gov/image/raman.cgi?spcid=Caffeine__D120006__Raman__532______Raman_Data_Processed__b9367c9517bfe116eb05bb815b08",
+        "Value": {
+         "ExternalDataURL": [
+          "https://pubchem.ncbi.nlm.nih.gov/image/raman.cgi?spcid=Caffeine__D120006__Raman__532______Raman_Data_Processed__b9367c9517bfe116eb05bb815b08"
+         ],
+         "MimeType": "image/svg"
+        }
+       },
+       {
+        "ReferenceNumber": 277,
+        "Name": "Type",
+        "Value": {
+         "StringWithMarkup": [
+          {
+           "String": "Raman Spectrum"
+          }
+         ]
+        }
+       },
+       {
+        "ReferenceNumber": 277,
+        "Name": "Mineral",
+        "Value": {
+         "StringWithMarkup": [
+          {
+           "String": "Caffeine"
+          }
+         ]
+        }
+       },
+       {
+        "ReferenceNumber": 277,
+        "Name": "RRUFF ID",
+        "URL": "https://www.rruff.net/D120006",
+        "Value": {
+         "StringWithMarkup": [
+          {
+           "String": "D120006"
+          }
+         ]
+        }
+       },
+       {
+        "ReferenceNumber": 277,
+        "Name": "Sample",
+        "Value": {
+         "StringWithMarkup": [
+          {
+           "String": "Oriented"
+          }
+         ]
+        }
+       },
+       {
+        "ReferenceNumber": 277,
+        "Name": "Raman Data",
+        "Value": {
+         "StringWithMarkup": [
+          {
+           "String": "Processed"
+          }
+         ]
+        }
+       },
+       {
+        "ReferenceNumber": 277,
+        "Name": "Wave Length",
+        "Value": {
+         "StringWithMarkup": [
+          {
+           "String": "780 nm"
+          }
+         ]
+        }
+       },
+       {
+        "ReferenceNumber": 277,
+        "Name": "Thumbnail",
+        "URL": "https://pubchem.ncbi.nlm.nih.gov/image/raman.cgi?spcid=Caffeine__D120006__Raman__780______Raman_Data_Processed__d95973cbdc6ced0ea78f69e4ee49",
+        "Value": {
+         "ExternalDataURL": [
+          "https://pubchem.ncbi.nlm.nih.gov/image/raman.cgi?spcid=Caffeine__D120006__Raman__780______Raman_Data_Processed__d95973cbdc6ced0ea78f69e4ee49"
+         ],
+         "MimeType": "image/svg"
+        }
+       },
+       {
+        "ReferenceNumber": 278,
+        "Name": "Type",
+        "Value": {
+         "StringWithMarkup": [
+          {
+           "String": "Broad Scan with Spectral Artifacts"
+          }
+         ]
+        }
+       },
+       {
+        "ReferenceNumber": 278,
+        "Name": "Mineral",
+        "Value": {
+         "StringWithMarkup": [
+          {
+           "String": "Caffeine"
+          }
+         ]
+        }
+       },
+       {
+        "ReferenceNumber": 278,
+        "Name": "RRUFF ID",
+        "URL": "https://www.rruff.net/D120006",
+        "Value": {
+         "StringWithMarkup": [
+          {
+           "String": "D120006"
+          }
+         ]
+        }
+       },
+       {
+        "ReferenceNumber": 278,
+        "Name": "Sample",
+        "Value": {
+         "StringWithMarkup": [
+          {
+           "String": "Unoriented"
+          }
+         ]
+        }
+       },
+       {
+        "ReferenceNumber": 278,
+        "Name": "Raman Data",
+        "Value": {
+         "StringWithMarkup": [
+          {
+           "String": "Processed"
+          }
+         ]
+        }
+       },
+       {
+        "ReferenceNumber": 278,
+        "Name": "Wave Length",
+        "Value": {
+         "StringWithMarkup": [
+          {
+           "String": "532 nm"
+          }
+         ]
+        }
+       },
+       {
+        "ReferenceNumber": 278,
+        "Name": "Thumbnail",
+        "URL": "https://pubchem.ncbi.nlm.nih.gov/image/raman.cgi?spcid=Caffeine__D120006__Broad_Scan__532__0__unoriented__Raman_Data_Processed__834d2dea62832cab40d001c8fcd8",
+        "Value": {
+         "ExternalDataURL": [
+          "https://pubchem.ncbi.nlm.nih.gov/image/raman.cgi?spcid=Caffeine__D120006__Broad_Scan__532__0__unoriented__Raman_Data_Processed__834d2dea62832cab40d001c8fcd8"
+         ],
+         "MimeType": "image/svg"
+        }
+       }
+      ]
+     },
+     {
+      "TOCHeading": "Other Spectra",
+      "Description": "Spectral information for this compound that is not shown in other sections.",
+      "Information": [
+       {
+        "ReferenceNumber": 67,
+        "Description": "PEER REVIEWED",
+        "Reference": [
+         "Weast, R.C. (ed.). Handbook of Chemistry and Physics. 60th ed. Boca Raton, Florida: CRC Press Inc., 1979., p. C-234"
+        ],
+        "ExtendedReference": [
+         {
+          "Citation": "Weast, R.C. (ed.). Handbook of Chemistry and Physics. 60th ed. Boca Raton, Florida: CRC Press Inc., 1979., p. C-234",
+          "Matched": {
+           "PCLID": 900096611,
+           "Citation": "Weast, R.C. (ed.). Handbook of Chemistry and Physics. 60th ed. Boca Raton, Florida: CRC Press Inc., 1979., p. C-234"
+          }
+         }
+        ],
+        "Value": {
+         "StringWithMarkup": [
+          {
+           "String": "SADTLER REFERENCE NUMBER: 209 (IR, GRATING)"
+          }
+         ]
+        }
+       },
+       {
+        "ReferenceNumber": 67,
+        "Description": "PEER REVIEWED",
+        "Reference": [
+         "Hites, R.A. Handbook of Mass Spectra of Environmental Contaminants. Boca Raton, FL: CRC Press Inc., 1985., p. 392"
+        ],
+        "ExtendedReference": [
+         {
+          "Citation": "Hites, R.A. Handbook of Mass Spectra of Environmental Contaminants. Boca Raton, FL: CRC Press Inc., 1985., p. 392",
+          "Matched": {
+           "PCLID": 900076457,
+           "Citation": "Hites, R.A. Handbook of Mass Spectra of Environmental Contaminants. Boca Raton, FL: CRC Press Inc., 1985., p. 392"
+          }
+         }
+        ],
+        "Value": {
+         "StringWithMarkup": [
+          {
+           "String": "Intense mass spectral peaks: 194 m/z (100%), 109 m/z (88%), 67 m/z (88%), 55 m/z (71%)"
+          }
+         ]
+        }
+       },
+       {
+        "ReferenceNumber": 67,
+        "Description": "PEER REVIEWED",
+        "Reference": [
+         "Pfleger, K., H. Maurer and A. Weber. Mass Spectral and GC Data of Drugs, Poisons and their Metabolites. Parts I and II. Mass Spectra Indexes. Weinheim, Federal Republic of Germany. 1985., p. 285"
+        ],
+        "ExtendedReference": [
+         {
+          "Citation": "Pfleger, K., H. Maurer and A. Weber. Mass Spectral and GC Data of Drugs, Poisons and their Metabolites. Parts I and II. Mass Spectra Indexes. Weinheim, Federal Republic of Germany. 1985., p. 285",
+          "Matched": {
+           "PCLID": 900156963,
+           "Citation": "Pfleger, K., H. Maurer and A. Weber. Mass Spectral and GC Data of Drugs, Poisons and their Metabolites. Parts I and II. Mass Spectra Indexes. Weinheim, Federal Republic of Germany. 1985., p. 285"
+          }
+         }
+        ],
+        "Value": {
+         "StringWithMarkup": [
+          {
+           "String": "Intense mass spectral peaks: 82 m/z"
+          }
+         ]
+        }
+       }
+      ]
+     }
+    ]
+   }
+  ],
+  "Reference": [
+   {
+    "ReferenceNumber": 67,
+    "SourceName": "Hazardous Substances Data Bank (HSDB)",
+    "SourceID": "36",
+    "Name": "CAFFEINE",
+    "Description": "The Hazardous Substances Data Bank (HSDB) is a toxicology database that focuses on the toxicology of potentially hazardous chemicals. It provides information on human exposure, industrial hygiene, emergency handling procedures, environmental fate, regulatory requirements, nanomaterials, and related areas. The information in HSDB has been assessed by a Scientific Review Panel.",
+    "URL": "https://pubchem.ncbi.nlm.nih.gov/source/hsdb/36",
+    "LicenseURL": "https://www.nlm.nih.gov/web_policies.html",
+    "IsToxnet": true,
+    "ANID": 7
+   },
+   {
+    "ReferenceNumber": 266,
+    "SourceName": "NMRShiftDB",
+    "SourceID": "10016316",
+    "Description": "NMRShiftDB(2) is a NMR database (web database) for organic structures and their nuclear magnetic resonance (nmr) spectra. It allows for spectrum prediction (13C, 1H and other nuclei) as well as for searching spectra, structures and other properties. http://nmrshiftdb.nmr.uni-koeln.de/",
+    "URL": "https://pubchem.ncbi.nlm.nih.gov/substance/589166",
+    "ANID": 6429773
+   },
+   {
+    "ReferenceNumber": 100,
+    "SourceName": "MassBank Europe",
+    "SourceID": "RYYVLZVUVIJVGH-UHFFFAOYSA-N_1",
+    "Name": "Caffeine",
+    "Description": "MassBank Europe (MassBank.EU) was created in 2011 as an open access database of mass spectra of emerging substances to support identification of unknown substances within the NORMAN Network (https://www.norman-network.com/). MassBank.EU is the partner project of MassBank.JP, hosted at the Helmholtz Centre for Environmental Research (UFZ) Leipzig and jointly maintained by UFZ, LCSB (University of Luxembourg) and IPB Halle.",
+    "URL": "https://massbank.eu/MassBank/search?inchi_key=RYYVLZVUVIJVGH-UHFFFAOYSA-N",
+    "LicenseURL": "https://github.com/MassBank/MassBank-web/blob/main/MassBank-Project/LICENSE.txt",
+    "ANID": 13620130
+   },
+   {
+    "ReferenceNumber": 138,
+    "SourceName": "MassBank Europe",
+    "SourceID": "RYYVLZVUVIJVGH-UHFFFAOYSA-N_39",
+    "Name": "1,3,7-TRIMETHYLXANTHINE",
+    "Description": "MassBank Europe (MassBank.EU) was created in 2011 as an open access database of mass spectra of emerging substances to support identification of unknown substances within the NORMAN Network (https://www.norman-network.com/). MassBank.EU is the partner project of MassBank.JP, hosted at the Helmholtz Centre for Environmental Research (UFZ) Leipzig and jointly maintained by UFZ, LCSB (University of Luxembourg) and IPB Halle.",
+    "URL": "https://massbank.eu/MassBank/search?inchi_key=RYYVLZVUVIJVGH-UHFFFAOYSA-N",
+    "LicenseURL": "https://github.com/MassBank/MassBank-web/blob/main/MassBank-Project/LICENSE.txt",
+    "ANID": 13657774
+   },
+   {
+    "ReferenceNumber": 69,
+    "SourceName": "Human Metabolome Database (HMDB)",
+    "SourceID": "HMDB0001847_cms_1536",
+    "Name": "HMDB0001847_cms_1536",
+    "Description": "The Human Metabolome Database (HMDB) is a freely available electronic database containing detailed information about small molecule metabolites found in the human body.",
+    "URL": "https://hmdb.ca/metabolites/HMDB0001847#spectra",
+    "LicenseNote": "HMDB is offered to the public as a freely available resource. Use and re-distribution of the data, in whole or in part, for commercial purposes requires explicit permission of the authors and explicit acknowledgment of the source material (HMDB) and the original publication (see the HMDB citing page). We ask that users who download significant portions of the database cite the HMDB paper in any resulting publications.",
+    "LicenseURL": "https://www.hmdb.ca/citing",
+    "ANID": 15324356
+   },
+   {
+    "ReferenceNumber": 70,
+    "SourceName": "Human Metabolome Database (HMDB)",
+    "SourceID": "HMDB0001847_cms_26866",
+    "Name": "HMDB0001847_cms_26866",
+    "Description": "The Human Metabolome Database (HMDB) is a freely available electronic database containing detailed information about small molecule metabolites found in the human body.",
+    "URL": "https://hmdb.ca/metabolites/HMDB0001847#spectra",
+    "LicenseNote": "HMDB is offered to the public as a freely available resource. Use and re-distribution of the data, in whole or in part, for commercial purposes requires explicit permission of the authors and explicit acknowledgment of the source material (HMDB) and the original publication (see the HMDB citing page). We ask that users who download significant portions of the database cite the HMDB paper in any resulting publications.",
+    "LicenseURL": "https://www.hmdb.ca/citing",
+    "ANID": 15324357
+   },
+   {
+    "ReferenceNumber": 71,
+    "SourceName": "Human Metabolome Database (HMDB)",
+    "SourceID": "HMDB0001847_cms_27428",
+    "Name": "HMDB0001847_cms_27428",
+    "Description": "The Human Metabolome Database (HMDB) is a freely available electronic database containing detailed information about small molecule metabolites found in the human body.",
+    "URL": "https://hmdb.ca/metabolites/HMDB0001847#spectra",
+    "LicenseNote": "HMDB is offered to the public as a freely available resource. Use and re-distribution of the data, in whole or in part, for commercial purposes requires explicit permission of the authors and explicit acknowledgment of the source material (HMDB) and the original publication (see the HMDB citing page). We ask that users who download significant portions of the database cite the HMDB paper in any resulting publications.",
+    "LicenseURL": "https://www.hmdb.ca/citing",
+    "ANID": 15324358
+   },
+   {
+    "ReferenceNumber": 75,
+    "SourceName": "Human Metabolome Database (HMDB)",
+    "SourceID": "HMDB0001847_msms_1702",
+    "Name": "HMDB0001847_msms_1702",
+    "Description": "The Human Metabolome Database (HMDB) is a freely available electronic database containing detailed information about small molecule metabolites found in the human body.",
+    "URL": "https://hmdb.ca/metabolites/HMDB0001847#spectra",
+    "LicenseNote": "HMDB is offered to the public as a freely available resource. Use and re-distribution of the data, in whole or in part, for commercial purposes requires explicit permission of the authors and explicit acknowledgment of the source material (HMDB) and the original publication (see the HMDB citing page). We ask that users who download significant portions of the database cite the HMDB paper in any resulting publications.",
+    "LicenseURL": "https://www.hmdb.ca/citing",
+    "ANID": 15330718
+   },
+   {
+    "ReferenceNumber": 76,
+    "SourceName": "Human Metabolome Database (HMDB)",
+    "SourceID": "HMDB0001847_msms_1703",
+    "Name": "HMDB0001847_msms_1703",
+    "Description": "The Human Metabolome Database (HMDB) is a freely available electronic database containing detailed information about small molecule metabolites found in the human body.",
+    "URL": "https://hmdb.ca/metabolites/HMDB0001847#spectra",
+    "LicenseNote": "HMDB is offered to the public as a freely available resource. Use and re-distribution of the data, in whole or in part, for commercial purposes requires explicit permission of the authors and explicit acknowledgment of the source material (HMDB) and the original publication (see the HMDB citing page). We ask that users who download significant portions of the database cite the HMDB paper in any resulting publications.",
+    "LicenseURL": "https://www.hmdb.ca/citing",
+    "ANID": 15330719
+   },
+   {
+    "ReferenceNumber": 77,
+    "SourceName": "Human Metabolome Database (HMDB)",
+    "SourceID": "HMDB0001847_msms_1704",
+    "Name": "HMDB0001847_msms_1704",
+    "Description": "The Human Metabolome Database (HMDB) is a freely available electronic database containing detailed information about small molecule metabolites found in the human body.",
+    "URL": "https://hmdb.ca/metabolites/HMDB0001847#spectra",
+    "LicenseNote": "HMDB is offered to the public as a freely available resource. Use and re-distribution of the data, in whole or in part, for commercial purposes requires explicit permission of the authors and explicit acknowledgment of the source material (HMDB) and the original publication (see the HMDB citing page). We ask that users who download significant portions of the database cite the HMDB paper in any resulting publications.",
+    "LicenseURL": "https://www.hmdb.ca/citing",
+    "ANID": 15330720
+   },
+   {
+    "ReferenceNumber": 78,
+    "SourceName": "Human Metabolome Database (HMDB)",
+    "SourceID": "HMDB0001847_nmr_one_166389",
+    "Name": "HMDB0001847_nmr_one_166389",
+    "Description": "The Human Metabolome Database (HMDB) is a freely available electronic database containing detailed information about small molecule metabolites found in the human body.",
+    "URL": "https://hmdb.ca/metabolites/HMDB0001847#spectra",
+    "LicenseNote": "HMDB is offered to the public as a freely available resource. Use and re-distribution of the data, in whole or in part, for commercial purposes requires explicit permission of the authors and explicit acknowledgment of the source material (HMDB) and the original publication (see the HMDB citing page). We ask that users who download significant portions of the database cite the HMDB paper in any resulting publications.",
+    "LicenseURL": "https://www.hmdb.ca/citing",
+    "ANID": 15339142
+   },
+   {
+    "ReferenceNumber": 79,
+    "SourceName": "Human Metabolome Database (HMDB)",
+    "SourceID": "HMDB0001847_nmr_one_1751",
+    "Name": "HMDB0001847_nmr_one_1751",
+    "Description": "The Human Metabolome Database (HMDB) is a freely available electronic database containing detailed information about small molecule metabolites found in the human body.",
+    "URL": "https://hmdb.ca/metabolites/HMDB0001847#spectra",
+    "LicenseNote": "HMDB is offered to the public as a freely available resource. Use and re-distribution of the data, in whole or in part, for commercial purposes requires explicit permission of the authors and explicit acknowledgment of the source material (HMDB) and the original publication (see the HMDB citing page). We ask that users who download significant portions of the database cite the HMDB paper in any resulting publications.",
+    "LicenseURL": "https://www.hmdb.ca/citing",
+    "ANID": 15339143
+   },
+   {
+    "ReferenceNumber": 80,
+    "SourceName": "Human Metabolome Database (HMDB)",
+    "SourceID": "HMDB0001847_nmr_one_2495",
+    "Name": "HMDB0001847_nmr_one_2495",
+    "Description": "The Human Metabolome Database (HMDB) is a freely available electronic database containing detailed information about small molecule metabolites found in the human body.",
+    "URL": "https://hmdb.ca/metabolites/HMDB0001847#spectra",
+    "LicenseNote": "HMDB is offered to the public as a freely available resource. Use and re-distribution of the data, in whole or in part, for commercial purposes requires explicit permission of the authors and explicit acknowledgment of the source material (HMDB) and the original publication (see the HMDB citing page). We ask that users who download significant portions of the database cite the HMDB paper in any resulting publications.",
+    "LicenseURL": "https://www.hmdb.ca/citing",
+    "ANID": 15339144
+   },
+   {
+    "ReferenceNumber": 81,
+    "SourceName": "Human Metabolome Database (HMDB)",
+    "SourceID": "HMDB0001847_nmr_one_3192",
+    "Name": "HMDB0001847_nmr_one_3192",
+    "Description": "The Human Metabolome Database (HMDB) is a freely available electronic database containing detailed information about small molecule metabolites found in the human body.",
+    "URL": "https://hmdb.ca/metabolites/HMDB0001847#spectra",
+    "LicenseNote": "HMDB is offered to the public as a freely available resource. Use and re-distribution of the data, in whole or in part, for commercial purposes requires explicit permission of the authors and explicit acknowledgment of the source material (HMDB) and the original publication (see the HMDB citing page). We ask that users who download significant portions of the database cite the HMDB paper in any resulting publications.",
+    "LicenseURL": "https://www.hmdb.ca/citing",
+    "ANID": 15339145
+   },
+   {
+    "ReferenceNumber": 285,
+    "SourceName": "SpectraBase",
+    "SourceID": "8msw21Y0ncX",
+    "Name": "Caffeine",
+    "Description": "Wiley Science Solutions (https://sciencesolutions.wiley.com) is a leading publisher of spectral databases and KnowItAll spectroscopy software. SpectraBase provides fast text access to hundreds of thousands of NMR, IR, Raman, UV-Vis, and mass spectra.",
+    "URL": "https://spectrabase.com/spectrum/8msw21Y0ncX",
+    "ANID": 9832084
+   },
+   {
+    "ReferenceNumber": 82,
+    "SourceName": "Human Metabolome Database (HMDB)",
+    "SourceID": "HMDB0001847_nmr_two_1088",
+    "Name": "HMDB0001847_nmr_two_1088",
+    "Description": "The Human Metabolome Database (HMDB) is a freely available electronic database containing detailed information about small molecule metabolites found in the human body.",
+    "URL": "https://hmdb.ca/metabolites/HMDB0001847#spectra",
+    "LicenseNote": "HMDB is offered to the public as a freely available resource. Use and re-distribution of the data, in whole or in part, for commercial purposes requires explicit permission of the authors and explicit acknowledgment of the source material (HMDB) and the original publication (see the HMDB citing page). We ask that users who download significant portions of the database cite the HMDB paper in any resulting publications.",
+    "LicenseURL": "https://www.hmdb.ca/citing",
+    "ANID": 15339146
+   },
+   {
+    "ReferenceNumber": 83,
+    "SourceName": "Human Metabolome Database (HMDB)",
+    "SourceID": "HMDB0001847_nmr_two_1691",
+    "Name": "HMDB0001847_nmr_two_1691",
+    "Description": "The Human Metabolome Database (HMDB) is a freely available electronic database containing detailed information about small molecule metabolites found in the human body.",
+    "URL": "https://hmdb.ca/metabolites/HMDB0001847#spectra",
+    "LicenseNote": "HMDB is offered to the public as a freely available resource. Use and re-distribution of the data, in whole or in part, for commercial purposes requires explicit permission of the authors and explicit acknowledgment of the source material (HMDB) and the original publication (see the HMDB citing page). We ask that users who download significant portions of the database cite the HMDB paper in any resulting publications.",
+    "LicenseURL": "https://www.hmdb.ca/citing",
+    "ANID": 15339147
+   },
+   {
+    "ReferenceNumber": 101,
+    "SourceName": "MassBank Europe",
+    "SourceID": "RYYVLZVUVIJVGH-UHFFFAOYSA-N_2",
+    "Name": "Caffeine",
+    "Description": "MassBank Europe (MassBank.EU) was created in 2011 as an open access database of mass spectra of emerging substances to support identification of unknown substances within the NORMAN Network (https://www.norman-network.com/). MassBank.EU is the partner project of MassBank.JP, hosted at the Helmholtz Centre for Environmental Research (UFZ) Leipzig and jointly maintained by UFZ, LCSB (University of Luxembourg) and IPB Halle.",
+    "URL": "https://massbank.eu/MassBank/search?inchi_key=RYYVLZVUVIJVGH-UHFFFAOYSA-N",
+    "LicenseURL": "https://github.com/MassBank/MassBank-web/blob/main/MassBank-Project/LICENSE.txt",
+    "ANID": 13620131
+   },
+   {
+    "ReferenceNumber": 102,
+    "SourceName": "MassBank Europe",
+    "SourceID": "RYYVLZVUVIJVGH-UHFFFAOYSA-N_3",
+    "Name": "Caffeine",
+    "Description": "MassBank Europe (MassBank.EU) was created in 2011 as an open access database of mass spectra of emerging substances to support identification of unknown substances within the NORMAN Network (https://www.norman-network.com/). MassBank.EU is the partner project of MassBank.JP, hosted at the Helmholtz Centre for Environmental Research (UFZ) Leipzig and jointly maintained by UFZ, LCSB (University of Luxembourg) and IPB Halle.",
+    "URL": "https://massbank.eu/MassBank/search?inchi_key=RYYVLZVUVIJVGH-UHFFFAOYSA-N",
+    "LicenseURL": "https://github.com/MassBank/MassBank-web/blob/main/MassBank-Project/LICENSE.txt",
+    "ANID": 13620132
+   },
+   {
+    "ReferenceNumber": 103,
+    "SourceName": "MassBank Europe",
+    "SourceID": "RYYVLZVUVIJVGH-UHFFFAOYSA-N_4",
+    "Name": "Caffeine",
+    "Description": "MassBank Europe (MassBank.EU) was created in 2011 as an open access database of mass spectra of emerging substances to support identification of unknown substances within the NORMAN Network (https://www.norman-network.com/). MassBank.EU is the partner project of MassBank.JP, hosted at the Helmholtz Centre for Environmental Research (UFZ) Leipzig and jointly maintained by UFZ, LCSB (University of Luxembourg) and IPB Halle.",
+    "URL": "https://massbank.eu/MassBank/search?inchi_key=RYYVLZVUVIJVGH-UHFFFAOYSA-N",
+    "LicenseURL": "https://github.com/MassBank/MassBank-web/blob/main/MassBank-Project/LICENSE.txt",
+    "ANID": 13620133
+   },
+   {
+    "ReferenceNumber": 151,
+    "SourceName": "MassBank Europe",
+    "SourceID": "RYYVLZVUVIJVGH-UHFFFAOYSA-N_52",
+    "Name": "Caffeine",
+    "Description": "MassBank Europe (MassBank.EU) was created in 2011 as an open access database of mass spectra of emerging substances to support identification of unknown substances within the NORMAN Network (https://www.norman-network.com/). MassBank.EU is the partner project of MassBank.JP, hosted at the Helmholtz Centre for Environmental Research (UFZ) Leipzig and jointly maintained by UFZ, LCSB (University of Luxembourg) and IPB Halle.",
+    "URL": "https://massbank.eu/MassBank/search?inchi_key=RYYVLZVUVIJVGH-UHFFFAOYSA-N",
+    "LicenseURL": "https://github.com/MassBank/MassBank-web/blob/main/MassBank-Project/LICENSE.txt",
+    "ANID": 13672480
+   },
+   {
+    "ReferenceNumber": 276,
+    "SourceName": "RRUFF Project",
+    "SourceID": "2345372385",
+    "Name": "Caffeine",
+    "Description": "The table provides limited raman spectral meta data and reduced resolution thumbnail of RRUFF prject. For detailed spectral information, please visit the RRUFF website: https://www.rruff.net/D120006",
+    "URL": "https://www.rruff.net/D120006",
+    "ANID": 55238993
+   },
+   {
+    "ReferenceNumber": 277,
+    "SourceName": "RRUFF Project",
+    "SourceID": "3275916887",
+    "Name": "Caffeine",
+    "Description": "The table provides limited raman spectral meta data and reduced resolution thumbnail of RRUFF prject. For detailed spectral information, please visit the RRUFF website: https://www.rruff.net/D120006",
+    "URL": "https://www.rruff.net/D120006",
+    "ANID": 55238994
+   },
+   {
+    "ReferenceNumber": 278,
+    "SourceName": "RRUFF Project",
+    "SourceID": "1708501320",
+    "Name": "Caffeine",
+    "Description": "The table provides limited raman spectral meta data and reduced resolution thumbnail of RRUFF prject. For detailed spectral information, please visit the RRUFF website: https://www.rruff.net/D120006",
+    "URL": "https://www.rruff.net/D120006",
+    "ANID": 55243543
+   },
+   {
+    "ReferenceNumber": 281,
+    "SourceName": "SpectraBase",
+    "SourceID": "2ZwtP2rJT11",
+    "Name": "Caffeine",
+    "Description": "Wiley Science Solutions (https://sciencesolutions.wiley.com) is a leading publisher of spectral databases and KnowItAll spectroscopy software. SpectraBase provides fast text access to hundreds of thousands of NMR, IR, Raman, UV-Vis, and mass spectra.",
+    "URL": "https://spectrabase.com/spectrum/2ZwtP2rJT11",
+    "ANID": 4645559
+   },
+   {
+    "ReferenceNumber": 282,
+    "SourceName": "SpectraBase",
+    "SourceID": "74wRHXd5yNK",
+    "Name": "Caffeine",
+    "Description": "Wiley Science Solutions (https://sciencesolutions.wiley.com) is a leading publisher of spectral databases and KnowItAll spectroscopy software. SpectraBase provides fast text access to hundreds of thousands of NMR, IR, Raman, UV-Vis, and mass spectra.",
+    "URL": "https://spectrabase.com/spectrum/74wRHXd5yNK",
+    "ANID": 4645562
+   },
+   {
+    "ReferenceNumber": 283,
+    "SourceName": "SpectraBase",
+    "SourceID": "LOPuC8E2HvM",
+    "Name": "Caffeine",
+    "Description": "Wiley Science Solutions (https://sciencesolutions.wiley.com) is a leading publisher of spectral databases and KnowItAll spectroscopy software. SpectraBase provides fast text access to hundreds of thousands of NMR, IR, Raman, UV-Vis, and mass spectra.",
+    "URL": "https://spectrabase.com/spectrum/LOPuC8E2HvM",
+    "ANID": 4645570
+   }
+  ]
+ }
+}

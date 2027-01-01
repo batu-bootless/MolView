@@ -1,0 +1,131 @@
+{
+ "Record": {
+  "RecordType": "CID",
+  "RecordNumber": 5281800,
+  "RecordTitle": "Verbascoside",
+  "Section": [
+   {
+    "TOCHeading": "Drug and Medication Information",
+    "Description": "This section provides drug and medication information for this compound, including drug indications, labeling, clinical trials, idiosyncrasies, tolerance, reported fatal doses, etc.",
+    "Section": [
+     {
+      "TOCHeading": "Drug Indication",
+      "Description": "A drug indication refers to any valid reason (e.g., signs/symptoms or diseases/disorders) to use a certain drug.  Many indications are label indications, approved by a regulatory agency (e.g., the U.S. Food and Drug Administration or European Medical Agency), meaning that the manufacturer is allowed to market the drug for the approved indications.  However, some indications are not approved, and therefore, they are called off-label indications.  This section may include both label indications and off-label indications.",
+      "DisplayControls": {
+       "ShowAtMost": 3
+      },
+      "Information": [
+       {
+        "ReferenceNumber": 5,
+        "Value": {
+         "ExternalTableName": "chembl_drug_indications"
+        }
+       }
+      ]
+     },
+     {
+      "TOCHeading": "Clinical Trials",
+      "Description": "Clinical trials are research studies performed in people to evaluate a medical, surgical, or behavioral intervention. They are the primary way that researchers find out if a new treatment (e.g., a drug or diet) or medical device (e.g., a pacemaker) is safe and effective in people.  This section provides information on clinical trials for this chemical.",
+      "Section": [
+       {
+        "TOCHeading": "ClinicalTrials.gov",
+        "Description": "Brief clinical trials summary from ClinicalTrials.gov at the U.S. National Library of Medicine.",
+        "URL": "http://clinicaltrials.gov/",
+        "Information": [
+         {
+          "ReferenceNumber": 8,
+          "Name": "ClinicalTrials.gov",
+          "Value": {
+           "ExternalTableName": "clinicaltrials",
+           "ExternalTableNumRows": 1
+          }
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "TOCHeading": "Drug Development Summary",
+      "Description": "Development summary of drugs or clinical candidate drugs",
+      "DisplayControls": {
+       "CreateTable": {
+        "FromInformationIn": "Subsections",
+        "NumberOfColumns": 2,
+        "ColumnContents": [
+         "Name",
+         "Value"
+        ]
+       }
+      },
+      "Section": [
+       {
+        "TOCHeading": "Max Phase",
+        "Description": "Maximum phase of development reached for the compound. Possible values are approved, phase 3, phase 2, phase 1, early phase 1 and unknown.",
+        "URL": "https://chembl.blogspot.com/2023/03/what-is-max-phase-in-chembl.html",
+        "Information": [
+         {
+          "ReferenceNumber": 5,
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "Phase 2"
+            }
+           ]
+          }
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "TOCHeading": "Drug-Drug Interactions",
+      "Description": "Drug-drug interactions for this compound.  Drug-drug interactions occur when two or more drugs react with each other. This drug-drug interaction may cause you to experience an unexpected side effect. For example, mixing a drug you take to help you sleep (a sedative) and a drug you take for allergies (an antihistamine) can slow your reactions and make driving a car or operating machinery dangerous.",
+      "URL": "https://www.fda.gov/drugs/resources-you-drugs/drug-interactions-what-you-should-know",
+      "Information": [
+       {
+        "ReferenceNumber": 19,
+        "Value": {
+         "ExternalTableName": "drugbankddi"
+        }
+       }
+      ]
+     }
+    ]
+   }
+  ],
+  "Reference": [
+   {
+    "ReferenceNumber": 5,
+    "SourceName": "ChEMBL",
+    "SourceID": "Compound::CHEMBL444478",
+    "Name": "ACETOSIDE",
+    "Description": "ChEMBL or ChEMBLdb is a manually curated chemical database of bioactive molecules with drug-like properties. It is maintained by the European Bioinformatics Institute (EBI), of the European Molecular Biology Laboratory (EMBL), based at the Wellcome Trust Genome Campus, Hinxton, UK.",
+    "URL": "https://www.ebi.ac.uk/chembl/explore/compound/CHEMBL444478",
+    "LicenseNote": "Access to the web interface of ChEMBL is made under the EBI's Terms of Use (http://www.ebi.ac.uk/Information/termsofuse.html). The ChEMBL data is made available on a Creative Commons Attribution-Share Alike 3.0 Unported License (http://creativecommons.org/licenses/by-sa/3.0/).",
+    "LicenseURL": "http://www.ebi.ac.uk/Information/termsofuse.html",
+    "ANID": 32444263
+   },
+   {
+    "ReferenceNumber": 8,
+    "SourceName": "ClinicalTrials.gov",
+    "SourceID": "cid5281800",
+    "Description": "ClinicalTrials.gov is an NIH registry and results database of publicly and privately supported clinical studies of human participants conducted around the world.",
+    "URL": "https://clinicaltrials.gov/",
+    "LicenseNote": "The ClinicalTrials.gov data carry an international copyright outside the United States and its Territories or Possessions. Some ClinicalTrials.gov data may be subject to the copyright of third parties; you should consult these entities for any additional terms of use.",
+    "LicenseURL": "https://clinicaltrials.gov/ct2/about-site/terms-conditions#Use",
+    "ANID": 24852890
+   },
+   {
+    "ReferenceNumber": 19,
+    "SourceName": "DrugBank",
+    "SourceID": "DB12996",
+    "Name": "Acteoside",
+    "Description": "The DrugBank database is a unique bioinformatics and cheminformatics resource that combines detailed drug (i.e. chemical, pharmacological and pharmaceutical) data with comprehensive drug target (i.e. sequence, structure, and pathway) information.",
+    "URL": "https://go.drugbank.com/drugs/DB12996",
+    "LicenseNote": "Creative Common's Attribution-NonCommercial 4.0 International License (http://creativecommons.org/licenses/by-nc/4.0/legalcode)",
+    "LicenseURL": "https://www.drugbank.ca/legal/terms_of_use",
+    "ANID": 3630338
+   }
+  ]
+ }
+}
