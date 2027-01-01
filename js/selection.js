@@ -175,6 +175,12 @@
           return pick((a) => rn(a) === v.toUpperCase());
         }
         case 'atom': { const v = tk[p++]; const r = nums(v); if (r) return pick((_a, i) => i + 1 >= Math.min(...r) && i + 1 <= Math.max(...r)); return byName(v); }
+        case 'ad': case 'name': { const v = tk[p++]; if (v == null) { bad = true; return new Set(); } const names = new Set(v.toUpperCase().split('+')); return pick((a) => names.has(an(a))); } // yalnız atom adı: "ad CA", "ad N+CA+C"
+        case 'no': case 'index': case 'serial': { // sıra numaraları: "no 5+7+9-12"
+          const v = tk[p++]; const on = new Set();
+          for (const q of String(v || '').split('+')) { const r = nums(q); if (!r || Math.abs(r[1] - r[0]) > atoms.length) { bad = true; return new Set(); } for (let i = Math.min(...r); i <= Math.max(...r); i++) on.add(i - 1); }
+          return pick((_a, i) => on.has(i));
+        }
         case 'element': case 'elem': { const v = tk[p++]; if (v == null) { bad = true; return new Set(); } return pick((a) => elem(a).toLowerCase() === v.toLowerCase()); }
         case 'omurga': case 'backbone': return pick((_a, i) => I.bb(i));
         case 'yanzincir': case 'sidechain': return pick((a, i) => !!I.resOf[i] && !a.hetflag && !I.bb(i));
