@@ -111,6 +111,7 @@ describe('Tablo sayfaları', { timeout: 300000 }, () => {
     await win.click('.view-switch [data-view="table"]');
     await win.waitForFunction((n) => M3D.table.sheets.length === n, was.length);
     assert.deepEqual((await sheets(win)).map((s) => s[0]), was.map((s) => s[0]));
+    for (let i = 0; i < 50 && !(await heads(win)).includes('QED'); i++) await win.waitForTimeout(200); // yavaş makinede çizim sayfa listesinden sonra gelir
     assert.ok((await heads(win)).includes('QED'), 'etkin sayfa hesaplanmış hâliyle açılır');
     assert.deepEqual((await rows(win)).map((r) => r[0]), ['Kafein', 'Aspirin', 'Etanol'], 'sıralama korunur');
     await win.click(`${tab(1)} .tb-tab`, { button: 'right' });

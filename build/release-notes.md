@@ -1,3 +1,31 @@
+## MolView 0.56.0
+
+**Serbest enerji yüzeyi**
+Görünüm sekmelerine **Serbest enerji** eklendi (Biyoloji ve Hesaplama şeritlerinden de açılır). Ekran, etkileşim diyagramı sayfasının düzenindedir: solda 3B sahne, sağda yüzey sayfası, kenarlarda simge çubukları. Ayarlar, sonuçlar, kare dizisi ve öteki paneller istenince açılır; bölmelerin kenarı sürüklenir.
+- **Kısa yol.** Yapı ve yörünge dosyasını birlikte seçin, önerilen değişkenleri onaylayın, **Yüzeyi hesapla**'ya basın. Denemek için **Örnek aç**: küçük bir peptit, boşlukta ve örtük suda.
+- **Yüzeyden yapıya.** Haritada ya da 3B yüzeyde bir noktaya tıklayınca o noktanın enerjisi yazılır, en yakın karelerin yapısı 3B sahnede açılır. Kareler oynatılır, değişkenlerin dizisi aynı anda ilerler.
+- **Gösterimler.** 2B kontur haritası, tabanında izdüşümü olan 3B yüzey, 1B profil, olasılık, havzalara çizgiyle bağlı yapılar, geçiş süreleriyle durum çizimi, koşul karşılaştırması, fark ve belirsizlik haritası, değişken çiftleri.
+- **Değişkenler.** RMSD, dönme yarıçapı, uzaklık, açı, burulma, temas, doğal temas oranı, koordinasyon, hidrojen bağı, yol değişkeni, temel bileşenler (PCA, TICA), dosyadaki sütun ve kullanıcı formülü.
+- **Yöntemler.** Yansız ve ağırlıklı histogram, metadinamik (tepe toplamı ve kare ağırlığı), şemsiye örnekleme (WHAM, MBAR), uyarlanır sapma kuvveti. Veriye uymayan yöntemin nedeni yazar; uygulanmayan yöntemler listede açıkça belirtilir.
+- **Dosyalar.** PDB, mmCIF, GRO, PSF, PRMTOP, XYZ; XTC, TRR, DCD, NetCDF; COLVAR, HILLS, xvg, CSV, pencere listesi ve ortalama kuvvet ızgaraları.
+- **Güvenilirlik.** Bağımsız örnek sayısı, iki yarının farkı, aralık sayısına duyarlılık, pencere örtüşmesi ve %95 aralık. Örneklenmemiş alan boş bırakılır, düzleştirme siz açmadıkça yapılmaz. Yorum bölümündeki her cümle dayandığı sayıyı gösterir.
+- **Dışa aktarma.** PNG, SVG, PDF, CSV, JSON, HDF5, temsilci yapılar, rapor ve hepsini içeren ZIP; dosya özetleri ve ayarlar kayıtlı olduğundan sonuç yinelenebilir.
+- **Dinamikte geliştirilmiş örnekleme.** Hesap ekranındaki moleküler dinamik işine metadinamik, şemsiye pencereleri ve uyarlanır sapma kuvveti eklendi; sonuç tek düğmeyle serbest enerji ekranında açılır.
+
+**İlaç ve tıbbi bilgiler kartı**
+Bilgi panelinde açık bileşiğin endikasyonu, ilaç sınıfı, geliştirme aşaması, uygulama yolu, uyarıları, etki hedefleri ve etkileşimleri toplanır; her maddenin altında kaynağı yazar. Rapora eklenir, CSV olarak kaydedilir. **Bilgi amaçlıdır, tıbbi tavsiye değildir.**
+
+**Ölçülmüş spektrumlar penceresi**
+Yayımlanmış NMR (¹H, ¹³C, ¹⁵N, ¹⁹F, ³¹P, 2B), kütle, IR, Raman ve UV ölçümleri aile sekmelerinde listelenir. Tepe listesi uygulamanın kendi grafiğiyle çizilir, kaynağın spektrum görseli altında telif satırıyla gösterilir. "Kestirilenle karşılaştır" ölçülen ¹H/¹³C kaymalarını yapıdan kestirilenlerle puanlar.
+- Bilgiler siz isteyince getirilir ve bu bilgisayarda saklanır; ikinci açılışta internet gerekmez. Ayarlar › Alan'da önbellek boyutu ve **Temizle** düğmesi vardır. Çevrimiçi kaynaklar kapalıyken istek yapılmaz.
+
+**Sınırlar**
+- Serbest enerji yüzeyi bir kestirimdir: seçilen değişkenlere ve örneklemenin yeterliliğine bağlıdır. Engel tek başına hız ya da bağlanma gücü vermez.
+- Uygulamanın kendi dinamiği küçük ve orta boy moleküller içindir; büyük proteinler için dışarıda üretilmiş yörünge yüklenir.
+- Klinik çalışma, ürün ve etkileşim listelerinde yalnız kayıt sayısı ve kaydı açan bağlantı görünür. Kayıt metinleri kaynağın dilindedir.
+
+Ayrıntılar: `docs/serbest-enerji.md`, `docs/bilesik-bilgi.md`.
+
 ## MolView 0.55.0
 
 **Yerleştirme (protein–ligand)**
