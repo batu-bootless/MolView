@@ -6408,11 +6408,37 @@
     pendingLogo = null;
     showLogo(settings.compLogo || '');
     if (M3D.EnginesUI) M3D.EnginesUI.fill(settings);
+    fillFactsCache();
     settingsTab('gorunum');
     if (!settingsDialog.open) settingsDialog.showModal();
   }
 
   $('#set-tips').addEventListener('change', (e) => M3D.StageTools && M3D.StageTools.set('tips', e.target.checked));
+
+  /* Ayarlar › Alan: bileşik bilgisi önbelleği (yalnız masaüstünde) */
+  function fillFactsCache() {
+    const row = $('#facts-cache-row');
+    if (!row) return;
+    const api = desktop && desktop.facts;
+    row.hidden = !api;
+    if (!api) return;
+    const out = $('#facts-cache-size');
+    out.textContent = '…';
+    api.size().then((r) => {
+      const mb = (r.bytes || 0) / (1024 * 1024);
+      out.textContent = r.count ? `${num(mb, mb < 10 ? 1 : 0)} MB · ${r.count} ${T('dosya')}` : T('boş');
+    }).catch(() => { out.textContent = '—'; });
+  }
+  $('#facts-cache-clear') && $('#facts-cache-clear').addEventListener('click', async () => {
+    const api = desktop && desktop.facts;
+    if (!api) return;
+    try {
+      if (M3D.FactsNet) await M3D.FactsNet.clear();
+      else await api.clear();
+      toast('Bileşik bilgisi önbelleği temizlendi.');
+    } catch (e) { toast(`Önbellek temizlenemedi: ${(e && e.message) || e}`, 'error'); }
+    fillFactsCache();
+  });
 
   // Ayarlar penceresi soldaki bölüm listesiyle gezilir
   function settingsTab(page) {

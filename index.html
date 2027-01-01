@@ -851,6 +851,14 @@
         <span class="pa-note">{YYYY} yıl, {YY} kısa yıl, {NNNN} sıra numarası (N sayısı kadar hane). Yeni projelere otomatik verilir.</span>
       </div>
       <label class="pa-field">Adınız soyadınız <span class="muted">(raporlarda "Hazırlayan")</span><input name="userName" type="text" spellcheck="false" autocomplete="name"></label>
+      <div class="pa-field facts-cache-row" id="facts-cache-row" hidden>
+        <span>Bileşik bilgisi önbelleği</span>
+        <div class="ws-folder-row">
+          <span class="muted" id="facts-cache-size">—</span>
+          <button type="button" class="btn ghost small" id="facts-cache-clear">Temizle</button>
+        </div>
+        <span class="pa-note">Açtığınız bileşiklerin ilaç/tıbbi bilgileri ve spektrum görselleri bu bilgisayarda saklanır; internetsizken de açılır. Temizlemek yalnız önbelleği siler, projelerinize dokunmaz.</span>
+      </div>
       </section>
       <section class="st-page" id="st-page-motor" data-page="motor" role="tabpanel" aria-labelledby="st-tab-motor" hidden>
       <details class="settings-company settings-engines" id="eng-settings" hidden open>
@@ -1478,6 +1486,8 @@
 <script src="js/analytics.js"></script>
 <script src="js/calc.js"></script>
 <script src="js/dock-prep.js"></script>
+<script src="js/facts.js"></script>
+<script src="js/facts-net.js"></script>
 <script src="js/prep-protein.js"></script>
 <script src="js/prep-ligand.js"></script>
 <script src="js/pocket.js"></script>

@@ -140,6 +140,12 @@ contextBridge.exposeInMainWorld('desktop', {
     years: () => ipcRenderer.invoke('activity:years'),
     onChange: (cb) => subscribe('activity', cb),
   },
+  facts: {
+    get: (cid, kind, refresh) => ipcRenderer.invoke('facts:get', { cid, kind, refresh: !!refresh }),
+    image: (url) => ipcRenderer.invoke('facts:image', { url }),
+    clear: () => ipcRenderer.invoke('facts:clear'),
+    size: () => ipcRenderer.invoke('facts:size'),
+  },
   protocols: {
     load: () => ipcRenderer.invoke('protocols:load'),
     save: (data) => ipcRenderer.invoke('protocols:save', data),

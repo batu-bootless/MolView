@@ -1259,6 +1259,9 @@ const qmJobs = require('./qm').register({
 // Yarı-ampirik kuantum hesap (xtb) köprüsü — paketle gelen ikili yoksa motor paketindeki kullanılır
 require('./xtb').register(ipcMain, app);
 
+// Bileşik kaydının ilaç ve spektral bölümleri (getirme + userData/onbellek)
+require('./facts').register({ ipcMain, app, net, getSettings: () => settings, log: (t) => log.warn(`[bilgi] ${t}`) });
+
 // Laboratuvar protokolleri (userData/protokoller.json)
 require('./protocols').register({ ipcMain, app, dialog, getWin: () => win, log: (t) => log.warn(`[protokol] ${t}`) });
 
