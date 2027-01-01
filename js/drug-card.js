@@ -124,10 +124,26 @@
       for (const c of sec.children || []) walk(c, depth + 1);
     };
     for (const s of data.sections) walk(s, 0);
+    const refs = refsHTML(data.refs);
+    if (refs) parts.push(refs);
     parts.push(`<p class="rp-note">${esc(T(NOTE))}</p>`);
     return parts.join('\n');
   }
 
-  M3D.DrugCard = { html, csv, reportHTML, linkify, NOTE, esc };
+  /** Kaynakça: kayıt defterleri, adresleri ve kullanım koşulu notları. */
+  function refsHTML(refs, limit = 30) {
+    const seen = new Set();
+    const rows = [];
+    for (const r of Object.values(refs || {})) {
+      const key = `${r.source || ''}|${r.url || ''}`;
+      if (!r.source || seen.has(key)) continue;
+      seen.add(key);
+      rows.push(`<li><span data-noi18n>${esc(r.source)}</span>${r.url ? ` — <a href="${esc(r.url)}">${esc(r.url)}</a>` : ''}${r.license ? `<br><small data-noi18n>${esc(String(r.license).slice(0, 400))}</small>` : ''}</li>`);
+      if (rows.length >= limit) break;
+    }
+    return rows.length ? `<h3>${esc(T('Kaynakça'))}</h3><ul class="rp-refs">${rows.join('')}</ul>` : '';
+  }
+
+  M3D.DrugCard = { html, csv, reportHTML, refsHTML, linkify, NOTE, esc };
   if (typeof module !== 'undefined' && module.exports) module.exports = M3D.DrugCard;
 })(typeof window !== 'undefined' ? window : globalThis);

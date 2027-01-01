@@ -128,6 +128,16 @@ describe('Bileşik kaydı: ilaç bilgileri ve ölçülmüş spektrumlar', { time
     assert.equal(text.trim().split(/\r?\n/).length, 5, 'başlık + dört tepe');
   });
 
+  it('özet belgeye yazılır (ham kayıt değil)', async () => {
+    const f = await ctx.win.evaluate(() => JSON.parse(JSON.stringify(window.M3D.Extras.get().facts || null)));
+    assert.ok(f, 'belgede bilgi özeti yok');
+    assert.equal(f.cid, 2519);
+    assert.ok(f.summary.some((x) => /Onaylı/.test(x.v)), JSON.stringify(f.summary));
+    assert.ok(f.families.length >= 10, `aile sayısı: ${f.families.length}`);
+    assert.ok(f.sections.includes('Endikasyon'));
+    assert.ok(JSON.stringify(f).length < 6000, 'özet küçük kalmalı');
+  });
+
   it('ikinci getirme ağa çıkmaz (önbellek)', async () => {
     const before = srv.count(/pug_view/);
     await ctx.win.evaluate(() => window.M3D.FactsNet.load(2519, 'drug'));

@@ -929,11 +929,38 @@
       if (facts[kind] !== st || factsCid() !== cid) return;            // başka molekül açıldı
       Object.assign(st, { data: r.data, busy: false, fetchedAt: r.fetchedAt, fromCache: r.fromCache, warning: r.warning });
       if (M3D.Activity) M3D.Activity.log({ type: 'facts', action: kind, title: entryLabel(current.entry) });
+      saveFactsExtra();
     } catch (e) {
       if (facts[kind] !== st) return;
       Object.assign(st, { busy: false, error: (e && e.message) || String(e) });
     }
     paintFacts(kind);
+  }
+
+  /** Getirilen bilgilerin özetini belgeye yazar (ham kayıt değil: rozetler, başlıklar, aile sayıları). */
+  function saveFactsExtra() {
+    const cid = factsCid();
+    if (!M3D.Extras || !cid) return;
+    const d = facts.drug && facts.drug.cid === cid ? facts.drug.data : null;
+    const sp = facts.spectra && facts.spectra.cid === cid ? facts.spectra.data : null;
+    if (!d && !sp) return;
+    const rec = {
+      cid,
+      title: (d && d.title) || (sp && sp.title) || (current ? entryLabel(current.entry) : ''),
+      at: new Date().toISOString().slice(0, 10),
+      summary: d ? d.summary.map((x) => ({ k: x.k, v: x.v })) : [],
+      sections: d ? d.sections.map((x) => x.title) : [],
+      families: sp ? sp.families.map((f) => ({ id: f.id, label: f.label, count: f.count })) : [],
+      records: [],
+    };
+    M3D.Extras.change((x) => { x.facts = rec; });
+  }
+
+  /** Bu yapı için belgede kayıtlı özet (proje yeniden açıldığında, çevrimdışı da görünür). */
+  function savedFacts() {
+    const cid = factsCid();
+    const f = M3D.Extras && M3D.Extras.get ? M3D.Extras.get().facts : null;
+    return f && cid && f.cid === cid ? f : null;
   }
 
   function paintFacts(kind) {
@@ -963,7 +990,7 @@
     card.hidden = false;
     const body = $('#drug-body');
     const state = factsState(st, T('Bu bileşiğin endikasyon, sınıf, uyarı ve geliştirme bilgileri kayıt kaynağından getirilebilir.'));
-    body.innerHTML = state || M3D.DrugCard.html(st.data, { fetchedAt: st.fetchedAt, fromCache: st.fromCache });
+    body.innerHTML = state ? state + savedHTML('drug') : M3D.DrugCard.html(st.data, { fetchedAt: st.fetchedAt, fromCache: st.fromCache });
     const has = !!(st && st.data && !st.data.empty);
     $('#drug-fetch').hidden = !!(st && (st.busy || st.data));
     $('#drug-fetch').disabled = settings.online === false;
@@ -984,7 +1011,7 @@
     card.hidden = false;
     const body = $('#spectra-body');
     const state = factsState(st, T('Bu bileşik için yayımlanmış NMR, kütle, IR, Raman ve UV ölçümleri getirilebilir.'));
-    if (state) body.innerHTML = state;
+    if (state) body.innerHTML = state + savedHTML('spectra');
     else if (!st.data.total) body.innerHTML = `<p class="note">${T('Bu bileşik için ölçülmüş spektrum kaydı yok.')}</p>`;
     else {
       body.innerHTML = `<div class="spec-chips">${st.data.families.map((f) => `<button type="button" class="spec-chip" data-family="${esc(f.id)}" title="${esc(T('Pencerede aç'))}"><span class="k" data-noi18n>${esc(f.label)}</span><span class="v">${esc(String(f.count))}</span></button>`).join('')}</div>`
@@ -1013,6 +1040,15 @@
       raw: (observed, nucleus) => openNmrCard({ observed, nucleus }),
       report: async (html) => (M3D.assistTools ? M3D.assistTools.insertDraft(html) : false),
     });
+  }
+
+  /** Belgede kayıtlı özetin kısa gösterimi (henüz getirilmemişken). */
+  function savedHTML(kind) {
+    const f = savedFacts();
+    if (!f) return '';
+    const items = kind === 'drug' ? f.summary.map((x) => `${x.k}: ${x.v}`) : f.families.map((x) => `${x.label} ${x.count}`);
+    if (!items.length) return '';
+    return `<p class="drug-when muted">${T('Bu projede kayıtlı')} (<span data-noi18n>${esc(f.at)}</span>): <span data-noi18n>${esc(items.slice(0, 5).join(' · '))}</span></p>`;
   }
 
   $('#spectra-fetch') && $('#spectra-fetch').addEventListener('click', () => fetchFacts('spectra'));

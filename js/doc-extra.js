@@ -14,7 +14,7 @@
   const MAX = { groups: 200, notes: 300, confs: 200, paths: 40, shows: 20, diagrams: 60, docks: 40 };
   const PATH_NUMBERS = 6e6; // yol başına en çok sayı (yaklaşık 2 milyon koordinat üçlüsü)
 
-  const blank = () => ({ groups: [], notes: [], tint: [], confs: [], paths: [], shows: [], active: null, diagrams: [], sheet: null, docks: [] });
+  const blank = () => ({ groups: [], notes: [], tint: [], confs: [], paths: [], shows: [], active: null, diagrams: [], sheet: null, docks: [], facts: null });
   const str = (s, n) => String(s == null ? '' : s).slice(0, n);
   const hex = (s) => (/^#[0-9a-f]{6}$/i.test(s) ? s.toLowerCase() : null);
   let seq = 0;
@@ -44,7 +44,33 @@
     for (const d of list(r.diagrams).slice(0, MAX.diagrams)) { const v = diagram(d, idx); if (v) out.diagrams.push(v); }
     out.sheet = out.diagrams.some((d) => d.id === r.sheet) ? r.sheet : out.diagrams.length ? out.diagrams[0].id : null;
     for (const d of list(r.docks).slice(0, MAX.docks)) { const v = dockRun(d); if (v) out.docks.push(v); }
+    out.facts = factsOf(r.facts);
     return out;
+  }
+
+  /**
+   * Bileşik kaydından getirilen bilgilerin özeti: ham kayıt değil, rozetler, bölüm başlıkları,
+   * spektrum aileleri ve incelenen kayıtlar. Projeyi büyütmemek için kırpılır; kayıt numarası
+   * saklandığı için proje yeniden açıldığında bilgiler kaynaktan (ya da önbellekten) tazelenebilir.
+   */
+  function factsOf(f) {
+    if (!f || typeof f !== 'object') return null;
+    const cid = Number(f.cid);
+    if (!Number.isFinite(cid) || cid <= 0) return null;
+    const pairs = (x, n) => list1(x).slice(0, n).map((p) => ({ k: str(p && p.k, 80), v: str(p && p.v, 160) })).filter((p) => p.k && p.v);
+    const fams = list1(f.families).slice(0, 30)
+      .map((x) => ({ id: str(x && x.id, 40), label: str(x && x.label, 60), count: Math.max(0, Math.min(1e6, Math.round(Number(x && x.count) || 0))) }))
+      .filter((x) => x.id);
+    const out = {
+      cid,
+      title: str(f.title, 160),
+      at: str(f.at, 40),
+      summary: pairs(f.summary, 12),
+      sections: list1(f.sections).slice(0, 40).map((x) => str(x, 80)).filter(Boolean),
+      families: fams,
+      records: list1(f.records).slice(0, 40).map((x) => str(x, 60)).filter(Boolean),
+    };
+    return out.summary.length || out.sections.length || out.families.length ? out : null;
   }
 
   /**
@@ -136,7 +162,7 @@
   let cur = blank();
   let env = null;
   const subs = [];
-  const empty = (x) => !x.groups.length && !x.notes.length && !x.tint.length && !x.confs.length && !x.paths.length && !x.shows.length && !(x.diagrams || []).length && !(x.docks || []).length;
+  const empty = (x) => !x.groups.length && !x.notes.length && !x.tint.length && !x.confs.length && !x.paths.length && !x.shows.length && !(x.diagrams || []).length && !(x.docks || []).length && !x.facts;
 
   /** Notları ve atom renklerini sahneye işler. */
   function paint() {
@@ -180,9 +206,10 @@
         yollar: cur.paths.map((p) => ({ ...p, frames: p.frames.map(r3) })), sunumlar: cur.shows, etkinSunum: cur.active,
         ...(cur.diagrams.length ? { diyagramlar: cur.diagrams, etkinDiyagram: cur.sheet } : {}),
         ...((cur.docks || []).length ? { yerlestirme: cur.docks } : {}),
+        ...(cur.facts ? { bilesikBilgi: cur.facts } : {}),
       };
     },
-    unpack(p, n) { const r = p && typeof p === 'object' ? p : {}; return clean({ groups: r.gruplar, notes: r.notlar3b, tint: r.renkler, confs: r.konformasyonlar, paths: r.yollar, shows: r.sunumlar, active: r.etkinSunum, diagrams: r.diyagramlar, sheet: r.etkinDiyagram, docks: r.yerlestirme }, n); },
+    unpack(p, n) { const r = p && typeof p === 'object' ? p : {}; return clean({ groups: r.gruplar, notes: r.notlar3b, tint: r.renkler, confs: r.konformasyonlar, paths: r.yollar, shows: r.sunumlar, active: r.etkinSunum, diagrams: r.diyagramlar, sheet: r.etkinDiyagram, docks: r.yerlestirme, facts: r.bilesikBilgi }, n); },
     onChange: (f) => { subs.push(f); },
     paint,
   };
