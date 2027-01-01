@@ -10,16 +10,18 @@
 (function (root) {
   'use strict';
   const M3D = (root.M3D = root.M3D || {});
+  const LOC = () => (M3D.I18N && M3D.I18N.locale) || 'tr-TR';
+  const tr = (s) => (M3D.I18N && M3D.I18N.t ? M3D.I18N.t(s) : s);
   const num = (v) => typeof v === 'number' && Number.isFinite(v);
-  const f = (v, d = 1) => (num(v) ? (Number(v.toFixed(d)) + 0).toLocaleString('tr-TR', { minimumFractionDigits: d, maximumFractionDigits: d }) : '—');
-  const pct = (v) => `%${f(100 * v, v < 0.1 ? 1 : 0)}`;
+  const f = (v, d = 1) => (num(v) ? (Number(v.toFixed(d)) + 0).toLocaleString(LOC(), { minimumFractionDigits: d, maximumFractionDigits: d }) : '—');
+  const pct = (v) => { const s = f(100 * v, v < 0.1 ? 1 : 0); return LOC() === 'en-US' ? `${s}%` : `%${s}`; };
   const at = (r, p) => p.map((v, i) => `${r.axes[i].label} = ${f(v, Math.max(0, Math.min(3, Math.ceil(-Math.log10(r.axes[i].width)) + 1)))}${r.axes[i].unit ? ` ${r.axes[i].unit}` : ''}`).join(', ');
 
   /** Güvenilirlik özeti: düşük / orta / yüksek değil, hangi denetimin geçtiği. "Yakınsadı" denmez. */
   function checks(r) {
     const L = []; const kT = r.kT; const add = (id, name, ok, value, rule) => L.push({ id, name, ok, value, rule });
-    if (r.block) add('neff', 'Bağımsız örnek sayısı', r.block.nEff >= 50, `≈ ${Math.max(1, Math.round(r.block.nEff)).toLocaleString('tr-TR')}`, 'en az 50');
-    if (r.ess != null) add('ess', 'Etkin örnek (ağırlıklar)', r.ess >= 100, Math.round(r.ess).toLocaleString('tr-TR'), 'en az 100');
+    if (r.block) add('neff', 'Bağımsız örnek sayısı', r.block.nEff >= 50, `≈ ${Math.max(1, Math.round(r.block.nEff)).toLocaleString(LOC())}`, 'en az 50');
+    if (r.ess != null) add('ess', 'Etkin örnek (ağırlıklar)', r.ess >= 100, Math.round(r.ess).toLocaleString(LOC()), 'en az 100');
     if (r.halves && num(r.halves.rms)) add('halves', 'İki yarının farkı (RMS)', r.halves.rms <= kT, `${f(r.halves.rms, 2)} kJ/mol`, `kT = ${f(kT, 2)} kJ/mol altında`);
     if (r.halves) add('cover', 'Yalnız bir yarıda görülen alan', r.halves.onlyOne <= 0.25, pct(r.halves.onlyOne), 'en çok %25');
     if (r.transitions) add('trans', 'Havzalar arası geçiş', r.transitions.events >= 10, String(r.transitions.events), 'en az 10');
@@ -35,7 +37,7 @@
     const add = (kind, text, evidence, go = null) => L.push({ kind, text, evidence, go });
     const B = r.basins; const boot = (i) => (r.boot && r.boot.dG && r.boot.dG[i]) || null;
     if (!B.length) { add('sınır', 'Ayırt edilebilir bir minimum bulunmadı.', [...base, { k: 'En küçük derinlik', v: U(r.minDepth) }]); return L; }
-    const g = B[0]; const ef = (b) => [...base, { k: 'Havza', v: b.name }, { k: 'Konum', v: at(r, b.at) }, { k: 'Pay', v: pct(b.population) }, ...(b.frames ? [{ k: 'Kare sayısı', v: Math.round(b.frames).toLocaleString('tr-TR') }] : [])];
+    const g = B[0]; const ef = (b) => [...base, { k: 'Havza', v: b.name }, { k: 'Konum', v: at(r, b.at) }, { k: 'Pay', v: pct(b.population) }, ...(b.frames ? [{ k: 'Kare sayısı', v: Math.round(b.frames).toLocaleString(LOC()) }] : [])];
     add('gözlem', `En kararlı havza ${g.name}: ${at(r, g.at)}. Olasılığın ${pct(g.population)} kadarını taşıyor.`, ef(g), { basin: 0 });
     if (B.length === 1) add('gözlem', 'Bu değişkenlerle tek havza ayırt ediliyor.', [...base, { k: 'En küçük derinlik', v: U(r.minDepth) }, ...(r.islands ? [{ k: 'Havza sayılmayan küçük ada', v: String(r.islands) }] : [])], { basin: 0 });
     for (const b of B.slice(1, 5)) { const c = boot(b.id); const ci = c ? ` (%95 aralık ${f(c.lo * k)} – ${f(c.hi * k)})` : ''; const same = c ? c.lo <= 0 && c.hi >= 0 : Math.abs(b.dG) < kT; add('gözlem', `${b.name} havzası ${g.name} havzasından ${U(b.dG)}${ci} yukarıda; payı ${pct(b.population)}.${same ? ' Bu fark belirsizliğin ya da ısıl enerjinin içinde; hangisinin daha kararlı olduğu bu veriden söylenemez.' : ''}`, [...ef(b), { k: 'ΔG', v: `${U(b.dG, 2)} = −kT ln(p_${b.name}/p_${g.name})` }, ...(c ? [{ k: 'Belirsizlik', v: `± ${U(c.sd, 2)} (blok önyükleme, ${r.boot.n} kopya, blok ${r.boot.block} kare)` }] : [{ k: 'Belirsizlik', v: 'verilmedi' }]), { k: 'kT', v: U(kT, 2) }], { basin: b.id }); }
@@ -58,7 +60,7 @@
   /** Asistana verilecek metin: kanıt listesi ve sınırlar. */
   function prompt(r, o = {}) {
     const L = interpret(r, o);
-    return ['Aşağıda bir serbest enerji yüzeyi çözümlemesinin hesaplanmış sonuçları var. Yalnız bu sayılara dayanarak kısa bir yorum yaz.', 'Kurallar: listede olmayan sayı, kaynak, mekanizma ya da bağlanma gücü yazma. Yakınsadı deme. Gözlem ile varsayımı ayrı başlıkta ver. Eksik bilgi varsa eksik olduğunu söyle.', '', `Veri kümesi: ${r.name}`, ...L.map((q, i) => `${i + 1}. [${q.kind}] ${q.text}\n   Kanıt: ${q.evidence.map((e) => `${e.k}: ${e.v}`).join('; ')}`)].join('\n');
+    return [tr('Aşağıda bir serbest enerji yüzeyi çözümlemesinin hesaplanmış sonuçları var. Yalnız bu sayılara dayanarak kısa bir yorum yaz.'), tr('Kurallar: listede olmayan sayı, kaynak, mekanizma ya da bağlanma gücü yazma. Yakınsadı deme. Gözlem ile varsayımı ayrı başlıkta ver. Eksik bilgi varsa eksik olduğunu söyle.'), '', `${tr('Veri kümesi')}: ${r.name}`, ...L.map((q, i) => `${i + 1}. [${tr(q.kind)}] ${tr(q.text)}\n   ${tr('Kanıt')}: ${q.evidence.map((e) => `${tr(e.k)}: ${tr(e.v)}`).join('; ')}`)].join('\n');
   }
 
   M3D.FelInterpret = { interpret, checks, prompt };

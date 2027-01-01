@@ -131,7 +131,7 @@
       ...o,
       title: q.title || o.title || '', xLabel: q.xLabel || o.xLabel, yLabel: q.yLabel || o.yLabel,
       invertX: q.invertX == null ? o.invertX : q.invertX, invertY: !!q.invertY,
-      grid: q.grid || 'y', bg: q.bg || '', fontSize: Math.max(7, Math.min(28, num(q.fontSize) || FONT_SIZE)), legend: q.legend !== false,
+      grid: q.grid || 'y', bg: q.bg || '', fontSize: Math.max(7, Math.min(28, num(q.fontSize) || FONT_SIZE)), legend: (q.legend == null ? o.legend : q.legend) !== false,
       xDec: num(q.xDec), yDec: num(q.yDec), xExp: !!q.xExp, yExp: !!q.yExp,
       fix: { xMin: num(q.xMin), xMax: num(q.xMax), yMin: num(q.yMin), yMax: num(q.yMax) },
       series: (o.series || []).map((s, k) => {

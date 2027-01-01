@@ -730,7 +730,7 @@
     const ta = $('#as-input', panel);
     const text = String(textArg ?? ta.value).trim();
     if (!text || busy) return;
-    if (!hasModel()) { show('setup'); return; }
+    if (!hasModel()) { if (!ta.value.trim()) ta.value = text; show('setup'); return; } // kurulumdan sonra metin yazı kutusunda bekler
     if (view !== 'chat') show('chat');
     ta.value = '';
     ta.style.height = 'auto';

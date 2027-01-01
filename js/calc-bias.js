@@ -9,6 +9,7 @@
 (function (root) {
   'use strict';
   const M3D = (root.M3D = root.M3D || {});
+  const LOC = () => (M3D.I18N && M3D.I18N.locale) || 'tr-TR';
   const MAX_WIN = 200;
   const KIND = { metad: 'Metadinamik (iyi ayarlı)', umbrella: 'Şemsiye pencereleri', abf: 'Uyarlanır sapma kuvveti' };
   const ABOUT = {
@@ -24,6 +25,7 @@
     coordination: { label: 'Koordinasyon', n: [1, 2000], unit: '', sigma: 0.3, k: 50 },
   };
   const has = (v) => v !== '' && v != null && Number.isFinite(Number(v));
+  const fx = (v, d) => (Number(v.toFixed(d)) + 0).toLocaleString(LOC(), { minimumFractionDigits: d, maximumFractionDigits: d });
   const num = (v, d) => (has(v) ? Number(v) : d);
   const at = (a, i, d) => num(Array.isArray(a) ? a[i] : a, d);
   const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
@@ -98,7 +100,7 @@
         L.forEach((q, i) => {
           const t = TYPE[q.type]; const n = Math.round(at(b.n, i, 0)); if (n < 2) return;
           const gap = Math.abs(at(b.to, i, 0) - at(b.from, i, 0)) / (n - 1); const sd = Math.sqrt(kT / at(b.k, i, t.k)) * (t.unit === '°' ? 180 / Math.PI : 1);
-          if (gap > 4 * sd) warnings.push({ code: 'W_BIAS_GAP', msg: `${i + 1}. değişken: pencere aralığı ${gap.toFixed(2).replace('.', ',')} ${t.unit}, beklenen yayılma ±${sd.toFixed(2).replace('.', ',')} ${t.unit}; komşu pencereler örtüşmeyebilir` });
+          if (gap > 4 * sd) warnings.push({ code: 'W_BIAS_GAP', msg: `${i + 1}. değişken: pencere aralığı ${fx(gap, 2)} ${t.unit}, beklenen yayılma ±${fx(sd, 2)} ${t.unit}; komşu pencereler örtüşmeyebilir` });
         });
       }
     }
@@ -130,7 +132,7 @@
         const ty = h('select', { 'aria-label': `${i + 1}. değişkenin türü`, id: `calc-bias-type${i}`, onchange: () => write((q) => { q.cvs[i] = { type: ty.value, atoms: [] }; for (const k of ['sigma', 'k', 'from', 'to']) list(q, k, i, null); }) }, types(b.kind).map((k) => opt(k, TYPE[k].label))); ty.value = c.type;
         box.append(h('div', { class: 'calc-bias-cv', 'data-cv': i }, h('div', { class: 'calc-cons-row' }, h('b', { text: `${i + 1}.` }), ty, ...atoms(i, 'atoms'), i ? h('button', { type: 'button', class: 'btn ghost small', text: '✕', 'aria-label': `${i + 1}. değişkeni kaldır`, onclick: () => write((q) => { q.cvs.splice(i, 1); }) }) : null),
           c.type === 'coordination' ? h('div', { class: 'calc-cons-row' }, h('span', { text: 'İkinci grup' }), ...atoms(i, 'atoms2'), F('Kesme (Å)', inp(c.r0, put('r0'), { ph: 2.5, min: 0.5 }), 'Bu uzaklıktaki çift yarım sayılır')) : null,
-          cur != null ? h('p', { class: 'calc-note muted', text: `Şimdiki değer: ${cur.toFixed(t.unit === 'Å' ? 3 : 1).replace('.', ',').replace(/^-(0,0*)$/, '$1')} ${t.unit}` }) : null,
+          cur != null ? h('p', { class: 'calc-note muted', text: `Şimdiki değer: ${fx(cur, t.unit === 'Å' ? 3 : 1)} ${t.unit}` }) : null,
           t.periodic ? null : h('div', { class: 'calc-grid2' }, F(`Alt sınır${t.unit ? ` (${t.unit})` : ''}`, inp(c.lo, put('lo'), { ph: 'yok', id: `calc-bias-lo${i}` }), 'Değişken bu değerin altına inerse yumuşak bir duvar geri iter'), F(`Üst sınır${t.unit ? ` (${t.unit})` : ''}`, inp(c.hi, put('hi'), { ph: 'yok', id: `calc-bias-hi${i}` }), 'Değişken bu değeri aşarsa yumuşak bir duvar geri iter')),
           b.kind === 'umbrella' ? h('div', { class: 'calc-grid2' }, F('İlk merkez', inp(at(b.from, i, null), (v) => write((q) => list(q, 'from', i, v)), { id: `calc-bias-from${i}` })), F('Son merkez', inp(at(b.to, i, null), (v) => write((q) => list(q, 'to', i, v)), { id: `calc-bias-to${i}` })), F('Pencere sayısı', inp(at(b.n, i, null), (v) => write((q) => list(q, 'n', i, v)), { min: 1, id: `calc-bias-n${i}` })), F(t.unit === '°' ? 'Yay (kJ/mol/rad²)' : t.unit ? 'Yay (kJ/mol/Å²)' : 'Yay (kJ/mol)', inp(at(b.k, i, null), (v) => write((q) => list(q, 'k', i, v)), { ph: t.k, min: 0 }), 'U = ½ k (s − s₀)²')) : null,
           b.kind === 'metad' ? F(`Tepe genişliği σ${t.unit ? ` (${t.unit})` : ''}`, inp(at(b.sigma, i, null), (v) => write((q) => list(q, 'sigma', i, v)), { ph: t.sigma, min: 0 }), 'Değişkenin dar bir çukurdaki doğal salınımının yaklaşık yarısı') : null));
@@ -140,7 +142,7 @@
       if (b.kind === 'metad') box.append(h('div', { class: 'calc-grid2' }, one('Tepe yüksekliği (kJ/mol)', 'height', 1.2, 'Küçük tepe yavaş ama pürüzsüz bir yüzey verir'), one('Tepe aralığı (fs)', 'pace', 50, 'İki tepe arasındaki süre'), one('Sapma çarpanı γ', 'gamma', 10, 'Engeller yaklaşık (γ − 1)·kT\'ye kadar aşılır; 1 yazılırsa tepeler küçülmez')));
       else if (b.kind === 'umbrella') box.append(h('div', { class: 'calc-grid2' }, one('Dengelenme payı (%)', 'equil', 20, 'Her pencerenin başından atılan bölüm', { min: 0, max: 90 })));
       else box.append(h('div', { class: 'calc-grid2' }, one('Aralık sayısı', 'bins', cvsOf(b)[0] && TYPE[cvsOf(b)[0].type].periodic ? 72 : 50), one('Tam sapma için örnek', 'full', 200, 'Aralıkta bu kadar örnek birikince ortalama kuvvet tam uygulanır')));
-      const w = times(m); const n = Math.round(num(m.mdTime, 1000) / num(m.mdStep, 0.5)); const tx = b.kind === 'umbrella' ? `${w} pencere × ${n.toLocaleString('tr-TR')} adım = ${(w * n).toLocaleString('tr-TR')} adım` : b.kind === 'metad' ? `Yaklaşık ${Math.floor(num(m.mdTime, 1000) / num(b.pace, 50)).toLocaleString('tr-TR')} tepe bırakılacak` : ''; if (tx) box.append(h('p', { class: 'calc-note muted', id: 'calc-bias-info', text: tx }));
+      const w = times(m); const n = Math.round(num(m.mdTime, 1000) / num(m.mdStep, 0.5)); const tx = b.kind === 'umbrella' ? `${w} pencere × ${n.toLocaleString(LOC())} adım = ${(w * n).toLocaleString(LOC())} adım` : b.kind === 'metad' ? `Yaklaşık ${Math.floor(num(m.mdTime, 1000) / num(b.pace, 50)).toLocaleString(LOC())} tepe bırakılacak` : ''; if (tx) box.append(h('p', { class: 'calc-note muted', id: 'calc-bias-info', text: tx }));
     }
     return { el: box, sync };
   }

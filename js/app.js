@@ -6284,10 +6284,12 @@
   const felCtl = M3D.FelStudio.create({
     els: { pane: $('#fel-pane'), file: $('#fel-file') },
     toast, company, saveOutput,
+    version: async () => { try { return desktop && desktop.info ? (await desktop.info()).version || '' : ''; } catch { return ''; } },
     getCurrent: () => current,
     exportPDF: (html, name) => (desktop && desktop.exportPDF ? desktop.exportPDF(html, name) : Promise.resolve(null)),
     log: (e) => { if (M3D.Activity) M3D.Activity.log(e); },
-    ask: M3D.Assistant ? (text) => { M3D.Assistant.open(); return M3D.Assistant.send(text); } : null,
+    canAsk: () => !!M3D.Assistant, // asistan bu dosyadan sonra yüklenir; düğme çizilirken sorulur
+    ask: (text) => { M3D.Assistant.open(); return M3D.Assistant.send(text); },
     toScene: async ({ pdb, name }) => { await showEntry({ data: pdb, format: 'pdb', name, meta: { title: name } }); await setView('3d'); },
     saved: () => (M3D.Extras ? M3D.Extras.get().fels || [] : []),
     saveRun: (rec) => {
