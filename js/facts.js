@@ -205,19 +205,19 @@
       const source = ref ? (ref.source || ref.name) : null;
       const url = safeUrl(inf.URL) || (ref ? ref.url : null);
       if (val.table) {
-        out.tables.push({ label: name && name !== 'None' ? name : out.title, rows: val.rows != null ? val.rows : null, url, source });
+        out.tables.push({ label: name && name !== 'None' ? name : out.title, raw: name && name !== 'None' ? name : out.heading, rows: val.rows != null ? val.rows : null, url, source });
         continue;
       }
       const text = valueText(val);
       if (!text) continue;
-      if (name && name !== 'None') out.fields.push({ k: name, v: text, url, source });
+      if (name && name !== 'None') out.fields.push({ k: name, v: text, raw: name, url, source });
       else out.items.push({ text, links: val.links || [], source, url });
     }
     for (const sub of sec.Section || []) {
       const child = sectionOf(sub, refs);
       // Tek değerli alt başlık (örn. "En ileri aşama") alan satırına dönüşür
       if (!child.children.length && !child.tables.length && child.items.length === 1 && !child.fields.length) {
-        out.fields.push({ k: child.title, v: child.items[0].text, url: child.items[0].url, source: child.items[0].source });
+        out.fields.push({ k: child.title, v: child.items[0].text, raw: child.heading, url: child.items[0].url, source: child.items[0].source });
       } else if (!isEmpty(child)) {
         out.children.push(child);
       }
@@ -271,23 +271,23 @@
     '15N NMR Spectra': { id: 'nmr-15n', label: '¹⁵N NMR', axis: 'ppm' },
     '19F NMR Spectra': { id: 'nmr-19f', label: '¹⁹F NMR', axis: 'ppm' },
     '31P NMR Spectra': { id: 'nmr-31p', label: '³¹P NMR', axis: 'ppm' },
-    '1H-1H NMR Spectra': { id: 'nmr-2d-hh', label: '2B ¹H–¹H', axis: 'ppm', two: true },
-    '1H-13C NMR Spectra': { id: 'nmr-2d-hc', label: '2B ¹H–¹³C', axis: 'ppm', two: true },
-    '1D NMR Spectra': { id: 'nmr-1d', label: '1B NMR (katalog)', axis: 'ppm' },
-    '2D NMR Spectra': { id: 'nmr-2d', label: '2B NMR (katalog)', axis: 'ppm', two: true },
+    '1H-1H NMR Spectra': { id: 'nmr-2d-hh', label: '2B ¹H–¹H', en: '2D ¹H–¹H', axis: 'ppm', two: true },
+    '1H-13C NMR Spectra': { id: 'nmr-2d-hc', label: '2B ¹H–¹³C', en: '2D ¹H–¹³C', axis: 'ppm', two: true },
+    '1D NMR Spectra': { id: 'nmr-1d', label: '1B NMR (katalog)', en: '1D NMR (catalogue)', axis: 'ppm' },
+    '2D NMR Spectra': { id: 'nmr-2d', label: '2B NMR (katalog)', en: '2D NMR (catalogue)', axis: 'ppm', two: true },
     'GC-MS': { id: 'gc-ms', label: 'GC-MS', axis: 'mz' },
     'MS-MS': { id: 'ms-ms', label: 'MS-MS', axis: 'mz' },
     'LC-MS': { id: 'lc-ms', label: 'LC-MS', axis: 'mz' },
     MALDI: { id: 'maldi', label: 'MALDI', axis: 'mz' },
-    'Other MS': { id: 'ms-other', label: 'Diğer kütle', axis: 'mz' },
-    'Mass Spectrometry': { id: 'ms', label: 'Kütle (katalog)', axis: 'mz' },
+    'Other MS': { id: 'ms-other', label: 'Diğer kütle', en: 'Other MS', axis: 'mz' },
+    'Mass Spectrometry': { id: 'ms', label: 'Kütle (katalog)', en: 'MS (catalogue)', axis: 'mz' },
     'UV Spectra': { id: 'uv', label: 'UV', axis: 'nm' },
     'FTIR Spectra': { id: 'ftir', label: 'FTIR', axis: 'cm-1' },
     'ATR-IR Spectra': { id: 'atr-ir', label: 'ATR-IR', axis: 'cm-1' },
-    'Vapor Phase IR Spectra': { id: 'ir-vapor', label: 'Buhar fazı IR', axis: 'cm-1' },
-    'IR Spectra': { id: 'ir', label: 'IR (katalog)', axis: 'cm-1' },
+    'Vapor Phase IR Spectra': { id: 'ir-vapor', label: 'Buhar fazı IR', en: 'Vapour phase IR', axis: 'cm-1' },
+    'IR Spectra': { id: 'ir', label: 'IR (katalog)', en: 'IR (catalogue)', axis: 'cm-1' },
     'Raman Spectra': { id: 'raman', label: 'Raman', axis: 'cm-1' },
-    'Other Spectra': { id: 'other', label: 'Diğer', axis: null },
+    'Other Spectra': { id: 'other', label: 'Diğer', en: 'Other', axis: null },
   };
   const FAMILY_ORDER = [
     'nmr-1h', 'nmr-13c', 'nmr-15n', 'nmr-19f', 'nmr-31p', 'nmr-1d', 'nmr-2d-hh', 'nmr-2d-hc', 'nmr-2d',
@@ -396,7 +396,7 @@
 
   function recordOf(group, fam, refs, index) {
     const out = {
-      id: `${fam.id}-${index + 1}`, family: fam.id, familyLabel: fam.label, axis: fam.axis,
+      id: `${fam.id}-${index + 1}`, family: fam.id, familyLabel: fam.label, familyLabelEn: fam.en || fam.label, axis: fam.axis,
       fields: [], peaks: [], peaks2d: [], image: null, page: null, copyright: null, license: null,
       text: null, source: null, sourceUrl: null, ref: group.ref != null ? group.ref : null,
     };
@@ -450,7 +450,7 @@
       const fam = FAMILIES[heading] || (/NMR/i.test(heading) ? { id: slug(heading), label: supNuc(heading.replace(/ Spectra$/, '')), axis: 'ppm' } : { id: slug(heading), label: heading, axis: null });
       const groups = splitRecords(sec);
       if (groups.length) {
-        if (!byId.has(fam.id)) byId.set(fam.id, { id: fam.id, label: fam.label, heading, axis: fam.axis, two: !!fam.two, count: 0, records: [] });
+        if (!byId.has(fam.id)) byId.set(fam.id, { id: fam.id, label: fam.label, labelEn: fam.en || fam.label, heading, axis: fam.axis, two: !!fam.two, count: 0, records: [] });
         const f = byId.get(fam.id);
         for (const g of groups) {
           f.count += 1;

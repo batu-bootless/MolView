@@ -15,6 +15,10 @@
   const en = () => !!(M3D.I18N && M3D.I18N.lang === 'en');
   const T = (tr) => (en() && M3D.I18N ? M3D.I18N.t(tr) : tr);
 
+  /* İngilizce arayüzde başlıklar ve alan adları kaynağın kendi dilinde (İngilizce) gösterilir:
+     çeviri sözlüğü şişmesin, kayıttaki karşılık birebir görünsün. */
+  const L = (tr, raw) => (en() && raw ? raw : tr);
+
   const NOTE = 'Bu bilgiler kamuya açık kayıtlardan derlenmiştir, bilgi amaçlıdır ve tıbbi tavsiye değildir; '
     + 'tanı ve tedavi kararları için hekime ve ürünün güncel bilgilerine başvurunuz.';
 
@@ -56,7 +60,7 @@
 
   function fieldsHTML(fields) {
     if (!fields.length) return '';
-    return `<dl class="props drug-fields">${fields.map((f) => `<div class="prop"><dt data-noi18n>${esc(f.k)}</dt><dd data-noi18n>${f.url ? `<a href="${esc(f.url)}" target="_blank" rel="noopener noreferrer">${esc(f.v)}</a>` : esc(f.v)}</dd></div>`).join('')}</dl>`;
+    return `<dl class="props drug-fields">${fields.map((f) => `<div class="prop"><dt data-noi18n>${esc(L(f.k, f.raw))}</dt><dd data-noi18n>${f.url ? `<a href="${esc(f.url)}" target="_blank" rel="noopener noreferrer">${esc(f.v)}</a>` : esc(f.v)}</dd></div>`).join('')}</dl>`;
   }
 
   function tablesHTML(tables) {
@@ -64,7 +68,7 @@
     return `<ul class="drug-tables">${tables.map((t) => {
       const rows = t.rows != null ? `<span class="drug-rows">${esc(String(t.rows))} ${esc(T('kayıt'))}</span>` : `<span class="drug-rows muted">${esc(T('liste'))}</span>`;
       const link = t.url ? `<a href="${esc(t.url)}" target="_blank" rel="noopener noreferrer">${esc(T('kaydı aç'))}</a>` : '';
-      return `<li><span data-noi18n>${esc(t.label)}</span> ${rows} ${link}</li>`;
+      return `<li><span data-noi18n>${esc(L(t.label, t.raw))}</span> ${rows} ${link}</li>`;
     }).join('')}</ul>`;
   }
 
@@ -73,7 +77,7 @@
       + (sec.children || []).map((c) => sectionHTML(c, depth + 1)).join('');
     const count = sec.items.length + sec.fields.length + sec.tables.length;
     return `<details class="drug-sec${depth ? ' sub' : ''}" data-sec="${esc(sec.id)}"${depth ? '' : ''}>`
-      + `<summary><span class="drug-sec-title">${esc(sec.title)}</span>${count ? `<span class="muted drug-count">${esc(String(count))}</span>` : ''}</summary>`
+      + `<summary><span class="drug-sec-title"${en() && sec.heading ? ' data-noi18n' : ''}>${esc(L(sec.title, sec.heading))}</span>${count ? `<span class="muted drug-count">${esc(String(count))}</span>` : ''}</summary>`
       + (sec.note ? `<p class="pa-note">${esc(sec.note)}</p>` : '') + body + '</details>';
   }
 
@@ -81,7 +85,7 @@
     if (!data || data.empty) return `<p class="note">${esc(T('Bu bileşik için ilaç ya da tıbbi bilgi kaydı yok.'))}</p>`;
     const chunks = [];
     if (data.summary.length) {
-      chunks.push(`<div class="drug-badges">${data.summary.map((s) => `<span class="drug-badge" title="${esc(s.raw || s.v)}"><span class="k">${esc(s.k)}</span><span class="v" data-noi18n>${esc(s.v)}</span></span>`).join('')}</div>`);
+      chunks.push(`<div class="drug-badges">${data.summary.map((s) => `<span class="drug-badge" title="${esc(s.raw || s.v)}"><span class="k">${esc(s.k)}</span><span class="v" data-noi18n>${esc(L(s.v, s.raw))}</span></span>`).join('')}</div>`);
     }
     chunks.push(data.sections.map((s) => sectionHTML(s, 0)).join(''));
     if (opts.fetchedAt) {
@@ -117,8 +121,8 @@
     }
     const walk = (sec, depth) => {
       const h = depth ? 'h4' : 'h3';
-      parts.push(`<${h}>${esc(sec.title)}</${h}>`);
-      if (sec.fields.length) parts.push(`<table class="rp-table"><tbody>${sec.fields.map((f) => `<tr><th>${esc(f.k)}</th><td>${esc(f.v)}</td></tr>`).join('')}</tbody></table>`);
+      parts.push(`<${h}>${esc(L(sec.title, sec.heading))}</${h}>`);
+      if (sec.fields.length) parts.push(`<table class="rp-table"><tbody>${sec.fields.map((f) => `<tr><th>${esc(L(f.k, f.raw))}</th><td>${esc(f.v)}</td></tr>`).join('')}</tbody></table>`);
       for (const it of sec.items) parts.push(`<p>${esc(it.text)}${it.source ? ` <span class="rp-src">(${esc(it.source)})</span>` : ''}</p>`);
       if (sec.tables.length) parts.push(`<ul>${sec.tables.map((t) => `<li>${esc(t.label)}: ${t.rows != null ? `${esc(String(t.rows))} ${esc(T('kayıt'))}` : esc(T('liste'))}</li>`).join('')}</ul>`);
       for (const c of sec.children || []) walk(c, depth + 1);

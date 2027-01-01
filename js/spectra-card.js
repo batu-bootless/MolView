@@ -27,6 +27,9 @@
     nm: { label: 'Dalga boyu (nm)', invert: false, fwhm: 8 },
   };
   const axisOf = (id) => AXIS[id] || { label: T('Değer'), invert: false, fwhm: 1 };
+  /* İngilizce arayüzde aile ve alan adları kaynağın kendi dilinde gösterilir. */
+  const L = (tr, raw) => (en() && raw ? raw : tr);
+  const famLabel = (f) => L(f.label, f.labelEn);
 
   function h(tag, attrs, ...kids) {
     const n = root.document.createElement(tag);
@@ -45,7 +48,7 @@
 
   /** Kaydın kısa özeti (liste satırı): en ayırt edici iki alan. */
   function summaryOf(rec) {
-    const pick = ['Frekans', 'Çözücü', 'Cihaz türü', 'Teknik', 'Dalga boyu', 'Çarpışma enerjisi', 'Öncül türü', 'İyonlaşma'];
+    const pick = ['Frekans', 'Çözücü', 'Cihaz türü', 'Teknik', 'Dalga boyu', 'Çarpışma enerjisi', 'Öncül türü', 'İyonlaşma'];   // kayıt dilinden bağımsız: js/facts.js Türkçeye çevirir
     const vals = pick.map((k) => (rec.fields.find((f) => f.k === k) || {}).v).filter(Boolean);
     if (!vals.length && rec.source) vals.push(rec.source);
     return vals.slice(0, 2).join(' · ');
@@ -80,9 +83,9 @@
       for (const f of all().families) {
         tabRow.append(h('button', {
           type: 'button', role: 'tab', class: `spec-tab${f.id === S.fam ? ' on' : ''}`, 'data-fam': f.id,
-          'aria-selected': f.id === S.fam ? 'true' : 'false', title: `${f.label}: ${f.count} ${T('kayıt')}`,
+          'aria-selected': f.id === S.fam ? 'true' : 'false', title: `${famLabel(f)}: ${f.count} ${T('kayıt')}`,
           onclick: () => { S.fam = f.id; S.rec = 0; render(); },
-        }, h('span', { 'data-noi18n': true, text: f.label }), h('span', { class: 'n', text: String(f.count) })));
+        }, h('span', { 'data-noi18n': true, text: famLabel(f) }), h('span', { class: 'n', text: String(f.count) })));
       }
     }
 
@@ -113,17 +116,17 @@
         return;
       }
       curveCb.disabled = !!fam.two;
-      const base = { invertX: ax.invert, xLabel: T(ax.label), key: `olculmus-${fam.id}`, ariaLabel: `${fam.label} ${T('spektrumu')}` };
+      const base = { invertX: ax.invert, xLabel: T(ax.label), key: `olculmus-${fam.id}`, ariaLabel: `${famLabel(fam)} ${T('spektrumu')}` };
       if (fam.two) {
         // 2B: F2–F1 dağılımı, nokta büyüklüğü şiddetle
         plot = M3D.Plot.create(plotBox, {
           ...base, invertX: true, invertY: true, yLabel: T('F1 (ppm)'), xLabel: T('F2 (ppm)'),
-          series: [{ name: r.familyLabel, x: pts.map((p) => p.x), y: pts.map((p) => p.y), line: false, markers: true }],
+          series: [{ name: L(r.familyLabel, r.familyLabelEn), x: pts.map((p) => p.x), y: pts.map((p) => p.y), line: false, markers: true }],
         });
         plotNote.textContent = `${pts.length} ${T('kesişme')}`;
         return;
       }
-      const sticks = { name: r.familyLabel, x: pts.map((p) => p.x), y: pts.map((p) => p.y), sticks: true };
+      const sticks = { name: L(r.familyLabel, r.familyLabelEn), x: pts.map((p) => p.x), y: pts.map((p) => p.y), sticks: true };
       const series = [sticks];
       if (S.curve && M3D.Spectrum) {
         const fw = S.fwhm || ax.fwhm;
@@ -159,7 +162,7 @@
       if (!r) return;
       const dl = h('dl', { class: 'props' });
       for (const f of r.fields) {
-        dl.append(h('div', { class: 'prop' }, h('dt', { 'data-noi18n': true, text: f.k }),
+        dl.append(h('div', { class: 'prop' }, h('dt', { 'data-noi18n': true, text: L(f.k, f.raw) }),
           h('dd', { 'data-noi18n': true }, f.url ? h('a', { href: f.url, target: '_blank', rel: 'noopener noreferrer', text: f.v }) : f.v)));
       }
       fieldsBox.append(dl);
@@ -256,8 +259,8 @@
       const pts = fam.two ? r.peaks2d : r.peaks;
       const rows = pts.slice(0, 40).map((p) => `<tr><td>${esc(fmt(p.x, 2))}</td><td>${esc(fmt(fam.two ? p.i : p.y, 1))}</td></tr>`).join('');
       return [
-        `<h2>${esc(T('Ölçülmüş spektrum'))} — <span data-noi18n>${esc(fam.label)}</span></h2>`,
-        `<table class="rp-table"><tbody>${r.fields.map((f) => `<tr><th>${esc(f.k)}</th><td>${esc(f.v)}</td></tr>`).join('')}</tbody></table>`,
+        `<h2>${esc(T('Ölçülmüş spektrum'))} — <span data-noi18n>${esc(famLabel(fam))}</span></h2>`,
+        `<table class="rp-table"><tbody>${r.fields.map((f) => `<tr><th>${esc(L(f.k, f.raw))}</th><td>${esc(f.v)}</td></tr>`).join('')}</tbody></table>`,
         pts.length ? `<table class="rp-table"><thead><tr><th>${esc(axisOf(fam.axis).label)}</th><th>${esc(T('Şiddet'))}</th></tr></thead><tbody>${rows}</tbody></table>` : '',
         r.text ? `<p>${esc(r.text)}</p>` : '',
         `<p class="rp-note">${esc(T('Kaynak'))}: <span data-noi18n>${esc(r.source || '—')}</span>${r.copyright ? ` · <span data-noi18n>${esc(r.copyright)}</span>` : ''}</p>`,

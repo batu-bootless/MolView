@@ -143,4 +143,36 @@ describe('Bileşik kaydı: ilaç bilgileri ve ölçülmüş spektrumlar', { time
     await ctx.win.evaluate(() => window.M3D.FactsNet.load(2519, 'drug'));
     assert.equal(srv.count(/pug_view/), before, 'önbellekteki kayıt için yeni istek yapıldı');
   });
+
+  it('İngilizce arayüzde kart ve pencere İngilizcedir; kayıt başlıkları kaynağın dilinde kalır', async () => {
+    const { win } = ctx;
+    await win.evaluate(async () => { await window.desktop.setSettings({ language: 'en' }); setTimeout(() => location.reload(), 50); });
+    await win.waitForFunction(() => window.M3D && window.M3D.I18N && window.M3D.I18N.lang === 'en' && window.M3D.viewer && window.M3D.viewer.model, null, { timeout: 60000 });
+    await win.click('#rb-tab-apps');
+    await win.click('#ts-drug');
+    await win.waitForSelector('#drug-card:not([hidden])', { timeout: 30000 });
+    await win.click('#drug-fetch');
+    await win.waitForSelector('#drug-body .drug-sec', { timeout: 30000 });
+    const titles = await win.$$eval('#drug-body > .drug-sec > summary .drug-sec-title', (els) => els.map((e) => e.textContent));
+    assert.equal(titles[0], 'Drug Indication', 'kayıt başlığı kaynağın dilinde');
+    const tr = await win.evaluate(() => {
+      const box = document.querySelector('#drug-card');
+      const t = [...box.querySelectorAll('button, summary, label, .pa-note, .drug-badge .k')].map((e) => (e.children.length ? e.getAttribute('title') : e.textContent));
+      return [...new Set(t.filter((x) => x && /[çğışÇĞİŞ]|ü(?!ller)/.test(x)))];
+    });
+    assert.deepEqual(tr, [], 'ilaç kartında çevrilmemiş metin');
+    await win.click('#ts-measured');
+    await win.click('#spectra-fetch');
+    await win.waitForSelector('#spectra-body .spec-chip', { timeout: 30000 });
+    await win.click('#spectra-open');
+    await win.waitForSelector('.spec-dialog[open]', { timeout: 30000 });
+    const tr2 = await win.evaluate(() => {
+      const box = document.querySelector('.spec-dialog');
+      const t = [...box.querySelectorAll('button, label, .pa-note, h2 span:first-child')].map((e) => (e.children.length ? e.getAttribute('title') : e.textContent));
+      return [...new Set(t.filter((x) => x && /[çğışÇĞİŞ]|ü(?!ller)/.test(x)))];
+    });
+    assert.deepEqual(tr2, [], 'spektrum penceresinde çevrilmemiş metin');
+  });
+
+  it('konsol hatası yok', () => assert.deepEqual(ctx.errors, []));
 });
