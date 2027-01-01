@@ -1,0 +1,276 @@
+# Serbest enerji yüzeyi
+
+Bir molekülün hangi biçimlerde ne kadar durduğunu, biçimler arasındaki enerji farkını ve aradaki
+engeli yörüngeden hesaplayan çalışma alanı. Bu belge kullanımı, yöntemi, sayıları ve sınırları
+anlatır.
+
+> **Yüzey bir kestirimdir.** Seçilen değişkenlere ve örneklemenin yeterliliğine bağlıdır. Düzgün
+> görünen bir yüzey yakınsamış demek değildir. Buradaki engel, yüzey üzerindeki en alçak geçidin
+> yüksekliğidir; tek başına hız ya da bağlanma gücü vermez.
+
+## 1 · Hızlı başlangıç
+
+1. Üstteki **Serbest enerji** sekmesini açın. Ekranda yalnız bu çalışma alanı kalır; öteki paneller
+   **Paneller ▾** düğmesinden açılır.
+2. **Örnek aç**'a basın: uygulamayla gelen küçük peptit, boşlukta ve örtük suda, hesaplanmış olarak gelir.
+3. Haritada bir noktaya tıklayın. O noktanın değeri yazar, en yakın karelerin yapısı sağda açılır.
+   **Sahneye al** yapıyı ana 3B görünüme taşır.
+4. Kendi verinizle: **Dosya ekle…** → yapı ve yörünge → değişkenleri seçin → **Hesapla**.
+
+| Bölge | Ne var |
+|---|---|
+| Sol | Veri kümeleri, kolektif değişkenler, yöntem, sıcaklık, birim, ızgara, kare aralığı, belirsizlik |
+| Orta | 2B harita, 3B yüzey, 1B profil, olasılık, yapılar, durumlar, karşılaştırma, fark ve ±, çiftler |
+| Sağ | 3B yapı; havzalar, engeller, güvenilirlik, yorum, kalıntı profili |
+| Alt | Kare numarası ve zaman, oynat / durdur / ileri / geri, değişkenlerin zaman çizgisi |
+
+## 2 · Dosya biçimleri
+
+| Tür | Okunan |
+|---|---|
+| Yapı (topoloji) | PDB, mmCIF, GRO, PSF, PRMTOP, XYZ |
+| Yörünge | XTC, TRR, DCD, NetCDF (klasik), çok modelli PDB, çok kareli GRO ve XYZ |
+| Değişken dizisi | COLVAR, xvg, CSV ve boşlukla ayrılmış sütunlar |
+| Sapma | HILLS, şemsiye pencere listesi, ortalama kuvvet ve sayım ızgaraları (`.grad`, `.count`) |
+
+- Yapı ile yörüngenin atom sayısı ve sırası karşılaştırılır; uyuşmazsa hesap başlamaz. Bağ uzunlukları
+  sıranın bozuk olduğunu gösteriyorsa bu ayrıca yazılır.
+- TPR okunmaz: ikili ve sürüme bağlıdır. Aynı sistemi GRO ya da PDB olarak kaydedin.
+- Dosyadan **kod çalıştırılmaz**; bozuk ya da yarım dosya açık bir iletiyle reddedilir, yalnız sonu
+  eksikse tam kareler kullanılır ve bu yazılır.
+- Yörünge belleğe bütünüyle alınmaz, kare kare okunur. Aynı değişken ve aynı dosya için hesaplanan
+  dizi saklanır; yalnız ızgarayı ya da sıcaklığı değiştirmek yörüngeyi yeniden okutmaz.
+
+**Şemsiye pencere listesi** her satırda dosya adı, merkez ve yay sabiti ister; iki değişkende
+merkez ve yay sabiti ikişer tanedir. Yay sabiti `U = ½ k (s − s₀)²` tanımındadır.
+
+```
+# dosya           merkez   yay sabiti
+pencere-001.dat   0.50     1000
+pencere-002.dat   0.60     1000
+```
+
+## 3 · Kolektif değişkenler
+
+Bir ya da iki değişken yüzeyin ekseni olur; daha fazlası tanımlanıp **Çiftler** sekmesinde bütün
+ikilileriyle karşılaştırılabilir.
+
+| Değişken | Not |
+|---|---|
+| RMSD | Hizalama atomları ile ölçülen atomlar ayrı seçilebilir |
+| Dönme yarıçapı | Kütle ağırlıklı ya da geometrik merkez |
+| Uzaklık, en kısa uzaklık, ligand–protein uzaklığı | Kutu varsa en yakın görüntü |
+| Açı, burulma açısı | Burulma −180° ile 180° arasında periyodiktir |
+| Temas sayısı, koordinasyon sayısı, hidrojen bağı sayısı | Ölçütler değiştirilebilir |
+| Doğal temas oranı | Açık ve kapalı başvuruyla iki ayrı Q tanımlanabilir |
+| Yol değişkeni (s ve z) | Başvuru karelerinin sırası verilir |
+| Temel bileşen (PCA), zaman gecikmeli bileşen (TICA) | Boyut indirgemedir; yüzey izdüşümün olasılığından kestirilir |
+| Dosyadaki sütun | COLVAR, xvg ya da CSV sütunu |
+| Kullanıcı formülü | Yalnız sayılar, `cv1 cv2 …` ve listedeki matematik fonksiyonları; kod çalışmaz |
+
+**RMSF bir değişken değildir:** kare başına değil kalıntı başına bir sayı verir, bu yüzden yüzey ekseni
+olamaz. Sağdaki **Profil** sekmesinde temas sıklığı haritasıyla birlikte gösterilir.
+
+**Seçim dili.** `ad CA` · `zincir A ve kalıntı 3-20` · `no 5+7` · `ligand` · `protein ve ağır` ·
+`omurga` · `5 Å ligand`. Sayıdaki `no` atomun dosyadaki sırasıdır, `ad` atom adıdır. İngilizce
+karşılıkları da anlaşılır: `name CA`, `chain A and resi 3-20`, `serial 5+7`, `protein and heavy`.
+Alanın altında kaç atom seçildiği yazar.
+
+**Birden çok koşul.** PCA ve TICA yönleri bütün koşulların birleşik verisinden bulunur; ızgara ve renk
+ölçeği de ortaktır. Ayrı ayrı hesaplanmış yönlerle çizilen haritalar karşılaştırılamaz.
+
+## 4 · Yöntemler
+
+Bütün yüzeyler `F(s) = −k_BT ln p(s) + C` bağıntısından gelir; `C`, en düşük değer sıfır olacak
+biçimde seçilir. `R = 8,31446261815324 J mol⁻¹ K⁻¹`; 1 kcal = 4,184 kJ.
+
+| Yöntem | Gereken veri | Kestirici |
+|---|---|---|
+| Boltzmann histogramı | Yansız yörünge | `p = N_i / (N Δs)` |
+| Ağırlıklı histogram | Yörünge ve sapma enerjisi ya da ağırlık | `w_t = exp(V_t / k_BT)`, `N_eff = (Σw)² / Σw²` |
+| Metadinamik, tepe toplamı | HILLS | `F = −γ/(γ−1) · V(s, t_son)`; ayarsızda `F = −V` |
+| Metadinamik, kare ağırlığı | HILLS ve değişken dizisi | `w_t = exp{[V(s_t,t) − c(t)] / k_BT}` |
+| Şemsiye, WHAM | Pencere listesi ve diziler | Öz-tutarlı pencere serbest enerjileri, ızgarada |
+| Şemsiye, MBAR | Pencere listesi ve diziler | Aynı denklemler, ızgarasız |
+| Uyarlanır sapma kuvveti (ABF) | Ortalama kuvvet ve sayım ızgaraları | `F = ∫ ⟨∂U/∂s⟩ ds`; iki boyutta en küçük kareler |
+
+Seçili veriyle kullanılamayan yöntemin nedeni **Yöntem uygunluğu** penceresinde yazar.
+
+**Uygulanmayanlar** aynı pencerede `UYGULANMADI` diye durur: Markov durum modeli; simyasal yöntemler
+(FEP, BAR, TI); sıcaklık değiş tokuşu birleştirme; derin öğrenmeyle değişken bulma; dizi yöntemi ve
+geçiş yolu örneklemesi; metadinamikten hız sabiti.
+
+### Yansız yörünge
+
+Sıcaklık, benzetimin yapıldığı sıcaklık olmalıdır; yörünge dosyasında yazmaz. Örneklenmemiş aralık
+**boş** kalır: sıfır sayılmaz, komşudan türetilmez. Baştaki dengelenmemiş kareler atılabilir, her *n*.
+kare alınabilir; ikisi de rapora geçer.
+
+### Metadinamik
+
+- Sapma çarpanı HILLS dosyasından okunur. İyi ayarlı koşuda dosyadaki yükseklikler `γ/(γ−1)` çarpanını
+  taşır; tepe toplamı buna göre ölçeklenir.
+- Ayarsız metadinamikte sapma durulmaz. Ekran bunu uyarı olarak yazar.
+- Kare ağırlığı yalnız iyi ayarlı koşuda verilir ve yansız olmayan *başka* bir değişkene yüzey
+  çizmenin yoludur.
+- Sapmalı veriyle düz histogram seçilirse sonuç sapmalı dağılımdır; ekran bunu açıkça yazar.
+
+### Şemsiye örnekleme
+
+Her pencerenin merkezi, yay sabiti ve sıcaklığı bilinmelidir; biri eksikse hesap yapılmaz. Pencere
+dağılımları, örtüşme ve bağımsız örnek sayıları **Güvenilirlik** sekmesindedir. Birbirine bağlanmayan
+pencereler için hata iletisi çıkar, çünkü aralarındaki fark belirlenemez.
+
+### Kendi örneklemenizi üretmek
+
+Hesap ekranındaki **Moleküler dinamik** işinde "Geliştirilmiş örnekleme" bölümü metadinamik, şemsiye
+pencereleri ve uyarlanır sapma kuvvetini uygulamanın kendi motorunda çalıştırır. Biten işte **Serbest
+enerji ekranında aç** düğmesi dosyaları ve kareleri doğrudan buraya getirir. Küçük ve orta boy
+moleküller içindir; büyük proteinler için dışarıda üretilmiş yörüngeyi yükleyin.
+
+## 5 · Minimum, havza ve engel
+
+- **Havza:** yüzey düşükten yükseğe doldurulur; iki çukur en alçak geçitte birleşir. Derinliği `kT`'den (değiştirilebilir)
+  ya da sayım gürültüsünden (2σ) az olan çukur komşusuna katılır. Birkaç karelik adalar havza sayılmaz
+  ve kaç tane oldukları yazılır.
+- **Sıra:** I en kalabalık havzadır. `ΔG = −kT ln(p / p_I)` havzanın **toplam** payından gelir.
+  `F min` ayrı sütundadır; en derin nokta en kalabalık havzada olmayabilir.
+- **Engel:** en yüksek noktası en alçak olan ızgara yolunun yüksekliği. Bu bir geçiş durumu değildir.
+  Geçitte 5 kareden az varsa değer kırmızı yazılır. Örneklenmemiş alanla ayrılmış havzalar arasında
+  engel **verilmez**.
+- **Geçişler:** yalnız yansız ve zamanı bilinen yörüngede, gözlenen geçişlerden ortalama bekleme süresi
+  ve %95 aralık. Sapmalı koşuda süre ve hız yazılmaz.
+
+## 6 · Yakınsama ve belirsizlik
+
+Denetimler yakınsamayı kanıtlamaz; bilinen bozulma işaretlerini arar.
+
+| Denetim | Eşik |
+|---|---|
+| Bağımsız örnek sayısı (ilişki süresinden) | en az 50 |
+| Etkin örnek (ağırlıklar) | en az 100 |
+| İki yarının farkı (RMS) | `kT` altında |
+| Yalnız bir yarıda görülen alan | en çok %25 |
+| Havzalar arası geçiş | en az 10 |
+| Yinelemeler arası en büyük fark | `2 kT` altında |
+| Aralık sayısına duyarlılık | havzalar 4 ızgaranın en az 3'ünde yeniden bulunmalı |
+| En zayıf pencere örtüşmesi | en az %5 |
+| Son tepelerin yüksekliği / ilkler | en çok %30 |
+
+**± ve %95 aralık** blok önyüklemesinden gelir: blok boyu ilişki süresinden seçilir, tohum sabittir ve
+rapora yazılır. Aynı ayarlarla sonuç aynı çıkar. Örneklenmemiş bir havzanın belirsizliğini bu yöntem
+göremez; en iyi sınama bağımsız yinelemelerdir.
+
+## 7 · Görseller
+
+- Düzleştirme **kapalı** gelir. Açılırsa şeklin altında ve raporda σ değeriyle yazar. Havza ve engeller
+  ekranda görünen (düzleştirilmiş) yüzeyden bulunur; ham değerler CSV'de ayrı sütundadır.
+- Örneklenmemiş alan beyazdır. "Boş alanı tavanda göster" seçeneği 3B yüzeyde bu alanı düz bir tavan
+  olarak çizer ve altına bunun örneklenmemiş olduğunu yazar.
+- Renk çubuğu, eksen adı ve birimi, yöntem, sıcaklık, kare sayısı ve "en düşük değer = 0" her şekilde
+  durur. Yan yana haritalar aynı renk ölçeğini kullanır.
+- **Yapılar** sekmesi havzaları temsilci yapılarına çizgiyle bağlar; **Durumlar** sekmesi yüzeyi eğik
+  düzlemde, geçiş süreleriyle gösterir; **Karşılaştırma** koşulların yoğunluk eğrilerini üst üste çizer.
+
+## 8 · Yorum
+
+Cümleler yalnız hesaplanmış sayılardan kurulur ve üç türe ayrılır: **gözlem**, **sınır**, **olasılık**.
+Her cümlenin altındaki "Kanıtı göster", dayandığı değeri, yöntemi, değişkeni ve sıcaklığı açar.
+Mekanizma, bağlanma gücü, geçiş durumu ya da yakınsama iddiası üretilmez; kaynak uydurulmaz.
+
+"Asistana yorumlat…" aynı kanıt listesini uygulamanın asistanına verir. Yapı, yörünge ve dosya adı
+gönderilmez. Asistanın yanıtı hesap sonucu değildir, denetlenmelidir.
+
+## 9 · Dışa aktarma ve yineleme
+
+| Çıktı | İçerik |
+|---|---|
+| PNG (3×), SVG, PDF | Açık olan şekil; SVG ve PDF vektördür |
+| CSV | Yüzey, havzalar, engeller, kare dizisi, geçişler |
+| JSON | Ayarlar, köken kaydı ve sonuçlar |
+| HDF5 | Bütün ızgaralar |
+| PDB | Havzaların temsilci yapıları |
+| Rapor (PDF, Markdown) | Yöntem bölümü, şekil, tablolar, denetimler, uyarılar |
+| ZIP | Hepsi |
+
+Köken kaydında dosya adları ve SHA-256 özetleri, atom ve kare sayıları, değişken tanımları, yöntem,
+sıcaklık, birim, ızgara, kare aralığı ve adımı, atılan kareler, tohum, uyarılar, tarih ve uygulama
+sürümü vardır. **Projeye kaydet** ayarları ve özeti projeye yazar (yörünge dosyası projeye girmez);
+aynı dosyalar yeniden seçilince aynı ayarlarla hesaplanır.
+
+## 10 · Sorun giderme
+
+| İleti ya da durum | Yapılacak |
+|---|---|
+| "Yapı dosyası bekleniyor" | Yörünge yapıyı içermez; PDB, GRO, PSF ya da PRMTOP ekleyin |
+| Atom sayısı uyuşmuyor | Yörüngeyle aynı atomları içeren yapıyı verin (suyu silinmiş yörüngeye suyu silinmiş yapı) |
+| Molekül kutu sınırında parçalı | Uygulama bağları izleyip birleştirir; yapıda bağ yoksa hücre bilgisini ve yapıyı denetleyin |
+| Aralıkların çoğunda az kare | Aralık sayısını azaltın ya da örneklemeyi uzatın |
+| PCA/TICA için bellek iletisi | Önerilen kare adımını girin ya da seçimi `ad CA`'ya daraltın |
+| Satır sayısı ile kare sayısı uyuşmuyor | Sütunlu dosya ve yörünge aynı aralıkla yazılmış olmalı; zaman sütunu varsa eşleme zamana göre yapılır |
+| İki koşulun haritası farklı eksende | İki koşulu aynı hesapta seçin; eksenler ortak kurulur |
+
+## 11 · Sınırlar
+
+- En çok iki değişkenli yüzey; üç ve daha çok değişken ikililer olarak karşılaştırılır.
+- Ağır atom ve hidrojen sayıları verilen dosyadan gelir; eksik atom tamamlanmaz.
+- Kutu sınırında birleştirme bağlarla yapılır; birden çok zincirin ortak bütünleşmesi denenmez.
+- Engel ve yol, seçilen değişkenlere bağlıdır; yanlış değişken iki ayrı durumu tek havza gösterebilir.
+- Çizim, bir eksende en çok yüz dolayında aralık için uygundur; daha ince ızgara CSV ya da HDF5'ten alınabilir.
+
+## 12 · Yeni değişken ya da yöntem eklemek
+
+Değişkenler `js/fel-cv.js`, kestiriciler `js/fel-core.js` içindeki kayıt defterlerindedir. Arayüz
+listeyi bu defterlerden çizer; ayrı ekran kodu gerekmez.
+
+```js
+M3D.FelCV.register({
+  id: 'uc_uca', name: 'Uçtan uca uzaklık', group: 'Uzaklık', unit: 'Å',
+  sels: [{ id: 'a', label: 'Atomlar', def: 'ad CA' }], params: [],
+  about: 'İlk ve son seçili atom arasındaki uzaklık.',
+  make(top, d) {
+    const A = M3D.FelCV.resolve(top, d.sels.a, 'Atomlar'); const i = 3 * A[0]; const j = 3 * A[A.length - 1];
+    return { atoms: A, eval: ({ xyz }) => Math.hypot(xyz[i] - xyz[j], xyz[i + 1] - xyz[j + 1], xyz[i + 2] - xyz[j + 2]) };
+  },
+});
+```
+
+`make` yapıyı denetler ve kare başına tek sayı döndüren `eval` verir; birim Å ve derecedir. Periyodik
+değişken `periodic: [alt, üst]` bildirir. Hesap iş parçacığında çalıştığından, yeni tür dosyası hem
+`index.html`'e hem `js/fel-worker.js` listesine eklenir. Kestirici aynı düzende `check` (eksik veri
+açık hata verir), `run` ve isteğe bağlı `diagnostics` taşır. Kullanıcının yüklediği dosyadan tür eklenmez.
+
+## 13 · Doğrulama
+
+`tests/unit/fel-*.test.js`, `tests/unit/calc-bias.test.js`, `engines/tests/test_bias.py` ve
+`tests/e2e/fel.spec.js` içindedir; rastgele sayılar sabit tohumludur.
+
+| Sınama | Ölçüt |
+|---|---|
+| Bir boyutlu Gauss dağılımı → parabol | her noktada 0,06 kJ/mol |
+| İki boyutlu Gauss karışımı → iki kuyu | fark 0,25 kJ/mol içinde |
+| ±180° çevresinde burulma | tek havza, sınırda kopma yok |
+| Çift kuyunun minimumu, farkı ve engeli | çözümsel değere 0,01 kJ/mol |
+| Bilinen hızlı iki durumlu zincir | geçiş sayısı %4, gerçek süre %95 aralığın içinde |
+| Önyükleme aralığı | 40 bağımsız yinelemenin saçılmasının 0,5–2 katı |
+| Metadinamik tepe toplamı (1B, 2B) | bağımsız yazılımla en büyük fark < 0,002 kJ/mol |
+| `V(s,t)` ve `c(t)` ile kare ağırlığı | bağımsız yazılımla < 0,02 kJ/mol |
+| MBAR pencere serbest enerjileri | bağımsız kitaplıkla < 10⁻⁵ kT |
+| WHAM ile MBAR | birbirine 0,5 kJ/mol, bilinen yüzeye 0,6 kJ/mol (karesel ortalama) |
+| RMSD, dönme yarıçapı, burulma, temas, koordinasyon | bağımsız kitaplıkla 0,001 Å ve 0,02° |
+| PCA ve TICA | özdeğer 10⁻³ ve 2·10⁻⁴, zaman ölçeği %2 |
+| XTC, TRR, DCD, NetCDF okuyucuları | iki bağımsız kitaplığın yazdığı dosyalar, biçimin duyarlığında |
+| Kendi metadinamik, şemsiye ve ABF motorumuz | yüzeyi bilinen oyuncak molekülde 1,0–1,2 kJ/mol |
+
+**Uygulamayla gelen örnek** asetil-alanin-metilamittir (22 atom). Uygulamanın motorundaki GFN-FF kuvvet
+alanıyla 300 K'de üretildi: boşlukta 8 ns ve örtük suda iki ayrı 4 ns koşu, ilk 200 ps atıldı, 2 ps'de
+bir kare. Bir yöntem örneğidir; deneysel ya da yayımlanmış bir yüzey değildir ve su koşulunda dengelenmesi
+sınırlıdır.
+
+## Kaynaklar
+
+- A. Laio, M. Parrinello, *Proc. Natl. Acad. Sci. U.S.A.* **99**, 12562 (2002). doi:10.1073/pnas.202427399
+- A. Barducci, G. Bussi, M. Parrinello, *Phys. Rev. Lett.* **100**, 020603 (2008). doi:10.1103/PhysRevLett.100.020603
+- G. M. Torrie, J. P. Valleau, *J. Comput. Phys.* **23**, 187 (1977). doi:10.1016/0021-9991(77)90121-8
+- E. Darve, A. Pohorille, *J. Chem. Phys.* **115**, 9169 (2001). doi:10.1063/1.1410978
+- G. Ciccotti, R. Kapral, E. Vanden-Eijnden, *ChemPhysChem* **6**, 1809 (2005). doi:10.1002/cphc.200400669
