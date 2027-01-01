@@ -1760,6 +1760,8 @@
     else if (was === 'dock') dockCtl.deactivate();
     if (v === 'fel') felCtl.activate();
     else if (was === 'fel') felCtl.deactivate();
+    if (v === 'admet') admetCtl.activate();
+    else if (was === 'admet') admetCtl.deactivate();
     if (v === 'calc' && M3D.calcCtl) M3D.calcCtl.activate();
     if (v === 'report' && M3D.Report) M3D.Report.activate();
     if (v === 'protocol' && M3D.Protocols) M3D.Protocols.activate();
@@ -6304,6 +6306,24 @@
     },
   });
   M3D.felCtl = felCtl; // testler ve betik konsolu için
+
+  /* ---------- ADMET çalışma ekranı ---------- */
+  const admetCtl = M3D.AdmetStudio.create({
+    els: { pane: $('#admet-pane') },
+    toast,
+    getCurrent: () => current,
+    close: () => setView('3d'),
+    saveOutput: ({ name, text, filterName }) => saveOutput({ name, text, filterName, ext: (name.split('.').pop() || 'txt') }),
+    exportPDF: (html, name) => (desktop && desktop.exportPDF ? desktop.exportPDF(html, name) : Promise.resolve(null)),
+    addToReport: (html) => {
+      if (!M3D.Report) return false;
+      const r = M3D.Report.upsert({ name: `ADMET – ${current ? entryLabel(current.entry) : T('Molekül')}`, html, template: 'admet' });
+      if (r) M3D.Report.open(r.id);
+      return !!r;
+    },
+    log: (e) => { if (M3D.Activity) M3D.Activity.log(e); },
+  });
+  M3D.admetCtl = admetCtl; // testler ve betik konsolu için
 
   /* ---------- Hesap ekranı (kuantum kimya) ---------- */
   function calcMolecule() {

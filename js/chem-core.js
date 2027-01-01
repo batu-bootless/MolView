@@ -634,6 +634,95 @@
     }
   }
 
+  /* ---------- ADMET ekranı için tek molekül bilgileri ----------
+   * js/admet-core.js'in beklediği "facts" nesnesini kurar: RDKit tanımlayıcıları, formül, yük,
+   * QED, ESOL log S ve adlarıyla uyarı eşleşmeleri. Hesap yapmaz, yorum katmaz.
+   */
+  const Z_SYM = ('H He Li Be B C N O F Ne Na Mg Al Si P S Cl Ar K Ca Sc Ti V Cr Mn Fe Co Ni Cu Zn Ga Ge As Se Br Kr Rb Sr Y Zr '
+    + 'Nb Mo Tc Ru Rh Pd Ag Cd In Sn Sb Te I Xe Cs Ba La Ce Pr Nd Pm Sm Eu Gd Tb Dy Ho Er Tm Yb Lu Hf Ta W Re Os Ir Pt Au Hg '
+    + 'Tl Pb Bi Po At Rn Fr Ra Ac Th Pa U Np Pu Am Cm Bk Cf Es Fm Md No Lr Rf Db Sg Bh Hs Mt Ds Rg Cn Nh Fl Mc Lv Ts Og').split(' ');
+  /** Hill sırası: C, H, sonra abecesel. */
+  function hillFormula(counts) {
+    const keys = Object.keys(counts).filter((k) => counts[k] > 0);
+    const rest = keys.filter((k) => k !== 'C' && k !== 'H').sort();
+    const order = counts.C ? ['C', ...(counts.H ? ['H'] : []), ...rest] : keys.sort();
+    return order.map((k) => k + (counts[k] > 1 ? counts[k] : '')).join('');
+  }
+
+  function admetFacts(RD, input, { painsQ = [], alertQ = [], aromQ = null, genotoxQ = [] } = {}) {
+    const m = rdMol(RD, input);
+    if (!m) return null;
+    try {
+      const d = JSON.parse(m.get_descriptors());
+      // Formül, yük ve bağ sayısı: molekül grafiğinden (örtük hidrojenler dahil)
+      const counts = {};
+      let charge = 0;
+      let hCount = 0;
+      let bonds = 0;
+      try {
+        const j = JSON.parse(m.get_json());
+        const mol = (j.molecules && j.molecules[0]) || { atoms: [], bonds: [] };
+        for (const a of mol.atoms || []) {
+          const z = a.z == null ? 6 : a.z;
+          const sym = Z_SYM[z - 1] || '?';
+          counts[sym] = (counts[sym] || 0) + 1;
+          charge += a.chg || 0;
+          hCount += a.impHs || 0;
+        }
+        bonds = (mol.bonds || []).length + hCount;
+        if (hCount) counts.H = (counts.H || 0) + hCount;
+      } catch {
+        /* grafik okunamadı: formül ve yük boş kalır */
+      }
+      let inchikey = null;
+      try {
+        const inchi = m.get_inchi();
+        if (inchi) inchikey = RD.get_inchikey_for_inchi(inchi) || null;
+      } catch {
+        /* bu yapı için InChI üretilemedi */
+      }
+      let aromAtoms = 0;
+      if (aromQ) {
+        const raw = m.get_substruct_matches(aromQ);
+        const list = raw && raw !== '{}' ? JSON.parse(raw) : [];
+        aromAtoms = Array.isArray(list) ? list.length : 0;
+      }
+      const ap = d.NumHeavyAtoms ? aromAtoms / d.NumHeavyAtoms : 0;
+      const logS = 0.16 - 0.63 * d.CrippenClogP - 0.0062 * d.amw + 0.066 * d.NumRotatableBonds - 0.74 * ap;
+      const qed = qedScore({
+        MW: d.amw, ALOGP: d.CrippenClogP, HBA: d.NumHBA, HBD: d.NumHBD, PSA: d.tpsa,
+        ROTB: d.NumRotatableBonds, AROM: d.NumAromaticRings, ALERTS: countHits(m, alertQ),
+      });
+      let molblock2D = '';
+      try {
+        m.set_new_coords(true);
+        if (typeof m.normalize_depiction === 'function') m.normalize_depiction();
+        molblock2D = m.get_molblock();
+      } catch {
+        /* 2B çizim üretilemedi */
+      }
+      return {
+        smiles: m.get_smiles(),
+        inchikey,
+        formula: hillFormula(counts),
+        charge,
+        bonds,
+        d,
+        qed: round(qed, 3),
+        logS: round(logS, 2),
+        aromAtoms,
+        molblock2D,
+        alerts: {
+          pains: allHits(m, painsQ).map((x) => x.n).filter(Boolean),
+          unwanted: allHits(m, alertQ).map((x) => x.n).filter(Boolean),
+          genotox: allHits(m, genotoxQ),
+        },
+      };
+    } finally {
+      m.delete();
+    }
+  }
+
   /* ---------- Çevrimdışı tahmin (QSAR zararlılık & ADMET, in silico) ----------
    * Yayınlanmış, şeffaf yöntemler; kara kutu ML yok. Girdiler RDKit tanımlayıcılarıdır.
    * Tüm çıktılar TAVSİYE niteliğindedir; uygulanabilirlik alanı sınırlıdır ve yetkili kişi
@@ -798,7 +887,7 @@
     return out;
   }
 
-  const ChemCore = { isMolblock, to3D, minimize3D, conformers, stereoLabels, inputOrder, rdMol, descriptors, depict2D, queryMol, buildIndex, buildIndexChunked, identify, canonical, tanimoto, substructure, similar, matchAtoms, mcsMap, compileSmarts, profile, qedScore, aquaticAcute, predictHazard, buildPropTable, propFilter, sarPrepare, GENOTOX_ALERTS, FP_BYTES };
+  const ChemCore = { isMolblock, to3D, minimize3D, conformers, stereoLabels, inputOrder, rdMol, descriptors, depict2D, queryMol, buildIndex, buildIndexChunked, identify, canonical, tanimoto, substructure, similar, matchAtoms, mcsMap, compileSmarts, profile, qedScore, admetFacts, hillFormula, aquaticAcute, predictHazard, buildPropTable, propFilter, sarPrepare, GENOTOX_ALERTS, FP_BYTES };
   root.ChemCore = ChemCore;
   if (typeof module !== 'undefined' && module.exports) module.exports = ChemCore;
 })(typeof self !== 'undefined' ? self : globalThis);

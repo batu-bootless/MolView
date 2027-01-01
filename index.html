@@ -12,6 +12,7 @@
 <link rel="stylesheet" href="css/dock.css">
 <link rel="stylesheet" href="css/diagram.css">
 <link rel="stylesheet" href="css/fel.css">
+<link rel="stylesheet" href="css/admet.css">
 </head>
 <body>
 <div class="app">
@@ -171,6 +172,7 @@
       <button type="button" data-view="table" aria-pressed="false" title="Toplu molekül analizi: CSV/Excel/SDF içe aktar, özellik hesapla, süz">Tablo</button>
       <button type="button" data-view="dock" aria-pressed="false" title="Yerleştirme: ligandı protein cebine yerleştir, bağlanma skorunu kestir">Yerleştirme</button>
       <button type="button" data-view="fel" aria-pressed="false" title="Serbest enerji yüzeyi: yörüngeden havzalar, engeller ve temsilci yapılar">Serbest enerji</button>
+      <button type="button" data-view="admet" aria-pressed="false" title="ADMET: fizikokimyasal özellikler, ilaç benzerliği süzgeçleri, emilim, dağılım, metabolizma, atılım ve toksisite uç noktaları">ADMET</button>
       <button type="button" data-view="calc" aria-pressed="false" title="Kuantum kimya hesabı: tek nokta enerji, geometri iyileştirme, sonuçlar ve iş kuyruğu">Hesap</button>
     </div>
 
@@ -332,6 +334,9 @@
     <!-- Serbest enerji stüdyosu (içerik js/fel-studio.js ile çizilir) -->
     <section id="fel-pane" class="fel-pane" aria-label="Serbest enerji"></section>
     <input type="file" id="fel-file" multiple hidden>
+
+    <!-- ADMET çalışma ekranı (içerik js/admet-studio.js ile çizilir) -->
+    <section id="admet-pane" class="admet-pane" aria-label="ADMET"></section>
 
     <!-- Hesap ekranı (içerik js/calc-ui.js ile çizilir) -->
     <section id="calc-pane" class="calc-pane" aria-label="Hesap">
@@ -1538,6 +1543,9 @@
 <script src="js/fel-export.js"></script>
 <script src="js/fel-mol.js"></script>
 <script src="js/fel-studio.js"></script>
+<script src="js/admet-endpoints.js"></script>
+<script src="js/admet-core.js"></script>
+<script src="js/admet-studio.js"></script>
 <script src="js/view-fx.js"></script>
 <script src="js/sym-elements.js"></script>
 <script src="js/render-fx.js"></script>

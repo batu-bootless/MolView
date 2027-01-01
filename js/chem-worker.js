@@ -257,6 +257,33 @@ const OPS = {
   async matchAtoms({ molblock, query }) {
     return Core.matchAtoms(await rdkit(), molblock, query);
   },
+  // ADMET ekranı: tek molekülün tanımlayıcıları, uyarıları ve pKa merkezleri
+  async admetFacts({ input, ph = 7.4 }) {
+    const RD = await rdkit();
+    const q = await alertQueries();
+    const f = Core.admetFacts(RD, input, q);
+    if (!f) return null;
+    f.pka = null;
+    try {
+      const PKa = self.M3D && self.M3D.Pka;
+      if (PKa && f.molblock2D) {
+        const g = PKa.graph(f.molblock2D);
+        const sites = PKa.sites(g).map((s) => ({ i: s.i, kind: s.kind, group: s.group, pka: s.pka, label: s.label }));
+        const acids = sites.filter((s) => s.kind === 'asit');
+        const bases = sites.filter((s) => s.kind === 'baz');
+        f.pka = {
+          sites,
+          logD: PKa.logD(f.d.CrippenClogP, PKa.sites(g), ph),
+          pI: PKa.pI(PKa.sites(g)),
+          acid: acids.length ? Math.min(...acids.map((s) => s.pka)) : null,
+          base: bases.length ? Math.max(...bases.map((s) => s.pka)) : null,
+        };
+      }
+    } catch {
+      /* pKa kestirilemedi: satırlar "hesaplanmadı" kalır */
+    }
+    return f;
+  },
   // Toplu analiz: bir öbek molekülün ilaç benzerliği / uyarı / çözünürlük özellikleri
   async profileBatch({ items }) {
     const RD = await rdkit();

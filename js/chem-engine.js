@@ -8,6 +8,7 @@
  *   ChemEngine.depict2D(smiles|molblock)       → 2B mol dosyası
  *   ChemEngine.descriptors(smiles|molblock)    → { mw, logP, tpsa, hbd, hba, ... }
  *   ChemEngine.predict(smiles|molblock)        → { aquatic, bioaccum, genotox, admet, logS } (in silico tahmin)
+ *   ChemEngine.admetFacts(input, pH)           → ADMET ekranının girdisi (tanımlayıcı, uyarı, pKa)
  *   ChemEngine.substructure(query, max)        → { total, hits: [{ key }] }
  *   ChemEngine.similar(smiles|molblock, opts)  → { total, hits: [{ key, score }] }
  *   ChemEngine.matchAtoms(molblock, query)     → { matches, atoms: [atom sırası] }
@@ -24,7 +25,7 @@
   'use strict';
   const M3D = (root.M3D = root.M3D || {});
 
-  const TIMEOUT = { sarPrepare: 180000, to3D: 60000, conformers: 60000, minimize3D: 60000, stereoLabels: 30000, substructure: 90000, similar: 90000, propSearch: 120000, identify: 120000, verifySub: 120000, scoreSim: 120000, profileBatch: 120000, warm: 90000, ligandPdbqt: 60000, receptorPdbqt: 60000, prepareReceptor: 60000, inspectReceptor: 30000, prepareLigand: 90000, findPockets: 60000 };
+  const TIMEOUT = { admetFacts: 60000, sarPrepare: 180000, to3D: 60000, conformers: 60000, minimize3D: 60000, stereoLabels: 30000, substructure: 90000, similar: 90000, propSearch: 120000, identify: 120000, verifySub: 120000, scoreSim: 120000, profileBatch: 120000, warm: 90000, ligandPdbqt: 60000, receptorPdbqt: 60000, prepareReceptor: 60000, inspectReceptor: 30000, prepareLigand: 90000, findPockets: 60000 };
   let worker = null;
   let seq = 0;
   const pending = new Map();
@@ -90,6 +91,7 @@
     depict2D: (input) => call('depict2D', { input }),
     descriptors: (input) => call('descriptors', { input }),
     predict: (input) => call('predict', { input }),
+    admetFacts: (input, ph = 7.4) => call('admetFacts', { input, ph }),
     substructure: (query, max = 300) => call('substructure', { query, max }),
     similar: (input, { top = 20, min = 0.3 } = {}) => call('similar', { input, top, min }),
     propSearch: (crit, { sub = '', max = 20 } = {}) => call('propSearch', { crit, sub, max }),
