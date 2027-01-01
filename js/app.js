@@ -1010,6 +1010,7 @@
       mol: () => (current && /^(sdf|mol)$/i.test(current.entry.format || '') ? String(current.entry.data) : null),
       family: family || null,
       toast, save: saveData, sheet: saveSheetOf,
+      raw: (observed, nucleus) => openNmrCard({ observed, nucleus }),
       report: async (html) => (M3D.assistTools ? M3D.assistTools.insertDraft(html) : false),
     });
   }
@@ -6785,7 +6786,7 @@
   }
 
   /** Ham spektrum ve yapı doğrulama penceresi. */
-  async function openNmrCard() {
+  async function openNmrCard(opts = {}) {
     if (!M3D.NmrCard) { toast('Bu araç bu ortamda yok.', 'error'); return null; }
     const molOf = async (entry, desc) => {
       let text = entry && /^(sdf|mol)$/i.test(entry.format || '') ? entry.data : null;
@@ -6814,6 +6815,7 @@
         return out;
       },
       toast, save: saveData, sheet: saveSheetOf,
+      observed: opts.observed || null, nucleus: opts.nucleus || '1H',
     });
   }
 

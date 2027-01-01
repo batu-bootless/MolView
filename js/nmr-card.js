@@ -3,8 +3,9 @@
  * tepe ve integral listesi çıkarır; açık yapının kestirilen kaymalarıyla karşılaştırıp uyumu
  * puanlar. Hesap: js/nmr-raw.js, js/nmr-pred.js, js/verify.js (saf), grafik js/plot.js.
  *
- *   M3D.NmrCard.open({ mol, title, safe, toast, save, sheet, candidates })
+ *   M3D.NmrCard.open({ mol, title, safe, toast, save, sheet, candidates, observed, nucleus })
  *     mol() → mol dosyası metni · candidates() → [{ name, mol }] açık öteki yapılar
+ *     observed: doğrulama sekmesine hazır yazılan ölçülen kaymalar (ör. kayıttan gelen tepe listesi)
  */
 (function (root) {
   'use strict';
@@ -37,7 +38,7 @@
     const R = M3D.NmrRaw; const P = M3D.NmrPred; const V = M3D.Verify;
     if (!R || !P || !V) { o.toast(T('Bu araç bu ortamda yok.'), 'error'); return null; }
 
-    const S = { tab: 'raw', nucleus: '1H', busy: false };
+    const S = { tab: o.observed ? 'verify' : 'raw', nucleus: String(o.nucleus || '1H'), busy: false };
     let fid = null;          // okunan FID
     let spec = null;         // işlenmiş spektrum { x, re, … }
     let peaks = [];
@@ -367,6 +368,7 @@
     dlg.addEventListener('close', () => { dlg.remove(); dlg = null; });
     doc.body.append(dlg);
     dlg.show();                        // kipsiz: üç boyutlu görünüm açık kalır
+    if (o.observed) { obsTa.value = String(o.observed); nucSel.value = S.nucleus; }
     render();
     return dlg;
   }

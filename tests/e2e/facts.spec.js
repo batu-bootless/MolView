@@ -74,6 +74,60 @@ describe('Bileşik kaydı: ilaç bilgileri ve ölçülmüş spektrumlar', { time
     assert.ok(await win.isVisible('#spectra-open'));
   });
 
+  it('pencere açılır: aile sekmeleri, kayıt listesi, kendi grafiğimiz', async () => {
+    const { win } = ctx;
+    await win.click('#spectra-open');
+    await win.waitForSelector('.spec-dialog[open]', { timeout: 30000 });
+    const tabs = await win.$$eval('.spec-tab', (els) => els.map((e) => e.textContent));
+    assert.ok(tabs.length >= 10, `sekme sayısı: ${tabs.length}`);
+    assert.ok(await win.$('.spec-rec.on'), 'seçili kayıt');
+    const pts = await win.$eval('.spec-plot .plot', (el) => el.__plot.options().series[0].x.length);
+    assert.equal(pts, 4, '¹H kaydının dört tepesi çizilir');
+    assert.match(await win.textContent('.spec-plot-note'), /4 tepe/);
+  });
+
+  it('kaynağın görseli indirilir ve gösterilir', async () => {
+    const { win } = ctx;
+    await win.waitForFunction(() => {
+      const im = document.querySelector('.spec-shot');
+      return !!im && /^blob:/.test(im.src || '');
+    }, null, { timeout: 30000 });
+    assert.ok(srv.count(/^\/image\//) > 0, 'görsel isteği yapılmadı');
+  });
+
+  it('tepe listesi olmayan ailede yalnız görsel ve alanlar görünür', async () => {
+    const { win } = ctx;
+    await win.click('.spec-tab[data-fam="ftir"]');
+    await win.waitForFunction(() => /tepe listesi yok/.test(document.querySelector('.spec-plot-note').textContent), null, { timeout: 15000 });
+    assert.equal(await win.$$eval('.spec-plot .plot', (e) => e.length), 0, 'boş grafik çizilmemeli');
+    assert.match(await win.textContent('.spec-copy'), /Wiley/);
+    assert.match(await win.textContent('.spec-fields'), /Teknik/);
+  });
+
+  it('kestirilenle karşılaştırma puan üretir', async () => {
+    const { win } = ctx;
+    await win.click('.spec-tab[data-fam="nmr-1h"]');
+    await win.click('#spec-compare');
+    await win.waitForSelector('.spec-score:not([hidden])', { timeout: 30000 });
+    assert.match(await win.textContent('.spec-score'), /Uyum: \d+/);
+    const names = await win.$eval('.spec-plot .plot', (el) => el.__plot.options().series.map((s) => s.name));
+    assert.deepEqual(names, ['ölçülen', 'kestirilen']);
+  });
+
+  it('tepe listesi CSV olarak kaydedilir', async () => {
+    const { win, app } = ctx;
+    const file = require('path').join(require('os').tmpdir(), `molview-spec-${Date.now()}.csv`);
+    await app.evaluate(({ dialog }, f) => { dialog.showSaveDialog = async () => ({ canceled: false, filePath: f }); }, file);
+    await win.click('#spec-csv');
+    const fs = require('fs');
+    const t0 = Date.now();
+    while (Date.now() - t0 < 30000 && !(fs.existsSync(file) && fs.statSync(file).size > 0)) await new Promise((r) => setTimeout(r, 200));
+    const text = fs.readFileSync(file, 'utf8');
+    fs.rmSync(file, { force: true });
+    assert.match(text, /δ \(ppm\)/);
+    assert.equal(text.trim().split(/\r?\n/).length, 5, 'başlık + dört tepe');
+  });
+
   it('ikinci getirme ağa çıkmaz (önbellek)', async () => {
     const before = srv.count(/pug_view/);
     await ctx.win.evaluate(() => window.M3D.FactsNet.load(2519, 'drug'));

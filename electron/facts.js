@@ -23,6 +23,8 @@ const HEADINGS = {
 };
 const MAX_JSON = 24 * 1024 * 1024;        // tek kayıt bölümü
 const MAX_IMAGE = 8 * 1024 * 1024;        // tek görsel
+const IMAGE_HOST = 'pubchem.ncbi.nlm.nih.gov';          // kayıtlardaki görsel adreslerinin sunucusu
+const IMAGE_PATH = /^\/(image|rest\/pug_view\/data\/key)\//;  // yalnız görsel uçları
 const TIMEOUT = 20000;
 const FRESH_DAYS = 30;                    // bu süreden eski önbellek tazelenir
 const MIN_GAP = 400;                      // iki istek arası en az bekleme (ms)
@@ -166,13 +168,18 @@ function register({ ipcMain, app, net, log = () => {}, getSettings = () => ({}) 
     return { json, fromCache: false, fetchedAt: Date.now() };
   }
 
+  /* Görsel yalnız kayıt kaynağının görsel ucundan alınır; adres her zaman temel adrese göre kurulur,
+     böylece kayıttaki adres başka bir sunucuyu gösteriyorsa istek oraya gitmez. */
   async function image({ url } = {}) {
     const u = String(url || '');
-    let host = '';
-    try { host = new URL(u).hostname.toLowerCase(); } catch { throw new Error('Geçersiz adres.'); }
-    const baseHost = new URL(BASE).hostname.toLowerCase();
-    if (!/^https:/i.test(u) && host !== baseHost) throw new Error('Bu adresten görsel alınmaz.');
-    if (host !== baseHost) throw new Error('Bu adresten görsel alınmaz.');
+    let parsed = null;
+    try { parsed = new URL(u); } catch { throw new Error('Geçersiz adres.'); }
+    if (!/^https?:$/i.test(parsed.protocol)) throw new Error('Bu adresten görsel alınmaz.');
+    if (!IMAGE_PATH.test(parsed.pathname)) throw new Error('Bu adresten görsel alınmaz.');
+    const base = new URL(BASE);
+    const sameHost = parsed.hostname.toLowerCase() === base.hostname.toLowerCase();
+    if (!sameHost && parsed.hostname.toLowerCase() !== IMAGE_HOST) throw new Error('Bu adresten görsel alınmaz.');
+    const target = sameHost ? u : `${base.origin}${parsed.pathname}${parsed.search}`;
     const key = sha(u);
     let names = [];
     try { names = await fsp.readdir(dirOf('gorsel')); } catch { names = []; }
@@ -190,7 +197,7 @@ function register({ ipcMain, app, net, log = () => {}, getSettings = () => ({}) 
       e.offline = true;
       throw e;
     }
-    const got = await download(u, MAX_IMAGE);
+    const got = await download(target, MAX_IMAGE);
     if (!/^image\//.test(got.type)) throw new Error('Gelen veri görsel değil.');
     await writeCache(path.join(dirOf('gorsel'), key + (EXT[got.type] || '.png')), got.buf);
     await trim();

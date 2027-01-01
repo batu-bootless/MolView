@@ -3343,3 +3343,41 @@ dialog { box-shadow: var(--shadow-lg); }
 .spec-chip:hover { border-color: var(--accent); color: var(--accent); }
 .spec-chip .v { font-weight: 600; }
 .spec-sum { font-size: 11px; margin: 0; }
+
+/* Ölçülmüş spektrumlar penceresi */
+.spec-dialog { position: fixed; inset: 0; z-index: 300; margin: auto; width: min(1160px, calc(100vw - 48px)); max-height: calc(100vh - 48px); }
+.spec-dialog[open] { display: flex; flex-direction: column; }
+.spec-tabs { display: flex; flex-wrap: wrap; gap: 5px; margin: 6px 0 8px; }
+.spec-tab {
+  display: inline-flex; align-items: baseline; gap: 5px; padding: 4px 10px; border-radius: 999px;
+  border: 1px solid var(--line); background: var(--surface-2); font-size: 12px; cursor: pointer;
+}
+.spec-tab:hover { border-color: var(--accent); }
+.spec-tab.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.spec-tab .n { font-weight: 600; font-size: 11px; opacity: 0.8; }
+.spec-body { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 12px; overflow: auto; }
+.spec-side { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.spec-list { display: flex; flex-direction: column; gap: 3px; max-height: 420px; overflow: auto; }
+.spec-rec {
+  display: flex; flex-direction: column; gap: 1px; text-align: left; padding: 6px 8px; border-radius: var(--radius-sm);
+  border: 1px solid transparent; background: none; cursor: pointer; font-size: 12px;
+}
+.spec-rec:hover { background: var(--surface-2); }
+.spec-rec.on { background: var(--surface-2); border-color: var(--accent); }
+.spec-rec-t { font-weight: 600; overflow-wrap: anywhere; }
+.spec-rec-s { font-size: 11px; }
+.spec-main { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.spec-row { display: flex; align-items: end; gap: 12px; flex-wrap: wrap; }
+.spec-row .num-input { width: 86px; }
+.spec-plot { position: relative; height: 260px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--ink-2); }
+.spec-plot:empty { display: none; }
+.spec-plot-note { margin: 0; }
+.spec-img-wrap { border: 1px solid var(--line); border-radius: var(--radius-sm); background: #fff; padding: 6px; max-height: 260px; overflow: hidden; }
+.spec-img-wrap.big { max-height: none; }
+.spec-shot { display: block; max-width: 100%; cursor: zoom-in; }
+.spec-img-wrap.big .spec-shot { cursor: zoom-out; }
+.spec-copy { margin: 3px 0 0; font-size: 11px; }
+.spec-fields .props { margin: 0; }
+.spec-text { margin: 6px 0 0; font-size: 12.5px; white-space: pre-wrap; }
+.spec-score { border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 7px 9px; background: var(--surface-2); font-size: 12.5px; }
+@media (max-width: 900px) { .spec-body { grid-template-columns: 1fr; } .spec-list { max-height: 160px; } }
