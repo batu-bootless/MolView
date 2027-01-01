@@ -801,6 +801,7 @@
     const P = M3D.Panels;
     if (!P || !P.focus) return;
     const { ix, view } = env.stage.dataset;
+    if (view === 'fel') return; // serbest enerji ekranı panelleri kendisi yönetir
     const want = solo && view === '3d' && (ix === 'on' || (ix === 'min' && quiet));
     if (want === P.focusing()) return;
     if (want) P.focus(true, again); else again = P.focus(false);

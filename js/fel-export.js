@@ -86,7 +86,7 @@
     S.push(`Serbest enerji yüzeyi ${rec.method.name} yöntemiyle, T = ${f(rec.temperature_K, 2)} K'de kestirildi: ${rec.method.formula}. Sıfır noktası en düşük değerdir.`);
     S.push(`Izgara: ${rec.axes.map((a) => `${a.label} ${f(a.low, 2)} – ${f(a.high, 2)}${a.unit ? ` ${a.unit}` : ''}, ${a.bins} aralık${a.periodic ? ' (periyodik)' : ''}`).join('; ')}. Örneklenmemiş aralıklar boş bırakıldı, değer türetilmedi.${r.smooth ? ` Gösterim için Gauss düzleştirmesi uygulandı (σ = ${r.smooth} aralık).` : ' Düzleştirme uygulanmadı.'}`);
     if (r.gamma) S.push(`Sapma çarpanı γ = ${f(r.gamma, 1)}.`); if (r.windows) S.push(`${r.windows.list.length} şemsiye penceresi birleştirildi; ilişkili örnekler istatistiksel verimsizliğe göre seyreltildi.`);
-    S.push(`Havzalar, derinliği en az ${f(r.minDepth, 2)} kJ/mol ve sayım gürültüsünün iki katından büyük olan minimumlardır${r.islands ? `; bu ölçütü geçmeyen ${r.islands} küçük ada havza sayılmadı` : ''}. ΔG havza paylarından hesaplandı: ΔG = −k_BT ln(p/p_I).`);
+    S.push(`Havzalar, derinliği en az ${f(r.minDepth, 2)} kJ/mol ve sayım gürültüsünün iki katından büyük olan minimumlardır${r.islands ? `; bu ölçütü geçmeyen ${r.islands} küçük ada havza sayılmadı` : ''}. ΔG havza paylarından hesaplandı: ΔG = −kT ln(p/p_I).`);
     S.push(r.boot ? `Belirsizlik: ${r.boot.note || `blok önyükleme, ${r.boot.n} kopya, blok ${r.boot.block} kare, tohum ${r.boot.seed}`}.` : `Belirsizlik aralığı verilmedi${r.noBoot ? `: ${r.noBoot}` : '.'}`);
     if (r.transitions) S.push(`Geçişler çekirdek ölçütüyle sayıldı (minimumdan ${f(r.transitions.coreCut, 1)} kJ/mol içinde); aralıklar Poisson varsayımıyla verildi.`);
     return S;

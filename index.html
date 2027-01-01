@@ -11,6 +11,7 @@
 <link rel="stylesheet" href="css/workbench.css">
 <link rel="stylesheet" href="css/dock.css">
 <link rel="stylesheet" href="css/diagram.css">
+<link rel="stylesheet" href="css/fel.css">
 </head>
 <body>
 <div class="app">
@@ -169,6 +170,7 @@
       <button type="button" data-view="draw" aria-pressed="false" title="Molekül çizim tahtası">Çiz</button>
       <button type="button" data-view="table" aria-pressed="false" title="Toplu molekül analizi: CSV/Excel/SDF içe aktar, özellik hesapla, süz">Tablo</button>
       <button type="button" data-view="dock" aria-pressed="false" title="Yerleştirme: ligandı protein cebine yerleştir, bağlanma skorunu kestir">Yerleştirme</button>
+      <button type="button" data-view="fel" aria-pressed="false" title="Serbest enerji yüzeyi: yörüngeden havzalar, engeller ve temsilci yapılar">Serbest enerji</button>
       <button type="button" data-view="calc" aria-pressed="false" title="Kuantum kimya hesabı: tek nokta enerji, geometri iyileştirme, sonuçlar ve iş kuyruğu">Hesap</button>
     </div>
 
@@ -326,6 +328,10 @@
       <aside class="dock-posepane" id="dock-poses" aria-label="Pozlar ve skorlar"></aside>
       <input type="file" id="dock-receptor-file" accept=".pdb,.ent" hidden>
     </section>
+
+    <!-- Serbest enerji stüdyosu (içerik js/fel-studio.js ile çizilir) -->
+    <section id="fel-pane" class="fel-pane" aria-label="Serbest enerji"></section>
+    <input type="file" id="fel-file" multiple hidden>
 
     <!-- Hesap ekranı (içerik js/calc-ui.js ile çizilir) -->
     <section id="calc-pane" class="calc-pane" aria-label="Hesap">
@@ -1521,6 +1527,16 @@
 <script src="js/dock-results.js"></script>
 <script src="js/dock-engine.js"></script>
 <script src="js/dock.js"></script>
+<script src="js/fel-io.js"></script>
+<script src="js/fel-cv.js"></script>
+<script src="js/fel-core.js"></script>
+<script src="js/fel-analysis.js"></script>
+<script src="js/fel-figure.js"></script>
+<script src="js/fel-engine.js"></script>
+<script src="js/fel-interpret.js"></script>
+<script src="js/fel-export.js"></script>
+<script src="js/fel-mol.js"></script>
+<script src="js/fel-studio.js"></script>
 <script src="js/view-fx.js"></script>
 <script src="js/sym-elements.js"></script>
 <script src="js/render-fx.js"></script>

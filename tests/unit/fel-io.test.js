@@ -248,3 +248,11 @@ test('benzetim sırasında parçalanan molekül, atom sırası hatasından ayrı
   const a = await IO.validate(top, IO.memory([ok, ok, bad, bad, bad])); assert.equal(a.ok, false); assert.ok(a.issues.some((i) => i.code === 'BROKEN' && /3\. karede/.test(i.msg)));
   const b = await IO.validate(top, IO.memory([wrong, wrong])); assert.ok(b.issues.some((i) => i.code === 'ORDER' && i.level === 'error'));
 });
+
+test('dosya türü ad ve ilk satırlardan tanınır; tanınmayan tahmin edilmez', () => {
+  const k = (n, t = '') => IO.sniff(n, t).kind;
+  assert.equal(k('a.XTC'), 'traj'); assert.equal(k('a.psf'), 'top'); assert.equal(k('a.pdb', 'MODEL 1\nATOM\nENDMDL\nMODEL 2\n'), 'both'); assert.equal(k('a.pdb', 'ATOM\n'), 'top');
+  assert.equal(k('a.xyz', '1\nx\nH 0 0 0\n'), 'top'); assert.equal(k('a.xyz', '1\nx\nH 0 0 0\n1\nx\nH 0 0 1\n'), 'both');
+  assert.equal(k('HILLS', '#! FIELDS time phi sigma_phi height biasf\n'), 'hills'); assert.equal(k('COLVAR', '#! FIELDS time phi\n0 1\n'), 'table'); assert.equal(k('a.xvg', '# x\n@ title\n0 1\n1 2\n'), 'table');
+  assert.equal(k('pencereler.dat', 'w1.dat 0.0 10\nw2.dat 1.0 10\n'), 'windows'); assert.equal(k('a.grad', '# 1\n# -5 0.1 100 0\n-4.95 1.2\n'), 'grad'); assert.equal(k('a.count', '# 1\n# -5 0.1 100 0\n-4.95 1\n'), 'count'); assert.equal(k('not.txt', 'merhaba dünya\n'), null);
+});

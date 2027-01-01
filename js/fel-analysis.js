@@ -67,7 +67,8 @@
     const live = mins.map((_m, i) => i).filter((i) => { if (merged[i] != null) return false; if (find(i) === g0 || find(i) !== i || lid - mins[i].F >= need(mins[i].cell, -1)) return true; islands++; return false; });
     const vol = C.cell(r.axes); const acc = new Map(live.map((i) => [i, { p: 0, n: 0, cells: 0 }]));
     for (let k = 0; k < S; k++) { if (label[k] < 0) continue; const t = top(label[k]); label[k] = t; if (!acc.has(t)) { label[k] = -1; continue; } if (cut != null && r.F[k] - mins[t].F > cut) { label[k] = -1; continue; } const a = acc.get(t); a.p += r.P[k] * vol; a.n += r.N ? r.N[k] : 0; a.cells++; }
-    const keep = live.sort((a, b) => mins[a].F - mins[b].F || a - b).slice(0, max); const id = new Map(keep.map((g, i) => [g, i]));
+    const keep = live.sort((a, b) => acc.get(b).p - acc.get(a).p || mins[a].F - mins[b].F || a - b).slice(0, max); // I: olasılığı en yüksek havza; ΔG ona göre, hepsi ≥ 0
+    const id = new Map(keep.map((g, i) => [g, i]));
     for (let k = 0; k < S; k++) if (label[k] >= 0) label[k] = id.has(label[k]) ? id.get(label[k]) : -1;
     const list = keep.map((g, i) => {
       const m = mins[g]; const a = acc.get(g); const at = C.nodeOf(r.axes, m.cell);

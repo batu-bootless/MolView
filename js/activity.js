@@ -115,6 +115,7 @@
       drug: ['Bileşik kaydından ilaç bilgileri getirildi', 'Drug information fetched from the compound record'],
       spectra: ['Bileşik kaydından ölçülmüş spektrumlar getirildi', 'Measured spectra fetched from the compound record'],
     },
+    fel: { run: ['Serbest enerji yüzeyi hesaplandı', 'Free energy surface computed'] },
     mol: { ask: ['Mol\'e soruldu', 'Asked Mol'] },
     calc: {
       submit: ['Hesap gönderildi', 'Calculation submitted'], done: ['Hesap tamamlandı', 'Calculation finished'],

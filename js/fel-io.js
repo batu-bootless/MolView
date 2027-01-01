@@ -959,7 +959,7 @@
    * Dosya adı ve ilk baytlardan tür: { kind:'top'|'traj'|'both'|'hills'|'table'|'windows'|'grad'|'count'|null, format }.
    * 'both': hem yapı hem yörünge olabilir (çok modelli PDB, GRO, XYZ).
    */
-  function classify(name, head) {
+  function sniff(name, head) {
     const e = ext(name); const t = typeof head === 'string' ? head : new TextDecoder('latin1').decode(head || new Uint8Array(0)); const L = t.split(/\r?\n/);
     if (['xtc', 'trr', 'dcd', 'nc', 'ncdf', 'netcdf', 'mdcrd'].includes(e)) return { kind: 'traj', format: e };
     if (['cif', 'mmcif', 'psf', 'prmtop', 'parm7', 'top'].includes(e)) return { kind: 'top', format: e };
@@ -973,6 +973,6 @@
     return rows.slice(1).every((r) => r.every((v) => Number.isFinite(Number(v)) || v === '')) && rows.length > 1 ? { kind: 'table', format: e || 'text' } : { kind: null };
   }
 
-  M3D.FelIO = { classify, FelError, source, topology, trajectory, memory, validate, table, hills, windows, abf, grid, minImage, cellFrom, volume, guessBonds, guessElement, massOf, attach, WATER, AMINO, ext };
+  M3D.FelIO = { sniff, FelError, source, topology, trajectory, memory, validate, table, hills, windows, abf, grid, minImage, cellFrom, volume, guessBonds, guessElement, massOf, attach, WATER, AMINO, ext };
   if (typeof module !== 'undefined' && module.exports) module.exports = M3D.FelIO;
 })(typeof window !== 'undefined' ? window : globalThis);

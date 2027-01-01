@@ -387,6 +387,35 @@
       });
     }
 
+    // Serbest enerji: ayar sütunu, yapı/sonuç sütunu, kare dizisi
+    const fel = $('#fel-pane');
+    if (fel) {
+      const part = (sel) => $(sel, fel);
+      const wide = (cls, sel) => (fel.classList.contains(cls) || !part(sel) ? 0 : part(sel).getBoundingClientRect().width);
+      const common = { mount: (h) => fel.appendChild(h) };
+      ctl.felLeft = box({
+        ...common, key: 'fel.left', cls: 'rz-in rz-fel-left', axis: 'x', dir: 1, label: 'Serbest enerji ayar sütununun kenarı',
+        min: 250, max: () => Math.min(560, fel.clientWidth - wide('right-hidden', '.fel-right') - 360), hideBelow: 140,
+        measure: () => wide('', '.fel-left') || 320,
+        apply: (px) => setVar(fel, '--fel-left', px),
+        isHidden: () => fel.classList.contains('left-hidden'), hide: (h) => fel.classList.toggle('left-hidden', h),
+      });
+      ctl.felRight = box({
+        ...common, key: 'fel.right', cls: 'rz-in rz-fel-right', axis: 'x', dir: -1, label: 'Yapı ve sonuçlar sütununun kenarı',
+        min: 280, max: () => Math.min(760, fel.clientWidth - wide('left-hidden', '.fel-left') - 360), hideBelow: 150,
+        measure: () => wide('', '.fel-right') || 380,
+        apply: (px) => setVar(fel, '--fel-right', px),
+        isHidden: () => fel.classList.contains('right-hidden'), hide: (h) => fel.classList.toggle('right-hidden', h),
+      });
+      ctl.felBottom = box({
+        ...common, key: 'fel.bottom', cls: 'rz-in rz-fel-bottom', axis: 'y', dir: -1, label: 'Kare dizisinin üst kenarı',
+        min: 90, max: () => Math.max(90, fel.clientHeight * 0.55), hideBelow: 50,
+        measure: () => (part('.fel-bottom') ? part('.fel-bottom').getBoundingClientRect().height : 150),
+        apply: (px) => setVar(fel, '--fel-bottom', px),
+        isHidden: () => fel.classList.contains('bottom-hidden'), hide: (h) => fel.classList.toggle('bottom-hidden', h),
+      });
+    }
+
     // Hesap ekranı: kurulum sütunu, sonuç sütunu (ya da orta genişlikte sonuçların üst kenarı), işler listesi
     const calc = $('#calc-pane');
     if (calc) {

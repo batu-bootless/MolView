@@ -1758,6 +1758,8 @@
     if (v === 'draw') openDraw().catch(() => {}); // hata iletisi tahtanın yerinde gösterilir
     if (v === 'dock') dockCtl.activate();
     else if (was === 'dock') dockCtl.deactivate();
+    if (v === 'fel') felCtl.activate();
+    else if (was === 'fel') felCtl.deactivate();
     if (v === 'calc' && M3D.calcCtl) M3D.calcCtl.activate();
     if (v === 'report' && M3D.Report) M3D.Report.activate();
     if (v === 'protocol' && M3D.Protocols) M3D.Protocols.activate();
@@ -3739,7 +3741,7 @@
     const LABEL = { yok: 'none', none: 'none', element: 'element', 'element-sembolu': 'element', numara: 'number', 'atom-numarasi': 'number', number: 'number', kalinti: 'residue', 'kalinti-adi': 'residue', residue: 'residue' };
     const BG = { beyaz: '#ffffff', 'acik-gri': '#f1f4f8', acik: '#f1f4f8', gri: '#3a4150', 'gece-mavisi': '#0b0f17', koyu: '#0b0f17', lacivert: '#0b0f17', siyah: '#000000' };
     const HYD = { goster: true, gosterilsin: true, ac: true, evet: true, gizle: false, gizlensin: false, kapat: false, hayir: false };
-    const SCREENS = { '3b': '3d', '3d': '3d', '2b': '2d', '2d': '2d', 'yan-yana': 'split', bolunmus: 'split', cizim: 'draw', 'cizim-tahtasi': 'draw', tablo: 'table', kenetlenme: 'dock', docking: 'dock', rapor: 'report', raporlar: 'report', protokol: 'protocol', protokoller: 'protocol', hesap: 'calc', 'hesap-ekrani': 'calc', hesaplar: 'calc', kuantum: 'calc', calc: 'calc' };
+    const SCREENS = { '3b': '3d', '3d': '3d', '2b': '2d', '2d': '2d', 'yan-yana': 'split', bolunmus: 'split', cizim: 'draw', 'cizim-tahtasi': 'draw', tablo: 'table', kenetlenme: 'dock', docking: 'dock', 'serbest-enerji': 'fel', fel: 'fel', 'enerji-yuzeyi': 'fel', rapor: 'report', raporlar: 'report', protokol: 'protocol', protokoller: 'protocol', hesap: 'calc', 'hesap-ekrani': 'calc', hesaplar: 'calc', kuantum: 'calc', calc: 'calc' };
     const toList = (x) => (Array.isArray(x) ? x : String(x || '').split(/[,;\n]/)).map((v) => String(v || '').trim()).filter(Boolean);
     const TPL = { analiz: 'analiz', 'analiz-raporu': 'analiz', arge: 'arge', 'ar-ge': 'arge', 'calisma-notu': 'arge', kk: 'kk', 'kalite-kontrol': 'kk', kalite: 'kk', hesap: 'hesap', 'hesap-raporu': 'hesap', hesaplama: 'hesap', mevzuat: 'mevzuat', 'mevzuat-degerlendirmesi': 'mevzuat', bos: 'blank', blank: 'blank' };
     // Derişim birimleri: g/L üzerinden çevrilir (molar: mol kütlesi; kütle/kütle: çözelti yoğunluğu)
@@ -6277,6 +6279,28 @@
       else dockCtl.exportPose(kind);
     }),
   );
+
+  /* ---------- Serbest enerji yüzeyi ---------- */
+  const felCtl = M3D.FelStudio.create({
+    els: { pane: $('#fel-pane'), file: $('#fel-file') },
+    toast, company, saveOutput,
+    getCurrent: () => current,
+    exportPDF: (html, name) => (desktop && desktop.exportPDF ? desktop.exportPDF(html, name) : Promise.resolve(null)),
+    log: (e) => { if (M3D.Activity) M3D.Activity.log(e); },
+    ask: M3D.Assistant ? (text) => { M3D.Assistant.open(); return M3D.Assistant.send(text); } : null,
+    toScene: async ({ pdb, name }) => { await showEntry({ data: pdb, format: 'pdb', name, meta: { title: name } }); await setView('3d'); },
+    saved: () => (M3D.Extras ? M3D.Extras.get().fels || [] : []),
+    saveRun: (rec) => {
+      if (!M3D.Extras) return 0;
+      let n = 0;
+      M3D.Extras.change((x) => {
+        x.fels = M3D.Extras.clean({ fels: [...(x.fels || []), rec].slice(-M3D.Extras.MAX.fels) }, viewer.atoms.length || Infinity).fels;
+        n = x.fels.length;
+      }, 'Serbest enerji kaydı');
+      return n;
+    },
+  });
+  M3D.felCtl = felCtl; // testler ve betik konsolu için
 
   /* ---------- Hesap ekranı (kuantum kimya) ---------- */
   function calcMolecule() {
