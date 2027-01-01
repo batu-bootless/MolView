@@ -3301,3 +3301,45 @@ dialog { box-shadow: var(--shadow-lg); }
   .st-nav { flex-direction: row; flex-wrap: wrap; border-right: 0; border-bottom: 1px solid var(--line); padding: 0 0 8px; }
   .st-page { max-height: none; }
 }
+
+/* ---------- Bileşik kaydı: ilaç/tıbbi bilgiler ve ölçülmüş spektrumlar ---------- */
+.drug-body, .spectra-body { display: flex; flex-direction: column; gap: 9px; font-size: 13px; }
+.drug-badges { display: flex; flex-wrap: wrap; gap: 6px; }
+.drug-badge {
+  display: inline-flex; align-items: baseline; gap: 6px; padding: 3px 9px; border-radius: 999px;
+  border: 1px solid var(--line); background: var(--surface-2); font-size: 11.5px;
+}
+.drug-badge .k { color: var(--muted); }
+.drug-badge .v { font-weight: 600; }
+.drug-sec { border-top: 1px solid var(--line); padding-top: 7px; }
+.drug-sec > summary {
+  cursor: pointer; list-style: none; display: flex; align-items: center; justify-content: space-between;
+  gap: 8px; font-weight: 600; font-size: 12.5px;
+}
+.drug-sec > summary::-webkit-details-marker { display: none; }
+.drug-sec > summary:hover .drug-sec-title { color: var(--accent); }
+.drug-count { font-weight: 400; font-size: 11px; }
+.drug-sec.sub { border-top: 0; margin-left: 10px; padding-top: 4px; }
+.drug-item { margin: 7px 0; }
+.drug-text { margin: 0; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.drug-text.clamp { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.drug-src { margin-top: 3px; font-size: 11px; color: var(--muted); }
+.drug-src a { color: inherit; }
+.drug-fields { margin: 4px 0 0; }
+.drug-tables { list-style: none; margin: 5px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: 12px; }
+.drug-tables li { display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; }
+.drug-rows { font-weight: 600; }
+.drug-when { font-size: 11px; margin: 2px 0 0; }
+.drug-auto-row { font-size: 11.5px; color: var(--muted); }
+.link-btn {
+  background: none; border: 0; padding: 0; font: inherit; color: var(--accent); cursor: pointer;
+  text-decoration: underline; text-underline-offset: 2px;
+}
+.spec-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.spec-chip {
+  display: inline-flex; align-items: baseline; gap: 5px; padding: 3px 9px; border-radius: 999px;
+  border: 1px solid var(--line); background: var(--surface-2); font-size: 11.5px; cursor: pointer;
+}
+.spec-chip:hover { border-color: var(--accent); color: var(--accent); }
+.spec-chip .v { font-weight: 600; }
+.spec-sum { font-size: 11px; margin: 0; }

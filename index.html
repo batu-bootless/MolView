@@ -392,6 +392,30 @@
       <p class="pa-note">Veriler kamuya açık resmî listelerden derlenmiştir ve bilgi amaçlıdır; bağlayıcı sınıflandırma için güncel resmî listelerle ve güvenlik bilgi formuyla doğrulayınız.</p>
     </details>
 
+    <details class="card drug-card" id="drug-card" open hidden>
+      <summary>İlaç ve tıbbi bilgiler</summary>
+      <div id="drug-body" class="drug-body"></div>
+      <div class="pa-actions" id="drug-actions">
+        <button type="button" class="btn primary small" id="drug-fetch" title="Bu bileşiğin ilaç ve tıbbi bilgilerini kayıt kaynağından getir">Getir</button>
+        <button type="button" class="btn ghost small" id="drug-refresh" title="Kayıtları kaynaktan yeniden getir" hidden>Yenile</button>
+        <button type="button" class="btn ghost small" id="drug-report" title="Bu bilgileri proje raporuna ekle" hidden>Rapora ekle</button>
+        <button type="button" class="btn ghost small" id="drug-csv" title="Bölümleri CSV olarak kaydet" hidden>CSV kaydet</button>
+      </div>
+      <label class="check drug-auto-row" id="drug-auto-row"><input type="checkbox" id="drug-auto"> Açılan her bileşik için kendiliğinden getir</label>
+      <p class="pa-note" id="drug-note">Bu bilgiler kamuya açık kayıtlardan derlenmiştir, bilgi amaçlıdır ve tıbbi tavsiye değildir; tanı ve tedavi kararları için hekime ve ürünün güncel bilgilerine başvurunuz.</p>
+    </details>
+
+    <details class="card spectra-card" id="spectra-card" open hidden>
+      <summary>Ölçülmüş spektrumlar</summary>
+      <div id="spectra-body" class="spectra-body"></div>
+      <div class="pa-actions" id="spectra-actions">
+        <button type="button" class="btn primary small" id="spectra-fetch" title="Bu bileşik için ölçülmüş spektrum kayıtlarını getir">Getir</button>
+        <button type="button" class="btn primary small" id="spectra-open" title="Spektrumları büyük pencerede incele, görselleri ve tepe listelerini gör" hidden>Pencerede aç</button>
+        <button type="button" class="btn ghost small" id="spectra-refresh" title="Kayıtları kaynaktan yeniden getir" hidden>Yenile</button>
+      </div>
+      <p class="pa-note">Spektrumlar başka laboratuvarların ölçüm kayıtlarıdır; görseller kaynağında belirtilen telif bilgisiyle, istek üzerine indirilerek gösterilir. Tepe listesi olan kayıtlar uygulamanın kendi grafiğiyle de çizilir.</p>
+    </details>
+
     <details class="card predict-card" id="predict-card" open hidden>
       <summary>Tahmini zararlılık ve ADMET <span class="muted">(in silico)</span></summary>
       <div id="predict-body" class="safety-body"></div>
@@ -1488,6 +1512,7 @@
 <script src="js/dock-prep.js"></script>
 <script src="js/facts.js"></script>
 <script src="js/facts-net.js"></script>
+<script src="js/drug-card.js"></script>
 <script src="js/prep-protein.js"></script>
 <script src="js/prep-ligand.js"></script>
 <script src="js/pocket.js"></script>

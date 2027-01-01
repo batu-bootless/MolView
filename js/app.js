@@ -676,6 +676,8 @@
     els.info.innerHTML = html;
     fillDescriptors();
     renderSafety();
+    renderDrug();
+    renderSpectra();
     renderPredict();
     renderAnalytics();
   }
@@ -892,6 +894,166 @@
     }
     body.innerHTML = chunks.join('') || '<p class="note">Bu madde için sınıflandırma bilgisi bulunamadı.</p>';
   }
+
+  /* ---------- Bileşik kaydı: ilaç/tıbbi bilgiler ve ölçülmüş spektrumlar ----------
+   * Veri kayıt kaynağından istek üzerine getirilir ve bu bilgisayarda saklanır (electron/facts.js).
+   * "Kendiliğinden getir" açıkken açılan her bileşik için getirilir; kapalıyken kullanıcı düğmeye basar. */
+  const facts = { drug: null, spectra: null };      // { cid, data, busy, error, fetchedAt, fromCache }
+
+  /** Açık yapının kayıt numarası (kütüphanenin kendi aralığındaki numaralar sayılmaz). */
+  function factsCid() {
+    if (!current || current.info.isMacro) return null;
+    const cid = Number(current.entry.meta && current.entry.meta.cid);
+    if (!Number.isFinite(cid) || cid <= 0) return null;
+    const off = M3D.Sources && M3D.Sources.CHEMBL_OFFSET ? M3D.Sources.CHEMBL_OFFSET : 200000000;
+    return cid >= off ? null : cid;
+  }
+
+  /** Tek bir ayarı kaydeder (Ayarlar penceresini açmadan). */
+  async function saveSetting(key, value) {
+    settings = { ...settings, [key]: value };
+    try {
+      if (desktop && desktop.setSettings) settings = { ...SETTINGS_DEFAULTS, ...(await desktop.setSettings({ [key]: value })) };
+      else localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+    } catch { /* ayar yazılamadıysa bu oturumda geçerli kalır */ }
+  }
+
+  /** Bölümü getirir ve kartı yeniler. */
+  async function fetchFacts(kind, refresh) {
+    const cid = factsCid();
+    if (!cid || !M3D.FactsNet) return;
+    const st = (facts[kind] = { cid, data: null, busy: true, error: null });
+    paintFacts(kind);
+    try {
+      const r = await M3D.FactsNet.load(cid, kind, { refresh });
+      if (facts[kind] !== st || factsCid() !== cid) return;            // başka molekül açıldı
+      Object.assign(st, { data: r.data, busy: false, fetchedAt: r.fetchedAt, fromCache: r.fromCache, warning: r.warning });
+      if (M3D.Activity) M3D.Activity.log({ type: 'facts', action: kind, title: entryLabel(current.entry) });
+    } catch (e) {
+      if (facts[kind] !== st) return;
+      Object.assign(st, { busy: false, error: (e && e.message) || String(e) });
+    }
+    paintFacts(kind);
+  }
+
+  function paintFacts(kind) {
+    if (kind === 'drug') renderDrug();
+    else renderSpectra();
+  }
+
+  /** Karta ortak durum metni: getirilmemiş / getiriliyor / hata. */
+  function factsState(st, what) {
+    if (!st || (!st.busy && !st.data && !st.error)) {
+      return settings.online === false
+        ? `<p class="note">${T('Çevrimiçi kaynaklar Ayarlar\'da kapalı. Daha önce getirilen kayıtlar açılabilir.')}</p>`
+        : `<p class="note">${what}</p>`;
+    }
+    if (st.busy) return `<p class="note"><span class="spinner" aria-hidden="true"></span> ${T('Kayıt getiriliyor…')}</p>`;
+    if (st.error) return `<p class="dock-warn">${esc(st.error)}</p>`;
+    return '';
+  }
+
+  function renderDrug() {
+    const card = $('#drug-card');
+    if (!card) return;
+    const cid = factsCid();
+    const st = facts.drug && facts.drug.cid === cid ? facts.drug : null;
+    if (!facts.drug || facts.drug.cid !== cid) facts.drug = null;
+    if (!cid || !M3D.DrugCard || !M3D.FactsNet) { card.hidden = true; return; }
+    card.hidden = false;
+    const body = $('#drug-body');
+    const state = factsState(st, T('Bu bileşiğin endikasyon, sınıf, uyarı ve geliştirme bilgileri kayıt kaynağından getirilebilir.'));
+    body.innerHTML = state || M3D.DrugCard.html(st.data, { fetchedAt: st.fetchedAt, fromCache: st.fromCache });
+    const has = !!(st && st.data && !st.data.empty);
+    $('#drug-fetch').hidden = !!(st && (st.busy || st.data));
+    $('#drug-fetch').disabled = settings.online === false;
+    $('#drug-refresh').hidden = !(st && st.data);
+    $('#drug-report').hidden = !has;
+    $('#drug-csv').hidden = !has;
+    $('#drug-auto').checked = !!settings.factsAuto;
+    if (settings.factsAuto && !st && settings.online !== false) fetchFacts('drug');
+  }
+
+  function renderSpectra() {
+    const card = $('#spectra-card');
+    if (!card) return;
+    const cid = factsCid();
+    const st = facts.spectra && facts.spectra.cid === cid ? facts.spectra : null;
+    if (!facts.spectra || facts.spectra.cid !== cid) facts.spectra = null;
+    if (!cid || !M3D.FactsNet) { card.hidden = true; return; }
+    card.hidden = false;
+    const body = $('#spectra-body');
+    const state = factsState(st, T('Bu bileşik için yayımlanmış NMR, kütle, IR, Raman ve UV ölçümleri getirilebilir.'));
+    if (state) body.innerHTML = state;
+    else if (!st.data.total) body.innerHTML = `<p class="note">${T('Bu bileşik için ölçülmüş spektrum kaydı yok.')}</p>`;
+    else {
+      body.innerHTML = `<div class="spec-chips">${st.data.families.map((f) => `<button type="button" class="spec-chip" data-family="${esc(f.id)}" title="${esc(T('Pencerede aç'))}"><span class="k" data-noi18n>${esc(f.label)}</span><span class="v">${esc(String(f.count))}</span></button>`).join('')}</div>`
+        + `<p class="spec-sum muted">${esc(String(st.data.total))} ${T('kayıt')}${st.fromCache ? ` · ${T('bu bilgisayardan')}` : ''}</p>`;
+    }
+    const has = !!(st && st.data && st.data.total);
+    $('#spectra-fetch').hidden = !!(st && (st.busy || st.data));
+    $('#spectra-fetch').disabled = settings.online === false;
+    $('#spectra-open').hidden = !has;
+    $('#spectra-refresh').hidden = !(st && st.data);
+    if (settings.factsAuto && !st && settings.online !== false) fetchFacts('spectra');
+  }
+
+  /** Ölçülmüş spektrumlar penceresi. */
+  function openSpectraCard(family) {
+    const st = facts.spectra;
+    if (!M3D.SpectraCard) { toast('Bu araç bu ortamda yok.', 'error'); return null; }
+    if (!st || !st.data || !st.data.total) { toast('Önce spektrum kayıtlarını getirin.', 'error'); return null; }
+    return M3D.SpectraCard.open({
+      data: () => (facts.spectra && facts.spectra.data) || null,
+      title: () => (current ? entryLabel(current.entry) : ''),
+      safe: () => safeName(),
+      mol: () => (current && /^(sdf|mol)$/i.test(current.entry.format || '') ? String(current.entry.data) : null),
+      family: family || null,
+      toast, save: saveData, sheet: saveSheetOf,
+      report: async (html) => (M3D.assistTools ? M3D.assistTools.insertDraft(html) : false),
+    });
+  }
+
+  $('#spectra-fetch') && $('#spectra-fetch').addEventListener('click', () => fetchFacts('spectra'));
+  $('#spectra-refresh') && $('#spectra-refresh').addEventListener('click', () => fetchFacts('spectra', true));
+  $('#spectra-open') && $('#spectra-open').addEventListener('click', () => openSpectraCard());
+  $('#spectra-body') && $('#spectra-body').addEventListener('click', (e) => {
+    const chip = e.target.closest('.spec-chip');
+    if (chip) openSpectraCard(chip.dataset.family);
+  });
+
+  $('#drug-fetch') && $('#drug-fetch').addEventListener('click', () => fetchFacts('drug'));
+  $('#drug-refresh') && $('#drug-refresh').addEventListener('click', () => fetchFacts('drug', true));
+  $('#drug-auto') && $('#drug-auto').addEventListener('change', (e) => {
+    saveSetting('factsAuto', !!e.target.checked);
+    if (e.target.checked) { renderDrug(); renderSpectra(); }
+  });
+  $('#drug-report') && $('#drug-report').addEventListener('click', async () => {
+    const st = facts.drug;
+    if (!st || !st.data) return;
+    const html = M3D.DrugCard.reportHTML(st.data, current ? entryLabel(current.entry) : '');
+    const ok = M3D.assistTools && await M3D.assistTools.insertDraft(html);
+    toast(ok ? 'İlaç bilgileri rapora eklendi.' : 'Rapora eklenemedi.', ok ? undefined : 'error');
+  });
+  $('#drug-csv') && $('#drug-csv').addEventListener('click', () => {
+    const st = facts.drug;
+    if (!st || !st.data) return;
+    saveData(M3D.DrugCard.csv(st.data), `${safeName()}-ilac-bilgileri.csv`);
+  });
+  $('#drug-body') && $('#drug-body').addEventListener('click', (e) => {
+    const more = e.target.closest('.drug-more');
+    if (more) {
+      const text = more.previousElementSibling;
+      const open = text.classList.toggle('clamp');
+      more.textContent = open ? T('devamı') : T('kısalt');
+      return;
+    }
+    const link = e.target.closest('.drug-cid');
+    if (link) {
+      const cid = Number(link.dataset.cid);
+      if (cid > 0) showEntry(Sources.loadCID(cid)).catch((err) => toast(`Yapı açılamadı: ${(err && err.message) || err}`, 'error'));
+    }
+  });
 
   /* ---------- Tahmini zararlılık ve ADMET (in silico) ----------
    * Açık küçük molekülün yapısından (SMILES/SDF) yayınlanmış, şeffaf QSAR/kural yöntemleriyle
@@ -2931,6 +3093,8 @@
     els.info.innerHTML = EMPTY_INFO;
     els.comp.innerHTML = '';
     renderSafety();
+    renderDrug();
+    renderSpectra();
     renderPredict();
     renderAnalytics();
     M3D.ProteinPanel.update(null);
