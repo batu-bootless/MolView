@@ -1,3 +1,30 @@
+## MolView 0.58.0
+
+**Serbest enerji: belge istemeden, molekülü seçer seçmez**
+Serbest enerji ekranı artık dosya istemiyor. Ekran açılınca sahnedeki molekül, üstteki kutuya ad (ya da SMILES, protein kodu) yazılınca o molekül kendiliğinden çözümleniyor: kareler örnekleniyor, değişkenler seçiliyor, yüzey ve bütün parametreler hazır geliyor.
+- **Arama satırı ve "Sahnedeki molekül".** Molekül değişince çözümleme kendiliğinden yenileniyor; sekme değiştirmek ya da yeni molekül açmak ekrandan çıkarmıyor.
+- **Parametreler sekmesi.** Bütün değişkenlerin ortalaması, sapması ve aralığı tabloda; her satırdan eksen seçilebiliyor. Örneklemenin girdileri (sıcaklık, adım, kare sayısı, tohum, enerji ve sıcaklık kayması) aynı sayfada duruyor.
+- **Nasıl örnekleniyor.** Küçük ve orta boy moleküllerde bütün atomlar, yayımlanmış burulma ve van der Waals kurallarıyla; dinamiğin arasına kabul denetimli dönme hamleleri giriyor, böylece burulma havzaları birkaç saniyede doluyor. 20 kalıntıdan uzun protein ve nükleik asitlerde elastik ağ modeli kullanılıyor (nükleik asitte komşuluk yarıçapı 18 Å).
+- **Burulma açısı** IUPAC tanımına çekildi: anti 180°, gauche ±60°. Bütanda anti payı, açı dengesine göre %56–68 arasında çıkıyor; bu aralık belgede yazıyor.
+- **Süre (bu makinede ölçüldü).** Kafein 3,2 s, aspirin 3,7 s, glukoz 3,9 s; 1BNA 5,9 s; 574 kalıntılı hemoglobin 8,1 s (seçimden yüzeye kadar).
+- **Uydurma yok.** Örneklenmiş kümede geçiş hızı ve gerçek zaman ölçeği verilmiyor, nedeni sayfada yazıyor. Çözümlenemeyen yapıda (tek atomlu ya da dönmesi olmayan yapılar) neden açıkça yazılıyor, dosya istenmiyor.
+- Dışarıda hesaplanmış yörüngeler, tepe ve pencere dosyaları duruyor; isteğe bağlı bölüme alındı. Projeye kaydedilen çözümleme aynı ayarlarla yeniden örnekleniyor.
+
+**Çalışma ekranları üst çubukta**
+Tablo, Yerleştirme, Serbest enerji, ADMET ve Hesap düğmeleri sahnenin üstünden alınıp üst şeritteki sekme satırına, Yardım'ın sağına taşındı. Sahnenin üstünde yalnız görünüm biçimleri kaldı: 3B, 2B formül, 3B + 2B, Çiz.
+- Açık ekran dolu düğmeyle gösteriliyor; ekran değiştirmek seçili şerit sekmesini değiştirmiyor.
+- Pencere daraldıkça sırayla komut araması simgeye iniyor, geri bildirim yazısı kalkıyor, aralar daralıyor; yine sığmazsa satır kayıyor ve **»** düğmesi sığmayan sekme ve ekranları menüde açıyor.
+- Komut paletinde (Ctrl+K) bu düğmeler "Çalışma ekranları" başlığı altında.
+
+**Mac: uygulama kendini güncelliyor**
+Mac sürümü bugüne kadar kendini güncellemiyordu; yeni sürüm çıkınca yalnız indirme sayfasını açıyordu. Artık güncelleme uygulamanın içinde yapılıyor: **Güncelle ve yeniden başlat**.
+- Yeni paket indiriliyor ve yayımlanan sha512 özetiyle doğrulanıyor; özet tutmazsa kurulmuyor ve dosya siliniyor.
+- Disk görüntüsü bağlanıp yeni uygulama kurulunun yanına açılıyor, karantina imi kaldırılıyor ve eskisinin yerine taşınıyor; bir aksilikte eski sürüm geri konuyor.
+- İndirme yüzdesi ve kurulum durumu arayüzde görünüyor; bitince "Şimdi yeniden başlat" soruluyor.
+- Yer yetmiyorsa (indirme ve uygulama diski ayrı ayrı denetleniyor), uygulama geçici bir kopyadan çalışıyorsa ya da bulunduğu klasöre yazılamıyorsa nedeni yazılıp indirme sayfası açılıyor.
+- Yarıda kalan güncellemelerin artıkları açılışta siliniyor. Projeler ve ayarlar uygulama paketinin dışında durduğu için korunuyor.
+- **0.57.0 ve öncesi kurulu Mac sürümleri kendilerini güncelleyemez**: bu sürüm bir kez elle kurulmalı, sonrakiler uygulama içinden gelir.
+
 ## MolView 0.57.0
 
 **ADMET çalışma ekranı**
