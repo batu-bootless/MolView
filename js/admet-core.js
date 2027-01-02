@@ -94,6 +94,76 @@
     };
   }
 
+  /**
+   * Kural radarları: her süzgecin yayımlanmış alt/üst sınırları ve molekülün değerleri.
+   * Sınırlar süzgeçlerin kaynaklarındandır; alt sınırı olmayan ölçütte lo = null (eksen sıfırdan başlar).
+   * Çizim js/admet-studio.js'te; burada yalnız sayılar vardır.
+   */
+  const RULE_AXES = {
+    lipinski: { name: 'Beşler kuralı', src: 'Lipinski ve ark. 1997', ax: [
+      { k: 'MK', key: 'mw', lo: null, hi: 500, unit: 'g/mol' }, { k: 'logP', key: 'logP', lo: null, hi: 5 },
+      { k: 'Verici', key: 'hbd', lo: null, hi: 5 }, { k: 'Alıcı', key: 'hba', lo: null, hi: 10 }] },
+    veber: { name: 'Ağızdan biyoyararlanım ölçütleri', src: 'Veber ve ark. 2002', ax: [
+      { k: 'Dönebilen bağ', key: 'rotb', lo: null, hi: 10 }, { k: 'TPSA', key: 'tpsa', lo: null, hi: 140, unit: 'Å²' }] },
+    egan: { name: 'Pasif emilim bölgesi', src: 'Egan ve ark. 2000', ax: [
+      { k: 'TPSA', key: 'tpsa', lo: null, hi: 131.6, unit: 'Å²' }, { k: 'logP', key: 'logP', lo: null, hi: 5.88 }] },
+    ghose: { name: 'Nitelikli aralık süzgeci', src: 'Ghose ve ark. 1999', ax: [
+      { k: 'MK', key: 'mw', lo: 160, hi: 480, unit: 'g/mol' }, { k: 'logP', key: 'logP', lo: -0.4, hi: 5.6 },
+      { k: 'Molar kırılma', key: 'mr', lo: 40, hi: 130 }, { k: 'Atom', key: 'atoms', lo: 20, hi: 70 }] },
+    muegge: { name: 'İlaç benzeri yapı süzgeci', src: 'Muegge ve ark. 2001', ax: [
+      { k: 'MK', key: 'mw', lo: 200, hi: 600, unit: 'g/mol' }, { k: 'logP', key: 'logP', lo: -2, hi: 5 },
+      { k: 'TPSA', key: 'tpsa', lo: null, hi: 150, unit: 'Å²' }, { k: 'Halka', key: 'rings', lo: null, hi: 7 },
+      { k: 'Karbon', key: 'carbons', lo: 5, hi: null }, { k: 'Heteroatom', key: 'hetero', lo: 2, hi: null },
+      { k: 'Dönebilen bağ', key: 'rotb', lo: null, hi: 15 }, { k: 'Alıcı', key: 'hba', lo: null, hi: 10 },
+      { k: 'Verici', key: 'hbd', lo: null, hi: 5 }] },
+    ro3: { name: 'Üçler kuralı', src: 'Congreve ve ark. 2003', ax: [
+      { k: 'MK', key: 'mw', lo: null, hi: 300, unit: 'g/mol' }, { k: 'logP', key: 'logP', lo: null, hi: 3 },
+      { k: 'Verici', key: 'hbd', lo: null, hi: 3 }, { k: 'Alıcı', key: 'hba', lo: null, hi: 3 },
+      { k: 'Dönebilen bağ', key: 'rotb', lo: null, hi: 3 }] },
+  };
+
+  /** Süzgeç değerleri: run() ile aynı tanımlayıcılardan. */
+  function ruleValues(facts) {
+    const f = facts || {};
+    const d = f.d || {};
+    return {
+      mw: num(d.amw), logP: num(d.CrippenClogP), hbd: num(d.NumHBD), hba: num(d.NumHBA),
+      tpsa: num(d.tpsa), rotb: num(d.NumRotatableBonds), mr: num(d.CrippenMR),
+      atoms: num(d.NumAtoms), rings: num(d.NumRings),
+      carbons: num(d.NumHeavyAtoms) != null && num(d.NumHeteroatoms) != null ? d.NumHeavyAtoms - d.NumHeteroatoms : null,
+      hetero: num(d.NumHeteroatoms),
+    };
+  }
+
+  /**
+   * Bir kuralın radar verisi: eksen başına değer, sınırlar ve çizim aralığı.
+   *   → { id, name, src, axes:[{ k, unit, value, lo, hi, dLo, dHi, t, tLo, tHi, ok }] }
+   * t, tLo, tHi 0–1 arası çizim yarıçaplarıdır; değer yoksa t null olur (eksen boş bırakılır).
+   */
+  function ruleRadar(id, facts) {
+    const def = RULE_AXES[id];
+    if (!def) return null;
+    const v = ruleValues(facts);
+    const axes = def.ax.map((a) => {
+      const value = num(v[a.key]);
+      const lo = a.lo == null ? null : a.lo;
+      const hi = a.hi == null ? null : a.hi;
+      // Çizim aralığı: sınırların dışına çıkan değer de görünsün diye iki yana pay bırakılır
+      const base = hi != null && lo != null ? hi - lo : hi != null ? hi : lo;
+      const pad = Math.abs(base) * 0.45 || 1;
+      let dLo = lo != null ? lo - pad : hi != null ? Math.min(0, hi - 1.45 * Math.abs(hi || 1)) : 0;
+      let dHi = hi != null ? hi + pad : lo != null ? lo + 2 * pad : 1;
+      if (value != null) { dLo = Math.min(dLo, value - pad * 0.15); dHi = Math.max(dHi, value + pad * 0.15); }
+      const span = dHi - dLo || 1;
+      const t01 = (x) => (x == null ? null : Math.max(0, Math.min(1, (x - dLo) / span)));
+      const ok = value == null ? null : (lo == null || value >= lo) && (hi == null || value <= hi);
+      return { k: a.k, unit: a.unit || '', value, lo, hi, dLo, dHi, t: t01(value), tLo: lo == null ? 0 : t01(lo), tHi: hi == null ? 1 : t01(hi), ok };
+    });
+    return { id, name: def.name, src: def.src, axes };
+  }
+
+  const RULE_IDS = Object.keys(RULE_AXES);
+
   /* ---------------- Yayımlanmış denklemler ---------------- */
   /** Deri geçirgenliği: log Kp (cm/s) = −6,3 + 0,71·logP − 0,0061·MK (Potts ve Guy, 1992). */
   const skinKp = (logP, mw) => (num(logP) == null || num(mw) == null ? null : -6.3 + 0.71 * logP - 0.0061 * mw);
@@ -149,6 +219,10 @@
     const d = f.d || {};
     const warnings = [];
     const rows = [];
+    /* Yapı standardizasyonu kullanıcıya bırakılır: değerler verilen yapı için hesaplanır, durumu açıkça söylenir. */
+    if (String(f.smiles || '').indexOf('.') >= 0) warnings.push('Yapıda birden çok parça var (tuz, çözücü ya da karşı iyon): değerler bütün parçaları kapsar.');
+    if (num(d.NumUnspecifiedAtomStereoCenters) > 0) warnings.push('Stereomerkezlerin bir bölümü belirsiz: kullanılan yöntemler topolojiktir, stereoizomerleri birbirinden ayırmaz.');
+    if (num(f.charge) != null && num(f.charge) !== 0) warnings.push('Yapı yüklü: nötr türler için türetilmiş modeller bu yapıda alan dışı sayılır.');
     const add = (r) => rows.push(r);
 
     const mw = num(d.amw);
@@ -371,7 +445,7 @@
     return out;
   }
 
-  const api = { run, byCat, mpo, filters, skinKp, aquatic, solMgL, ramp, VERSION };
+  const api = { run, byCat, mpo, filters, ruleRadar, ruleValues, RULE_IDS, RULE_AXES, skinKp, aquatic, solMgL, ramp, VERSION };
   M3D.AdmetCore = api;
   if (typeof module === 'object' && module.exports) module.exports = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

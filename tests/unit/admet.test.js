@@ -237,3 +237,61 @@ test('eşiksiz satırlara renk verilmez', () => {
     }
   }
 });
+
+test('kural radarı: eksen sınırları yayımlanmış ölçütlerle birebir', () => {
+  const lim = (id) => Object.fromEntries(Core.ruleRadar(id, aspirinFacts()).axes.map((a) => [a.k, [a.lo, a.hi]]));
+  assert.deepEqual(lim('lipinski'), { MK: [null, 500], logP: [null, 5], Verici: [null, 5], Alıcı: [null, 10] });
+  assert.deepEqual(lim('veber'), { 'Dönebilen bağ': [null, 10], TPSA: [null, 140] });
+  assert.deepEqual(lim('egan'), { TPSA: [null, 131.6], logP: [null, 5.88] });
+  assert.deepEqual(lim('ghose'), { MK: [160, 480], logP: [-0.4, 5.6], 'Molar kırılma': [40, 130], Atom: [20, 70] });
+  assert.deepEqual(lim('ro3'), { MK: [null, 300], logP: [null, 3], Verici: [null, 3], Alıcı: [null, 3], 'Dönebilen bağ': [null, 3] });
+  const mu = lim('muegge');
+  assert.deepEqual(mu.MK, [200, 600]);
+  assert.deepEqual(mu.Karbon, [5, null]);
+  assert.deepEqual(mu.Heteroatom, [2, null]);
+  assert.equal(Core.RULE_IDS.length, 6);
+});
+
+test('kural radarı: değerler ve uygunluk süzgeçlerle aynı sonucu verir', () => {
+  const f = aspirinFacts();
+  const R = Core.ruleRadar('lipinski', f);
+  const mk = R.axes.find((a) => a.k === 'MK');
+  assert.ok(Math.abs(mk.value - 180.159) < 1e-6);
+  assert.equal(mk.ok, true);
+  for (const a of R.axes) {
+    assert.ok(a.t >= 0 && a.t <= 1, `çizim oranı aralık dışı: ${a.k} ${a.t}`);
+    assert.ok(a.tHi <= 1 && a.tLo >= 0 && a.tLo <= a.tHi);
+  }
+  // Ghose: aspirin kütlesi 160–480 içinde ama atom sayısı (21) sınırda
+  const g = Core.ruleRadar('ghose', f);
+  assert.equal(g.axes.find((a) => a.k === 'MK').ok, true);
+  assert.equal(g.axes.find((a) => a.k === 'Atom').ok, true);
+  // Muegge karbon sayısı: ağır atom − heteroatom
+  const m = Core.ruleRadar('muegge', f);
+  assert.equal(m.axes.find((a) => a.k === 'Karbon').value, 13 - 4);
+  // Süzgeç sonucuyla tutarlılık: ölçüt dışı eksen sayısı ihlal sayısına eşit
+  const viol = Core.run(f).rows.find((x) => x.id === 'muegge').value;
+  assert.equal(m.axes.filter((a) => a.ok === false).length, viol);
+});
+
+test('kural radarı: eksik tanımlayıcıda eksen çizilmez, sıfır sayılmaz', () => {
+  const f = aspirinFacts();
+  delete f.d.CrippenMR;
+  const g = Core.ruleRadar('ghose', f);
+  const mr = g.axes.find((a) => a.k === 'Molar kırılma');
+  assert.equal(mr.value, null);
+  assert.equal(mr.t, null);
+  assert.equal(mr.ok, null);
+  assert.equal(Core.ruleRadar('yok', f), null);
+});
+
+test('yapı uyarıları: tuz, belirsiz stereomerkez ve yük söylenir', () => {
+  const base = Core.run(aspirinFacts());
+  assert.deepEqual(base.warnings, []);
+  const salt = aspirinFacts(); salt.smiles = 'CC(=O)Oc1ccccc1C(=O)[O-].[Na+]'; salt.charge = 0;
+  assert.ok(Core.run(salt).warnings.some((w) => /birden çok parça/.test(w)));
+  const st = aspirinFacts(); st.d.NumUnspecifiedAtomStereoCenters = 2;
+  assert.ok(Core.run(st).warnings.some((w) => /belirsiz/.test(w)));
+  const ion = aspirinFacts(); ion.charge = -1;
+  assert.ok(Core.run(ion).warnings.some((w) => /yüklü/.test(w)));
+});

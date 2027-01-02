@@ -84,10 +84,11 @@ describe('ADMET çalışma ekranı', { timeout: 300000 }, () => {
     assert.ok(rows >= 10, `metabolizma satırı: ${rows}`);
     const off = await win.locator('#admet-pane .admet-sec:nth-of-type(5) .admet-row.off').count();
     assert.ok(off >= 10, `hesaplanmayan satır: ${off}`);
-    // Hesaplanmayan satırın değeri tire, durumu "Hesaplanmadı"
+    // Hesaplanmayan satırda değer yerine nedeni belli olan "Hesaplanmadı" yazar, nokta boş kalır
     const first = win.locator('#admet-pane .admet-sec:nth-of-type(5) .admet-row.off').first();
-    assert.match(await first.locator('td.v').textContent(), /—/);
-    assert.match(await first.locator('.admet-st').textContent(), /Hesaplanmadı/);
+    assert.match(await first.locator('.v').textContent(), /Hesaplanmadı/);
+    assert.equal(await first.locator('.dot.off').count(), 1, 'renkli nokta verilmez');
+    assert.equal(await first.locator('.admet-q').count(), 1, 'yöntem düğmesi her satırda');
   });
 
   it('satır ayrıntısı yöntem kartını ve nedeni gösterir; klavyeyle de açılır', async () => {
@@ -146,6 +147,35 @@ describe('ADMET çalışma ekranı', { timeout: 300000 }, () => {
     assert.match(s, /<circle/, 'molekülün noktası çizilir');
     const cap = await win.locator('#admet-pane .admet-chart .note').textContent();
     assert.match(cap, /elips/, 'elips bölgelerinin neden çizilmediği yazar');
+  });
+
+  it('kural radarları: yayımlanmış sınır bandı ve molekülün değerleri çizilir', async () => {
+    const { win } = ctx;
+    await win.click('#admet-pane .admet-sub-t:nth-of-type(2)');
+    await win.locator('#admet-pane .admet-rule-svg svg').waitFor();
+    const tabs = await win.locator('#admet-pane .admet-rule-t').count();
+    assert.equal(tabs, 6, `kural sekmesi: ${tabs}`);
+    let svg = await win.locator('#admet-pane .admet-rule-svg svg').innerHTML();
+    assert.match(svg, /fill-rule="evenodd"/, 'ölçüt bandı çizilir');
+    assert.match(svg, />MK</, 'eksen adları yazılır');
+    assert.match(svg, /<circle[^>]+r="4"/, 'molekülün eksen değerleri işaretlenir');
+    // Eksen satırları: değer, yayımlanmış aralık ve uygunluk
+    const axes = await win.locator('#admet-pane .admet-ax').count();
+    assert.equal(axes, 4, `Beşler kuralı ekseni: ${axes}`);
+    const row = await win.locator('#admet-pane .admet-ax').first().textContent();
+    assert.match(row, /194|MK/);
+    assert.match(row, /≤ 500/);
+    // Muegge: dokuz eksen, kafein kütle ölçütünü sağlamaz
+    await win.click('#admet-pane .admet-rule-t:nth-of-type(5)');
+    await win.waitForFunction(() => document.querySelectorAll('#admet-pane .admet-ax').length === 9, null, { timeout: 8000 });
+    assert.equal(await win.locator('#admet-pane .admet-ax.no').count(), 1, 'tek ölçüt dışı eksen');
+    svg = await win.locator('#admet-pane .admet-rule-svg svg').innerHTML();
+    assert.match(svg, />Karbon</);
+    assert.ok(!/—/.test(await win.locator('#admet-pane .admet-ax').nth(4).textContent()), 'karbon sayısı hesaplanır');
+    const cap = await win.locator('#admet-pane .admet-rules .note').textContent();
+    assert.match(cap, /yayımlanmış/);
+    await win.click('#admet-pane .admet-sub-t:nth-of-type(1)');
+    await win.locator('#admet-pane .admet-secs').waitFor();
   });
 
   it('CSV ve JSON dışa aktarma gerçek içerik üretir', async () => {

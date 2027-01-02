@@ -55,11 +55,20 @@ Aşağıdaki uç noktalar listede görünür ama **sayı üretilmez**:
 
 ## Ekranın bölümleri
 
-* **Sol sütun:** 2B yapı, ad/formül/SMILES/InChIKey/kütle/yük/stereomerkez ve özellik radarı
-  (Daina, Michielin, Zoete 2017 aralıkları). Eksik değer sıfır sayılmaz, eksen boş bırakılır.
-* **Sağ sütun:** yedi bölüm (fizikokimyasal, ilaç benzerliği, emilim, dağılım, metabolizma,
-  atılım, toksisite). Her bölümün başlığında "hesaplanan / toplam" sayısı ve kaygı rozeti vardır.
-  Satıra tıklanınca (ya da klavyeyle Enter/Boşluk) ayrıntı açılır.
+* **Sol sütun — Özet:** yapı standardizasyonu uyarıları (tuz/çözücü parçası, belirsiz stereomerkez,
+  yüklü yapı), 2B yapı, ad/formül/SMILES/InChIKey/kütle/yük/stereomerkez ve özellik radarı
+  (Daina, Michielin, Zoete 2017 aralıkları) ile açıklamalı gösterge. Eksik değer sıfır sayılmaz,
+  eksen boş bırakılır.
+* **Sağ sütun üstü:** açık yapının SMILES'i ve hızlı **CSV indir** düğmesi.
+* **Sonuç tabloları:** yedi bölüm (fizikokimyasal, ilaç benzerliği, emilim, dağılım, metabolizma,
+  atılım, toksisite), her biri renkli başlık bandı taşıyan bir kart. Başlıkta "hesaplanan / toplam"
+  sayısı, kaygı ve "hesaplanmadı" rozetleri vardır. Satırlar geniş ekranda iki-üç sütuna yayılır:
+  **uç nokta · sonuç · renkli durum noktası · "?" düğmesi.** Satıra (ya da "?" düğmesine) tıklanınca
+  — klavyeyle Enter/Boşluk — yöntem kartı açılır.
+* **Kural radarları:** Beşler kuralı, ağızdan biyoyararlanım ölçütleri, pasif emilim bölgesi,
+  nitelikli aralık süzgeci, ilaç benzeri yapı süzgeci ve üçler kuralı için ayrı radar. Yeşil bant
+  ölçütün **yayımlanmış** alt/üst sınırıdır, mavi çokgen molekülün değerleridir; altındaki listede
+  her eksenin değeri, aralığı ve uygunluğu (✓/✗) yazar. Değeri olmayan eksen çizilmez.
 * **Süzgeçler:** Hepsi · Hesaplananlar · Kaygı verenler · Hesaplanmayanlar, ve uç nokta arama.
 * **Grafikler:** emilim haritası (logP–TPSA, yayımlanmış eşik çizgileriyle) ve toksisite özeti.
 * **Toplu tarama sekmesi:** satır başına bir yapı (SMILES, isterseniz ad) yapıştırılır ya da
@@ -83,7 +92,8 @@ Aşağıdaki uç noktalar listede görünür ama **sayı üretilmez**:
 
 * Yapı standardizasyonu (tuz ayırma, tautomer ve protonasyon seçimi) kullanıcıya bırakılmıştır:
   değerler **verilen** yapı için hesaplanır. Tuz parçaları ayrılmadıysa kütle ve logP bütün
-  parçaları kapsar; yöntem kartlarında bu yazar.
+  parçaları kapsar. Bu durumlar sessizce geçilmez: özet sütununun başında uyarı olarak çıkar
+  (birden çok parça, belirsiz stereomerkez, yüklü yapı) ve yöntem kartlarında da yazar.
 * Stereokimya tanımlayıcı düzeyinde raporlanır (tanımlı/belirsiz stereomerkez sayısı); hesaplanan
   uç noktaların hiçbiri stereoizomerler arasında ayrım yapmaz, çünkü kullanılan yöntemler
   topolojiktir.
@@ -96,7 +106,7 @@ Aşağıdaki uç noktalar listede görünür ama **sayı üretilmez**:
 | Dosya | İş |
 |---|---|
 | `js/admet-endpoints.js` | Uç nokta kayıt defteri: kimlik, kategori, birim, yöntem, eşik, kaynak, "neden hesaplanmadı" |
-| `js/admet-core.js` | Saf hesap katmanı: denklemler, kural süzgeçleri, uygulanabilirlik alanı, satır üretimi |
+| `js/admet-core.js` | Saf hesap katmanı: denklemler, kural süzgeçleri, kural radarı sınırları, uygulanabilirlik alanı, satır üretimi |
 | `js/admet-studio.js` | Ekran: sol özet, bölümler, ayrıntı, grafikler, toplu tarama, dışa aktarma |
 | `css/admet.css` | Ekranın biçimi (yalnız açık tema) |
 | `js/chem-core.js` → `admetFacts` | Tanımlayıcı, uyarı ve 2B çizim verisi |

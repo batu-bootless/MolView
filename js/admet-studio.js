@@ -57,6 +57,8 @@
       detail: null,           // açık satırın kimliği
       at: null,
       tab: 'one',             // 'one' tek molekül · 'batch' toplu tarama
+      view: 'table',          // 'table' sonuç tabloları · 'radar' kural radarları
+      rule: 'lipinski',       // kural radarında seçili süzgeç
       batch: { text: '', rows: [], busy: false, done: 0, total: 0, stop: false, sort: 'name', desc: false, heat: true, only: false, error: '' },
     };
 
@@ -159,8 +161,12 @@
           if (mol && mol.atoms.length) svg = (M3D.Formula2D.render(mol, { mode: 'skeletal', colored: true }) || {}).svg || '';
         }
       } catch { svg = ''; }
+      X.side.append(h('div', { class: 'admet-side-h', text: tr('Özet') }));
+      if (r && r.warnings && r.warnings.length) {
+        X.side.append(h('ul', { class: 'admet-warn' }, ...r.warnings.map((w) => h('li', { text: tr(w) }))));
+      }
       X.side.append(h('div', { class: 'admet-card' },
-        h('div', { class: 'admet-card-h', text: tr('Molekül') }),
+        h('div', { class: 'admet-card-h', text: tr('Yapı') }),
         svg ? h('div', { class: 'admet-2d', html: svg })
           : h('p', { class: 'note', text: tr('Yapı çizilemedi; tanımlayıcılar yine de hesaplandı.') }),
         h('dl', { class: 'admet-ids' },
@@ -185,6 +191,9 @@
         X.side.append(h('div', { class: 'admet-card' },
           h('div', { class: 'admet-card-h', text: tr('Özellik radarı') }),
           h('div', { class: 'admet-radar', html: M3D.Radar.svg(axes, { size: 250, t: tr, fmt: (x, d) => fmt(x, d) }) }),
+          h('div', { class: 'admet-legend' },
+            h('span', { class: 'lg band' }, h('i', {}), h('span', { text: tr('Sık görülen aralık') })),
+            h('span', { class: 'lg mol' }, h('i', {}), h('span', { text: tr('Bu molekül') }))),
           h('p', { class: 'note', text: tr('Yeşil bant, ağızdan alınan ilaçlarda sık görülen aralıktır (Daina, Michielin, Zoete 2017). Eksik değer sıfır sayılmaz, eksen boş bırakılır.') }),
           h('ul', { class: 'admet-axes' }, ...axes.map((a) => h('li', {},
             h('span', { class: 'k', text: tr(a.label) }),
@@ -206,10 +215,21 @@
           h('p', { class: 'note', text: tr('Yöntemi olmayan uç noktalar da listelenir: neden hesaplanmadığı satırda yazar.') })));
         return;
       }
-      // Üst satır: SMILES + sayaçlar + süzgeç
-      X.main.append(h('div', { class: 'admet-smiles' },
-        h('code', { class: 'mono', text: r.smiles, 'data-noi18n': '' }),
-        h('button', { type: 'button', class: 'btn ghost small', text: tr('Kopyala'), onclick: () => copy(r.smiles) })));
+      // Üst kart: SMILES (büyük) + dışa aktarma
+      X.main.append(h('div', { class: 'admet-top' },
+        h('code', { class: 'admet-top-s mono', text: r.smiles, 'data-noi18n': '' }),
+        h('div', { class: 'admet-top-a' },
+          h('button', { type: 'button', class: 'admet-dl', text: tr('CSV indir'), onclick: () => save('csv') }),
+          h('button', { type: 'button', class: 'btn ghost small', text: tr('Kopyala'), onclick: () => copy(r.smiles) }))));
+
+      // Alt sekmeler: sonuç tabloları · kural radarları
+      const sub = (id, label) => h('button', {
+        type: 'button', class: `admet-sub-t${S.view === id ? ' on' : ''}`, role: 'tab', 'aria-selected': String(S.view === id),
+        text: tr(label), onclick: () => { S.view = id; paint(); },
+      });
+      X.main.append(h('div', { class: 'admet-sub', role: 'tablist' }, sub('table', 'Sonuç tabloları'), sub('radar', 'Kural radarları')));
+
+      if (S.view === 'radar') { X.main.append(ruleView()); return; }
 
       const chip = (id, label) => h('button', {
         type: 'button', class: `admet-chip${S.filter === id ? ' on' : ''}`, text: tr(label),
@@ -252,29 +272,27 @@
         const done = rows.filter((x) => x.status === 'ok').length;
         const bad = rows.filter((x) => x.flag === 'bad').length;
         const open = S.open.has(cat.id);
-        const det = h('details', { class: 'admet-sec', open: open || null },
+        const det = h('details', { class: `admet-sec c-${cat.id}`, open: open || null },
           h('summary', {},
             h('span', { class: 'admet-sec-n', text: tr(cat.name) }),
-            h('span', { class: 'admet-sec-c muted', text: `${done} / ${rows.length}` }),
+            h('span', { class: 'admet-sec-c', text: `${done} / ${rows.length}` }),
             bad ? h('span', { class: 'admet-badge bad', text: `${bad} ${tr('kaygı')}` }) : null,
-            rows.length - done ? h('span', { class: 'admet-badge none', text: `${rows.length - done} ${tr('hesaplanmadı')}` }) : null),
-          h('p', { class: 'note', text: tr(cat.info) }),
-          show.length ? table(show) : h('p', { class: 'muted', text: tr('Süzgece uyan uç nokta yok.') }),
-          ...extra(cat.id));
+            rows.length - done ? h('span', { class: 'admet-badge none', text: `${rows.length - done} ${tr('hesaplanmadı')}` }) : null,
+            h('span', { class: 'admet-chev', html: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg>' })),
+          h('div', { class: 'admet-sec-b' },
+            h('p', { class: 'note', text: tr(cat.info) }),
+            show.length ? table(show) : h('p', { class: 'muted', text: tr('Süzgece uyan uç nokta yok.') }),
+            ...extra(cat.id)));
         det.addEventListener('toggle', () => { if (det.open) S.open.add(cat.id); else S.open.delete(cat.id); });
         X.secs.append(det);
       }
     }
 
+    /** Satır ızgarası: geniş ekranda iki-üç sütun, ayrıntı satırı bütün genişliği kaplar. */
     function table(rows) {
-      const body = h('tbody', {});
-      const t = h('table', { class: 'admet-table' },
-        h('thead', {}, h('tr', {},
-          h('th', { text: tr('Uç nokta') }), h('th', { class: 'num', text: tr('Sonuç') }),
-          h('th', { text: tr('Birim') }), h('th', { text: tr('Durum') }), h('th', { text: tr('Yöntem') }), h('th', { class: 'ic' }))),
-        body);
-      for (const r of rows) body.append(...rowEls(r));
-      return t;
+      const g = h('div', { class: 'admet-rows', role: 'list' });
+      for (const r of rows) g.append(...rowEls(r));
+      return g;
     }
 
     function valueText(r) {
@@ -287,22 +305,26 @@
     function rowEls(r) {
       const m = r.method && EP.METHODS[r.method];
       const open = S.detail === r.id;
-      const main = h('tr', {
+      const toggle = () => { S.detail = open ? null : r.id; paintSections(); };
+      const main = h('div', {
         class: `admet-row${r.status === 'none' ? ' off' : ''}${open ? ' open' : ''}`,
-        tabindex: '0', role: 'button', 'aria-expanded': String(open),
-        onclick: () => { S.detail = open ? null : r.id; paintSections(); },
-        onkeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); S.detail = open ? null : r.id; paintSections(); } },
+        role: 'listitem', tabindex: '0', 'aria-expanded': String(open), 'data-id': r.id,
+        onclick: toggle,
+        onkeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } },
       },
-      h('td', { class: 'n' }, h('span', { text: tr(r.name) }), r.sub ? h('span', { class: 'sub muted', text: tr(r.sub) }) : null),
-      h('td', { class: `num v${r.flag ? ` f-${r.flag}` : ''}` },
-        r.flag ? h('span', { class: `dot ${r.flag}`, title: tr(flagTitle(r)) }) : null,
-        h('span', { text: valueText(r) })),
-      h('td', { class: 'u muted', text: r.unit || '' }),
-      h('td', { class: 's' }, h('span', { class: `admet-st ${r.status}`, text: r.status === 'none' ? tr('Hesaplanmadı') : tr('Hesaplandı') })),
-      h('td', { class: 'm muted', text: m ? tr(m.name) : '—', title: m ? `${tr(m.name)} — ${m.source}` : '' }),
-      h('td', { class: 'ic', html: icn('info') }));
+      h('span', { class: 'n' }, h('span', { class: 'nm', text: tr(r.name) }), r.sub ? h('span', { class: 'sub muted', text: tr(r.sub) }) : null),
+      h('span', { class: 'v' },
+        h('span', { class: `val${r.status === 'none' ? ' none' : ''}`, text: r.status === 'none' ? tr('Hesaplanmadı') : valueText(r) }),
+        r.unit && r.status !== 'none' ? h('span', { class: 'u muted', text: r.unit }) : null),
+      h('span', { class: `dot ${r.flag || (r.status === 'none' ? 'off' : 'plain')}`, title: r.flag ? tr(flagTitle(r)) : tr(r.status === 'none' ? 'Hesaplanmadı' : 'Eşiği yayımlanmamış uç nokta') }),
+      h('button', {
+        type: 'button', class: 'admet-q', text: '?',
+        'aria-label': `${tr(r.name)} — ${tr('yöntem ve kaynak')}`,
+        title: m ? `${tr(m.name)} — ${m.source}` : tr(r.why || 'Bu uç nokta için yöntem yok.'),
+        onclick: (e) => { e.stopPropagation(); toggle(); },
+      }));
       if (!open) return [main];
-      return [main, h('tr', { class: 'admet-detail' }, h('td', { colspan: '6' }, detail(r, m)))];
+      return [main, h('div', { class: 'admet-detail' }, detail(r, m))];
     }
 
     const flagTitle = (r) => (r.flag === 'good' ? 'Eşiğin iyi yanında' : r.flag === 'warn' ? 'Sınırda' : 'Eşiğin kaygı veren yanında');
@@ -346,6 +368,87 @@
     }
     const kv = (k, v) => h('div', { class: 'admet-d-row' }, h('span', { class: 'k', text: tr(k) }), h('span', { class: 'v', text: tr(v || '') }));
     const adName = (s) => tr(s === 'in' ? 'Alan içinde' : s === 'out' ? 'Alan dışında' : s === 'edge' ? 'Sınırda' : 'Bilinmiyor');
+
+    /* ---------------- Kural radarları ---------------- */
+    /** Seçilen süzgecin eksenleri: yayımlanmış alt/üst sınır bandı ve molekülün çokgeni. */
+    function ruleView() {
+      const box = h('div', { class: 'admet-rules' });
+      box.append(h('div', { class: 'admet-rule-tabs', role: 'tablist' }, ...Core.RULE_IDS.map((id) => h('button', {
+        type: 'button', class: `admet-rule-t${S.rule === id ? ' on' : ''}`, role: 'tab', 'aria-selected': String(S.rule === id),
+        text: tr(Core.RULE_AXES[id].name), onclick: () => { S.rule = id; paint(); },
+      }))));
+      const R = Core.ruleRadar(S.rule, S.facts);
+      if (!R) return box;
+      const miss = R.axes.filter((a) => a.value == null).length;
+      box.append(h('div', { class: 'admet-card' },
+        h('div', { class: 'admet-card-h' },
+          h('span', { text: tr(R.name) }),
+          h('span', { class: 'admet-src muted', text: R.src, 'data-noi18n': '' })),
+        h('div', { class: 'admet-rule-svg', html: ruleSVG(R) }),
+        h('div', { class: 'admet-legend' },
+          h('span', { class: 'lg band' }, h('i', {}), h('span', { text: tr('Ölçüt aralığı') })),
+          h('span', { class: 'lg mol' }, h('i', {}), h('span', { text: tr('Bu molekül') }))),
+        h('div', { class: 'admet-axrows' }, ...R.axes.map(axRow)),
+        h('p', {
+          class: 'note',
+          text: tr('Eksenler ölçütün yayımlanmış sınırlarına göre ölçeklenir; yeşil bant ölçütün izin verdiği aralıktır. Alt sınırı olmayan ölçütte bant eksenin başından başlar. Eksik değer sıfır sayılmaz, o eksen çizilmez.')
+            + (miss ? ` ${tr('Bu radarda çizilmeyen eksen var.')}` : ''),
+        })));
+      return box;
+    }
+
+    const axRow = (a) => h('div', { class: `admet-ax${a.ok === false ? ' no' : a.ok ? ' ok' : ''}` },
+      h('span', { class: 'n', text: tr(a.k) }),
+      h('span', { class: 'v', text: a.value == null ? '—' : `${fmt(a.value, Number.isInteger(a.value) ? 0 : 2)}${a.unit ? ` ${a.unit}` : ''}` }),
+      h('span', { class: 'r muted', text: `${a.lo == null ? '' : `${fmt(a.lo, Number.isInteger(a.lo) ? 0 : 1)} ≤ `}${tr('ölçüt')}${a.hi == null ? '' : ` ≤ ${fmt(a.hi, Number.isInteger(a.hi) ? 0 : 1)}`}` }),
+      h('span', { class: 'ok', text: a.ok == null ? '—' : a.ok ? '✓' : '✗' }));
+
+    /** Radar çizimi: ızgara, ölçüt bandı (evenodd), molekül çokgeni ve eksen etiketleri. */
+    function ruleSVG(R) {
+      const W = 470;
+      const H = 380;
+      const cx = W / 2;
+      const cy = H / 2 + 4;
+      const R0 = 124;
+      const n = R.axes.length;
+      const ang = (i) => (-90 + (i * 360) / n) * (Math.PI / 180);
+      const pt = (i, t) => [cx + Math.cos(ang(i)) * R0 * Math.max(0, Math.min(1, t)), cy + Math.sin(ang(i)) * R0 * Math.max(0, Math.min(1, t))];
+      const poly = (ts) => ts.map((t, i) => { const [x, y] = pt(i, t); return `${i ? 'L' : 'M'}${x.toFixed(1)} ${y.toFixed(1)}`; }).join('') + 'Z';
+      const p = [`<svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}" role="img" aria-label="${esc(tr(R.name))}" font-family="'IBM Plex Sans', 'Segoe UI', sans-serif">`];
+      for (const g of [0.25, 0.5, 0.75, 1]) {
+        p.push(`<path d="${poly(R.axes.map(() => g))}" fill="none" stroke="#dbe2ec" stroke-width="${g === 1 ? 1.2 : 1}"/>`);
+      }
+      for (let i = 0; i < n; i++) { const [x, y] = pt(i, 1); p.push(`<path d="M${cx} ${cy}L${x.toFixed(1)} ${y.toFixed(1)}" stroke="#e4e9f1"/>`); }
+      // Ölçüt bandı: dış sınır tHi, iç sınır tLo (iç çokgen ters yönde, evenodd ile boşluk bırakır)
+      const outer = poly(R.axes.map((a) => a.tHi));
+      const inner = R.axes.some((a) => a.tLo > 0.001) ? poly(R.axes.map((a) => a.tLo).slice().reverse()) : '';
+      p.push(`<path d="${outer}${inner}" fill="#15803d" fill-opacity="0.14" fill-rule="evenodd" stroke="#15803d" stroke-opacity="0.45" stroke-width="1.2"/>`);
+      // Molekül çokgeni: eksik eksen varsa yalnız noktalar çizilir
+      const ts = R.axes.map((a) => a.t);
+      if (ts.every((t) => t != null)) {
+        p.push(`<path d="${poly(ts)}" fill="#2563eb" fill-opacity="0.16" stroke="#1d4ed8" stroke-width="2" stroke-linejoin="round"/>`);
+      }
+      R.axes.forEach((a, i) => {
+        if (a.t == null) return;
+        const [x, y] = pt(i, a.t);
+        p.push(`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4" fill="${a.ok === false ? '#c53030' : '#1d4ed8'}" stroke="#fff" stroke-width="1.5"/>`);
+      });
+      // Eksen etiketleri ve değerleri
+      R.axes.forEach((a, i) => {
+        const [x, y] = pt(i, 1);
+        const dx = Math.cos(ang(i));
+        const dy = Math.sin(ang(i));
+        const tx = cx + dx * (R0 + 16);
+        const ty = cy + dy * (R0 + 16);
+        const anchor = dx > 0.3 ? 'start' : dx < -0.3 ? 'end' : 'middle';
+        const vtxt = a.value == null ? '—' : fmt(a.value, Number.isInteger(a.value) ? 0 : 1);
+        p.push(`<text x="${tx.toFixed(1)}" y="${(ty + (dy > 0.6 ? 9 : dy < -0.6 ? -2 : 3)).toFixed(1)}" font-size="11" text-anchor="${anchor}" fill="#3b444d">${esc(tr(a.k))}</text>`);
+        p.push(`<text x="${tx.toFixed(1)}" y="${(ty + (dy > 0.6 ? 21 : dy < -0.6 ? 10 : 15)).toFixed(1)}" font-size="10.5" font-weight="600" text-anchor="${anchor}" fill="${a.ok === false ? '#c53030' : '#1d4ed8'}">${esc(vtxt)}</text>`);
+        p.push(`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="1.8" fill="#c3ccd8"/>`);
+      });
+      p.push('</svg>');
+      return p.join('');
+    }
 
     /* ---------------- Kategoriye özel ek görseller ---------------- */
     function extra(cat) {
