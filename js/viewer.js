@@ -39,7 +39,7 @@
     fog: 0, // 0–100: arkadaki atomların zemine karışması
     clip: 0, // 0–100: önden kesilen derinlik (%)
     bg: '#ffffff',
-    fx: 'none', // görünüm kipi: soft (yumuşak gölge), outline (ana çizgi), both
+    fx: 'soft', // görünüm kipi: soft (yumuşak gölge), outline (ana çizgi), both; yazılımsal çizicide 'none'
     ortho: false,
     stereo: 'none', // side, cross, anaglyph
   };
@@ -236,7 +236,11 @@
       this.state = { ...DEFAULTS };
       // preserveDrawingBuffer: bazı sürücülerde arka tampon derlemeden sonra temizlenir; PDF
       // raporundaki 3B görüntü (pngURI) boş çıkmasın diye tamponu koruyoruz.
-      this.v = $3Dmol.createViewer(el, { backgroundColor: solidBg(this.state.bg), antialias: true, hoverDuration: 40, preserveDrawingBuffer: true });
+      this.v = $3Dmol.createViewer(el, {
+        backgroundColor: solidBg(this.state.bg), antialias: true, hoverDuration: 40, preserveDrawingBuffer: true,
+        // kıvrım bölüntüsü: kalite planı yükleme anında modele de yazar (js/render-quality.js)
+        cartoonQuality: M3D.Quality ? M3D.Quality.plan(M3D.Quality.clean(null)).cartoon : 10,
+      });
       // Yakınlaştırma kesme sınırlarını sıfırlar: sis ve kesme yeniden uygulanır
       const zoomTo = this.v.zoomTo.bind(this.v);
       this.v.zoomTo = (...a) => { const r = zoomTo(...a); this.slab0 = this.v.getSlab(); this.applyDepth(); return r; };
@@ -249,6 +253,10 @@
       this.applyBackdrop();
       this.fx = M3D.ViewFx ? M3D.ViewFx.attach(this) : null;
       this.rfx = M3D.RenderFx ? M3D.RenderFx.attach(this) : null; // parlama, alan derinliği, zemin ve gölge
+      this.quality = M3D.Quality ? M3D.Quality.attach(this) : null; // çizim çözünürlüğü, yüzey ızgarası, netleştirme
+      // Yazılımsal çizicide (sanal makine, uzak masaüstü) ortam gölgesi pahalı: sade kipte başlar
+      if (this.rfx && this.rfx.software) this.state.fx = 'none';
+      if (this.fx && this.fx.mode && this.state.fx !== 'none') this.fx.mode(); // açılışta yumuşak gölge
       this.views = []; // kayıtlı görünümler: { id, name, view, state, thumb }
       this.extras = new Map(); // çözümleme şekilleri: ad → { shapes, labels }
       this.model = null;
@@ -267,7 +275,8 @@
       this.ovSeq = 0;
       if (typeof ResizeObserver !== 'undefined') {
         new ResizeObserver(() => {
-          this.v.resize();
+          if (this.quality) this.quality.resize(); // kalite planının piksel oranıyla
+          else this.v.resize();
           this.v.render();
         }).observe(el);
       }
@@ -685,7 +694,8 @@
       const byIndex = new Map(atoms.map((a) => [a.index, a]));
       if (!atoms.length) return;
       // Bütün atomlar tek şekilde: ayrı şekiller binlerce atomda sahneyi yavaşlatır
-      const quality = atoms.length > 600 ? 1 : 2;
+      const qp = this.quality ? this.quality.now() : null;
+      const quality = atoms.length > 600 ? 1 : qp ? Math.min(3, qp.sphere) : 2;
       const all = v.addShape({ color: HIGHLIGHT_COLOR, opacity: 0.5 });
       this.hlShapes.push(all);
       bulk(all, () => {
@@ -806,6 +816,7 @@
     /* ----- Gösterim ----- */
     applyStyle() {
       if (!this.model) return;
+      if (this.quality) this.quality.apply({ quiet: true }); // kıvrım/küre bölüntüsü ve çözünürlük
       if (this.rfx) this.rfx.changed();
       const v = this.v;
       const s = this.state;
@@ -914,7 +925,9 @@
         ? { model: this.model, predicate: (a) => !a.hetflag && !isWater(a) && (s.showH || !isHydrogen(a)) && !this.hiddenAtoms.has(a.index) }
         : { model: this.model, predicate: (a) => (s.showH || !isHydrogen(a)) && !this.hiddenAtoms.has(a.index) };
       this.cb.onBusy && this.cb.onBusy(true, 'Yüzey hesaplanıyor…');
-      const p = v.addSurface($3Dmol.SurfaceType[s.surface], style, sel, sel);
+      // Kalite planı ızgarayı sıklaştırdıysa hesap ana iş parçacığında yapılır (js/render-quality.js)
+      const mk = () => v.addSurface($3Dmol.SurfaceType[s.surface], style, sel, sel);
+      const p = this.quality ? this.quality.withSurface(mk) : mk();
       const sid = p.surfid;
       return Promise.resolve(p)
         .then(() => {
@@ -1343,6 +1356,7 @@
       const white = paper && !!BACKDROPS[bg]; // geçişli zemin kâğıda basılmaz
       try {
         if (k > 1) {
+          if (this.quality) this.quality.exporting = true;
           Object.defineProperty(window, 'devicePixelRatio', { configurable: true, get: () => cur * k });
           v.resize();
         }
@@ -1365,6 +1379,7 @@
         if (k > 1) {
           if (orig) Object.defineProperty(window, 'devicePixelRatio', orig);
           else delete window.devicePixelRatio;
+          if (this.quality) this.quality.exporting = false;
           v.resize();
         }
         v.render();

@@ -3,6 +3,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const R = require('../../js/render-fx.js');
+const Q = require('../../js/render-quality.js');
 const M = require('../../js/move-tool.js')._;
 const St = require('../../js/stage-tools.js');
 const In = require('../../js/inspector.js');
@@ -13,8 +14,10 @@ test('işleme ayarları sınırlanır, bozuk değer varsayılana döner', () => 
   const c = R.clean({ bloom: true, bloomPasses: 999, bloomThreshold: -3, bloomStrength: 'x', dof: 'evet', grid: false, zırva: 1 });
   assert.deepEqual([c.bloom, c.bloomPasses, c.bloomThreshold, c.bloomStrength, c.dof, c.grid, 'zırva' in c], [true, 20, 0, 1, false, false, false]);
   for (const [k, [a, b, s]] of Object.entries(R.RANGE)) assert.ok(a < b && s > 0 && R.DEF[k] >= a && R.DEF[k] <= b, k);
-  const keys = R.PAGES.flatMap((p) => p[3].map((r) => r[0])).filter((k) => k[0] !== '@');
-  for (const k of keys) assert.ok(k in R.DEF, k);
+  const all = R.PAGES.flatMap((p) => p[3].map((r) => r[0]));
+  for (const k of all.filter((k) => k[0] !== '@' && k[0] !== '#')) assert.ok(k in R.DEF, k);
+  // '#' önekli satırlar görüntü kalitesi ayarlarıdır (js/render-quality.js)
+  for (const k of all.filter((k) => k[0] === '#')) assert.ok(k.slice(1) in Q.DEF, k);
 });
 
 test('ızgara adımı ve ölçek çubuğu 1-2-5 dizisindedir', () => {

@@ -82,6 +82,9 @@
   function applyMode(v, fx, rep) {
     const m = { ...(MODES[fx] || { style: '' }) };
     if (m.strength && DENSE.has(rep)) m.strength = 1.35;
+    // Kalite basamağı ortam gölgesinin gücünü ve yarıçapını ölçekler (js/render-quality.js)
+    const q = M3D.Quality && M3D.Quality.live && M3D.Quality.live.ao;
+    if (q && m.strength) { m.strength *= q.strength; m.scale = q.radius; }
     v.setViewStyle(m);
     // Kitaplık yarıçapı ambientOcclusion için aktarmıyor; doğrudan çiziciye verilir
     if (m.scale && v.renderer && v.renderer.enableAmbientOcclusion) v.renderer.enableAmbientOcclusion({ strength: m.strength, scale: m.scale });
@@ -179,6 +182,8 @@
     let run = 0;
     const api = {
       stereo,
+      /** Ortam gölgesi/ana çizgi kipini yeniden uygular (kalite değişince). */
+      mode: () => applyMode(v, viewer.state.fx, viewer.state.rep),
       apply(state, changed) {
         if (changed('fx') || (changed('rep') && state.fx !== 'none')) applyMode(v, state.fx, state.rep);
         if (changed('ortho')) v.setProjection(state.ortho ? 'orthographic' : 'perspective');

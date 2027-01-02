@@ -46,6 +46,10 @@ Uygulama imzasız olduğu için Windows SmartScreen uyarı gösterebilir: "Ek bi
 - **Uygulama:** ayarlar, Türkçe / İngilizce arayüz, hata günlüğü ve "Hata bildir", lisanslar ekranı, otomatik güncelleme, dosya ilişkilendirme (`.molview`, `.pdb`, `.sdf`, `.mol`, `.mol2`, `.xyz`, `.cif`).
 - **Uygulama içi asistan:** bilgisayarda çalışan yapay zekâ; bütün ekranlara erişir ve kullanıcı isterse işlemi kendisi başlatır — molekül açma ve arama, özellik ve güvenlik, ADMET çalışması ve toplu tarama, hesap kurma/başlatma ve sonuç okuma, yerleştirme kurulumu–araması–pozları, açık molekülden serbest enerji örneklemesi ve yüzey okuma, etkileşim diyagramı, rapor ve protokol. Değerler yalnız araç sonuçlarından gelir; hesaplanmayan uç nokta "hesaplanmadı" diye bildirilir, kestirim ile ölçüm ayrılır (`docs/asistan-yetkileri.md`).
 
+- **3B görüntü kalitesi:** üst örnekleme ile keskin çizim, sık ızgaralı moleküler yüzey, yüksek bölüntülü kurdele ve küreler,
+  ortam gölgesi ve netleştirme süzgeci; sahne büyüdükçe kendiliğinden ölçeklenir (**Ayarlar › İşleme › Görüntü kalitesi**;
+  ayrıntı: [docs/goruntu-kalitesi.md](docs/goruntu-kalitesi.md)).
+
 ## Geliştirme
 
 Gereksinim: Node.js 22+.

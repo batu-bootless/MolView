@@ -117,6 +117,15 @@ float coc(float v){ return clamp(abs(v - focus) / span, 0.0, 1.0) * k; }
 void main(){ float zc = z(uv); float c0 = coc(zc); vec4 sum = texture(tex, uv); float w = 1.0;
   for (int i = 1; i < 40; i++) { float f = float(i); float r = sqrt(f / 40.0) * k; vec2 q = uv + vec2(cos(f * 2.399963), sin(f * 2.399963)) * r * px; float zs = z(q); float cs = coc(zs); if (zs > zc) cs = min(cs, c0 * 2.0); float a = smoothstep(r - 1.0, r + 1.0, cs); sum += texture(tex, q) * a; w += a; }
   o = sum / w; }`,
+    // Netleştirme (keskinlik): çevresinin ortalaması çıkarılıp fark geri eklenir (maskeli keskinleştirme).
+    // Zemin (derinlik = 1) dışarıda bırakılır, yoksa sahnenin dış kenarında ince bir hale kalır.
+    sharp: `${HEAD}uniform sampler2D tex, dep; uniform vec2 px; uniform float k;
+void main(){ vec4 c = texture(tex, uv);
+  vec3 s = texture(tex, uv + vec2(px.x, 0.0)).rgb + texture(tex, uv - vec2(px.x, 0.0)).rgb
+         + texture(tex, uv + vec2(0.0, px.y)).rgb + texture(tex, uv - vec2(0.0, px.y)).rgb;
+  vec3 d = c.rgb - s * 0.25;
+  float on = texture(dep, uv).r < 0.99999 ? 1.0 : 0.0;
+  o = vec4(clamp(c.rgb + d * k * on, 0.0, 1.0), c.a); }`,
     copy: `${HEAD}uniform sampler2D tex; void main(){ o = texture(tex, uv); }`,
   };
 
@@ -379,7 +388,8 @@ void main(){ float zc = z(uv); float c0 = coc(zc); vec4 sum = texture(tex, uv); 
       if (inShadow) return;
       const bloom = opts.bloom && opts.bloomStrength > 0;
       const dof = opts.dof && opts.dofStrength > 0;
-      if (!(bloom || dof) || !r._fb || !viewer.model || gl.isContextLost()) { toScreen(); return; }
+      const sharp = viewer.quality ? viewer.quality.sharpen() : 0; // netleştirme gücü (0–1)
+      if (!(bloom || dof || sharp > 0) || !r._fb || !viewer.model || gl.isContextLost()) { toScreen(); return; }
       const scene = r._targetTexture;
       const [W, H] = [r._viewportWidth, r._viewportHeight];
       let last = scene;
@@ -403,6 +413,12 @@ void main(){ float zc = z(uv); float c0 = coc(zc); vec4 sum = texture(tex, uv); 
           draw('add', { tex: last, glow: a.tex, k: opts.bloomStrength * 1.6 });
           last = out.tex;
         }
+        if (sharp > 0) { // en son: parlama ve bulanıklıktan sonra keskinleştirme
+          const out = target('sharp', W, H);
+          into(out);
+          draw('sharp', { tex: last, dep: r._depthTexture, px: [1 / W, 1 / H], k: sharp * 0.9 });
+          last = out.tex;
+        }
       });
       r._targetTexture = last;
       try { toScreen(); } finally { r._targetTexture = scene; }
@@ -418,6 +434,7 @@ void main(){ float zc = z(uv); float c0 = coc(zc); vec4 sum = texture(tex, uv); 
     ['shadow', 'Gölge', 'Yapının zemine düşen yumuşak gölgesi.', [['shadow', 'check', 'Gölgeyi göster'], ['shadowStrength', 'range', 'Koyuluk'], ['shadowBlur', 'range', 'Yumuşaklık']]],
     ['fog', 'Derinlik sisi', 'Uzaktaki atomlar zemine doğru solar.', [['@fog', 'range', 'Sis']]],
     ['mode', 'Ortam gölgesi ve ana çizgi', 'Atomların birbirine düşürdüğü yumuşak gölge ve koyu kenar çizgisi.', [['@fx', 'select', 'Kip', [['none', 'Sade'], ['soft', 'Yumuşak gölge'], ['outline', 'Ana çizgi'], ['both', 'Gölge ve ana çizgi']]]]],
+    ['kalite', 'Görüntü kalitesi', 'Çizim çözünürlüğü, yüzey ızgarası ve kıvrım bölüntüsü; sahnenin büyüklüğüne göre ayarlanır.', [['#level', 'select', 'Kalite', [['standart', 'Standart'], ['yuksek', 'Yüksek'], ['ultra', 'En yüksek']]], ['#sharpen', 'range', 'Netleştirme']]],
     ['scale', 'Ölçek çubuğu', 'Sahnenin sağ altındaki uzunluk ölçeği.', [['scale', 'check', 'Ölçek çubuğunu göster']]],
   ];
   function panel(box, { viewer, update, page = 'bloom' } = {}) {
@@ -426,20 +443,28 @@ void main(){ float zc = z(uv); float c0 = coc(zc); vec4 sum = texture(tex, uv); 
     const list = h('div', { class: 'rfx-list', role: 'listbox', 'aria-label': T('İşleme'), tabindex: '0' });
     const form = h('div', { class: 'rfx-form' });
     let cur = PAGES.some((p) => p[0] === page) ? page : 'bloom';
-    function value(k) { return k[0] === '@' ? viewer.state[k.slice(1)] : typeof DEF[k] === 'number' ? fx.opts[k] : fx.opts[k] == null ? fx.on(k) : fx.opts[k]; }
-    function put(k, v) { if (k[0] === '@') update({ [k.slice(1)]: v }); else fx.set({ [k]: v }); }
+    const q = viewer.quality;
+    function value(k) {
+      if (k[0] === '#') return q ? q.opts[k.slice(1)] : null;
+      return k[0] === '@' ? viewer.state[k.slice(1)] : typeof DEF[k] === 'number' ? fx.opts[k] : fx.opts[k] == null ? fx.on(k) : fx.opts[k];
+    }
+    function put(k, v) {
+      if (k[0] === '#') { if (q) q.set({ [k.slice(1)]: v }); return; }
+      if (k[0] === '@') update({ [k.slice(1)]: v });
+      else fx.set({ [k]: v });
+    }
     function paint() {
       list.replaceChildren(...PAGES.map(([id, name]) => h('button', { type: 'button', role: 'option', class: 'rfx-item', 'data-rfx': id, 'aria-selected': String(id === cur), text: T(name), onclick: () => { cur = id; paint(); } })));
       const [, name, text, rows] = PAGES.find((p) => p[0] === cur);
-      const locked = !fx.available && !rows.some((r) => r[0][0] === '@') && cur !== 'scale';
+      const locked = !fx.available && !rows.some((r) => r[0][0] === '@' || r[0][0] === '#') && cur !== 'scale';
       form.replaceChildren(h('h4', { text: T(name) }), h('p', { class: 'muted', text: T(text) }), locked ? h('p', { class: 'note', text: T(fx.reason) }) : null, ...rows.map(([k, kind, label, items]) => {
         const v = value(k);
-        const id = `rfx-${k.replace('@', '')}`;
+        const id = `rfx-${k.replace(/^[@#]/, '')}`;
         if (kind === 'check') return h('label', { class: 'check' }, h('input', { type: 'checkbox', id, disabled: locked, prop: { checked: !!v }, onchange: (e) => put(k, e.target.checked) }), ` ${T(label)}`);
         if (kind === 'select') return h('label', { class: 'rfx-row' }, h('span', { text: T(label) }), h('select', { id, class: 'dk-in', onchange: (e) => put(k, e.target.value) }, ...items.map(([o, t]) => h('option', { value: o, prop: { selected: o === v }, text: T(t) }))));
-        const [min, max, step] = k === '@fog' ? [0, 100, 5] : RANGE[k];
+        const [min, max, step] = k === '@fog' ? [0, 100, 5] : k[0] === '#' ? (M3D.Quality ? M3D.Quality.RANGE[k.slice(1)] : [0, 100, 5]) : RANGE[k];
         return h('label', { class: 'rfx-row' }, h('span', { text: T(label) }), h('input', { type: kind === 'num' ? 'number' : 'range', id, class: 'dk-in', min, max, step, disabled: locked, prop: { value: String(v) }, oninput: (e) => { if (e.target.value !== '') put(k, Number(e.target.value)); } }));
-      }), h('button', { type: 'button', class: 'btn ghost small', id: 'rfx-reset', text: T('Sıfırla'), onclick: () => { const p = {}; for (const [k] of rows) if (k[0] === '@') update({ [k.slice(1)]: k === '@fx' ? 'none' : 0 }); else p[k] = DEF[k]; fx.set(p); paint(); } }));
+      }), h('button', { type: 'button', class: 'btn ghost small', id: 'rfx-reset', text: T('Sıfırla'), onclick: () => { const p = {}; const qp = {}; for (const [k] of rows) { if (k[0] === '#') qp[k.slice(1)] = M3D.Quality ? M3D.Quality.DEF[k.slice(1)] : null; else if (k[0] === '@') update({ [k.slice(1)]: k === '@fx' ? 'none' : 0 }); else p[k] = DEF[k]; } if (q && Object.keys(qp).length) q.set(qp); fx.set(p); paint(); } }));
       form.replaceChildren(...[...form.childNodes].filter((n) => n.nodeType !== 3 || n.textContent !== 'null'));
     }
     paint();
