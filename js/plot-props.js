@@ -5,6 +5,7 @@
  *   M3D.PlotProps.open(plot)           görünüm özellikleri penceresi
  *   M3D.PlotProps.exportData(plot)     seçilen aralık ve adımla CSV
  *   M3D.PlotProps.exportImage(plot)    seçilen biçim, genişlik ve çözünürlükte görüntü (PNG, TIFF, JPEG, EPS, SVG)
+ *   Menüdeki "Yayın şekli…" js/fig-panel.js'i açar: basılı ölçüye göre biçem, şekil denetimi ve çok panelli kayıt.
  *
  * Öğeler grafiğin o an bulunduğu belgede kurulur: hesap ekranı ayrı pencereye taşınabilir.
  */
@@ -81,6 +82,7 @@
     item('Görüntüyü kaydet (PNG)', () => save(plot, plot.toPNG(3, ...size(plot)), fileName(plot, 'png'), 'dataurl'), { key: 'png' });
     item('Çizimi kaydet (SVG)', () => save(plot, plot.toSVG(...size(plot)), fileName(plot, 'svg'), 'text'), { key: 'svg' });
     if (M3D.ImageIO) item('Başka biçim ya da boyutta kaydet…', () => exportImage(plot), { key: 'image' });
+    if (M3D.FigPanel && M3D.FigStyle && M3D.ImageIO) item('Yayın şekli…', () => M3D.FigPanel.open(plot), { key: 'figure' });
     layer(plot).append(box);
     const win = doc.defaultView || root;
     const r = box.getBoundingClientRect();

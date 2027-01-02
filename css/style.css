@@ -1269,6 +1269,18 @@ div.calc-job.on { background: color-mix(in srgb, var(--accent) 8%, var(--ink-2))
 .plot-prop-serie .plot-num { width: 64px; }
 .plot-prop-serie .calc-check span { overflow-wrap: anywhere; }
 .plot-prop-foot { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 6px; }
+/* Yayın şekli penceresi (js/fig-panel.js) */
+.plot-dlg.fig-dlg { width: min(620px, calc(100vw - 32px)); }
+.fig-check { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; }
+.fig-check li { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 6px; align-items: start; padding: 4px 6px; border-radius: 6px; background: var(--ink-1); }
+.fig-check-dot { display: grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; font-size: 11px; font-weight: 700; color: #fff; }
+.fig-check-iyi .fig-check-dot { background: #0f7a52; }
+.fig-check-uyari .fig-check-dot { background: #a86b00; }
+.fig-check-sorun .fig-check-dot { background: #b42318; }
+.fig-check-sorun { background: #fdf0ef; }
+.fig-panels { display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; }
+.fig-panel-row { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 2px 0; }
+.fig-panel-row b { font-size: 13px; }
 .plot-empty { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); font-size: 12.5px; }
 /* Sahne genişliğine göre (kütüphane ve bilgi panelleri açıkken sahne dardır): calc-ui.js sınıfı koyar */
 .calc-pane.w-md { grid-template-columns: var(--calc-side-col, var(--calc-side, minmax(260px, 290px))) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) var(--calc-res-row, var(--calc-res-h, minmax(0, 1.1fr))) var(--calc-jobs-row, auto); grid-template-areas: 'side center' 'side res' 'jobs jobs'; }

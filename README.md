@@ -50,6 +50,10 @@ Uygulama imzasız olduğu için Windows SmartScreen uyarı gösterebilir: "Ek bi
   ortam gölgesi ve netleştirme süzgeci; sahne büyüdükçe kendiliğinden ölçeklenir (**Ayarlar › İşleme › Görüntü kalitesi**;
   ayrıntı: [docs/goruntu-kalitesi.md](docs/goruntu-kalitesi.md)).
 
+- **Yayın şekli:** her grafikte sütun genişliği (85 / 114 / 174 / 254 / 400 mm), çözünürlük ve punto ölçüsüne göre biçem;
+  renk körlüğünde ölçülmüş altı renklik dizi, şekil denetimi (yazı, çizgi, renk ayrımı, eksen birimi, gösterge, renk skalası)
+  ve a/b/c harfli çok panelli şekil kaydı (ayrıntı: [docs/yayin-sekli.md](docs/yayin-sekli.md)).
+
 ## Geliştirme
 
 Gereksinim: Node.js 22+.
