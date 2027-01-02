@@ -636,16 +636,16 @@ async function installMacUpdate(version, file) {
   const appPath = MacUp.appPathOf(process.execPath);
   const dir = macDir();
   const dest = path.join(dir, `MolView-${version}-${process.arch}.dmg`);
-  const need = MacUp.requiredBytes(file.size);
-  const free = freeBytes(app.getPath('userData'));
-  if (need && free != null && free < need) {
+  const lack = MacUp.spaceCheck({ size: file.size, dlDir: dir, appDir: path.dirname(appPath), free: freeBytes });
+  if (lack) {
+    log.warn(`Güncelleme için yer yetersiz: ${lack.dir} boş ${lack.free}, gerekli ${lack.need}`);
     return dialog.showMessageBox(win, {
       type: 'warning',
       title: isEn ? 'Not enough space' : 'Yeterli alan yok',
       message: isEn ? `Not enough free space for MolView ${version}.` : `MolView ${version} için yeterli boş alan yok.`,
       detail: isEn
-        ? `About ${gb(need)} GB is needed to download and install the update; ${gb(free)} GB is free. Free up some space and check for updates again (Help menu).`
-        : `Güncellemeyi indirip kurmak için yaklaşık ${gb(need)} GB gerekiyor; ${gb(free)} GB boş. Biraz yer açıp Yardım menüsünden güncellemeleri yeniden denetleyin.`,
+        ? `About ${gb(lack.need)} GB is needed in ${lack.dir}; ${gb(lack.free)} GB is free. Free up some space and check for updates again (Help menu).`
+        : `${lack.dir} için yaklaşık ${gb(lack.need)} GB gerekiyor; ${gb(lack.free)} GB boş. Biraz yer açıp Yardım menüsünden güncellemeleri yeniden denetleyin.`,
     });
   }
   notify({ state: 'downloading', version });

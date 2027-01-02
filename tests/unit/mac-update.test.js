@@ -201,3 +201,20 @@ test('latest-mac.yml üretici: derlenen dosyalardan sürüm, boy ve özet yazar'
   assert.equal(M.parseYml(buildYml({ dist: dir, version: '0.58.0' })).files.length, 1);
   assert.throws(() => buildYml({ dist: dir, version: '9.9.9' }), /MolView-9\.9\.9-mac-\*\.dmg yok/);
 });
+
+test('yer denetimi: indirme ve uygulama diski ayrı ayrı bakılır, aynı diskte toplanır', () => {
+  const size = 1_000_000_000;
+  const dev = (n) => ({ statSync: () => ({ dev: n }) });
+  // Aynı disk: indirme + açılan kopya + eski paket birlikte gerekir
+  const bir = { size, dlDir: '/Users/a/Library', appDir: '/Applications', fs: dev(1), free: () => 2_000_000_000 };
+  assert.equal(M.spaceCheck(bir).need, M.requiredBytes(size));
+  assert.equal(M.spaceCheck({ ...bir, free: () => 3_000_000_000 }), null);
+  // Ayrı disk: her biri kendi payı kadar
+  const iki = { size, dlDir: '/Users/a/Library', appDir: '/Volumes/Disk/Uygulamalar', fs: { statSync: (p) => ({ dev: p.startsWith('/Volumes') ? 2 : 1 }) } };
+  assert.equal(M.spaceCheck({ ...iki, free: () => 1_500_000_000 }).dir, '/Volumes/Disk/Uygulamalar');
+  assert.equal(M.spaceCheck({ ...iki, free: (d) => (d.startsWith('/Volumes') ? 9e9 : 1e8) }).dir, '/Users/a/Library');
+  assert.equal(M.spaceCheck({ ...iki, free: () => 9e9 }), null);
+  // Boş alan okunamıyorsa ya da boy bilinmiyorsa engellenmez
+  assert.equal(M.spaceCheck({ ...bir, free: () => null }), null);
+  assert.equal(M.spaceCheck({ ...bir, size: 0 }), null);
+});

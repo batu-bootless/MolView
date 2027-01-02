@@ -92,6 +92,26 @@ function blockReason({ execPath = process.execPath, appPath = appPathOf(execPath
 /** İndirme + açılmış kopya + eski paket için gereken yer (bayt). */
 const requiredBytes = (size) => (Number(size) > 0 ? Math.round(Number(size) * 2.6) : 0);
 
+/**
+ * Yer yetiyor mu? İndirilen disk görüntüsü ile açılan paket ayrı disklerde olabilir; ikisi de
+ * denetlenir, aynı diskteyseler toplamı aranır. Yetiyorsa null, yetmiyorsa { dir, need, free }.
+ */
+function spaceCheck({ size, dlDir, appDir, free, fs = nodeFs }) {
+  const bytes = Number(size) || 0;
+  if (!bytes || typeof free !== 'function') return null;
+  const dev = (d) => { try { return String(fs.statSync(d).dev); } catch { return d; } };
+  const same = dlDir && appDir && dev(dlDir) === dev(appDir);
+  const want = same
+    ? [[dlDir, requiredBytes(bytes)]]
+    : [[dlDir, Math.round(bytes * 1.1)], [appDir, Math.round(bytes * 2.2)]];
+  for (const [dir, need] of want) {
+    if (!dir) continue;
+    const have = free(dir);
+    if (have != null && have < need) return { dir, need, free: have };
+  }
+  return null;
+}
+
 /** Yanıt gövdesi: hem akış (getReader) hem async yinelenebilir biçim okunur. */
 async function* chunks(body) {
   if (!body) return;
@@ -211,4 +231,4 @@ async function cleanupLeftovers({ appPath, downloadDir = '', fs = nodeFs, path =
   return out;
 }
 
-module.exports = { YML_NAME, STAGE_PREFIX, OLD_PREFIX, ymlUrl, assetUrl, parseYml, pickFile, appPathOf, blockReason, requiredBytes, downloadDmg, installApp, cleanupLeftovers };
+module.exports = { YML_NAME, STAGE_PREFIX, OLD_PREFIX, ymlUrl, assetUrl, parseYml, pickFile, appPathOf, blockReason, requiredBytes, spaceCheck, downloadDmg, installApp, cleanupLeftovers };
