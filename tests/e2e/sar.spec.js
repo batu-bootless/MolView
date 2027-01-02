@@ -31,7 +31,7 @@ describe('SAR çözümlemesi', { timeout: 420000 }, () => {
   after(async () => { if (ctx) await ctx.app.close(); fs.rmSync(userData, { recursive: true, force: true }); });
 
   it('eşleşmiş çiftler: tek bağ değişimi ve değer farkı', async () => {
-    await win.click('.view-switch [data-view="table"]');
+    await win.click('.rb-views [data-view="table"]');
     assert.equal(await win.isDisabled('#table-sar'), true, 'boş tabloda düğme kapalı');
     await win.setInputFiles('#table-file', csv);
     await win.waitForFunction(() => !document.querySelector('#table-sar').disabled);

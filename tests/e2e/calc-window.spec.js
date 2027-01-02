@@ -25,7 +25,7 @@ describe('Hesap penceresi', () => {
   });
   after(async () => { if (ctx) await ctx.app.close(); });
 
-  async function openCalc(sel = '.view-switch [data-view="calc"]') {
+  async function openCalc(sel = '.rb-views [data-view="calc"]') {
     const wait = ctx.app.waitForEvent('window', { timeout: 20000 });
     await ctx.win.click(sel);
     const w = await wait;
@@ -115,7 +115,7 @@ describe('Hesap penceresi', () => {
     await jobsDone(win, 2);
     await win.waitForSelector('#sb-jobs', { state: 'hidden', timeout: 5000 });
     await win.waitForFunction(() => /Hesap: Kafein — Bitti/.test(document.querySelector('#toast').textContent), null, { timeout: 10000 });
-    await win.click('.view-switch [data-view="calc"]');
+    await win.click('.rb-views [data-view="calc"]');
     await win.waitForFunction(() => M3D.calcWindow.isShown(), null, { timeout: 5000 });
     assert.equal((await winInfo(app))[0].visible, true);
     assert.equal(await cw.locator('.calc-job').count(), 2);
@@ -129,7 +129,7 @@ describe('Hesap penceresi', () => {
     await search(win, 'Aspirin');
     await waitForTitle(win, 'Aspirin');
     await idle(win);
-    await win.click('.view-switch [data-view="calc"]');
+    await win.click('.rb-views [data-view="calc"]');
     await cw.waitForFunction(() => /Aspirin/.test(document.querySelector('.calc-win-sum').textContent), null, { timeout: 10000 });
   });
 
@@ -184,7 +184,7 @@ describe('Hesap penceresi', () => {
     assert.deepEqual(await winInfo(app), []);
     assert.equal(await win.isVisible('#calc-method'), true, 'ana pencerede bölümler alt alta');
     await win.click('.view-switch [data-view="3d"]');
-    await win.click('.view-switch [data-view="calc"]');
+    await win.click('.rb-views [data-view="calc"]');
     assert.equal(await win.$eval('#stage', (s) => s.dataset.view), 'calc');
     cw = await openCalc('#calc-undock');
     assert.equal(await win.$eval('#stage', (s) => s.dataset.view), '3d', 'ana pencere sahneye döner');

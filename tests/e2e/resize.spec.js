@@ -145,7 +145,7 @@ describe('Kutu kenarları (boyutlandırma)', { timeout: 300000 }, () => {
     await win.focus('.rz-left');
     await win.keyboard.press('Enter');
     assert.equal(await bodyHas(win, 'lib-collapsed'), true, 'Enter kütüphaneyi gizler');
-    await win.click('.view-switch [data-view="calc"]');
+    await win.click('.rb-views [data-view="calc"]');
     await win.waitForTimeout(800);
     assert.equal(await win.evaluate(() => document.querySelector('#calc-pane').classList.contains('w-sm')), false);
     const s0 = (await rect(win, '.calc-side')).w;
@@ -165,7 +165,7 @@ describe('Kutu kenarları (boyutlandırma)', { timeout: 300000 }, () => {
 
   it('kenetlenme ayar sütunu boyutlanır', async () => {
     const { win } = ctx;
-    await win.click('.view-switch [data-view="dock"]');
+    await win.click('.rb-views [data-view="dock"]');
     await win.waitForTimeout(500);
     const d0 = (await rect(win, '.dock-side')).w;
     await dragBy(win, '.rz-dock', 60);
@@ -205,7 +205,7 @@ describe('Kutu kenarları (boyutlandırma)', { timeout: 300000 }, () => {
     assert.ok(Math.abs((await rect(w2, '#library-panel')).w - lib1) <= 3, 'kütüphane genişliği korunur');
     // Açılışta görünmeyen ekranların boyutları da korunur (hesap kurulum sütunu)
     const calcSide = await w2.evaluate(() => JSON.parse(localStorage.getItem('molview.yerlesim'))['calc.side'].size);
-    await w2.click('.view-switch [data-view="calc"]');
+    await w2.click('.rb-views [data-view="calc"]');
     await w2.waitForTimeout(800);
     assert.ok(Math.abs((await rect(w2, '.calc-side')).w - calcSide) <= 3, `hesap kurulum sütunu ${calcSide} px açılır`);
     await w2.click('.view-switch [data-view="3d"]');

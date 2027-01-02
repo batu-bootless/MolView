@@ -95,8 +95,8 @@
       const { label, hint, keys } = split(b.getAttribute('title') || b.getAttribute('aria-label'));
       push(out, seen, b, (g && g.getAttribute('aria-label')) || 'Araçlar', label, hint, keys);
     }
-    for (const b of document.querySelectorAll('.view-switch button')) {
-      push(out, seen, b, 'Görünüm', (b.textContent || '').trim(), split(b.getAttribute('title')).hint, '');
+    for (const [sel, group] of [['.view-switch button', 'Görünüm'], ['.rb-views button', 'Çalışma ekranları']]) {
+      for (const b of document.querySelectorAll(sel)) push(out, seen, b, group, (b.textContent || '').trim(), split(b.getAttribute('title')).hint, '');
     }
     for (const b of document.querySelectorAll('.top-item')) {
       const { label, hint, keys } = split(b.getAttribute('title') || b.textContent);

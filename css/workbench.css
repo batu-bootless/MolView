@@ -395,7 +395,7 @@ details.card > summary:hover { background: var(--ink-3); }
 }
 
 /* Hesap kendi penceresinde açılıyorsa sekme yerine geçiş düğmesi gibi görünür */
-body.calc-own-window .view-switch [data-view='calc']::after { content: ''; display: inline-block; width: 9px; height: 9px; margin-left: 6px; border: 1.5px solid currentColor; border-radius: 2px; box-shadow: 3px -3px 0 -1.5px var(--chrome), 3px -3px 0 0 currentColor; opacity: 0.7; }
+body.calc-own-window .rb-views [data-view='calc']::after { content: ''; display: inline-block; width: 9px; height: 9px; margin-left: 6px; border: 1.5px solid currentColor; border-radius: 2px; box-shadow: 3px -3px 0 -1.5px var(--chrome), 3px -3px 0 0 currentColor; opacity: 0.7; }
 
 /* Çalışma Alanı penceresi kendi 12 px kenar boşluğunu korur */
 #workspace-dialog { --gap: 12px; }
@@ -620,8 +620,23 @@ body.calc-own-window .view-switch [data-view='calc']::after { content: ''; displ
 .rb-qat { display: flex; align-items: center; gap: 1px; flex: none; padding-right: 8px; }
 .rb-qat .ts-btn { min-width: 28px; height: 25px; padding: 0 4px; border-radius: 4px; color: var(--text); }
 .rb-qat .ts-ic svg { width: 18px; height: 18px; }
-.rb-tabs { display: flex; flex: 1 1 auto; min-width: 0; padding-left: 4px; border-left: 1px solid var(--chrome-line); overflow-x: auto; scrollbar-width: none; }
-.rb-tabs::-webkit-scrollbar { display: none; }
+.rb-mid { display: flex; flex: 1 1 auto; min-width: 0; padding-left: 4px; border-left: 1px solid var(--chrome-line); overflow-x: auto; scrollbar-width: none; }
+.rb-mid::-webkit-scrollbar { display: none; }
+.rb-tabs { display: flex; flex: none; }
+/* Çalışma ekranları: sekmelerle aynı satırda, ince çizgiyle ayrılır; açık ekran dolu düğmedir, seçili şerit sekmesiyle karışmaz */
+.rb-views { display: flex; flex: none; align-items: center; gap: 2px; margin-left: 6px; padding-left: 7px; background: linear-gradient(var(--line-strong), var(--line-strong)) left center / 1px 17px no-repeat; }
+.topbar .rb-views { display: none; } /* şerit kurulana dek başlıkta görünmez */
+.rb-views button { flex: none; height: 24px; padding: 0 10px; border: 0; border-radius: 4px; background: none; color: var(--text); font-size: 12.5px; font-weight: 500; white-space: nowrap; }
+.rb-views button:not([aria-pressed='true']):hover { background: var(--hover); }
+.rb-views button[aria-pressed='true'] { background: var(--accent); color: var(--accent-ink); font-weight: 600; }
+.rb-views button:focus-visible { outline-offset: -2px; }
+#rb-over { font-size: 15px; line-height: 1; color: var(--text); }
+#rb-over[hidden] { display: none; }
+/* Yer daraldıkça: arama kutusu simgeye iner, geri bildirim yazısı kalkar, aralar daralır */
+.rb-t1 .rb-find { width: 34px; padding: 0 9px; } .rb-t1 .rb-find .pal-text, .rb-t1 .rb-find kbd { display: none; }
+.rb-t2 .rb-fb span { display: none; }
+.rb-t3 .rb-tab { padding: 0 7px; } .rb-t3 .rb-views { gap: 0; margin-left: 3px; padding-left: 4px; } .rb-t3 .rb-views button { padding: 0 6px; }
+.rb-t4 .rb-tab, .rb-t4 .rb-views button { padding: 0 4px; }
 .rb-tab { position: relative; flex: none; height: 100%; padding: 0 14px; border: 0; background: none; color: var(--text); font-size: 12.5px; font-weight: 500; white-space: nowrap; }
 .rb-tab[hidden] { display: none; }
 .rb-tab:hover { background: var(--hover); }

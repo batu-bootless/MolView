@@ -240,5 +240,25 @@ describe('Pencere düzeni', () => {
     }
   });
 
+  it('çalışma ekranları üst çubukta, Yardım sekmesinin yanında; dar pencerede de hepsine ulaşılır', async () => {
+    const NAMES = ['Tablo', 'Yerleştirme', 'Serbest enerji', 'ADMET', 'Hesap'];
+    const size = (w, h) => ctx.app.evaluate(({ BrowserWindow }, [x, y]) => { BrowserWindow.getAllWindows()[0].setBounds({ x: 0, y: 0, width: x, height: y }); }, [w, h]);
+    assert.deepEqual(await win.$$eval('.view-switch button', (b) => b.map((x) => x.textContent)), ['3B', '2B formül', '3B + 2B', 'Çiz']);
+    const look = () => win.evaluate(() => {
+      const r = (e) => e.getBoundingClientRect(); const mid = r(document.querySelector('.rb-mid')); const help = r(document.querySelector('#rb-tab-help')); const b = [...document.querySelectorAll('.rb-views button')];
+      return { names: b.map((x) => x.textContent), row: b.every((x) => r(x).top >= mid.top && r(x).bottom <= mid.bottom), order: b.every((x, i) => r(x).left >= (i ? r(b[i - 1]).right : help.right)), fit: b.every((x) => r(x).right <= mid.right + 1), more: !!document.querySelector('#rb-over').offsetWidth, tail: r(document.querySelector('.rb-tail')).right <= innerWidth };
+    });
+    try {
+      for (const w of [1440, 1280]) { await size(w, 860); await win.waitForTimeout(300); assert.deepEqual(await look(), { names: NAMES, row: true, order: true, fit: true, more: false, tail: true }, `${w} px`); }
+      const open = () => win.$eval('.rb-tab[aria-selected="true"]', (t) => t.id); const was = await open();
+      await win.click('.rb-views [data-view="table"]'); await win.waitForFunction(() => document.querySelector('#stage').dataset.view === 'table');
+      assert.deepEqual(await win.$$eval('.view-switch [aria-pressed="true"], .rb-views [aria-pressed="true"]', (b) => b.map((x) => x.dataset.view)), ['table']);
+      assert.equal(await open(), was, 'seçili şerit sekmesi değişmez');
+      await win.click('.view-switch [data-view="3d"]'); await win.waitForFunction(() => document.querySelector('#stage').dataset.view === '3d');
+      await size(960, 720); await win.waitForTimeout(300); const g = await look(); assert.equal(g.more, true); assert.equal(g.tail, true);
+      await win.click('#rb-over'); await win.locator('.ctx-menu').getByText('ADMET', { exact: true }).click(); await win.waitForFunction(() => document.querySelector('#stage').dataset.view === 'admet');
+    } finally { await size(1440, 900); await win.click('.view-switch [data-view="3d"]'); }
+  });
+
   it('konsol hatası yok', () => assert.deepEqual(ctx.errors, []));
 });

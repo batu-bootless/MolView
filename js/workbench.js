@@ -618,11 +618,39 @@
     tail.append(h('button', { type: 'button', class: 'rb-fb', id: 'rb-feedback', title: 'Hata bildir ya da öneri gönder (tarayıcıda açılır)', onclick: act('feedback') }, h('i', { html: svg('feedback') }), h('span', { text: 'Geri bildirim' })));
     if (find) tail.append(find);
     tail.append(min);
-    strip.append(h('div', { class: 'rb-head' }, qat, tabbar, tail), body);
+    views = doc.getElementById('rb-views'); // Tablo, Yerleştirme, Serbest enerji, ADMET, Hesap: Yardım sekmesinin yanında
+    mid = h('div', { class: 'rb-mid' }, tabbar);
+    if (views) mid.append(views);
+    mid.addEventListener('wheel', (e) => { if (e.deltaX || mid.scrollWidth <= mid.clientWidth + 1) return; e.preventDefault(); mid.scrollLeft += e.deltaY; }, { passive: false });
+    spill = h('button', { type: 'button', class: 'rb-ico', id: 'rb-over', title: 'Sığmayan sekmeler ve ekranlar', 'aria-label': 'Sığmayan sekmeler ve ekranlar', 'aria-haspopup': 'menu', hidden: true, text: '»', onclick: overMenu });
+    tail.prepend(spill);
+    strip.append(h('div', { class: 'rb-head' }, qat, mid, tail), body);
     panels.home.append(more);
-    if (root.ResizeObserver) new root.ResizeObserver(fold).observe(strip);
+    if (root.ResizeObserver) new root.ResizeObserver(() => { fold(); fitHead(); }).observe(strip);
+    if (doc.fonts && doc.fonts.ready) doc.fonts.ready.then(fitHead);
     showTab('home', { peek: false });
     minimize(!!prefs().min);
+  }
+
+  /* Sekme satırı: sığmadıkça sırayla arama kutusu simgeye iner, geri bildirim yazısı kalkar, aralar daralır; yine sığmazsa satır kayar ve "»" menüsü açılır */
+  let mid = null;
+  let views = null;
+  let spill = null;
+  const clipped = () => {
+    const r = mid.getBoundingClientRect();
+    return [...mid.querySelectorAll('button')].filter((b) => { const q = b.getBoundingClientRect(); return q.width && (q.right > r.right + 1 || q.left < r.left - 1); });
+  };
+  function overMenu() {
+    const r = spill.getBoundingClientRect();
+    M3D.ctxMenu(r.left, r.bottom + 2, clipped().map((b) => ({ label: b.textContent, run: () => { b.scrollIntoView({ block: 'nearest', inline: 'nearest' }); b.click(); } })));
+  }
+  function fitHead() {
+    if (!mid || !strip.clientWidth) return;
+    const wide = () => mid.scrollWidth > mid.clientWidth + 1;
+    spill.hidden = true;
+    strip.classList.remove('rb-t1', 'rb-t2', 'rb-t3', 'rb-t4');
+    for (const k of ['rb-t1', 'rb-t2', 'rb-t3', 'rb-t4']) if (wide()) strip.classList.add(k);
+    spill.hidden = !wide();
   }
 
   /* Dar pencerede sağdan başlayarak önce düğme adları kalkar (yalnız simge), yetmezse düğmeler "»" menüsüne geçer */
@@ -941,7 +969,7 @@
     for (const k of Object.keys(btns)) if (k.startsWith('m-') || k.startsWith('f-')) btns[k].disabled = !macro;
     const show = { crystal: !!(current && cr && !cr.hidden) };
     for (const [k, on] of Object.entries(show)) {
-      tabs[k].hidden = !on;
+      if (tabs[k].hidden === on) { tabs[k].hidden = !on; fitHead(); }
       if (!on && tab === k) showTab('home', { peek: false });
     }
   }

@@ -65,6 +65,14 @@
         </div>
       </div>
       <input type="file" id="file-input" accept=".molview,.pdb,.ent,.sdf,.sd,.mol,.mol2,.xyz,.cif,.mmcif,.pqr,.gro" hidden>
+      <!-- Çalışma ekranları: js/workbench.js üst çubuktaki sekmelerin (Ana sayfa … Yardım) yanına yerleştirir -->
+      <div class="rb-views" id="rb-views" role="group" aria-label="Çalışma ekranları">
+        <button type="button" data-view="table" aria-pressed="false" title="Toplu molekül analizi: CSV/Excel/SDF içe aktar, özellik hesapla, süz">Tablo</button>
+        <button type="button" data-view="dock" aria-pressed="false" title="Yerleştirme: ligandı protein cebine yerleştir, bağlanma skorunu kestir">Yerleştirme</button>
+        <button type="button" data-view="fel" aria-pressed="false" title="Serbest enerji yüzeyi: sahnedeki molekülün havzaları, engelleri ve temsilci yapıları; dosya gerekmez">Serbest enerji</button>
+        <button type="button" data-view="admet" aria-pressed="false" title="ADMET: fizikokimyasal özellikler, ilaç benzerliği süzgeçleri, emilim, dağılım, metabolizma, atılım ve toksisite uç noktaları">ADMET</button>
+        <button type="button" data-view="calc" aria-pressed="false" title="Kuantum kimya hesabı: tek nokta enerji, geometri iyileştirme, sonuçlar ve iş kuyruğu">Hesap</button>
+      </div>
       <button type="button" id="open-palette" class="rb-find" title="Komut ara: bütün araçları adıyla bulun (Ctrl+K)" aria-label="Komut ara">
         <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>
         <span class="pal-text">Komut ara</span><kbd>Ctrl+K</kbd>
@@ -169,11 +177,6 @@
       <button type="button" data-view="2d" aria-pressed="false">2B formül</button>
       <button type="button" data-view="split" aria-pressed="false">3B + 2B</button>
       <button type="button" data-view="draw" aria-pressed="false" title="Molekül çizim tahtası">Çiz</button>
-      <button type="button" data-view="table" aria-pressed="false" title="Toplu molekül analizi: CSV/Excel/SDF içe aktar, özellik hesapla, süz">Tablo</button>
-      <button type="button" data-view="dock" aria-pressed="false" title="Yerleştirme: ligandı protein cebine yerleştir, bağlanma skorunu kestir">Yerleştirme</button>
-      <button type="button" data-view="fel" aria-pressed="false" title="Serbest enerji yüzeyi: sahnedeki molekülün havzaları, engelleri ve temsilci yapıları; dosya gerekmez">Serbest enerji</button>
-      <button type="button" data-view="admet" aria-pressed="false" title="ADMET: fizikokimyasal özellikler, ilaç benzerliği süzgeçleri, emilim, dağılım, metabolizma, atılım ve toksisite uç noktaları">ADMET</button>
-      <button type="button" data-view="calc" aria-pressed="false" title="Kuantum kimya hesabı: tek nokta enerji, geometri iyileştirme, sonuçlar ve iş kuyruğu">Hesap</button>
     </div>
 
     <!-- Laboratuvar protokolleri (içerik js/protocols.js ile çizilir) -->

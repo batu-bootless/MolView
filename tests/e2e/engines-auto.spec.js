@@ -61,7 +61,7 @@ describe('Uygulamayla gelen hesap motoru', { timeout: 300000 }, () => {
 
   it('Hesap ekranı motoru hazır görür (kurulum uyarısı yok)', async () => {
     const { win } = ctx;
-    await win.click('.view-switch [data-view="calc"]');
+    await win.click('.rb-views [data-view="calc"]');
     await win.waitForFunction(() => {
       const n = document.querySelector('.calc-notice');
       return n && !/kurulu değil|hazırlanıyor/.test(n.hidden ? '' : n.textContent);

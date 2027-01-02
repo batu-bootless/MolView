@@ -39,7 +39,7 @@ sekmesi, bütün komutlar adlı, daralınca önce küçülme sonra taşma, sık 
 
 | # | Örnekteki bölüm | MolView'deki karşılığı | Kod |
 |---|---|---|---|
-| 1 | Menü ve araç şeridi, komut arama | Dokuz sekme: Ana sayfa, Düzenle, Görselleştirme, Animasyon, Biyoloji, Hesaplama, Uygulamalar, Arayüz, Yardım (kristalde ayrıca Kristal); Ctrl+K | `js/workbench.js` |
+| 1 | Menü ve araç şeridi, komut arama | Dokuz sekme: Ana sayfa, Düzenle, Görselleştirme, Animasyon, Biyoloji, Hesaplama, Uygulamalar, Arayüz, Yardım (kristalde ayrıca Kristal); sağlarında çalışma ekranları: Tablo, Yerleştirme, Serbest enerji, ADMET, Hesap; Ctrl+K | `js/workbench.js` |
 | 2 | Sahne: seçim süzgeci, yan araç şeritleri, yön küpü, alt çubuk, ölçek, ipucu kartı, işleme efektleri | Hepsi | `js/selection.js`, `js/stage-tools.js`, `js/view-cube.js`, `js/render-fx.js`, `js/move-tool.js`, `js/mini-md.js` |
 | 3 | Belge ağacı | Belge paneli (yanında Kütüphane ve Ara sekmeleri) | `js/scene-tree.js` |
 | 4 | Geçmiş | Geçmiş paneli; Ctrl+Z/Y aynı liste | `js/history.js` |
@@ -69,7 +69,7 @@ Ana sayfa Düzenle Görselleştirme … Yardım | Geri bildirim | Komut ara | ^
 | Konu | Örnek | MolView | Neden |
 |---|---|---|---|
 | Renk | Koyu lacivert | Yalnız açık tema | Kullanıcı kararı |
-| Eski çalışma alanları | Yok | 2B formül, Çiz, Tablo, Kenetlenme, Hesap sahnenin üstünde sekme | Var olan hiçbir araç kaybolmaz |
+| Eski çalışma alanları | Yok | Sahnenin üstünde 3B, 2B formül, 3B + 2B, Çiz; şerit sekmelerinin yanında Tablo, Yerleştirme, Serbest enerji, ADMET, Hesap | Var olan hiçbir araç kaybolmaz; ekran seçimi sahneden ayrı |
 | Bilgi kartları | Yok | Denetçi'nin yanında Bilgi sekmesi | Aynı neden |
 | Panel kısayolları | Ctrl+sayı | Alt+1…8 | Ctrl+sayı burada başka işlere bağlı |
 | Benzetim | Seçilebilir kuvvet alanları | Tek, basit görsel benzetim | Nicel iş hesap motorlarındadır; ekranda da böyle yazar |

@@ -35,7 +35,7 @@ describe('Deney tasarımı', { timeout: 420000 }, () => {
     win.on('pageerror', (e) => errors.push(String(e)));
     await idle(win);
     await waitForTitle(win, 'kafein');
-    await win.click('.view-switch [data-view="table"]');
+    await win.click('.rb-views [data-view="table"]');
   });
   after(async () => { if (ctx) await ctx.app.close(); fs.rmSync(userData, { recursive: true, force: true }); });
 

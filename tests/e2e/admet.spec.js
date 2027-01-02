@@ -33,7 +33,7 @@ async function waitSaved(dir, re, timeout = 30000) {
 }
 
 const ready = (win) => win.waitForFunction(() => !!(window.M3D && M3D.admetCtl && M3D.admetCtl.result()), null, { timeout: 90000 });
-const open = async (win) => { await win.click('.view-switch [data-view="admet"]'); await win.locator('#admet-pane .admet-head').waitFor(); await ready(win); };
+const open = async (win) => { await win.click('.rb-views [data-view="admet"]'); await win.locator('#admet-pane .admet-head').waitFor(); await ready(win); };
 
 describe('ADMET çalışma ekranı', { timeout: 300000 }, () => {
   let ctx; const logs = []; const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'mv-admet-'));
@@ -221,7 +221,7 @@ describe('ADMET çalışma ekranı', { timeout: 300000 }, () => {
     await win.selectOption('[name="language"]', 'en');
     await win.click('#settings-save');
     await win.waitForFunction(() => document.documentElement.lang === 'en', null, { timeout: 20000 });
-    await win.click('.view-switch [data-view="admet"]');
+    await win.click('.rb-views [data-view="admet"]');
     await win.evaluate(() => M3D.admetCtl.run());
     await ready(win);
     const t = await win.locator('#admet-pane').innerText();
@@ -232,7 +232,7 @@ describe('ADMET çalışma ekranı', { timeout: 300000 }, () => {
     await win.selectOption('[name="language"]', 'tr');
     await win.click('#settings-save');
     await win.waitForFunction(() => document.documentElement.lang !== 'en', null, { timeout: 20000 });
-    await win.click('.view-switch [data-view="admet"]');
+    await win.click('.rb-views [data-view="admet"]');
     await win.evaluate(() => M3D.admetCtl.run());
     await ready(win);
   });

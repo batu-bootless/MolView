@@ -135,13 +135,13 @@ describe('Sonuç tablosu, günlükte arama, görüntü biçimleri', { timeout: 3
     const s = (await sheets()).at(-1);
     assert.equal(s[1], 'data');
     assert.ok(s[2] > 3, String(s));
-    await win.click('.view-switch [data-view="table"]');
+    await win.click('.rb-views [data-view="table"]');
     await win.evaluate(() => M3D.table.activate(M3D.table.sheets.find((x) => x.name === 'Kaydedilen veriler').id));
     const heads = await win.$$eval('#table-rows .thead .tcell', (c) => c.map((x) => x.textContent));
     const row = await win.$$eval('#table-rows .trow:not(.thead) .tcell', (c) => c.map((x) => x.textContent));
     assert.equal(row[heads.indexOf('Yöntem')], 'HF/sto-3g');
     assert.match(row[heads.findIndex((h) => /^Toplam enerji|^E \(|Elektronik enerji/.test(h))], /^[-−]\d+,\d{4,}/);
-    await win.click('.view-switch [data-view="calc"]');
+    await win.click('.rb-views [data-view="calc"]');
     await win.click('#calc-table');
     await tableReady(win);
     await win.selectOption(`${DLG} select`, 'kJ/mol');

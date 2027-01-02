@@ -19,7 +19,7 @@ describe('Tablo grafikleri', { timeout: 300000 }, () => {
   const info = () => win.textContent('dialog.table-chart-dlg .tc-info');
 
   it('dağılım: bağıntı, regresyon denklemi ve sütun istatistikleri; boş hücre atlanır', async () => {
-    await win.click('.view-switch [data-view="table"]');
+    await win.click('.rb-views [data-view="table"]');
     assert.equal(await win.isDisabled('#table-charts'), true, 'boş tabloda düğme kapalı');
     await win.setInputFiles('#table-file', mols);
     await win.waitForFunction(() => !document.querySelector('#table-charts').disabled);
@@ -71,7 +71,7 @@ describe('Tablo grafikleri', { timeout: 300000 }, () => {
   });
 
   it('sayısal sütun yoksa açıklama gösterilir', async () => {
-    await win.click('.view-switch [data-view="table"]');
+    await win.click('.rb-views [data-view="table"]');
     await win.setInputFiles('#table-file', metin);
     await win.waitForFunction(() => M3D.table.sheet.name === 'metin');
     await win.click('#table-charts');

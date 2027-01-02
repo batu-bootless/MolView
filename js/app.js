@@ -1755,7 +1755,7 @@
     const was = els.stage.dataset.view;
     F2.view = v;
     els.stage.dataset.view = v;
-    $$('.view-switch [data-view], .top-view[data-view]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.view === v)));
+    $$('.view-switch [data-view], .rb-views [data-view], .top-view[data-view]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.view === v)));
     if (v !== 'report' && v !== 'protocol') lastWorkView = v;
     if (v === '2d' || v === 'split') renderFormula();
     if (v === 'draw') openDraw().catch(() => {}); // hata iletisi tahtanın yerinde gösterilir
@@ -1902,7 +1902,7 @@
     return c.toDataURL('image/png');
   }
 
-  $$('.view-switch [data-view]').forEach((b) => b.addEventListener('click', async () => {
+  $$('.view-switch [data-view], .rb-views [data-view]').forEach((b) => b.addEventListener('click', async () => {
     await setView(b.dataset.view);
     if (b.dataset.view === 'calc' && M3D.calcCtl) M3D.calcCtl.refreshMolecule(false); // sahnedeki molekül değiştiyse alınır
   }));

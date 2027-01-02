@@ -170,7 +170,7 @@ describe('Etkileşim diyagramı', { timeout: 900000 }, () => {
 
   it('başka görünümde paneller geri gelir, 3B’ye dönünce yeniden gizlenir', async () => {
     const { win } = ctx;
-    await win.click('.view-switch [data-view="table"]');
+    await win.click('.rb-views [data-view="table"]');
     await panels(win, ['belge', 'denetci', 'serit'], 'tabloda paneller yerinde');
     await win.click('.view-switch [data-view="3d"]');
     await panels(win, []);

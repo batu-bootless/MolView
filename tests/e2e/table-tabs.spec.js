@@ -24,7 +24,7 @@ describe('Tablo sayfaları', { timeout: 300000 }, () => {
   after(async () => { if (ctx) await ctx.app.close(); fs.rmSync(userData, { recursive: true, force: true }); });
 
   it('molekül listesi ilk sayfaya, sayı tablosu veri sayfasına açılır; sayılar sayı gibi sıralanır', async () => {
-    await win.click('.view-switch [data-view="table"]');
+    await win.click('.rb-views [data-view="table"]');
     assert.deepEqual(await sheets(win), [['Sayfa 1', 'mol', 0]]);
     await win.setInputFiles('#table-file', mols);
     await win.waitForFunction(() => /3 satır içe aktarıldı/.test(document.querySelector('#table-status').textContent));
@@ -108,7 +108,7 @@ describe('Tablo sayfaları', { timeout: 300000 }, () => {
     const was = await sheets(win);
     await ctx.app.close();
     await start();
-    await win.click('.view-switch [data-view="table"]');
+    await win.click('.rb-views [data-view="table"]');
     await win.waitForFunction((n) => M3D.table.sheets.length === n, was.length);
     assert.deepEqual((await sheets(win)).map((s) => s[0]), was.map((s) => s[0]));
     for (let i = 0; i < 50 && !(await heads(win)).includes('QED'); i++) await win.waitForTimeout(200); // yavaş makinede çizim sayfa listesinden sonra gelir

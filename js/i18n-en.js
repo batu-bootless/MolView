@@ -1081,6 +1081,8 @@
     "Yüzey dilimi": "Surface slab",
     "Dilim (yüzey) ve adsorpsiyon kurucu": "Slab (surface) and adsorption builder",
     "Şerit sekmeleri": "Ribbon tabs",
+    "Çalışma ekranları": "Work screens",
+    "Sığmayan sekmeler ve ekranlar": "Tabs and screens that do not fit",
     "Hidrojenleri göster ya da gizle": "Show or hide hydrogens",
     "Atom etiketlerini göster ya da gizle": "Show or hide atom labels",
     "Moleküler yüzeyi göster ya da gizle": "Show or hide the molecular surface",

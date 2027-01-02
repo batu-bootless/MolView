@@ -83,16 +83,18 @@ test('collect: komutlar arayüzden toplanır, yinelenenler bir kez', () => {
       btn({ id: 'b-off', title: 'Kapalı araç', disabled: true }, '', 'Geometri'),
     ],
     '.view-switch button': [btn({ title: 'Üç boyutlu görünüm' }, '3B')],
+    '.rb-views button': [btn({ title: 'Toplu molekül analizi' }, 'Tablo')],
     '.top-item': [btn({ title: 'Çalışma alanı: dosyalar' }, 'Alan')],
     '.toolbar .icon-btn, #open-settings': [btn({ id: 'open-settings', title: 'Ayarlar' }, '')],
   });
   const list = ctx.window.M3D.Palette.collect();
   const by = Object.fromEntries(list.map((x) => [x.label, x]));
-  assert.equal(list.length, 6);
+  assert.equal(list.length, 7);
   assert.equal(by['Geometriyi iyileştir'].group, 'Geometri');
   assert.equal(by['Geometriyi iyileştir'].keys, 'Ctrl+G');
   assert.equal(by['Geometriyi iyileştir'].hint, 'en düşük enerjili yapı');
   assert.equal(by['3B'].group, 'Görünüm');
+  assert.equal(by.Tablo.group, 'Çalışma ekranları');
   assert.equal(by['Ayarlar'].group, 'Pencere');
   assert.equal(by['Kapalı araç'].off, true);
   assert.equal(by.Frekans.off, false);
