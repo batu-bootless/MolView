@@ -6610,6 +6610,7 @@
     [/^Güncelleme denetleniyor…$/, 'Checking for updates…'],
     [/^Güncelleme indiriliyor: %(\d+)$/, 'Downloading update: $1%'],
     [/^MolView (.+) indirildi; yeniden başlatınca kurulacak\.$/, 'MolView $1 has been downloaded; it will be installed when you restart.'],
+    [/^MolView (.+) kuruluyor; birkaç dakika sürebilir\.$/, 'MolView $1 is being installed; this can take a few minutes.'],
     [/^Uygulama bileşenleri \((\d+)\)$/, 'Application components ($1)'],
     [/ · genişletilmiş kütüphane taranıyor \(%(\d+)\)/, ' · scanning the extended library ($1%)'],
     [/^(\d[\d.,]*) sonuç · ilk (\d+) gösteriliyor$/, '$1 results · showing the first $2'],

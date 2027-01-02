@@ -137,11 +137,17 @@ jobs:
             || echo "::warning::Intel paketinde x64 yapay zekâ kitaplığı yok"
           ls -la dist/*.dmg
 
+      # Kurulu Mac uygulaması kendini güncellerken bu listeyi okur (sürüm, dosya adı, boy, sha512).
+      - name: Mac güncelleme listesini yaz
+        run: node tools/mac_update_yml.js --dist dist
+
       - name: Derlenen dosyaları yükle
         uses: actions/upload-artifact@v4
         with:
           name: MolView-Mac
-          path: dist/*.dmg
+          path: |
+            dist/*.dmg
+            dist/latest-mac.yml
           retention-days: 14
 
   # package.json sürümü için tam bir GitHub sürümü yoksa oluşturulur ya da eksik dosyaları tamamlanır.
@@ -175,7 +181,7 @@ jobs:
           if [ ! -s "$BODY" ]; then head -c 120000 build/release-notes.md > "$BODY"; fi
           printf '\n[Bütün sürüm notları](https://github.com/%s/blob/main/build/release-notes.md)\n' "$GITHUB_REPOSITORY" >> "$BODY"
           head -c 120000 "$BODY" > "$BODY.tmp" && mv "$BODY.tmp" "$BODY"
-          for f in "dist/MolView-$V-mac-arm64.dmg" "dist/MolView-$V-mac-x64.dmg"; do
+          for f in "dist/MolView-$V-mac-arm64.dmg" "dist/MolView-$V-mac-x64.dmg" dist/latest-mac.yml; do
             if [ -f "$f" ]; then FILES+=("$f"); else echo "::warning::Mac dosyası yok: $f"; fi
           done
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then

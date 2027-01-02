@@ -600,31 +600,143 @@ async function updateProblem(message, msg) {
   if (r.response === 0) shell.openExternal(pageUrl(updateRepo()));
 }
 
-// macOS: Apple geliştirici imzası olmayan uygulama kendini güncelleyemez. Yeni sürüm varsa
-// kullanıcıya bildirilir ve indirme sayfası tarayıcıda açılır.
+/* ---------- macOS: uygulamanın kendini güncellemesi (bkz. mac-update.js) ---------- */
+// Apple geliştirici sertifikası olmadığı için hazır güncelleyici çalışmaz; güncelleme elle yapılır:
+// sürümdeki latest-mac.yml okunur, .dmg indirilip özeti doğrulanır, paket yerine taşınır.
+// Kurulum yapılamıyorsa (salt okunur yer, geçici kopya, güncelleme dosyası yok) indirme sayfası açılır.
+const MacUp = require('./mac-update');
+let macBusy = false;
+const macDir = () => path.join(app.getPath('userData'), 'guncelleme');
+
+/** Dış komut (hdiutil, ditto, xattr); hata iletisi komutun kendi çıktısından okunur. */
+function runTool(cmd, args) {
+  const { execFile } = require('node:child_process');
+  return new Promise((ok, no) => {
+    execFile(cmd, args, { timeout: 30 * 60 * 1000, maxBuffer: 1 << 20 }, (e, stdout, stderr) => {
+      if (e) no(new Error(`${cmd}: ${shortError(String(stderr || '').trim() || e.message)}`));
+      else ok({ stdout });
+    });
+  });
+}
+
+/** Sürümdeki latest-mac.yml'den bu işlemcinin dosyası: { url, sha512, size }. */
+async function macUpdateFile(tag) {
+  const repo = updateRepo();
+  const res = await net.fetch(MacUp.ymlUrl(repo, tag), { headers: { 'User-Agent': 'MolView' } });
+  if (!res.ok) throw new Error(`HTTP ${res.status} (${MacUp.YML_NAME})`);
+  const file = MacUp.pickFile(MacUp.parseYml(await res.text()), process.arch);
+  if (!file) throw new Error(`${MacUp.YML_NAME}: bu işlemci için dosya yok (${process.arch}).`);
+  return { ...file, url: MacUp.assetUrl(repo, tag, file.url) };
+}
+
+/** İndir, doğrula, kur ve istenirse yeniden başlat. */
+async function installMacUpdate(version, file) {
+  const isEn = settings.language === 'en';
+  const notify = (p) => win && win.webContents.send('updater', p);
+  const appPath = MacUp.appPathOf(process.execPath);
+  const dir = macDir();
+  const dest = path.join(dir, `MolView-${version}-${process.arch}.dmg`);
+  const need = MacUp.requiredBytes(file.size);
+  const free = freeBytes(app.getPath('userData'));
+  if (need && free != null && free < need) {
+    return dialog.showMessageBox(win, {
+      type: 'warning',
+      title: isEn ? 'Not enough space' : 'Yeterli alan yok',
+      message: isEn ? `Not enough free space for MolView ${version}.` : `MolView ${version} için yeterli boş alan yok.`,
+      detail: isEn
+        ? `About ${gb(need)} GB is needed to download and install the update; ${gb(free)} GB is free. Free up some space and check for updates again (Help menu).`
+        : `Güncellemeyi indirip kurmak için yaklaşık ${gb(need)} GB gerekiyor; ${gb(free)} GB boş. Biraz yer açıp Yardım menüsünden güncellemeleri yeniden denetleyin.`,
+    });
+  }
+  notify({ state: 'downloading', version });
+  try {
+    await MacUp.downloadDmg({
+      fetch: (u, o) => net.fetch(u, o),
+      url: file.url,
+      dest,
+      sha512: file.sha512,
+      size: file.size,
+      onProgress: (percent) => notify({ state: 'progress', percent }),
+    });
+    notify({ state: 'installing', version });
+    await MacUp.installApp({ dmg: dest, appPath, run: runTool });
+  } catch (e) {
+    const msg = String((e && e.message) || e);
+    log.warn('Güncelleme kurulamadı (macOS):', msg);
+    notify({ state: 'idle' });
+    await fs.rm(dir, { recursive: true, force: true }).catch(() => {});
+    return updateProblem(isNoSpace(msg)
+      ? (isEn ? 'The update could not be installed: not enough disk space.' : 'Güncelleme kurulamadı: diskte yeterli alan yok.')
+      : (isEn ? 'The update could not be installed.' : 'Güncelleme kurulamadı.'), msg);
+  }
+  await fs.rm(dir, { recursive: true, force: true }).catch(() => {});
+  notify({ state: 'idle' });
+  log.info('Güncelleme kuruldu (macOS):', version);
+  const r = await dialog.showMessageBox(win, {
+    type: 'info',
+    buttons: isEn ? ['Restart now', 'Later'] : ['Şimdi yeniden başlat', 'Sonra'],
+    defaultId: 0,
+    cancelId: 1,
+    title: isEn ? 'Update installed' : 'Güncelleme kuruldu',
+    message: isEn ? `MolView ${version} is installed.` : `MolView ${version} kuruldu.`,
+    detail: isEn
+      ? 'The new version opens when the app restarts. Your projects and settings are kept.'
+      : 'Yeni sürüm uygulama yeniden başlayınca açılır. Projeleriniz ve ayarlarınız korunur.',
+  });
+  if (r.response === 0) {
+    app.relaunch({ execPath: '/usr/bin/open', args: ['-n', appPath] });
+    setImmediate(() => app.quit());
+  }
+}
+
 async function checkForUpdatesMac(manual) {
   const isEn = settings.language === 'en';
   const info = (message, detail = '') => win && dialog.showMessageBox(win, { type: 'info', title: isEn ? 'Updates' : 'Güncellemeler', message, detail });
   const notify = (payload) => win && win.webContents.send('updater', payload);
+  if (macBusy) return manual && info(isEn ? 'An update is already being downloaded.' : 'Güncelleme zaten indiriliyor.');
   if (manual) notify({ state: 'checking' });
   try {
     const rel = await latestRelease({ fetch: (u, o) => net.fetch(u, o), repo: updateRepo() });
     const latest = rel.version;
-    const hasMac = rel.mac;
-    if (latest && hasMac && cmpVersion(latest, app.getVersion()) > 0) {
+    if (latest && rel.mac && cmpVersion(latest, app.getVersion()) > 0) {
+      let file = null;
+      let why = MacUp.blockReason({});
+      if (!why) {
+        try { file = await macUpdateFile(rel.tag); } catch (e) { why = 'nofile'; log.warn('Mac güncelleme dosyası okunamadı:', String((e && e.message) || e)); }
+      }
+      const reason = {
+        translocated: isEn
+          ? 'The app is running from a temporary copy, so it cannot replace itself: move MolView to the Applications folder and open it from there.'
+          : 'Uygulama geçici bir kopyadan çalışıyor, bu yüzden kendini değiştiremiyor: MolView’i Uygulamalar klasörüne taşıyıp oradan açın.',
+        readonly: isEn
+          ? 'The folder the app is in is not writable, so it cannot update itself.'
+          : 'Uygulamanın bulunduğu klasör yazılabilir değil, bu yüzden kendini güncelleyemiyor.',
+        nofile: isEn ? 'This release has no file that can be installed automatically.' : 'Bu sürümde kendiliğinden kurulabilen dosya yok.',
+        unknown: isEn ? 'The application bundle could not be found.' : 'Uygulama paketi bulunamadı.',
+      }[why] || '';
+      const manual2 = isEn
+        ? 'Download the .dmg file for your Mac from the download page, open it and drag MolView into Applications (replace the old one). Your projects and settings are kept.'
+        : 'İndirme sayfasından Mac’inize uygun .dmg dosyasını indirip açın ve MolView’i Uygulamalar klasörüne sürükleyin (eskisinin yerine). Projeleriniz ve ayarlarınız korunur.';
       const r = await dialog.showMessageBox(win, {
         type: 'info',
-        buttons: isEn ? ['Download', 'Later'] : ['İndir', 'Sonra'],
+        buttons: file
+          ? (isEn ? ['Update and restart', 'Download page', 'Later'] : ['Güncelle ve yeniden başlat', 'İndirme sayfası', 'Sonra'])
+          : (isEn ? ['Download', 'Later'] : ['İndir', 'Sonra']),
         defaultId: 0,
-        cancelId: 1,
+        cancelId: file ? 2 : 1,
         title: isEn ? 'Update available' : 'Yeni sürüm var',
         message: isEn ? `MolView ${latest} is available (you have ${app.getVersion()}).` : `MolView ${latest} yayınlandı (sizdeki: ${app.getVersion()}).`,
-        detail: isEn
-          ? 'The download page opens in your browser. Download the .dmg file for your Mac, open it and drag MolView into Applications (replace the old one). Your projects and settings are kept.'
-          : 'İndirme sayfası tarayıcıda açılır. Mac’inize uygun .dmg dosyasını indirip açın ve MolView’i Uygulamalar klasörüne sürükleyin (eskisinin yerine). Projeleriniz ve ayarlarınız korunur.',
+        detail: file
+          ? (isEn
+            ? `The new version (about ${gb(file.size)} GB) is downloaded, checked and installed in place of this one; the app then restarts. Your projects and settings are kept.`
+            : `Yeni sürüm (yaklaşık ${gb(file.size)} GB) indirilir, doğrulanır ve bunun yerine kurulur; sonra uygulama yeniden başlar. Projeleriniz ve ayarlarınız korunur.`)
+          : `${reason}\n\n${manual2}`,
       });
-      if (r.response === 0) shell.openExternal(rel.url);
-    } else if (manual && latest && !hasMac && cmpVersion(latest, app.getVersion()) > 0) {
+      if (file && r.response === 0) {
+        macBusy = true;
+        try { await installMacUpdate(latest, file); } finally { macBusy = false; }
+      } else if (r.response === (file ? 1 : 0)) shell.openExternal(rel.url);
+    } else if (manual && latest && !rel.mac && cmpVersion(latest, app.getVersion()) > 0) {
       info(
         isEn ? 'The update files have not been published yet.' : 'Güncelleme dosyaları henüz yayımlanmamış.',
         isEn
@@ -1342,6 +1454,8 @@ if (process.argv.includes('--mol-denetle')) {
     createWindow();
     // Açılıştan biraz sonra sessizce güncelleme denetimi (yalnızca kurulum sürümü)
     if (settings.checkUpdates) setTimeout(() => checkForUpdates(false), 8000);
+    // Yarıda kalmış bir güncellemeden artan klasörler (GB'larca yer tutabilir)
+    if (process.platform === 'darwin' && app.isPackaged) setTimeout(() => MacUp.cleanupLeftovers({ appPath: MacUp.appPathOf(process.execPath), downloadDir: macDir() }).catch(() => {}), 12000);
     // Kurulumda seçilip inmemiş Mol modelleri arka planda kaldığı yerden sürer
     setTimeout(() => {
       ai.resumePending();

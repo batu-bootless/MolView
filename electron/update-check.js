@@ -26,7 +26,7 @@ async function getJson(fetch, url, headers) {
 }
 
 /**
- * Yayımlanmış son sürüm: { version, url, mac } (mac: bu işlemcinin .dmg dosyası sürümde var mı).
+ * Yayımlanmış son sürüm: { version, tag, url, mac } (mac: bu işlemcinin .dmg dosyası sürümde var mı).
  * Önce GitHub API'si; yanıt vermezse (saatlik istek sınırı, geçici hata) sürümler sayfası sorulur.
  */
 async function latestRelease({ fetch, repo, arch = process.arch, tries = 2, wait = 3000 }) {
@@ -39,7 +39,7 @@ async function latestRelease({ fetch, repo, arch = process.arch, tries = 2, wait
       const version = verOf(rel.tag_name);
       if (!version) throw new Error('Sürüm bilgisi okunamadı.');
       const names = (rel.assets || []).map((a) => String(a.name || ''));
-      return { version, url: `${base}/tag/${rel.tag_name}`, mac: names.some((n) => n.endsWith(`-mac-${arch}.dmg`)) };
+      return { version, tag: rel.tag_name, url: `${base}/tag/${rel.tag_name}`, mac: names.some((n) => n.endsWith(`-mac-${arch}.dmg`)) };
     } catch (e) { err = e; }
     try {
       const rel = await getJson(fetch, `${base}/latest`, { Accept: 'application/json', 'User-Agent': 'MolView' });
@@ -47,7 +47,7 @@ async function latestRelease({ fetch, repo, arch = process.arch, tries = 2, wait
       if (!version) throw new Error('Sürüm bilgisi okunamadı.');
       const probe = await fetch(`${base}/download/${rel.tag_name}/MolView-${version}-mac-${arch}.dmg`, { headers: { Range: 'bytes=0-0', 'User-Agent': 'MolView' } });
       if (probe.body && probe.body.cancel) probe.body.cancel().catch(() => {});
-      return { version, url: `${base}/tag/${rel.tag_name}`, mac: probe.ok };
+      return { version, tag: rel.tag_name, url: `${base}/tag/${rel.tag_name}`, mac: probe.ok };
     } catch (e) { err = err || e; }
   }
   throw err;

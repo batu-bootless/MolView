@@ -35,7 +35,7 @@ test('paketlenmiş uygulamanın package.json dosyasından depo adı okunur (Mac:
   assert.deepEqual(repoOf(packed), { owner: publish.owner, repo: publish.repo });
   const { fetch, asked } = server({ [API]: release('9.9.9', DMG('9.9.9')) });
   const r = await latestRelease({ fetch, repo: repoOf(packed), arch: 'arm64' });
-  assert.deepEqual(r, { version: '9.9.9', url: 'https://github.com/batu-bootless/MolView/releases/tag/v9.9.9', mac: true });
+  assert.deepEqual(r, { version: '9.9.9', tag: 'v9.9.9', url: 'https://github.com/batu-bootless/MolView/releases/tag/v9.9.9', mac: true });
   assert.deepEqual(asked, [API]);
 });
 
@@ -59,7 +59,7 @@ test('depo adı her yazım biçiminden okunur, okunamazsa bilinen depo kullanıl
 test('API yanıt vermezse sürümler sayfası sorulur', async () => {
   const file = 'https://github.com/batu-bootless/MolView/releases/download/v9.9.9/MolView-9.9.9-mac-x64.dmg';
   const a = server({ [API]: 403, [WEB]: { tag_name: 'v9.9.9' }, [file]: 206 });
-  assert.deepEqual(await latestRelease({ fetch: a.fetch, repo: DEFAULT_REPO, arch: 'x64', wait: 0 }), { version: '9.9.9', url: 'https://github.com/batu-bootless/MolView/releases/tag/v9.9.9', mac: true });
+  assert.deepEqual(await latestRelease({ fetch: a.fetch, repo: DEFAULT_REPO, arch: 'x64', wait: 0 }), { version: '9.9.9', tag: 'v9.9.9', url: 'https://github.com/batu-bootless/MolView/releases/tag/v9.9.9', mac: true });
   assert.deepEqual(a.asked, [API, WEB, file]);
   const b = server({ [API]: 403, [WEB]: { tag_name: 'v9.9.9' } });
   assert.equal((await latestRelease({ fetch: b.fetch, repo: DEFAULT_REPO, arch: 'x64', wait: 0 })).mac, false);

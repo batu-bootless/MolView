@@ -7536,6 +7536,7 @@
         if (u.state === 'checking') toast('Güncelleme denetleniyor…');
         else if (u.state === 'downloading') toast(`Yeni sürüm (MolView ${u.version}) arka planda indiriliyor; hazır olunca haber verilecek.`);
         else if (u.state === 'progress') toast(`Güncelleme indiriliyor: %${u.percent}`);
+        else if (u.state === 'installing') toast(`MolView ${u.version} kuruluyor; birkaç dakika sürebilir.`);
         else if (u.state === 'ready') toast(`MolView ${u.version} indirildi; yeniden başlatınca kurulacak.`);
       });
     }

@@ -18,7 +18,7 @@ Uygulama imzasız olduğu için Windows SmartScreen uyarı gösterebilir: "Ek bi
 - **MolView-x.y.z-mac-arm64.dmg** — Apple işlemcili Mac'ler (M1, M2, M3, M4…).
 - **MolView-x.y.z-mac-x64.dmg** — Intel işlemcili Mac'ler.
 
-.dmg dosyasını açıp MolView'i Uygulamalar klasörüne sürükleyin. Uygulama Apple geliştirici imzası taşımadığı için ilk açılışta uyarı çıkar: **Sistem Ayarları › Gizlilik ve Güvenlik › Yine de Aç**. "Hasarlı" uyarısı çıkarsa Terminal'de bir kez `xattr -cr /Applications/MolView.app` çalıştırın. Mac sürümü kendini güncellemez; yeni sürüm çıkınca haber verir ve indirme sayfasını açar. Kuantum hesap (xtb) Mac'te şimdilik yok.
+.dmg dosyasını açıp MolView'i Uygulamalar klasörüne sürükleyin. Uygulama Apple geliştirici imzası taşımadığı için ilk açılışta uyarı çıkar: **Sistem Ayarları › Gizlilik ve Güvenlik › Yine de Aç**. "Hasarlı" uyarısı çıkarsa Terminal'de bir kez `xattr -cr /Applications/MolView.app` çalıştırın. Yeni sürüm çıkınca uygulama haber verir ve **Güncelle ve yeniden başlat** ile kendini günceller: yeni paket indirilir, sha512 özetiyle doğrulanır ve eskisinin yerine kurulur (projeler ve ayarlar korunur). Uygulama Uygulamalar klasöründe değilse ya da oraya yazma izni yoksa bunun yerine indirme sayfası açılır. 0.57.0 ve öncesi kurulu Mac sürümleri kendilerini güncelleyemez; onlarda yeni sürüm bir kez elle kurulmalıdır. Kuantum hesap (xtb) Mac'te şimdilik yok.
 
 ## Özellikler (v0.7)
 
