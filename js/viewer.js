@@ -262,7 +262,7 @@
       this.model = null;
       this.info = null;
       this.fn = {};
-      this.surf = { id: null, key: null, token: 0 };
+      this.surf = { id: null, key: null, token: 0, pending: null };
       this.pocketKeys = null;
       this.measure = { mode: null, picks: [], pickShapes: [], items: [], seq: 0 };
       this.highlight = null;
@@ -292,7 +292,7 @@
       v.removeAllSurfaces();
       v.removeAllShapes();
       v.removeAllLabels();
-      this.surf = { id: null, key: null, token: this.surf.token + 1 };
+      this.resetSurf();
       this.pocketKeys = null;
       this.measure = { mode: this.measure.mode, picks: [], pickShapes: [], items: [], seq: 0 };
       this.highlight = null;
@@ -352,7 +352,7 @@
       v.removeAllSurfaces();
       v.removeAllShapes();
       v.removeAllLabels();
-      this.surf = { id: null, key: null, token: this.surf.token + 1 };
+      this.resetSurf();
       this.pocketKeys = null;
       this.measure = { mode: null, picks: [], pickShapes: [], items: [], seq: 0 };
       this.highlight = null;
@@ -900,6 +900,13 @@
     }
 
     /* ----- Yüzey ----- */
+    /** Yüzey kaydını sıfırlar; hesabı süren yüzeyin bekleme göstergesi de kapanır (yeni yükleme, temizleme). */
+    resetSurf() {
+      const pending = this.surf.pending != null;
+      this.surf = { id: null, key: null, token: this.surf.token + 1, pending: null };
+      if (pending) this.cb.onBusy && this.cb.onBusy(false);
+    }
+
     applySurface() {
       const v = this.v;
       const s = this.state;
@@ -917,6 +924,9 @@
       this.surf.key = key;
       const token = ++this.surf.token;
       if (s.surface === 'none') {
+        // Hesabı süren yüzey vardıysa bekleme göstergesi burada kapanır: eski hesabın sonu artık
+        // geçerli jeton olmadığı için göstergeye dokunmaz
+        if (this.surf.pending != null) { this.surf.pending = null; this.cb.onBusy && this.cb.onBusy(false); }
         v.render();
         return Promise.resolve();
       }
@@ -925,6 +935,7 @@
         ? { model: this.model, predicate: (a) => !a.hetflag && !isWater(a) && (s.showH || !isHydrogen(a)) && !this.hiddenAtoms.has(a.index) }
         : { model: this.model, predicate: (a) => (s.showH || !isHydrogen(a)) && !this.hiddenAtoms.has(a.index) };
       this.cb.onBusy && this.cb.onBusy(true, 'Yüzey hesaplanıyor…');
+      this.surf.pending = token;
       // Kalite planı ızgarayı sıklaştırdıysa hesap ana iş parçacığında yapılır (js/render-quality.js)
       const mk = () => v.addSurface($3Dmol.SurfaceType[s.surface], style, sel, sel);
       const p = this.quality ? this.quality.withSurface(mk) : mk();
@@ -942,6 +953,7 @@
           if (token === this.surf.token) this.cb.onNotice && this.cb.onNotice('Yüzey hesaplanamadı.', 'error');
         })
         .finally(() => {
+          if (this.surf.pending === token) this.surf.pending = null;
           if (token === this.surf.token) this.cb.onBusy && this.cb.onBusy(false);
         });
     }

@@ -6,6 +6,9 @@
  *     kıvrım bölüntüsü ve küre bölüntüsü değişir
  *   - molekül yüzeyi daha sık ızgarada daha çok köşe üretir (gerçek 3B kitaplıkla ölçülür)
  *   - açılışta yumuşak gölge (ortam gölgesi) kipi açıktır
+ *   - malzeme (js/render-material.js): kitaplığın gölgelendiricileri parlamayla derlenir, seçim
+ *     görüntüyü değiştirir, "Mat" kitaplığın kendi programına döner
+ *   - yüzey hesaplanırken kapatılırsa bekleme göstergesi kalkar
  *
  * Sınamada ekran kartı yazılımsaldır (sanal ekran): kalite planı böyle bir çizicide kendini
  * kısar. Çizim yollarını ölçebilmek için testler yazılımsal işareti geçici olarak kapatır;
@@ -13,7 +16,7 @@
  */
 const { describe, it, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { launch, idle, search, settingsTab } = require('./harness');
+const { launch, idle, search, settingsTab, viewerHash } = require('./harness');
 
 describe('Görüntü kalitesi', { timeout: 300000 }, () => {
   let ctx;
@@ -67,7 +70,7 @@ describe('Görüntü kalitesi', { timeout: 300000 }, () => {
     }));
     assert.equal(saved.opts.level, 'ultra');
     assert.equal(saved.opts.sharpen, 60);
-    assert.deepEqual(saved.kept, { level: 'ultra', sharpen: 60 });
+    assert.deepEqual(saved.kept, { level: 'ultra', sharpen: 60, material: 'parlak' });
     // Geri al ve pencereyi kapat
     await win.selectOption('#rfx-level', 'yuksek');
     await win.fill('#rfx-sharpen', '30');
@@ -208,6 +211,86 @@ describe('Görüntü kalitesi', { timeout: 300000 }, () => {
     });
     assert.equal(out.k, 0.8);
     assert.equal(out.canvas, true);
+  });
+
+  // Sahnedeki malzemelerin kullandığı programların metni (kitaplığın program önbelleğinden)
+  const codes = () => ev(() => {
+    const v = M3D.viewer.v;
+    const progs = v.renderer._programs || [];
+    const out = [];
+    (function walk(o) {
+      for (const mt of [].concat((o && o.material) || [])) {
+        const p = mt && mt.program && progs.find((x) => x.program === mt.program);
+        if (p) out.push(p.code.includes('molMat') ? 'malzeme' : 'kitaplik');
+      }
+      for (const c of (o && o.children) || []) walk(c);
+    })(v.scene);
+    return out;
+  });
+
+  it('malzeme: varsayılan parlak, küre ve bağ programları yamalı derlenir', async () => {
+    const out = await ev(() => {
+      const v = M3D.viewer;
+      v.set({ rep: 'ballstick' });
+      v.v.render();
+      return { cur: M3D.Material.current, broken: M3D.Material.broken, q: v.quality.material(), opt: v.quality.opts.material, hooked: !!Object.getPrototypeOf(v.v.renderer).buildProgram.molviewMaterial };
+    });
+    assert.deepEqual(out, { cur: 'parlak', broken: false, q: 'parlak', opt: 'parlak', hooked: true });
+    const c = await codes();
+    assert.ok(c.includes('malzeme'), `sahnede malzemeli program yok: ${c.join(',')}`);
+    assert.deepEqual(ctx.errors, [], 'gölgelendirici derleme hatası yok');
+  });
+
+  it('malzeme seçimi görüntüyü değiştirir, "Mat" kitaplığın programına döner', async () => {
+    const { win } = ctx;
+    await idle(win);
+    const shiny = await viewerHash(win);
+    await ev(() => { M3D.viewer.quality.set({ material: 'mat' }, { keep: false }); M3D.viewer.v.render(); });
+    await idle(win);
+    await win.waitForTimeout(300);
+    const matte = await viewerHash(win);
+    assert.notEqual(matte, shiny, 'malzeme değişimi görüntüyü değiştirmedi');
+    const c = await codes();
+    assert.ok(c.length > 0 && c.every((x) => x === 'kitaplik'), `mat kipte yamalı program kaldı: ${c.join(',')}`);
+    await ev(() => { M3D.viewer.quality.set({ material: 'parlak' }, { keep: false }); M3D.viewer.v.render(); });
+    await idle(win);
+    assert.ok((await codes()).includes('malzeme'), 'parlak geri geldi');
+    assert.deepEqual(ctx.errors, []);
+  });
+
+  it('ayarlarda malzeme seçimi saklanır', async () => {
+    const { win } = ctx;
+    await win.click('#open-settings');
+    await settingsTab(win, 'isleme');
+    await win.click('.rfx-item[data-rfx="kalite"]');
+    await win.waitForSelector('#rfx-material');
+    assert.deepEqual(await win.$$eval('#rfx-material option', (o) => o.map((x) => x.value)), ['mat', 'saten', 'parlak']);
+    assert.equal(await win.locator('#rfx-material').inputValue(), 'parlak');
+    await win.selectOption('#rfx-material', 'saten');
+    const kept = await ev(() => ({ cur: M3D.Material.current, saved: JSON.parse(localStorage.getItem('molview.kalite') || 'null') }));
+    assert.equal(kept.cur, 'saten');
+    assert.equal(kept.saved.material, 'saten');
+    await win.selectOption('#rfx-material', 'parlak');
+    await win.click('#settings-cancel');
+    await win.waitForFunction(() => !document.querySelector('#settings-dialog').open);
+  });
+
+  it('yüzey hesaplanırken kapatılırsa bekleme göstergesi kalkar', async () => {
+    const { win } = ctx;
+    await idle(win); // molekülün kendi yüklenme göstergesi kapanmış olmalı
+    await ev(async () => {
+      const v = M3D.viewer;
+      v.set({ surface: 'MS' });
+      v.set({ surface: 'none' }); // hesap sürerken kapatılır
+      await new Promise((r) => setTimeout(r, 30));
+      v.set({ surface: 'MS' });
+      await new Promise((r) => setTimeout(r, 30)); // hesap başladıktan sonra kapatılır
+      v.set({ surface: 'none' });
+    });
+    await win.waitForFunction(() => document.querySelector('#loading').hidden, null, { timeout: 15000 });
+    await win.waitForTimeout(1500); // eski hesabın sonu göstergeyi yeniden açmaz, yüzey geri gelmez
+    const s = await ev(() => ({ hidden: document.querySelector('#loading').hidden, id: M3D.viewer.surf.id, pending: M3D.viewer.surf.pending }));
+    assert.deepEqual(s, { hidden: true, id: null, pending: null });
   });
 
   it('çok atomlu yapıda kalite kendini kısar', async () => {

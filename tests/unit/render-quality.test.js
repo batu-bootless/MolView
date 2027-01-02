@@ -7,10 +7,12 @@ const path = require('node:path');
 const Q = require(path.join(__dirname, '../../js/render-quality.js'));
 
 test('kalite: ayar doğrulaması varsayılana döner', () => {
-  assert.deepStrictEqual(Q.clean(null), { level: 'yuksek', sharpen: 30 });
-  assert.deepStrictEqual(Q.clean({ level: 'olmayan', sharpen: 999 }), { level: 'yuksek', sharpen: 100 });
-  assert.deepStrictEqual(Q.clean({ level: 'ultra', sharpen: -5 }), { level: 'ultra', sharpen: 0 });
+  assert.deepStrictEqual(Q.clean(null), { level: 'yuksek', sharpen: 30, material: 'parlak' });
+  assert.deepStrictEqual(Q.clean({ level: 'olmayan', sharpen: 999, material: 'cam' }), { level: 'yuksek', sharpen: 100, material: 'parlak' });
+  assert.deepStrictEqual(Q.clean({ level: 'ultra', sharpen: -5, material: 'mat' }), { level: 'ultra', sharpen: 0, material: 'mat' });
   assert.strictEqual(Q.clean({ sharpen: 47 }).sharpen, 45); // 5'in katına yuvarlanır
+  // Eski sürümün kaydı (malzeme alanı yok) varsayılan malzemeyle açılır
+  assert.strictEqual(Q.clean({ level: 'standart', sharpen: 0 }).material, 'parlak');
 });
 
 test('kalite: sahne büyüklüğü sınıfı', () => {

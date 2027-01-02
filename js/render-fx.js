@@ -434,7 +434,7 @@ void main(){ vec4 c = texture(tex, uv);
     ['shadow', 'Gölge', 'Yapının zemine düşen yumuşak gölgesi.', [['shadow', 'check', 'Gölgeyi göster'], ['shadowStrength', 'range', 'Koyuluk'], ['shadowBlur', 'range', 'Yumuşaklık']]],
     ['fog', 'Derinlik sisi', 'Uzaktaki atomlar zemine doğru solar.', [['@fog', 'range', 'Sis']]],
     ['mode', 'Ortam gölgesi ve ana çizgi', 'Atomların birbirine düşürdüğü yumuşak gölge ve koyu kenar çizgisi.', [['@fx', 'select', 'Kip', [['none', 'Sade'], ['soft', 'Yumuşak gölge'], ['outline', 'Ana çizgi'], ['both', 'Gölge ve ana çizgi']]]]],
-    ['kalite', 'Görüntü kalitesi', 'Çizim çözünürlüğü, yüzey ızgarası ve kıvrım bölüntüsü; sahnenin büyüklüğüne göre ayarlanır.', [['#level', 'select', 'Kalite', [['standart', 'Standart'], ['yuksek', 'Yüksek'], ['ultra', 'En yüksek']]], ['#sharpen', 'range', 'Netleştirme']]],
+    ['kalite', 'Görüntü kalitesi', 'Çizim çözünürlüğü, malzeme, yüzey ızgarası ve kıvrım bölüntüsü; sahnenin büyüklüğüne göre ayarlanır.', [['#level', 'select', 'Kalite', [['standart', 'Standart'], ['yuksek', 'Yüksek'], ['ultra', 'En yüksek']]], ['#material', 'select', 'Malzeme', [['mat', 'Mat'], ['saten', 'Saten'], ['parlak', 'Parlak']]], ['#sharpen', 'range', 'Netleştirme']]],
     ['scale', 'Ölçek çubuğu', 'Sahnenin sağ altındaki uzunluk ölçeği.', [['scale', 'check', 'Ölçek çubuğunu göster']]],
   ];
   function panel(box, { viewer, update, page = 'bloom' } = {}) {

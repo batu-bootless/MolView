@@ -17,6 +17,7 @@
  *   - küre bölüntüsü:    kitaplığın küre çizimine varsayılan bölüntü verilir (simgeler, ölçüm)
  *   - kıvrım bölüntüsü:  modelin kıvrım kalitesi; biçem yeniden uygulanınca geçerli olur
  *   - netleştirme:       js/render-fx.js'teki son geçiş (keskinleştirme süzgeci)
+ *   - malzeme:           js/render-material.js (parlama, kenar koyulaşması, ortam payı)
  */
 (function (root) {
   'use strict';
@@ -24,7 +25,8 @@
   const KEY = 'molview.kalite';
   const LEVELS = ['standart', 'yuksek', 'ultra'];
   const NAMES = { standart: 'Standart', yuksek: 'Yüksek', ultra: 'En yüksek' };
-  const DEF = { level: 'yuksek', sharpen: 30 };
+  const MATERIALS = ['mat', 'saten', 'parlak'];
+  const DEF = { level: 'yuksek', sharpen: 30, material: 'parlak' };
   const RANGE = { sharpen: [0, 100, 5] };
 
   /* Sütunlar sahne büyüklüğü: 0 küçük (≤300 atom), 1 orta (≤3000), 2 büyük (≤25000), 3 çok büyük.
@@ -46,7 +48,8 @@
     const level = LEVELS.includes(r.level) ? r.level : DEF.level;
     const s = Number(r.sharpen);
     const sharpen = Number.isFinite(s) ? Math.max(0, Math.min(100, Math.round(s / 5) * 5)) : DEF.sharpen;
-    return { level, sharpen };
+    const material = MATERIALS.includes(r.material) ? r.material : DEF.material;
+    return { level, sharpen, material };
   }
 
   /** Atom sayısından sahne büyüklüğü sınıfı (0–3). */
@@ -153,6 +156,10 @@
     const subs = [];
     const ok = hook(root);
     let last = '';
+    // Malzeme: kitaplığın program kurucusuna bir kez bağlanılır (bütün sahneler aynı çiziciyi paylaşır)
+    const MAT = M3D.Material;
+    const matOn = !!(MAT && viewer.v && MAT.hook(viewer.v.renderer));
+    if (matOn) MAT.use(opts.material);
 
     const software = () => !!(viewer.rfx && viewer.rfx.software);
     let span = 0; // yapının en uzun kenarı (Å); yükleme ve biçem değişiminde ölçülür
@@ -194,6 +201,8 @@
       exporting: false, // yüksek çözünürlüklü görüntü alınırken piksel oranına dokunulmaz
       now,
       label: () => label(opts.level),
+      /** Etkin malzeme adı (kitaplığa bağlanılamadıysa null). */
+      material: () => (matOn ? MAT.current : null),
       /** js/render-fx.js son geçişi: 0 kapalı, 1 en güçlü. */
       sharpen: () => now().sharpen,
       /** js/view-fx.js ortam gölgesi: güç çarpanı ve yarıçap. */
@@ -213,6 +222,7 @@
        * force: değişmemiş olsa da yüzey ve çözünürlük yenilenir.
        */
       apply({ quiet = false, force = false } = {}) {
+        if (matOn && MAT.use(opts.material)) MAT.refresh(viewer); // malzeme değişti: programlar yenilenir
         measure();
         const p = now();
         const sig = `${p.pixel}|${p.sphere}|${p.cartoon}|${p.surf.scale}|${p.surf.smooth}|${p.ao.strength}|${p.ao.radius}`;
@@ -266,6 +276,6 @@
     return api;
   }
 
-  M3D.Quality = { attach, plan, clean, label, sizeClass, withPixelRatio, hook, live, LEVELS, NAMES, DEF, RANGE, PIXEL, SURF, SPHERE, CARTOON };
+  M3D.Quality = { attach, plan, clean, label, sizeClass, withPixelRatio, hook, live, LEVELS, NAMES, DEF, RANGE, MATERIALS, PIXEL, SURF, SPHERE, CARTOON };
   if (typeof module !== 'undefined' && module.exports) module.exports = M3D.Quality;
 })(typeof window !== 'undefined' ? window : globalThis);

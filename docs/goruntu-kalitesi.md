@@ -15,6 +15,38 @@ kalitesi tek bir yerden yönetilir: `js/render-quality.js` (`M3D.Quality`). Ayar
 Ayrıca **Netleştirme** kaydıracı (0–100, varsayılan 30) sahnenin üstüne maskeli keskinleştirme
 süzgeci uygular.
 
+## Malzeme
+
+Görünen en büyük fark buradadır. 3B kitaplığın gölgelendiricileri yalnız yayınık ışık (Lambert)
+hesaplar: parlama yoktur, ışık almayan yüz kararır, kürenin kenarı ortasıyla aynı tonda kalır.
+Görüntü bu yüzden mat ve düz durur; çözünürlüğü artırmak bunu değiştirmez.
+`js/render-material.js` (`M3D.Material`) kitaplığın program kurucusunu sarar ve gölgelendirici
+metnine kendi ışık işlevimizi (`molMat`) ekler:
+
+| Terim | Ne yapar |
+|---|---|
+| Parlama | Blinn–Phong yansıması: ışık ile bakış yönünün yarı vektörü, üs ile keskinlik. |
+| Kenar koyulaşması | Bakış yönüne dik yüzeyler koyulaşır; küre ve kurdele hacimli görünür. |
+| Ortam payı | Işık almayan yüz de kendi renginden bir pay alır, simsiyaha düşmez. |
+
+| Malzeme | Parlama gücü / üssü | Kenar | Ortam payı |
+|---|---|---|---|
+| Mat | 0 | 0 | 0 — kitaplığın kendi gölgelendiricisi, **metin hiç değişmez** (0.56.0 görünümü) |
+| Saten | 0,22 / 22 | 0,22 | 0,10 |
+| **Parlak** (varsayılan) | 0,55 / 60 | 0,32 | 0,14 |
+
+Yama dört gölgelendiriciye girer: küre (ışın–küre kesişimi), bağ (ışın–silindir kesişimi),
+örgü ve çift yüzlü örgü (kurdele, yüzey, şekiller). Örgülerde ışık köşede hesaplandığı için
+normal ve ışık yönü parça gölgelendiricisine taşınır; ince kurdele şeridinde küçük parlama
+seçilmediği için örgülerde parlama daha geniş, kenar koyulaşması daha güçlüdür (`meshOf`).
+Renkler ve ölçek değişmez; yalnız ışık hesabı değişir.
+
+Güvenlik: kalıplar metinde tam bir kez bulunmazsa o gölgelendiriciye dokunulmaz; örgüde köşe ve
+parça yanı birlikte yamanamıyorsa hiçbiri yamanmaz. Program derlenemezse kitaplığın kendi
+gölgelendiricisine dönülür, bozuk program önbellekten çıkar ve yama o oturumda kapanır.
+Birim testleri yamayı kitaplığın gerçek gölgelendirici metni üzerinde sınar: kitaplık güncellenip
+kalıp değişirse test kırılır.
+
 ## Neyi nasıl değiştiriyor
 
 - **Çizim çözünürlüğü (üst örnekleme).** Sahne, ekrandaki boyutunun katı çözünürlükte çizilip
@@ -46,14 +78,17 @@ süzgeci uygular.
   yaması oraya geçmez. Sınırın üstünde kitaplığın kendi işçisi ve varsayılan ızgarası kullanılır.
 - **Yazılımsal çizici:** kalite zorlanmaz (oran 1×, varsayılan ızgara, netleştirme kapalı).
 - **Dışa aktarma:** yüksek çözünürlüklü görüntü alınırken (`capture`) piksel oranına dokunulmaz.
+- **Malzeme** her çizicide açıktır (yazılımsal çizici dahil): piksel başına birkaç işlemdir.
 
 ## Kod
 
 | Dosya | Görev |
 |---|---|
 | `js/render-quality.js` | Plan (saf), kitaplık yamaları, sahneye uygulama, ayarın saklanması (`molview.kalite`). |
+| `js/render-material.js` | Malzeme takımları, gölgelendirici yaması (saf), program kurucusunun sarılması, yenileme. |
 | `js/render-fx.js` | Netleştirme geçişi (`sharp` gölgelendiricisi) ve "Görüntü kalitesi" ayar sayfası. |
 | `js/viewer.js` | Kalitenin bağlanması, yeniden boyutlama, yüzey hesabının sarılması, vurgu kürelerinin bölüntüsü. |
 | `js/view-fx.js` | Ortam gölgesi gücü ve yarıçapı. |
 | `tests/unit/render-quality.test.js` | Plan, sınırlar, yamalar (11 test). |
-| `tests/e2e/render-quality.spec.js` | Uygulamada: ayar sayfası, çözünürlük, yüzey köşe sayısı, netleştirme (8 test). |
+| `tests/unit/render-material.test.js` | Kitaplığın gerçek gölgelendiricileri üzerinde yama, geri dönüş, yenileme (12 test). |
+| `tests/e2e/render-quality.spec.js` | Uygulamada: ayar sayfası, çözünürlük, yüzey köşe sayısı, netleştirme, malzeme, yüzey bekleme göstergesi (12 test). |
