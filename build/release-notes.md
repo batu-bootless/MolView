@@ -1,3 +1,53 @@
+## MolView 0.57.0
+
+**ADMET çalışma ekranı**
+Görünüm sekmelerine **ADMET** eklendi: açık molekülün fizikokimyasal özellikleri, ilaç benzerliği süzgeçleri ve emilim, dağılım, metabolizma, atılım, toksisite uç noktaları tek sayfada toplanıyor. Sayfa açıkken öteki paneller gizleniyor, başlıktaki **Ekran** menüsünden geri geliyor.
+- **Uydurma sonuç yok.** Her satır ya hesaplanıyor ya da "Hesaplanmadı" görünüyor; hesaplanmayan satırın değeri boş kalıyor ve ayrıntısında nedeni yazıyor. Doğrudan hesaplanan tanımlayıcılar (kütle, TPSA, logP…) öğrenmeli model tahmini diye sunulmuyor, yöntem sütununda "Yapıdan doğrudan hesap" yazıyor.
+- **Yöntem kartı.** Satıra tıklayınca nasıl hesaplandığı, kaynağı, birimi, yönü, sınırları, kapsamı ve kapsam dışı durumlar açılıyor. Renkli nokta yalnız eşiği yayımlanmış uç noktalarda çıkıyor.
+- **Grafikler.** İlaç benzerliği radarı, yapı süzgeci radarı, emilim haritası ve toksisite profili; her eksen kendi ölçeğinde, eşikler çizgiyle gösteriliyor.
+- **Toplu tarama.** Tablodaki ya da kütüphaneden seçilen moleküller taranıyor, ısı haritasında karşılaştırılıyor, süzülüyor ve CSV/rapor olarak dışa aktarılıyor.
+- **Uyarı.** Kestirimler deneysel ölçüm, klinik karar ya da ilaç güvenliği sonucu değildir; bu uyarı sayfanın başında ve dışa aktarılan her dosyada yazıyor.
+
+**3B görüntü kalitesi**
+Moleküllerin 3B görünümü değişti. Ayarlar › İşleme › **Görüntü kalitesi**: kalite (Standart, Yüksek, En yüksek), **malzeme** (Mat, Saten, Parlak) ve netleştirme.
+- **Parlak malzeme (varsayılan).** Küreler, bağlar, kurdeleler ve yüzeyler artık parlıyor: her atomda ışık yansıması var, kenarlar koyulaşıyor, ışık almayan yüz simsiyaha düşmüyor. Önceki sürümlerde çizim yalnız yayınık ışıkla yapıldığından görüntü mat ve düzdü. Renkler ve ölçek değişmedi, yalnız ışık hesabı değişti. Eski görünümü isteyen **Mat**'ı seçebilir; Mat, önceki sürümün çizimini birebir verir.
+- Sahne ekrandaki boyutunun 2–4 katı çözünürlükte çizilip küçültülüyor: kenarlar pürüzsüz, ince çubuklar ve yazılar keskin.
+- Moleküler yüzeyin ızgarası sıklaşıyor; kafein için köşe sayısı 683'ten 2.790'a, üçgen sayısı 4.086'dan 16.728'e çıkıyor. Sonda yarıçapı ve yüzey tanımı değişmiyor, yalnız örnekleme sıklaşıyor.
+- Kurdele bölüntüsü ve küre bölüntüsü yükseliyor, ortam gölgesi varsayılan olarak açık geliyor, son geçişte keskinleştirme süzgeci çalışıyor (ekran görüntüsüne ve videoya da giriyor).
+- Sahne büyüdükçe bütün değerler kendiliğinden düşüyor; yazılımsal çizicide (sanal makine, uzak masaüstü) kalite zorlanmıyor.
+
+**Yayın sahnesi**
+Şerit › Görünüm › **Kip** menüsünde **Yayın sahnesi (koyu)**: yayın şekillerindeki koyu sahne görünümü tek tıkla kuruluyor.
+- **Sahne zemini.** Ortası açık, kenarlara doğru koyulaşan yuvarlak geçiş. Zemin seçicisinde ve Ayarlar › Arka plan'da "Sahne" olarak da var.
+- **Ana çizgi artık görünüyor.** Kontur ekran pikseliyle çiziliyor (1,5 px, koyuluk %85; İşleme ayarlarından değişiyor). Önceki çizgi Å cinsindendi, büyük proteinlerde uzaktan bakınca kayboluyordu.
+- **Yayın biçemi.** Kalın, hacimli kurdele ve beyaz karbonlu ince top-çubuk ligand; kip menüsünde ayrıca açılıp kapanıyor.
+- **Zincir renkleri.** Sekiz yeni renk (altın, lavanta, zeytin, kızıl, gök mavisi, bakır, çivit, deniz yeşili); açık ve koyu zeminde renk körlüğü için komşu renk farkı ölçülerek seçildi. Bütün zincir renklendirmelerinde geçerli.
+- **Cam yüzey.** Yüzey türlerine **Cam (zincir başına yumuşak zarf)** eklendi; kip menüsünde **Yayın sahnesi ve cam yüzey** onu da açıyor. Her zincir kendi renginde pürüzsüz, saydam bir zarfla sarılıyor: ortası saydam, kenarı açık tona ve beyaza doğru parlıyor, üstünde parlama noktaları var. İçteki kurdele ve ligand görünüyor, konturu camın ardından da seçiliyor. Öteki saydam yüzeyler de aynı cam malzemeyle çiziliyor (Parlak ve Saten'de; Mat'ta önceki görünüm).
+- Beyaz zeminli **Yayın görünümü** olduğu gibi duruyor.
+
+**Yayın şekli**
+Her grafiğin menüsünde **Yayın şekli…** var: şekli yazıya, sunuma ya da postere hazır duruma getiriyor.
+- **Fiziksel ölçü.** Sütun genişliği (85, 114, 174, 254, 400 mm), çözünürlük (300/600/1200 nokta/inç) ve punto; ekrandaki ile basılan aynı oluyor.
+- **Renk.** Altı renklik dizi, yan yana her çift üç renk körlüğü türünde benzetilip ölçülerek seçildi; yedinci eğriye yeni renk üretilmiyor, aynı renkler çizgi deseniyle ayrılıyor. Gri tonlama seçeneği var, gökkuşağı skalası kullanılmıyor.
+- **Şekil denetimi.** Yazı ve çizgi puntosu, renk sayısı, eğrilerin renk körlüğündeki ayrımı, kırmızı–yeşil çifti, zemin karşıtlığı, eksen adı ve birimi, gösterge, renk skalası ve panel harfi sayıyla denetleniyor.
+- **Çok panelli şekil.** Açık grafikler a/b/c harfleriyle tek şekle diziliyor; SVG (yazılar metin kalıyor), TIFF ya da PNG olarak seçilen genişlikte kaydediliyor.
+
+**Serbest enerjide dosya zorunlu değil**
+Ekran artık açık molekülle de çalışıyor: yörünge dosyası yoksa açık yapıdan kareler örnekleniyor, önerilen değişkenlerle yüzey hesaplanıyor. Dosya yükleme yolu olduğu gibi duruyor.
+
+**Asistan bütün ekranlara erişiyor**
+Uygulama içindeki asistan (Ctrl+J) okuyabildiği her ekranı okuyor ve kullanıcı isterse işlemi kendisi başlatıyor: molekül açma ve arama, özellik ve güvenlik, ADMET çalışması ve toplu tarama, hesap kurma ve sonuç okuma, yerleştirme kurulumu, serbest enerji, etkileşim diyagramı, tablo, rapor ve görünüm. Yanıtlar yalnız araçtan dönen sayılara dayanıyor; araç sonuç vermediyse "bulunamadı" diyor. Ekranı değiştiren, dosya yazan ya da uzun süren işlemler yalnız açıkça istenince yapılıyor. **neler_yapabilirim** aracı yetki listesini olduğu gibi veriyor.
+
+**Düzeltmeler**
+- Yüzey hesaplanırken yüzey kapatılır ya da başka molekül açılırsa "Yüzey hesaplanıyor…" göstergesi ekranda takılı kalıyordu; artık kalkıyor.
+
+**Sınırlar**
+- ADMET uç noktaları kestirimdir; eşiği yayımlanmamış uç noktalar renksiz kalır, kapsam dışı yapılarda satır boş görünür.
+- Şekil denetimi grafiğin verdiği bilgiyle çalışır: eksen biriminin parantez içinde yazılması beklenir.
+- Yüksek görüntü kalitesi ekran kartına yüktür; sahne büyüdükçe kalite kendiliğinden düşer.
+
+Ayrıntılar: `docs/admet.md`, `docs/goruntu-kalitesi.md`, `docs/yayin-sekli.md`, `docs/asistan-yetkileri.md`.
+
 ## MolView 0.56.0
 
 **Serbest enerji yüzeyi**
