@@ -6288,6 +6288,7 @@
     toast, company, saveOutput,
     version: async () => { try { return desktop && desktop.info ? (await desktop.info()).version || '' : ''; } catch { return ''; } },
     getCurrent: () => current,
+    getAtoms: () => viewer.atoms || [],
     close: () => setView('3d'),
     exportPDF: (html, name) => (desktop && desktop.exportPDF ? desktop.exportPDF(html, name) : Promise.resolve(null)),
     log: (e) => { if (M3D.Activity) M3D.Activity.log(e); },

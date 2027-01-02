@@ -112,6 +112,29 @@ describe('Serbest enerji ekranı', { timeout: 300000 }, () => {
     await win.waitForFunction(() => { const q = M3D.felCtl.result(); return q && q.method === 'metad' && q.series && q.series.frames.length === 21 && !M3D.felCtl.busy(); }, null, { timeout: 30000 }); assert.equal(await win.evaluate(() => document.querySelector('.stage').dataset.view), 'fel'); assert.equal(await win.evaluate(() => M3D.felCtl.result().axes[0].label), 'Uzaklık'); await win.waitForFunction(() => document.querySelector('#fel-mol').dataset.shown);
   });
 
+  it('dosya olmadan: açık molekülden örnekleme, değişkenler ve yüzey; kaynağı raporda yazar', async () => {
+    const { win } = ctx; await win.click('#doc-tabs .tb-item:first-child .tb-tab'); await waitForTitle(win, 'Kafein');
+    await win.click('.view-switch [data-view="fel"]'); await win.waitForFunction(() => document.querySelector('.stage').dataset.view === 'fel');
+    await win.evaluate(() => { for (const s of [...M3D.felCtl.state.sets]) M3D.felCtl.state.sets.pop(); M3D.felCtl.state.active = null; });
+    await sec(win, 'data'); await win.click('#fel-sample-open'); await win.locator('#fel-sample-dialog').waitFor();
+    await win.fill('#fel-sample-ps', '4'); await win.fill('#fel-sample-n', '200'); await win.waitForTimeout(50);
+    assert.match(await win.textContent('#fel-sample-dialog .fel-note.warn'), /nicel değildir/, 'sınır metni diyalogda yazar');
+    await win.click('#fel-sample-go');
+    await win.waitForFunction(() => !M3D.felCtl.busy() && M3D.felCtl.state.sets.some((s) => s.sampled) && M3D.felCtl.result(), null, { timeout: 180000 });
+    const q = await win.evaluate(() => { const s = M3D.felCtl.state.sets.find((x) => x.sampled); const r = M3D.felCtl.result(); return { frames: s.info.nFrames, fields: s.info.table.fields, T: s.sampled.T, engine: s.sampled.engine, seed: s.sampled.seed, axes: r.axes.map((a) => a.label), samples: r.samples, basins: r.basins.length, files: (s.info.files || []).map((x) => x.name) }; });
+    assert.ok(q.frames > 150, `kare sayısı: ${q.frames}`);
+    assert.equal(q.fields[0], 'time'); assert.match(q.fields[1], /^(burulma|yaricap|uzaklik)/, JSON.stringify(q.fields));
+    assert.equal(q.T, 400); assert.equal(q.engine, 'Uygulama içi yalın kuvvet alanı'); assert.equal(q.seed, 1);
+    assert.ok(q.axes[0].startsWith('Burulma'), q.axes.join(' / ')); assert.ok(q.samples > 150 && q.basins >= 1, JSON.stringify(q));
+    assert.ok(q.files.every((n) => /\.xyz$|^COLVAR$/.test(n)), `diskten dosya okunmadı; kayıtlar bellekte üretildi: ${q.files.join(', ')}`);
+    assert.match(await win.textContent('#fel-sec-data'), /yalın kuvvet alanı/, 'veri bölümünde örneklemenin sınırı yazar');
+    const md = await win.evaluate(async () => { const rec = await M3D.felCtl.record(); return M3D.FelExport.report(M3D.felCtl.result(), rec, { unit: 'kJ/mol' }).md; });
+    assert.match(md, /uygulamada açık molekülden örneklendi/, 'rapor kareleri nereden aldığını söyler');
+    assert.match(md, /tohum 1/); assert.match(md, /nicel değildir/);
+    const rec = await win.evaluate(() => M3D.felCtl.record().then((r) => r.datasets[0].sampling));
+    assert.equal(rec.frames > 150, true); assert.equal(rec.kind, 'in-app');
+  });
+
   it('sayfa düzeni: çekmeceler, kenar sürükleme, kenara çekme, bütün alan, kapatıp dönme', async () => {
     const { win } = ctx; await win.evaluate(() => M3D.felCtl.example()); await free(win); const w = (q) => win.evaluate((k) => Math.round(document.querySelector(k).getBoundingClientRect().width), q); const st = (k) => win.evaluate((z) => M3D.felCtl.state[z], k);
     for (const q of ['sec', 'res']) if (await st(q)) await win.click(q === 'sec' ? '#fel-sec-close' : '#fel-res-close'); const plot0 = await w('#fel-plot'); await win.click('#fel-go-cond'); assert.ok(await w('#fel-plot') < plot0 - 200, 'çizim çekmeceye yer açar'); await win.click('#fel-sec-next'); assert.equal(await st('sec'), 'frames'); await win.click('#fel-side-trust'); await win.waitForFunction(() => !M3D.felCtl.state.sec && M3D.felCtl.state.res); assert.ok(await w('#fel-plot') > 330, 'ikisi sığmayınca son açılan kalır'); await win.click('#fel-side-trust'); assert.equal(await st('res'), false); assert.ok(Math.abs(await w('#fel-plot') - plot0) <= 2);
@@ -133,7 +156,7 @@ describe('Serbest enerji ekranı', { timeout: 300000 }, () => {
     await win.evaluate(() => M3D.felCtl.example()); const left = new Set();
     const scan = async () => { for (const t of await win.evaluate((re) => { const R = new RegExp(re); const out = []; const walk = (n) => { if (n.nodeType === 3) { if (R.test(n.data)) out.push(n.data.trim()); return; } if (n.nodeType !== 1 || n.hasAttribute('data-noi18n')) return; for (const a of ['title', 'aria-label', 'placeholder']) if (R.test(n.getAttribute(a) || '')) out.push(`${a}: ${n.getAttribute(a)}`); n.childNodes.forEach(walk); }; for (const q of ['#fel-pane', '#fel-matrix-dialog', '#fel-umb-dialog', '#fel-help-dialog', '.ctx-menu', '#calc-bias']) document.querySelectorAll(q).forEach(walk); return out; }, TR.source)) left.add(t); };
     for (const t of ['basins', 'paths', 'trust', 'words', 'prof']) { await res(win, t); await win.waitForTimeout(150); await scan(); } for (const t of ['map', 'surface', 'diff', 'profile', 'map']) { await win.click(`#fel-tab-${t}`); await free(win); await win.waitForTimeout(150); await scan(); } for (const t of ['data', 'cv', 'method', 'cond', 'frames', 'adv']) { await sec(win, t); await win.waitForTimeout(120); await scan(); } for (const q of ['#fel-panels', '#fel-views', '#fel-palette']) { await win.click(q); await win.waitForTimeout(100); await scan(); await win.keyboard.press('Escape'); } await win.click('#fel-help'); await win.waitForTimeout(150); await scan(); await win.keyboard.press('Escape'); for (const m of ['weighted', 'metad', 'metadrw', 'wham', 'mbar', 'abf', 'histogram']) { await win.evaluate((k) => { const s = document.querySelector('#fel-method'); s.value = k; s.dispatchEvent(new Event('change', { bubbles: true })); }, m); await win.waitForTimeout(120); await scan(); }
-    await sec(win, 'method'); await win.click('#fel-methods'); await win.waitForTimeout(150); await scan(); await win.keyboard.press('Escape'); await win.click('#fel-export'); await win.waitForTimeout(150); await scan(); await win.keyboard.press('Escape'); await sec(win, 'data'); await win.click('#fel-umb-open'); await win.waitForTimeout(150); await scan(); await win.keyboard.press('Escape');
+    await sec(win, 'method'); await win.click('#fel-methods'); await win.waitForTimeout(150); await scan(); await win.keyboard.press('Escape'); await win.click('#fel-export'); await win.waitForTimeout(150); await scan(); await win.keyboard.press('Escape'); await sec(win, 'data'); await win.click('#fel-umb-open'); await win.waitForTimeout(150); await scan(); await win.keyboard.press('Escape'); await win.click('#fel-sample-open'); await win.waitForTimeout(150); await scan(); await win.keyboard.press('Escape');
     const svg = await win.evaluate(() => M3D.felCtl.figure().toSVG()); for (const m of svg.matchAll(/>([^<]*[çğıöşüÇĞİÖŞÜ][^<]*)</g)) left.add(`çizim: ${m[1]}`);
     assert.deepEqual([...left], []); assert.deepEqual(logs, []);
   });

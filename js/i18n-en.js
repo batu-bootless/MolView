@@ -5441,6 +5441,28 @@
     'Yayımlanmış olgu bildirimleridir.': 'These are published case reports.',
     'gösteriliyor': 'shown',
 
+    /* Serbest enerji: açık molekülden örnekleme */
+    "Sahnedeki molekül": "Molecule in the scene",
+    "Açık molekülden örnekle…": "Sample from the open molecule…",
+    "Açık molekülden örnekle": "Sample from the open molecule",
+    "Dosya gerekmez: uygulamada açık molekülden kare üretilir": "No file needed: frames are generated from the molecule open in the app",
+    "Sahnede molekül yok: önce bir molekül açın ya da arayın.": "No molecule in the scene: open or search for one first.",
+    "Örneklenecek yapı": "Structure to sample",
+    "Sıcaklık (K)": "Temperature (K)",
+    "Yüksek sıcaklık engelleri daha sık aştırır; yüzey o sıcaklığın yüzeyidir": "A higher temperature crosses barriers more often; the surface belongs to that temperature",
+    "Süre (ps)": "Length (ps)",
+    "Toplam benzetim süresi": "Total simulation length",
+    "Kare sayısı": "Number of frames",
+    "Yüzey bu karelerden hesaplanır": "The surface is computed from these frames",
+    "Aynı tohum aynı yörüngeyi verir": "The same seed gives the same trajectory",
+    "Örneklemeyi başlat": "Start sampling",
+    "Örnekleniyor": "Sampling",
+    "Örnekleme durduruldu": "Sampling stopped",
+    "kare alınmadı": "no frames were taken",
+    "kare alındı": "frames were taken",
+    "Molekülden başlayın ya da yörünge ekleyin": "Start from a molecule or add a trajectory",
+    "Dosya zorunlu değil: uygulamada açık molekülden örnekleme başlatabilirsiniz. Dışarıda hesaplanmış bir koşu için yapı ve yörünge dosyasını birlikte seçin; hazır örnek de açılabilir.": "No file is required: you can start sampling from the molecule open in the app. For a run computed elsewhere, pick the structure and trajectory files together; the bundled example can also be opened.",
+    "Bu yüzey, uygulamanın içindeki yalın kuvvet alanıyla yapılan örneklemeden gelir: bağ, açı, burulma ve itme terimleri başlangıç geometrisinden türetilir, çözücü yoktur, yük ve elektronik etkiler hesaba katılmaz, hidrojen kütlesi ağırlaştırılmıştır. Havzaların yeri ve sayısı niteliksel okunur; engel yüksekliği, nüfus ve ΔG nicel değildir. Nicel yüzey için Hesap ekranındaki dinamiği (iyi ayarlı metadinamik, şemsiye örnekleme, ABF) kullanın.": "This surface comes from sampling with the simple force field inside the app: bond, angle, torsion and repulsion terms are derived from the starting geometry, there is no solvent, charges and electronic effects are not accounted for, and hydrogen masses are increased. The position and number of basins read qualitatively; barrier heights, populations and ΔG are not quantitative. For a quantitative surface use the dynamics on the Calculation screen (well-tempered metadynamics, umbrella sampling, ABF).",
     /* ADMET çalışma ekranı */
     "Üst sınır": "Upper limit",
     "Alt sınır": "Lower limit",
@@ -5929,6 +5951,8 @@
 
   // Kalıplar: sırayla uygulanır (yalnızca birebir eşleşme yoksa)
   const subs = [
+    [/^Serbest enerji: açık molekülden örnekleme \((.+) kare, (.+) K\)$/,
+      (m) => `Free energy: sampled from the open molecule (${m[1]} frames, ${m[2]} K)`],
     [/^Yalnız skor için konumlanmış bir poz gerekir: önce arama yapın, sonra bir pozu seçin\.$/,
       () => 'Score-only needs a placed pose: run a search first, then pick a pose.'],
     [/^Yerel iyileştirme için konumlanmış bir poz gerekir: önce arama yapın, sonra bir pozu seçin\.$/,

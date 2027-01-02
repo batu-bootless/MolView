@@ -167,6 +167,7 @@
       if (S.busy) throw new Error('Önce çalışan işlem bitsin ya da durdurulsun.'); const t0 = Date.now(); S.busy = { text, p: 0 }; status(); const tick = (p, t) => { S.busy = { text: t || text, p }; const b = X.busy && X.busy.querySelector('progress'); if (b) { b.value = p; X.busy.querySelector('.fel-busytext').textContent = S.busy.text; } };
       try { return await fn(tick); } finally { S.busy = null; S.took = (Date.now() - t0) / 1000; status(); }
     }
+    let stopSample = false;
     const nextColor = () => COLORS[S.color++ % COLORS.length];
     function adopt(id, info, extra = {}) {
       let s = S.sets.find((q) => q.id === id); if (!s) { s = { id, color: nextColor() }; S.sets.push(s); } Object.assign(s, { name: info.name, info }, extra); S.active = id; if (S.R) S.dirty = true;
@@ -215,6 +216,67 @@
       if (grid) info = await E.call('attach', { id, kind: 'grid', file: 'abf.grad', grad: grid.grad, count: grid.count, countFile: 'abf.count', energy: 'kJ/mol' }) || await E.call('info', { id });
       S.defs = []; if (T) S.T = T; adopt(id, info, { top: t, trajs: null }); if (axes && colvar) { const cols = info.table ? columns(info.table) : []; if (cols.length) { S.defs = cols.slice(0, 2).map((d, i) => ({ ...d, label: axes[i] ? axes[i].name : d.label, params: { ...d.params, unit: axes[i] ? axes[i].unit : '' } })); S.axes = S.defs.length > 1 ? [0, 1] : [0, null]; } } if (hills) S.method = 'metad'; if (windows) S.method = 'mbar'; if (grid) S.method = 'abf'; paint(); if (hills || windows || grid) await run(); return id;
     }
+    /* ---------- dosyasız yol: uygulamada açık molekülden örnekleme ---------- */
+    /** Sahnedeki atomlardan { atoms, nb, order, name }: komşuluk seçim dizininden gelir. */
+    function sceneMol() {
+      const at = (env.getAtoms && env.getAtoms()) || [];
+      if (!at.length) return null;
+      const I = M3D.Selection.index(at);
+      const atoms = at.map((a) => ({ el: M3D.Selection.elem(a), x: a.x, y: a.y, z: a.z }));
+      const order = (i, j) => { const k = (at[i].bonds || []).indexOf(at[j].index); return (at[i].bondOrder && at[i].bondOrder[k]) || 1; };
+      const c = env.getCurrent && env.getCurrent();
+      const name = (c && c.entry && (c.entry.name || (c.entry.meta && c.entry.meta.title))) || 'Sahnedeki molekül';
+      return { atoms, nb: I.nb, order, name };
+    }
+    /** Açık moleküle örnekleme ayarları: dosya gerekmez. */
+    function sampleDialog() {
+      const m = sceneMol();
+      if (!m) { env.toast('Sahnede molekül yok: önce bir molekül açın ya da arayın.', 'error'); return; }
+      const o = { T: 400, ps: 20, frames: 500, seed: 1 };
+      const info = h('p', { class: 'fel-hint' });
+      const num = (k, min, max, step, id) => number(o[k], (v) => { o[k] = v === '' ? o[k] : v; upd(); }, { min, max, step, id });
+      const go = btn('Örneklemeyi başlat', () => { d.close(); sampleRun(m, o).catch(err); }, { cls: 'btn primary', id: 'fel-sample-go' });
+      function upd() {
+        const p = M3D.FelSample.plan({ T: o.T, steps: Math.round(o.ps * 1000), stride: Math.max(1, Math.round((o.ps * 1000) / Math.max(1, o.frames))), seed: o.seed });
+        info.textContent = `${m.atoms.length} ${tr('atom')} · ${p.frames} ${tr('kare')} · ${f(p.length, 1)} ps · ${p.T} K`;
+        go.disabled = !(p.frames > 20);
+      }
+      const d = dialog('Açık molekülden örnekle', 'fel-sample-dialog', [
+        h('p', { class: 'fel-hint' }, h('span', { text: 'Örneklenecek yapı' }), h('span', { 'data-noi18n': true, text: `: ${m.name}` })),
+        h('div', { class: 'fel-grid' },
+          field('Sıcaklık (K)', num('T', 1, 2000, 10, 'fel-sample-T'), 'Yüksek sıcaklık engelleri daha sık aştırır; yüzey o sıcaklığın yüzeyidir'),
+          field('Süre (ps)', num('ps', 0.1, 2000, 1, 'fel-sample-ps'), 'Toplam benzetim süresi'),
+          field('Kare sayısı', num('frames', 20, 5000, 50, 'fel-sample-n'), 'Yüzey bu karelerden hesaplanır'),
+          field('Tohum', num('seed', 1, 999999, 1, 'fel-sample-seed'), 'Aynı tohum aynı yörüngeyi verir')),
+        info,
+        h('p', { class: 'fel-note warn', text: tr(M3D.FelSample.NOTE) }),
+      ], () => [go]);
+      upd();
+    }
+    /** Örneklemeyi çalıştırır: kareler ve değişken çizelgesi doğrudan belleğe alınır, dosya yazılmaz. */
+    async function sampleRun(m, o) {
+      const p = M3D.FelSample.plan({ T: o.T, steps: Math.round(o.ps * 1000), stride: Math.max(1, Math.round((o.ps * 1000) / Math.max(1, o.frames))), seed: o.seed });
+      stopSample = false;
+      const out = await job('Örnekleniyor', async (tick) => {
+        const frames = []; const times = []; let sT = 0; let e0 = null; let eN = null; let last = Date.now();
+        for (const q of M3D.FelSample.stream(m.atoms, m.nb, m.order, p)) {
+          frames.push(q.frame); times.push(q.time); sT += q.T; if (e0 == null) e0 = q.E; eN = q.E;
+          if (Date.now() - last > 80) { last = Date.now(); tick(q.i / q.n, `${tr('Örnekleniyor')}: ${q.i + 1} / ${q.n} ${tr('kare')}`); await new Promise((r) => setTimeout(r)); if (stopSample) break; }
+        }
+        return { frames, times, meta: M3D.FelSample.meta(p, frames.length ? { meanT: sT / frames.length, drift: eN - e0 } : {}) };
+      });
+      if (!out.frames.length) { env.toast(`${tr('Örnekleme durduruldu')}: ${tr('kare alınmadı')}.`, 'error'); return; }
+      const cv = M3D.FelSample.colvar(out.frames, out.times, m.atoms, m.nb, m.order);
+      const name = `${m.name} · ${p.T} K`;
+      const id = await openFrames({ name, atoms: m.atoms.map((a, i) => [a.el, out.frames[0][3 * i], out.frames[0][3 * i + 1], out.frames[0][3 * i + 2]]), frames: out.frames, times: out.times, T: p.T, colvar: cv ? cv.text : null, axes: cv ? cv.axes : null });
+      const s = S.sets.find((q) => q.id === id);
+      if (s) s.sampled = out.meta;
+      S.bins = [0, 1].map(() => Math.max(12, Math.min(36, Math.round(Math.sqrt(out.frames.length / 3)))));
+      if (stopSample) env.toast(`${tr('Örnekleme durduruldu')}: ${out.frames.length} ${tr('kare alındı')}.`);
+      if (env.log) env.log({ kind: 'fel-sample', text: `Serbest enerji: açık molekülden örnekleme (${out.frames.length} kare, ${p.T} K)` });
+      side(); guide();
+      if (!reasons().length) await run();
+    }
     async function useCurrent() {
       const c = env.getCurrent && env.getCurrent(); if (!c || !c.entry || !c.entry.data) { env.toast('Sahnede yapı yok; önce bir PDB ya da mmCIF açın.', 'error'); return; } const fm = String(c.entry.format || 'pdb').toLowerCase();
       if (!['pdb', 'cif', 'mmcif', 'xyz'].includes(fm)) { env.toast('Sahnedeki yapı yörünge için kullanılamıyor; PDB, mmCIF ya da XYZ olmalı.', 'error'); return; } const t = { name: `sahne.${fm}`, text: c.entry.data };
@@ -253,8 +315,11 @@
       X.side.scrollTop = keep; if (fid) { const e = document.getElementById(fid); if (e) e.focus({ preventScroll: true }); } status(); if (!S.R) start0();
     }
     function dataBody(s) {
-      const B = [h('div', { class: 'fel-row' }, btn('Dosya ekle…', () => env.els.file.click(), { id: 'fel-add', cls: 'btn ghost sm', title: 'Yapı: PDB, mmCIF, GRO, PSF, PRMTOP · Yörünge: XTC, TRR, DCD, NetCDF, çok modelli PDB/GRO/XYZ · Değişkenler: COLVAR, xvg, CSV · HILLS · ızgara' }), btn('Şemsiye pencereleri…', () => umbrella({}).catch(err), { id: 'fel-umb-open' }), btn('Sahnedeki yapı', () => useCurrent().catch(err), { title: 'Sahnede açık yapıyı topoloji olarak kullanır' }))];
+      const B = [h('div', { class: 'fel-row' }, btn('Dosya ekle…', () => env.els.file.click(), { id: 'fel-add', cls: 'btn ghost sm', title: 'Yapı: PDB, mmCIF, GRO, PSF, PRMTOP · Yörünge: XTC, TRR, DCD, NetCDF, çok modelli PDB/GRO/XYZ · Değişkenler: COLVAR, xvg, CSV · HILLS · ızgara' }), btn('Şemsiye pencereleri…', () => umbrella({}).catch(err), { id: 'fel-umb-open' }), btn('Sahnedeki yapı', () => useCurrent().catch(err), { title: 'Sahnede açık yapıyı topoloji olarak kullanır' })),
+        h('div', { class: 'fel-row' }, btn('Açık molekülden örnekle…', () => sampleDialog(), { cls: 'btn primary sm', id: 'fel-sample-open', title: 'Dosya gerekmez: uygulamada açık molekülden kare üretilir' }))];
       const old = env.saved ? env.saved() : []; if (old.length) B.push(field('Projedeki kayıt', select('', [['', 'Ayarlarını yükle…'], ...old.map((q, i) => [String(i), `${q.name} · ${String(q.at).slice(0, 10)}`])], (v) => { if (v === '') return; restore(old[Number(v)]); env.toast('Kayıttaki ayarlar yüklendi; aynı dosyaları seçip hesaplayın.'); }, { raw: true, id: 'fel-saved' }), null, 'wide'));
+      const sm = S.sets.find((q) => q.sampled);
+      if (sm) B.push(note('warn', `${sm.name}: ${tr(sm.sampled.note)}`));
       if (S.pending) B.push(note('info', `Yapı hazır: ${S.pending.name}. Yörüngeyi ekleyin.`)); if (S.waiting) B.push(note('warn', `Yapı dosyası bekleniyor: ${S.waiting.map((x) => x.name).join(', ')}`)); if (!S.sets.length) B.push(h('p', { class: 'fel-empty', text: 'Dosyaları buraya bırakabilirsiniz. Her koşul ya da molekül ayrı bir satır olur; aynı koşulun yinelemeleri birlikte seçilir.' }));
       for (const q of S.sets) {
         const I = q.info; const m = []; if (I.top) m.push(`${big(I.top.atoms)} atom`); if (I.nFrames) m.push(`${big(I.nFrames)} ${I.top ? 'kare' : 'satır'}`); if (I.nFrames && I.dt && I.parts.length) m.push(ps(I.dt * I.nFrames)); if (I.parts.length > 1) m.push(`${I.parts.length} yineleme`); if (I.hills) m.push(`${big(I.hills.n)} tepe${I.hills.biasf > 1 ? `, γ = ${f(I.hills.biasf, 0)}` : ''}`); if (I.windows) m.push(`${I.windows.n} pencere`); if (I.grid) m.push(`${I.grid.axes.map((a) => a.n).join(' × ')} ızgara`);
@@ -313,7 +378,7 @@
     }
     function status() {
       if (!built) return; const L = reasons(); const r = R(); X.runbox.replaceChildren(...(L.length ? [h('ul', { class: 'fel-why' }, ...L.slice(0, 3).map((t) => h('li', { text: t })))] : S.dirty ? [note('warn', 'Ayarlar değişti; yüzey eski ayarlarla.')] : []), btn(S.R ? 'Yeniden hesapla' : 'Yüzeyi hesapla', () => run().catch(err), { id: 'fel-run', cls: 'btn primary', disabled: L.length > 0 || !!S.busy }));
-      X.busy.hidden = !S.busy && !(S.R && S.dirty && !S.sec && !L.length); if (S.busy) X.busy.replaceChildren(h('p', { class: 'fel-busytext', text: S.busy.text }), h('progress', { max: 1, prop: { value: S.busy.p || 0 } }), btn('Durdur', () => E.cancel(), { id: 'fel-cancel' })); else X.busy.replaceChildren(h('p', { class: 'fel-busytext', text: 'Ayarlar değişti; yüzey eski ayarlarla.' }), btn('Yeniden hesapla', () => run().catch(err)));
+      X.busy.hidden = !S.busy && !(S.R && S.dirty && !S.sec && !L.length); if (S.busy) X.busy.replaceChildren(h('p', { class: 'fel-busytext', text: S.busy.text }), h('progress', { max: 1, prop: { value: S.busy.p || 0 } }), btn('Durdur', () => { stopSample = true; E.cancel(); }, { id: 'fel-cancel' })); else X.busy.replaceChildren(h('p', { class: 'fel-busytext', text: 'Ayarlar değişti; yüzey eski ayarlarla.' }), btn('Yeniden hesapla', () => run().catch(err)));
       const c = (v, title, cls) => h('span', { class: `fel-chip${cls ? ` ${cls}` : ''}`, title, text: v }); const n = r ? r.axes.length : frameMethod() ? S.defs.length : 0; X.chips.replaceChildren(c(S.busy ? 'Çalışıyor' : S.R ? (S.dirty ? 'Ayarlar değişti' : 'Hazır') : L.length ? 'Ayar bekliyor' : 'Hesaplanabilir', 'Durum', S.busy ? 'run' : S.R && !S.dirty ? 'ok' : ''), c(`${f(Number((r && r.T) || S.T) || NaN, 0)} K`, 'Sıcaklık'), ...(n ? [c(`${n} değişken`, 'Değişken')] : []), c(r ? C.byId(r.method).short : C.byId(S.method).short, 'Yöntem'), ...(r ? [c(`${big(r.samples)} örnek`, 'Örnek')] : []), c('minimum = 0', 'Enerji başvurusu')); rails();
     }
 
@@ -373,7 +438,7 @@
     function blank(...kids) { if (fig) { fig.destroy(); fig = null; } X.plot.textContent = ''; X.plot.dataset.kind = ''; X.plot.append(h('div', { class: 'fel-blank' }, ...kids)); }
     function base() { const L = S.look; return { unit: { name: S.unit, k: k() }, palette: L.palette, isolines: L.isolines, isolabels: L.isolabels, names: L.names, outlines: L.outlines, points: L.points, max: Number(L.max) || null, mesh: L.mesh, light: L.light, cap: L.cap, caption: caption(R()) }; }
     /** Hesaptan önceki kâğıt: veri yoksa dosya ekleme, varsa sıradaki adım. */
-    function start0() { molbar(); blank(h('h3', { text: S.sets.length ? 'Yüzey henüz hesaplanmadı' : 'Yörünge ekleyin' }), h('p', { text: S.sets.length ? 'Değişkenleri ve yöntemi sol çubuktan denetleyin, sonra üçgene basın.' : 'Yapı ve yörünge dosyasını birlikte seçin; değişkenler yapıya göre önerilir. Denemek için hazır örneği açabilirsiniz.' }), S.sets.length ? h('div', { class: 'fel-row' }, btn('Değişkenler', () => openSec('cv')), btn('Yüzeyi hesapla', () => (reasons().length ? openSec(missing(), true) : run().catch(err)), { cls: 'btn primary sm' })) : h('div', { class: 'fel-row' }, btn('Dosya ekle…', () => env.els.file.click(), { cls: 'btn primary sm' }), btn('Örnek aç', () => example().catch(err), { id: 'fel-example', title: 'Uygulamayla gelen küçük peptit yörüngesi: vakum ve su, iki koşul' }))); }
+    function start0() { molbar(); blank(h('h3', { text: S.sets.length ? 'Yüzey henüz hesaplanmadı' : 'Molekülden başlayın ya da yörünge ekleyin' }), h('p', { text: S.sets.length ? 'Değişkenleri ve yöntemi sol çubuktan denetleyin, sonra üçgene basın.' : 'Dosya zorunlu değil: uygulamada açık molekülden örnekleme başlatabilirsiniz. Dışarıda hesaplanmış bir koşu için yapı ve yörünge dosyasını birlikte seçin; hazır örnek de açılabilir.' }), S.sets.length ? h('div', { class: 'fel-row' }, btn('Değişkenler', () => openSec('cv')), btn('Yüzeyi hesapla', () => (reasons().length ? openSec(missing(), true) : run().catch(err)), { cls: 'btn primary sm' })) : h('div', { class: 'fel-row' }, btn('Açık molekülden örnekle…', () => sampleDialog(), { cls: 'btn primary sm', id: 'fel-sample-start' }), btn('Dosya ekle…', () => env.els.file.click()), btn('Örnek aç', () => example().catch(err), { id: 'fel-example', title: 'Uygulamayla gelen küçük peptit yörüngesi: vakum ve su, iki koşul' }))); }
     /** Yan yana koşullar okunur boyda sığıyor mu? Sığmazsa yalnız seçili koşul çizilir; sayfa genişleyince geri gelir. */
     function tight() {
       const n = S.R ? Math.min(6, S.R.length) : 0; const need = { surface: 210, map: 120, density: 120 }[S.tab]; if (n < 2 || !need || !S.look.all || R().axes.length < 2) return false; const w = X.plot.clientWidth - 70; const H = X.plot.clientHeight - 40; if (w <= 0 || H <= 0) return false; let best = 0; for (let c = 1; c <= n; c++) best = Math.max(best, Math.min(w / c, H / Math.ceil(n / c)));

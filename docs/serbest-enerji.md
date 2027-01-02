@@ -15,8 +15,10 @@ anlatır.
 2. **Örnek aç**'a basın: uygulamayla gelen küçük peptit, boşlukta ve örtük suda, hesaplanmış olarak gelir.
 3. Haritada bir noktaya tıklayın. O noktanın değeri sayfanın altına yazılır, en yakın karelerin yapısı
    soldaki 3B sahnede açılır. **Sahneye al** yapıyı uygulamanın ana 3B görünümüne taşır.
-4. Kendi verinizle: **Dosya ekle…** ile yapıyı ve yörüngeyi birlikte seçin. Değişkenler bölümü
-   kendiliğinden açılır; **Yüzeyi hesapla**'ya basınca kapanır ve yüzey öne çıkar.
+4. Kendi molekülünüzle, dosyasız: **Açık molekülden örnekle…**'ye basın. Uygulamada açık olan yapı
+   örneklenir, değişkenler yapıdan çıkarılır ve yüzey kendiliğinden hesaplanır (bkz. bölüm 2).
+5. Dışarıda hesaplanmış koşuyla: **Dosya ekle…** ile yapıyı ve yörüngeyi birlikte seçin. Değişkenler
+   bölümü kendiliğinden açılır; **Yüzeyi hesapla**'ya basınca kapanır ve yüzey öne çıkar.
 
 Ekran, etkileşim diyagramı sayfasıyla aynı düzendedir. Ayarlar ve sonuçlar istenince açılır.
 
@@ -34,7 +36,26 @@ Ekran, etkileşim diyagramı sayfasıyla aynı düzendedir. Ayarlar ve sonuçlar
 sürüklenir; sonuna kadar sürüklenen bölme gizlenir, çift tık ilk boyutuna döndürür. İki çekmece birden
 sığmıyorsa son açılan kalır. **Sabitle** kapalıyken 3B sahneye tıklamak sayfayı kenara çeker.
 
-## 2 · Dosya biçimleri
+## 2 · Dosyasız yol: açık molekülden örnekleme
+
+Dosya zorunlu değildir. Uygulamada açık olan molekül seçilip doğrudan çözümlemeye alınabilir:
+**Veri** bölümündeki (ya da boş ekrandaki) **Açık molekülden örnekle…** düğmesi sıcaklık, süre,
+kare sayısı ve tohum sorar, ardından kareleri uygulamanın içinde üretir. Dosya okunmaz, yazılmaz.
+
+- Örnekleme, uygulamanın kendi yalın kuvvet alanıyla (Langevin sıcaklık denetimi) yapılır.
+- Kolektif değişkenler yapının kendisinden çıkarılır: dönebilen bağların burulmaları (halka içi
+  bağlar ve çift bağlar sayılmaz) gözlenen değişime göre sıralanır, ilk ikisi yüzeyin eksenleri olur.
+  Dönebilen bağ yoksa dönme yarıçapı ve en uzak atom çiftinin uzaklığı kullanılır.
+- Aynı tohum aynı yörüngeyi verir; örnekleme sırasında **Durdur** ile kesilebilir, o ana kadarki
+  kareler kullanılır.
+- **Sınır, ekranda ve raporda aynen yazar:** bu yüzey niteliksel bir taramadır. Terimler başlangıç
+  geometrisinden türetilir, çözücü yoktur, yük ve elektronik etkiler hesaba katılmaz, hidrojen
+  kütlesi ağırlaştırılmıştır. Havzaların yeri ve sayısı okunur; engel yüksekliği, nüfus ve ΔG
+  nicel değildir. Nicel yüzey için Hesap ekranındaki dinamik (iyi ayarlı metadinamik, şemsiye
+  örnekleme, ABF) kullanılır; sonucu tek düğmeyle bu ekrana gelir.
+- Köken kaydına ve rapora sıcaklık, adım, süre, kayıt aralığı, denge adımı ve tohum yazılır.
+
+## 3 · Dosya biçimleri
 
 | Tür | Okunan |
 |---|---|
@@ -60,7 +81,7 @@ pencere-001.dat   0.50     1000
 pencere-002.dat   0.60     1000
 ```
 
-## 3 · Kolektif değişkenler
+## 4 · Kolektif değişkenler
 
 Bir ya da iki değişken yüzeyin ekseni olur; daha fazlası tanımlanıp **Çiftler** sekmesinde bütün
 ikilileriyle karşılaştırılabilir.
@@ -89,7 +110,7 @@ Alanın altında kaç atom seçildiği yazar.
 **Birden çok koşul.** PCA ve TICA yönleri bütün koşulların birleşik verisinden bulunur; ızgara ve renk
 ölçeği de ortaktır. Ayrı ayrı hesaplanmış yönlerle çizilen haritalar karşılaştırılamaz.
 
-## 4 · Yöntemler
+## 5 · Yöntemler
 
 Bütün yüzeyler `F(s) = −k_BT ln p(s) + C` bağıntısından gelir; `C`, en düşük değer sıfır olacak
 biçimde seçilir. `R = 8,31446261815324 J mol⁻¹ K⁻¹`; 1 kcal = 4,184 kJ.
@@ -138,7 +159,7 @@ pencereleri ve uyarlanır sapma kuvvetini uygulamanın kendi motorunda çalışt
 enerji ekranında aç** düğmesi dosyaları ve kareleri doğrudan buraya getirir. Küçük ve orta boy
 moleküller içindir; büyük proteinler için dışarıda üretilmiş yörüngeyi yükleyin.
 
-## 5 · Minimum, havza ve engel
+## 6 · Minimum, havza ve engel
 
 - **Havza:** yüzey düşükten yükseğe doldurulur; iki çukur en alçak geçitte birleşir. Derinliği `kT`'den (değiştirilebilir)
   ya da sayım gürültüsünden (2σ) az olan çukur komşusuna katılır. Birkaç karelik adalar havza sayılmaz
@@ -151,7 +172,7 @@ moleküller içindir; büyük proteinler için dışarıda üretilmiş yörünge
 - **Geçişler:** yalnız yansız ve zamanı bilinen yörüngede, gözlenen geçişlerden ortalama bekleme süresi
   ve %95 aralık. Sapmalı koşuda süre ve hız yazılmaz.
 
-## 6 · Yakınsama ve belirsizlik
+## 7 · Yakınsama ve belirsizlik
 
 Denetimler yakınsamayı kanıtlamaz; bilinen bozulma işaretlerini arar.
 
@@ -171,7 +192,7 @@ Denetimler yakınsamayı kanıtlamaz; bilinen bozulma işaretlerini arar.
 rapora yazılır. Aynı ayarlarla sonuç aynı çıkar. Örneklenmemiş bir havzanın belirsizliğini bu yöntem
 göremez; en iyi sınama bağımsız yinelemelerdir.
 
-## 7 · Görseller
+## 8 · Görseller
 
 - Düzleştirme **kapalı** gelir. Açılırsa şeklin altında ve raporda σ değeriyle yazar. Havza ve engeller
   ekranda görünen (düzleştirilmiş) yüzeyden bulunur; ham değerler CSV'de ayrı sütundadır.
@@ -182,7 +203,7 @@ göremez; en iyi sınama bağımsız yinelemelerdir.
 - **Yapılar** sekmesi havzaları temsilci yapılarına çizgiyle bağlar; **Durumlar** sekmesi yüzeyi eğik
   düzlemde, geçiş süreleriyle gösterir; **Karşılaştırma** koşulların yoğunluk eğrilerini üst üste çizer.
 
-## 8 · Yorum
+## 9 · Yorum
 
 Cümleler yalnız hesaplanmış sayılardan kurulur ve üç türe ayrılır: **gözlem**, **sınır**, **olasılık**.
 Her cümlenin altındaki "Kanıtı göster", dayandığı değeri, yöntemi, değişkeni ve sıcaklığı açar.
@@ -191,7 +212,7 @@ Mekanizma, bağlanma gücü, geçiş durumu ya da yakınsama iddiası üretilmez
 "Asistana yorumlat…" aynı kanıt listesini uygulamanın asistanına verir. Yapı, yörünge ve dosya adı
 gönderilmez. Asistanın yanıtı hesap sonucu değildir, denetlenmelidir.
 
-## 9 · Dışa aktarma ve yineleme
+## 10 · Dışa aktarma ve yineleme
 
 | Çıktı | İçerik |
 |---|---|
@@ -208,7 +229,7 @@ sıcaklık, birim, ızgara, kare aralığı ve adımı, atılan kareler, tohum, 
 sürümü vardır. **Projeye kaydet** ayarları ve özeti projeye yazar (yörünge dosyası projeye girmez);
 aynı dosyalar yeniden seçilince aynı ayarlarla hesaplanır.
 
-## 10 · Sorun giderme
+## 11 · Sorun giderme
 
 | İleti ya da durum | Yapılacak |
 |---|---|
@@ -220,7 +241,7 @@ aynı dosyalar yeniden seçilince aynı ayarlarla hesaplanır.
 | Satır sayısı ile kare sayısı uyuşmuyor | Sütunlu dosya ve yörünge aynı aralıkla yazılmış olmalı; zaman sütunu varsa eşleme zamana göre yapılır |
 | İki koşulun haritası farklı eksende | İki koşulu aynı hesapta seçin; eksenler ortak kurulur |
 
-## 11 · Sınırlar
+## 12 · Sınırlar
 
 - En çok iki değişkenli yüzey; üç ve daha çok değişken ikililer olarak karşılaştırılır.
 - Ağır atom ve hidrojen sayıları verilen dosyadan gelir; eksik atom tamamlanmaz.
@@ -228,7 +249,7 @@ aynı dosyalar yeniden seçilince aynı ayarlarla hesaplanır.
 - Engel ve yol, seçilen değişkenlere bağlıdır; yanlış değişken iki ayrı durumu tek havza gösterebilir.
 - Çizim, bir eksende en çok yüz dolayında aralık için uygundur; daha ince ızgara CSV ya da HDF5'ten alınabilir.
 
-## 12 · Yeni değişken ya da yöntem eklemek
+## 13 · Yeni değişken ya da yöntem eklemek
 
 Değişkenler `js/fel-cv.js`, kestiriciler `js/fel-core.js` içindeki kayıt defterlerindedir. Arayüz
 listeyi bu defterlerden çizer; ayrı ekran kodu gerekmez.
@@ -250,7 +271,7 @@ değişken `periodic: [alt, üst]` bildirir. Hesap iş parçacığında çalış
 `index.html`'e hem `js/fel-worker.js` listesine eklenir. Kestirici aynı düzende `check` (eksik veri
 açık hata verir), `run` ve isteğe bağlı `diagnostics` taşır. Kullanıcının yüklediği dosyadan tür eklenmez.
 
-## 13 · Doğrulama
+## 14 · Doğrulama
 
 `tests/unit/fel-*.test.js`, `tests/unit/calc-bias.test.js`, `engines/tests/test_bias.py` ve
 `tests/e2e/fel.spec.js` içindedir; rastgele sayılar sabit tohumludur.
