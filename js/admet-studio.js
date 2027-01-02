@@ -384,10 +384,11 @@
         h('div', { class: 'admet-card-h' },
           h('span', { text: tr(R.name) }),
           h('span', { class: 'admet-src muted', text: R.src, 'data-noi18n': '' })),
-        h('div', { class: 'admet-rule-svg', html: ruleSVG(R) }),
-        h('div', { class: 'admet-legend' },
-          h('span', { class: 'lg band' }, h('i', {}), h('span', { text: tr('Ölçüt aralığı') })),
+        h('div', { class: 'admet-legend top' },
+          h('span', { class: 'lg band' }, h('i', {}), h('span', { text: tr('Üst sınır') })),
+          R.axes.some((a) => a.lo != null) ? h('span', { class: 'lg low' }, h('i', {}), h('span', { text: tr('Alt sınır') })) : null,
           h('span', { class: 'lg mol' }, h('i', {}), h('span', { text: tr('Bu molekül') }))),
+        h('div', { class: 'admet-rule-svg', html: ruleSVG(R) }),
         h('div', { class: 'admet-axrows' }, ...R.axes.map(axRow)),
         h('p', {
           class: 'note',
@@ -397,54 +398,68 @@
       return box;
     }
 
+    /** Yayımlanmış sınırın okunur yazımı: "200 ≤ ölçüt ≤ 600", "ölçüt ≤ 140", "ölçüt ≥ 5". */
+    const num1 = (x) => fmt(x, Number.isInteger(x) ? 0 : 1);
+    function limText(a, what) {
+      if (a.lo != null && a.hi != null) return `${num1(a.lo)} ≤ ${what} ≤ ${num1(a.hi)}`;
+      if (a.hi != null) return `${what} ≤ ${num1(a.hi)}`;
+      if (a.lo != null) return `${what} ≥ ${num1(a.lo)}`;
+      return '';
+    }
+
     const axRow = (a) => h('div', { class: `admet-ax${a.ok === false ? ' no' : a.ok ? ' ok' : ''}` },
       h('span', { class: 'n', text: tr(a.k) }),
       h('span', { class: 'v', text: a.value == null ? '—' : `${fmt(a.value, Number.isInteger(a.value) ? 0 : 2)}${a.unit ? ` ${a.unit}` : ''}` }),
-      h('span', { class: 'r muted', text: `${a.lo == null ? '' : `${fmt(a.lo, Number.isInteger(a.lo) ? 0 : 1)} ≤ `}${tr('ölçüt')}${a.hi == null ? '' : ` ≤ ${fmt(a.hi, Number.isInteger(a.hi) ? 0 : 1)}`}` }),
+      h('span', { class: 'r muted', text: limText(a, tr('ölçüt')) }),
       h('span', { class: 'ok', text: a.ok == null ? '—' : a.ok ? '✓' : '✗' }));
 
-    /** Radar çizimi: ızgara, ölçüt bandı (evenodd), molekül çokgeni ve eksen etiketleri. */
+    /** Radar çizimi: dairesel ızgara, üst/alt sınır alanları, molekül çokgeni ve eksen etiketleri. */
     function ruleSVG(R) {
-      const W = 470;
-      const H = 380;
-      const cx = W / 2;
-      const cy = H / 2 + 4;
-      const R0 = 124;
       const n = R.axes.length;
+      const W = 620;
+      const H = n > 6 ? 520 : 460;
+      const cx = W / 2;
+      const cy = H / 2 + 6;
+      const R0 = n > 6 ? 168 : 150;
       const ang = (i) => (-90 + (i * 360) / n) * (Math.PI / 180);
-      const pt = (i, t) => [cx + Math.cos(ang(i)) * R0 * Math.max(0, Math.min(1, t)), cy + Math.sin(ang(i)) * R0 * Math.max(0, Math.min(1, t))];
+      const cl = (t) => Math.max(0, Math.min(1, t));
+      const pt = (i, t) => [cx + Math.cos(ang(i)) * R0 * cl(t), cy + Math.sin(ang(i)) * R0 * cl(t)];
       const poly = (ts) => ts.map((t, i) => { const [x, y] = pt(i, t); return `${i ? 'L' : 'M'}${x.toFixed(1)} ${y.toFixed(1)}`; }).join('') + 'Z';
       const p = [`<svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}" role="img" aria-label="${esc(tr(R.name))}" font-family="'IBM Plex Sans', 'Segoe UI', sans-serif">`];
-      for (const g of [0.25, 0.5, 0.75, 1]) {
-        p.push(`<path d="${poly(R.axes.map(() => g))}" fill="none" stroke="#dbe2ec" stroke-width="${g === 1 ? 1.2 : 1}"/>`);
+      // Dairesel ızgara ve eksen çubukları
+      for (const g of [0.2, 0.4, 0.6, 0.8, 1]) {
+        p.push(`<circle cx="${cx}" cy="${cy}" r="${(R0 * g).toFixed(1)}" fill="none" stroke="${g === 1 ? '#c8d2de' : '#e6ebf2'}"/>`);
       }
-      for (let i = 0; i < n; i++) { const [x, y] = pt(i, 1); p.push(`<path d="M${cx} ${cy}L${x.toFixed(1)} ${y.toFixed(1)}" stroke="#e4e9f1"/>`); }
-      // Ölçüt bandı: dış sınır tHi, iç sınır tLo (iç çokgen ters yönde, evenodd ile boşluk bırakır)
-      const outer = poly(R.axes.map((a) => a.tHi));
-      const inner = R.axes.some((a) => a.tLo > 0.001) ? poly(R.axes.map((a) => a.tLo).slice().reverse()) : '';
-      p.push(`<path d="${outer}${inner}" fill="#15803d" fill-opacity="0.14" fill-rule="evenodd" stroke="#15803d" stroke-opacity="0.45" stroke-width="1.2"/>`);
-      // Molekül çokgeni: eksik eksen varsa yalnız noktalar çizilir
+      for (let i = 0; i < n; i++) { const [x, y] = pt(i, 1); p.push(`<path d="M${cx} ${cy}L${x.toFixed(1)} ${y.toFixed(1)}" stroke="#e6ebf2"/>`); }
+      // Üst sınır alanı (ölçütün izin verdiği en büyük değerler)
+      p.push(`<path d="${poly(R.axes.map((a) => a.tHi))}" fill="#15803d" fill-opacity="0.13" stroke="#15803d" stroke-opacity="0.5" stroke-width="1.3" stroke-linejoin="round"/>`);
+      // Alt sınır alanı: ölçütün altında kalan bölge (yalnız alt sınırı olan kurallarda)
+      if (R.axes.some((a) => a.tLo > 0.001)) {
+        p.push(`<path d="${poly(R.axes.map((a) => a.tLo))}" fill="#ffffff" fill-opacity="0.92" stroke="#9aa6b6" stroke-dasharray="4 3" stroke-width="1.1" stroke-linejoin="round"/>`);
+      }
+      // Molekül: bütün eksenlerde değer varsa çokgen, yoksa yalnız noktalar
       const ts = R.axes.map((a) => a.t);
       if (ts.every((t) => t != null)) {
-        p.push(`<path d="${poly(ts)}" fill="#2563eb" fill-opacity="0.16" stroke="#1d4ed8" stroke-width="2" stroke-linejoin="round"/>`);
+        p.push(`<path d="${poly(ts)}" fill="#2563eb" fill-opacity="0.14" stroke="#1d4ed8" stroke-width="2.4" stroke-linejoin="round"/>`);
       }
       R.axes.forEach((a, i) => {
         if (a.t == null) return;
         const [x, y] = pt(i, a.t);
-        p.push(`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4" fill="${a.ok === false ? '#c53030' : '#1d4ed8'}" stroke="#fff" stroke-width="1.5"/>`);
+        p.push(`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4.6" fill="${a.ok === false ? '#c53030' : '#1d4ed8'}" stroke="#fff" stroke-width="2"/>`);
       });
-      // Eksen etiketleri ve değerleri
+      // Eksen etiketleri: ad, değer ve yayımlanmış sınır
       R.axes.forEach((a, i) => {
-        const [x, y] = pt(i, 1);
         const dx = Math.cos(ang(i));
         const dy = Math.sin(ang(i));
-        const tx = cx + dx * (R0 + 16);
-        const ty = cy + dy * (R0 + 16);
-        const anchor = dx > 0.3 ? 'start' : dx < -0.3 ? 'end' : 'middle';
-        const vtxt = a.value == null ? '—' : fmt(a.value, Number.isInteger(a.value) ? 0 : 1);
-        p.push(`<text x="${tx.toFixed(1)}" y="${(ty + (dy > 0.6 ? 9 : dy < -0.6 ? -2 : 3)).toFixed(1)}" font-size="11" text-anchor="${anchor}" fill="#3b444d">${esc(tr(a.k))}</text>`);
-        p.push(`<text x="${tx.toFixed(1)}" y="${(ty + (dy > 0.6 ? 21 : dy < -0.6 ? 10 : 15)).toFixed(1)}" font-size="10.5" font-weight="600" text-anchor="${anchor}" fill="${a.ok === false ? '#c53030' : '#1d4ed8'}">${esc(vtxt)}</text>`);
-        p.push(`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="1.8" fill="#c3ccd8"/>`);
+        const tx = cx + dx * (R0 + 20);
+        const ty = cy + dy * (R0 + 20);
+        const anchor = dx > 0.25 ? 'start' : dx < -0.25 ? 'end' : 'middle';
+        const y0 = ty + (dy > 0.5 ? 10 : dy < -0.5 ? -12 : -2);
+        const lim = limText(a, '');
+        const val = a.value == null ? '—' : fmt(a.value, Number.isInteger(a.value) ? 0 : 1);
+        p.push(`<text x="${tx.toFixed(1)}" y="${y0.toFixed(1)}" font-size="12" font-weight="600" text-anchor="${anchor}" fill="#2b3442">${esc(tr(a.k))}</text>`);
+        p.push(`<text x="${tx.toFixed(1)}" y="${(y0 + 14).toFixed(1)}" font-size="11.5" font-weight="700" text-anchor="${anchor}" fill="${a.ok === false ? '#c53030' : a.value == null ? '#8a94a0' : '#1d4ed8'}">${esc(val)}</text>`);
+        if (lim.trim()) p.push(`<text x="${tx.toFixed(1)}" y="${(y0 + 26).toFixed(1)}" font-size="10" text-anchor="${anchor}" fill="#7b8696">${esc(lim.trim())}</text>`);
       });
       p.push('</svg>');
       return p.join('');

@@ -156,15 +156,16 @@ describe('ADMET çalışma ekranı', { timeout: 300000 }, () => {
     const tabs = await win.locator('#admet-pane .admet-rule-t').count();
     assert.equal(tabs, 6, `kural sekmesi: ${tabs}`);
     let svg = await win.locator('#admet-pane .admet-rule-svg svg').innerHTML();
-    assert.match(svg, /fill-rule="evenodd"/, 'ölçüt bandı çizilir');
+    assert.match(svg, /fill="#15803d"/, 'üst sınır alanı çizilir');
+    assert.match(svg, /≤ 500/, 'yayımlanmış sınır eksende yazar');
     assert.match(svg, />MK</, 'eksen adları yazılır');
-    assert.match(svg, /<circle[^>]+r="4"/, 'molekülün eksen değerleri işaretlenir');
+    assert.match(svg, /<circle[^>]+fill="#1d4ed8"/, 'molekülün eksen değerleri işaretlenir');
     // Eksen satırları: değer, yayımlanmış aralık ve uygunluk
     const axes = await win.locator('#admet-pane .admet-ax').count();
     assert.equal(axes, 4, `Beşler kuralı ekseni: ${axes}`);
     const row = await win.locator('#admet-pane .admet-ax').first().textContent();
     assert.match(row, /194|MK/);
-    assert.match(row, /≤ 500/);
+    assert.match(row, /ölçüt ≤ 500/);
     // Muegge: dokuz eksen, kafein kütle ölçütünü sağlamaz
     await win.click('#admet-pane .admet-rule-t:nth-of-type(5)');
     await win.waitForFunction(() => document.querySelectorAll('#admet-pane .admet-ax').length === 9, null, { timeout: 8000 });

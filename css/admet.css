@@ -201,8 +201,10 @@
 .admet-rules .admet-card-h { display: flex; flex-wrap: wrap; gap: 8px; align-items: baseline; font-size: 13px; text-transform: none; letter-spacing: 0; color: var(--text); }
 .admet-src { font-size: 11px; font-weight: 400; text-transform: none; letter-spacing: 0; }
 .admet-rule-svg { display: flex; justify-content: center; }
-.admet-rule-svg svg { max-width: 560px; height: auto; }
-.admet-legend { display: flex; flex-wrap: wrap; gap: 14px; justify-content: center; margin: 4px 0 8px; font-size: 11.5px; color: var(--muted); }
+.admet-rule-svg svg { max-width: 660px; height: auto; }
+.admet-legend { display: flex; flex-wrap: wrap; gap: 16px; justify-content: center; margin: 4px 0 8px; font-size: 11.5px; color: var(--muted); }
+.admet-legend.top { margin: 2px 0 2px; }
+.admet-legend .lg.low i { background: #fff; border: 1.2px dashed #9aa6b6; }
 .admet-legend .lg { display: inline-flex; gap: 6px; align-items: center; }
 .admet-legend .lg i { width: 16px; height: 10px; border-radius: 2px; }
 .admet-legend .band i { background: color-mix(in srgb, #15803d 22%, #fff); border: 1px solid color-mix(in srgb, #15803d 55%, #fff); }
