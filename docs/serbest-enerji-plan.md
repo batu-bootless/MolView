@@ -77,6 +77,7 @@ bağımsızdır; testler bunları doğrudan çalıştırır.
 | Ekran | tamam |
 | Dışa aktarma, köken kaydı, proje | tamam |
 | Kendi metadinamik, şemsiye ve ABF örneklememiz | tamam (küçük ve orta boy moleküller) |
+| Kendiliğinden çözümleme: ad ya da sahnedeki molekül, dosya istemeden | tamam (600 atoma kadar moleküller; uzun protein ve nükleik asitte elastik ağ) |
 | Kanıtlı yorum ve asistan bağı | tamam |
 | İngilizce arayüz, belgeler, testler | tamam |
 

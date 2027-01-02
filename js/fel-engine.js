@@ -1,7 +1,7 @@
 /*
  * Serbest enerji motoru (arayüz tarafı): js/fel-worker.js iş parçacığına söz tabanlı erişim.
  *
- *   FelEngine.call(op, args, onProgress)   open, attach, series, analyze, frames, structure, profile, hash, remove, rename
+ *   FelEngine.call(op, args, onProgress)   open, attach, series, analyze, frames, structure, profile, hash, remove, rename, sample
  *   FelEngine.cancel()                     çalışan işi durdurur: önce nazikçe; 1,5 s içinde durmazsa iş parçacığı yeniden
  *                                          başlatılır ve yüklü veri kümeleri aynı dosyalardan yeniden açılır
  */

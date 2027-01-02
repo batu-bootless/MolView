@@ -31,6 +31,17 @@
 .fel-chip:first-child::before { content: ''; display: inline-block; width: 7px; height: 7px; margin-right: 6px; border-radius: 50%; background: #94a3b8; }
 .fel-chip.ok:first-child::before { background: #15803d; }
 .fel-chip.run:first-child::before { background: var(--accent); }
+/* Molekül seçimi: ad kutusu ve sahnedeki molekül */
+.fel-find { display: flex; flex: none; align-items: center; gap: 6px; padding: 7px 10px; border-bottom: 1px solid var(--chrome-line); background: var(--ink-1); }
+.fel-find > .fel-ic > svg { display: block; width: 17px; height: 17px; fill: none; stroke: var(--steel); stroke-width: 1.8; stroke-linecap: round; }
+.fel-find input { flex: 1; min-width: 90px; height: 30px; padding: 0 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--ink-0); color: var(--text); font: inherit; font-size: 13px; }
+.fel-find input:focus-visible { outline: 2px solid var(--accent); outline-offset: 0; }
+.fel-find .btn { flex: none; height: 30px; white-space: nowrap; }
+.fel-blank .fel-row { justify-content: center; }
+.fel-table.params td { vertical-align: middle; }
+.fel-table.params .fel-axes { white-space: nowrap; text-align: right; }
+.fel-table.params .fel-axes .fel-ax + .fel-ax { margin-left: 3px; }
+.fel-table.kv td:first-child { color: var(--muted); }
 .fel-page .ix-tab-name { padding: 0 12px; }
 .fel-page .ix-tab-name:disabled { opacity: 0.45; }
 .fel-page .ix-tab:has(:disabled):hover { background: none; }

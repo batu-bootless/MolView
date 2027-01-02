@@ -503,7 +503,7 @@
         g('Yerleştirme',
           button('dock', { name: 'Yerleştirme', title: 'Yerleştirme: ligandı protein cebine yerleştir', run: () => ctx.setView('dock') })),
         g('Benzetim çözümleme',
-          button('fel-bio', { name: 'Serbest enerji', icon: 'fel', title: 'Serbest enerji yüzeyi: yörüngeden havzalar, engeller ve temsilci yapılar', run: () => ctx.setView('fel') })),
+          button('fel-bio', { name: 'Serbest enerji', icon: 'fel', title: 'Serbest enerji yüzeyi: sahnedeki molekülün havzaları, engelleri ve temsilci yapıları; dosya gerekmez', run: () => ctx.setView('fel') })),
       ]],
       ['compute', 'Hesaplama', [
         g('Hesap',
@@ -515,7 +515,7 @@
         g('Sonuçlar',
           button('calcs', { name: 'Tüm hesaplar', title: 'Bütün hesapların listesi', run: act('calc-all') }),
           button('calctable', { name: 'Sonuç tablosu', title: 'İşler arası sonuç tablosu', run: act('calc-table') }),
-          button('fel', { name: 'Serbest enerji', title: 'Serbest enerji yüzeyi: yörüngeden havzalar, engeller ve temsilci yapılar', run: () => ctx.setView('fel') }),
+          button('fel', { name: 'Serbest enerji', title: 'Serbest enerji yüzeyi: sahnedeki molekülün havzaları, engelleri ve temsilci yapıları; dosya gerekmez', run: () => ctx.setView('fel') }),
           button('kinetics', { name: 'Hız ve kinetik', title: 'Kinetik: hız sabiti, tünelleme ve kinetik model', run: act('calc-kinetics') })),
         g('Dosya',
           button('calcimport', { name: 'İçe aktar', title: 'Harici hesap dosyasını içe aktar', run: act('calc-import') }),

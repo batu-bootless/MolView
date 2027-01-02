@@ -10,15 +10,20 @@ anlatır.
 
 ## 1 · Hızlı başlangıç
 
-1. Üstteki **Serbest enerji** sekmesini açın. Ekranda yalnız 3B sahne ve yüzey sayfası kalır; öteki
-   paneller sayfa başlığındaki **Öbür paneller** düğmesinden açılır.
-2. **Örnek aç**'a basın: uygulamayla gelen küçük peptit, boşlukta ve örtük suda, hesaplanmış olarak gelir.
+1. Üstteki **Serbest enerji** düğmesine basın. Sahnede açık olan molekül **kendiliğinden** çözümlenir:
+   kareler örneklenir, değişkenler çıkarılır, yüzey, havzalar ve parametreler hazır gelir. Dosya istenmez.
+2. Başka bir molekül için adını, SMILES yazımını ya da protein kodunu üstteki kutuya yazıp **Bul ve
+   çözümle**'ye basın. Sahnede başka bir molekül açmak da yeterlidir; çözümleme yenilenir.
 3. Haritada bir noktaya tıklayın. O noktanın değeri sayfanın altına yazılır, en yakın karelerin yapısı
    soldaki 3B sahnede açılır. **Sahneye al** yapıyı uygulamanın ana 3B görünümüne taşır.
-4. Kendi molekülünüzle, dosyasız: **Açık molekülden örnekle…**'ye basın. Uygulamada açık olan yapı
-   örneklenir, değişkenler yapıdan çıkarılır ve yüzey kendiliğinden hesaplanır (bkz. bölüm 2).
-5. Dışarıda hesaplanmış koşuyla: **Dosya ekle…** ile yapıyı ve yörüngeyi birlikte seçin. Değişkenler
-   bölümü kendiliğinden açılır; **Yüzeyi hesapla**'ya basınca kapanır ve yüzey öne çıkar.
+4. Sağ çubuktaki **Parametreler** hesaplanan bütün değişkenleri (ortalama, sapma, en küçük, en büyük) ve
+   örneklemenin girdilerini gösterir. **X** ve **Y** düğmeleri eksenleri değiştirip yüzeyi yeniden hesaplar.
+5. **Veri › Örnekleme ayarları…** aynı molekülü başka sıcaklıkta örnekler; sonuçlar yan yana kalır.
+6. Dışarıda hesaplanmış bir koşu isteğe bağlıdır: **Veri › Dışarıda hesaplanmış koşu** altından ya da
+   dosyaları sayfaya bırakarak eklenir. Örnek peptit de buradadır.
+
+Yalnız 3B sahne ve yüzey sayfası görünür; öteki paneller sayfa başlığındaki **Öbür paneller** düğmesinden
+açılır.
 
 Ekran, etkileşim diyagramı sayfasıyla aynı düzendedir. Ayarlar ve sonuçlar istenince açılır.
 
@@ -28,7 +33,8 @@ Ekran, etkileşim diyagramı sayfasıyla aynı düzendedir. Ayarlar ve sonuçlar
 | Sayfa başlığı | Yardım, dışa aktar, ayarlar, durum satırı; öbür paneller, sabitle, kenara çek, bütün alanı kapla, kapat |
 | Sekmeler | 2B harita, 3B yüzey, 1B profil, olasılık, yapılar, durumlar, karşılaştırma, fark ve ±, çiftler |
 | Sol çubuk | Veri, kolektif değişkenler, yöntem, koşullar ve ızgara, kareler, gelişmiş; en altta **hesapla** |
-| Sağ çubuk | Havzalar (sayısıyla), engeller, güvenilirlik (uyarı sayısıyla), yorum, kalıntı profili |
+| Arama satırı | Molekül adı, SMILES ya da protein kodu; sahnedeki molekülü çözümle |
+| Sağ çubuk | Havzalar (sayısıyla), parametreler, engeller, güvenilirlik (uyarı sayısıyla), yorum, kalıntı profili |
 | Alt çubuk | O gösterimin araçları: sığdır, dışa aktar, renk ölçeği, çizgiler, havza sınırı, yol, kareler … |
 | Oynatma çubuğu | Kare numarası ve zaman, oynat, ileri, geri; sağdaki düğme değişkenlerin kare boyunca dizisini açar |
 
@@ -36,24 +42,45 @@ Ekran, etkileşim diyagramı sayfasıyla aynı düzendedir. Ayarlar ve sonuçlar
 sürüklenir; sonuna kadar sürüklenen bölme gizlenir, çift tık ilk boyutuna döndürür. İki çekmece birden
 sığmıyorsa son açılan kalır. **Sabitle** kapalıyken 3B sahneye tıklamak sayfayı kenara çeker.
 
-## 2 · Dosyasız yol: açık molekülden örnekleme
+## 2 · Kendiliğinden çözümleme: dosya gerekmez
 
-Dosya zorunlu değildir. Uygulamada açık olan molekül seçilip doğrudan çözümlemeye alınabilir:
-**Veri** bölümündeki (ya da boş ekrandaki) **Açık molekülden örnekle…** düğmesi sıcaklık, süre,
-kare sayısı ve tohum sorar, ardından kareleri uygulamanın içinde üretir. Dosya okunmaz, yazılmaz.
+Kareler uygulamanın içinde üretilir; dosya okunmaz, yazılmaz. Model yapıya göre seçilir.
 
-- Örnekleme, uygulamanın kendi yalın kuvvet alanıyla (Langevin sıcaklık denetimi) yapılır.
-- Kolektif değişkenler yapının kendisinden çıkarılır: dönebilen bağların burulmaları (halka içi
-  bağlar ve çift bağlar sayılmaz) gözlenen değişime göre sıralanır, ilk ikisi yüzeyin eksenleri olur.
-  Dönebilen bağ yoksa dönme yarıçapı ve en uzak atom çiftinin uzaklığı kullanılır.
-- Aynı tohum aynı yörüngeyi verir; örnekleme sırasında **Durdur** ile kesilebilir, o ana kadarki
-  kareler kullanılır.
-- **Sınır, ekranda ve raporda aynen yazar:** bu yüzey niteliksel bir taramadır. Terimler başlangıç
-  geometrisinden türetilir, çözücü yoktur, yük ve elektronik etkiler hesaba katılmaz, hidrojen
-  kütlesi ağırlaştırılmıştır. Havzaların yeri ve sayısı okunur; engel yüksekliği, nüfus ve ΔG
-  nicel değildir. Nicel yüzey için Hesap ekranındaki dinamik (iyi ayarlı metadinamik, şemsiye
-  örnekleme, ABF) kullanılır; sonucu tek düğmeyle bu ekrana gelir.
-- Köken kaydına ve rapora sıcaklık, adım, süre, kayıt aralığı, denge adımı ve tohum yazılır.
+| Yapı | Model | Kare | Eksenler |
+|---|---|---|---|
+| Küçük molekül, 600 atoma kadar | Yalın kuvvet alanı, bütün atomlar | 12 000 (≤ 30 atom) … 500 (> 250 atom) | En çok değişen iki burulma |
+| Protein ve nükleik asit, 20 kalıntıdan uzun | Elastik ağ, kalıntı başına bir nokta | 1500 ya da 800 | RMSD × dönme yarıçapı |
+
+Varsayılan sıcaklık 300 K, tohum 1'dir. Aynı tohum aynı kareleri verir. **Durdur** o ana kadarki kareleri
+kullanır. Aynı molekül ekrana ikinci kez geldiğinde sonuç bellekten açılır.
+
+**Küçük moleküller.** Langevin sıcaklık denetimli dinamik adımlarının arasına, dönebilen bağlarda Metropolis
+ölçütlü dönme hamleleri girer; böylece dar engeller kısa sürede aşılır. Bağ ve açı dengeleri açık yapıdan alınır,
+burulma ve van der Waals terimleri yayımlanmış genel kurallardandır (*J. Phys. Chem.* 1990, 94, 8897). Burulma
+açıları IUPAC tanımıyladır: anti 180°.
+
+Denetim: n-bütanda 300 K'de sonuç başlangıç yapısından bağımsızdır, iki gauche kolu eşit çıkar ve anti biçim
+baskındır. Anti payı açık yapının C–C–C açısına bağlı olarak 0,56 (112°) ile 0,68 (109,5°) arasındadır; bu oynama
+yüzeyin neden nicel okunmadığını gösterir. Tohumlar arası fark yaklaşık 0,01'dir.
+
+**Protein ve nükleik asit.** Her kalıntı bir noktadır (Cα ya da C4′); yakın noktalar eşit sertlikte yaylarla
+bağlanır (1 kcal/mol·Å², kesme 12 Å; nükleik asitte 18 Å; *Biophys. J.* 2001, 80, 505). Model doğal yapının
+çevresindeki ortak hareketleri verir. Açılma, katlanma, yan zincir, ligand ve çözücü modelde yoktur; bu yüzden tek
+ana havza beklenir. 3B sahnede noktaların hareketi omurga atomlarına taşınarak çizilir.
+
+**Değişkenler.** Küçük molekülde 12'ye kadar burulma, dönme yarıçapı, en uzak ağır atom çiftinin uzaklığı ve açık
+yapıdan RMSD hesaplanır. Halka içi bağlar ve çift bağlar sayılmaz. Ağır atomları döndüren bağ yoksa (kafein gibi)
+yüzey metil gibi uç grupların dönmesini gösterir ve bu yazılır. Proteinde RMSD, dönme yarıçapı, uçtan uca uzaklık
+ve 300 noktaya kadar ilk iki ana bileşen hesaplanır.
+
+**Sınırlar ekranda ve raporda aynen yazar.** Bu yüzeyler nitelikseldir: çözücü yoktur, yük ve elektronik etkiler
+hesaba katılmaz. Havzaların yeri ve sayısı okunur; engel yüksekliği, nüfus ve ΔG nicel değildir. Kare sırası gerçek
+zaman olmadığından geçiş hızı verilmez. Nicel yüzey için Hesap ekranındaki dinamik (iyi ayarlı metadinamik, şemsiye
+örnekleme, ABF) kullanılır; sonucu tek düğmeyle bu ekrana gelir.
+
+Üç atomdan kısa parçalar ve 600 atomdan büyük, protein ya da nükleik asit olmayan yapılar çözümlenmez; nedeni
+sayfada yazar. Köken kaydına ve rapora model, sıcaklık, adım, süre, kayıt aralığı, denge adımı, tohum ve kabul edilen
+dönme hamleleri yazılır. Projeye kaydedilen yüzey açılırken aynı ayarlarla yeniden örneklenir.
 
 ## 3 · Dosya biçimleri
 

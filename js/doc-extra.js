@@ -120,6 +120,7 @@
     return {
       id: str(d.id || uid('fe'), 40), at: str(d.at, 40), name: str(d.name, 120), method: str(d.method, 80), T: n6(d.T) || 300, unit: str(d.unit, 12), length: d.length === 'nm' ? 'nm' : 'Å', axes, cfg, range: flat(d.range, 6),
       defs: list1(d.defs).slice(0, 6).filter((x) => x && typeof x.type === 'string').map((x) => ({ type: str(x.type, 20), ...(x.label ? { label: str(x.label, 80) } : {}), sels: flat(x.sels, 8), params: flat(x.params, 12) })),
+      ...(d.sampled && typeof d.sampled === 'object' ? { sampled: { T: n6(d.sampled.T) || 300, seed: Math.max(1, Math.round(Number(d.sampled.seed)) || 1), frames: Math.max(20, Math.min(12000, Math.round(Number(d.sampled.frames)) || 1000)) } } : {}),
       files: list1(d.files).slice(0, 200).map((x) => ({ role: str(x && x.role, 30), name: str(x && x.name, 120), size: Math.max(0, Math.round(Number(x && x.size) || 0)), sha256: /^[0-9a-f]{64}$/.test(x && x.sha256) ? x.sha256 : null })),
       sets: list1(d.sets).slice(0, 12).map((s) => ({ name: str(s && s.name, 80), samples: n6(s && s.samples), axes: list1(s && s.axes).slice(0, 2).map((a) => str(a, 80)), basins: list1(s && s.basins).slice(0, 12).map((b) => ({ name: str(b && b.name, 12), at: list1(b && b.at).slice(0, 2).map(n6), dG: n6(b && b.dG), population: n6(b && b.population) })) })),
     };

@@ -21,10 +21,11 @@
   const COLORS = ['#1d4ed8', '#d97706', '#0f766e', '#be185d', '#6d28d9', '#475569'];
   const UNITS = { 'kJ/mol': 1, 'kcal/mol': 1 / 4.184 };
   const TABS = [['map', '2B harita'], ['surface', '3B yüzey'], ['profile', '1B profil'], ['density', 'Olasılık'], ['atlas', 'Yapılar'], ['states', 'Durumlar'], ['kde', 'Karşılaştırma'], ['diff', 'Fark ve ±'], ['matrix', 'Çiftler']];
-  const SIDE = [['basins', 'Havzalar'], ['paths', 'Engeller'], ['trust', 'Güvenilirlik'], ['words', 'Yorum'], ['prof', 'Profil']];
+  const SIDE = [['basins', 'Havzalar'], ['params', 'Parametreler'], ['paths', 'Engeller'], ['trust', 'Güvenilirlik'], ['words', 'Yorum'], ['prof', 'Profil']];
   const SECS = [['data', 'Veri'], ['cv', 'Kolektif değişkenler'], ['method', 'Yöntem'], ['cond', 'Koşullar ve ızgara'], ['frames', 'Kareler'], ['adv', 'Gelişmiş']];
   /** Araç çubuğu simgeleri: 24 birimlik kutuda çizgi; dolu yerler currentColor. */
   const SVGS = {
+    params: '<path d="M4 5h16v14H4zM4 9.700h16M4 14.300h16M10 5v14"/>', find: '<circle cx="10.500" cy="10.500" r="5.500"/><path d="m14.700 14.700 5 5"/>',
     head: '<path d="M3.500 4v16.500H21"/><path d="M5.500 8c2.200 0 2.300 9 5 9s2.300-6 4.300-6 2 3 3 3 1.700-4 2.700-6"/>',
     help: '<path d="M9 9.200a3 3 0 1 1 4.200 2.700c-.9.500-1.200 1-1.200 2"/><circle cx="12" cy="17.300" r=".7" fill="currentColor"/>',
     save: '<path d="M5 4h11l3.500 3.500V20H5z"/><path d="M8.500 4v5h6V4M8.500 20v-6h7v6"/>',
@@ -74,12 +75,12 @@
     const S = {
       sets: [], active: null, pending: null, defs: [], axes: [0, 1], method: 'histogram', T: 300, unit: 'kJ/mol', length: 'Å', bins: [50, 50], lo: [null, null], hi: [null, null], minCount: 1, minDepth: '', smooth: 0, boot: 100, seed: 1, block: '', coreCut: '', repSel: '', biasRange: '',
       range: { from: 1, to: '', stride: 1, discard: 0 }, weight: { field: '', kind: 'energy', unit: 'kJ/mol' }, axisNames: ['', ''], axisUnits: ['', ''], periods: ['auto', 'auto'], equil: 0, biasf: '', convention: 'scaled', rwmode: 'rct', R: null, on: 0, used: null, dirty: false, tab: 'map', side: 'basins', sec: null, secAuto: false, res: false, rows: false, page: 'on',
-      look: { palette: 'yayin', isolines: true, isolabels: false, names: true, outlines: false, points: false, path: true, marginals: false, cap: false, mesh: true, light: true, max: '', all: true }, pair: null, pick: null, near: [], t: -1, ens: true, one: {}, matrix: null, diff: [0, 1], busy: null, prof: null, color: 0,
+      look: { palette: 'yayin', isolines: true, isolabels: false, names: true, outlines: false, points: false, path: true, marginals: false, cap: false, mesh: true, light: true, max: '', all: true }, pair: null, pick: null, near: [], t: -1, ens: true, one: {}, matrix: null, diff: [0, 1], busy: null, prof: null, color: 0, auto: { key: null, name: '', error: '' }, files: false,
     };
     let fig = null; let strip = null; let mol = null; const structs = new Map(); const cache = new Map(); const refs = new Map(); let imgs = {}; let play = null; let token = 0; let plots = [];
     const act = () => S.sets.find((s) => s.id === S.active) || S.sets[0] || null; const R = () => (S.R ? S.R[Math.min(S.on, S.R.length - 1)] : null); const frameMethod = (m = S.method) => ['histogram', 'weighted', 'metadrw'].includes(m); const k = () => UNITS[S.unit];
     /** Zincirli yapıda değişen bölge, küçük molekülde element renkleri; seçim yapılınca o geçerli. */
-    const modeOf = () => { if (S.look.mode) return S.look.mode; const q = R() && structs.get(R().id); return !q || q.atoms.filter((a) => a.atom === 'CA' && !a.hetflag).length >= 4 ? 'region' : 'elem'; };
+    const modeOf = () => { if (S.look.mode) return S.look.mode; const b = R() && bodyOf(R().id); const q = b ? b.struct : R() && structs.get(R().id); return !q || q.atoms.filter((a) => a.atom === 'CA' && !a.hetflag).length >= 4 ? 'region' : 'elem'; };
     const err = (e) => { if (e && e.code === 'E_CANCEL') { env.toast('İşlem durduruldu.'); return; } env.toast((e && e.message) || String(e), 'error'); };
 
     /* ---------- küçük öğeler ---------- */
@@ -103,6 +104,9 @@
       // Başlık
       X.chips = h('div', { class: 'fel-chips', id: 'fel-chips', role: 'status', 'aria-live': 'polite' }); X.pin = hb('pin', 'Sabitle: kapalıyken sahneye tıklanınca sayfa kenara çekilir', () => { pin = !pin; X.pin.setAttribute('aria-pressed', String(pin)); }, { cls: 'dk-btn dk-pin', on: true, id: 'fel-pin' }); X.max = hb('max', 'Bütün alanı kapla', () => page(S.page === 'max' ? 'on' : 'max'), { on: false, id: 'fel-max' }); X.gear = hb('gear', 'Ayarlar', () => openSec(S.sec || lastSec), { on: false, id: 'fel-gear' });
       const head = h('header', { class: 'dk-head ix-head' }, h('i', { class: 'fel-ic', html: icn('head') }), h('h2', { id: 'fel-title', text: 'Serbest enerji' }), hb('help', 'Yardım', helpDialog, { id: 'fel-help' }), hb('save', 'Dışa aktar: şekil, veri, yapı ve rapor', (e) => exportMenu(e.currentTarget), { id: 'fel-export', menu: true }), X.gear, X.chips, hb('panels', 'Öbür paneller: gizli olanları göster', (e) => panelMenu(e.currentTarget), { id: 'fel-panels', menu: true }), X.pin, hb('min', 'Kenara çek', () => page('min'), { id: 'fel-min' }), X.max, hb('x', 'Kapat', () => (env.close ? env.close() : null), { id: 'fel-close' }));
+      // Molekül seçimi: ad yazılır ya da sahnedeki alınır; gerisi kendiliğinden yapılır
+      X.q = h('input', { type: 'search', id: 'fel-q', placeholder: 'Molekül adı, SMILES ya da protein kodu', 'aria-label': 'Çözümlenecek molekül', autocomplete: 'off', spellcheck: 'false' }); X.here = btn('Sahnedeki molekül', () => analyze().catch(err), { id: 'fel-scene-go', cls: 'btn ghost sm', title: 'Sahnede açık molekülü örnekler, değişkenlerini ve yüzeyini hesaplar; dosya gerekmez' });
+      X.find = h('form', { class: 'fel-find', id: 'fel-find', role: 'search', onsubmit: (e) => { e.preventDefault(); find(X.q.value).catch(err); } }, h('i', { class: 'fel-ic', html: icn('find') }), X.q, h('button', { type: 'submit', class: 'btn primary sm', id: 'fel-q-go', text: 'Bul ve çözümle' }), X.here);
       // Görünüm sekmeleri
       X.tabs = h('div', { class: 'ix-tabs', role: 'tablist', 'aria-label': 'Yüzey gösterimi', onkeydown: (e) => { const L = TABS.filter(([id]) => tabState(id).ok); const i = L.findIndex(([id]) => id === S.tab); const j = { ArrowLeft: i - 1, ArrowRight: i + 1, Home: 0, End: L.length - 1 }[e.key]; if (j == null || !L[j]) return; e.preventDefault(); view(L[j][0]); document.getElementById(`fel-tab-${L[j][0]}`).focus(); } });
       X.tabs.addEventListener('scroll', arrows, { passive: true }); X.tabs.addEventListener('wheel', (e) => { if (!e.deltaX) { X.tabs.scrollLeft += e.deltaY; e.preventDefault(); } }, { passive: false }); X.prev = hb('left', 'Önceki sekmeler', () => { X.tabs.scrollLeft -= 160; }); X.next = hb('right', 'Sonraki sekmeler', () => { X.tabs.scrollLeft += 160; });
@@ -112,7 +116,7 @@
       X.resname = h('h3', {}); X.res = h('div', { class: 'fel-res', id: 'fel-res' }); X.right = h('aside', { class: 'fel-drawer fel-right', id: 'fel-right', 'aria-label': 'Sonuçlar' }, h('header', { class: 'fel-dhead' }, X.resname, hb('x', 'Sonuçları kapat', () => openRes(null), { id: 'fel-res-close' })), X.res);
       // Kâğıt ve araç çubukları
       X.railL = bar('ix-left', 'Hesap adımları', true); X.railR = bar('ix-left', 'Sonuçlar', true); X.top = h('div', { class: 'fel-topbar', id: 'fel-tools' }); X.plot = h('div', { class: 'fel-plot', id: 'fel-plot' }); X.tools = bar('ix-bottom fel-viewbar', 'Yüzey araçları'); X.busy = h('div', { class: 'fel-busy', id: 'fel-busy', role: 'status', hidden: true }); X.mid = h('section', { class: 'fel-mid', 'aria-label': 'Yüzey' }, X.top, X.plot, X.tools, X.busy);
-      X.sel = h('div', { class: 'fel-pickbar', id: 'fel-pick', hidden: true }); X.body = h('div', { class: 'fel-body' }, h('div', { class: 'fel-rail' }, X.railL), X.left, X.mid, X.right, h('div', { class: 'fel-rail' }, X.railR)); X.page = h('section', { class: 'fel-page', id: 'fel-page', 'aria-labelledby': 'fel-title' }, head, h('div', { class: 'ix-tabrow' }, X.tabs, X.prev, X.next, all), X.body, X.sel);
+      X.sel = h('div', { class: 'fel-pickbar', id: 'fel-pick', hidden: true }); X.body = h('div', { class: 'fel-body' }, h('div', { class: 'fel-rail' }, X.railL), X.left, X.mid, X.right, h('div', { class: 'fel-rail' }, X.railR)); X.page = h('section', { class: 'fel-page', id: 'fel-page', 'aria-labelledby': 'fel-title' }, head, X.find, h('div', { class: 'ix-tabrow' }, X.tabs, X.prev, X.next, all), X.body, X.sel);
       X.tuck = h('button', { type: 'button', class: 'ix-tuck fel-tuck', id: 'fel-tuck', title: 'Serbest enerji sayfasını aç', onclick: () => page('on') }, h('span', { text: 'Serbest enerji' }));
       // Kareler
       X.play = h('div', { class: 'fel-play', id: 'fel-play' }); X.strip = h('div', { class: 'fel-strip', id: 'fel-strip' }); X.bottom = h('section', { class: 'fel-bottom', 'aria-label': 'Kareler', hidden: true }, X.play, X.strip);
@@ -144,13 +148,13 @@
     function drawers(last) { X.left.hidden = !S.sec; X.right.hidden = !S.res; const i = SECS.findIndex((q) => q[0] === S.sec); if (i >= 0) { X.secno.textContent = `${i + 1}/${SECS.length}`; X.secname.textContent = SECS[i][1]; X.left.querySelector('#fel-sec-prev').disabled = !i; X.left.querySelector('#fel-sec-next').disabled = i === SECS.length - 1; } X.resname.textContent = SIDE.find((q) => q[0] === S.side)[1]; rails(); if (last) room(last); }
     function rails() {
       if (!built) return; const r = R(); const L = reasons(); X.gear.setAttribute('aria-pressed', String(!!S.sec)); const keep = document.activeElement && (X.railL.contains(document.activeElement) || X.railR.contains(document.activeElement)) ? document.activeElement.id : null;
-      X.railL.replaceChildren(...SECS.map(([id, name]) => ib(id, name, () => openSec(id), { id: `fel-go-${id}`, on: S.sec === id })), h('hr'), ib('run', S.busy ? 'Hesap sürüyor' : L.length ? `Hesaplanamıyor: ${L[0]}` : S.R ? 'Yeniden hesapla' : 'Yüzeyi hesapla', () => { if (L.length) openSec(missing(), true); else run().catch(err); }, { id: 'fel-go-run', aria: 'Yüzeyi hesapla', cls: `ix-tool fel-run${!L.length && (!S.R || S.dirty) ? ' due' : ''}`, disabled: !!S.busy }));
+      X.railL.replaceChildren(...SECS.map(([id, name]) => ib(id, name, () => openSec(id), { id: `fel-go-${id}`, on: S.sec === id })), h('hr'), ib('run', S.busy ? 'Hesap sürüyor' : L.length ? `Hesaplanamıyor: ${L[0]}` : S.R ? 'Yeniden hesapla' : 'Yüzeyi hesapla', () => { if (!act()) analyze().catch(err); else if (L.length) openSec(missing(), true); else run().catch(err); }, { id: 'fel-go-run', aria: 'Yüzeyi hesapla', cls: `ix-tool fel-run${!L.length && (!S.R || S.dirty) ? ' due' : ''}`, disabled: !!S.busy }));
       const bad = r ? M3D.FelInterpret.checks(r).filter((c) => !c.ok).length : 0; X.railR.replaceChildren(...SIDE.map(([id, name]) => ib(id, id === 'trust' && bad ? `${name}: ${bad} uyarı` : name, () => openRes(id), { id: `fel-side-${id}`, aria: name, on: S.res && S.side === id, disabled: !r, badge: !r ? 0 : id === 'basins' ? r.basins.length : id === 'trust' ? bad : 0, warn: id === 'trust' }))); if (keep) { const e = document.getElementById(keep); if (e) e.focus({ preventScroll: true }); }
     }
     /** Eksik ayarın bulunduğu bölüm. */
     const missing = () => { const s = act(); if (!s || (frameMethod() && S.sets.some((q) => q.info.nFrames && !q.info.ok))) return 'data'; if (!methodState(S.method, s).ok || (S.method === 'weighted' && !S.weight.field)) return 'method'; return Number(S.T) > 0 ? 'cv' : 'cond'; };
-    function activate() { if (!built) { build(); paint(); } focus(); }
-    function deactivate() { stop(); if (solo && M3D.Panels) M3D.Panels.focus(false); }
+    function activate() { if (!built) { build(); paint(); } visible = true; focus(); later(0); }
+    function deactivate() { visible = false; clearTimeout(autoTimer); stop(); if (solo && M3D.Panels) M3D.Panels.focus(false); }
     function focus() { if (!M3D.Panels || !M3D.Panels.focus) return; if (solo) M3D.Panels.focus(true); else if (M3D.Panels.focusing()) M3D.Panels.focus(false); }
     function panelMenu(b) {
       const r = b.getBoundingClientRect(); const P = M3D.Panels; const W = M3D.Workbench; const one = (key, label, short) => ({ label, key: short, checked: P.isOpen(key), run: () => P.toggle(key) });
@@ -158,7 +162,7 @@
     }
     function helpDialog() {
       const row = (a1, b1) => h('tr', {}, h('td', {}, h('b', { text: a1 })), h('td', { text: b1 }));
-      dialog('Serbest enerji: kullanım', 'fel-help-dialog', [h('h4', { text: 'Sıra' }), table(['Adım', 'Ne yapılır'], [row('1  Veri', 'Yapı ve yörünge dosyasını birlikte seçin; COLVAR, HILLS ya da pencere dosyaları da eklenir.'), row('2  Kolektif değişkenler', 'Önerilen çifti seçin ya da kendiniz tanımlayın. X ve Y düğmeleri eksenleri belirler.'), row('3  Yöntem', 'Yansız yörüngede histogram; sapmalı koşuda verinin türüne uygun kestirici.'), row('4  Hesapla', 'Sol çubuktaki üçgen. Eksik bir ayar varsa ilgili bölümü açar.')]), h('h4', { text: 'Yüzeyde' }), table(['İşlem', 'Sonuç'], [row('Tıkla', 'O noktadaki enerji yazılır, en yakın karelerin yapısı 3B sahnede açılır.'), row('Tekerlek, sürükle', 'Haritayı yakınlaştırır ve kaydırır; 3B yüzeyi döndürür.'), row('Çift tıkla', 'Yakınlaştırmayı sıfırlar.'), row('Sağ çubuk', 'Havzalar, engeller, güvenilirlik denetimleri, yorum ve kalıntı profili.')]), h('p', { class: 'fel-hint', text: 'Örneklenmeyen aralık boş bırakılır; düzleştirme siz açmadıkça yapılmaz.' })]);
+      dialog('Serbest enerji: kullanım', 'fel-help-dialog', [h('h4', { text: 'Sıra' }), table(['Adım', 'Ne yapılır'], [row('1  Molekül', 'Adını yazın ya da sahnede açın. Kareler, değişkenler ve yüzey kendiliğinden hazırlanır; dosya gerekmez.'), row('2  Parametreler', 'Sağ çubuktaki çizelgede hesaplanan bütün değişkenler durur. X ve Y düğmeleri eksenleri değiştirir.'), row('3  Ayarlar', 'Sıcaklık, kare sayısı ve ızgara sol çubuktadır; değiştirince yeniden hesaplanır.'), row('4  Dış veri', 'İsteğe bağlıdır: başka yerde hesaplanmış bir koşu Veri bölümünden eklenir.')]), h('h4', { text: 'Yüzeyde' }), table(['İşlem', 'Sonuç'], [row('Tıkla', 'O noktadaki enerji yazılır, en yakın karelerin yapısı 3B sahnede açılır.'), row('Tekerlek, sürükle', 'Haritayı yakınlaştırır ve kaydırır; 3B yüzeyi döndürür.'), row('Çift tıkla', 'Yakınlaştırmayı sıfırlar.'), row('Sağ çubuk', 'Havzalar, parametreler, engeller, güvenilirlik denetimleri, yorum ve kalıntı profili.')]), h('p', { class: 'fel-hint', text: 'Örneklenmeyen aralık boş bırakılır; düzleştirme siz açmadıkça yapılmaz.' })]);
     }
     function paint() { side(); tabs(); tools(); pickbar(); draw(); results(); series(); drawers(); }
 
@@ -178,8 +182,10 @@
     /** Açısal sütun: değerler −π…π içinde ve aralık geniş. */
     const columns = (t) => t.fields.filter((q) => !TIME.test(q) && !BIAS.test(q)).map((q) => ({ type: 'column', label: q, sels: {}, params: { field: q, unit: '', period: t.periods && t.periods[t.fields.indexOf(q)] ? t.periods[t.fields.indexOf(q)] : /^(phi|psi|omega|chi\d?|φ|ψ|ω|dih|tors)/i.test(q) ? 'rad' : '' } }));
     async function openFiles(files) {
-      if (!files.length) return; const G = { top: [], traj: [], both: [], hills: [], table: [], windows: [], grad: [], count: [] }; const bad = [];
+      if (!files.length) return; await release(); const G = { top: [], traj: [], both: [], hills: [], table: [], windows: [], grad: [], count: [] }; const bad = [];
       for (const x of files) { const q = M3D.FelIO.sniff(x.name, new Uint8Array(await x.slice(0, 1 << 20).arrayBuffer())); (q.kind ? G[q.kind] : bad).push(x); }
+      const lone = !G.traj.length && !G.hills.length && !G.table.length && !G.windows.length && !G.grad.length && !S.waiting ? [...G.top, ...bad].find((x) => /\.(pdb|ent|cif|mmcif|xyz|gro|sdf|sd|mol|mol2)$/i.test(x.name)) : null;
+      if (lone && env.openFile && !G.both.length) { if (await env.openFile(lone)) await analyze(); return; }
       if (bad.length) env.toast(`Dosya türü tanınmadı: ${bad.map((x) => x.name).join(', ')}`, 'error');
       if (G.windows.length) { await umbrella({ list: G.windows[0], files: G.table }); G.table = []; }
       const trajs = [...G.traj, ...(G.traj.length ? [] : G.both)]; const top = G.top[0] || (G.traj.length ? G.both[0] : null) || null;
@@ -187,10 +193,10 @@
         const a = act(); const T = top ? { name: top.name, raw: top } : S.pending || (G.both.length && !G.traj.length ? null : a && a.top) || null;
         if (!T && G.traj.length) { S.waiting = trajs; side(); openSec('data', true); throw new Error('Yörünge için yapı dosyası (topoloji) gerekli: PDB, mmCIF, GRO, PSF ya da PRMTOP ekleyin. Atom sırası tahmin edilmez.'); }
         await openSet(trajs.map((x) => ({ name: x.name, raw: x })), T); S.pending = null;
-      } else if (top) { const t = { name: top.name, raw: top }; if (S.waiting) { const w = S.waiting; S.waiting = null; await openSet(w.map((x) => ({ name: x.name, raw: x })), t); } else { S.pending = t; env.toast(`Yapı alındı: ${top.name}. Şimdi yörüngeyi ekleyin.`); } }
+      } else if (top) { const t = { name: top.name, raw: top }; if (S.waiting) { const w = S.waiting; S.waiting = null; await openSet(w.map((x) => ({ name: x.name, raw: x })), t); } else { S.pending = t; env.toast(`Yapı alındı: ${top.name}. Bu biçim yalnız yörüngeyle birlikte kullanılır.`); } }
       for (const x of G.hills) await attach('hills', x); for (const x of G.table) await attach('table', x);
       if (G.grad.length) { const a = act(); const id = a && a.info.grid == null && !a.info.nFrames ? a.id : `v${++seq}`; const c = G.count[0]; const info = await job('Izgara okunuyor', async () => E.call('attach', { id, name: stem(G.grad[0].name), kind: 'grid', file: G.grad[0].name, grad: await G.grad[0].text(), count: c ? await c.text() : null, countFile: c ? c.name : null, energy: S.unit })); adopt(id, info || await E.call('info', { id })); }
-      side(); series(); guide();
+      side(); series(); guide(); if (!S.sets.length) later(0);
     }
     /** Veri gelince sıradaki ayar bölümü kendiliğinden açılır; kullanıcı bir bölümü açık tutuyorsa yeri değişmez. */
     function guide() { if (S.sec && !S.secAuto) return; const s = act(); openSec(!s || S.pending || S.waiting || !s.info.ok ? 'data' : frameMethod() ? 'cv' : 'method', true); }
@@ -203,88 +209,103 @@
       if (kind === 'hills' && s.info.hills && !s.info.nFrames) S.method = 'metad'; side();
     }
     async function splitSet(s) { const l = s.trajs; await dropSet(s); for (const t of l) await openSet([t], s.top); }
-    async function dropSet(s) { S.sets = S.sets.filter((q) => q !== s); if (S.active === s.id) S.active = S.sets.length ? S.sets[0].id : null; if (S.R) { S.R = S.R.filter((r) => r.id !== s.id); S.on = 0; if (!S.R.length) clearRun(); } await E.call('remove', { id: s.id }); structs.delete(s.id); paint(); }
+    async function dropSet(s) { S.sets = S.sets.filter((q) => q !== s); if (S.active === s.id) S.active = S.sets.length ? S.sets[0].id : null; if (S.R) { S.R = S.R.filter((r) => r.id !== s.id); S.on = 0; if (!S.R.length) clearRun(); } await E.call('remove', { id: s.id }); structs.delete(s.id); paint(); if (!S.sets.length && !s.sampled) { S.auto = { key: null, name: '', error: '' }; later(0); } }
     function clearRun() { S.R = null; S.used = null; S.dirty = false; S.pick = null; S.near = []; S.t = -1; S.one = {}; S.matrix = null; S.pair = null; S.prof = null; S.shown = null; imgs = {}; cache.clear(); refs.clear(); if (mol) mol.clear(); }
     /** Hesap ekranından ya da sahneden gelen kareler: atoms [[simge, x, y, z]…] */
     /** Uygulamanın kendi dinamiğinden gelen kareler ve örnekleme verisi (js/calc-bias.js payload). */
-    async function openFrames({ name, atoms, frames, times = null, T = null, top = null, colvar = null, hills = null, windows = null, grid = null, axes = null }) {
+    async function openFrames(o) { await release(); return putFrames(o); }
+    async function putFrames({ name, atoms, frames, times = null, T = null, top = null, colvar = null, hills = null, windows = null, grid = null, axes = null, defs = null, extra = {} }) {
       if (!built) { build(); paint(); } if (axes) { S.axisNames = [0, 1].map((i) => (axes[i] ? axes[i].name : '')); S.axisUnits = [0, 1].map((i) => (axes[i] ? axes[i].unit : '')); } S.periods = ['auto', 'auto']; S.lo = [null, null]; S.hi = [null, null]; S.equil = 0;
       const id = `v${++seq}`; const t = top || { name: `${name}.xyz`, text: `${atoms.length}\n${name}\n${atoms.map((a) => `${a[0]} ${a[1]} ${a[2]} ${a[3]}`).join('\n')}\n` };
       let info = await job(`${name} alınıyor`, (tick) => E.call('open', { id, name, top: t, memory: { name, frames: frames.map((x) => (x instanceof Float32Array ? x : Float32Array.from(x.flatMap((a) => (a.length === 4 ? a.slice(1) : a))))), times } }, tick));
       if (colvar) info = await E.call('attach', { id, kind: 'table', file: 'COLVAR', text: colvar, energy: 'kJ/mol' }) || await E.call('info', { id }); if (hills) info = await E.call('attach', { id, kind: 'hills', file: 'HILLS', text: hills, energy: 'kJ/mol' }) || await E.call('info', { id });
       if (windows) info = await E.call('attach', { id, kind: 'windows', list: windows.list, file: 'pencereler.dat', files: windows.files, energy: 'kJ/mol' }) || await E.call('info', { id });
       if (grid) info = await E.call('attach', { id, kind: 'grid', file: 'abf.grad', grad: grid.grad, count: grid.count, countFile: 'abf.count', energy: 'kJ/mol' }) || await E.call('info', { id });
-      S.defs = []; if (T) S.T = T; adopt(id, info, { top: t, trajs: null }); if (axes && colvar) { const cols = info.table ? columns(info.table) : []; if (cols.length) { S.defs = cols.slice(0, 2).map((d, i) => ({ ...d, label: axes[i] ? axes[i].name : d.label, params: { ...d.params, unit: axes[i] ? axes[i].unit : '' } })); S.axes = S.defs.length > 1 ? [0, 1] : [0, null]; } } if (hills) S.method = 'metad'; if (windows) S.method = 'mbar'; if (grid) S.method = 'abf'; paint(); if (hills || windows || grid) await run(); return id;
+      S.defs = []; if (T) S.T = T; adopt(id, info, { top: t, trajs: null, ...extra }); if (defs) { S.defs = defsOf(defs); S.axes = [0, S.defs.length > 1 ? 1 : null]; } if (axes && colvar) { const cols = info.table ? columns(info.table) : []; if (cols.length) { S.defs = cols.slice(0, 2).map((d, i) => ({ ...d, label: axes[i] ? axes[i].name : d.label, params: { ...d.params, unit: axes[i] ? axes[i].unit : '' } })); S.axes = S.defs.length > 1 ? [0, 1] : [0, null]; } } if (hills) S.method = 'metad'; if (windows) S.method = 'mbar'; if (grid) S.method = 'abf'; paint(); if (hills || windows || grid) await run(); return id;
     }
-    /* ---------- dosyasız yol: uygulamada açık molekülden örnekleme ---------- */
-    /** Sahnedeki atomlardan { atoms, nb, order, name }: komşuluk seçim dizininden gelir. */
+    /* ---------- dosyasız yol: sahnedeki molekül kendiliğinden örneklenir ve çözümlenir ---------- */
+    let visible = false; let autoRun = null; let autoTok = 0; let autoTimer = null; const kept = new Map();
+    const external = () => S.sets.some((q) => !q.sampled);
+    /**
+     * Sahnedeki molekül: protein ve nükleik asitte kalıntı noktaları, ötekilerde en büyük bağlı parçanın atomları.
+     * why doluysa yapı örneklenemez; nedeni sayfada yazılır.
+     */
     function sceneMol() {
-      const at = (env.getAtoms && env.getAtoms()) || [];
-      if (!at.length) return null;
-      const I = M3D.Selection.index(at);
-      const atoms = at.map((a) => ({ el: M3D.Selection.elem(a), x: a.x, y: a.y, z: a.z }));
-      const order = (i, j) => { const k = (at[i].bonds || []).indexOf(at[j].index); return (at[i].bondOrder && at[i].bondOrder[k]) || 1; };
-      const c = env.getCurrent && env.getCurrent();
-      const name = (c && c.entry && (c.entry.name || (c.entry.meta && c.entry.meta.title))) || 'Sahnedeki molekül';
-      return { atoms, nb: I.nb, order, name };
+      const at = (env.getAtoms && env.getAtoms()) || []; if (!at.length) return null; const F = M3D.FelSample;
+      const c = env.getCurrent && env.getCurrent(); const e = (c && c.entry) || {}; const z = e.meta || {}; const name = String(z.label || (z.pdbId ? `${z.pdbId}${z.title ? ` · ${z.title}` : ''}` : '') || z.title || e.name || tr('Sahnedeki molekül')).slice(0, 80); const key = F.keyOf(at);
+      if (F.choose(at).kind === 'ag') return { kind: 'ag', key, name, mol: { kind: 'ag', atoms: F.beadsOf(at) }, at };
+      const I = M3D.Selection.index(at); const all = at.map((a) => ({ el: M3D.Selection.elem(a), x: a.x, y: a.y, z: a.z })); const { list, parts } = F.largest(all, I.nb); const pos = new Map(list.map((i, k) => [i, k]));
+      const nb = list.map((i) => I.nb[i].filter((j) => pos.has(j)).map((j) => pos.get(j))); const ord = list.map((i, k) => nb[k].map((q) => { const b = (at[i].bonds || []).indexOf(at[list[q]].index); return (b >= 0 && at[i].bondOrder && at[i].bondOrder[b]) || 1; }));
+      const m = { kind: 'atom', key, name, parts, mol: { kind: 'atom', atoms: list.map((i) => all[i]), nb, ord } };
+      if (list.length < 3) m.why = 'Bu yapıda üç atomdan kısa parçalar var; değişecek bir şekil olmadığından serbest enerji yüzeyi hesaplanmaz.';
+      else if (list.length > F.LIM.atoms) m.why = `Bu yapı ${big(list.length)} atomlu tek parça. Kendiliğinden örnekleme ${F.LIM.atoms} atoma kadar moleküllerde ve ${F.NET.min} kalıntıdan uzun protein ya da nükleik asitlerde çalışır.`;
+      return m;
     }
-    /** Açık moleküle örnekleme ayarları: dosya gerekmez. */
+    /** Süren kendiliğinden işi durdurur, örneklenmiş kümeleri kaldırır. Dosya açan her yol önce bunu çağırır. */
+    async function release() { autoTok++; clearTimeout(autoTimer); S.auto = { key: null, name: '', error: '' }; if (autoRun) { stopSample = 'drop'; E.cancel(); await autoRun.catch(() => {}); } if (S.sets.some((q) => q.sampled)) { await wipe((q) => q.sampled); paint(); } }
+    /** Kümeleri kaldırır; hiçbiri kalmazsa ayarlar yeni molekül için başa döner. */
+    async function wipe(which = () => true) {
+      const out = S.sets.filter(which); S.sets = S.sets.filter((q) => !which(q)); if (!S.sets.some((q) => q.id === S.active)) S.active = S.sets.length ? S.sets[0].id : null; if (out.length && S.R) { S.R = S.R.filter((r) => !out.some((q) => q.id === r.id)); S.on = 0; if (!S.R.length) clearRun(); }
+      for (const q of out) { structs.delete(q.id); await E.call('remove', { id: q.id }); }
+      if (!S.sets.length) Object.assign(S, { defs: [], axes: [0, 1], method: 'histogram', bins: [50, 50], lo: [null, null], hi: [null, null], range: { from: 1, to: '', stride: 1, discard: 0 }, weight: { field: '', kind: 'energy', unit: 'kJ/mol' }, pending: null, waiting: null, color: 0 });
+    }
+    /** Sahne değişti ya da ekran açıldı: kısa bir beklemeden sonra bakılır (art arda yüklemeler tek iş olur). */
+    function later(ms = 150) { clearTimeout(autoTimer); autoTimer = setTimeout(() => { if (visible) auto().catch(err); }, ms); }
+    function sceneChanged() { if (visible) later(); }
+    /** Kullanıcının isteği: sahnedeki molekül, yüklü veri ne olursa olsun baştan çözümlenir. */
+    const analyze = (opt) => auto({ force: true, opt });
+    /**
+     * Sahnedeki molekülün çözümlemesi. Zorlanmadıkça: dışarıdan veri yüklüyse dokunmaz, aynı molekül için ikinci kez çalışmaz
+     * (kullanıcı durdurduysa da yeniden başlatmaz).
+     */
+    async function auto({ force = false, opt = {} } = {}) {
+      clearTimeout(autoTimer); if (!built) { build(); paint(); } const cur = env.getCurrent && env.getCurrent(); if (S.busy && !autoRun) { if (force) throw new Error('Önce çalışan işlem bitsin ya da durdurulsun.'); return null; }
+      if (!force && (external() || S.pending || S.waiting || (cur && cur.entry && cur.entry.meta && cur.entry.meta.felFrame))) return null;
+      const m = sceneMol(); if (!force && S.auto.key === (m ? m.key : null)) return autoRun;
+      const p = release(); const my = autoTok; await p; if (my !== autoTok) return null;
+      S.auto = { key: m ? m.key : null, name: m ? m.name : '', error: (m && m.why) || '', fixed: !!(m && m.why), busy: !!m && !m.why };
+      autoRun = (async () => { if (S.sets.length) await wipe(); paint(); if (m && !m.why) await sampleRun(m, opt); else if (!m && force) env.toast('Sahnede molekül yok: adını yazın ya da bir molekül açın.', 'error'); })();
+      try { await autoRun; } catch (e) { if (my === autoTok && stopSample !== 'drop') { if (!e || e.code !== 'E_CANCEL') S.auto.error = (e && e.message) || String(e); err(e); } } finally { autoRun = null; if (my === autoTok) { S.auto.busy = false; if (!S.R) paint(); } }
+      return act();
+    }
+    /** Ada göre: molekül bulunur, sahnede açılır ve çözümlenir. */
+    async function find(q) {
+      const v = String(q || '').trim(); if (!v) { X.q.focus(); env.toast('Bir molekül adı, SMILES veya protein kodu yazın.', 'error'); return null; } if (!env.find) return null;
+      if (S.busy && !autoRun) throw new Error('Önce çalışan işlem bitsin ya da durdurulsun.'); const ok = await env.find(v); if (!ok) return null; if (built) X.q.select(); return auto({ force: external() || (!S.R && !autoRun) });
+    }
+    /** Örnekleme ayarları: sıcaklık, kare sayısı, tohum. Boş bırakılan değer yapıya göre seçilir. */
     function sampleDialog() {
-      const m = sceneMol();
-      if (!m) { env.toast('Sahnede molekül yok: önce bir molekül açın ya da arayın.', 'error'); return; }
-      const o = { T: 400, ps: 20, frames: 500, seed: 1 };
-      const info = h('p', { class: 'fel-hint' });
-      const num = (k, min, max, step, id) => number(o[k], (v) => { o[k] = v === '' ? o[k] : v; upd(); }, { min, max, step, id });
-      const go = btn('Örneklemeyi başlat', () => { d.close(); sampleRun(m, o).catch(err); }, { cls: 'btn primary', id: 'fel-sample-go' });
-      function upd() {
-        const p = M3D.FelSample.plan({ T: o.T, steps: Math.round(o.ps * 1000), stride: Math.max(1, Math.round((o.ps * 1000) / Math.max(1, o.frames))), seed: o.seed });
-        info.textContent = `${m.atoms.length} ${tr('atom')} · ${p.frames} ${tr('kare')} · ${f(p.length, 1)} ps · ${p.T} K`;
-        go.disabled = !(p.frames > 20);
-      }
-      const d = dialog('Açık molekülden örnekle', 'fel-sample-dialog', [
-        h('p', { class: 'fel-hint' }, h('span', { text: 'Örneklenecek yapı' }), h('span', { 'data-noi18n': true, text: `: ${m.name}` })),
-        h('div', { class: 'fel-grid' },
-          field('Sıcaklık (K)', num('T', 1, 2000, 10, 'fel-sample-T'), 'Yüksek sıcaklık engelleri daha sık aştırır; yüzey o sıcaklığın yüzeyidir'),
-          field('Süre (ps)', num('ps', 0.1, 2000, 1, 'fel-sample-ps'), 'Toplam benzetim süresi'),
-          field('Kare sayısı', num('frames', 20, 5000, 50, 'fel-sample-n'), 'Yüzey bu karelerden hesaplanır'),
-          field('Tohum', num('seed', 1, 999999, 1, 'fel-sample-seed'), 'Aynı tohum aynı yörüngeyi verir')),
-        info,
-        h('p', { class: 'fel-note warn', text: tr(M3D.FelSample.NOTE) }),
-      ], () => [go]);
-      upd();
+      const m = sceneMol(); if (!m) { env.toast('Sahnede molekül yok: adını yazın ya da bir molekül açın.', 'error'); return; } if (m.why) { env.toast(m.why, 'error'); return; }
+      const F = M3D.FelSample; const net = m.kind === 'ag'; const N = net ? F.network(m.mol.atoms) : null; const d0 = net ? F.netPlan(N) : F.autoPlan(m.mol.atoms.length); const o = { T: d0.T, frames: d0.frames, seed: 1 }; const info = h('p', { class: 'fel-hint' });
+      const num = (k1, min, max, step1, id) => number(o[k1], (v) => { o[k1] = v === '' ? d0[k1] : v; upd(); }, { min, max, step: step1, id }); const opt = () => ({ T: o.T, seed: o.seed, frames: o.frames, ...(net ? {} : { stride: d0.stride, equil: d0.equil, steps: d0.equil + o.frames * d0.stride }) });
+      const go = btn('Örneklemeyi başlat', () => { d.close(); more(m, opt()).catch(err); }, { cls: 'btn primary', id: 'fel-sample-go' });
+      function upd() { const p = net ? F.netPlan(N, opt()) : F.plan(opt()); info.textContent = `${net ? `${big(N.beads.length)} ${tr('kalıntı')}` : `${big(m.mol.atoms.length)} ${tr('atom')}`} · ${big(p.frames)} ${tr('kare')} · ${p.T} K`; go.disabled = !(p.frames >= 20); }
+      const d = dialog('Örnekleme ayarları', 'fel-sample-dialog', [h('p', { class: 'fel-hint' }, h('span', { text: 'Örneklenecek yapı' }), h('span', { 'data-noi18n': true, text: `: ${m.name}` })), h('div', { class: 'fel-grid' }, field('Sıcaklık (K)', num('T', 1, 2000, 10, 'fel-sample-T'), 'Yüzey bu sıcaklığın yüzeyidir'), field('Kare sayısı', num('frames', 20, net ? 5000 : F.LIM.frames, 50, 'fel-sample-n'), 'Çok kare az gürültü demektir'), field('Tohum', num('seed', 1, 999999, 1, 'fel-sample-seed'), 'Aynı tohum aynı kareleri verir')), info, h('p', { class: 'fel-hint', text: 'Aynı molekülün önceki sıcaklıkları silinmez; yüzeyler yan yana karşılaştırılır.' }), h('p', { class: 'fel-note warn', text: net ? F.NET_NOTE : F.NOTE })], () => [go]); upd();
     }
-    /** Örneklemeyi çalıştırır: kareler ve değişken çizelgesi doğrudan belleğe alınır, dosya yazılmaz. */
-    async function sampleRun(m, o) {
-      const p = M3D.FelSample.plan({ T: o.T, steps: Math.round(o.ps * 1000), stride: Math.max(1, Math.round((o.ps * 1000) / Math.max(1, o.frames))), seed: o.seed });
-      stopSample = false;
-      const out = await job('Örnekleniyor', async (tick) => {
-        const frames = []; const times = []; let sT = 0; let e0 = null; let eN = null; let last = Date.now();
-        for (const q of M3D.FelSample.stream(m.atoms, m.nb, m.order, p)) {
-          frames.push(q.frame); times.push(q.time); sT += q.T; if (e0 == null) e0 = q.E; eN = q.E;
-          if (Date.now() - last > 80) { last = Date.now(); tick(q.i / q.n, `${tr('Örnekleniyor')}: ${q.i + 1} / ${q.n} ${tr('kare')}`); await new Promise((r) => setTimeout(r)); if (stopSample) break; }
-        }
-        return { frames, times, meta: M3D.FelSample.meta(p, frames.length ? { meanT: sT / frames.length, drift: eN - e0 } : {}) };
-      });
-      if (!out.frames.length) { env.toast(`${tr('Örnekleme durduruldu')}: ${tr('kare alınmadı')}.`, 'error'); return; }
-      const cv = M3D.FelSample.colvar(out.frames, out.times, m.atoms, m.nb, m.order);
-      const name = `${m.name} · ${p.T} K`;
-      const id = await openFrames({ name, atoms: m.atoms.map((a, i) => [a.el, out.frames[0][3 * i], out.frames[0][3 * i + 1], out.frames[0][3 * i + 2]]), frames: out.frames, times: out.times, T: p.T, colvar: cv ? cv.text : null, axes: cv ? cv.axes : null });
-      const s = S.sets.find((q) => q.id === id);
-      if (s) s.sampled = out.meta;
-      S.bins = [0, 1].map(() => Math.max(12, Math.min(36, Math.round(Math.sqrt(out.frames.length / 3)))));
-      if (stopSample) env.toast(`${tr('Örnekleme durduruldu')}: ${out.frames.length} ${tr('kare alındı')}.`);
-      if (env.log) env.log({ kind: 'fel-sample', text: `Serbest enerji: açık molekülden örnekleme (${out.frames.length} kare, ${p.T} K)` });
-      side(); guide();
-      if (!reasons().length) await run();
+    /** Ayarlı örnekleme: aynı molekülün önceki koşulları kalır, başka molekülünkiler ve dış veri kalkar. */
+    async function more(m, opt) {
+      if (S.busy && !autoRun) throw new Error('Önce çalışan işlem bitsin ya da durdurulsun.'); if (autoRun || S.auto.key !== m.key || external()) { await release(); await wipe(); } autoTok++; clearTimeout(autoTimer); S.auto = { key: m.key, name: m.name, error: '', busy: true };
+      autoRun = sampleRun(m, opt); try { await autoRun; } finally { autoRun = null; S.auto.busy = false; if (!S.R) paint(); } return act();
     }
+    /** Örnekler, değişkenleri çıkarır ve yüzeyi hesaplar. Kareler doğrudan belleğe alınır, dosya yazılmaz. */
+    async function sampleRun(m, o = {}) {
+      stopSample = false; const F = M3D.FelSample; const { use = null, ...opt } = o; const tag = `${m.key}|${JSON.stringify(opt)}`; let out = kept.get(tag);
+      if (!out) { out = await job('Örnekleniyor', (tick) => E.call('sample', { mol: m.mol, o: opt }, tick)); if (!out.halted && stopSample !== 'drop') { kept.set(tag, out); while (kept.size > 4) kept.delete(kept.keys().next().value); } }
+      if (stopSample === 'drop') return null; if (out.frames.length < 20) { env.toast('Örnekleme durduruldu: yüzey için yeterli kare alınmadı.', 'error'); return null; }
+      const M = out.meta; const body = m.kind === 'ag' ? F.body(m.at, F.network(m.mol.atoms)) : null; const a = m.mol.atoms; const first = out.frames[0]; const cv = out.colvar;
+      const id = await putFrames({ name: `${m.name} · ${f(M.T, 0)} K`, atoms: a.map((q, i) => [q.el, first[3 * i], first[3 * i + 1], first[3 * i + 2]]), frames: out.frames, times: out.times, T: M.T, top: out.top ? { name: 'molekul.pdb', text: out.top } : null, colvar: cv ? cv.text : null, axes: cv ? cv.axes : null, defs: out.defs, extra: { sampled: M, vars: cv ? cv.stats : null, body, key: m.key } });
+      if (stopSample === 'drop') return null; const s = S.sets.find((q) => q.id === id); if (use && s) { const old = [S.defs, S.axes]; S.defs = use.defs; S.axes = use.axes; if (unfit(s) || !S.defs.length || S.axes[0] == null) [S.defs, S.axes] = old; }
+      S.bins = [0, 1].map(() => Math.max(12, Math.min(36, Math.round(Math.sqrt(out.frames.length / 3))))); if (out.halted) env.toast(`${tr('Örnekleme durduruldu')}: ${big(out.frames.length)} ${tr('kare alındı')}.`); if (env.log) env.log({ kind: 'fel-sample', text: `Serbest enerji: açık molekülden örnekleme (${out.frames.length} kare, ${M.T} K)` });
+      side(); if (!reasons().length) await run(); return id;
+    }
+    /** Yapısız yörünge bekliyorsa sahnedeki atomlar topoloji olur. */
     async function useCurrent() {
-      const c = env.getCurrent && env.getCurrent(); if (!c || !c.entry || !c.entry.data) { env.toast('Sahnede yapı yok; önce bir PDB ya da mmCIF açın.', 'error'); return; } const fm = String(c.entry.format || 'pdb').toLowerCase();
-      if (!['pdb', 'cif', 'mmcif', 'xyz'].includes(fm)) { env.toast('Sahnedeki yapı yörünge için kullanılamıyor; PDB, mmCIF ya da XYZ olmalı.', 'error'); return; } const t = { name: `sahne.${fm}`, text: c.entry.data };
-      if (S.waiting) { const w = S.waiting; S.waiting = null; await openSet(w.map((x) => ({ name: x.name, raw: x })), t); } else { S.pending = t; side(); env.toast('Sahnedeki yapı topoloji olarak kullanılacak; şimdi yörüngeyi ekleyin.'); }
+      const at = (env.getAtoms && env.getAtoms()) || []; const w = S.waiting; if (!w) return; if (!at.length) { env.toast('Sahnede molekül yok: adını yazın ya da bir molekül açın.', 'error'); return; }
+      const c = env.getCurrent && env.getCurrent(); const fm = String((c && c.entry && c.entry.format) || '').toLowerCase(); const t = ['pdb', 'cif', 'mmcif'].includes(fm) ? { name: `sahne.${fm}`, text: c.entry.data } : { name: 'sahne.xyz', text: `${at.length}\nsahne\n${at.map((a) => `${M3D.Selection.elem(a)} ${a.x} ${a.y} ${a.z}`).join('\n')}\n` }; S.waiting = null; await openSet(w.map((x) => ({ name: x.name, raw: x })), t); side(); guide();
     }
     async function example() {
       const get = async (n) => { const r = await root.fetch(`assets/ornek/serbest-enerji/${n}`); if (!r.ok) throw new Error(`Örnek dosyası okunamadı: ${n}`); return new Uint8Array(await r.arrayBuffer()); };
-      const top = { name: 'peptit.pdb', raw: await get('peptit.pdb') }; S.defs = []; S.T = 300; await openSet([{ name: 'bosluk.xtc', raw: await get('bosluk.xtc') }], top, { name: tr('Vakum') }); await openSet([{ name: 'su-1.xtc', raw: await get('su-1.xtc') }, { name: 'su-2.xtc', raw: await get('su-2.xtc') }], top, { name: tr('Su (örtük)') });
+      await release(); const top = { name: 'peptit.pdb', raw: await get('peptit.pdb') }; S.defs = []; S.T = 300; await openSet([{ name: 'bosluk.xtc', raw: await get('bosluk.xtc') }], top, { name: tr('Vakum') }); await openSet([{ name: 'su-1.xtc', raw: await get('su-1.xtc') }, { name: 'su-2.xtc', raw: await get('su-2.xtc') }], top, { name: tr('Su (örtük)') });
       const s = act().info.suggestions.find((q) => /^φ/.test(q.name)); if (s) { S.defs = defsOf(s.defs); S.axes = [0, 1]; } S.bins = [36, 36]; S.active = S.sets[S.sets.length - 2].id; await run();
     }
 
@@ -302,7 +323,7 @@
     function unfit(q) { for (const d of S.defs) { const D = CV.byId(d.type); if (D.external) { const c = (d.params || {}).field; if (c && !(q.info.table && q.info.table.fields.includes(c))) return `${q.name}: "${c}" sütunu yok.`; } else if (!D.expression && !q.info.top) return `${q.name}: ${D.name} için yörünge gerekli.`; } return null; }
     const usable = () => S.sets.filter((q) => q.info.nFrames && methodState(S.method, q).ok && !unfit(q));
     function reasons() {
-      const L = []; const s = act(); if (!s) return ['Veri ekleyin: yörünge ve yapı, değişken dosyası, tepe dosyası ya da pencereler.']; const use = frameMethod() ? S.sets.filter((q) => q.info.nFrames && !unfit(q)) : [s]; if (frameMethod() && !use.length) L.push(...S.sets.filter((q) => q.info.nFrames).map(unfit).slice(0, 2));
+      const L = []; const s = act(); if (!s) return [S.auto.error || (S.busy ? 'Molekül çözümleniyor.' : 'Molekül seçin: adını yazın ya da sahnede açın.')]; const use = frameMethod() ? S.sets.filter((q) => q.info.nFrames && !unfit(q)) : [s]; if (frameMethod() && !use.length) L.push(...S.sets.filter((q) => q.info.nFrames).map(unfit).slice(0, 2));
       for (const q of use) if (!q.info.ok) L.push(`${q.name}: veri denetiminden geçmedi.`); const m = methodState(S.method); if (!m.ok) L.push(m.why); if (!(Number(S.T) > 0)) L.push('Sıcaklık girin.');
       if (frameMethod()) { if (!S.defs.length) L.push('En az bir değişken tanımlayın.'); else if (S.axes[0] == null) L.push('X ekseni için bir değişken seçin.'); S.defs.forEach((d, i) => { const D = CV.byId(d.type); for (const z of D.sels) if (z.id !== 'fit' && !String((d.sels || {})[z.id] || '').trim()) L.push(`Değişken ${i + 1}: ${z.label} seçimi boş.`); const c = X[`count${i}`]; if (c) for (const [id, q] of Object.entries(c)) if (q && q.error) L.push(`Değişken ${i + 1}: ${q.error}`); if (d.type === 'column' && !(d.params || {}).field) L.push(`Değişken ${i + 1}: sütun seçin.`); }); }
       if (S.method === 'weighted' && !S.weight.field) L.push('Ağırlık sütununu seçin.'); return L;
@@ -315,22 +336,23 @@
       X.side.scrollTop = keep; if (fid) { const e = document.getElementById(fid); if (e) e.focus({ preventScroll: true }); } status(); if (!S.R) start0();
     }
     function dataBody(s) {
-      const B = [h('div', { class: 'fel-row' }, btn('Dosya ekle…', () => env.els.file.click(), { id: 'fel-add', cls: 'btn ghost sm', title: 'Yapı: PDB, mmCIF, GRO, PSF, PRMTOP · Yörünge: XTC, TRR, DCD, NetCDF, çok modelli PDB/GRO/XYZ · Değişkenler: COLVAR, xvg, CSV · HILLS · ızgara' }), btn('Şemsiye pencereleri…', () => umbrella({}).catch(err), { id: 'fel-umb-open' }), btn('Sahnedeki yapı', () => useCurrent().catch(err), { title: 'Sahnede açık yapıyı topoloji olarak kullanır' })),
-        h('div', { class: 'fel-row' }, btn('Açık molekülden örnekle…', () => sampleDialog(), { cls: 'btn primary sm', id: 'fel-sample-open', title: 'Dosya gerekmez: uygulamada açık molekülden kare üretilir' }))];
-      const old = env.saved ? env.saved() : []; if (old.length) B.push(field('Projedeki kayıt', select('', [['', 'Ayarlarını yükle…'], ...old.map((q, i) => [String(i), `${q.name} · ${String(q.at).slice(0, 10)}`])], (v) => { if (v === '') return; restore(old[Number(v)]); env.toast('Kayıttaki ayarlar yüklendi; aynı dosyaları seçip hesaplayın.'); }, { raw: true, id: 'fel-saved' }), null, 'wide'));
+      const now = S.auto.name; const B = [h('div', { class: 'fel-row' }, btn('Sahnedeki molekülü çözümle', () => analyze().catch(err), { cls: 'btn primary sm', id: 'fel-scene-run', disabled: !!S.busy && !autoRun, title: 'Kareler, değişkenler ve yüzey kendiliğinden hesaplanır; dosya gerekmez' }), btn('Örnekleme ayarları…', () => sampleDialog(), { id: 'fel-sample-open', title: 'Sıcaklık, kare sayısı ve tohum; aynı molekülü başka sıcaklıkta karşılaştırın' })), now ? null : h('p', { class: 'fel-hint', text: 'Molekülün adını üstteki kutuya yazın ya da sahnede bir molekül açın. Dosya gerekmez.' })].filter(Boolean);
+      const old = env.saved ? env.saved() : []; if (old.length) B.push(field('Projedeki kayıt', select('', [['', 'Ayarlarını yükle…'], ...old.map((q, i) => [String(i), `${q.name} · ${String(q.at).slice(0, 10)}`])], (v) => { if (v === '') return; reopen(old[Number(v)]).catch(err); }, { raw: true, id: 'fel-saved' }), null, 'wide'));
       const sm = S.sets.find((q) => q.sampled);
       if (sm) B.push(note('warn', `${sm.name}: ${tr(sm.sampled.note)}`));
-      if (S.pending) B.push(note('info', `Yapı hazır: ${S.pending.name}. Yörüngeyi ekleyin.`)); if (S.waiting) B.push(note('warn', `Yapı dosyası bekleniyor: ${S.waiting.map((x) => x.name).join(', ')}`)); if (!S.sets.length) B.push(h('p', { class: 'fel-empty', text: 'Dosyaları buraya bırakabilirsiniz. Her koşul ya da molekül ayrı bir satır olur; aynı koşulun yinelemeleri birlikte seçilir.' }));
+      if (S.pending) B.push(note('info', `Yapı hazır: ${S.pending.name}. Bu biçim yalnız yörüngeyle birlikte kullanılır.`)); if (S.waiting) B.push(note('warn', `Yapı dosyası bekleniyor: ${S.waiting.map((x) => x.name).join(', ')}`), btn('Sahnedeki yapıyı kullan', () => useCurrent().catch(err), { id: 'fel-use-scene' }));
       for (const q of S.sets) {
         const I = q.info; const m = []; if (I.top) m.push(`${big(I.top.atoms)} atom`); if (I.nFrames) m.push(`${big(I.nFrames)} ${I.top ? 'kare' : 'satır'}`); if (I.nFrames && I.dt && I.parts.length) m.push(ps(I.dt * I.nFrames)); if (I.parts.length > 1) m.push(`${I.parts.length} yineleme`); if (I.hills) m.push(`${big(I.hills.n)} tepe${I.hills.biasf > 1 ? `, γ = ${f(I.hills.biasf, 0)}` : ''}`); if (I.windows) m.push(`${I.windows.n} pencere`); if (I.grid) m.push(`${I.grid.axes.map((a) => a.n).join(' × ')} ızgara`);
         const nm = h('input', { type: 'text', class: 'fel-name', 'data-noi18n': true, 'aria-label': 'Koşul adı', onchange: () => { const v = nm.value.trim().slice(0, 60); if (!v) { nm.value = q.name; return; } q.name = v; I.name = v; E.call('rename', { id: q.id, name: v }); if (S.R) { for (const r of S.R) if (r.id === q.id) r.name = v; draw(); results(); } } }); nm.value = q.name;
         const tot = I.files.reduce((a, x) => a + x.size, 0);
-        B.push(h('div', { class: `fel-set${q === s ? ' on' : ''}`, 'data-set': q.id, onclick: (e) => { if (S.active !== q.id && !e.target.closest('button, input')) { S.active = q.id; if (S.R) { const i = S.R.findIndex((r) => r.id === q.id); if (i >= 0) pickSet(i); } side(); } } }, h('div', { class: 'fel-sethead' }, h('i', { class: 'fel-dot', style: `background:${q.color}` }), nm, h('button', { type: 'button', class: 'fel-x', title: 'Veriyi çıkar', 'aria-label': 'Veriyi çıkar', onclick: () => dropSet(q).catch(err), text: '×' })), h('p', { class: 'fel-meta', text: m.join(' · ') }), h('p', { class: 'fel-files', 'data-noi18n': true, text: `${I.files.slice(0, 5).map((x) => x.name).join(', ')}${I.files.length > 5 ? ` +${I.files.length - 5}` : ''}${tot ? ` · ${size(tot)}` : ''}` }), ...I.issues.filter((x) => x.level !== 'info').map((x) => note(x.level, x.msg)), q === s && I.issues.some((x) => x.level === 'info') ? h('details', { class: 'fel-mini' }, h('summary', { text: 'Denetim notları' }), ...I.issues.filter((x) => x.level === 'info').map((x) => note('info', x.msg))) : null, q.trajs && q.trajs.length > 1 ? btn('Yinelemeleri ayrı koşul yap', () => splitSet(q).catch(err)) : null));
+        B.push(h('div', { class: `fel-set${q === s ? ' on' : ''}`, 'data-set': q.id, onclick: (e) => { if (S.active !== q.id && !e.target.closest('button, input')) { S.active = q.id; if (S.R) { const i = S.R.findIndex((r) => r.id === q.id); if (i >= 0) pickSet(i); } side(); } } }, h('div', { class: 'fel-sethead' }, h('i', { class: 'fel-dot', style: `background:${q.color}` }), nm, h('button', { type: 'button', class: 'fel-x', title: 'Veriyi çıkar', 'aria-label': 'Veriyi çıkar', onclick: () => dropSet(q).catch(err), text: '×' })), h('p', { class: 'fel-meta', text: m.join(' · ') }), q.sampled ? h('p', { class: 'fel-files', text: q.sampled.engine }) : h('p', { class: 'fel-files', 'data-noi18n': true, text: `${I.files.slice(0, 5).map((x) => x.name).join(', ')}${I.files.length > 5 ? ` +${I.files.length - 5}` : ''}${tot ? ` · ${size(tot)}` : ''}` }), ...I.issues.filter((x) => x.level !== 'info' && !q.sampled).map((x) => note(x.level, x.msg)), q === s && !q.sampled && I.issues.some((x) => x.level === 'info') ? h('details', { class: 'fel-mini' }, h('summary', { text: 'Denetim notları' }), ...I.issues.filter((x) => x.level === 'info').map((x) => note('info', x.msg))) : null, q.trajs && q.trajs.length > 1 ? btn('Yinelemeleri ayrı koşul yap', () => splitSet(q).catch(err)) : null));
       }
+      B.push(h('details', { class: 'fel-mini', id: 'fel-files', prop: { open: S.files }, ontoggle: (e) => { S.files = e.currentTarget.open; } }, h('summary', { text: 'Dışarıda hesaplanmış koşu (isteğe bağlı)' }), h('p', { class: 'fel-hint', text: 'Başka bir programda yapılmış dinamik koşusu varsa dosyaları buradan eklenir ya da sayfaya bırakılır. Her koşul ayrı bir satır olur; aynı koşulun yinelemeleri birlikte seçilir.' }),
+        h('div', { class: 'fel-row' }, btn('Dosya ekle…', () => env.els.file.click(), { id: 'fel-add', title: 'Yapı: PDB, mmCIF, GRO, PSF, PRMTOP · Yörünge: XTC, TRR, DCD, NetCDF, çok modelli PDB/GRO/XYZ · Değişkenler: COLVAR, xvg, CSV · HILLS · ızgara' }), btn('Şemsiye pencereleri…', () => umbrella({}).catch(err), { id: 'fel-umb-open' }), btn('Örnek aç', () => example().catch(err), { id: 'fel-example', title: 'Uygulamayla gelen küçük peptit yörüngesi: vakum ve su, iki koşul' }))));
       return B;
     }
     function cvBody(s) {
-      const B = []; if (!frameMethod()) return [note('info', 'Bu yöntemde değişkenler dosyanın kendisinden gelir; seçim gerekmez.')]; const I = s && s.info; if (!I || !I.nFrames) return [h('p', { class: 'fel-empty', text: 'Önce yörünge ya da değişken dosyası ekleyin.' })];
+      const B = []; if (!frameMethod()) return [note('info', 'Bu yöntemde değişkenler dosyanın kendisinden gelir; seçim gerekmez.')]; const I = s && s.info; if (!I || !I.nFrames) return [h('p', { class: 'fel-empty', text: 'Molekül seçilince değişkenleri burada kendiliğinden listelenir.' })];
       const sg = [...(I.suggestions || [])]; if (I.table) { const c = columns(I.table); if (c.length) sg.push({ name: c.slice(0, 2).map((q) => q.label).join(' × '), defs: c.slice(0, 2) }); }
       if (sg.length) B.push(field('Hazır seçim', select('', [['', 'Seçin…'], ...sg.map((q, i) => [String(i), q.name])], (v) => { if (v === '') return; S.defs = defsOf(sg[Number(v)].defs); S.axes = S.defs.length > 1 ? [0, 1] : [0, null]; S.lo = [null, null]; S.hi = [null, null]; touch(); }, { id: 'fel-suggest' }), 'Yapıya bakarak önerilen değişkenler; sonra elle değiştirebilirsiniz'));
       S.defs.forEach((d, i) => B.push(cvCard(d, i, I))); B.push(h('div', { class: 'fel-row' }, btn('+ Değişken', () => { S.defs.push(I.top ? { type: 'rg', sels: { a: 'hepsi' }, params: {} } : { type: 'column', sels: {}, params: { field: '', unit: '', period: '' } }); if (S.axes[0] == null) S.axes[0] = S.defs.length - 1; else if (S.axes[1] == null) S.axes[1] = S.defs.length - 1; touch(); }, { id: 'fel-cv-add', disabled: S.defs.length >= 6, title: 'En çok altı değişken; ikisi eksen olur, kalanı karşılaştırmada ve formüllerde kullanılır' })));
@@ -378,8 +400,8 @@
     }
     function status() {
       if (!built) return; const L = reasons(); const r = R(); X.runbox.replaceChildren(...(L.length ? [h('ul', { class: 'fel-why' }, ...L.slice(0, 3).map((t) => h('li', { text: t })))] : S.dirty ? [note('warn', 'Ayarlar değişti; yüzey eski ayarlarla.')] : []), btn(S.R ? 'Yeniden hesapla' : 'Yüzeyi hesapla', () => run().catch(err), { id: 'fel-run', cls: 'btn primary', disabled: L.length > 0 || !!S.busy }));
-      X.busy.hidden = !S.busy && !(S.R && S.dirty && !S.sec && !L.length); if (S.busy) X.busy.replaceChildren(h('p', { class: 'fel-busytext', text: S.busy.text }), h('progress', { max: 1, prop: { value: S.busy.p || 0 } }), btn('Durdur', () => { stopSample = true; E.cancel(); }, { id: 'fel-cancel' })); else X.busy.replaceChildren(h('p', { class: 'fel-busytext', text: 'Ayarlar değişti; yüzey eski ayarlarla.' }), btn('Yeniden hesapla', () => run().catch(err)));
-      const c = (v, title, cls) => h('span', { class: `fel-chip${cls ? ` ${cls}` : ''}`, title, text: v }); const n = r ? r.axes.length : frameMethod() ? S.defs.length : 0; X.chips.replaceChildren(c(S.busy ? 'Çalışıyor' : S.R ? (S.dirty ? 'Ayarlar değişti' : 'Hazır') : L.length ? 'Ayar bekliyor' : 'Hesaplanabilir', 'Durum', S.busy ? 'run' : S.R && !S.dirty ? 'ok' : ''), c(`${f(Number((r && r.T) || S.T) || NaN, 0)} K`, 'Sıcaklık'), ...(n ? [c(`${n} değişken`, 'Değişken')] : []), c(r ? C.byId(r.method).short : C.byId(S.method).short, 'Yöntem'), ...(r ? [c(`${big(r.samples)} örnek`, 'Örnek')] : []), c('minimum = 0', 'Enerji başvurusu')); rails();
+      X.busy.hidden = !S.busy && !(S.R && S.dirty && !S.sec && !L.length); if (S.busy) X.busy.replaceChildren(h('p', { class: 'fel-busytext', text: S.busy.text }), h('progress', { max: 1, prop: { value: S.busy.p || 0 } }), btn('Durdur', () => { stopSample = stopSample || true; E.cancel(); }, { id: 'fel-cancel' })); else X.busy.replaceChildren(h('p', { class: 'fel-busytext', text: 'Ayarlar değişti; yüzey eski ayarlarla.' }), btn('Yeniden hesapla', () => run().catch(err)));
+      const c = (v, title, cls) => h('span', { class: `fel-chip${cls ? ` ${cls}` : ''}`, title, text: v }); const n = r ? r.axes.length : frameMethod() ? S.defs.length : 0; X.chips.replaceChildren(c(S.busy ? 'Çalışıyor' : S.R ? (S.dirty ? 'Ayarlar değişti' : 'Hazır') : !act() ? 'Molekül bekleniyor' : L.length ? 'Ayar bekliyor' : 'Hesaplanabilir', 'Durum', S.busy ? 'run' : S.R && !S.dirty ? 'ok' : ''), c(`${f(Number((r && r.T) || S.T) || NaN, 0)} K`, 'Sıcaklık'), ...(n ? [c(`${n} değişken`, 'Değişken')] : []), c(r ? C.byId(r.method).short : C.byId(S.method).short, 'Yöntem'), ...(r ? [c(`${big(r.samples)} örnek`, 'Örnek')] : []), c('minimum = 0', 'Enerji başvurusu')); rails();
     }
 
     /* ---------- çalıştırma ---------- */
@@ -391,7 +413,7 @@
     const range = () => ({ from: Math.max(1, Number(S.range.from) || 1), to: S.range.to === '' ? null : Number(S.range.to), stride: Math.max(1, Number(S.range.stride) || 1), discard: Math.max(0, Number(S.range.discard) || 0) });
     async function run() {
       const why = reasons(); if (why.length) throw new Error(why[0]); const left = frameMethod() ? S.sets.filter((q) => q.info.nFrames && unfit(q)) : []; if (left.length) env.toast(`Hesaba katılmadı: ${left.map(unfit).join(' ')}`); const ids = frameMethod() ? usable().map((q) => q.id) : [act().id]; const defs = JSON.parse(JSON.stringify(S.defs)); const axes = S.axes.filter((a) => a != null); const args = { ids, defs: frameMethod() ? defs : [], axes, range: range(), length: S.length, cfg: config() };
-      const out = await job('Hesaplanıyor', (tick) => E.call('analyze', args, tick)); clearRun(); S.R = out; S.used = args; S.on = Math.max(0, out.findIndex((r) => r.id === S.active)); S.pair = R().pairs.find((p) => p.path) || null; const two = R().axes.length === 2; if (!two && !['profile'].includes(S.tab)) S.tab = 'profile'; else if (two && S.tab === 'profile') S.tab = 'map'; if (!tabState(S.tab).ok) S.tab = two ? 'map' : 'profile';
+      const out = await job('Hesaplanıyor', (tick) => E.call('analyze', args, tick)); for (const r of out) { const q = S.sets.find((z) => z.id === r.id); if (q && q.sampled) { r.transitions = null; r.noRates = M3D.FelSample.NO_RATES; r.qual = q.sampled.engine; if (r.series) r.series.time = null; } } clearRun(); S.R = out; S.used = args; S.on = Math.max(0, out.findIndex((r) => r.id === S.active)); S.pair = R().pairs.find((p) => p.path) || null; const two = R().axes.length === 2; if (!two && !['profile'].includes(S.tab)) S.tab = 'profile'; else if (two && S.tab === 'profile') S.tab = 'map'; if (!tabState(S.tab).ok) S.tab = two ? 'map' : 'profile';
       if (S.secAuto) { S.sec = null; S.secAuto = false; } if (env.log) env.log({ type: 'fel', action: 'run', title: `${R().methodName}: ${out.map((r) => r.name).join(', ')}`.slice(0, 160) }); paint(); if (R().basins.length && R().reps && R().reps[0] && R().reps[0].frame != null) await showBasin(0); return out;
     }
     function pickSet(i) { S.on = i; const r = R(); S.active = r.id; S.pair = r.pairs.find((p) => p.path) || null; S.pick = null; S.near = []; S.t = -1; S.prof = null; side(); tools(); draw(); results(); series(); drawers(); if (r.reps && r.reps[0] && r.reps[0].frame != null) showBasin(0).catch(err); }
@@ -423,7 +445,7 @@
       if (S.tab === 'map' && r.marginals && (S.R.length < 2 || !L.all)) B.push(t('marginals', 'marginals', 'Kenar dağılımları')); if (S.tab === 'surface') B.push(t('mesh', 'mesh', 'Ağ çizgileri'), t('light', 'light', 'Işık ve gölge'), t('cap', 'cap', 'Boş alanı tavanda göster: örneklenmemiş aralıklar en üst renkte düz gösterilir; değer değildir'));
       X.top.replaceChildren(...(A.length ? [h('div', { class: 'ix-adds' }, ...A)] : [])); X.top.hidden = !A.length; X.tools.replaceChildren(...B); if (keep) { const e = document.getElementById(keep); if (e) e.focus({ preventScroll: true }); }
     }
-    const caption = (r) => { const t = tr; return [`${t(r.methodName)}`, `T = ${f(r.T, 0)} K`, t('en düşük değer = 0'), `${big(r.samples)} ${t(r.sampleKind || 'kare')}`, r.boot ? t('belirsizlik: blok önyükleme') : null, S.look.cap && S.tab === 'surface' ? t('tavandaki düz alan örneklenmemiştir') : t('boş alan örneklenmemiştir'), r.smooth ? `${t('düzleştirme')} σ = ${f(r.smooth, 1)}` : t('düzleştirme yok')].filter(Boolean).join(' · '); };
+    const caption = (r) => { const t = tr; return [`${t(r.methodName)}`, `T = ${f(r.T, 0)} K`, t('en düşük değer = 0'), `${big(r.samples)} ${t(r.sampleKind || 'kare')}`, r.qual ? `${t(r.qual)}: ${t('niteliksel')}` : null, r.boot ? t('belirsizlik: blok önyükleme') : null, S.look.cap && S.tab === 'surface' ? t('tavandaki düz alan örneklenmemiştir') : t('boş alan örneklenmemiştir'), r.smooth ? `${t('düzleştirme')} σ = ${f(r.smooth, 1)}` : t('düzleştirme yok')].filter(Boolean).join(' · '); };
     const shownAt = (r) => { const s = r.series; if (!s || S.t < 0 || r !== R()) return null; return r.use.map((i) => s.cvs[i].values[S.t]); };
     const panelOf = (r, o = {}) => { const c = (S.sets.find((q) => q.id === r.id) || {}).color; const mine = r === R(); return { r, title: S.R.length > 1 && !o.one ? r.name : '', color: o.color ? c : undefined, points: r.series && r.axes.length === 2 ? r.use.map((i) => r.series.cvs[i].values) : null, path: S.look.path && mine && S.pair && S.pair.path ? S.pair.path : null, selected: mine ? S.pick && S.pick.at : null, frame: mine ? shownAt(r) : null, curves: o.curves && r.marginals ? r.axes.map((a, d) => ({ x: a.centers, p: r.marginals[d].P })) : null }; };
     function cards() {
@@ -438,7 +460,10 @@
     function blank(...kids) { if (fig) { fig.destroy(); fig = null; } X.plot.textContent = ''; X.plot.dataset.kind = ''; X.plot.append(h('div', { class: 'fel-blank' }, ...kids)); }
     function base() { const L = S.look; return { unit: { name: S.unit, k: k() }, palette: L.palette, isolines: L.isolines, isolabels: L.isolabels, names: L.names, outlines: L.outlines, points: L.points, max: Number(L.max) || null, mesh: L.mesh, light: L.light, cap: L.cap, caption: caption(R()) }; }
     /** Hesaptan önceki kâğıt: veri yoksa dosya ekleme, varsa sıradaki adım. */
-    function start0() { molbar(); blank(h('h3', { text: S.sets.length ? 'Yüzey henüz hesaplanmadı' : 'Molekülden başlayın ya da yörünge ekleyin' }), h('p', { text: S.sets.length ? 'Değişkenleri ve yöntemi sol çubuktan denetleyin, sonra üçgene basın.' : 'Dosya zorunlu değil: uygulamada açık molekülden örnekleme başlatabilirsiniz. Dışarıda hesaplanmış bir koşu için yapı ve yörünge dosyasını birlikte seçin; hazır örnek de açılabilir.' }), S.sets.length ? h('div', { class: 'fel-row' }, btn('Değişkenler', () => openSec('cv')), btn('Yüzeyi hesapla', () => (reasons().length ? openSec(missing(), true) : run().catch(err)), { cls: 'btn primary sm' })) : h('div', { class: 'fel-row' }, btn('Açık molekülden örnekle…', () => sampleDialog(), { cls: 'btn primary sm', id: 'fel-sample-start' }), btn('Dosya ekle…', () => env.els.file.click()), btn('Örnek aç', () => example().catch(err), { id: 'fel-example', title: 'Uygulamayla gelen küçük peptit yörüngesi: vakum ve su, iki koşul' }))); }
+    function start0() {
+      molbar(); const e = S.auto.error; const on = S.busy || S.auto.busy; const head = on ? [h('h3', {}, raw(S.auto.name ? `${S.auto.name} ` : ''), h('span', { text: 'çözümleniyor' })), 'Kareler örnekleniyor, değişkenler ve yüzey hesaplanıyor. Bir şey eklemeniz gerekmez.'] : S.sets.length ? [h('h3', { text: 'Yüzey henüz hesaplanmadı' }), 'Değişkenleri ve yöntemi sol çubuktan denetleyin, sonra üçgene basın.'] : e ? [h('h3', { text: 'Bu molekül çözümlenemedi' }), e] : [h('h3', { text: 'Bir molekül seçin' }), 'Adını üstteki kutuya yazın ya da sahnede bir molekül açın. Kareler, değişkenler ve serbest enerji yüzeyi kendiliğinden hesaplanır; dosya gerekmez.'];
+      blank(head[0], h('p', { text: head[1] }), on ? null : h('div', { class: 'fel-row' }, ...(S.sets.length ? [btn('Yüzeyi hesapla', () => run().catch(err), { cls: 'btn primary', disabled: reasons().length > 0 })] : [btn('Molekül ara', () => X.q.focus(), { cls: 'btn primary', id: 'fel-go-find' }), ...(e && !S.auto.fixed ? [btn('Yeniden dene', () => analyze().catch(err), { id: 'fel-retry' })] : [])])));
+    }
     /** Yan yana koşullar okunur boyda sığıyor mu? Sığmazsa yalnız seçili koşul çizilir; sayfa genişleyince geri gelir. */
     function tight() {
       const n = S.R ? Math.min(6, S.R.length) : 0; const need = { surface: 210, map: 120, density: 120 }[S.tab]; if (n < 2 || !need || !S.look.all || R().axes.length < 2) return false; const w = X.plot.clientWidth - 70; const H = X.plot.clientHeight - 40; if (w <= 0 || H <= 0) return false; let best = 0; for (let c = 1; c <= n; c++) best = Math.max(best, Math.min(w / c, H / Math.ceil(n / c)));
@@ -470,10 +495,11 @@
     }
 
     /* ---------- seçim ve 3B yapı ---------- */
-    async function structure(id) { if (!structs.has(id)) structs.set(id, await E.call('structure', { id })); return structs.get(id); }
+    const bodyOf = (id) => { const q = S.sets.find((z) => z.id === id); return (q && q.body) || null; };
+    async function structure(id) { const b = bodyOf(id); if (b) return b.struct; if (!structs.has(id)) structs.set(id, await E.call('structure', { id })); return structs.get(id); }
     /** Kareler başvuruya hizalı gelir; başvuru, veri kümesinden gösterilen ilk karedir (aynı atom sayılı koşullarda ortaktır). */
     async function coords(id, list) {
-      const s = await structure(id); const key = `${s.atoms.length}`; const miss = list.filter((q) => !cache.has(`${id}|${q}`)); if (miss.length) { const z = await E.call('frames', { id, list: miss, align: S.repSel || null, ref: refs.get(key) || null }); const n = 3 * z.n; miss.forEach((q, i) => { cache.set(`${id}|${q}`, z.xyz.slice(i * n, (i + 1) * n)); }); if (!refs.has(key)) refs.set(key, cache.get(`${id}|${miss[0]}`)); while (cache.size > 600) cache.delete(cache.keys().next().value); } return list.map((q) => cache.get(`${id}|${q}`)).filter(Boolean);
+      const s = await structure(id); const body = bodyOf(id); const key = body ? `ag:${id}` : `${s.atoms.length}`; if (body) refs.set(key, body.base); const miss = list.filter((q) => !cache.has(`${id}|${q}`)); if (miss.length) { const z = await E.call('frames', { id, list: miss, align: S.repSel || null, ref: refs.get(key) || null }); const n = 3 * z.n; miss.forEach((q, i) => { const x = z.xyz.slice(i * n, (i + 1) * n); cache.set(`${id}|${q}`, body ? body.shift(x) : x); }); if (!refs.has(key)) refs.set(key, cache.get(`${id}|${miss[0]}`)); while (cache.size > 600) cache.delete(cache.keys().next().value); } return list.map((q) => cache.get(`${id}|${q}`)).filter(Boolean);
     }
     /** "Değişen bölge": gösterilen havzanın temsilcisi ile başvuru havzasının temsilcisi arasındaki fark. */
     async function region(r, basin) { if (modeOf() !== 'region') return null; const ref = basin ? 0 : r.basins.findIndex((b, i) => i && r.reps[i] && r.reps[i].frame != null); if (ref < 0 || !r.reps[ref] || r.reps[ref].frame == null || r.reps[basin].frame == null) return null; const s = await structure(r.id); const [a, b] = await coords(r.id, [r.reps[basin].frame, r.reps[ref].frame]); const m = M3D.FelMol.moving(s, a, b); S.moved = { basin, ref, names: m.names, max: m.max }; return m.mask; }
@@ -526,13 +552,27 @@
     /* ---------- sağ: sonuçlar ---------- */
     const table = (head, rows, cls) => h('table', { class: `fel-table${cls ? ` ${cls}` : ''}` }, h('thead', {}, h('tr', {}, ...head.map((t) => h('th', { text: t })))), h('tbody', {}, ...rows));
     function results() {
-      if (!built) return; for (const p of plots) { try { p.destroy && p.destroy(); } catch { /* kapanmış */ } } plots = []; X.res.textContent = ''; if (!S.res) return; const r = R(); if (!r) { X.res.append(h('p', { class: 'fel-empty', text: 'Havzalar, engeller ve güvenilirlik denetimleri hesaptan sonra burada listelenir.' })); return; } ({ basins: basinTab, paths: pathTab, trust: trustTab, words: wordTab, prof: profTab }[S.side])(r);
+      if (!built) return; for (const p of plots) { try { p.destroy && p.destroy(); } catch { /* kapanmış */ } } plots = []; X.res.textContent = ''; if (!S.res) return; const r = R(); if (!r) { X.res.append(h('p', { class: 'fel-empty', text: 'Havzalar, engeller ve güvenilirlik denetimleri hesaptan sonra burada listelenir.' })); return; } ({ basins: basinTab, params: paramTab, paths: pathTab, trust: trustTab, words: wordTab, prof: profTab }[S.side])(r);
     }
     function basinTab(r) {
       const U = k(); const B = r.basins; if (!B.length) X.res.append(h('p', { class: 'fel-empty', text: 'Ayırt edilebilir bir minimum bulunmadı.' }));
       const rows = B.map((b) => { const u = r.boot && r.boot.dG[b.id]; const tr = h('tr', { class: (S.pick && !S.pick.empty ? S.pick.basin : S.shown && S.shown.basin) === b.id ? 'sel' : null, tabindex: 0, 'data-basin': b.id, onclick: () => { S.pick = { at: b.at, F: b.F, cell: b.cell, N: r.N ? r.N[b.cell] : null, sd: null, basin: b.id }; S.near = r.reps && r.reps[b.id] ? r.reps[b.id].near.slice(0, 12) : []; pickbar(); showBasin(b.id).then(() => results()).catch(err); marks(); }, onkeydown: (e) => { if (e.key === 'Enter') tr.click(); } }, h('td', {}, h('b', { text: b.name })), h('td', { class: 'num', 'data-noi18n': true, text: b.at.map((v, i) => f(v, dec(r.axes[i].width))).join('; ') }), h('td', { class: 'num', 'data-noi18n': true, text: b.id ? f(b.dG * U, 2) : '0' }), h('td', { class: 'num', 'data-noi18n': true, text: b.id && u ? `${f(u.lo * U, 1)} – ${f(u.hi * U, 1)}` : b.id ? '—' : '' }), h('td', { class: 'num', 'data-noi18n': true, text: f(b.F * U, 2) }), h('td', { class: 'num', 'data-noi18n': true, text: `${pc(b.population, 1)}` }), h('td', { class: 'num', 'data-noi18n': true, text: b.frames ? big(b.frames) : '—' })); return tr; });
       if (B.length) X.res.append(table(['Havza', r.axes.map((a) => a.label).join('; '), `ΔG (${S.unit})`, '%95 aralık', 'F min', 'Pay', 'Kare'], rows, 'pick')); X.res.append(h('p', { class: 'fel-hint', text: 'ΔG havzanın toplam payından: −kT ln(p / p_I). F min, yüzeyin o havzadaki en alçak noktasıdır. Satıra basınca temsilci yapı açılır.' })); if (r.islands) X.res.append(note('info', `${r.islands} küçük ada, sayım gürültüsünden ayırt edilemediği için havza sayılmadı.`)); if (r.noBoot) X.res.append(note('info', r.noBoot));
       if (S.R.length > 1) X.res.append(h('h4', { text: 'Koşullar' }), table(['Koşul', 'Havza', 'I havzası', 'Pay', 'Örnek'], S.R.map((q, i) => h('tr', { class: q === r ? 'sel' : null, onclick: () => pickSet(i) }, h('td', {}, raw(q.name)), h('td', { text: String(q.basins.length) }), h('td', { class: 'num', 'data-noi18n': true, text: q.basins.length ? q.basins[0].at.map((v, d) => f(v, dec(q.axes[d].width))).join('; ') : '—' }), h('td', { class: 'num', 'data-noi18n': true, text: q.basins.length ? `${pc(q.basins[0].population, 0)}` : '—' }), h('td', { class: 'num', text: big(q.samples) }))), 'pick'));
+    }
+    /** Hesaplanan bütün değişkenler ve örneklemenin girdileri; X ve Y düğmeleri eksenleri değiştirip yeniden hesaplar. */
+    function paramTab(r) {
+      const s = S.sets.find((q) => q.id === r.id) || {}; const F = M3D.FelSample; const V = []; const seen = new Set();
+      if (r.series && S.used) r.series.cvs.forEach((c, i) => { const d = S.used.defs[i]; const g = d.type === 'column' ? d.params.field : null; if (g) seen.add(g); const own = g && s.vars && s.vars.find((v) => v.field === g); const q = own || { name: c.label, unit: c.unit, ...F.stat(Array.from(c.values), c.period === 360 || c.periodic ? 'deg' : '') }; V.push({ ...q, def: d, on: S.used.axes.indexOf(i) }); });
+      for (const v of s.vars || []) if (!seen.has(v.field)) V.push({ ...v, on: -1, def: { type: 'column', label: v.name, sels: {}, params: { field: v.field, unit: v.unit, period: v.unit === '°' ? 'deg' : '' } } });
+      const same = (a, b) => a.type === b.type && JSON.stringify([a.sels || {}, a.type === 'column' ? a.params.field : a.params || {}]) === JSON.stringify([b.sels || {}, b.type === 'column' ? b.params.field : b.params || {}]);
+      const put1 = (n, v) => { let i = S.defs.findIndex((d) => same(d, v.def)); if (i < 0) { i = S.defs.length < 6 ? S.defs.length : S.defs.findIndex((_d, k1) => !S.axes.includes(k1)); S.defs[i] = JSON.parse(JSON.stringify(v.def)); } if (S.axes[1 - n] === i) S.axes[1 - n] = S.axes[n]; S.axes[n] = i; if (S.axes[0] == null) S.axes = [i, null]; S.lo = [null, null]; S.hi = [null, null]; side(); run().catch(err); };
+      const ax = (n, l, v) => h('button', { type: 'button', class: 'fel-ax', 'aria-pressed': String(v.on === n), disabled: !!S.busy, title: n ? 'Y eksenine al ve yeniden hesapla' : 'X eksenine al ve yeniden hesapla', onclick: () => { if (v.on !== n) put1(n, v); }, text: l }); const num = (v, u) => `${f(v, u === '°' ? 0 : 2)}`;
+      X.res.append(h('h4', { text: 'Değişkenler' })); if (V.length) X.res.append(table(['Değişken', 'Ortalama ± sapma', 'En küçük – en büyük', 'Eksen'], V.map((v) => h('tr', { class: v.on >= 0 ? 'sel' : null, 'data-var': v.field || v.name }, h('td', { text: v.name }), h('td', { class: 'num', 'data-noi18n': true, text: `${num(v.mean, v.unit)} ± ${num(v.sd, v.unit)}${v.unit ? ` ${v.unit}` : ''}` }), h('td', { class: 'num', 'data-noi18n': true, text: `${num(v.min, v.unit)} – ${num(v.max, v.unit)}` }), h('td', { class: 'fel-axes' }, ax(0, 'X', v), ax(1, 'Y', v)))), 'params')); else X.res.append(note('info', 'Bu yöntemde değişken dizisi yok.'));
+      if (V.some((v) => v.unit === '°')) X.res.append(h('p', { class: 'fel-hint', text: 'Açılarda ortalama ve sapma dairesel hesaplanır; 180° ile −180° aynı açıdır.' }));
+      const M = s.sampled; const I = s.info || {}; const L = []; const add = (a, b) => { if (b != null && b !== '') L.push([a, b]); };
+      if (M) { add('Model', M.engine); if (M.model === 'ag') { add('Kalıntı', big(M.residues)); add('Nokta', big(M.beads)); add('Yay', big(M.springs)); add('Kesme uzaklığı', `${f(M.cut, 1)} Å${M.cutN ? ` (${tr('nükleik asit')}: ${f(M.cutN, 1)} Å)` : ''}`); } else { add('Atom', big(M.atoms)); add('Ağır atom', big(M.heavyAtoms)); add('Dönebilen bağ', String(M.rotors)); add('Uç grup dönmesi', String(M.tips)); } add('Sıcaklık', `${f(M.T, 0)} K`); add('Ölçülen sıcaklık', M.meanT == null ? null : `${f(M.meanT, 0)} K`); add('Ortalama iç enerji', M.meanE == null ? null : `${f(M.meanE * (S.unit === 'kcal/mol' ? 1 : 4.184), 1)} ${S.unit}`); add('Zaman adımı', `${f(M.dt, M.dt < 10 ? 2 : 0)} fs`); add('Adım sayısı', big(M.steps)); add('Kare', big(M.frames)); add('Kabul edilen dönme hamlesi', M.turns && M.turns.tried ? pc(M.turns.taken / M.turns.tried, 0) : null); add('Tohum', String(M.seed)); } else { add('Atom', I.top ? big(I.top.atoms) : null); add('Kare', I.nFrames ? big(I.nFrames) : null); add('Sıcaklık', `${f(r.T, 0)} K`); }
+      add('Kullanılan örnek', big(r.samples)); add('Yüzey ızgarası', r.axes.map((a) => a.n).join(' × ')); add('Havza sayısı', String(r.basins.length)); X.res.append(h('h4', { text: 'Örnekleme ve hesap' }), h('table', { class: 'fel-table kv' }, h('tbody', {}, ...L.map(([a, b]) => h('tr', {}, h('td', { text: a }), h('td', { class: 'num', text: b })))))); if (M) X.res.append(M.model !== 'ag' && !M.rotors ? note('info', 'Bu molekülde ağır atomları döndüren bağ yok: yüzey uç grupların dönmesini ve titreşimi gösterir, ayrı konformasyon beklenmez.') : '', note('warn', M.note));
     }
     function pathTab(r) {
       const U = k(); if (!r.pairs.length) X.res.append(h('p', { class: 'fel-empty', text: 'Engel için en az iki havza gerekli.' })); else X.res.append(table(['Çift', `İleri (${S.unit})`, 'Geri', 'ΔG', 'Geçitte kare'], r.pairs.slice(0, 15).map((p) => h('tr', { class: S.pair === p ? 'sel' : null, 'data-pair': `${p.a}-${p.b}`, onclick: () => { S.pair = p; S.look.path = true; tools(); draw(); results(); } }, h('td', { 'data-noi18n': true, text: `${r.basins[p.a].name} → ${r.basins[p.b].name}` }), h('td', { class: 'num', text: p.barrier == null ? 'örneklenmemiş' : f(p.barrier * U, 2) }), h('td', { class: 'num', 'data-noi18n': true, text: p.reverse == null ? '—' : f(p.reverse * U, 2) }), h('td', { class: 'num', 'data-noi18n': true, text: p.dG == null ? '—' : f(p.dG * U, 2) }), h('td', { class: `num${p.thin != null && p.thin < 5 ? ' low' : ''}`, 'data-noi18n': true, text: p.thin == null ? '—' : big(p.thin) }))), 'pick'), h('p', { class: 'fel-hint', text: 'Engel, seçilen değişkenler üzerindeki en düşük geçidin yüksekliğidir; kinetik engelle aynı olmayabilir.' }));
@@ -564,7 +604,7 @@
     }
     async function umbrella({ list = null, files = [] }) {
       let L = list; let W = files.slice(); let text = list ? await list.text() : ''; const info = h('p', { class: 'fel-hint' }); const ta = h('textarea', { rows: 8, spellcheck: 'false', 'data-noi18n': true, id: 'fel-umb-list', placeholder: '# dosya  merkez  yay sabiti\npencere-01.dat  0.5  1000\npencere-02.dat  0.6  1000', oninput: () => { text = ta.value; L = null; upd(); } }); ta.value = text; const en = select('kJ/mol', [['kJ/mol', 'kJ/mol'], ['kcal/mol', 'kcal/mol']], () => {}, { id: 'fel-umb-energy' }); const cv = select('half', [['half', 'U = ½ k (s − s₀)²'], ['full', 'U = k (s − s₀)²']], () => {}, { id: 'fel-umb-form' }); const nm = h('input', { type: 'text', 'data-noi18n': true }); nm.value = 'Şemsiye örnekleme';
-      const fl = h('input', { type: 'file', multiple: true, id: 'fel-umb-files', onchange: async () => { for (const x of fl.files) { const q = M3D.FelIO.sniff(x.name, new Uint8Array(await x.slice(0, 65536).arrayBuffer())); if (q.kind === 'windows' && !ta.value.trim()) { text = await x.text(); ta.value = text; } else { W = W.filter((z) => z.name !== x.name); W.push(x); } } upd(); } }); const go = btn('Pencereleri ekle', async () => { try { const fs = []; for (const x of W) fs.push({ name: x.name, text: await x.text() }); const id = `v${++seq}`; const r = await job('Pencereler okunuyor', () => E.call('attach', { id, name: nm.value.trim() || 'Şemsiye örnekleme', kind: 'windows', list: text, file: L ? L.name : 'pencereler.dat', files: fs, energy: en.value, half: cv.value === 'half' })); d.close(); adopt(id, r || await E.call('info', { id })); S.method = 'mbar'; side(); } catch (e) { info.className = 'fel-note error'; info.textContent = e.message; } }, { cls: 'btn primary', id: 'fel-umb-go' });
+      const fl = h('input', { type: 'file', multiple: true, id: 'fel-umb-files', onchange: async () => { for (const x of fl.files) { const q = M3D.FelIO.sniff(x.name, new Uint8Array(await x.slice(0, 65536).arrayBuffer())); if (q.kind === 'windows' && !ta.value.trim()) { text = await x.text(); ta.value = text; } else { W = W.filter((z) => z.name !== x.name); W.push(x); } } upd(); } }); const go = btn('Pencereleri ekle', async () => { try { await release(); const fs = []; for (const x of W) fs.push({ name: x.name, text: await x.text() }); const id = `v${++seq}`; const r = await job('Pencereler okunuyor', () => E.call('attach', { id, name: nm.value.trim() || 'Şemsiye örnekleme', kind: 'windows', list: text, file: L ? L.name : 'pencereler.dat', files: fs, energy: en.value, half: cv.value === 'half' })); d.close(); adopt(id, r || await E.call('info', { id })); S.method = 'mbar'; side(); } catch (e) { info.className = 'fel-note error'; info.textContent = e.message; } }, { cls: 'btn primary', id: 'fel-umb-go' });
       function upd() { let n = 0; let miss = []; try { const q = text.trim() ? M3D.FelIO.windows(text) : []; n = q.length; miss = q.filter((z) => !W.some((x) => x.name === z.file)).map((z) => z.file); info.className = 'fel-hint'; info.textContent = n ? `${n} pencere, ${W.length} dosya seçildi${miss.length ? `; eksik: ${miss.slice(0, 4).join(', ')}${miss.length > 4 ? ' …' : ''}` : '.'}` : 'Her satır: dosya adı, merkez, yay sabiti. İki değişkenli pencerelerde virgülle ayırın (0.5,1.2).'; } catch (e) { info.className = 'fel-note error'; info.textContent = e.message; } go.disabled = !n || miss.length > 0; }
       const d = dialog('Şemsiye pencereleri', 'fel-umb-dialog', [field('Ad', nm, null, 'wide'), h('label', { class: 'fel-f wide' }, h('span', { text: 'Pencere listesi' }), ta), h('label', { class: 'fel-f wide' }, h('span', { text: 'Pencere dosyaları (zaman ve değişken sütunları)' }), fl), h('div', { class: 'fel-grid' }, field('Yay sabitinin enerji birimi', en, 'Yay sabiti bu birimde, değişkenin kendi birimine göre'), field('Sapma biçimi', cv, 'Yay sabitinin tanımı programdan programa değişir; yanlış seçim sonucu iki kat bozar')), info], () => [go]); upd();
     }
@@ -586,21 +626,21 @@
       const clean = { ...rec }; L.push(['ayarlar.json', `${JSON.stringify(clean, null, 1)}\n`], ['sonuclar.json', X1.json(S.R, rec)], ['izgaralar.h5', X1.hdf5(S.R, rec)], ['rapor.md', X1.report(S.R, rec, { unit: S.unit, figures: figs.map((g) => ({ title: g.title, file: `sekiller/${g.id}.svg` })) }).md]); return X1.bundle(L);
     }
     async function savePack() { const b = await job('Paket hazırlanıyor', () => pack()); await env.saveOutput({ name: `${slug()}-paket.zip`, bytes: b, filterName: 'ZIP paketi', ext: 'zip' }); }
-    async function saveProject() { if (!env.saveRun) return; const rec = await provenance(); const n = env.saveRun({ at: rec.date, name: S.R.map((r) => r.name).join(' · ').slice(0, 120), method: rec.method.name, T: S.T, unit: S.unit, defs: S.used.defs, axes: S.used.axes, cfg: S.used.cfg, range: S.used.range, length: S.length, files: rec.datasets.flatMap((d) => d.files).slice(0, 200), sets: S.R.map((r) => ({ name: r.name, samples: r.samples, axes: r.axes.map((a) => a.label), basins: r.basins.slice(0, 12).map((b) => ({ name: b.name, at: b.at, dG: b.dG, population: b.population })) })) }); env.toast(n ? 'Çözümleme ayarları ve özeti projeye eklendi. Yörünge dosyaları projeye kopyalanmaz.' : 'Projeye eklenemedi: açık bir belge yok.', n ? undefined : 'error'); }
+    async function saveProject() { if (!env.saveRun) return; const rec = await provenance(); const n = env.saveRun({ at: rec.date, name: S.R.map((r) => r.name).join(' · ').slice(0, 120), method: rec.method.name, T: S.T, unit: S.unit, defs: S.used.defs, axes: S.used.axes, cfg: S.used.cfg, range: S.used.range, length: S.length, files: S.sets.some((q) => q.sampled) ? [] : rec.datasets.flatMap((d) => d.files).slice(0, 200), sampled: act() && act().sampled ? { T: act().sampled.T, seed: act().sampled.seed, frames: act().sampled.frames } : null, sets: S.R.map((r) => ({ name: r.name, samples: r.samples, axes: r.axes.map((a) => a.label), basins: r.basins.slice(0, 12).map((b) => ({ name: b.name, at: b.at, dG: b.dG, population: b.population })) })) }); env.toast(n ? 'Çözümleme ayarları ve özeti projeye eklendi. Yörünge dosyaları projeye kopyalanmaz.' : 'Projeye eklenemedi: açık bir belge yok.', n ? undefined : 'error'); }
     /** Projedeki kayıttan ayarları geri yükler; veri dosyaları yeniden seçilir ve özetleriyle karşılaştırılabilir. */
     function restore(rec) { Object.assign(S, { defs: JSON.parse(JSON.stringify(rec.defs || [])), axes: [rec.axes && rec.axes[0] != null ? rec.axes[0] : 0, rec.axes && rec.axes[1] != null ? rec.axes[1] : null], T: rec.T || 300, unit: UNITS[rec.unit] ? rec.unit : 'kJ/mol', length: rec.length === 'nm' ? 'nm' : 'Å' }); const c = rec.cfg || {}; if (C.ESTIMATORS[c.method]) S.method = c.method; if (Array.isArray(c.bins)) S.bins = [c.bins[0] || 50, c.bins[1] || 50]; for (const q of ['minCount', 'minDepth', 'smooth', 'boot', 'seed']) if (c[q] != null) S[q] = c[q]; if (rec.range) S.range = { from: rec.range.from || 1, to: rec.range.to || '', stride: rec.range.stride || 1, discard: rec.range.discard || 0 }; if (!built) build(); paint(); }
 
-    /** Dışarıdan (asistan, betik) açık molekülden örnekleme: dosya gerekmez. */
+    /** Kayıt uygulamada örneklenmişse aynı ayarlarla yeniden çalışır; dış veride dosyaların seçilmesi gerekir. */
+    async function reopen(rec) { const q = rec.sampled; if (!q) { await release(); restore(rec); env.toast('Kayıttaki ayarlar yüklendi; bu kayıt dışarıda hesaplanmış bir koşudan geldiği için aynı dosyaları seçip hesaplayın.'); return; } const m = sceneMol(); const d = m && m.kind === 'atom' ? M3D.FelSample.autoPlan(m.mol.atoms.length) : null; S.unit = UNITS[rec.unit] ? rec.unit : S.unit; S.length = rec.length === 'nm' ? 'nm' : 'Å'; await analyze({ T: q.T, seed: q.seed, frames: q.frames, ...(d ? { steps: d.equil + q.frames * d.stride } : {}), use: { defs: JSON.parse(JSON.stringify(rec.defs || [])), axes: [rec.axes && rec.axes[0] != null ? rec.axes[0] : 0, rec.axes && rec.axes[1] != null ? rec.axes[1] : null] } }); }
+    /** Dışarıdan (asistan, betik) açık molekülden örnekleme: dosya gerekmez. Verilmeyen ayar yapıya göre seçilir. */
     async function sample(o = {}) {
-      const m = sceneMol();
-      if (!m) return { error: 'Sahnede molekül yok.' };
-      const opt = { T: Number(o.T) > 0 ? Number(o.T) : 400, ps: Number(o.ps) > 0 ? Number(o.ps) : 20, frames: Number(o.frames) > 0 ? Number(o.frames) : 500, seed: Number.isFinite(Number(o.seed)) ? Number(o.seed) : 1 };
-      await sampleRun(m, opt);
-      const s = act();
-      return { name: m.name, sampled: (s && s.sampled) || null, sets: S.sets.length };
+      const m = sceneMol(); if (!m) return { error: 'Sahnede molekül yok.' }; if (m.why) return { error: m.why }; const opt = {}; const v = (x) => (Number(x) > 0 ? Number(x) : null);
+      if (v(o.T)) opt.T = v(o.T); if (v(o.seed)) opt.seed = v(o.seed); const n = v(o.frames);
+      if (m.kind === 'ag') { if (n) opt.frames = n; } else if (n || v(o.ps)) { const d = M3D.FelSample.autoPlan(m.mol.atoms.length); const k1 = n || d.frames; opt.stride = v(o.ps) ? Math.max(1, Math.round((v(o.ps) * 1000) / k1)) : d.stride; opt.equil = Math.min(d.equil, k1 * opt.stride); opt.steps = opt.equil + k1 * opt.stride; }
+      await more(m, opt); const s = act(); return { name: m.name, sampled: (s && s.sampled) || null, sets: S.sets.length };
     }
 
-    return { activate, deactivate, openFiles, openFrames, example, sample, run, restore, state: S, result: R, figure: () => fig, mol: () => mol, pack, record: provenance, busy: () => !!S.busy };
+    return { activate, deactivate, sceneChanged, analyze, find, openFiles, openFrames, example, sample, run, restore, state: S, result: R, figure: () => fig, mol: () => mol, pack, record: provenance, busy: () => !!S.busy };
   }
 
   M3D.FelStudio = { create, MISSING, TABS };

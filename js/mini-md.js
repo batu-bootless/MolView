@@ -74,6 +74,7 @@
 
   /** Bağsız çiftler: hücre listesi; atomlar 1 Å'dan fazla yer değiştirince yenilenir. */
   function pairs(sys, x) {
+    if (sys.fixed) return sys.pairs; // küçük yapıda bütün çiftler bir kez yazılır (js/fel-sample.js)
     if (sys.pairs) {
       let ok = true;
       for (let i = 0; i < sys.n && ok; i++) ok = (x[3 * i] - sys.pairsAt[3 * i]) ** 2 + (x[3 * i + 1] - sys.pairsAt[3 * i + 1]) ** 2 + (x[3 * i + 2] - sys.pairsAt[3 * i + 2]) ** 2 < 0.8;
@@ -96,99 +97,116 @@
     return sys.pairs;
   }
 
+  /** Çift başına değişmeyen sayılar: kuyu derinliği, r₀², yumuşama sınırı², kesmede enerji ve kuvvet kaydırması. */
+  function table(sys, P) {
+    const K = new Float64Array((P.length / 3) * 5);
+    for (let q = 0, t = 0; q < P.length; q += 3, t += 5) {
+      const e = Math.sqrt(sys.eps[P[q]] * sys.eps[P[q + 1]]) * (P[q + 2] ? 0.5 : 1);
+      const rm = (sys.rad[P[q]] + sys.rad[P[q + 1]]) * (P[q + 2] ? 0.85 : 1);
+      const lim = 0.55 * rm; // çok yakın atomlarda kuvvet sınırlanır (kötü başlangıç yapısı dağılmasın)
+      const c6 = (rm / CUT) ** 6;
+      K[t] = e; K[t + 1] = rm * rm; K[t + 2] = lim * lim; K[t + 3] = e * (c6 * c6 - 2 * c6);
+      K[t + 4] = ((c6 * c6 - c6) * 12 * e) / CUT; // kesme uzaklığında kuvvet ve enerji sürekli
+    }
+    sys.table = K; sys.tableOf = P;
+    return K;
+  }
+
   function energy(sys, x, F) {
     F.fill(0);
     let E = 0;
-    const push = (i, f, s) => { F[3 * i] += s * f[0]; F[3 * i + 1] += s * f[1]; F[3 * i + 2] += s * f[2]; };
-    for (const [i, j, r0, k] of sys.bonds) {
-      const v = sub(get(x, i), get(x, j));
-      const r = Math.hypot(...v) || 1e-6;
-      E += k * (r - r0) ** 2;
+    // Sayısal döngüler ayrı ayrı yazılır: dizi kurulmadığı için küçük moleküllerde kat kat hızlıdır
+    for (const [i0, j0, r0, k] of sys.bonds) {
+      const i = 3 * i0; const j = 3 * j0;
+      const dx = x[i] - x[j]; const dy = x[i + 1] - x[j + 1]; const dz = x[i + 2] - x[j + 2];
+      const r = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1e-6;
+      E += k * (r - r0) * (r - r0);
       const g = (-2 * k * (r - r0)) / r;
-      push(i, v, g);
-      push(j, v, -g);
+      F[i] += g * dx; F[i + 1] += g * dy; F[i + 2] += g * dz;
+      F[j] -= g * dx; F[j + 1] -= g * dy; F[j + 2] -= g * dz;
     }
-    for (const [a, i, b, t0, k] of sys.angles) {
-      const u = sub(get(x, a), get(x, i));
-      const v = sub(get(x, b), get(x, i));
-      const [lu, lv] = [Math.hypot(...u) || 1e-6, Math.hypot(...v) || 1e-6];
-      const c = Math.max(-0.999999, Math.min(0.999999, dot(u, v) / (lu * lv)));
+    for (const [a0, i0, b0, t0, k] of sys.angles) {
+      const a = 3 * a0; const i = 3 * i0; const b = 3 * b0;
+      const ux = x[a] - x[i]; const uy = x[a + 1] - x[i + 1]; const uz = x[a + 2] - x[i + 2];
+      const vx = x[b] - x[i]; const vy = x[b + 1] - x[i + 1]; const vz = x[b + 2] - x[i + 2];
+      const lu = Math.sqrt(ux * ux + uy * uy + uz * uz) || 1e-6; const lv = Math.sqrt(vx * vx + vy * vy + vz * vz) || 1e-6;
+      const q = 1 / (lu * lv);
+      const c = Math.max(-0.999999, Math.min(0.999999, (ux * vx + uy * vy + uz * vz) * q));
       const t = Math.acos(c);
-      E += k * (t - t0) ** 2;
+      E += k * (t - t0) * (t - t0);
       const g = (2 * k * (t - t0)) / Math.sqrt(1 - c * c);
-      const fa = [0, 1, 2].map((m) => g * (v[m] / (lu * lv) - (c * u[m]) / (lu * lu)));
-      const fb = [0, 1, 2].map((m) => g * (u[m] / (lu * lv) - (c * v[m]) / (lv * lv)));
-      push(a, fa, 1);
-      push(b, fb, 1);
-      push(i, fa, -1);
-      push(i, fb, -1);
+      const cu = c / (lu * lu); const cv = c / (lv * lv);
+      const ax = g * (vx * q - cu * ux); const ay = g * (vy * q - cu * uy); const az = g * (vz * q - cu * uz);
+      const bx = g * (ux * q - cv * vx); const by = g * (uy * q - cv * vy); const bz = g * (uz * q - cv * vz);
+      F[a] += ax; F[a + 1] += ay; F[a + 2] += az;
+      F[b] += bx; F[b + 1] += by; F[b + 2] += bz;
+      F[i] -= ax + bx; F[i + 1] -= ay + by; F[i + 2] -= az + bz;
     }
-    for (const [i, a, b, c, k] of sys.planes) {
-      const [pa, pb, pc, p] = [get(x, a), get(x, b), get(x, c), get(x, i)];
-      const e1 = sub(pb, pa);
-      const e2 = sub(pc, pa);
-      const n = cross(e1, e2);
-      const l = Math.hypot(...n);
+    for (const [i0, a0, b0, c0, k] of sys.planes) {
+      const i = 3 * i0; const a = 3 * a0; const b = 3 * b0; const c = 3 * c0;
+      const px = x[b] - x[a]; const py = x[b + 1] - x[a + 1]; const pz = x[b + 2] - x[a + 2];
+      const qx = x[c] - x[a]; const qy = x[c + 1] - x[a + 1]; const qz = x[c + 2] - x[a + 2];
+      let nx = py * qz - pz * qy; let ny = pz * qx - px * qz; let nz = px * qy - py * qx;
+      const l = Math.sqrt(nx * nx + ny * ny + nz * nz);
       if (l < 1e-6) continue;
-      const w = sub(p, pa);
-      const h = dot(w, n) / l;
+      nx /= l; ny /= l; nz /= l;
+      const wx = x[i] - x[a]; const wy = x[i + 1] - x[a + 1]; const wz = x[i + 2] - x[a + 2];
+      const h = wx * nx + wy * ny + wz * nz;
       E += k * h * h;
-      const u = n.map((v) => v / l);
-      const m = sub(w, u.map((v) => v * h)); // düzlemdeki bileşen: kuvvet üç komşuya ağırlık merkezine göre dağılır
-      const d11 = dot(e1, e1); const d12 = dot(e1, e2); const d22 = dot(e2, e2);
+      const mx = wx - nx * h; const my = wy - ny * h; const mz = wz - nz * h; // düzlemdeki bileşen: kuvvet üç komşuya ağırlık merkezine göre dağılır
+      const d11 = px * px + py * py + pz * pz; const d12 = px * qx + py * qy + pz * qz; const d22 = qx * qx + qy * qy + qz * qz;
       const D = d11 * d22 - d12 * d12 || 1;
-      const wb = (d22 * dot(m, e1) - d12 * dot(m, e2)) / D;
-      const wc = (d11 * dot(m, e2) - d12 * dot(m, e1)) / D;
-      const f = u.map((v) => -2 * k * h * v);
-      push(i, f, 1);
-      push(b, f, -wb);
-      push(c, f, -wc);
-      push(a, f, -(1 - wb - wc));
+      const m1 = mx * px + my * py + mz * pz; const m2 = mx * qx + my * qy + mz * qz;
+      const wb = (d22 * m1 - d12 * m2) / D; const wc = (d11 * m2 - d12 * m1) / D; const wa = 1 - wb - wc;
+      const g = -2 * k * h; const fx = g * nx; const fy = g * ny; const fz = g * nz;
+      F[i] += fx; F[i + 1] += fy; F[i + 2] += fz;
+      F[b] -= wb * fx; F[b + 1] -= wb * fy; F[b + 2] -= wb * fz;
+      F[c] -= wc * fx; F[c + 1] -= wc * fy; F[c + 2] -= wc * fz;
+      F[a] -= wa * fx; F[a + 1] -= wa * fy; F[a + 2] -= wa * fz;
     }
-    for (const [a, i, j, b, p0, k] of sys.tors) {
-      const b1 = sub(get(x, i), get(x, a));
-      const b2 = sub(get(x, j), get(x, i));
-      const b3 = sub(get(x, b), get(x, j));
-      const m = cross(b1, b2);
-      const n = cross(b2, b3);
-      const [mm, nn, l2] = [dot(m, m), dot(n, n), Math.hypot(...b2)];
+    for (const q of sys.tors) { // [a, i, j, b, p0, k, dönem sayısı]; dönem verilmezse tek çukur
+      const a = 3 * q[0]; const i = 3 * q[1]; const j = 3 * q[2]; const b = 3 * q[3]; const p0 = q[4]; const k = q[5]; const per = q[6] || 1;
+      const ux = x[i] - x[a]; const uy = x[i + 1] - x[a + 1]; const uz = x[i + 2] - x[a + 2];
+      const vx = x[j] - x[i]; const vy = x[j + 1] - x[i + 1]; const vz = x[j + 2] - x[i + 2];
+      const wx = x[b] - x[j]; const wy = x[b + 1] - x[j + 1]; const wz = x[b + 2] - x[j + 2];
+      const mx = uy * vz - uz * vy; const my = uz * vx - ux * vz; const mz = ux * vy - uy * vx;
+      const nx = vy * wz - vz * wy; const ny = vz * wx - vx * wz; const nz = vx * wy - vy * wx;
+      const mm = mx * mx + my * my + mz * mz; const nn = nx * nx + ny * ny + nz * nz;
       if (mm < 1e-6 || nn < 1e-6) continue;
-      const p = Math.atan2(dot(cross(m, n), b2) / l2, dot(m, n));
-      E += k * (1 - Math.cos(p - p0));
-      const g = k * Math.sin(p - p0);
-      const fa = m.map((v) => (g * l2 * v) / mm);
-      const fb = n.map((v) => (-g * l2 * v) / nn);
-      const s = dot(b1, b2) / (l2 * l2);
-      const t = dot(b3, b2) / (l2 * l2);
-      const c = [0, 1, 2].map((q) => -s * fa[q] + t * fb[q]);
-      push(a, fa, 1);
-      push(b, fb, 1);
-      push(i, [0, 1, 2].map((q) => -fa[q] + c[q]), 1);
-      push(j, [0, 1, 2].map((q) => -fb[q] - c[q]), 1);
+      const ll = vx * vx + vy * vy + vz * vz; const l2 = Math.sqrt(ll);
+      const p = Math.atan2(((my * nz - mz * ny) * vx + (mz * nx - mx * nz) * vy + (mx * ny - my * nx) * vz) / l2, mx * nx + my * ny + mz * nz);
+      E += k * (1 - Math.cos(per * p - p0));
+      const g = k * per * Math.sin(per * p - p0);
+      const ga = (g * l2) / mm; const gb = (-g * l2) / nn;
+      const ax = ga * mx; const ay = ga * my; const az = ga * mz; const bx = gb * nx; const by = gb * ny; const bz = gb * nz;
+      const s = (ux * vx + uy * vy + uz * vz) / ll; const t = (wx * vx + wy * vy + wz * vz) / ll;
+      const cx = -s * ax + t * bx; const cy = -s * ay + t * by; const cz = -s * az + t * bz;
+      F[a] += ax; F[a + 1] += ay; F[a + 2] += az; F[b] += bx; F[b + 1] += by; F[b + 2] += bz;
+      F[i] += cx - ax; F[i + 1] += cy - ay; F[i + 2] += cz - az; F[j] -= bx + cx; F[j + 1] -= by + cy; F[j + 2] -= bz + cz;
     }
     const P = pairs(sys, x);
-    for (let q = 0; q < P.length; q += 3) {
-      const i = P[q];
-      const j = P[q + 1];
-      const dx = x[3 * i] - x[3 * j];
-      const dy = x[3 * i + 1] - x[3 * j + 1];
-      const dz = x[3 * i + 2] - x[3 * j + 2];
+    const K = sys.tableOf === P ? sys.table : table(sys, P);
+    const far = CUT * CUT;
+    for (let q = 0, t = 0; q < P.length; q += 3, t += 5) {
+      const i = 3 * P[q];
+      const j = 3 * P[q + 1];
+      const dx = x[i] - x[j];
+      const dy = x[i + 1] - x[j + 1];
+      const dz = x[i + 2] - x[j + 2];
       const r2 = dx * dx + dy * dy + dz * dz;
-      if (r2 > CUT * CUT) continue;
-      const k14 = P[q + 2] ? 0.5 : 1;
-      const e = Math.sqrt(sys.eps[i] * sys.eps[j]) * k14;
-      const rm = (sys.rad[i] + sys.rad[j]) * (P[q + 2] ? 0.85 : 1);
-      const lim = 0.55 * rm; // çok yakın atomlarda kuvvet sınırlanır (kötü başlangıç yapısı dağılmasın)
-      const soft = Math.max(r2, lim * lim);
-      const s6 = (rm * rm / soft) ** 3;
-      const c6 = (rm / CUT) ** 6;
-      const f0 = ((c6 * c6 - c6) * 12 * e) / CUT; // kesme uzaklığında kuvvet ve enerji sürekli
+      if (r2 > far) continue;
+      const e = K[t];
+      const lim2 = K[t + 2];
+      const f0 = K[t + 4];
+      const soft = r2 > lim2 ? r2 : lim2;
+      const z = K[t + 1] / soft;
+      const s6 = z * z * z;
       const r = Math.sqrt(soft);
-      E += e * (s6 * s6 - 2 * s6) - e * (c6 * c6 - 2 * c6) + f0 * (r - CUT);
-      if (r2 < lim * lim) { const g = ((12 * e * (s6 * s6 - s6)) / soft - f0 / r); E += g * 0.5 * (soft - r2); }
       const g = (12 * e * (s6 * s6 - s6)) / soft - f0 / r;
-      F[3 * i] += g * dx; F[3 * i + 1] += g * dy; F[3 * i + 2] += g * dz;
-      F[3 * j] -= g * dx; F[3 * j + 1] -= g * dy; F[3 * j + 2] -= g * dz;
+      E += e * (s6 * s6 - 2 * s6) - K[t + 3] + f0 * (r - CUT);
+      if (r2 < lim2) E += g * 0.5 * (soft - r2);
+      F[i] += g * dx; F[i + 1] += g * dy; F[i + 2] += g * dz;
+      F[j] -= g * dx; F[j + 1] -= g * dy; F[j + 2] -= g * dz;
     }
     return E;
   }

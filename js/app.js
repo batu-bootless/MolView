@@ -205,7 +205,7 @@
     hideSuggestions();
     const from = docs && docs.get(docs.active) && docs.get(docs.active).blank ? docs.active : null; // arama boş sekmeden başladı
     try {
-      if (await openedTab(q)) { applyPendingHighlight(); return; }
+      if (await openedTab(q)) { applyPendingHighlight(); return true; }
       setBusy(true, 'Aranıyor…');
       const entry = await Sources.resolve(q, mode || els.mode.value, { signal: ctrl.signal, label });
       if (ctrl.signal.aborted) return;
@@ -214,13 +214,14 @@
         addRecent(label || entry.meta.label || entry.meta.title || q, q);
         markActiveLibraryItem();
         applyPendingHighlight();
-        return;
+        return true;
       }
       if (from && docs.active !== from && docs.get(from) && docs.get(from).blank) await docs.activate(from);
       setBusy(true, 'Yapı oluşturuluyor…');
       await new Promise((r) => requestAnimationFrame(() => r()));
       if (sameAsActive(q, entry)) show(entry, q, label);
       else openFresh(() => show(entry, q, label));
+      return !!current && current.entry === entry;
     } catch (e) {
       if (Sources.isAbort(e)) return;
       if (!(e instanceof Sources.LookupError)) console.error(e); // beklenen durumlar (bulunamadı, çevrimdışı) yalnızca bildirimde
@@ -443,6 +444,7 @@
     else syncTitle();
     if (docs && !applying) docs.touch();
     if (fresh && !applying && M3D.History) M3D.History.push(`${T('Aç')}: ${entryLabel(entry)}`, 'open');
+    if (M3D.felCtl) M3D.felCtl.sceneChanged(); // ekran açıksa yeni molekül kendiliğinden çözümlenir
     return true;
   }
 
@@ -3048,10 +3050,12 @@
   function applyDoc(doc, id = null) {
     applying++;
     let ok = true;
+    let fel = false;
     const p = doc ? (doc.mem && doc.mem.entry ? doc : relabel(doc)) : {};
     try {
       Object.assign(project, BLANK_PROJECT);
       sceneResults.clear();
+      fel = els.stage.dataset.view === 'fel';
       if (els.stage.dataset.view !== '3d') setView('3d');
       const has = validEntry(p.entry);
       if (has) {
@@ -3077,6 +3081,7 @@
     measureCount = viewer.measure.items.length;
     if (M3D.History && current && !M3D.History.rows.length) M3D.History.push(`${T('Aç')}: ${entryLabel(current.entry)}`, 'open');
     syncTitle();
+    if (fel && ok && current) setView('fel'); // sekme değişince serbest enerji ekranında kalınır; yeni molekül çözümlenir
     return ok;
   }
 
@@ -3149,6 +3154,7 @@
     if (M3D.IxDesigner) M3D.IxDesigner.update();
     if (M3D.Workbench) M3D.Workbench.update(null);
     renderStart();
+    if (M3D.felCtl) M3D.felCtl.sceneChanged();
   }
   const EMPTY_INFO = `<div class="info-head"><div class="eyebrow">MolView</div><h2>Bir molekül seçin</h2>
         <p class="subtitle">Üstteki kutuya bir ad, SMILES ya da protein kodu yazın; soldaki kütüphaneden seçin ya da bir yapı dosyası açın.</p></div>`;
@@ -3258,9 +3264,11 @@
   /** Yeni molekül, dosya ya da proje: boş sekmede ya da yeni sekmede açılır. Ayar "aynı sekmede" ise ve kaydedilmemiş iş yoksa yerinde. */
   function openFresh(load) {
     if (!docs || (settings.newTab === false && !docs.get(docs.active).unsaved)) return load() !== false;
+    const fel = F2.view === 'fel';
     const t = docs.fresh();
     const ok = load() !== false;
     if (!ok) t.undo();
+    if (ok && fel && current && F2.view !== 'fel') setView('fel'); // serbest enerji ekranındayken açılan molekül orada çözümlenir
     return ok;
   }
 
@@ -5215,9 +5223,9 @@
         const T = Number(sicaklik), ps = Number(sure_ps), nf = Number(kare), sd = Number(tohum);
         setView('fel');
         const r = await ctl.sample({
-          T: Number.isFinite(T) && T >= 50 && T <= 1500 ? T : 400,
-          ps: Number.isFinite(ps) && ps > 0 && ps <= 200 ? ps : 20,
-          frames: Number.isFinite(nf) && nf >= 50 && nf <= 5000 ? nf : 500,
+          T: Number.isFinite(T) && T >= 50 && T <= 1500 ? T : null, // verilmeyen ayar yapıya göre seçilir
+          ps: Number.isFinite(ps) && ps > 0 && ps <= 200 ? ps : null,
+          frames: Number.isFinite(nf) && nf >= 50 && nf <= 5000 ? nf : null,
           seed: Number.isFinite(sd) ? sd : 1,
         });
         if (!r || r.error) return { hata: (r && r.error) || 'Örnekleme yapılamadı.' };
@@ -5239,7 +5247,7 @@
         const ctl = M3D.felCtl;
         if (!ctl) return { hata: 'Serbest enerji ekranı bu sürümde yüklenemedi.' };
         const R = ctl.result();
-        if (!R) return { hata: 'Henüz hesaplanmış bir serbest enerji yüzeyi yok. serbest_enerji_ornekle ile açık molekülden üretilebilir ya da ekrandan yörünge eklenebilir.' };
+        if (!R) return { hata: 'Henüz hesaplanmış bir serbest enerji yüzeyi yok. serbest_enerji_ornekle ile açık molekülden üretilir; dosya gerekmez.' };
         const kcal = /kcal/i.test(String(birim || ''));
         const k = kcal ? 1 / 4.184 : 1;
         const unit = kcal ? 'kcal/mol' : 'kJ/mol';
@@ -6611,11 +6619,13 @@
     getCurrent: () => current,
     getAtoms: () => viewer.atoms || [],
     close: () => setView('3d'),
+    find: async (q) => { const ok = await loadQuery(q); if (ok && F2.view !== 'fel') setView('fel'); return !!ok; },
+    openFile: async (file) => { const was = current; await loadFile(file); setView('fel'); return !!current && current !== was; },
     exportPDF: (html, name) => (desktop && desktop.exportPDF ? desktop.exportPDF(html, name) : Promise.resolve(null)),
     log: (e) => { if (M3D.Activity) M3D.Activity.log(e); },
     canAsk: () => !!M3D.Assistant, // asistan bu dosyadan sonra yüklenir; düğme çizilirken sorulur
     ask: (text) => { M3D.Assistant.open(); return M3D.Assistant.send(text); },
-    toScene: async ({ pdb, name }) => { await showEntry({ data: pdb, format: 'pdb', name, meta: { title: name } }); await setView('3d'); },
+    toScene: async ({ pdb, name }) => { await showEntry({ data: pdb, format: 'pdb', name, meta: { title: name, felFrame: true } }); await setView('3d'); },
     saved: () => (M3D.Extras ? M3D.Extras.get().fels || [] : []),
     saveRun: (rec) => {
       if (!M3D.Extras) return 0;

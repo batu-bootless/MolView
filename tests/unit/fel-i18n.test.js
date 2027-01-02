@@ -33,7 +33,7 @@ const INTERNAL = new Set(['ağır', 'sütun7', 'sapma', 'adım', '7 aralık say�
 // Cümlenin yalnız başka bir şablonun içinde görünen parçası (bütün cümle aşağıda ayrıca sınanır)
 const PART = /^(\(%95 aralık 7 – 7\)|Bu fark belirsizliğin|Geçit noktası yalnız|; en sık görülen|· yapı çeşitliliği|7: (bu yöntemle|atom numarası yapıda|ikinci grup|üst sınır|uyarlanır))/;
 const SKIP = (s) => INTERNAL.has(s) || /^(ad|no|zincir|kalıntı) /.test(s) || /^# dosya/.test(s) || /[{}<>]|=>|function/.test(s);
-const FILES = ['fel-io', 'fel-cv', 'fel-core', 'fel-analysis', 'fel-session', 'fel-worker', 'fel-engine', 'fel-figure', 'fel-interpret', 'fel-studio', 'calc-bias'];
+const FILES = ['fel-io', 'fel-cv', 'fel-core', 'fel-analysis', 'fel-session', 'fel-worker', 'fel-engine', 'fel-figure', 'fel-interpret', 'fel-sample', 'fel-studio', 'calc-bias'];
 
 for (const f of FILES) test(`${f}: metinlerin hepsi çevrilir`, () => {
   const left = []; let seen = 0;
