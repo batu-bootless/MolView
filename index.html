@@ -503,6 +503,7 @@
           <option value="VDW">Van der Waals</option>
           <option value="SAS">Çözücü erişilebilir (SAS)</option>
           <option value="MS">Moleküler / Connolly (SES)</option>
+          <option value="GLASS">Cam (zincir başına yumuşak zarf)</option>
         </select>
         <div class="row" id="surface-opacity-row" hidden>
           <label for="surface-opacity">Opaklık</label>
@@ -566,6 +567,7 @@
         <div class="swatches" id="bg-swatches">
           <button type="button" data-bg="celik" style="--sw:linear-gradient(#546a81, #a6c5e1)" aria-label="Çelik mavisi"></button>
           <button type="button" data-bg="mavi" style="--sw:linear-gradient(#7486ad, #26314f)" aria-label="Mavi geçiş"></button>
+          <button type="button" data-bg="sahne" style="--sw:radial-gradient(circle at 50% 48%, #3b3d42, #0e0f11)" aria-label="Sahne (koyu)"></button>
           <button type="button" data-bg="#ffffff" style="--sw:#ffffff" aria-label="Beyaz"></button>
           <button type="button" data-bg="#f1f4f8" style="--sw:#f1f4f8" aria-label="Açık gri"></button>
           <button type="button" data-bg="#3a4150" style="--sw:#3a4150" aria-label="Gri"></button>
@@ -839,7 +841,7 @@
       </label>
       <label class="pa-field">Arka plan
         <select name="background">
-          <option value="celik">Çelik mavisi</option><option value="mavi">Mavi geçiş</option><option value="#ffffff">Beyaz</option><option value="#f1f4f8">Açık gri</option><option value="#3a4150">Koyu gri</option>
+          <option value="celik">Çelik mavisi</option><option value="mavi">Mavi geçiş</option><option value="sahne">Sahne (koyu, yuvarlak geçiş)</option><option value="#ffffff">Beyaz</option><option value="#f1f4f8">Açık gri</option><option value="#3a4150">Koyu gri</option>
           <option value="#0b0f17">Gece mavisi</option><option value="#000000">Siyah</option>
         </select>
       </label>
@@ -1551,6 +1553,7 @@
 <script src="js/sym-elements.js"></script>
 <script src="js/render-fx.js"></script>
 <script src="js/render-material.js"></script>
+<script src="js/glass-surface.js"></script>
 <script src="js/render-quality.js"></script>
 <script src="js/viewer.js"></script>
 <script src="js/view-menus.js"></script>

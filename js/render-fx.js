@@ -1,5 +1,6 @@
 /*
- * İşleme efektleri: parlama (bloom), alan derinliği, zemin ızgarası, zemine düşen yumuşak gölge ve ölçek çubuğu.
+ * İşleme efektleri: parlama (bloom), alan derinliği, zemin ızgarası, zemine düşen yumuşak gölge, ölçek çubuğu,
+ * ekran uzayında ana çizgi (kontur) ve sahne zemini (ortada açık, kenara doğru koyulaşan yuvarlak geçiş).
  *
  * 3B kitaplık sahneyi önce bir dokuya (renk + derinlik) çizer, sonra ekrana aktarır. Zemin, doku temizlenince atomlardan
  * önce boyanır; parlama ve alan derinliği ekrana aktarmadan hemen önce dokuya uygulanır. Bu yüzden ekran görüntüsü,
@@ -23,8 +24,9 @@
     grid: null, gridStep: 0, gridLock: false, // null: donanım hızlandırma varsa açık
     shadow: null, shadowStrength: 45, shadowBlur: 40,
     scale: true,
+    edgeWidth: 1.5, edgeStrength: 85, // ana çizgi: ekran pikseli cinsinden kalınlık ve koyuluk (%)
   };
-  const RANGE = { bloomPasses: [1, 20, 1], bloomThreshold: [0, 1, 0.05], bloomStrength: [0, 3, 0.05], dofFocus: [0, 100, 1], dofStrength: [0, 100, 1], gridStep: [0, 100, 0.5], shadowStrength: [0, 100, 1], shadowBlur: [0, 100, 1] };
+  const RANGE = { bloomPasses: [1, 20, 1], bloomThreshold: [0, 1, 0.05], bloomStrength: [0, 3, 0.05], dofFocus: [0, 100, 1], dofStrength: [0, 100, 1], edgeWidth: [0.5, 4, 0.25], edgeStrength: [0, 100, 1], gridStep: [0, 100, 0.5], shadowStrength: [0, 100, 1], shadowBlur: [0, 100, 1] };
 
   function clean(raw) {
     const r = raw && typeof raw === 'object' ? raw : {};
@@ -126,6 +128,19 @@ void main(){ vec4 c = texture(tex, uv);
   vec3 d = c.rgb - s * 0.25;
   float on = texture(dep, uv).r < 0.99999 ? 1.0 : 0.0;
   o = vec4(clamp(c.rgb + d * k * on, 0.0, 1.0), c.a); }`,
+    // Ana çizgi: derinlik sıçramasından kontur. Kalınlık ekran pikseliyle verilir, bu yüzden yapıya uzaktan da
+    // yakından da aynı incelikte görünür (kitaplığın çizgisi Å cinsinden olduğu için uzakta kaybolur). Çizgi
+    // öndeki nesnenin içine düşer; zemine çizgi çekilmez.
+    edge: `${HEAD}uniform sampler2D tex, dep; uniform vec2 px; uniform float near, far, w, k, thr; uniform bool ortho; uniform vec3 ink;
+float lz(vec2 q){ float d = texture(dep, q).r; if (d > 0.99999) return 1e6; return ortho ? near + d * (far - near) : 2.0 * near * far / (far + near - (2.0 * d - 1.0) * (far - near)); }
+void main(){ vec4 c = texture(tex, uv); float z0 = lz(uv); float e = 0.0;
+  if (z0 < 1e5) for (int i = 0; i < 12; i++) { float a = float(i) * 0.5235988; float r = (i - (i / 2) * 2) == 0 ? w : w * 0.55; float z = lz(uv + vec2(cos(a), sin(a)) * r * px); e = max(e, smoothstep(thr, thr * 2.5, z - z0)); }
+  o = vec4(mix(c.rgb, ink, e * k), c.a); }`,
+    // Sahne zemini: ortada açık, kenarlara doğru koyulaşan yuvarlak geçiş; ince titreşim şerit görünmesini önler
+    vig: `${HEAD}uniform vec3 a, b; uniform vec2 asp;
+void main(){ vec2 p = (uv - vec2(0.5, 0.52)) * asp; float t = clamp(length(p) / 0.95, 0.0, 1.0); t = t * t * (3.0 - 2.0 * t);
+  float n = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5;
+  o = vec4(mix(a, b, t) + vec3(n / 255.0), 1.0); }`,
     copy: `${HEAD}uniform sampler2D tex; void main(){ o = texture(tex, uv); }`,
   };
 
@@ -159,6 +174,9 @@ void main(){ vec4 c = texture(tex, uv);
       },
       plain: false, // şeffaf ya da kâğıt için yakalama: zemin ve gölge çizilmez
       floor: () => {},
+      vignette: () => false,
+      /** Ana çizgi ekran uzayında çiziliyor mu (kip "Ana çizgi" ya da "Gölge ve ana çizgi"). */
+      edge: () => ok && ['outline', 'both'].includes(viewer.state && viewer.state.fx) && opts.edgeStrength > 0,
       dirty() { shadowKey = ''; },
     };
     let shadowKey = '';
@@ -328,6 +346,17 @@ void main(){ vec4 c = texture(tex, uv);
       });
     };
 
+    /* ----- sahne zemini: yuvarlak geçiş (js/viewer.js zemini temizledikten hemen sonra çağırır) ----- */
+    const rgb = (hex) => { const n = parseInt(String(hex).replace('#', ''), 16) || 0; return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255]; };
+    api.vignette = (g) => {
+      const W = r._viewportWidth;
+      const H = r._viewportHeight;
+      if (!g || !W || !H || gl.isContextLost()) return false;
+      const m = Math.min(W, H);
+      pass(() => draw('vig', { a: rgb(g[0]), b: rgb(g[1]), asp: [W / m, H / m] }));
+      return true;
+    };
+
     /* ----- gölge: sahne zemine dik bakan ışık kamerasından küçük bir dokuya çizilir ----- */
     const SH = 320;
     let light = null;
@@ -389,11 +418,20 @@ void main(){ vec4 c = texture(tex, uv);
       const bloom = opts.bloom && opts.bloomStrength > 0;
       const dof = opts.dof && opts.dofStrength > 0;
       const sharp = viewer.quality ? viewer.quality.sharpen() : 0; // netleştirme gücü (0–1)
-      if (!(bloom || dof || sharp > 0) || !r._fb || !viewer.model || gl.isContextLost()) { toScreen(); return; }
+      const edge = api.edge();
+      if (!(bloom || dof || sharp > 0 || edge) || !r._fb || !viewer.model || gl.isContextLost()) { toScreen(); return; }
       const scene = r._targetTexture;
       const [W, H] = [r._viewportWidth, r._viewportHeight];
       let last = scene;
       pass(() => {
+        if (edge) { // ilk: çizgi de bulanıklığa ve parlamaya girer
+          const f = frame();
+          const out = target('edge', W, H);
+          into(out);
+          const pr = r.devicePixelRatio || root.devicePixelRatio || 1;
+          draw('edge', { tex: last, dep: r._depthTexture, px: [1 / W, 1 / H], near: cam.near, far: cam.far, ortho: !!cam.ortho, w: opts.edgeWidth * pr, k: opts.edgeStrength / 100, thr: Math.max(0.3, Math.min(2, f.r * 0.02)), ink: [0.035, 0.043, 0.06] });
+          last = out.tex;
+        }
         if (dof) {
           const f = frame();
           const eyeZ = camPos()[2] - f.c[2];
@@ -433,7 +471,7 @@ void main(){ vec4 c = texture(tex, uv);
     ['grid', 'Zemin ızgarası', 'Yapının altında ölçekli zemin çizgileri.', [['grid', 'check', 'Izgarayı göster'], ['gridStep', 'num', 'Aralık (Å; 0 = kendiliğinden)'], ['gridLock', 'check', 'Izgarayı yapıyla birlikte döndür']]],
     ['shadow', 'Gölge', 'Yapının zemine düşen yumuşak gölgesi.', [['shadow', 'check', 'Gölgeyi göster'], ['shadowStrength', 'range', 'Koyuluk'], ['shadowBlur', 'range', 'Yumuşaklık']]],
     ['fog', 'Derinlik sisi', 'Uzaktaki atomlar zemine doğru solar.', [['@fog', 'range', 'Sis']]],
-    ['mode', 'Ortam gölgesi ve ana çizgi', 'Atomların birbirine düşürdüğü yumuşak gölge ve koyu kenar çizgisi.', [['@fx', 'select', 'Kip', [['none', 'Sade'], ['soft', 'Yumuşak gölge'], ['outline', 'Ana çizgi'], ['both', 'Gölge ve ana çizgi']]]]],
+    ['mode', 'Ortam gölgesi ve ana çizgi', 'Atomların birbirine düşürdüğü yumuşak gölge ve koyu kenar çizgisi.', [['@fx', 'select', 'Kip', [['none', 'Sade'], ['soft', 'Yumuşak gölge'], ['outline', 'Ana çizgi'], ['both', 'Gölge ve ana çizgi']]], ['edgeWidth', 'num', 'Çizgi kalınlığı (piksel)'], ['edgeStrength', 'range', 'Çizgi koyuluğu']]],
     ['kalite', 'Görüntü kalitesi', 'Çizim çözünürlüğü, malzeme, yüzey ızgarası ve kıvrım bölüntüsü; sahnenin büyüklüğüne göre ayarlanır.', [['#level', 'select', 'Kalite', [['standart', 'Standart'], ['yuksek', 'Yüksek'], ['ultra', 'En yüksek']]], ['#material', 'select', 'Malzeme', [['mat', 'Mat'], ['saten', 'Saten'], ['parlak', 'Parlak']]], ['#sharpen', 'range', 'Netleştirme']]],
     ['scale', 'Ölçek çubuğu', 'Sahnenin sağ altındaki uzunluk ölçeği.', [['scale', 'check', 'Ölçek çubuğunu göster']]],
   ];

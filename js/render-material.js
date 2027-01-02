@@ -9,12 +9,15 @@
  *   - parlama:        Blinn–Phong yansıması (yarı vektör, üs ile keskinlik)
  *   - kenar:          bakış yönüne dik yüzeylerde koyulaşma (hacim hissi)
  *   - ortam payı:     ışık almayan yüzün de kendi renginden bir pay alması
+ *   - cam:            saydam yüzeylerde kenara doğru artan örtücülük ve açık ton (Fresnel benzeri);
+ *                     yalnız opaklığı 1'in altındaki örgülerde çalışır, opak yüzeye dokunmaz
  *
  *   PRESETS, NAMES, DEF       malzeme takımları (mat: kitaplığın kendi görünümü, değişiklik yok)
  *   patch(fs, vs, m)          gölgelendirici çiftine malzeme kodunu ekler (saf, birim testli)
  *   hook(renderer)            kitaplığın program kurucusuna bir kez bağlanır (bütün sahneler)
  *   use(ad)                   etkin malzemeyi seçer; değiştiyse true
  *   refresh(viewer)           sahnedeki malzemelerin programını yeniler
+ *   prepare(sahne)            cam malzemede saydam örgülerin derinlik yazımını kapatır (her çizimden önce)
  *
  * Kalıplar bulunamazsa (kitaplık değişirse) metne dokunulmaz; program derlenemezse yama kapatılır
  * ve kitaplığın kendi gölgelendiricisi kullanılır.
@@ -24,11 +27,11 @@
   const M3D = (root.M3D = root.M3D || {});
 
   /* spec: parlama gücü, shine: parlama üssü (büyüdükçe küçük ve keskin), rim: kenar koyulaşması,
-   * amb: ortam payı (rengin ışıksız yüzde kalan oranı). */
+   * amb: ortam payı (rengin ışıksız yüzde kalan oranı), glass: saydam yüzeyde kenar örtücülüğü. */
   const PRESETS = {
-    mat: { spec: 0, shine: 1, rim: 0, amb: 0 },
-    saten: { spec: 0.22, shine: 22, rim: 0.22, amb: 0.1 },
-    parlak: { spec: 0.55, shine: 60, rim: 0.32, amb: 0.14 },
+    mat: { spec: 0, shine: 1, rim: 0, amb: 0, glass: 0 },
+    saten: { spec: 0.22, shine: 22, rim: 0.22, amb: 0.1, glass: 0.5 },
+    parlak: { spec: 0.55, shine: 60, rim: 0.32, amb: 0.14, glass: 0.8 },
   };
   const NAMES = { mat: 'Mat', saten: 'Saten', parlak: 'Parlak' };
   const DEF = 'parlak';
@@ -37,7 +40,13 @@
   const f = (x) => (Number.isFinite(x) ? x : 0).toFixed(4); // GLSL kayan sayı yazımı
   /* Örgüler (kurdele, yüzey, şekiller) ince ve geniş yüzlüdür: küçük, keskin parlama ince şeritte
    * seçilmez. Parlama genişletilir, kenar koyulaşması güçlendirilir (kurdele boru gibi görünür). */
-  const meshOf = (m) => ({ spec: m.spec * 0.85, shine: Math.max(8, m.shine * 0.4), rim: Math.min(0.6, m.rim * 1.35), amb: m.amb });
+  const meshOf = (m) => ({ spec: m.spec * 0.85, shine: Math.max(8, m.shine * 0.4), rim: Math.min(0.6, m.rim * 1.35), amb: m.amb, glass: m.glass || 0 });
+  /* Saydam örgüde cam görünümü: bakış yönüne dik kenarlar daha örtücü olur ve yüzey renginin açık tonuna,
+   * en uçta beyaza doğru parlar (kenar koyulaşmasının yerini alır); yüzün ortası saydam kalır. İçteki kurdele
+   * ve ligand görünür, yüzeyin biçimi kenarından okunur. */
+  const glassOf = (m, n) => (m.glass > 0
+    ? `\n    if (opacity < 0.995) { vec3 molN = normalize(${n}); float molE = 1.0 - clamp(abs(molN.z), 0.0, 1.0); float molG = ${f(Math.min(1, m.glass))} * pow(molE, 1.1); gl_FragColor.a = clamp(opacity + (1.0 - opacity) * molG, 0.0, 1.0); vec3 molT = mix(vColor, vec3(1.0), 0.12 + 0.6 * pow(molE, 4.0)); gl_FragColor.rgb = mix(gl_FragColor.rgb, molT, molG); float molS = ${f(Math.min(1, m.glass) * 0.7)} * pow(max(dot(molN, normalize(normalize(vMolL) + vec3(0.0, 0.0, 1.0))), 0.0), 48.0); gl_FragColor.rgb += vec3(molS); gl_FragColor.a = max(gl_FragColor.a, molS); }`
+    : '');
 
   /** Eklenen ışık işlevi. lit: kitaplığın yayınık sonucu, base: yüzey rengi, n/l: göz uzayında normal ve ışık. */
   function glsl(m) {
@@ -91,14 +100,14 @@
     if (fs.includes('vLightBack')) {
       const s = chain(fs, [
         ['varying vec3 vLightBack;', `varying vec3 vLightBack;${VARY}`],
-        ['gl_FragColor = gl_FragColor * vec4( color, opacity );', 'gl_FragColor = gl_FragColor * vec4( color, opacity );\n    gl_FragColor.rgb = molMat(gl_FragColor.rgb, vColor, gl_FrontFacing ? vMolN : -vMolN, vMolL);'],
+        ['gl_FragColor = gl_FragColor * vec4( color, opacity );', 'gl_FragColor = gl_FragColor * vec4( color, opacity );\n    gl_FragColor.rgb = molMat(gl_FragColor.rgb, vColor, gl_FrontFacing ? vMolN : -vMolN, vMolL);' + glassOf(m, 'gl_FrontFacing ? vMolN : -vMolN')],
       ]);
       return s && withFn(s, m);
     }
     if (!fs.includes('gl_FragColor.xyz *= vLightFront;')) return null;
     const s = chain(fs, [
       ['varying vec3 vLightFront;', `varying vec3 vLightFront;${VARY}`],
-      ['gl_FragColor = gl_FragColor * vec4( vColor, opacity );', 'gl_FragColor = gl_FragColor * vec4( vColor, opacity );\n    gl_FragColor.rgb = molMat(gl_FragColor.rgb, vColor, vMolN, vMolL);'],
+      ['gl_FragColor = gl_FragColor * vec4( vColor, opacity );', 'gl_FragColor = gl_FragColor * vec4( vColor, opacity );\n    gl_FragColor.rgb = molMat(gl_FragColor.rgb, vColor, vMolN, vMolL);' + glassOf(m, 'vMolN')],
     ]);
     return s && withFn(s, m);
   }
@@ -180,8 +189,39 @@
     return n;
   }
 
+  /**
+   * Cam malzemede saydam örgüler (yüzey, şekil) derinliğe yazmaz: ana çizgi ve ortam gölgesi yalnız opak
+   * yapıya (kurdele, atomlar) düşer ve camın ardından görünür; saydam katmanlar üst üste harmanlanır.
+   * Mat takımında ve opak örgüde kitaplığın kendi ayarı geri konur. Her çizimden önce çağrılır (ucuz:
+   * sahnede birkaç düzine nesne vardır). Dönüş: derinlik yazmayan malzeme sayısı.
+   */
+  function prepare(scene) {
+    if (!scene) return 0;
+    const glass = !broken && (PRESETS[current] || {}).glass > 0;
+    let n = 0;
+    const seen = new Set();
+    (function walk(o) {
+      if (!o || seen.has(o)) return;
+      seen.add(o);
+      for (const mt of [].concat(o.material || [])) {
+        if (!mt || typeof mt !== 'object' || !('depthWrite' in mt)) continue;
+        const clear = glass && mt.transparent && typeof mt.opacity === 'number' && mt.opacity < 0.995;
+        if (clear) {
+          // Arka yüzler de gizlenir: derinlik yazılmayınca yüzeyin iç kıvrımları öndeki camın içinden
+          // görünür ve çizgili bir desen verir (kitaplıkta yüz yönü: 0 ön, 2 çift)
+          if (!('molDW' in mt)) { mt.molDW = mt.depthWrite; mt.molSide = mt.side; }
+          mt.depthWrite = false;
+          if (mt.side === 2) mt.side = 0;
+          n++;
+        } else if ('molDW' in mt) { mt.depthWrite = mt.molDW; mt.side = mt.molSide; delete mt.molDW; delete mt.molSide; }
+      }
+      for (const c of o.children || []) walk(c);
+    })(scene);
+    return n;
+  }
+
   M3D.Material = {
-    PRESETS, NAMES, DEF, ORDER, patch, glsl, meshOf, hook, use, refresh,
+    PRESETS, NAMES, DEF, ORDER, patch, glsl, meshOf, hook, use, refresh, prepare,
     get current() { return current; },
     get broken() { return broken; },
   };

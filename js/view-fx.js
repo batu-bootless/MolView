@@ -79,8 +79,11 @@
   };
   // Atomların iç içe geçtiği gösterimlerde aynı güç sahneyi karartır
   const DENSE = new Set(['spacefill', 'cartoon', 'cartoon-sc', 'trace']);
-  function applyMode(v, fx, rep) {
+  function applyMode(v, fx, rep, screen = false) {
     const m = { ...(MODES[fx] || { style: '' }) };
+    // Ana çizgi işleme zincirinde ekran pikseliyle çizilebiliyorsa (js/render-fx.js) kitaplığın çizgisi
+    // kullanılmaz: onunki Å cinsindendir, büyük yapıya uzaktan bakınca incelip kaybolur.
+    if (screen && m.style.includes('outline')) m.style = m.style.replace('outline', '').trim();
     if (m.strength && DENSE.has(rep)) m.strength = 1.35;
     // Kalite basamağı ortam gölgesinin gücünü ve yarıçapını ölçekler (js/render-quality.js)
     const q = M3D.Quality && M3D.Quality.live && M3D.Quality.live.ao;
@@ -179,13 +182,14 @@
   function attach(viewer) {
     const v = viewer.v;
     const stereo = new Stereo(viewer);
+    const screen = () => !!(viewer.rfx && viewer.rfx.available);
     let run = 0;
     const api = {
       stereo,
       /** Ortam gölgesi/ana çizgi kipini yeniden uygular (kalite değişince). */
-      mode: () => applyMode(v, viewer.state.fx, viewer.state.rep),
+      mode: () => applyMode(v, viewer.state.fx, viewer.state.rep, screen()),
       apply(state, changed) {
-        if (changed('fx') || (changed('rep') && state.fx !== 'none')) applyMode(v, state.fx, state.rep);
+        if (changed('fx') || (changed('rep') && state.fx !== 'none')) applyMode(v, state.fx, state.rep, screen());
         if (changed('ortho')) v.setProjection(state.ortho ? 'orthographic' : 'perspective');
         if (changed('stereo')) stereo.set(state.stereo);
       },

@@ -40,7 +40,7 @@ test('malzeme: takımlar ve varsayılan', () => {
   assert.strictEqual(M.DEF, 'parlak');
   for (const k of M.ORDER) assert.ok(M.NAMES[k], `${k} adı`);
   // Mat takımı ışığa hiçbir şey eklemez (kitaplığın kendi görünümü)
-  assert.deepStrictEqual(M.PRESETS.mat, { spec: 0, shine: 1, rim: 0, amb: 0 });
+  assert.deepStrictEqual(M.PRESETS.mat, { spec: 0, shine: 1, rim: 0, amb: 0, glass: 0 });
   assert.ok(M.PRESETS.parlak.spec > M.PRESETS.saten.spec && M.PRESETS.parlak.shine > M.PRESETS.saten.shine);
 });
 
@@ -83,6 +83,29 @@ test('malzeme: çift yüzlü örgüde arka yüzün normali çevrilir', () => {
   assert.strictEqual(r.kind, 'mesh');
   assert.ok(r.fs.includes('gl_FrontFacing ? vMolN : -vMolN'));
   assert.ok(r.vs.includes('vMolN = transformedNormal;'));
+});
+
+test('malzeme: saydam örgüde cam (kenarda örtücülük), opak örgüde koşul dışı', () => {
+  for (const [fs, vs] of [[LAMB, LAMBV], [LAMB2, LAMBV2]]) {
+    const r = M.patch(fs, vs, 'parlak');
+    assert.strictEqual(r.kind, 'mesh');
+    // Cam kodu molMat'ın ardından gelir ve yalnız opaklık 1'in altındayken çalışır
+    const i = r.fs.indexOf('gl_FragColor.rgb = molMat(');
+    const j = r.fs.indexOf('if (opacity < 0.995)');
+    assert.ok(i > 0 && j > i, 'cam kodu ışıktan sonra');
+    assert.match(r.fs, /gl_FragColor\.a = clamp\(opacity \+ \(1\.0 - opacity\) \* molG, 0\.0, 1\.0\);/);
+    assert.match(r.fs, /float molG = 0\.8000 \* pow\(molE, 1\.1\);/);
+    // Kenar yüzey renginin açık tonuna döner (koyulaşmaz)
+    assert.match(r.fs, /vec3 molT = mix\(vColor, vec3\(1\.0\), 0\.12 \+ 0\.6 \* pow\(molE, 4\.0\)\); gl_FragColor\.rgb = mix\(gl_FragColor\.rgb, molT, molG\);/);
+    // Camda parlama örtücüdür: parlak nokta opaklığı da artırır
+    assert.match(r.fs, /gl_FragColor\.a = max\(gl_FragColor\.a, molS\);/);
+    assert.ok(/uniform float opacity;/.test(fs), 'opaklık kitaplığın kendi değişkeni');
+  }
+  // Saten daha zayıf cam; mat hiç dokunmaz
+  assert.match(M.patch(LAMB, LAMBV, 'saten').fs, /float molG = 0\.5000 \* pow\(molE, 1\.1\);/);
+  assert.strictEqual(M.patch(LAMB, LAMBV, 'mat').fs, LAMB);
+  // Küre ve bağda cam yoktur (opaklık değişkeni yok)
+  assert.ok(!M.patch(SPHERE, 'x', 'parlak').fs.includes('molG'));
 });
 
 test('malzeme: mat takımı ve tanınmayan metin değişmez', () => {
@@ -173,6 +196,29 @@ test('malzeme: yenileme sahnedeki bütün malzemelere işaret koyar', () => {
   assert.ok(a.needsUpdate && b.needsUpdate);
   assert.strictEqual(drawn, 1);
   assert.strictEqual(m.refresh({}), 0);
+});
+
+test('malzeme: cam malzemede saydam örgü derinliğe yazmaz, mat ve opakta kitaplığın ayarı geri gelir', () => {
+  const M2 = fresh();
+  const glass = { transparent: true, opacity: 0.4, depthWrite: true, side: 2 };
+  const solid = { transparent: false, opacity: 1, depthWrite: true };
+  const scene = { children: [{ material: glass }, { children: [{ material: [solid] }] }] };
+  assert.strictEqual(M2.current, 'parlak');
+  assert.strictEqual(M2.prepare(scene), 1);
+  assert.strictEqual(glass.depthWrite, false);
+  assert.strictEqual(glass.side, 0, 'camda arka yüz gizlenir');
+  assert.strictEqual(solid.depthWrite, true, 'opak örgüye dokunulmaz');
+  M2.use('mat');
+  assert.strictEqual(M2.prepare(scene), 0);
+  assert.strictEqual(glass.depthWrite, true, 'mat: kitaplığın ayarı');
+  assert.strictEqual(glass.side, 2);
+  assert.ok(!('molDW' in glass) && !('molSide' in glass));
+  M2.use('saten');
+  M2.prepare(scene);
+  glass.opacity = 1; // yüzey opaklaştı
+  M2.prepare(scene);
+  assert.strictEqual(glass.depthWrite, true);
+  assert.strictEqual(M2.prepare(null), 0);
 });
 
 test('malzeme: işlev metni sayıları güvenle yazar', () => {

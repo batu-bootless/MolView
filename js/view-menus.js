@@ -13,10 +13,18 @@
   const REPS = [['ballstick', 'Top-çubuk'], ['stick', 'Çubuk'], ['line', 'Tel'], ['spacefill', 'Van der Waals'], ['cartoon', 'Kurdele', 1], ['cartoon-sc', 'Kurdele + yan zincir', 1], ['trace', 'Omurga izi', 1]];
   const COLORS = [['element', 'Element (CPK)'], ['ss', 'İkincil yapı', 1], ['chain', 'Zincir', 1], ['residue', 'Amino asit türü', 1], ['polarity', 'Polarite', 1], ['hydro', 'Hidrofobiklik', 1], ['bfactor', 'B-faktörü', 1], ['spectrum', 'Gökkuşağı (sıra)'], ['uniform', 'Tek renk']];
   const LABELS = [['none', 'Yok'], ['element', 'Element sembolü'], ['number', 'Atom numarası / adı'], ['residue', 'Kalıntı adı', 1]];
-  const SURF = [['none', 'Yok'], ['VDW', 'Van der Waals'], ['SAS', 'Çözücü erişilebilir (SAS)'], ['MS', 'Moleküler / Connolly (SES)']];
-  const GROUNDS = [['celik', 'Çelik mavisi'], ['mavi', 'Mavi geçiş'], ['#ffffff', 'Beyaz'], ['#f1f4f8', 'Açık gri'], ['#3a4150', 'Koyu gri'], ['#0b0f17', 'Gece mavisi'], ['#000000', 'Siyah']];
+  const SURF = [['none', 'Yok'], ['VDW', 'Van der Waals'], ['SAS', 'Çözücü erişilebilir (SAS)'], ['MS', 'Moleküler / Connolly (SES)'], ['GLASS', 'Cam (zincir başına yumuşak zarf)']];
+  const GROUNDS = [['celik', 'Çelik mavisi'], ['mavi', 'Mavi geçiş'], ['sahne', 'Sahne (koyu, yuvarlak geçiş)'], ['#ffffff', 'Beyaz'], ['#f1f4f8', 'Açık gri'], ['#3a4150', 'Koyu gri'], ['#0b0f17', 'Gece mavisi'], ['#000000', 'Siyah']];
   const FX = [['none', 'Sade'], ['soft', 'Yumuşak gölge'], ['outline', 'Ana çizgi'], ['both', 'Gölge ve ana çizgi']];
   const STEREO = [['none', 'Kapalı'], ['side', 'Yan yana (paralel bakış)'], ['cross', 'Yan yana (çapraz bakış)'], ['anaglyph', 'Kırmızı–camgöbeği gözlük']];
+
+  /** "Yayın sahnesi" hazır ayarı (saf): makromolekülde zincir renkleri ve ligandlar da açılır. */
+  function sceneLook(macro, s = {}, { glass = false } = {}) {
+    const p = { bg: 'sahne', fx: 'both', fog: 0, pub: true };
+    if (glass) { p.surface = 'GLASS'; p.surfaceOpacity = 0.5; }
+    if (macro) { p.color = 'chain'; p.ligands = true; if (!['cartoon', 'cartoon-sc'].includes(s.rep)) p.rep = 'cartoon'; }
+    return p;
+  }
 
   function create(o) {
     const { viewer } = o;
@@ -277,6 +285,10 @@
         head2(a, 'Görünüm kipi');
         radios(FX, 'fx', a);
         a.append(H.item('Yayın görünümü', () => { o.update({ fx: 'both', ortho: true, bg: '#ffffff', fog: 0 }); }, { title: 'Beyaz zemin, ana çizgi, yumuşak gölge ve ortografik izdüşüm birlikte' }));
+        a.append(H.item('Yayın sahnesi (koyu)', () => { o.update(sceneLook(macro(), st())); }, { title: 'Koyu yuvarlak geçişli zemin, ana çizgi, yumuşak gölge, zincir renkleri, kalın kurdele ve beyaz karbonlu ligand birlikte' }));
+        a.append(H.item('Yayın sahnesi ve cam yüzey', () => { o.update(sceneLook(macro(), st(), { glass: true })); }, { title: 'Koyu yayın sahnesine ek olarak her zincirin saydam, yumuşak cam yüzeyi' }));
+        sep(a);
+        toggle('Yayın biçemi', 'pub', a, 'Kalın kurdele ve beyaz karbonlu, ince top-çubuk ligand');
         head2(b, 'İzdüşüm');
         toggle('Ortografik (perspektifsiz)', 'ortho', b, 'Uzaktaki atomlar küçülmez; uzunluklar karşılaştırılabilir');
         head2(b, 'Stereo');
@@ -320,5 +332,5 @@
     };
   }
 
-  M3D.ViewMenus = { create };
+  M3D.ViewMenus = { create, sceneLook };
 })(typeof window !== 'undefined' ? window : globalThis);

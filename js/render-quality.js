@@ -160,6 +160,13 @@
     const MAT = M3D.Material;
     const matOn = !!(MAT && viewer.v && MAT.hook(viewer.v.renderer));
     if (matOn) MAT.use(opts.material);
+    if (matOn && viewer.v.renderer && !viewer.v.renderer.molviewPrepare) {
+      // Cam malzemede saydam örgü derinliğe yazmaz (js/render-material.js prepare)
+      const r = viewer.v.renderer;
+      const base = r.render.bind(r);
+      r.molviewPrepare = true;
+      r.render = (scene, camera) => { MAT.prepare(scene); return base(scene, camera); };
+    }
 
     const software = () => !!(viewer.rfx && viewer.rfx.software);
     let span = 0; // yapının en uzun kenarı (Å); yükleme ve biçem değişiminde ölçülür

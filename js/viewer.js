@@ -42,6 +42,7 @@
     fx: 'soft', // görünüm kipi: soft (yumuşak gölge), outline (ana çizgi), both; yazılımsal çizicide 'none'
     ortho: false,
     stereo: 'none', // side, cross, anaglyph
+    pub: false, // yayın biçemi: kalın kurdele, beyaz karbonlu ligand
   };
 
   const RAINBOW = ['#3a5bff', '#00b8ff', '#22cf74', '#ffd31a', '#ff3b30'];
@@ -71,6 +72,9 @@
   const BACKDROPS = {
     celik: { top: '#546a81', bottom: '#a6c5e1', solid: '#8dabc7' }, // stüdyo: yukarıda koyu, zemine doğru aydınlanan çelik mavisi
     mavi: { top: '#7486ad', bottom: '#26314f', solid: '#4a5a80' },
+    // Sahne: ortada açık, kenarlara doğru koyulaşan yuvarlak geçiş (yayın şekilleri). Yuvarlak geçiş işleme
+    // zincirinde çizilir (js/render-fx.js); çizilemezse aynı tonlarla dikey geçiş kullanılır.
+    sahne: { top: '#2c2e33', bottom: '#131416', solid: '#202226', radial: ['#3b3d42', '#0e0f11'] },
   };
   const solidBg = (bg) => (BACKDROPS[bg] ? BACKDROPS[bg].solid : bg);
 
@@ -505,7 +509,7 @@
       if (changed('spin')) {
         this.v.spin(this.state.spin ? 'y' : false, 0.6);
       }
-      const styleKeys = ['rep', 'color', 'uniformColor', 'showH', 'showWater', 'ligands', 'pocket'];
+      const styleKeys = ['rep', 'color', 'uniformColor', 'showH', 'showWater', 'ligands', 'pocket', 'pub'];
       if (styleKeys.some(changed)) this.applyStyle();
       if (changed('axes')) this.drawAxes();
       if (['fog', 'clip', 'bg'].some(changed)) this.applyDepth();
@@ -834,7 +838,7 @@
         if (rep === 'trace') {
           cartoon.style = 'trace';
           cartoon.thickness = 0.4;
-        }
+        } else if (s.pub) cartoon.thickness = 0.7; // yayın biçemi: kalın, hacimli şerit (varsayılan 0,4)
         set({ predicate: (a) => !a.hetflag && !isWater(a) && !this.hiddenAtoms.has(a.index) }, { cartoon });
 
         if (rep === 'cartoon-sc') {
@@ -846,7 +850,9 @@
         if (s.ligands && I.ligands.length) {
           add(
             { predicate: (a) => a.hetflag && !isWater(a) && vis(a) && !I.ionResns.has(resn(a)) },
-            { stick: { radius: 0.17, colorscheme: 'greenCarbon' }, sphere: { scale: 0.3, colorscheme: 'greenCarbon' } },
+            s.pub // yayın biçemi: beyaz karbonlu, ince top-çubuk ligand
+              ? { stick: { radius: 0.15, colorscheme: 'whiteCarbon' }, sphere: { scale: 0.28, colorscheme: 'whiteCarbon' } }
+              : { stick: { radius: 0.17, colorscheme: 'greenCarbon' }, sphere: { scale: 0.3, colorscheme: 'greenCarbon' } },
           );
           add({ predicate: (a) => a.hetflag && I.ionResns.has(resn(a)) && vis(a) }, { sphere: { scale: 0.7, colorscheme: 'Jmol' } });
         }
@@ -911,15 +917,16 @@
       const v = this.v;
       const s = this.state;
       if (!this.model) return Promise.resolve();
-      const key = s.surface === 'none' ? 'none' : `${s.surface}|${s.showH}|${s.color}|${s.uniformColor}|${this.hiddenAtoms.size ? [...this.hiddenAtoms].join(',') : ''}`;
+      const glass = s.surface === 'GLASS';
+      const key = s.surface === 'none' ? 'none' : `${s.surface}|${s.showH}|${s.color}|${s.uniformColor}|${glass ? s.surfaceOpacity : ''}|${this.hiddenAtoms.size ? [...this.hiddenAtoms].join(',') : ''}`;
       const style = { opacity: s.surfaceOpacity, ...this.colorSpec('surface') };
 
       if (key === this.surf.key && this.surf.id !== null) {
-        v.setSurfaceMaterialStyle(this.surf.id, style);
+        if (!Array.isArray(this.surf.id)) v.setSurfaceMaterialStyle(this.surf.id, style);
         v.render();
         return Promise.resolve();
       }
-      if (this.surf.id !== null) v.removeSurface(this.surf.id);
+      this.dropSurf(this.surf.id);
       this.surf.id = null;
       this.surf.key = key;
       const token = ++this.surf.token;
@@ -936,6 +943,7 @@
         : { model: this.model, predicate: (a) => (s.showH || !isHydrogen(a)) && !this.hiddenAtoms.has(a.index) };
       this.cb.onBusy && this.cb.onBusy(true, 'Yüzey hesaplanıyor…');
       this.surf.pending = token;
+      if (glass) return this.glassSurface(token);
       // Kalite planı ızgarayı sıklaştırdıysa hesap ana iş parçacığında yapılır (js/render-quality.js)
       const mk = () => v.addSurface($3Dmol.SurfaceType[s.surface], style, sel, sel);
       const p = this.quality ? this.quality.withSurface(mk) : mk();
@@ -956,6 +964,56 @@
           if (this.surf.pending === token) this.surf.pending = null;
           if (token === this.surf.token) this.cb.onBusy && this.cb.onBusy(false);
         });
+    }
+
+    /** Kitaplığın yüzeyi (kimlik) ya da cam yüzeyin şekilleri (dizi) kaldırılır. */
+    dropSurf(id) {
+      if (id == null) return;
+      if (Array.isArray(id)) for (const sh of id) this.v.removeShape(sh);
+      else this.v.removeSurface(id);
+    }
+
+    /**
+     * Cam yüzey (js/glass-surface.js): her zincire yumuşak bir zarf; kitaplığın eş yüzey çizicisiyle
+     * çizilir, rengi zincir rengidir (tek renk seçiliyse o renk). Ortadaki opaklık yüzey opaklığının
+     * üçte biri kadardır (0,36 katı); kenardaki örtücülük ve açık ton malzemeden gelir (js/render-material.js, cam).
+     */
+    glassSurface(token) {
+      const v = this.v;
+      const s = this.state;
+      const G = M3D.GlassSurface;
+      const done = () => {
+        if (this.surf.pending === token) this.surf.pending = null;
+        if (token === this.surf.token) this.cb.onBusy && this.cb.onBusy(false);
+      };
+      return new Promise((resolve) => setTimeout(resolve, 0)) // bekleme göstergesi önce çizilsin
+        .then(() => {
+          if (token !== this.surf.token || !G) return;
+          const keep = (a) => (s.showH || !isHydrogen(a)) && !this.hiddenAtoms.has(a.index);
+          const sets = G.groups(this.atoms, !!this.info.isMacro, keep);
+          const uni = s.color === 'uniform';
+          const op = Math.max(0.04, Math.min(0.6, s.surfaceOpacity * 0.36));
+          const shapes = [];
+          for (const g of sets) {
+            const d = G.grid(g.atoms);
+            if (!d) continue;
+            const vd = new $3Dmol.VolumeData('', 'cube');
+            vd.origin = new $3Dmol.Vector3(...d.origin);
+            vd.unit = new $3Dmol.Vector3(d.spacing, d.spacing, d.spacing);
+            vd.size = { x: d.n[0], y: d.n[1], z: d.n[2] };
+            vd.data = d.data;
+            const base = uni ? s.uniformColor : this.info.isMacro ? `#${this.fn.chain(g.atoms[0]).toString(16).padStart(6, '0')}` : '#9fb7d9';
+            shapes.push(v.addIsosurface(vd, { isoval: 1, color: G.tint(base, 0.08), opacity: op, smoothness: 4 }));
+          }
+          if (token !== this.surf.token) { this.dropSurf(shapes); return; }
+          this.surf.id = shapes;
+          v.render();
+        })
+        .catch((e) => {
+          if (root.console) root.console.warn('Cam yüzey çizilemedi:', e);
+          if (token === this.surf.token) this.cb.onNotice && this.cb.onNotice('Yüzey hesaplanamadı.', 'error');
+        })
+        .finally(done);
     }
 
     /* ----- Etiketler ----- */
@@ -1314,6 +1372,7 @@
         const w = r._viewportWidth;
         const h = r._viewportHeight;
         if (!g || !color || !gl || !w || !h) return;
+        if (g.radial && this.rfx && this.rfx.available && !this.rfx.plain && this.rfx.vignette(g.radial)) return;
         const a = toNum(g.bottom);
         const b = toNum(g.top);
         const N = Math.min(96, h);

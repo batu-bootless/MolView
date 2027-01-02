@@ -923,7 +923,7 @@
     "Görüntü kalitesi": "Image quality",
     "Çizim çözünürlüğü, malzeme, yüzey ızgarası ve kıvrım bölüntüsü; sahnenin büyüklüğüne göre ayarlanır.": "Drawing resolution, material, surface grid and ribbon subdivision; set according to the size of the scene.",
     "Kalite": "Quality",
-    "Malzeme": "Material",
+    "Malzeme": "Material", "Cam (zincir başına yumuşak zarf)": "Glass (soft envelope per chain)", "Yayın sahnesi ve cam yüzey": "Publication scene with glass surface", "Koyu yayın sahnesine ek olarak her zincirin saydam, yumuşak cam yüzeyi": "The dark publication scene plus a transparent, soft glass surface for each chain",  "Yayın sahnesi (koyu)": "Publication scene (dark)", "Yayın sahnesi": "Publication scene", "Yayın biçemi": "Publication style", "Yayın biçemini aç": "Turn publication style on", "Yayın biçemini kapat": "Turn publication style off", "Sahne (koyu, yuvarlak geçiş)": "Scene (dark, radial gradient)", "Sahne (koyu)": "Scene (dark)", "Kalın kurdele ve beyaz karbonlu, ince top-çubuk ligand": "Thick ribbon and thin ball-and-stick ligand with white carbons", "Koyu yuvarlak geçişli zemin, ana çizgi, yumuşak gölge, zincir renkleri, kalın kurdele ve beyaz karbonlu ligand birlikte": "Dark radial-gradient background, outline, soft shadow, chain colours, thick ribbon and white-carbon ligand together", "Çizgi kalınlığı (piksel)": "Line width (pixels)", "Çizgi koyuluğu": "Line darkness", 
     "Mat": "Matte",
     "Saten": "Satin",
     "Parlak": "Glossy",

@@ -71,10 +71,10 @@
     { label: 'Kıvrım / ilmek', color: '#ffffff' },
   ];
 
-  const CHAIN_PALETTE = [
-    '#5b9bff', '#ff7a59', '#3ecf8e', '#f5c542', '#b57bff', '#2ec4d6',
-    '#ff5fa2', '#a3d65c', '#ff9f1c', '#8a94ff', '#e05d5d', '#5fd3a0',
-  ];
+  // Zincir renkleri: yayın şekillerindeki doygun, koyuca tonlar. Sıra, yan yana zincirler renk körlüğünde de
+  // ayrılsın diye ölçülerek seçildi (komşu çiftlerde kırmızı–yeşil körlüğünde en az ΔE 16, normal görüşte 23;
+  // koyu ve açık zeminde açıklık bandı içinde). Sekizden çok zincirde renkler sırayla yinelenir.
+  const CHAIN_PALETTE = ['#ca932e', '#9e84d5', '#7da84c', '#af3d60', '#5290d3', '#ca723c', '#5550c0', '#33a182'];
 
   const METHODS = {
     'X-RAY DIFFRACTION': 'X-ışını kırınımı',

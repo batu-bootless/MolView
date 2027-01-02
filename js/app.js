@@ -496,6 +496,7 @@
   function patchName(p) {
     const opt = (sel, v) => { const o = $(`${sel} option[value="${v}"]`); return o ? o.textContent : String(v); };
     const pair = (a, b) => `${T(a)}: ${T(b)}`;
+    if (p.pub && 'bg' in p) return T('Yayın sahnesi'); // hazır ayar birden çok anahtarı birlikte değiştirir
     if ('rep' in p) return pair('Gösterim', ($(`[data-rep="${p.rep}"]`) || { textContent: p.rep }).textContent);
     if ('color' in p) return pair('Renk', opt('#color-scheme', p.color));
     if ('uniformColor' in p) return pair('Renk', p.uniformColor);
@@ -503,7 +504,7 @@
     if ('labels' in p) return p.labels === 'none' ? T('Etiketleri kaldır') : pair('Etiket', opt('#label-mode', p.labels));
     if ('fx' in p) return pair('Görünüm kipi', opt('#view-fx', p.fx));
     if ('stereo' in p) return pair('Stereo', opt('#view-stereo', p.stereo));
-    const flag = { showH: ['Hidrojenleri göster', 'Hidrojenleri gizle'], showWater: ['Suları göster', 'Suları gizle'], ligands: ['Ligandları göster', 'Ligandları gizle'], pocket: ['Bağlanma cebini göster', 'Bağlanma cebini gizle'], axes: ['Eksenleri göster', 'Eksenleri gizle'], ortho: ['Ortografik izdüşüm', 'Perspektif izdüşüm'] };
+    const flag = { showH: ['Hidrojenleri göster', 'Hidrojenleri gizle'], showWater: ['Suları göster', 'Suları gizle'], ligands: ['Ligandları göster', 'Ligandları gizle'], pocket: ['Bağlanma cebini göster', 'Bağlanma cebini gizle'], axes: ['Eksenleri göster', 'Eksenleri gizle'], ortho: ['Ortografik izdüşüm', 'Perspektif izdüşüm'] , pub: ['Yayın biçemini aç', 'Yayın biçemini kapat'] };
     for (const k of Object.keys(flag)) if (k in p) return T(flag[k][p[k] ? 0 : 1]);
     const name = { surfaceOpacity: 'Yüzey saydamlığı', bg: 'Zemini değiştir', fog: 'Derinlik sisi', clip: 'Önden kesme' };
     for (const k of Object.keys(name)) if (k in p) return T(name[k]);
@@ -2879,7 +2880,7 @@
    * ölçümler, 2B görünüm ve notlar. JSON; sürüm alanı ileride biçim değişirse diye. */
   const PROJECT_FORMAT = 'molview-project';
   const PROJECT_VERSION = 2; // 2: dossier üst verisi (meta) ve görünen ad (name) eklendi
-  const STATE_KEYS = ['rep', 'color', 'uniformColor', 'showH', 'showWater', 'ligands', 'pocket', 'surface', 'surfaceOpacity', 'labels', 'bg', 'axes', 'fog', 'clip', 'fx', 'ortho', 'stereo'];
+  const STATE_KEYS = ['rep', 'color', 'uniformColor', 'showH', 'showWater', 'ligands', 'pocket', 'surface', 'surfaceOpacity', 'labels', 'bg', 'axes', 'fog', 'clip', 'fx', 'ortho', 'stereo', 'pub'];
   const DEFAULT_META = { substance: '', cas: '', code: '', owner: '', status: 'taslak', tags: [], description: '' };
   const cloneMeta = (m) => ({ ...DEFAULT_META, ...(m && typeof m === 'object' ? m : {}), tags: Array.isArray(m && m.tags) ? m.tags.slice() : [] });
   const nameOfEntry = (e) => { const mm = (e && e.meta) || {}; return mm.label || mm.title || mm.pdbId || ''; };
@@ -3739,7 +3740,7 @@
     ]));
     const REP = { 'top-cubuk': 'ballstick', 'top-ve-cubuk': 'ballstick', cubuk: 'stick', tel: 'line', cizgi: 'line', kure: 'spacefill', 'vdw-kure': 'spacefill', 'van-der-waals': 'spacefill', dolgu: 'spacefill', kurdele: 'cartoon', serit: 'cartoon', 'kurdele-yan-zincir': 'cartoon-sc', 'omurga-izi': 'trace', iz: 'trace', ballstick: 'ballstick', stick: 'stick', line: 'line', spacefill: 'spacefill', cartoon: 'cartoon', 'cartoon-sc': 'cartoon-sc', trace: 'trace' };
     const COLOR = { element: 'element', cpk: 'element', 'ikincil-yapi': 'ss', zincir: 'chain', 'amino-asit': 'residue', kalinti: 'residue', polarite: 'polarity', hidrofobiklik: 'hydro', 'b-faktoru': 'bfactor', 'b-faktor': 'bfactor', gokkusagi: 'spectrum', ss: 'ss', chain: 'chain', residue: 'residue', polarity: 'polarity', hydro: 'hydro', bfactor: 'bfactor', spectrum: 'spectrum' };
-    const SURF = { yok: 'none', none: 'none', kapali: 'none', 'van-der-waals': 'VDW', vdw: 'VDW', sas: 'SAS', 'cozucu-erisilebilir': 'SAS', molekuler: 'MS', ms: 'MS', ses: 'MS', connolly: 'MS' };
+    const SURF = { yok: 'none', none: 'none', kapali: 'none', 'van-der-waals': 'VDW', vdw: 'VDW', sas: 'SAS', 'cozucu-erisilebilir': 'SAS', molekuler: 'MS', ms: 'MS', ses: 'MS', connolly: 'MS', cam: 'GLASS', glass: 'GLASS', 'cam-yuzey': 'GLASS' };
     const LABEL = { yok: 'none', none: 'none', element: 'element', 'element-sembolu': 'element', numara: 'number', 'atom-numarasi': 'number', number: 'number', kalinti: 'residue', 'kalinti-adi': 'residue', residue: 'residue' };
     const BG = { beyaz: '#ffffff', 'acik-gri': '#f1f4f8', acik: '#f1f4f8', gri: '#3a4150', 'gece-mavisi': '#0b0f17', koyu: '#0b0f17', lacivert: '#0b0f17', siyah: '#000000' };
     const HYD = { goster: true, gosterilsin: true, ac: true, evet: true, gizle: false, gizlensin: false, kapat: false, hayir: false };
