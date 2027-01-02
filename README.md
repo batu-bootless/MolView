@@ -44,6 +44,7 @@ Uygulama imzasız olduğu için Windows SmartScreen uyarı gösterebilir: "Ek bi
 - **Sahne:** on iki seçim süzgeci ve seçim sorguları, **Taşı** ve **Bük** araçları, canlı (görsel) benzetim; işleme efektleri: **parlama (bloom)**, alan derinliği, zemin ızgarası, zemin gölgesi, derinlik sisi, ortam gölgesi, ölçek çubuğu.
 - **Animatör:** zaman çizgisi, anahtar kareler, 34 efekt, 31 hız eğrisi; video, GIF ve kare kaydı; sunumlar proje dosyasında saklanır.
 - **Uygulama:** ayarlar, Türkçe / İngilizce arayüz, hata günlüğü ve "Hata bildir", lisanslar ekranı, otomatik güncelleme, dosya ilişkilendirme (`.molview`, `.pdb`, `.sdf`, `.mol`, `.mol2`, `.xyz`, `.cif`).
+- **Uygulama içi asistan:** bilgisayarda çalışan yapay zekâ; bütün ekranlara erişir ve kullanıcı isterse işlemi kendisi başlatır — molekül açma ve arama, özellik ve güvenlik, ADMET çalışması ve toplu tarama, hesap kurma/başlatma ve sonuç okuma, yerleştirme kurulumu–araması–pozları, açık molekülden serbest enerji örneklemesi ve yüzey okuma, etkileşim diyagramı, rapor ve protokol. Değerler yalnız araç sonuçlarından gelir; hesaplanmayan uç nokta "hesaplanmadı" diye bildirilir, kestirim ile ölçüm ayrılır (`docs/asistan-yetkileri.md`).
 
 ## Geliştirme
 

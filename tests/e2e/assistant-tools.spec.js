@@ -300,4 +300,77 @@ describe('Mol araçları', { timeout: 600000 }, () => {
     assert.ok(r.cep && /^HEM/.test(r.cep.ligand) && r.cep.kalintilar.length > 5, JSON.stringify(r.cep));
     assert.ok(r.ramachandran, 'Ramachandran özeti');
   });
+
+  /* ---------- yeni ekranların araçları: yetki listesi, ADMET, serbest enerji, diyagram, yerleştirme ---------- */
+
+  it('neler_yapabilirim: ekran ekran yetki listesi ve kurallar', async () => {
+    const r = await call('neler_yapabilirim', {});
+    assert.ok(r.arac_sayisi >= 60, JSON.stringify(r).slice(0, 200));
+    const names = r.ekranlar.map((e) => e.ekran);
+    for (const e of ['ADMET', 'Yerleştirme', 'Serbest enerji', 'Etkileşim diyagramı', 'Hesap']) {
+      assert.ok(names.includes(e), `${e} yok: ${names.join(', ')}`);
+    }
+    assert.match(r.kurallar.join(' '), /uydur/i);
+    const one = await call('neler_yapabilirim', { ekran: 'yerleştirme' });
+    assert.equal(one.ekranlar.length, 1);
+    assert.match(JSON.stringify(one), /afinite/i);
+  });
+
+  it('admet_calisma: ekranı açar, uç noktaları hesaplar, hesaplanmayanı sayar', async () => {
+    const r = await call('admet_calisma', { sorgu: 'kafein' });
+    assert.ok(!r.hata, JSON.stringify(r).slice(0, 300));
+    assert.equal(await ctx.win.$eval('#stage', (s) => s.dataset.view), 'admet');
+    assert.match(r.uc_noktalar, /(\d+) hesaplandı, (\d+) hesaplanmadı/);
+    const [, ok, none] = r.uc_noktalar.match(/(\d+) hesaplandı, (\d+) hesaplanmadı/);
+    assert.ok(Number(ok) >= 30 && Number(none) >= 10, r.uc_noktalar);
+    assert.ok(r.bolumler['Emilim'] && r.bolumler['Toksisite'], Object.keys(r.bolumler).join(', '));
+    assert.ok(r.kural_suzgecleri.some((x) => /^Lipinski: geçti/.test(x)), r.kural_suzgecleri.join(' | '));
+    assert.match(r.not, /kestirim/);
+    assert.match(r.not, /hesaplanmadı/);
+  });
+
+  it('admet_toplu: üç yapı taranır, satırlar döner', async () => {
+    const r = await call('admet_toplu', { liste: 'CCO\nc1ccccc1\nCC(=O)Oc1ccccc1C(=O)O' });
+    assert.ok(!r.hata, JSON.stringify(r).slice(0, 300));
+    assert.equal(r.taranan, 3);
+    assert.equal(r.basarisiz, 0);
+    assert.ok(r.satirlar.every((x) => typeof x.kutle === 'number' && x.hesaplanan > 10), JSON.stringify(r.satirlar).slice(0, 300));
+    assert.match(r.not, /kestirim/);
+  });
+
+  it('serbest_enerji_ornekle + serbest_enerji_sonuc: dosyasız yüzey, havzalar ve sınır notu', async () => {
+    await call('molekul_ac', { sorgu: 'kafein' });
+    await idle(ctx.win);
+    const r = await call('serbest_enerji_ornekle', { sure_ps: 3, kare: 200, sicaklik: 400, tohum: 1 });
+    assert.ok(!r.hata, JSON.stringify(r).slice(0, 300));
+    assert.equal(await ctx.win.$eval('#stage', (s) => s.dataset.view), 'fel');
+    assert.match(r.ornekleme, /kare/);
+    assert.match(r.not, /nicel değildir/);
+    assert.ok(r.degiskenler.length >= 1, JSON.stringify(r.degiskenler));
+    const q = await call('serbest_enerji_sonuc', {});
+    assert.ok(!q.hata, JSON.stringify(q).slice(0, 300));
+    assert.ok(q.havzalar.length >= 1, JSON.stringify(q).slice(0, 400));
+    assert.ok(q.denetimler.length >= 1);
+    assert.match(q.kaynak || '', /örneklendi|yalın kuvvet alanı/);
+    assert.match(q.not, /bağlanma gücü/);
+    await call('ekran_degistir', { ekran: '3b' });
+  });
+
+  it('yerlestirme_baslat: kurulum yapılmadan açık hata verir', async () => {
+    const r = await call('yerlestirme_baslat', {});
+    assert.ok(r.hata && /yerlestirme_kur|ligand/.test(r.hata), JSON.stringify(r));
+  });
+
+  it('diyagram_olustur + diyagram_oku: proteinin ligand temasları', async () => {
+    await call('molekul_ac', { sorgu: 'pdb:1MBN' });
+    await idle(ctx.win);
+    const r = await call('diyagram_olustur', {});
+    assert.ok(!r.hata, JSON.stringify(r).slice(0, 300));
+    assert.ok(r.temas_sayisi >= 1, JSON.stringify(r).slice(0, 300));
+    assert.ok(r.kalintilar.length >= 1, JSON.stringify(r.kalintilar));
+    assert.match(r.not, /bağlanma gücü/);
+    const q = await call('diyagram_oku', {});
+    assert.equal(q.toplam, r.temas_sayisi);
+    assert.ok(q.temaslar.every((t) => t.tur && t.kalinti && typeof t.uzaklik_A === 'number'), JSON.stringify(q.temaslar).slice(0, 300));
+  });
 });

@@ -9,6 +9,16 @@
   const M3D = (root.M3D = root.M3D || {});
   const TEXT = String.raw`
 Serbest enerji => Free energy
+Serbest enerji ekranı bu sürümde yüklenemedi. => The free energy screen could not be loaded in this version.
+Henüz hesaplanmış bir serbest enerji yüzeyi yok. serbest_enerji_ornekle ile açık molekülden üretilebilir ya da ekrandan yörünge eklenebilir. => No free energy surface has been computed yet. One can be produced from the open molecule with serbest_enerji_ornekle, or a trajectory can be added on the screen.
+Serbest enerji yüzeyi => Free energy surface
+Serbest enerji yüzeyi okunuyor => Reading the free energy surface
+Açık molekülü örnekler ve serbest enerji yüzeyini hesaplar => Samples the open molecule and computes the free energy surface
+Kestirim ile ölçüm ayrılır: ADMET, yerleştirme skoru ve örneklenmiş serbest enerji yüzeyi kestirimdir. => Predictions are kept apart from measurements: ADMET, the docking score and a sampled free energy surface are predictions.
+Açık molekülden örnekleme ya da hazır veriyle yüzey, havza ve engel okuma => Sampling from the open molecule, or reading the surface, basins and barriers from existing data
+Açık molekülü örnekler ve yüzeyi hesaplar (dosya gerekmez) => Samples the open molecule and computes the surface (no file needed)
+Havzalar, paylar, ΔG, engeller ve güvenilirlik denetimleri => Basins, populations, ΔG, barriers and reliability checks
+Sahnede molekül yok. => No molecule in the scene.
 Kolektif değişkenler => Collective variables
 Serbest enerji yüzeyi hesaplandı => Free-energy surface computed
 Serbest enerji kaydı => Free-energy record

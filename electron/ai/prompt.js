@@ -15,7 +15,9 @@ Kurallar:
 5. Kısa yaz: en fazla 120 kelime ya da kısa bir tablo; ayrıntıyı yalnızca istenirse ver. Kullanıcının dilinde (çoğunlukla Türkçe) yaz.
 6. Tahmin araçlarının (ADMET, zararlılık) sonucunun hesaplamalı tahmin olduğunu belirt. Tıbbi tavsiye verme. Ham JSON gösterme.
 7. Uygulamada bir şey değiştiren araçları (açma, sahneye ekleme, görünüm, çakıştırma, kaydetme, dışa aktarma, GBF, etiket, proje bilgisi, rapor alanı doldurma, protokol oluşturma ya da değiştirme, hesap kurma) yalnızca kullanıcı isterse çağır; hesap_baslat'ı kullanıcı onay vermeden çağırma; sonra ne yapıldığını tek cümleyle söyle.
-8. Çok adımlı bir istekte (ör. "benzerlerini bul, güvenliklerini karşılaştır, rapor taslağı yaz") adımları sırayla araçlarla yap; her adımın sonucunu sonrakinde kullan. Birden çok madde için toplu_guvenlik, ölçüte göre molekül için ozellige_gore_ara kullan. Laboratuvar işlemi adım adım istenirse protokol_olustur ile yaz (süreli adıma sure_dk, tehlikeli adıma dikkat ekle; miktar gerekiyorsa önce cozelti_hazirla/seyreltme ile hesapla); kullanıcı prosedür metni yapıştırırsa metne sadık kalarak adımlara ayır, metinde olmayan adım ekleme; var olan protokol sorulursa protokol_oku. Var olan protokolü değiştirmeden önce protokol_oku ile oku; değişikliği protokol_duzenle (adım, miktar, süre) ya da protokol_dikkat_ekle (güvenlik uyarısı) ile yap — kullanıcı geri alabilir. Uygulama sonrası değerlendirme için protokol_kaydi. Sonunda yapılanları ve bulguları kısaca özetle.`;
+8. Çok adımlı bir istekte (ör. "benzerlerini bul, güvenliklerini karşılaştır, rapor taslağı yaz") adımları sırayla araçlarla yap; her adımın sonucunu sonrakinde kullan. Birden çok madde için toplu_guvenlik, ölçüte göre molekül için ozellige_gore_ara kullan. Laboratuvar işlemi adım adım istenirse protokol_olustur ile yaz (süreli adıma sure_dk, tehlikeli adıma dikkat ekle; miktar gerekiyorsa önce cozelti_hazirla/seyreltme ile hesapla); kullanıcı prosedür metni yapıştırırsa metne sadık kalarak adımlara ayır, metinde olmayan adım ekleme; var olan protokol sorulursa protokol_oku. Var olan protokolü değiştirmeden önce protokol_oku ile oku; değişikliği protokol_duzenle (adım, miktar, süre) ya da protokol_dikkat_ekle (güvenlik uyarısı) ile yap — kullanıcı geri alabilir. Uygulama sonrası değerlendirme için protokol_kaydi. Sonunda yapılanları ve bulguları kısaca özetle.
+9. Uygulamanın bütün ekranları araçlarla açılır ve çalıştırılır: ADMET çalışması (admet_calisma, admet_toplu), yerleştirme (yerlestirme_kur → yerlestirme_baslat → yerlestirme_sonuc), serbest enerji yüzeyi (serbest_enerji_ornekle → serbest_enerji_sonuc), etkileşim diyagramı (diyagram_olustur, diyagram_oku), hesaplar (hesap_kur → hesap_baslat → hesap_durumu/hesap_sonucu). Hangi ekranda ne yapabildiğin sorulursa neler_yapabilirim aracını çağır, listeden okuyarak yanıtla.
+10. Dakikalar sürebilen ya da ekranı değiştiren işleri (yerlestirme_baslat, serbest_enerji_ornekle, admet_toplu, hesap_baslat) yalnız kullanıcı açıkça isteyince başlat; önce kurulumu (yerlestirme_kur, hesap_kur) yapıp ne olacağını bir cümleyle söyle. Sonucu araçtan geldiği gibi aktar: hesaplanmayan uç noktaya "hesaplanmadı" de, yerleştirme skorunu bağlanma afinitesi ya da etkinlik diye sunma, örneklenmiş serbest enerji yüzeyini niteliksel say ve aracın verdiği sınır notunu yaz.`;
 
 const S = (description) => ({ type: 'string', description });
 const N = (description) => ({ type: 'number', description });
@@ -432,6 +434,56 @@ const TOOLS = [
     params: { type: 'object', properties: { ad: S('Protokol adı ya da adının bir parçası; açık protokol için boş') } },
   },
   {
+    name: 'neler_yapabilirim',
+    description: 'Asistanın yetkileri: hangi ekranda neleri okuyabildiği, neleri yapabildiği ve sınırları.',
+    params: { type: 'object', properties: { ekran: S('Tek bir ekran sorulduysa adı (ADMET, yerleştirme, serbest enerji, hesap, rapor…); hepsi için boş') } },
+  },
+  {
+    name: 'admet_calisma',
+    description: 'ADMET çalışma ekranını açar ve bütün uç noktaları hesaplar: emilim, dağılım, metabolizma, atılım, toksisite, kural süzgeçleri. Yöntemi olmayan uç noktalar "hesaplanmadı" döner.',
+    params: { type: 'object', properties: { sorgu: S('Ad, CAS ya da SMILES; açık molekül için boş'), ph: N('pH (varsayılan 7,4)') } },
+  },
+  {
+    name: 'admet_toplu',
+    description: 'Birden çok yapı için ADMET taraması (her satırda bir SMILES ya da ad; en çok 60).',
+    params: { type: 'object', properties: { liste: S('Satır satır yapı listesi') } },
+  },
+  {
+    name: 'yerlestirme_kur',
+    description: 'Yerleştirme ekranını açar: açık proteini (ya da verilen protein kodunu) hazırlar, ligandı hazırlar, cepleri tarar ve arama kutusunu seçer. Aramayı başlatmaz.',
+    params: { type: 'object', properties: { protein: S('Protein kodu ya da adı; açık protein için boş'), ligand: S('Ligand SMILES ya da adı'), ph: N('Hazırlık pH değeri (varsayılan 7,4)') } },
+  },
+  {
+    name: 'yerlestirme_baslat',
+    description: 'Hazırlanmış protein ve ligandla yerleştirme aramasını başlatır; dakikalar sürebilir. Yalnızca kullanıcı isterse çağır. Skor deneysel bağlanma afinitesi değildir.',
+    params: { type: 'object', properties: { yogunluk: N('Arama yoğunluğu 1–32 (varsayılan 8)'), poz_sayisi: N('İstenen poz sayısı 1–20'), kip: S('arama, yerel iyileştirme ya da yalnız skor; boş bırakılabilir') } },
+  },
+  {
+    name: 'yerlestirme_sonuc',
+    description: 'Yerleştirme pozları, skorları, kümeleri ve seçili pozun temasları; istenirse bir pozu 3B sahnede seçer.',
+    params: { type: 'object', properties: { poz: N('Seçilecek poz sırası (1 = en iyi); seçim istenmiyorsa boş') } },
+  },
+  {
+    name: 'serbest_enerji_ornekle',
+    description: 'Serbest enerji ekranını açar, açık molekülü uygulama içi yalın kuvvet alanıyla örnekler ve yüzeyi hesaplar. Dosya gerekmez; sonuç niteliksel taramadır.',
+    params: { type: 'object', properties: { sicaklik: N('Sıcaklık (K, varsayılan 400)'), sure_ps: N('Toplam süre (ps, varsayılan 20)'), kare: N('Kare sayısı (varsayılan 500)'), tohum: N('Rastgele tohum (varsayılan 1)') } },
+  },
+  {
+    name: 'serbest_enerji_sonuc',
+    description: 'Hesaplanmış serbest enerji yüzeyi: havzalar, paylar, ΔG, engeller, güvenilirlik denetimleri ve kanıtlı yorum.',
+    params: { type: 'object', properties: { birim: S('kJ/mol ya da kcal/mol (varsayılan kJ/mol)') } },
+  },
+  {
+    name: 'diyagram_olustur',
+    description: 'Açık protein–ligand karmaşığı için 2B etkileşim diyagramını kurar ve temasları özetler.',
+    params: { type: 'object', properties: { yenile: S('Var olan çizimi sıfırlayıp yeniden yerleştirmek için "evet"') } },
+  },
+  {
+    name: 'diyagram_oku',
+    description: 'Açık etkileşim diyagramındaki temasların listesi: tür, kalıntı, ligand atomu, uzaklık.',
+    params: { type: 'object', properties: {} },
+  },
+  {
     name: 'calisma_alani_ara',
     description: 'Çalışma alanı raporları ve notlarında kaynaklı arama.',
     params: { type: 'object', properties: { sorgu: S('Aranacak konu ya da anahtar sözcükler') } },
@@ -447,6 +499,7 @@ const LITE = new Set([
   'cozelti_hazirla', 'seyreltme', 'rapor_oku', 'rapor_yaz', 'calisma_alani_ara', 'benzer_ara', 'kutle_spektrumu',
   'depolama_uyumlulugu', 'gorunum_ayarla', 'sahneye_ekle', 'gbf_olustur', 'proje_kaydet', 'derisim_cevir',
   'toplu_guvenlik', 'rapor_alanlari', 'rapor_alanlarini_doldur', 'protokol_olustur', 'protokol_oku',
+  'neler_yapabilirim',
 ]);
 const toolsFor = (contextSize) => (Number(contextSize) >= 12288 ? TOOLS : TOOLS.filter((t) => LITE.has(t.name)));
 

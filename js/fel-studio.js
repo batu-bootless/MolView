@@ -2,7 +2,7 @@
  * Serbest enerji stüdyosu (M3D.FelStudio): yörünge → kolektif değişken → yöntem → yüzey → yapılar → çıktı.
  *
  *   FelStudio.create({ els:{ pane, file }, toast, setBusy, company, saveOutput, exportPDF, getCurrent, toScene, log, saveRun }) →
- *     { activate, deactivate, openFrames, openFiles, state, run }
+ *     { activate, deactivate, openFrames, openFiles, sample, state, run }
  *
  * Hesap js/fel-worker.js iş parçacığındadır; burada yalnız ekran vardır. Yerleşim etkileşim diyagramı sayfasının kalıbıdır:
  * solda 3B sahne, sağda yüzey sayfası (başlık, sekmeler, iki yanda simge çubukları), altta oynatma çubuğu. Ayar ve sonuç
@@ -590,7 +590,17 @@
     /** Projedeki kayıttan ayarları geri yükler; veri dosyaları yeniden seçilir ve özetleriyle karşılaştırılabilir. */
     function restore(rec) { Object.assign(S, { defs: JSON.parse(JSON.stringify(rec.defs || [])), axes: [rec.axes && rec.axes[0] != null ? rec.axes[0] : 0, rec.axes && rec.axes[1] != null ? rec.axes[1] : null], T: rec.T || 300, unit: UNITS[rec.unit] ? rec.unit : 'kJ/mol', length: rec.length === 'nm' ? 'nm' : 'Å' }); const c = rec.cfg || {}; if (C.ESTIMATORS[c.method]) S.method = c.method; if (Array.isArray(c.bins)) S.bins = [c.bins[0] || 50, c.bins[1] || 50]; for (const q of ['minCount', 'minDepth', 'smooth', 'boot', 'seed']) if (c[q] != null) S[q] = c[q]; if (rec.range) S.range = { from: rec.range.from || 1, to: rec.range.to || '', stride: rec.range.stride || 1, discard: rec.range.discard || 0 }; if (!built) build(); paint(); }
 
-    return { activate, deactivate, openFiles, openFrames, example, run, restore, state: S, result: R, figure: () => fig, mol: () => mol, pack, record: provenance, busy: () => !!S.busy };
+    /** Dışarıdan (asistan, betik) açık molekülden örnekleme: dosya gerekmez. */
+    async function sample(o = {}) {
+      const m = sceneMol();
+      if (!m) return { error: 'Sahnede molekül yok.' };
+      const opt = { T: Number(o.T) > 0 ? Number(o.T) : 400, ps: Number(o.ps) > 0 ? Number(o.ps) : 20, frames: Number(o.frames) > 0 ? Number(o.frames) : 500, seed: Number.isFinite(Number(o.seed)) ? Number(o.seed) : 1 };
+      await sampleRun(m, opt);
+      const s = act();
+      return { name: m.name, sampled: (s && s.sampled) || null, sets: S.sets.length };
+    }
+
+    return { activate, deactivate, openFiles, openFrames, example, sample, run, restore, state: S, result: R, figure: () => fig, mol: () => mol, pack, record: provenance, busy: () => !!S.busy };
   }
 
   M3D.FelStudio = { create, MISSING, TABS };

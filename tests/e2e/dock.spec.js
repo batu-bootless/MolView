@@ -217,6 +217,31 @@ describe('Yerleştirme', { timeout: 600000 }, () => {
     await win.selectOption('#dk-mode', 'dock');
   });
 
+  it('asistan araçları: kurulum özeti ve pozlar uygulamadaki sonuçtan okunur', async () => {
+    const { win } = ctx;
+    const call = (name, args = {}) => win.evaluate(([n, a]) => window.M3D.assistTools[n](a), [name, args]);
+    const kur = await call('yerlestirme_kur', {});
+    assert.ok(!kur.hata, JSON.stringify(kur).slice(0, 300));
+    assert.match(kur.hazirlik, /hidrojen bağı vericisi/);
+    assert.match(kur.ligand, /ağır atom/);
+    assert.match(kur.arama_kutusu, /\d+×\d+×\d+ Å/);
+    // önceki sınama "yalnız skor" kipini koşturdu: araç bu durumu da açık yazar
+    const sk = await call('yerlestirme_sonuc', {});
+    assert.ok(!sk.hata, JSON.stringify(sk).slice(0, 300));
+    assert.match(sk.kip || '', /yalnız skor/);
+    assert.ok(Number.isFinite(sk.skor) && Number.isFinite(sk.terimler.burulma_cezasi), JSON.stringify(sk).slice(0, 200));
+    assert.match(sk.not, /afinite/);
+    // yeniden arama kipinde pozlar listelenir
+    await win.selectOption('#dk-exh', '1');
+    await win.click('#dk-run');
+    await win.waitForSelector('.dock-poses tbody tr', { timeout: 420000 });
+    const r = await call('yerlestirme_sonuc', { poz: 1 });
+    assert.ok(!r.hata, JSON.stringify(r).slice(0, 300));
+    assert.equal(r.secili_poz, 1);
+    assert.ok(r.pozlar.length >= 1 && Number.isFinite(r.pozlar[0].skor), JSON.stringify(r.pozlar).slice(0, 200));
+    assert.match(r.not, /afinite/);
+  });
+
   it('konsolda hata yok', async () => {
     assert.deepEqual(ctx.errors, [], ctx.errors.join('\n'));
   });

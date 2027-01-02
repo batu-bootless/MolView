@@ -3743,7 +3743,7 @@
     const LABEL = { yok: 'none', none: 'none', element: 'element', 'element-sembolu': 'element', numara: 'number', 'atom-numarasi': 'number', number: 'number', kalinti: 'residue', 'kalinti-adi': 'residue', residue: 'residue' };
     const BG = { beyaz: '#ffffff', 'acik-gri': '#f1f4f8', acik: '#f1f4f8', gri: '#3a4150', 'gece-mavisi': '#0b0f17', koyu: '#0b0f17', lacivert: '#0b0f17', siyah: '#000000' };
     const HYD = { goster: true, gosterilsin: true, ac: true, evet: true, gizle: false, gizlensin: false, kapat: false, hayir: false };
-    const SCREENS = { '3b': '3d', '3d': '3d', '2b': '2d', '2d': '2d', 'yan-yana': 'split', bolunmus: 'split', cizim: 'draw', 'cizim-tahtasi': 'draw', tablo: 'table', kenetlenme: 'dock', docking: 'dock', 'serbest-enerji': 'fel', fel: 'fel', 'enerji-yuzeyi': 'fel', rapor: 'report', raporlar: 'report', protokol: 'protocol', protokoller: 'protocol', hesap: 'calc', 'hesap-ekrani': 'calc', hesaplar: 'calc', kuantum: 'calc', calc: 'calc' };
+    const SCREENS = { '3b': '3d', '3d': '3d', '2b': '2d', '2d': '2d', 'yan-yana': 'split', bolunmus: 'split', cizim: 'draw', 'cizim-tahtasi': 'draw', tablo: 'table', kenetlenme: 'dock', docking: 'dock', 'serbest-enerji': 'fel', fel: 'fel', 'enerji-yuzeyi': 'fel', admet: 'admet', 'ilac-benzerligi': 'admet', toksisite: 'admet', 'emilim': 'admet', rapor: 'report', raporlar: 'report', protokol: 'protocol', protokoller: 'protocol', hesap: 'calc', 'hesap-ekrani': 'calc', hesaplar: 'calc', kuantum: 'calc', calc: 'calc' };
     const toList = (x) => (Array.isArray(x) ? x : String(x || '').split(/[,;\n]/)).map((v) => String(v || '').trim()).filter(Boolean);
     const TPL = { analiz: 'analiz', 'analiz-raporu': 'analiz', arge: 'arge', 'ar-ge': 'arge', 'calisma-notu': 'arge', kk: 'kk', 'kalite-kontrol': 'kk', kalite: 'kk', hesap: 'hesap', 'hesap-raporu': 'hesap', hesaplama: 'hesap', mevzuat: 'mevzuat', 'mevzuat-degerlendirmesi': 'mevzuat', bos: 'blank', blank: 'blank' };
     // Derişim birimleri: g/L üzerinden çevrilir (molar: mol kütlesi; kütle/kütle: çözelti yoğunluğu)
@@ -4087,7 +4087,7 @@
 
       async ekran_degistir({ ekran } = {}) {
         const v = SCREENS[key(ekran)];
-        if (!v) return { hata: 'Ekran şunlardan biri olmalı: 3b, 2b, yan-yana, çizim, tablo, kenetlenme, hesap, rapor, protokol.' };
+        if (!v) return { hata: 'Ekran şunlardan biri olmalı: 3b, 2b, yan-yana, çizim, tablo, yerleştirme, serbest-enerji, admet, hesap, rapor, protokol.' };
         if ((v === '2d' || v === 'split') && (!current || current.info.isMacro)) return { hata: '2B formül yalnızca açık bir küçük molekül için çizilir.' };
         if (v === 'report') await showReports(M3D.Report && M3D.Report.count() ? 'latest' : 'gallery');
         else await setView(v);
@@ -4992,6 +4992,326 @@
         };
       },
 
+
+      /* ---------- Bütün ekranlar: yetki listesi, ADMET, yerleştirme, serbest enerji, diyagram ---------- */
+
+      /** Asistanın kendi yetkilerini okuması: hangi ekranda ne yapabilir, hangi sınırla. */
+      async neler_yapabilirim({ ekran } = {}) {
+        const C = M3D.AssistCaps;
+        if (!C) return { hata: 'Yetki listesi yüklenemedi.' };
+        const s = C.summary();
+        const q = key(ekran || '');
+        if (q) {
+          const g = s.ekranlar.filter((x) => key(x.ekran).includes(q) || key(x.konu).includes(q));
+          if (g.length) return { ekranlar: g, kurallar: s.kurallar };
+        }
+        return s;
+      },
+
+      /** ADMET çalışma ekranı: bütün uç noktaları açık molekül (ya da verilen yapı) için hesaplar. */
+      async admet_calisma({ sorgu, ph } = {}) {
+        const ctl = M3D.admetCtl;
+        if (!ctl) return { hata: 'ADMET ekranı bu sürümde yüklenemedi.' };
+        const t = String(sorgu || '').trim();
+        if (t && key(t) !== key(curName())) {
+          const r = await resolveToCid(t);
+          if (r) await loadQuery(`cid:${r.cid}`, 'auto', r.label);
+          else if (isSmiles(t)) await loadQuery(`smiles:${t}`, 'smiles');
+          else await loadQuery(t, 'auto');
+          if (!current) return { hata: `"${t}" açılamadı.` };
+        }
+        if (!current) return { hata: 'Önce bir molekül açın.' };
+        if (current.info.isMacro) return { hata: 'ADMET ekranı küçük moleküller içindir; açık yapı bir biyomolekül.' };
+        const p = Number(ph);
+        if (Number.isFinite(p) && p >= 0 && p <= 14) ctl.state.ph = p;
+        setView('admet');
+        await ctl.run();
+        const R = ctl.result();
+        if (!R) return { hata: ctl.state.error || 'ADMET hesaplanamadı.' };
+        const CAT = new Map((M3D.AdmetEndpoints.CATS || []).map((c) => [c.id, c.name]));
+        const cats = new Map();
+        for (const row of R.rows) {
+          const id = CAT.get(row.cat) || row.cat || 'diğer';
+          const c = cats.get(id) || { hesaplanan: 0, hesaplanmayan: 0, dikkat: [] };
+          if (row.status === 'none') c.hesaplanmayan++;
+          else {
+            c.hesaplanan++;
+            const v = row.text || (row.value != null ? `${row.value}${row.unit ? ` ${row.unit}` : ''}` : '');
+            if ((row.flag === 'bad' || row.flag === 'warn') && v) c.dikkat.push(`${row.name}: ${v}`);
+          }
+          cats.set(id, c);
+        }
+        const RN = { lipinski: 'Lipinski', veber: 'Veber', egan: 'Egan', ghose: 'Ghose', muegge: 'Muegge', ro3: 'Üç kuralı' };
+        const F = M3D.AdmetCore.filters(M3D.AdmetCore.ruleValues(ctl.state.facts));
+        return {
+          madde: ctl.state.name || '',
+          ph: ctl.state.ph,
+          uc_noktalar: `${R.counts.computed} hesaplandı, ${R.counts.none} hesaplanmadı (toplam ${R.rows.length})`,
+          bolumler: Object.fromEntries([...cats].map(([k2, v]) => [k2, `${v.hesaplanan} hesaplandı${v.hesaplanmayan ? `, ${v.hesaplanmayan} hesaplanmadı` : ''}${v.dikkat.length ? ` · dikkat: ${v.dikkat.slice(0, 4).join('; ')}` : ''}`])),
+          kural_suzgecleri: Object.entries(RN).map(([id, nm]) => {
+            const r = F[id];
+            if (!r) return `${nm}: hesaplanmadı`;
+            const u = r.unknown.length ? ` · ${r.unknown.length} ölçüt hesaplanmadı` : '';
+            return `${nm}: ${r.ok == null ? 'belirsiz' : r.ok ? 'geçti' : `${r.n} ihlal (${r.viol.join(', ')})`}${u}`;
+          }),
+          uyarilar: (R.warnings || []).map((w) => (typeof w === 'string' ? w : w.text || '')).filter(Boolean),
+          not: 'Değerler hesaplamalı kestirimdir; deneysel ölçüm değildir. Yöntemi olmayan uç noktalar "hesaplanmadı" olarak döner, değer uydurulmaz. Ayrıntı ve model kartları ADMET ekranında açıktır.',
+        };
+      },
+
+      /** Toplu ADMET taraması: satır başına bir yapı (ad ve SMILES). */
+      async admet_toplu({ liste } = {}) {
+        const ctl = M3D.admetCtl;
+        if (!ctl) return { hata: 'ADMET ekranı bu sürümde yüklenemedi.' };
+        const text = Array.isArray(liste) ? liste.join('\n') : String(liste || '').trim();
+        if (!text) return { hata: 'Taranacak yapı listesi verin (her satırda bir SMILES ya da ad).' };
+        const items = ctl.parseList(text);
+        if (!items.length) return { hata: 'Listede okunabilir yapı yok.' };
+        if (items.length > 60) return { hata: `Tek seferde en çok 60 yapı taranır; listede ${items.length} var.` };
+        setView('admet');
+        ctl.state.batch.text = text;
+        ctl.state.tab = 'batch';
+        await ctl.runBatch();
+        const rows = ctl.state.batch.rows;
+        const cell = (r, id) => (r.cells[id] && r.cells[id].v != null ? r.cells[id].v : null);
+        return {
+          taranan: rows.length,
+          basarisiz: rows.filter((r) => !r.ok).length,
+          satirlar: rows.slice(0, 60).map((r) => (r.ok ? {
+            ad: r.name, formul: r.formula,
+            kutle: cell(r, 'mw'), logp: cell(r, 'logp'), tpsa: cell(r, 'tpsa'),
+            hesaplanan: r.counts ? r.counts.computed : null,
+            dikkat: Object.entries(r.cells).filter(([, c]) => c && c.flag === 'bad').map(([k2]) => k2),
+          } : { ad: r.name, hata: r.error })),
+          not: 'Toplu tarama da kestirimdir; eşiği olmayan uç noktalar renklendirilmez. Tam liste ADMET ekranındaki Toplu sekmesinde, CSV olarak dışa aktarılabilir.',
+        };
+      },
+
+      /** Yerleştirme: ekranı açar, proteini ve ligandı hazırlar, cep ve arama kutusunu seçer. */
+      async yerlestirme_kur({ protein, ligand, ph } = {}) {
+        const ctl = M3D.dockCtl;
+        if (!ctl) return { hata: 'Yerleştirme ekranı bu sürümde yüklenemedi.' };
+        const p = String(protein || '').trim();
+        if (p) {
+          await loadQuery(p, 'auto');
+          if (!current || !current.info.isMacro) return { hata: `"${p}" bir protein olarak açılamadı.` };
+        }
+        if (!current) return { hata: 'Önce bir protein açın ya da protein kodunu verin.' };
+        if (!current.info.isMacro) return { hata: 'Açık yapı protein değil; yerleştirme için önce bir protein açın.' };
+        setView('dock');
+        const st = ctl._state;
+        const pH = Number(ph);
+        if (Number.isFinite(pH) && pH > 0 && pH < 14) st.opts.pH = pH;
+        if (!st.protein) ctl.useOpenReceptor();
+        for (let i = 0; i < 200 && !st.protein; i++) await new Promise((r) => setTimeout(r, 100));
+        if (!st.protein) return { hata: 'Protein okunamadı.' };
+        if (!st.protein.prepared) await ctl.prepareProtein();
+        if (!st.protein.prepared) return { hata: 'Protein hazırlanamadı.' };
+        const lg = String(ligand || '').trim();
+        if (lg) {
+          await ctl.setLigandText(lg, lg.length > 40 ? 'LIG' : lg);
+          if (!st.ligand) return { hata: `Ligand hazırlanamadı: "${lg}".` };
+        }
+        if (!st.pockets.length) await ctl.findPockets();
+        const pk = st.pockets;
+        const site = st.site;
+        const box = st.box;
+        return {
+          protein: st.protein.name,
+          hazirlik: `${st.protein.prepared.atomCount} atom, ${st.protein.prepared.hydrogens} polar hidrojen, ${st.protein.prepared.donors} hidrojen bağı vericisi (pH ${st.opts.pH})`,
+          ligand: st.ligand ? `${st.ligand.name}: ${st.ligand.summary.heavy} ağır atom, ${st.ligand.torsions} dönebilen bağ, net yük ${st.ligand.charge}` : 'seçilmedi',
+          cepler: pk.slice(0, 5).map((q, i) => `${i + 1}. cep: hacim ${Math.round(q.volume)} Å³, ${q.residues.length} kalıntı`),
+          secili_bolge: site ? `hacim ${Math.round(site.volume)} Å³, kalıntılar: ${site.residues.slice(0, 8).join(', ')}` : 'yok',
+          arama_kutusu: box ? `${box.sx}×${box.sy}×${box.sz} Å` : 'yok',
+          motor: `${st.opts.mode === 'score' ? 'yalnız skor' : st.opts.mode === 'local' ? 'yerel iyileştirme' : 'arama'}, yoğunluk ${st.opts.exhaustiveness}, ${st.opts.numModes} poz`,
+          sonraki: st.ligand ? 'Kullanıcı isterse yerlestirme_baslat ile arama başlatılır.' : 'Ligand verilmeden arama başlatılamaz.',
+        };
+      },
+
+      /** Yerleştirme araması. Dakikalar sürebilir; yalnız kullanıcı isteyince çağrılır. */
+      async yerlestirme_baslat({ yogunluk, poz_sayisi, kip } = {}) {
+        const ctl = M3D.dockCtl;
+        if (!ctl) return { hata: 'Yerleştirme ekranı bu sürümde yüklenemedi.' };
+        const st = ctl._state;
+        if (!st.protein || !st.protein.prepared) return { hata: 'Önce yerlestirme_kur ile proteini hazırlayın.' };
+        if (!st.ligand) return { hata: 'Önce bir ligand hazırlayın (yerlestirme_kur, ligand alanı).' };
+        if (!st.box) return { hata: 'Arama kutusu yok; önce bir bölge seçin.' };
+        if (st.running) return { hata: 'Bir arama zaten sürüyor.' };
+        const e = Number(yogunluk);
+        if (Number.isFinite(e) && e >= 1 && e <= 32) st.opts.exhaustiveness = Math.round(e);
+        const n = Number(poz_sayisi);
+        if (Number.isFinite(n) && n >= 1 && n <= 20) st.opts.numModes = Math.round(n);
+        const k = key(kip || '');
+        if (k) st.opts.mode = /skor/.test(k) ? 'score' : /yerel|iyilestir/.test(k) ? 'local' : 'dock';
+        setView('dock');
+        await ctl.run();
+        if (!st.result) return { hata: `Arama sonuç vermedi${st.phase ? ` (${st.phase})` : ''}.` };
+        const rows = st.rows.slice(0, 5);
+        return {
+          protein: st.protein.name, ligand: st.ligand.name,
+          sure_sn: st.result.ms ? Math.round(st.result.ms / 1000) : null,
+          poz_sayisi: st.result.poses.length,
+          ...(st.result.cancelled ? { durum: 'Arama iptal edildi; o ana kadarki pozlar listelendi.' } : {}),
+          en_iyi_pozlar: rows.map((r, i) => ({
+            poz: i + 1, skor: r.score, kume: r.cluster,
+            ligand_verimi: r.efficiency != null ? Number(r.efficiency.toFixed(3)) : null,
+            kutu_kenarinda: r.edge ? 'evet' : 'hayır',
+          })),
+          not: 'Skor bir tahmindir: deneysel bağlanma afinitesi ya da biyolojik etkinlik değildir; aynı hedefte farklı ligandlar için ancak kaba bir sıralama verir. Temaslar için yerlestirme_sonuc.',
+        };
+      },
+
+      /** Pozlar, skorlar ve temaslar; istenirse bir pozu 3B'de seçer. */
+      async yerlestirme_sonuc({ poz } = {}) {
+        const ctl = M3D.dockCtl;
+        if (!ctl) return { hata: 'Yerleştirme ekranı bu sürümde yüklenemedi.' };
+        const st = ctl._state;
+        if (!st.result) return { hata: 'Henüz bir yerleştirme sonucu yok.' };
+        const sc = st.result.score;
+        if (sc && !st.result.poses.length) {
+          return {
+            protein: st.protein ? st.protein.name : '', ligand: st.ligand ? st.ligand.name : '',
+            kip: 'yalnız skor (ligand bulunduğu yerde değerlendirildi)',
+            skor: Number(sc.total.toFixed(3)), birim: 'kcal/mol',
+            terimler: {
+              molekuller_arasi: Number(sc.intermolecular.toFixed(3)), molekul_ici: Number(sc.internal.toFixed(3)),
+              burulma_cezasi: Number(sc.torsional.toFixed(3)), baglanmamis_durum: Number(sc.unbound.toFixed(3)),
+            },
+            not: 'Skor bir tahmindir: deneysel bağlanma afinitesi ya da biyolojik etkinlik değildir.',
+          };
+        }
+        const i = Number(poz);
+        if (Number.isFinite(i) && i >= 1) {
+          setView('dock');
+          ctl.selectPose(Math.round(i) - 1);
+          await new Promise((r) => setTimeout(r, 50));
+        }
+        const c = st.contacts;
+        const byType = new Map();
+        if (c && c.contacts) {
+          for (const it of c.contacts) {
+            const t = (M3D.IxDetect.TYPES[it.type] && M3D.IxDetect.TYPES[it.type].name) || it.type;
+            byType.set(t, (byType.get(t) || 0) + 1);
+          }
+        }
+        const groups = c && c.groups ? c.groups : [];
+        return {
+          protein: st.protein ? st.protein.name : '', ligand: st.ligand ? st.ligand.name : '',
+          secili_poz: st.selected + 1,
+          pozlar: st.rows.slice(0, 9).map((r, n) => ({ poz: n + 1, skor: r.score, kume: r.cluster, ligand_verimi: r.efficiency != null ? Number(r.efficiency.toFixed(3)) : null })),
+          temaslar: byType.size ? Object.fromEntries(byType) : (st.contactError ? { hata: st.contactError } : {}),
+          temas_kalintilari: groups.slice(0, 12).map((g) => g.label).filter(Boolean),
+          not: 'Skor bir tahmindir: deneysel bağlanma afinitesi ya da biyolojik etkinlik değildir. Temaslar seçili pozun geometrisinden tanınır, ölçülmüş etkileşim enerjisi değildir.',
+        };
+      },
+
+      /** Serbest enerji: açık molekülü örnekler ve yüzeyi hesaplar (dosya gerekmez). */
+      async serbest_enerji_ornekle({ sicaklik, sure_ps, kare, tohum } = {}) {
+        const ctl = M3D.felCtl;
+        if (!ctl) return { hata: 'Serbest enerji ekranı bu sürümde yüklenemedi.' };
+        if (!current) return { hata: 'Önce bir molekül açın.' };
+        if (!ctl.sample) return { hata: 'Bu sürümde açık molekülden örnekleme yok.' };
+        const T = Number(sicaklik), ps = Number(sure_ps), nf = Number(kare), sd = Number(tohum);
+        setView('fel');
+        const r = await ctl.sample({
+          T: Number.isFinite(T) && T >= 50 && T <= 1500 ? T : 400,
+          ps: Number.isFinite(ps) && ps > 0 && ps <= 200 ? ps : 20,
+          frames: Number.isFinite(nf) && nf >= 50 && nf <= 5000 ? nf : 500,
+          seed: Number.isFinite(sd) ? sd : 1,
+        });
+        if (!r || r.error) return { hata: (r && r.error) || 'Örnekleme yapılamadı.' };
+        const m = r.sampled || {};
+        const R = ctl.result();
+        return {
+          molekul: r.name || curName(),
+          ornekleme: `${m.frames || 0} kare, ${m.length != null ? `${m.length} ps` : ''}, T ≈ ${m.meanT != null ? Math.round(m.meanT) : m.T} K, tohum ${m.seed}`,
+          motor: m.engine || '',
+          degiskenler: R ? R.axes.map((a) => `${a.label}${a.unit ? ` (${a.unit})` : ''}`) : [],
+          havza_sayisi: R ? R.basins.length : 0,
+          not: m.note || '',
+          sonraki: 'Havzalar, paylar ve engeller için serbest_enerji_sonuc.',
+        };
+      },
+
+      /** Hesaplanmış serbest enerji yüzeyi: havzalar, engeller, denetimler ve kanıtlı yorum. */
+      async serbest_enerji_sonuc({ birim } = {}) {
+        const ctl = M3D.felCtl;
+        if (!ctl) return { hata: 'Serbest enerji ekranı bu sürümde yüklenemedi.' };
+        const R = ctl.result();
+        if (!R) return { hata: 'Henüz hesaplanmış bir serbest enerji yüzeyi yok. serbest_enerji_ornekle ile açık molekülden üretilebilir ya da ekrandan yörünge eklenebilir.' };
+        const kcal = /kcal/i.test(String(birim || ''));
+        const k = kcal ? 1 / 4.184 : 1;
+        const unit = kcal ? 'kcal/mol' : 'kJ/mol';
+        const f1 = (v, d = 1) => (Number.isFinite(v) ? Number((v * k).toFixed(d)) : null);
+        const pos = (b) => R.axes.map((a, i) => `${a.label} = ${Number(b.at[i].toFixed(2))}${a.unit ? ` ${a.unit}` : ''}`).join(', ');
+        const checks = M3D.FelInterpret.checks(R);
+        const lines = M3D.FelInterpret.interpret(R, { unit, k });
+        const s = ctl.state;
+        const sampled = (s.sets || []).map((x) => x.sampled).find(Boolean);
+        return {
+          yontem: R.methodName, sicaklik: `${Math.round(R.T)} K`, birim,
+          degiskenler: R.axes.map((a) => `${a.label}${a.unit ? ` (${a.unit})` : ''}`),
+          havzalar: R.basins.slice(0, 8).map((b, i) => ({
+            ad: b.name, konum: pos(b), pay: `%${Math.round(100 * b.population)}`,
+            ...(i ? { dG: f1(b.dG), dG_birim: unit } : {}),
+          })),
+          engeller: (R.pairs || []).filter((p) => p.a === 0).slice(0, 4).map((p) => (p.barrier == null
+            ? `${R.basins[p.a].name} → ${R.basins[p.b].name}: örneklenmiş yol yok`
+            : `${R.basins[p.a].name} → ${R.basins[p.b].name}: ${f1(p.barrier)} ${unit} (geri ${f1(p.reverse)})`)),
+          denetimler: checks.map((c) => `${c.name}: ${c.value} (${c.ok ? 'geçti' : 'geçmedi'}; ölçüt ${c.rule})`),
+          yorum: lines.map((l) => `[${l.kind}] ${l.text}`),
+          ...(sampled ? { kaynak: `Kareler dosyadan gelmedi: ${sampled.engine}; ${sampled.note}` } : {}),
+          not: 'Sayılar bu veriye ve seçilen değişkenlere bağlıdır. Yüzeyden bağlanma gücü, tepkime düzeneği ya da hız çıkarılmaz.',
+        };
+      },
+
+      /** Etkileşim diyagramı: açık karmaşık için 2B diyagramı kurar. */
+      async diyagram_olustur({ yenile } = {}) {
+        const D = M3D.IxDesigner;
+        if (!D) return { hata: 'Etkileşim diyagramı bu sürümde yüklenemedi.' };
+        if (!current) return { hata: 'Önce bir yapı açın.' };
+        setView('3d');
+        const made = D.create();
+        if (Array.isArray(made) && !made.length && !D.state().sheet) return { hata: 'Bu yapıda çizilecek ligand bulunamadı; bir kalıntı ya da atom seçip yeniden deneyin.' };
+        if (/^(evet|e|yes|true|1)$/i.test(String(yenile ?? '').trim())) await D.update({ reset: true });
+        for (let i = 0; i < 300; i++) {
+          const st = D.state();
+          if (st.scene && !st.busy) break;
+          await new Promise((r) => setTimeout(r, 100));
+        }
+        const st = D.state();
+        if (!st.scene) return { hata: 'Diyagram hesaplanamadı.' };
+        const rows = M3D.IxScene.table(st.scene);
+        const byType = new Map();
+        for (const r of rows) byType.set(r.type, (byType.get(r.type) || 0) + 1);
+        return {
+          cizim: st.sheet ? st.sheet.title || 'Diyagram' : '',
+          temas_sayisi: rows.length,
+          turler: Object.fromEntries(byType),
+          kalintilar: [...new Set(rows.map((r) => r.group))].slice(0, 14),
+          ...(st.others ? { not_sekme: `${st.others} ligand sekme sınırı yüzünden açılmadı.` } : {}),
+          not: 'Temaslar açık yapının geometrisinden tanınır; bağlanma gücü ya da etkinlik çıkarımı yapılmaz. Ayrıntı ve yazdırma diyagram ekranındadır.',
+        };
+      },
+
+      /** Açık diyagramdaki temasların listesi. */
+      async diyagram_oku() {
+        const D = M3D.IxDesigner;
+        if (!D) return { hata: 'Etkileşim diyagramı bu sürümde yüklenemedi.' };
+        const st = D.state();
+        if (!st.scene) return { hata: 'Açık bir diyagram yok; diyagram_olustur ile kurulabilir.' };
+        const rows = M3D.IxScene.table(st.scene);
+        return {
+          cizim: st.sheet ? st.sheet.title || 'Diyagram' : '',
+          guncel: st.stale ? 'hayır (yapı değişti, yenilenmeli)' : 'evet',
+          temaslar: rows.slice(0, 40).map((r) => ({
+            tur: r.type, kalinti: r.group, zincir: r.chain || '', ligand_atomu: r.ligand,
+            uzaklik_A: r.d != null ? Number(r.d.toFixed(2)) : null, ...(r.angle != null ? { aci: Math.round(r.angle) } : {}),
+          })),
+          toplam: rows.length,
+          not: 'Geometriden tanınan temaslar; ölçülmüş etkileşim enerjisi değildir.',
+        };
+      },
       // Onaylanan taslağı rapora ekle (asistan panelindeki "Rapora ekle" düğmesi)
       async insertDraft(html) {
         if (!M3D.Report) return false;

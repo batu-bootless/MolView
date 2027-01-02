@@ -80,6 +80,16 @@
     protokol_duzenle: 'Protokol düzenleniyor',
     protokol_dikkat_ekle: 'Güvenlik uyarıları ekleniyor',
     protokol_kaydi: 'Uygulama kaydı okunuyor',
+    neler_yapabilirim: 'Yetkiler okunuyor',
+    admet_calisma: 'ADMET uç noktaları hesaplanıyor',
+    admet_toplu: 'Toplu ADMET taraması yapılıyor',
+    yerlestirme_kur: 'Yerleştirme kuruluyor',
+    yerlestirme_baslat: 'Yerleştirme araması yapılıyor',
+    yerlestirme_sonuc: 'Pozlar ve temaslar okunuyor',
+    serbest_enerji_ornekle: 'Molekül örnekleniyor ve yüzey hesaplanıyor',
+    serbest_enerji_sonuc: 'Serbest enerji yüzeyi okunuyor',
+    diyagram_olustur: 'Etkileşim diyagramı kuruluyor',
+    diyagram_oku: 'Diyagram temasları okunuyor',
   };
   const SUGGEST = [
     'Açık yapının tehlike ifadelerini ve işaretlerini özetle',
