@@ -48,6 +48,9 @@ test('adresler ve uygulama yolu', () => {
   assert.equal(M.appPathOf('/Applications/MolView.app/Contents/MacOS/MolView'), '/Applications/MolView.app');
   assert.equal(M.appPathOf('/Users/a/Desktop/MolView.app/Contents/MacOS/MolView'), '/Users/a/Desktop/MolView.app');
   assert.equal(M.appPathOf('/usr/local/bin/molview'), '');
+  assert.equal(M.appPathOf('C:\\Program Files\\MolView.app\\Contents\\MacOS\\MolView'), 'C:\\Program Files\\MolView.app'); // ayraçtan bağımsız
+  assert.equal(M.appPathOf('/Applications/MolView.app/Contents/MacOS/alt/MolView'), '');
+  assert.equal(M.appPathOf(''), '');
   assert.ok(M.requiredBytes(1_000_000_000) > 2_000_000_000 && M.requiredBytes(0) === 0);
 });
 

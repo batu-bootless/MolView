@@ -65,11 +65,13 @@ function pickFile(info, arch = process.arch) {
   return files.find((f) => /\.dmg$/i.test(f.url) && f.url.includes(`-mac-${arch}.`)) || null;
 }
 
-/** Çalışan dosyadan uygulama paketinin yolu: …/MolView.app/Contents/MacOS/MolView → …/MolView.app */
-function appPathOf(execPath, path = nodePath) {
-  const s = String(execPath || '');
-  const i = s.indexOf(`.app${path.sep}Contents${path.sep}MacOS${path.sep}`);
-  return i > 0 ? s.slice(0, i + 4) : '';
+/**
+ * Çalışan dosyadan uygulama paketinin yolu: …/MolView.app/Contents/MacOS/MolView → …/MolView.app
+ * Ayraç olarak ikisi de kabul edilir: testler Windows'ta da çalışıyor.
+ */
+function appPathOf(execPath) {
+  const m = /^(.*\.app)[/\\]Contents[/\\]MacOS[/\\][^/\\]+$/.exec(String(execPath || ''));
+  return m ? m[1] : '';
 }
 
 /**
